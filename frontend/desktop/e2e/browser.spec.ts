@@ -1,7 +1,7 @@
 // Step 2 end to end (frontend/desktop/DESIGN.md): in the app, a Browser's tab is a native page kept over its panel's screen (the
 // Browser app's: github.com/szeighami/galaxia-browser, GALAXIA_BROWSER_APP's clone, e2e/apps.ts; its panel an iframe on its own origin that says where its screen is: the panel kit's
 // galaxia.ui.nativePlace); the agent's tools act on it through the app's link; a page's popup opens as a real one and hands its result
-// back; quitting the app pauses the Browser, and opening it again brings its tabs back. A real dashboard from this
+// back; quitting the app pauses the Browser, and opening it again brings its tabs back. A real platform from this
 // checkout, a local test site.
 import { _electron as electron, expect, test, type ElectronApplication, type FrameLocator, type Page } from "@playwright/test";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
@@ -15,7 +15,7 @@ import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(DESKTOP, "..", ".."); // the repository: this folder is its frontend/desktop/
 const PYTHON = process.env.AG_PYTHON || "";
-test.skip(!PYTHON, "AG_PYTHON (a Python with ag's dashboard packages) is needed to run real dashboards");
+test.skip(!PYTHON, "AG_PYTHON (a Python with ag's platform packages) is needed to run real platforms");
 test.skip(!BROWSER_APP, NO_BROWSER_APP);
 
 const SHOP = `<!doctype html><title>Shop</title><h1>Checkout</h1>
@@ -43,14 +43,14 @@ let port = 0;
 let site = "";
 let key = "";
 let agent = ""; // the Browser's actor: its tools called as it calls them
-let dashboard: ChildProcess | null = null;
+let platform: ChildProcess | null = null;
 let siteServer: http.Server | null = null;
 
 function env(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) out[k] = v;
-  for (const k of ["AG_ACTOR", "AG_DASHBOARD", "AG_COMMAND", "ANTHROPIC_BASE_URL"]) delete out[k];
-  out.GALAXIA_DAEMON_STOPS_WITH_DASHBOARD = "1"; // its agent daemon stopped with the test's dashboard
+  for (const k of ["AG_ACTOR", "AG_PLATFORM", "AG_COMMAND", "ANTHROPIC_BASE_URL"]) delete out[k];
+  out.GALAXIA_DAEMON_STOPS_WITH_PLATFORM = "1"; // its agent daemon stopped with the test's platform
   Object.assign(out, appsEnv(true)); // no index of apps; the Browser app (e2e/apps.ts)
   return out;
 }
@@ -63,7 +63,7 @@ const freePort = () =>
     });
   });
 
-/** Each app's panel's origin, as the dashboard lists it: a port of the app's own (application_layer/server/
+/** Each app's panel's origin, as the platform lists it: a port of the app's own (application_layer/server/
  * app_ports.py), kept in the home. */
 const origins: Record<string, string> = {};
 async function originOf(app: string): Promise<URL> {
@@ -74,7 +74,7 @@ async function originOf(app: string): Promise<URL> {
   if (!origins[app]) throw new Error(`${app}: no such app listed`);
   return new URL(origins[app]);
 }
-/** A request to the dashboard, as its own page makes one: its JSON answer. `app`: to that app's own origin, as its panel
+/** A request to the platform, as its own page makes one: its JSON answer. `app`: to that app's own origin, as its panel
  * makes one (the Browser's routes, /api/w/<gatherer>/<instance>/...). */
 async function ask(route: string, body?: unknown, app?: string): Promise<Record<string, unknown>> {
   const at = app ? Number((await originOf(app)).port) : port;
@@ -215,7 +215,7 @@ test.beforeAll(async () => {
     "from ag.ag_harness.home import home",
     "h = home(); h.ensure()",
     "p = os.path.join(h.root, 'config.toml'); s = open(p).read()",
-    "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1) + '\\n[dashboard]\\nchat = \"headless\"\\n')",
+    "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1) + '\\n[platform]\\nchat = \"headless\"\\n')",
     "home().manager('g').init('g')",
   ].join("\n")], { cwd: REPO, env: { ...env(), AG_HOME: path.join(home, "ag") } });
   for (const [name, text] of [["index.html", SHOP], ["login.html", LOGIN], ["popup.html", POPUP], ["dialogs.html", DIALOGS],
@@ -234,10 +234,10 @@ test.beforeAll(async () => {
   await new Promise<void>((r) => siteServer!.listen(0, "127.0.0.1", r));
   site = `http://127.0.0.1:${(siteServer.address() as AddressInfo).port}/`;
   port = await freePort();
-  // ag run from this checkout (as the dashboard's own tests run it: tests/web_home.py), not one installed: the app's
+  // ag run from this checkout (as the platform's own tests run it: tests/web_home.py), not one installed: the app's
   // events are written with it
   const withAg = { ...env(), AG_COMMAND: `${PYTHON} -m ag.cli` };
-  dashboard = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
+  platform = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
   await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
   const made = await ask("/api/apps/start", { app: "browser", gatherer: "g", cwd: root, harness: "claude" });
@@ -247,9 +247,9 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (dashboard && dashboard.exitCode === null) {
-    const gone = new Promise((r) => dashboard!.once("exit", r));
-    dashboard.kill();
+  if (platform && platform.exitCode === null) {
+    const gone = new Promise((r) => platform!.once("exit", r));
+    platform.kill();
     await gone;
   }
   siteServer?.close();
@@ -267,7 +267,7 @@ test("a Browser's tab is a native page over its pane, and the agent's tools act 
     expect(Math.abs(shown.bounds.y - stage!.y)).toBeLessThan(2);
     expect(Math.abs(shown.bounds.width - stage!.width)).toBeLessThan(2);
 
-    // the dashboard zoomed out (⌘−, kept per host): the page still over its pane, not over what is below and right of it
+    // the platform zoomed out (⌘−, kept per host): the page still over its pane, not over what is below and right of it
     // -- the pane's place, in the page's pixels, times the zoom
     const zoomTo = (level: number) =>
       app.evaluate(({ BrowserWindow }, l) => BrowserWindow.getAllWindows()[0].webContents.setZoomLevel(l), level);
@@ -350,14 +350,14 @@ test("quitting the app pauses the Browser; the agent is told to ask for the app"
   }
 });
 
-// ---- step 3: what the dashboard draws over the screen elsewhere, and the user's own input, in the native page ----
+// ---- step 3: what the platform draws over the screen elsewhere, and the user's own input, in the native page ----
 
 /** The Browser's state, as a page showing it gets it first: its stream's first frame (the Browser app's galaxia_browser/
  * backend.py's `stream`, framed as galaxia_interface's frames.py frames one: its head's length and its data's, 4 bytes
  * each, then its head, {e: "state", s}). */
 function stateOf(): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
-    const at = Number(new URL(origins.browser).port); // (the Browser's own port: read as the dashboard started)
+    const at = Number(new URL(origins.browser).port); // (the Browser's own port: read as the platform started)
     const req = http.get({ host: "127.0.0.1", port: at, path: `/api/w/g/${key}/stream?native=1&page=e2e`,
       headers: { host: `127.0.0.1:${at}` } }, (res) => {
       let got = Buffer.alloc(0);
@@ -458,7 +458,7 @@ test("over the page: the agent's cues, Pick and Area, the user's click told, Esc
       );
     }
 
-    // a menu of the dashboard's over the pane: a still picture of the page in its place, the page back after
+    // a menu of the platform's over the pane: a still picture of the page in its place, the page back after
     await panel(page).locator(".bw-feed .line").click();
     await until(async () => (await pagesOf(app)).every((p) => !p.visible));
     expect(await panel(page).locator(".bw-stage > img").getAttribute("src")).toMatch(/^data:image\/png/);
@@ -470,9 +470,9 @@ test("over the page: the agent's cues, Pick and Area, the user's click told, Esc
   }
 });
 
-// Something of the dashboard's over the pane -- a card the size of a folder's hover card -- and gone again: the page
+// Something of the platform's over the pane -- a card the size of a folder's hover card -- and gone again: the page
 // swapped for its still picture and back with no blank between. Timed on both sides: in the app, when the page is
-// hidden and shown (polled every millisecond); in the dashboard, each frame, whether the still picture is drawn (shown
+// hidden and shown (polled every millisecond); in the platform, each frame, whether the still picture is drawn (shown
 // and decoded). (A card, not a hovered one: the app hiding or showing a page moves the window's real pointer, which in
 // a test is not where Playwright's is.)
 test("a card over the pane: the page hidden only once its picture is drawn, shown before the picture goes", async () => {
@@ -564,7 +564,7 @@ test("a page's dialogs, find, downloads and permission asks", async () => {
     expect((await tool("dialog", { accept: true })).error).toBe(false);
     await until(async () => (await pageText(app, url, "#out")) === "confirmed true");
 
-    // a prompt the user answers, in the dashboard's dialog over the page's still picture
+    // a prompt the user answers, in the platform's dialog over the page's still picture
     void tool("click", { ref: await refOnce('button "Prompt"'), expect: here });
     const card = panel(page).locator(".bw-stage > .dialog:not(.chooser)");
     await expect(card).toBeVisible({ timeout: 15_000 });
@@ -574,7 +574,7 @@ test("a page's dialogs, find, downloads and permission asks", async () => {
     await until(async () => (await pageText(app, url, "#out")) === "prompted Grace");
     await until(async () => (await pagesOf(app)).some((p) => p.url === url && p.visible));
 
-    // Cmd+F in the page: the dashboard's find bar, finding in the page as Chrome does
+    // Cmd+F in the page: the platform's find bar, finding in the page as Chrome does
     await native(app, url, [
       { type: "keyDown", keyCode: "F", modifiers: ["meta"] } as Electron.KeyboardInputEvent,
       { type: "keyUp", keyCode: "F", modifiers: ["meta"] } as Electron.KeyboardInputEvent,
@@ -651,7 +651,7 @@ test("a tab the agent opens while its pane shows something else: at the pane's s
     // the agent's screenshot of it, at half scale for a 2x screen, leaves it drawn at its own
     expect((await tool("screenshot", {})).error).toBe(false);
 
-    // shown while a menu of the dashboard's covers the pane: a picture of the page, not a blank
+    // shown while a menu of the platform's covers the pane: a picture of the page, not a blank
     await page.evaluate(() => {
       const d = document.createElement("div");
       d.id = "e2e-cover";
@@ -685,13 +685,13 @@ test("a tab the agent opens while its pane shows something else: at the pane's s
   }
 });
 
-/** Where the window's keys are: "dashboard" (its page), a native page's address, "" (none of them), or "away" (the
+/** Where the window's keys are: "platform" (its page), a native page's address, "" (none of them), or "away" (the
  * window not in front: no keys of its own). */
 const keysAt = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) => {
     const w = BrowserWindow.getAllWindows()[0];
     if (!w.isFocused()) return "away";
-    if (w.webContents.isFocused()) return "dashboard";
+    if (w.webContents.isFocused()) return "platform";
     const v = w.contentView.children.find((c) => (c as Electron.WebContentsView).webContents?.isFocused());
     return v ? (v as Electron.WebContentsView).webContents.getURL() : "";
   });
@@ -699,8 +699,8 @@ const keysAt = (app: ElectronApplication) =>
 // Chromium gives a page the keys when a navigation commits in it (a new site's page) and when it is sent
 // Page.bringToFront (the agent's tab switch); in Chrome only the tab shown has its page in the window, in the app every
 // Browser's every page is (keys.ts's keepsKeys), so an agent at work in a Browser out of sight took the keys from the
-// user typing in the dashboard.
-test("a page its agent works takes no keys from the dashboard, shown or out of sight; the user's press on it gives them", async () => {
+// user typing in the platform.
+test("a page its agent works takes no keys from the platform, shown or out of sight; the user's press on it gives them", async () => {
   const { app, page } = await launch();
   try {
     expect((await browserAsk("nav", { url: site })).done).toBe(site);
@@ -728,7 +728,7 @@ test("a page its agent works takes no keys from the dashboard, shown or out of s
       await front();
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.focus());
       await page.locator("#composer-text").focus();
-      await expect.poll(() => keysAt(app)).toBe("dashboard");
+      await expect.poll(() => keysAt(app)).toBe("platform");
     };
     // where the keys are with the window in front (the user's own clicks elsewhere on the screen meanwhile undone)
     const keysInFront = async () => {
@@ -748,11 +748,11 @@ test("a page its agent works takes no keys from the dashboard, shown or out of s
     await typing();
     expect((await tool("navigate", { url: red, expect: [{ js: "document.title === 'Shop'", why: "the shop" }] })).error).toBe(false);
     await drawn(red, true);
-    expect(await keysInFront()).toBe("dashboard");
+    expect(await keysInFront()).toBe("platform");
     expect((await tool("tabs", { action: "new", url: dialogs, expect: [{ js: "document.title === 'Red'", why: "the red page" }] })).error)
       .toBe(false);
     await drawn(dialogs, true);
-    expect(await keysInFront()).toBe("dashboard");
+    expect(await keysInFront()).toBe("platform");
 
     // out of sight (another screen tab shown, the task's Browser working in its own): the agent switching tabs, then
     // going elsewhere
@@ -762,20 +762,20 @@ test("a page its agent works takes no keys from the dashboard, shown or out of s
     expect((await tool("tabs", { action: "switch", index: 1, expect: [{ js: "document.title === 'Dialogs'", why: "the dialogs tab" }] }))
       .error).toBe(false);
     await new Promise((r) => setTimeout(r, 500));
-    expect(await keysInFront()).toBe("dashboard");
+    expect(await keysInFront()).toBe("platform");
     expect((await tool("navigate", { url: site, expect: [{ js: "document.title === 'Red'", why: "the red page" }] })).error).toBe(false);
     await drawn(site, false);
-    expect(await keysInFront()).toBe("dashboard");
+    expect(await keysInFront()).toBe("platform");
 
     // the user in another app (the app hidden): the agent's tab switch doesn't bring the window back in front -- as
-    // giving the dashboard the keys back there and then would -- and the keys are the dashboard's once it is
+    // giving the platform the keys back there and then would -- and the keys are the platform's once it is
     await app.evaluate(({ app: a }) => a.hide());
     await until(async () => (await keysAt(app)) === "away", 10_000);
     expect((await tool("tabs", { action: "switch", index: 2, expect: [{ js: `location.href === ${JSON.stringify(site)}`, why: "the shop" }] }))
       .error).toBe(false);
     await new Promise((r) => setTimeout(r, 500));
     expect(await keysAt(app)).toBe("away");
-    expect(await keysInFront()).toBe("dashboard");
+    expect(await keysInFront()).toBe("platform");
     expect((await tool("tabs", { action: "switch", index: 1, expect: [{ js: "document.title === 'Dialogs'", why: "the dialogs tab" }] }))
       .error).toBe(false);
 
@@ -812,7 +812,7 @@ test("a browser's keys on the page are the Browser's: zoom, a new tab with its a
     // (a browser's key acts as it goes down: Cmd+W's page is gone before it comes up)
     const press = (url: string, keyCode: string, more: string[] = []) =>
       native(app, url, [{ type: "keyDown", keyCode, modifiers: [mod, ...more] } as Electron.KeyboardInputEvent]);
-    // Cmd+= zooms the page in a step, Chrome's, not the dashboard: the address box says so; Cmd+0 back to 100%
+    // Cmd+= zooms the page in a step, Chrome's, not the platform: the address box says so; Cmd+0 back to 100%
     await press(site, "=");
     await until(async () => (await tabs())[0].zoom === 1.1, 10_000);
     const zoomOf = (u: string) => app.evaluate(({ BrowserWindow }, url) =>

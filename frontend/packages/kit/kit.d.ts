@@ -17,7 +17,7 @@ export interface AgKit {
     ...kids: AgKitChild[]
   ): HTMLElementTagNameMap[K];
   el(tag: string, attrs?: Record<string, AgKitAttr> | null, ...kids: AgKitChild[]): HTMLElement;
-  /** How long ago `t` (epoch seconds) was, as the dashboard says it: "45s ago", "3m ago", "2h ago", "4d ago"; "never"
+  /** How long ago `t` (epoch seconds) was, as the platform says it: "45s ago", "3m ago", "2h ago", "4d ago"; "never"
    * for none. */
   ago(t: number | null | undefined): string;
   /** `box`'s children made `kids`: each child of `box` the same as one of them (its markup) kept in its place, so a

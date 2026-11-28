@@ -3,7 +3,7 @@
 // the message (or, as the list has it, its lines made one). Or the news of a watch the actor asked for
 // (coordination.py's `update`, UPDATE): which actor is done, and how, then what it was asked and said. Chat draws one
 // with its sender's avatar and name (features/chat/Bubble.tsx); the list, as a line (crewLine). Its patterns are
-// coordination.py's (test_dashboard_coordination.py checks).
+// coordination.py's (test_platform_coordination.py checks).
 
 // prettier-ignore
 const ENVELOPE = /^Message from (the (?:gatherer|coordinator) agent(?: over (everything|"(?:[^"\\]|\\.)*"))?|actor ([\w-]+)(?:, ("(?:[^"\\]|\\.)*"))?)(?: \(answer it with: (?:ag actors send ([\w-]+) )?[^\n]*?\))?:\s+([\s\S]*)$/;

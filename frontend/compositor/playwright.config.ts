@@ -1,10 +1,10 @@
-// Browser tests of the dashboard (application_layer/server/DESIGN.md, step A0): the page as a reader uses it, on a home of
-// recorded sessions (tests/web_home.py) that the dashboard serves for the run, at a fixed clock and zone so every
+// Browser tests of the platform (application_layer/server/DESIGN.md, step A0): the page as a reader uses it, on a home of
+// recorded sessions (tests/web_home.py) that the platform serves for the run, at a fixed clock and zone so every
 // run draws the same page -- in each of the three engines: Chromium (Chrome's, the desktop app's), Firefox, and WebKit
 // (Safari's). Screenshots are kept per platform, Chromium's only: the other engines draw the same page with their own
 // fonts' rendering, a pixel off here and there, so their projects ignore screenshots (and check the rest of each test).
 //
-//   pnpm e2e                      run them in each engine, the three at once, each on dashboards of its own started
+//   pnpm e2e                      run them in each engine, the three at once, each on platforms of its own started
 //                                 for it at ports of its own (scripts/e2e.mjs): what one engine's run marks seen or
 //                                 opens does not reach another (AG_PYTHON: the Python with ag's dependencies; default
 //                                 python3). E2E_SERIAL=1: one engine after the other
@@ -19,7 +19,7 @@
 // pointer what it can't do across processes.
 //
 // Playwright's Firefox and WebKit: `corepack pnpm exec playwright install firefox webkit`. A test that can't run in an
-// engine for a reason outside the dashboard skips it there, saying why (`skipIn`, e2e/test.ts), or the one check that
+// engine for a reason outside the platform skips it there, saying why (`skipIn`, e2e/test.ts), or the one check that
 // can't:
 //   Firefox, WebKit   idle.spec (and long-lists.spec's layout count): layouts counted by Chrome's DevTools Protocol
 import { defineConfig, devices } from "@playwright/test";
@@ -27,7 +27,7 @@ import path from "node:path";
 
 const PORT = Number(process.env.AG_E2E_PORT || 47913);
 const ROOT = path.resolve(import.meta.dirname, "../..");
-// Two dashboards, each on a home of its own: the host's (PORT), with the test apps alone (tests/apps/: Notepad, Scribe,
+// Two platforms, each on a home of its own: the host's (PORT), with the test apps alone (tests/apps/: Notepad, Scribe,
 // Shelf), for the host's own tests; and one (PORT + 2) with no app at all, for the host's flows with none: BARE_SPECS.
 // Neither reads Galaxia's index of apps (GALAXIA_APPS_INDEX empty): their first run installs nothing, from nowhere
 const BARE_PORT = PORT + 2;
@@ -54,7 +54,7 @@ const USE = {
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: false,
-  workers: 1, // one dashboard, one home: tests that change it (panes, settings) run one at a time
+  workers: 1, // one platform, one home: tests that change it (panes, settings) run one at a time
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: [
@@ -104,7 +104,7 @@ export default defineConfig({
   ]),
   webServer: [
     {
-      // the page, the panel kit and the shipped apps' panels built first (what the dashboards serve: the page's build,
+      // the page, the panel kit and the shipped apps' panels built first (what the platforms serve: the page's build,
       // frontend/packages/kit's, apps/chat/panel's, apps/settings/panel's, apps/monitor/panel's and
       // apps/launcher/panel's) -- unless scripts/e2e.mjs built them, once for every engine's run (AG_E2E_BUILT) -- then
       // served on a home with the test apps

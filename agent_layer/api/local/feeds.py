@@ -1,9 +1,9 @@
 """Feeds: `state` and `changes` from the agent layer's `state` (DESIGN.md, "AgentAPI"; agent_layer/state/follow.py's
 Follower): an agent's state, and the agents changed after a version, each with the version it changed at.
 
-While the dashboard serves, the follower started with it (lifecycle.py's `start_watching`) answers, kept up by the
+While the platform serves, the follower started with it (lifecycle.py's `start_watching`) answers, kept up by the
 hub's rings -- the one the home's statuses are read from; otherwise one made for this API reads the log up to now at
-each call (no snapshot kept: what runs with no dashboard, its calls of the log alone). `new_events` and `output` are
+each call (no snapshot kept: what runs with no platform, its calls of the log alone). `new_events` and `output` are
 still to come.
 """
 
@@ -18,7 +18,7 @@ from .parts import AgentParts
 
 class FeedsCalls:
     parts: AgentParts
-    state_follower: Optional[Follower] = None       # the follower started with the dashboard (lifecycle.py)
+    state_follower: Optional[Follower] = None       # the follower started with the platform (lifecycle.py)
 
     def state(self, agent: str) -> ActorState:
         got = self._followed().state(agent)
@@ -30,7 +30,7 @@ class FeedsCalls:
         return self._followed().changes(since)
 
     def _followed(self) -> Follower:
-        """The follower, caught up: the dashboard's, else this API's own."""
+        """The follower, caught up: the platform's, else this API's own."""
         follower = self.state_follower
         if follower is None:
             follower = self.__dict__.setdefault("_own_follower", Follower(keep=False))

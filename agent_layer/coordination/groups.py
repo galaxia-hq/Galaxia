@@ -85,7 +85,7 @@ from home_kit import home, store
 
 GROUP = "group"
 ALONE = "self:"                 # an actor on its own: the group of one `self:<its channel>` (the policy's ALONE too)
-#: Held while a change of groups is made (`_whole`): ag's records, the apps moved, the dashboard's own rows -- half a second,
+#: Held while a change of groups is made (`_whole`): ag's records, the apps moved, the platform's own rows -- half a second,
 #: as an app's host moves it. A home read waits for it (`settled`: AgentAPI's `home_agents`), so none lists a change half
 #: made: an actor in its new group by ag's record, and in its old one too by its session's row (data.py's
 #: `_with_started`), still to move.
@@ -436,7 +436,7 @@ class Groups:
         if not ids:
             return []
         if not self.application.runs_apps():
-            raise GroupError("apps can only be moved by the dashboard that runs them")
+            raise GroupError("apps can only be moved by the platform that runs them")
         open_here = {i.id: i for i in self.application.app_instances(gatherer)}
         out, agents = [], _app_agents(gatherer)
         for i in ids:
@@ -485,7 +485,7 @@ class Groups:
              into: Optional[int] = None, dissolve: bool = False) -> dict:
         """The move done (module doc): {actors, apps, joined, from, to} -- `apps` the instances moved, `joined` those
         closed for `to`'s own one of their app, {id: its id} (`_folds`). GroupError: no such group or folder, a folder
-        of that name in the place it would go, or a record ag did not take -- nothing of the dashboard's then changed.
+        of that name in the place it would go, or a record ag did not take -- nothing of the platform's then changed.
         `dissolve`: the folder itself gone, what was in it at `into` instead (`split`'s). Once ag has it, the agent
         layer's own rows moved (`_rows`), the application told (AgentsMoved): it moves its own, and lets go of what the
         move leaves across groups."""
@@ -638,7 +638,7 @@ class Groups:
 
         -> {group: `to`, folder: the new folder's id, name, actors, apps, joined, from}. GroupError: not on the home's
         one database, no such group or folder, the same group, an actor on its own on either side, or a record ag did
-        not take -- nothing of the dashboard's then changed."""
+        not take -- nothing of the platform's then changed."""
         name, channels, insts = self._merging(gatherer, to, into)
         folds = self._folds(to, insts)
         tree = _tree(gatherer)

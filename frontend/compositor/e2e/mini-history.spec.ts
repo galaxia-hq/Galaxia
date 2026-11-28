@@ -258,7 +258,7 @@ test("a minimized pane's line between its box and its last lines, dragged: the r
   expect(Math.abs(b1 - (b0 + 100))).toBeLessThan(2); // the box 100px wider, the lines as much narrower
   expect(Math.abs(b1 + h1 - (b0 + h0))).toBeLessThan(2);
   const chatDoc = await chatDocument(page); // (kept by Chat, in its origin's storage: every pane's frame shares it)
-  const kept = Number(await chatDoc.evaluate(() => localStorage.getItem("ag-dashboard-mini-split")));
+  const kept = Number(await chatDoc.evaluate(() => localStorage.getItem("ag-platform-mini-split")));
   expect(kept).toBeCloseTo(b1 / (b1 + h1), 2);
   // the pane beside: the same share
   await expect
@@ -268,11 +268,11 @@ test("a minimized pane's line between its box and its last lines, dragged: the r
     })
     .toBe(Math.round(kept * 100));
   expect(Math.abs((await widths(fstrip)).reduce((a, b) => a + b) - (fb0 + fh0))).toBeLessThan(2);
-  // a share too small for a pane (made in a wider one, another page of the dashboard's: its change heard as a storage
+  // a share too small for a pane (made in a wider one, another page of the platform's: its change heard as a storage
   // event): its box held at 150px, the lines the rest -- the room still filled
   await chatDoc.evaluate(() => {
-    localStorage.setItem("ag-dashboard-mini-split", "0.2");
-    dispatchEvent(new StorageEvent("storage", { key: "ag-dashboard-mini-split" }));
+    localStorage.setItem("ag-platform-mini-split", "0.2");
+    dispatchEvent(new StorageEvent("storage", { key: "ag-platform-mini-split" }));
   });
   await expect.poll(async () => Math.round((await widths(fstrip))[0])).toBe(150);
   expect(Math.abs((await widths(fstrip)).reduce((a, b) => a + b) - (fb0 + fh0))).toBeLessThan(2);
@@ -300,7 +300,7 @@ test("a minimized pane's line between its box and its last lines, dragged: the r
   await strip.locator(":scope > .mini-grip").dblclick();
   const [b2, h2] = await widths(strip);
   expect(b2 / (b2 + h2)).toBeCloseTo(0.4, 1);
-  expect(await (await chatDocument(page)).evaluate(() => localStorage.getItem("ag-dashboard-mini-split"))).toBeNull();
+  expect(await (await chatDocument(page)).evaluate(() => localStorage.getItem("ag-platform-mini-split"))).toBeNull();
   await expect
     .poll(async () => {
       const [b, h] = await widths(fstrip);
@@ -335,6 +335,6 @@ test("a minimized pane's line between its box and its last lines, dragged: the r
   await expect(paneChat(frame).locator("html")).not.toHaveAttribute("data-mini-drag");
   await expect(fstrip.locator(":scope > .composer")).toHaveJSProperty("offsetWidth", 150); // as far left as it goes
   const chatNow = await chatDocument(page); // (the page loaded again since: its frame anew)
-  await expect.poll(() => chatNow.evaluate(() => localStorage.getItem("ag-dashboard-mini-split"))).not.toBeNull();
+  await expect.poll(() => chatNow.evaluate(() => localStorage.getItem("ag-platform-mini-split"))).not.toBeNull();
   await expect.poll(async () => Math.round((await widths(strip))[0])).toBeLessThan(Math.round(b0) - 10); // the page's own told
 });

@@ -25,9 +25,9 @@ interface Heed {
   actors: boolean;
   system: boolean;
 }
-const HEED_KEY = "ag-dashboard-notify";
+const HEED_KEY = "ag-platform-notify";
 /** Set once the choices this browser kept before Notifications was an app have been given it as its settings. */
-const CARRIED_KEY = "ag-dashboard-notify-carried";
+const CARRIED_KEY = "ag-platform-notify-carried";
 const heed = (() => {
   const v: Heed = { actors: true, system: true };
   const k = (prefs.json(HEED_KEY) || {}) as Record<string, unknown>;

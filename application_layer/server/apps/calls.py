@@ -1,5 +1,5 @@
-"""What an app in its own process asks of the dashboard: each call of galaxia_interface's definition (`CALLS`), served
-by what the dashboard already does, after the one capability check (capabilities.py):
+"""What an app in its own process asks of the platform: each call of galaxia_interface's definition (`CALLS`), served
+by what the platform already does, after the one capability check (capabilities.py):
 
     agents.attached, events.*, panels.*, notices.*,     the app host (app_host.py), as its Bound gives an app in its
     instances.list, data.folder, tools.call             process: insert, read, subscribe, tell, notify, ...
@@ -319,17 +319,17 @@ AT_WORK = ("opening", "working", "asking")
 
 
 def _interrupt(c: _Ctx, a: dict) -> None:
-    """Its turn stopped as Chat's Esc stops it: Esc typed into the terminal the dashboard runs for it (AgentAPI's
+    """Its turn stopped as Chat's Esc stops it: Esc typed into the terminal the platform runs for it (AgentAPI's
     `type`, as POST /api/terminal/input types the page's key) -- Esc is the key that stops a turn in every harness's
-    screen, held by the terminal while the dashboard's own keys go in (a message pasted: the runtime's STOP_KEYS) --
+    screen, held by the terminal while the platform's own keys go in (a message pasted: the runtime's STOP_KEYS) --
     and only while it works or asks, or a message sent to it opens its turn: never while it starts (Esc would answer
     its harness's first menu: "No" to trusting its folder) or is idle (Claude Code takes Esc twice for its rewind).
-    Refused: no terminal of the dashboard's (an agent run headless has none to stop it in); nothing to stop."""
+    Refused: no terminal of the platform's (an agent run headless has none to stop it in); nothing to stop."""
     channel = str(a["channel"])
     row = c.agents.session(channel)
     sid = (row or {}).get("session_id")
     if not sid or not row.get("terminal"):
-        raise AppError(f"{channel}: no terminal of the dashboard's to stop its turn in", 404)
+        raise AppError(f"{channel}: no terminal of the platform's to stop its turn in", 404)
     if row.get("status") == "starting":
         raise AppError(f"{channel} is starting: Esc would answer its harness's menu, not stop a turn", 409,
                        kind="busy")
@@ -581,7 +581,7 @@ CALLS.update(manage_apps.CALLS)                             # the app manager (`
 
 
 def served(system: Collection[str] = ()) -> List[str]:
-    """The calls the dashboard serves an app: what its hello lists (its backend's, its panel's) -- and the system
+    """The calls the platform serves an app: what its hello lists (its backend's, its panel's) -- and the system
     tier's of the system capabilities `system` (system_of: those an app of Galaxia's own asks), so that its
     `galaxia.has` says them."""
     return sorted(c for c in CALLS if c in definition.CALLS

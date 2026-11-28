@@ -1,8 +1,8 @@
 """An app's own Python: an app with dependencies -- its requirements.txt, or its pyproject.toml's [project]
 dependencies -- gets a virtual environment of its own as it is installed (installing.py), at <its folder>/.venv, with
 galaxia_app installed in it first, with the interface it is built on, galaxia_interface (this Galaxia's copies: what
-it was written against speaks with this dashboard), and its dependencies after. An app with none runs on Galaxia's own
-Python, galaxia_app found on its path (the dashboard's apps/process.py says where).
+it was written against speaks with this platform), and its dependencies after. An app with none runs on Galaxia's own
+Python, galaxia_app found on its path (the platform's apps/process.py says where).
 
 An app laid out as a Python package -- a pyproject.toml with a [project] name, and its modules in a package folder
 beside it (`notepad/backend.py`, its manifest's command `python -m notepad.backend`) -- has its folder installed in

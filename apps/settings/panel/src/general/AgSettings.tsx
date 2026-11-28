@@ -156,7 +156,7 @@ function ModelForm({ s, closePanel }: { s: Settings; closePanel?: () => void }) 
   const [note, setNote] = useState<Note | null>(null);
   const [busy, submit] = useSubmit(setNote);
   const notes = Object.entries(s.env || {}).map(
-    ([k, v]) => `${k}=${v} is set in this dashboard's environment and overrides config.toml.`,
+    ([k, v]) => `${k}=${v} is set in this platform's environment and overrides config.toml.`,
   );
   const shown: Note =
     note ??

@@ -1,6 +1,6 @@
 // A TASK or an APP NAMED by the user, as an actor is (apps/sidebar/panel/src/list/naming.ts's startItemRename): its name in its row
 // double-clicked (or F2 on its row), or its card's pencil -- a box with its name in it; Enter keeps what is typed, Esc
-// leaves it, nothing typed takes the name back. A task's name kept by the dashboard (POST /api/tasks rename), an app's
+// leaves it, nothing typed takes the name back. A task's name kept by the platform (POST /api/tasks rename), an app's
 // with its instance (POST /api/apps/rename), which its panel's head shows too and is named in by a double-click
 // (features/apps/naming.ts).
 import type { Page } from "@playwright/test";
@@ -31,7 +31,7 @@ test("a task named from its row and from its card; nothing typed: named by what 
   await box.fill("  Trip   plans ");
   await page.keyboard.press("Enter");
   await expect(row.locator(".name")).toHaveText("Trip plans");
-  await expect.poll(() => tasksNamed(page)).toEqual(["Trip plans"]); // kept by the dashboard
+  await expect.poll(() => tasksNamed(page)).toEqual(["Trip plans"]); // kept by the platform
 
   const card = await cardOf(page, row); // its card's pencil: the box in the card
   await card.locator(".act.rename").click();

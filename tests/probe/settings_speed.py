@@ -1,6 +1,6 @@
 """What the reader feels of Settings and the app manager (DESIGN.md, "The end", step H: Settings ported to the page's
 `galaxia`, then a first party app in a panel), measured in Chrome on two checkouts side by side -- each its own
-dashboard on the browser tests' home (tests/web_home.py --serve), its page as that checkout built it -- a round of each
+platform on the browser tests' home (tests/web_home.py --serve), its page as that checkout built it -- a round of each
 in turn, from a fresh page load: Settings opened from the logo (to its model's box showing the home's model), the app
 manager opened from it (to the installed apps' rows), an app from a folder checked (to the dialog asking to install
 it), installed (to the note saying so and its row), and uninstalled (to its row gone). Each timed from the press to the
@@ -54,7 +54,7 @@ def main() -> int:
                               cwd=os.path.join(W, "frontend/compositor"), env=env).returncode
     finally:
         for p in procs:
-            p.terminate()                   # serve.py stops its dashboard and daemon, and removes its home
+            p.terminate()                   # serve.py stops its platform and daemon, and removes its home
             try:
                 p.wait(60)
             except subprocess.TimeoutExpired:

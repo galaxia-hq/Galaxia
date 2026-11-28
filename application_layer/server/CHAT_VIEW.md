@@ -43,7 +43,7 @@ reads.
    interrupt or an error given up -> `stopped`. No time decides a state, except "not seen for long" (one window).
 
    What step 2 found it needs of what writes those events (each found by a recorded run, fixed where it is written):
-   - **The send, known before it is typed.** The dashboard wrote `chat_sent` through `ag home insert` in the
+   - **The send, known before it is typed.** The platform wrote `chat_sent` through `ag home insert` in the
      background: it landed ~0.2 s after ag stored the message it became, so the turn began without it, then moved.
      (Since step 13b's follow-up the agent layer writes it in its own process, in the order taken: milliseconds.)
      `sessions.send` keeps each send in memory ({cid, text, at}, the session's `sent`) before it types it, and rings
@@ -73,7 +73,7 @@ reads.
      its stop decides (`_over`). The actor list's status (data.py's `turn_over`) has the same gap: step 5.
    - **Esc waits until the harness has the message.** Typed 0.35 s after a first message, Esc reached Claude Code
      before it had submitted the message, and it let the key go by and answered; Chat said "Interrupting…" meanwhile.
-     A stop key now waits while the terminal's message box still holds the message the dashboard pasted
+     A stop key now waits while the terminal's message box still holds the message the platform pasted
      (sessions.py's `_unsent`, at most HOLD_MAX); and, a terminal the message started (its first prompt, on the command
      line), until the turn's first call is recorded (`_began`): Claude Code starting up lets Esc go by too.
    - **Esc before the harness recorded anything.** Codex stopped before the first call of a new session -- the call
@@ -85,7 +85,7 @@ reads.
      only up to SENT_BEFORE (1 s, for sends kept before this) after it: with 5 s, the same words sent again 4 s after
      an Esc (Codex keeps the stopped turn) took the first turn's place.
 
-2. **Sends carry an id.** The page makes a `cid` per send (the dashboard makes one if it does not); `/api/send` takes
+2. **Sends carry an id.** The page makes a `cid` per send (the platform makes one if it does not); `/api/send` takes
    it and `chat_sent` keeps it. The view sorts out each send once, by order (`_sorted_out`): the stored message it
    became (the newest unlinked send of its words before it), the hang-up that took it back, or still pending -- and
    the turn, the opening, the waiting message or the taken-back one carries the `cid`.
@@ -102,15 +102,15 @@ reads.
 ## Catching errors
 
 - **Recorded runs** (`tests/chat_runs/*.json`): each a live run on a scratch home -- the gatherer's rows for the actor
-  (events, reads, withdrawals, with their times), the session's states as the dashboard had them (sampled), and what
+  (events, reads, withdrawals, with their times), the session's states as the platform had them (sampled), and what
   the run did (sent, Esc) -- recorded by `tests/chat_runs/record.py`. Claude Code first: a send to an idle actor, Esc at
   0.3 s and resent, Esc while it answers, a message sent while it works and held for the turn's end, a tool call, a
   question; then Codex and Antigravity.
 - **Replay** (`tests/chat_replay.py`): the gatherer rebuilt as it stood at each moment of a run, and the view made
   there -- in order, and again with one source late by 0.4 s: the harness's record (ag follows its file), the
-  dashboard's events (a process of their own), the session, the new-task checks and builds. Not ag's conversation,
+  platform's events (a process of their own), the session, the new-task checks and builds. Not ag's conversation,
   reads and withdrawals against each other: ag writes them in order, and one read of the gatherer finds them so.
-- **What the stream sent**: each recording also keeps the `chat` events the dashboard's stream sent as it ran
+- **What the stream sent**: each recording also keeps the `chat` events the platform's stream sent as it ran
   (`streamed`), checked as they are.
 - **Checks** (`tests/chat_check.py`), over the sequence of views: no `done` or `idle` between two `working` states of
   one turn unless it stopped; a `cid` in one place at a time; turns only added at the end, but for one taken back; the
@@ -124,7 +124,7 @@ reads.
 2. `chat_view.py`, its model and route; the checks pass on every recorded run, late sources too. Done: 5 Claude Code
    runs and 3 Codex runs (a send; Esc before any words, and after its words began, each then the same words again),
    recorded again with the fixes above.
-3. Sends with a `cid`; the view's links. Done on the server (the page sends none yet: the dashboard makes one).
+3. Sends with a `cid`; the view's links. Done on the server (the page sends none yet: the platform makes one).
 4. The page draws the view (React); the legacy pieces above removed. Done:
    - The page keeps the latest view per actor (`state.chatView`, from the stream's `chat`, or a pane's `actor` event,
      which carries its actor's), and its own sends by id (`chatSends`) until the view has the id (bridge's `cidsOf`).

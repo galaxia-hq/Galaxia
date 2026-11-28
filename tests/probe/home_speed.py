@@ -10,7 +10,7 @@ the log followed from its start (what a daemon does once), one whole read of the
 first read kept between reads and the one after (nothing changed), each told of one channel changed (its longest one,
 and a short one), and the home's agents read whole as the background refresh did (`Kept._refresh`, where there is one).
 
-`server`: a dashboard on HOME at port P (its agent daemon started by it, ended with it): its first /api/home from its
+`server`: a platform on HOME at port P (its agent daemon started by it, ended with it): its first /api/home from its
 start, and again once warm (WARM_READS of them, with the server's and the daemon's CPU for each); the page's `home.watch`, its first item; the server's and the daemon's CPU over `--idle`
 seconds with that watch open; an event of the group's longest session stored as ag's hook stores it, until the watch
 brings the change; and a name given to an actor (POST /api/name: written through the daemon's writer, as Chat's message
@@ -131,9 +131,9 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
     os.environ["GALAXIA_HOME"] = home
     os.environ["AG_HOME"] = os.path.join(home, "ag")
     sys.path[:0] = PATHS
-    env = {k: v for k, v in os.environ.items() if k not in ("AG_DASHBOARD", "AG_ACTOR", "ANTHROPIC_BASE_URL")}
-    env.update(GALAXIA_DAEMON_STOPS_WITH_DASHBOARD="1", PYTHONPATH=os.pathsep.join(PATHS))
-    log = open(os.path.join(os.path.dirname(home), f"dashboard-{port}.log"), "a")
+    env = {k: v for k, v in os.environ.items() if k not in ("AG_PLATFORM", "AG_ACTOR", "ANTHROPIC_BASE_URL")}
+    env.update(GALAXIA_DAEMON_STOPS_WITH_PLATFORM="1", PYTHONPATH=os.pathsep.join(PATHS))
+    log = open(os.path.join(os.path.dirname(home), f"platform-{port}.log"), "a")
     out = {}
     began = time.time()
     proc = subprocess.Popen([sys.executable, "-m", "application_layer.server", "--home", home, "--port", str(port),
@@ -147,7 +147,7 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
                 break
             except OSError:
                 if proc.poll() is not None or time.time() - began > 900:
-                    raise SystemExit("no dashboard")
+                    raise SystemExit("no platform")
                 time.sleep(0.2)
         out["first_home_from_start_s"] = round(time.time() - began, 2)
         time.sleep(5)
@@ -176,7 +176,7 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
             while True:
                 try:
                     got = page.item(stream)
-                except Exception:  # noqa: BLE001 - the dashboard went
+                except Exception:  # noqa: BLE001 - the platform went
                     return
                 with lock:
                     items.append((time.perf_counter(), json.dumps(got)))

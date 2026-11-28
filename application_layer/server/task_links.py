@@ -45,7 +45,7 @@ from application_layer.server.app_backend import AppError
 from . import access, app_policy, tasks, tool_gateway
 
 RING: Optional[Callable] = None         # the server's hub.ring: the page told the tasks changed (server.py)
-#: the sessions started from the dashboard, each its row (AgentAPI's transitional `sessions`: server.py) -- who is a
+#: the sessions started from the platform, each its row (AgentAPI's transitional `sessions`: server.py) -- who is a
 #: gatherer agent, and the ids each is known by
 ROWS: Optional[Callable[[], List[dict]]] = None
 
@@ -218,7 +218,7 @@ def on_load(gatherer: str) -> None:
                 for c in sorted(host.attached.get(i, ())) if coordinator(c)]
     for i, c in lead:
         try:
-            host.detach(gatherer, i, c, by="dashboard")
+            host.detach(gatherer, i, c, by="platform")
         except AppError:
             continue
     if not tasks.grouped(gatherer):

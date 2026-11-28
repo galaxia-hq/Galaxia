@@ -2,7 +2,7 @@
 // dragging"): a panel drags something out -- the page drawing its label under the pointer, the press kept by the
 // panel's frame -- onto another app's panel that takes drops (Dock: tests/first_party_apps/), which is handed it; onto the page, which takes an actor (shown) and nothing it does not know; and the page's own drag (an
 // actor's row of the list) onto a panel. The test app is Beacon (tests/platform_apps/beacon/), on the platform's own
-// dashboard (playwright.config.ts's "platform" projects).
+// platform (playwright.config.ts's "platform" projects).
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { expect, oneProcess, test } from "./test";

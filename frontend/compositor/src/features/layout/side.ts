@@ -10,7 +10,7 @@ import { carriedRow } from "./moves";
 import { drawFullButton, drawHideButton } from "./SideButtons";
 import { closeOverlay, openOverlay, overlayShown, placeSlots, sideShaped } from "./slots";
 
-const LIST_KEY = "ag-dashboard-list";
+const LIST_KEY = "ag-platform-list";
 type Mode = "list" | "folded";
 let listMode: Mode = "list";
 function setListMode(to: string | null | undefined, keep = true): void {
@@ -97,12 +97,12 @@ function drawButtons() {
 // (elementFromPoint): a list slid in under a still pointer is under it, though the browser's own hover may not say so
 // till it moves -- and a pointer over a frame (the Sidebar's own) moves unseen.
 // Out over the panes, it floats over them (class "floats": features/apps/native.ts). In the ag app, a Browser's own page
-// there is drawn over everything of the dashboard's, the list too, till the app has put it out of sight under a picture
+// there is drawn over everything of the platform's, the list too, till the app has put it out of sight under a picture
 // of it. So the list slides out once the pages under where it goes are out of sight (COVER_WAIT at the most), and they
 // stay so till it has slid back (SLIDE_MS: its slide's time, features/page/layout.css). `peekAt`: "in"; "covering"
 // (floating, the pages being put out of sight, it not out yet); "out" (list-peek); "back" (sliding back, the pages
 // under it still covered).
-const HIDE_KEY = "ag-dashboard-list-hidden",
+const HIDE_KEY = "ag-platform-list-hidden",
   UNPEEK_MS = 300,
   SLIDE_MS = 160,
   COVER_WAIT = 400;
@@ -176,7 +176,7 @@ export function start(): void {
     root = document.documentElement;
   widthGrip(
     document.getElementById("side-grip")!,
-    "ag-dashboard-side-width",
+    "ag-platform-side-width",
     root,
     "--side-w",
     200,
@@ -189,7 +189,7 @@ export function start(): void {
   });
   railGrip.setAttribute("aria-hidden", "true");
   side.append(railGrip);
-  widthGrip(railGrip, "ag-dashboard-rail-width", root, "--rail-w", 76, (x) =>
+  widthGrip(railGrip, "ag-platform-rail-width", root, "--rail-w", 76, (x) =>
     Math.min(360, x - side.getBoundingClientRect().left),
   );
   if (!snap()) {

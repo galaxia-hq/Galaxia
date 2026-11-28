@@ -1,4 +1,4 @@
-// terminal_speed.py's driver: the dashboard's page in Chrome, the same terminal measured over the old routes and over
+// terminal_speed.py's driver: the platform's page in Chrome, the same terminal measured over the old routes and over
 // the page's galaxia. Run from frontend/compositor (its Playwright).
 import fs from "node:fs";
 import { createRequire } from "node:module";

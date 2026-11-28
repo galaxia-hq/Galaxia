@@ -1,5 +1,5 @@
 // What the conversation shows now: the server's view of it (types.ts's ChatView, chat_view.py's), and the page's own sends
-// the view does not have yet (the feed's `mine`: the dashboard has each from the moment it is sent, so a send is in the
+// the view does not have yet (the feed's `mine`: the platform has each from the moment it is sent, so a send is in the
 // view a moment later, by its id). Nothing here matches messages by their words or times: the view did that once.
 import type { ChatFeed, Current, Opening, Turn, Waits } from "./types";
 

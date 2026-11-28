@@ -83,7 +83,7 @@ def _boot_id() -> Optional[str]:
 def runs_under(pid, root) -> bool:
     """Whether process `pid` is `root` or runs under it (Linux's /proc): a harness whose command is a
     wrapper -- codex's `codex` starts the real codex as its child -- makes its calls from below the
-    process the dashboard started. False when either is not known, or it cannot be told."""
+    process the platform started. False when either is not known, or it cannot be told."""
     if not isinstance(pid, int) or not isinstance(root, int):
         return False
     for _ in range(16):

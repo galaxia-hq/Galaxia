@@ -1,6 +1,6 @@
 // In each Browser page (frontend/desktop/DESIGN.md, "What Electron leaves to the app"): the page's alert, confirm and prompt
 // asked of the app, which waits for the answer while the page waits, as for a browser's own dialog -- given by the
-// user in the dashboard's dialog, or by the agent (browsers.ts: shown to ag as Chrome's own dialog would be). Electron's
+// user in the platform's dialog, or by the agent (browsers.ts: shown to ag as Chrome's own dialog would be). Electron's
 // own dialogs can't be closed when ag answers them, and has no prompt at all.
 import { contextBridge, ipcRenderer } from "electron";
 

@@ -1,5 +1,5 @@
 """What an app may call (galaxia_interface's capabilities.py: what each call needs of its manifest), checked by the
-dashboard on every call of the `galaxia` object, whichever way it came: its backend's over its connection (calls.py),
+platform on every call of the `galaxia` object, whichever way it came: its backend's over its connection (calls.py),
 its panel's over postMessage. ONE function for both:
 
     check(host, app, instance, call, args, side="backend")

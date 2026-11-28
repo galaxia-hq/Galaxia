@@ -11,7 +11,7 @@ codex_home/
 node_modules/
 build/
 dist/
-# the dashboard's built front end (frontend/, application_layer/server/DESIGN.md): the page and the panel kit it serves
+# the platform's built front end (frontend/, application_layer/server/DESIGN.md): the page and the panel kit it serves
 # apps' panels, made by `python -m application_layer.server.page_build`, shipped in the package
 application_layer/server/static/
 application_layer/server/panel_kit/

@@ -20,10 +20,10 @@ other actor -- and the agent layer's own table, `sessions` in its database (home
     turns            how many of its turns have ended: after the first, a restart resumes it
     status           starting / running / idle / terminal / stopped / failed, as last seen
     last_error       why its last turn or process failed, if one did
-    kept             when (epoch seconds) its process was ended by the dashboard stopping -- a restart, a
+    kept             when (epoch seconds) its process was ended by the platform stopping -- a restart, a
                      crash -- or put away by it (`put_away`), not closed: it shows Idle, not Closed, until it
                      is opened again (here or elsewhere) or closed from the list; 0 when not kept
-    ended            when (epoch seconds) the dashboard's last process for it ended -- closed from the list,
+    ended            when (epoch seconds) the platform's last process for it ended -- closed from the list,
                      exited, hung up; not a codex turn's own end -- what tells it Closed where ag cannot tell
                      whether a process runs (no /proc: macOS); 0 when none has
     role             what the session is for, besides its messages: "coordinator", a coordinator agent
@@ -41,15 +41,15 @@ ends with a `result` line on its stdout. A message sent while a turn runs waits 
 turns it gives way (`ag home hold ... --yields`): another process opening the session -- a terminal
 resuming it -- stops it and takes the session over; before the next turn it stops giving way
 (`--keeps`), and if it was taken meanwhile the message is refused. A process that is gone (taken
-over, exited, the dashboard restarted) is started again on the next message, resuming the session
+over, exited, the platform restarted) is started again on the next message, resuming the session
 (`--resume`) once it has had a turn, or its harness has saved it (`resumes`).
 
 Any Claude Code session of a gatherer can be messaged so, not only one started here (`adopt`: it
 joins the table, to be resumed in the directory its calls named) -- while no other process has it
 open. ag records which process has each session open (`_open` in the gatherer's database: its
-launcher's claim, and each call's), and refuses a second one; the dashboard asks the same before
+launcher's claim, and each call's), and refuses a second one; the platform asks the same before
 it starts one (`holder`), and its own agent, run through ag, is refused like any other. The
-dashboard never takes a session from another live process, idle or not: only once it has ended. What the agent said is not kept here:
+platform never takes a session from another live process, idle or not: only once it has ended. What the agent said is not kept here:
 the page reads it from the gatherer, like every actor's history. Its stderr, and every line it
 printed, go to its log in the agent layer's own folder, <home>/agent_layer/logs/<session_id>.log.
 
@@ -65,32 +65,32 @@ terminal has the session, and a message sent from any view is typed into it -- p
 until it is closed (`stop`) or exits. Unix only: it needs `pty` (TERMINALS).
 
 Which a message OPENS, when the session has no terminal open, is the home's config.toml's to say
-(`chat_mode`): `[dashboard] chat = "terminal"`, the default, opens its terminal, the message given as its
+(`chat_mode`): `[platform] chat = "terminal"`, the default, opens its terminal, the message given as its
 first prompt (after `--`, so it is never read as an option), so the session is always seen in its own UI;
 `chat = "headless"` sends it to the `-p` agent above. Either way, a turn the agent is running takes
 the message after it, in the agent.
 
-A session whose process the dashboard's own end took (`close`, or a dashboard gone without one: what
+A session whose process the platform's own end took (`close`, or a platform gone without one: what
 it last recorded running) is KEPT: not closed by anyone, so shown Idle with no process, to be picked
-up by its next message or terminal. So is one whose process the dashboard PUT AWAY (`put_away`): an
+up by its next message or terminal. So is one whose process the platform PUT AWAY (`put_away`): an
 actor saved for later, left unused (saved.py's `Rest`). Closing it (`stop`), or its process ending any
 other way, clears it.
 
 A session that NEVER STARTED -- made (`create`), but no process of it ever had a turn, so its gatherer has
-nothing of it -- can be DISCARDED (`discard`): its row deleted, with every row the dashboard keeps of it as an
+nothing of it -- can be DISCARDED (`discard`): its row deleted, with every row the platform keeps of it as an
 actor (store.py's `discard_actor`), so it is listed nowhere, as if it had never been made.
 
 CODEX runs the same ways, through `ag ... codex`: in a terminal, its own interactive UI (`codex
 [resume <id>]`); headless, a process per turn, `codex exec --json
 [resume <id>] -` with the message on its stdin, ending with the turn. Codex chooses its thread's id,
-at its first call; a codex session started here is kept under the dashboard's id all the same, from that
+at its first call; a codex session started here is kept under the platform's id all the same, from that
 call on: ag is told it (`ag --channel <id>`) and keeps the run's own thread in that channel. The id is the
-session's for good. Codex's own (`harness_id`, `own_id`) is what the dashboard resumes it by and finds its
+session's for good. Codex's own (`harness_id`, `own_id`) is what the platform resumes it by and finds its
 records by, and it comes with that first call: in the gatherer, its turns' `model_call` events name it,
 and `codex exec`'s `thread.started` names it too.
 
 ANTIGRAVITY (agy) runs in a terminal only, its own interactive UI, whatever `chat_mode` says (its headless
-mode is not built): it chooses its conversation's id too, so it is kept under the dashboard's id as a codex
+mode is not built): it chooses its conversation's id too, so it is kept under the platform's id as a codex
 session is.
 
 A new gatherer, with no session yet, is made by `ag new <name>` (`new_gatherer`).
@@ -119,7 +119,7 @@ import harness_kit
 from agent_layer.api import roles
 from agent_layer.runtime.errors import NotAtBox, SessionError  # noqa: F401 - the runtime's errors, by these names
 from agent_layer.runtime.launch import (  # noqa: F401 - how an agent is launched, by the names its callers use
-    ACTOR_VAR, DASHBOARD_VAR, PARENT_SESSION, actor_env, ag_command, agent_env, channel_args, contributed_args, entry_env,
+    ACTOR_VAR, PLATFORM_VAR, PARENT_SESSION, actor_env, ag_command, agent_env, channel_args, contributed_args, entry_env,
     instructions, picks_id, taken_tools, trusts_folders)
 from home_kit import home, own, ptys, store
 
@@ -172,7 +172,7 @@ store.table("sessions", SCHEMA, added=ADDED, on_added=_added, actor="session_id"
 
 
 def log_path(session_id: str) -> str:
-    """Where the session's process writes: its stderr, every line it printed, and the dashboard's own lines."""
+    """Where the session's process writes: its stderr, every line it printed, and the platform's own lines."""
     return own.log_file(session_id)
 
 
@@ -387,17 +387,17 @@ def available(environ: Optional[Dict[str, str]] = None) -> List[str]:
 
 def chat_mode() -> str:
     """What a message opens for a session with no terminal open, of CHAT_MODES: the home's config.toml's
-    `[dashboard] chat`; "terminal" when it says none (or none of them), or cannot be read -- and always
+    `[platform] chat`; "terminal" when it says none (or none of them), or cannot be read -- and always
     "headless" where there are no terminals (TERMINALS)."""
     if not TERMINALS:
         return "headless"
     try:
         import tomllib
         with open(os.path.join(home.HOME, "config.toml"), "rb") as fh:
-            dashboard = tomllib.load(fh).get("dashboard")
+            platform = tomllib.load(fh).get("platform")
     except (OSError, ValueError):
         return "terminal"
-    mode = dashboard.get("chat") if isinstance(dashboard, dict) else None
+    mode = platform.get("chat") if isinstance(platform, dict) else None
     return mode if mode in CHAT_MODES else "terminal"
 
 

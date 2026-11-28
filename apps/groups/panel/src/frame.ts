@@ -11,7 +11,7 @@
 //   follow      layout.follow: the page's panes, panels and list following what a change took
 //   say         notify.say: a short note in the page
 //   close       ui.close: the overlay closed
-//   avatarSrc   the dashboard's own origin's /avatars/<id>.svg (galaxia.origin)
+//   avatarSrc   the platform's own origin's /avatars/<id>.svg (galaxia.origin)
 //   kept        this origin's localStorage (what was folded: the page's was its own origin's)
 import type { JSONObject } from "@galaxia/kit/galaxia";
 import type { GalaxiaFirstParty } from "@galaxia/kit/galaxia-system";

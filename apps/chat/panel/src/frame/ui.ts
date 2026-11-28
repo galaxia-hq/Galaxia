@@ -52,7 +52,7 @@ export const frameState = {
   avatar: "acting",
   /** Chat's earlier turns: "messages" or "whole" (its setting) */
   earlier: "messages",
-  /** what the terminals' view reads of the home: whether the dashboard runs terminals here */
+  /** what the terminals' view reads of the home: whether the platform runs terminals here */
   terminals: true as boolean | undefined,
   /** the home as the pane's parts read it: the harnesses' facts (Chat's stream's) and every group's actors */
   home(): PageHome | null {

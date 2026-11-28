@@ -3,7 +3,7 @@
 place of the page's routes, and what the compositor reads the home through. As defined (definition.SYSTEM): each behind
 its own system capability, a first party app's alone, the page's own (`layout`, the look, the computer's notifications)
 the panel's to make; checked by the one check; answered by FakeGalaxia (the Python one: the kit's and @galaxia/app's
-have their own tests). Through a real dashboard on a test home, as a first party panel makes them: the home read and
+have their own tests). Through a real platform on a test home, as a first party panel makes them: the home read and
 followed (its open instances among it, by topic), the apps listed, the monitor, what was seen; the home arranged
 (actors started and saved, groups, folders, tasks, apps opened, named, closed) as the page's routes arrange it; an
 instance's word followed and a handler handed to its panel; a notification dismissed. The page's own calls (`where`
@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from application_layer.installer import finding  # noqa: E402
-from application_layer.testing import Dashboard, HomeBase, Panel, write_app  # noqa: E402
+from application_layer.testing import Platform, HomeBase, Panel, write_app  # noqa: E402
 from galaxia_app import system  # noqa: E402
 from galaxia_app.testing import EMPTY_HOME, FakeGalaxia  # noqa: E402
 from galaxia_interface import capabilities as rules  # noqa: E402
@@ -204,14 +204,14 @@ class FakeTest(unittest.TestCase):
             system.at(here).home.read()
 
 
-class DashboardTest(HomeBase):
-    """A dashboard on a test home (group g: c1 on Codex, c2 on Claude Code), the sessions' tests' fake ag run for an
+class PlatformTest(HomeBase):
+    """A platform on a test home (group g: c1 on Codex, c2 on Claude Code), the sessions' tests' fake ag run for an
     agent started; the shell's app first party, asking every capability of the shell's (and `notify`), and one asking
     `chat` alone."""
 
     def setUp(self):
         super().setUp()
-        from test_dashboard_sessions import FAKE_AG
+        from test_platform_sessions import FAKE_AG
         fake = os.path.join(self.tmp.name, "fake_ag.py")
         with open(fake, "w") as fh:
             fh.write(FAKE_AG)
@@ -225,7 +225,7 @@ class DashboardTest(HomeBase):
         self.work = tempfile.mkdtemp(dir=self.tmp.name)
         caps = "\n".join(f"{c} = true" for c in (*SHELL, "notify"))          # (notify: a notice to dismiss)
         folders = [app(first, "side", caps), app(first, "pane", "chat = true")]
-        self.d = Dashboard(apps=folders, live_updates=True).within(self)
+        self.d = Platform(apps=folders, live_updates=True).within(self)
         self.inst = self.d.open("side", "g", self.work)
         self.p = Panel(self.d, "side", self.inst, timeout=20)
         self.addCleanup(self.p.close)

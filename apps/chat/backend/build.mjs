@@ -2,7 +2,7 @@
 // src/main.ts and all it imports -- @galaxia/app, and any other dependency -- bundled into one ES module for Node,
 // dist/backend.mjs, which its manifest's command runs (`node backend/dist/backend.mjs`, in apps/chat). Node's own
 // modules stay imports. Run by the front end's build with the page's (application_layer/server/page_build.py: `ag
-// dashboard` in a checkout, a wheel's build) and by the tests (tests/node_apps.py, scripts/e2e.mjs). Written whole or
+// platform` in a checkout, a wheel's build) and by the tests (tests/node_apps.py, scripts/e2e.mjs). Written whole or
 // not at all (a file beside it, renamed), so a backend started meanwhile reads the one before.
 import fs from "node:fs";
 import path from "node:path";

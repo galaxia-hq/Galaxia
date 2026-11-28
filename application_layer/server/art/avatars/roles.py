@@ -13,7 +13,7 @@ BOARD = "#a0683a"       # the clipboard's board
 
 
 # A role's picture is not drawn on a circle, as every other avatar is, but on a badge of its own -- a hexagon edged in
-# gold -- so it is never taken for one of them. The badge is the picture's FRAME, a group the dashboard takes away when it
+# gold -- so it is never taken for one of them. The badge is the picture's FRAME, a group the platform takes away when it
 # shows the character alone (application_layer/server/avatars.py's `bare`), as it takes away another avatar's circle.
 GOLD = "#f5b400"
 FRAME = ('<g data-frame="1"><path d="M32 3.2 L57.2 17.6 V46.4 L32 60.8 L6.8 46.4 V17.6Z" fill="{bg}" stroke="{gold}" '

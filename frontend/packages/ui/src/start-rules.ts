@@ -109,7 +109,7 @@ export function shortDir(d: string | null | undefined): string {
   return all.length > 40 && parts.length > 3 ? `…/${parts.slice(-2).join("/")}` : all;
 }
 
-// THE HARNESSES a new actor can run on here: those the home lists (ag's config.toml, and installed) that the dashboard
+// THE HARNESSES a new actor can run on here: those the home lists (ag's config.toml, and installed) that the platform
 // runs (harness_kit's `runs`); those that can give an app's agent its tools (`mcp`).
 export const startable = (home: StartHome | null | undefined): string[] =>
   (home?.harnesses || []).filter((h) => !!home?.harness_info?.[h]?.runs);
@@ -118,7 +118,7 @@ export const tooledOf = (home: StartHome | null | undefined, hs: string[]): stri
 /** A harness's name for a person. */
 export const harnessLabel = (home: StartHome | null | undefined, h: string | null | undefined): string =>
   home?.harness_info?.[h || ""]?.label || "Unknown harness";
-/** The harnesses the dashboard runs, by their names: "Claude Code, Codex or Antigravity". */
+/** The harnesses the platform runs, by their names: "Claude Code, Codex or Antigravity". */
 export function runnableNames(home: StartHome | null | undefined, join: string): string {
   const names = Object.keys(home?.harness_info ?? {})
     .filter((h) => !!home?.harness_info?.[h]?.runs)
@@ -203,7 +203,7 @@ export function placeNow(home: StartHome, p: unknown, selected: string | null): 
   const f = folderById(home, g.name, q.folder);
   return { g: g.name, folder: f && !folderClosed(home, g, f) ? f.id : null };
 }
-/** The latest start the home has -- of the actors the dashboard started (a session), the one made last, neither a
+/** The latest start the home has -- of the actors the platform started (a session), the one made last, neither a
  * coordinator agent nor an app's own: where it started (its group, the folder it was filed in; on its own) and on what
  * harness, and its channel. null: none. */
 export function latestStart(home: StartHome): { place: Place; harness: string; channel: string } | null {
@@ -257,7 +257,7 @@ export function placesOf(home: StartHome): { place: Place; name: string; depth: 
   return out;
 }
 /** The directory a new actor at place `p` starts in: its group's latest active actor's (on its own: any actor's), else
- * the dashboard's own; from the home folder. */
+ * the platform's own; from the home folder. */
 export function placeCwd(home: StartHome, p: Place | null, under: StartGroup | null): string {
   const g = p && (p.alone ? everyActor(home) : groupOfPlace(home, p, under));
   return tildePath((g && startCwd(g)) || home.cwd || "", home.home_dir);

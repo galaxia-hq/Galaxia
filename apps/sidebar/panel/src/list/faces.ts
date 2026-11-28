@@ -13,7 +13,7 @@ function make(tag: string, attrs: Record<string, string | null | undefined>, ...
   for (const kid of kids) if (kid) n.append(kid);
   return n;
 }
-// (from the dashboard's own origin: the Sidebar's frame is on its app's)
+// (from the platform's own origin: the Sidebar's frame is on its app's)
 const markSrc = (o: AppItem) => `${galaxia.origin}/apps/mark/${encodeURIComponent(o.app.name)}.svg`;
 const icon = (name: string, size: number) => L.helpers.strokeIcon(L.helpers.ICONS[name], size);
 

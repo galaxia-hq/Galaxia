@@ -1,6 +1,6 @@
 """LocalAgentAPI's agents (agent_layer/api/local/agents.py): each call done with today's sessions, groups, names and
 coordinator agents, its refusals AgentAPI's, and the transitional calls today's routes and saved.py read. A fake ag
-answers each message (test_dashboard_sessions.py's); no real agent runs."""
+answers each message (test_platform_sessions.py's); no real agent runs."""
 
 import json
 import os
@@ -21,7 +21,7 @@ from agent_layer.coordination import coordination, groups  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.state import live  # noqa: E402
-from test_dashboard_sessions import SessionsBase  # noqa: E402
+from test_platform_sessions import SessionsBase  # noqa: E402
 
 
 class AgentsBase(SessionsBase):
@@ -117,7 +117,7 @@ class SendTest(AgentsBase):
         del self.asks[sid]
         with self.assertRaisesRegex(Refused, "the message is empty"):
             self.api.send(sid, "  ")
-        with self.assertRaisesRegex(Refused, "no session nope started from the dashboard"):
+        with self.assertRaisesRegex(Refused, "no session nope started from the platform"):
             self.api.send("nope", "hi")
 
     def test_a_message_its_terminal_cannot_take_says_what_its_box_holds(self):
@@ -270,7 +270,7 @@ class ActorsOpTest(AgentsBase):
     def test_refused_as_coordination_refuses(self):
         with self.assertRaisesRegex(Refused, "no `ag actors nope`"):
             self.api.actors_op("a1", "nope", {})
-        self.crew.list.side_effect = coordination.CoordinationError("no actor a1 in this dashboard's home")
+        self.crew.list.side_effect = coordination.CoordinationError("no actor a1 in this platform's home")
         with self.assertRaisesRegex(Refused, "no actor a1"):
             self.api.actors_op("a1", "list", {})
         self.api.parts.crew = None

@@ -79,8 +79,8 @@ test("the head's buttons sit together: the column's hide right after the Sidebar
     await page.evaluate(
       ([l, r]) => {
         for (const [k, v] of [
-          ["ag-dashboard-side-width", l],
-          ["ag-dashboard-rail-width", r],
+          ["ag-platform-side-width", l],
+          ["ag-platform-rail-width", r],
         ] as const)
           if (v) localStorage.setItem(k, String(v));
           else localStorage.removeItem(k);
@@ -156,7 +156,7 @@ test("the rail groups the actors by gatherer, names each, says who it is hovered
 test("the rail's avatars have the list's bookmark and ×, over their corners: pressed, they save or close, not show", async ({
   page,
 }) => {
-  // the home as the server has it, but the Claude Code actor's process run by the dashboard, so it can be closed (its
+  // the home as the server has it, but the Claude Code actor's process run by the platform, so it can be closed (its
   // stream held back, so the server's own home does not replace it)
   await homeRouted(page, (home) => {
     const claude = home.gatherers
@@ -187,7 +187,7 @@ test("the rail's avatars have the list's bookmark and ×, over their corners: pr
   const claude = rail.locator(".r-actor", { hasText: CLAUDE });
   const codex = rail.locator(".r-actor", { hasText: CODEX });
   await expect(claude.locator(".close-btn")).toHaveCount(1);
-  await expect(codex.locator(".close-btn")).toHaveCount(0); // no process of it the dashboard runs: none to close
+  await expect(codex.locator(".close-btn")).toHaveCount(0); // no process of it the platform runs: none to close
   // one under the other at the tile's left, beside the avatar -- the bookmark on top: no taller for them, and shown
   // only while hovered
   const [tile, pic, bookmark, x] = await Promise.all(

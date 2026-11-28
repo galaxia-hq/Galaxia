@@ -19,7 +19,7 @@ export function renderPane(p: Pane): void {
   // no panel: no actor in it yet (its home not come), or no Chat here to draw it
   p.controls.replaceChildren();
   const why = SNAPSHOT
-    ? "A snapshot keeps the list alone: open the dashboard to see an actor's conversation."
+    ? "A snapshot keeps the list alone: open the platform to see an actor's conversation."
     : !state.home || !link.apps.readYet()
       ? "Loading…"
       : !p.c

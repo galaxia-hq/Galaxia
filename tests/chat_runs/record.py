@@ -2,14 +2,14 @@
 
     python tests/chat_runs/record.py --home HOME --port PORT --gatherer G --channel C --out RUN.json [--drive DRIVE.json]
 
-While it runs (until Ctrl-C, or --seconds): every 50 ms, the session's state as the dashboard on PORT has it (its
-`/api/home` row), what the dashboard's stream sends Chat of it (each `chat` event: `streamed`), and the rows of the
+While it runs (until Ctrl-C, or --seconds): every 50 ms, the session's state as the platform on PORT has it (its
+`/api/home` row), what the platform's stream sends Chat of it (each `chat` event: `streamed`), and the rows of the
 gatherer that change in place -- the withdrawals (a message taken back, then
 sent again, is withdrawn and restored), the builds and the task checks. Then: the gatherer's schema, its event types,
 and every row of the actor's (and of no actor's) events and reads, each with the time it was stored. `--drive`: what
 the run did, as the test driver logged it ({"marks": [[ms, "key Escape"], ...]}), kept as the run's `actions`.
 
-A run is recorded on a scratch home, never a real one (repo-workflow): the dashboard and the gatherer both read only.
+A run is recorded on a scratch home, never a real one (repo-workflow): the platform and the gatherer both read only.
 """
 
 import argparse
@@ -78,7 +78,7 @@ def trimmed(row: dict, types: dict) -> dict:
 
 
 def session_of(port: int, gatherer: str, channel: str):
-    """The actor's session as the dashboard has it (its `/api/home` row's `session`), with the actor's status."""
+    """The actor's session as the platform has it (its `/api/home` row's `session`), with the actor's status."""
     home = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/home", timeout=2).read())
     for g in home.get("gatherers") or []:
         if g.get("name") != gatherer:
@@ -92,7 +92,7 @@ def session_of(port: int, gatherer: str, channel: str):
 
 
 def follow(port: int, gatherer: str, channel: str, out: list, stop: list) -> None:
-    """What the dashboard's stream (`/api/stream`) sends Chat of the actor, as it comes: each `chat` event, appended to
+    """What the platform's stream (`/api/stream`) sends Chat of the actor, as it comes: each `chat` event, appended to
     `out` as {at, view} -- until `stop`."""
     q = urllib.parse.urlencode({"gatherer": gatherer, "channel": channel})
     while not stop[0]:
@@ -111,7 +111,7 @@ def follow(port: int, gatherer: str, channel: str, out: list, stop: list) -> Non
                         if name == "chat":
                             out.append({"at": time.time(), "view": json.loads("\n".join(data))})
                         name, data = None, []
-        except Exception:  # noqa: BLE001 - the dashboard busy, or restarted: open it again
+        except Exception:  # noqa: BLE001 - the platform busy, or restarted: open it again
             time.sleep(0.2)
 
 
@@ -143,7 +143,7 @@ def main(argv=None) -> int:
             now = time.time()
             try:
                 got = session_of(a.port, a.gatherer, a.channel)
-            except Exception:  # noqa: BLE001 - the dashboard busy for a moment: the next sample
+            except Exception:  # noqa: BLE001 - the platform busy for a moment: the next sample
                 got = None
             if got is not None and (not sessions or sessions[-1]["state"] != got):
                 sessions.append({"at": now, "state": got})

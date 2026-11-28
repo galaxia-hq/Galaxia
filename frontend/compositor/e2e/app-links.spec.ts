@@ -128,7 +128,7 @@ test("a file's path an agent writes opens in the app open in the group that take
   await openActor(page, CLAUDE);
   const link = await says(page, "said-6", `In [paths.txt](${file}#L2).`);
   await expect(link).toHaveAttribute("data-path", "");
-  await expect(link).not.toHaveAttribute("target", /./); // not the browser's: no tab of this dashboard's address
+  await expect(link).not.toHaveAttribute("target", /./); // not the browser's: no tab of this platform's address
   const pages = page.context().pages().length;
   await link.click();
   const shown = appPane(page, "shelf").filter({ visible: true });

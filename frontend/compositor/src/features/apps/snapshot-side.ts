@@ -1,4 +1,4 @@
-// THE SIDEBAR IN A SNAPSHOT (a page that stands alone, its data inside it: `ag dashboard --out`; index.html's
+// THE SIDEBAR IN A SNAPSHOT (a page that stands alone, its data inside it: `galaxia --out`; index.html's
 // AG_SNAPSHOT): with no server there is no app's origin to load the Sidebar's panel from, nor a connection for it --
 // so the snapshot carries the Sidebar's snapshot build (apps/sidebar/panel's `vite build --mode snapshot`: one script,
 // the kit's fake galaxia in it, fed the snapshot's home: @galaxia/kit/snapshot), its SNAPSHOT.side (the server's

@@ -1,26 +1,26 @@
-"""A panel's own connection to the dashboard, by hand, for an app's tests: what its panel's `Galaxia.connect()` opens --
+"""A panel's own connection to the platform, by hand, for an app's tests: what its panel's `Galaxia.connect()` opens --
 a WebSocket on the app's own origin (/_galaxia/ws), speaking galaxia_interface's protocol -- so a test makes the calls
 its panel makes, as its panel: checked as a panel's are, each connection an editor of the shared files of its own
 (docs.open, docs.edit, docs.aware, docs.hold).
 
-    with Panel(d, "my_app", inst) as p:                 # d: a Dashboard (dashboard.py); inst: an instance it opened
+    with Panel(d, "my_app", inst) as p:                 # d: a Platform (platform.py); inst: an instance it opened
         got = p.call("docs.open", {"path": f, "root": d, "client": 1})     # {"stream": its id}
         init = p.item(got["stream"], "init")            # a stream's next item of that name (`name` of {name, value})
         p.call("docs.edit", {"path": f, "root": d, "update": b"..."})      # {"value": ...}, or {"error", "message"}
 
 Its handlers, as a panel registers them: `p.handle("panel_tool", fn)` -- fn(args) -> its answer (a tool's: text,
-JSON, or {content, isError}), or raises to refuse it (a tool's error result) -- answered whenever the panel reads the dashboard's call of it; `with
+JSON, or {content, isError}), or raises to refuse it (a tool's error result) -- answered whenever the panel reads the platform's call of it; `with
 p.serving():` reads (and answers) in a thread of its own meanwhile, for a call the test makes that waits on the panel
-(Dashboard.panel_tool). `p.asked("settings_changed")`: the args of the dashboard's next call of a handler, kept for it.
+(Platform.panel_tool). `p.asked("settings_changed")`: the args of the platform's next call of a handler, kept for it.
 `p.id`: the connection's id, as the app's backend is told it (panels.on_open) and its requests carry it
 (X-Galaxia-Panel: `headers`).
 
-`Panel.page(d)`: the page's own connection instead (`/_galaxia/ws` on the dashboard's own origin: the compositor's,
+`Panel.page(d)`: the page's own connection instead (`/_galaxia/ws` on the platform's own origin: the compositor's,
 bound to no instance -- application_layer/server/api/page_socket.py), as the page's `galaxia` makes its calls.
 
 Bytes go as the protocol carries them: each bytes value of a message `{"$bytes": [offset, length]}` in it, the bytes
 in a binary frame after it. What comes that is not the answer waited for (a stream's items, a handler's call of the
-dashboard's) is kept, for `item` and `next`. Uses wsproto, a dependency of the dashboard's."""
+platform's) is kept, for `item` and `next`. Uses wsproto, a dependency of the platform's."""
 
 import contextlib
 import itertools
@@ -63,8 +63,8 @@ def _unpack(value: Any, blob: bytes) -> Any:
 
 
 class Panel:
-    """A panel of `app`'s instance `instance`, connected to dashboard `d` (a Dashboard) -- or, `port` and `origin`
-    given, to any dashboard; no instance, the page's own connection -- its hellos exchanged (module doc). `timeout`:
+    """A panel of `app`'s instance `instance`, connected to platform `d` (a Platform) -- or, `port` and `origin`
+    given, to any platform; no instance, the page's own connection -- its hellos exchanged (module doc). `timeout`:
     how long each wait is."""
 
     def __init__(self, d: Any = None, app: str = "", instance: Any = None, port: Optional[int] = None,
@@ -97,7 +97,7 @@ class Panel:
 
     @classmethod
     def page(cls, d: Any, origin: Optional[str] = None, timeout: float = 10.0) -> "Panel":
-        """The page's own connection to dashboard `d` (module doc): from `origin` (the dashboard's own, by default)."""
+        """The page's own connection to platform `d` (module doc): from `origin` (the platform's own, by default)."""
         return cls(port=d.port, origin=origin or d.url, timeout=timeout)
 
     @property
@@ -147,7 +147,7 @@ class Panel:
                 return
 
     def _answered(self, m: Any) -> bool:
-        """A handler's call of the dashboard's this panel registered a function for: answered."""
+        """A handler's call of the platform's this panel registered a function for: answered."""
         if not (isinstance(m, dict) and "id" in m and isinstance(m.get("call"), str) and m["call"] in self.handlers):
             return False
         try:
@@ -165,11 +165,11 @@ class Panel:
         return True
 
     def handle(self, name: str, fn: Any) -> None:
-        """fn(args) answers the dashboard's calls of handler `name` (panel_tool, settings_changed, ...) from now on."""
+        """fn(args) answers the platform's calls of handler `name` (panel_tool, settings_changed, ...) from now on."""
         self.handlers[name] = fn
 
     def asked(self, name: str) -> dict:
-        """The args of the dashboard's next call of handler `name` (one come already first), what else came kept."""
+        """The args of the platform's next call of handler `name` (one come already first), what else came kept."""
         def mine(m: Any) -> bool:
             return isinstance(m, dict) and m.get("call") == name and "id" in m
         deadline = time.time() + self.timeout
@@ -187,7 +187,7 @@ class Panel:
     @contextlib.contextmanager
     def serving(self):
         """Its messages read -- and its handlers' calls answered -- in a thread of its own while the block runs: for a
-        call the test makes that waits on the panel (Dashboard.panel_tool)."""
+        call the test makes that waits on the panel (Platform.panel_tool)."""
         stop = threading.Event()
         watch = selectors.DefaultSelector()            # (not select.select: a process of many files has fds past 1024)
         watch.register(self.sock, selectors.EVENT_READ)

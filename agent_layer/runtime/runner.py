@@ -5,7 +5,7 @@ messages from Chat), and its COMMANDS: send, stop, answer, type, resize, rename,
 discard -- each handed to it by the registry (registry.py) and run in order on the runner's own thread (`call`), the
 caller waiting for its answer. One agent's slow step -- typing into a terminal that waits for its message box, starting
 its process, waiting for the one before it to end -- holds up its own commands only. A key that stops a turn (Esc) is
-no command: the registry gives it to the terminal at once (`type`), which holds it while the dashboard's own keys --
+no command: the registry gives it to the terminal at once (`type`), which holds it while the platform's own keys --
 the commands that type, handed here and not done (`keys_ahead`) -- go in.
 
 LOCKING. `lock` (re-entrant) guards the session's state: which drivers it has (`terminal`, `agent`), their flags and
@@ -17,7 +17,7 @@ meanwhile. What the page reads of it (the registry's `list`, `chat_row`) is read
 `_waiting` guards the queue of commands alone, never held while one runs.
 
 Its thread starts with its first command and ends after IDLE_SECONDS with none; the next starts another. Closed (the
-dashboard's end: `begin_close`, `finish_close`), it refuses what comes after, and what was waiting.
+platform's end: `begin_close`, `finish_close`), it refuses what comes after, and what was waiting.
 """
 
 import collections
@@ -39,7 +39,7 @@ from agent_layer.runtime.errors import NotAtBox, SessionError
 from home_kit import ptys, store
 
 IDLE_SECONDS = 30.0                # a runner's thread with no command this long ends; the next command starts another
-CLOSING = "the dashboard is closing"   # what a command refused at the dashboard's end says
+CLOSING = "the platform is closing"   # what a command refused at the platform's end says
 TOOLS_WAIT = 10.0                  # a terminal's first message waits for its MCP servers to list their tools at most this
                                    # long after its message box first shows (`_first_message`), then goes without them
 TOOLS_TAKEN = 0.2                  # once they have: how long the harness is given to take the list in
@@ -70,7 +70,7 @@ class Runner:
         self.rename_held: Optional[str] = None   # the command naming it, held for its turn's end (`rename`)
         self.sent: List[dict] = []               # its latest messages from Chat ({cid, text, at}), kept as each came,
         #                                          before it was typed: Chat's view (chat_view.py) knows them at once
-        self.closing = False                     # the dashboard's end: commands refused
+        self.closing = False                     # the platform's end: commands refused
         self.ending: Tuple[Optional[Terminal], Optional[HeadlessAgent]] = (None, None)   # what it ended (`begin_close`)
         self._commands: "collections.deque[_Command]" = collections.deque()
         self._waiting = threading.Condition()    # `_commands`, `_worker`, `_working`
@@ -84,7 +84,7 @@ class Runner:
     def call(self, do: Callable[..., Any], *args, **kwargs) -> Any:
         """`do(*args, **kwargs)` run on this runner's thread, after the commands handed to it before: what it returns,
         or what it raises, once it has. On the runner's own thread (a command of its own), at once. SessionError
-        (CLOSING) at the dashboard's end."""
+        (CLOSING) at the platform's end."""
         if threading.current_thread() is self._worker:
             return do(*args, **kwargs)
         command = _Command(lambda: do(*args, **kwargs))
@@ -225,7 +225,7 @@ class Runner:
         with self.lock:
             s = self.row()
             if s is None:
-                raise SessionError(f"no session {sid} started from the dashboard")
+                raise SessionError(f"no session {sid} started from the platform")
             if self.terminal is not None:            # its terminal has it: typed there
                 t = self.terminal
                 if clear is None:
@@ -268,7 +268,7 @@ class Runner:
         with self.lock:
             s = self.row()
             if s is None:
-                raise SessionError(f"no session {sid} started from the dashboard")
+                raise SessionError(f"no session {sid} started from the platform")
             t = self.terminal
             if t is not None:
                 t.hang_up()
@@ -277,7 +277,7 @@ class Runner:
                 self._set(kept=0, ended=s["kept"])   # kept, with no process: closed now, as asked
                 return self.listed()
             if t is None and s["turns"] and (a is None or not a.running()):
-                # one that ran, with no process of the dashboard's now -- listed Idle all the same, used since it
+                # one that ran, with no process of the platform's now -- listed Idle all the same, used since it
                 # ended (an app's note to it, say): closed now, as asked, unless a process outside has it open
                 held = sessions.holder(s["gatherer"], sid)
                 if held is not None:
@@ -290,7 +290,7 @@ class Runner:
         with self.lock:
             a = self.agent
             if a is None or not a.running():
-                raise SessionError("the dashboard has no process open for this session")
+                raise SessionError("the platform has no process open for this session")
             a.ended = True
             a.queue.clear()
             a.end_input()                        # the reader records its end: stopped
@@ -304,7 +304,7 @@ class Runner:
         with self.lock:
             s = self.row()
             if s is None:
-                raise SessionError(f"no session {self.session_id} started from the dashboard")
+                raise SessionError(f"no session {self.session_id} started from the platform")
             a = self.agent
             if self.terminal is not None or (a is not None and (a.running() or a.queue)) \
                     or s["status"] in ("starting", "running", "idle", "terminal"):
@@ -345,7 +345,7 @@ class Runner:
         with self.lock:
             s = self.row()
             if s is None:
-                raise SessionError(f"no session {sid} started from the dashboard")
+                raise SessionError(f"no session {sid} started from the platform")
             if self.terminal is None:
                 a = self.agent
                 if a is not None and a.running():
@@ -429,9 +429,9 @@ class Runner:
         with self.lock:
             t = self.terminal
             if t is None:
-                # An actor the dashboard runs headless, with no terminal, is answered by its driver instead (its
+                # An actor the platform runs headless, with no terminal, is answered by its driver instead (its
                 # session's own asks): not here, by keys.
-                raise SessionError("the dashboard doesn't run this session's terminal. Answer it in the terminal that does.")
+                raise SessionError("the platform doesn't run this session's terminal. Answer it in the terminal that does.")
             if t.answering:
                 raise SessionError("an answer is already being typed")
             from agent_layer.log import data         # data imports the runtime
@@ -461,7 +461,7 @@ class Runner:
         with self.lock:
             t = self.terminal
             if t is None:
-                raise SessionError("the dashboard doesn't run this session's terminal. Answer it in the terminal that does.")
+                raise SessionError("the platform doesn't run this session's terminal. Answer it in the terminal that does.")
             if t.answering:
                 raise SessionError("an answer is already being typed")
             if t.typed and ask.get("at") and t.typed >= ask["at"]:
@@ -752,10 +752,10 @@ class Runner:
                 except SessionError:
                     pass
 
-    # -- the dashboard's end
+    # -- the platform's end
 
     def begin_close(self) -> None:
-        """The dashboard's end, begun: the commands waiting refused (CLOSING), and those after; its terminal hung up; its
+        """The platform's end, begun: the commands waiting refused (CLOSING), and those after; its terminal hung up; its
         agent's queue dropped and its stdin closed, so it ends after its turn. Nothing waited for yet (`finish_close`)."""
         with self._waiting:
             self.closing = True
@@ -780,7 +780,7 @@ class Runner:
 
     def finish_close(self) -> None:
         """Once `begin_close`: its agent given 5 s to end, then stopped; its readers waited for, so each end is recorded
-        (kept: the dashboard's end did not close it); its terminal killed if still there after 5 s. Those `begin_close`
+        (kept: the platform's end did not close it); its terminal killed if still there after 5 s. Those `begin_close`
         ended (`ending`): a reader lets go of its terminal or agent as it ends, before it records that end."""
         t, a = self.ending
         if a is not None:

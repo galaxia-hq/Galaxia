@@ -3,8 +3,8 @@
     AppProcess      the process: started when it is first needed, in the app's folder, on its own Python (its
                     environment's, else Galaxia's, with this Galaxia's galaxia_app on its path); restarted after it dies,
                     after a backoff (1 s, 2 s, ... a minute; back to 1 s once one has run a minute); stopped with the
-                    dashboard (its stdin closed, then SIGTERM, then SIGKILL). Its stderr is its log, kept with what the
-                    dashboard says of it (started, ended, restarting) at <home>/apps/<name>/log, rotated past LOG_MAX
+                    platform (its stdin closed, then SIGTERM, then SIGKILL). Its stderr is its log, kept with what the
+                    platform says of it (started, ended, restarting) at <home>/apps/<name>/log, rotated past LOG_MAX
                     (log.1, log.2, ...). One whose protocol is another major is refused, said in its log, and not
                     started again.
     ProcessApp      the app as the host (app_host.py) holds a backend -- app_backend.py's App -- each method one of its
@@ -15,7 +15,7 @@
                     a restarted process is up.
 
 A handler's failure is an AppError of the status its kind says (refused 403, busy 409, not_found 404, invalid 400, gone
-502), as an app in the dashboard's process raises one.
+502), as an app in the platform's process raises one.
 
 A request's answer that is a stream of frames (galaxia_app's Response.stream: its head's Content-Type definition.FRAMES,
 each item {head, data}) is framed here, as galaxia_interface's frames.py frames one, and sent as a chunked body."""
@@ -65,7 +65,7 @@ def log_path(name: str) -> str:
 
 
 class Log:
-    """An app's log (module doc): what its process writes on stderr, and the dashboard's lines about it."""
+    """An app's log (module doc): what its process writes on stderr, and the platform's lines about it."""
 
     def __init__(self, path: str, limit: int = LOG_MAX, keep: int = LOG_KEEP):
         self.path, self.limit, self.keep = path, limit, keep
@@ -104,9 +104,9 @@ def command_of(command: Sequence[str], folder: str) -> List[str]:
 
 
 def environment(name: str, folder: str, base: Optional[Dict[str, str]] = None) -> Dict[str, str]:
-    """What an app's process is started with: the dashboard's environment less what would tie it to an agent's session
-    -- a harness's session the dashboard was started in, an agent's own variables (agent_layer.api.environment's
-    `without_agent`): the app, and what it starts (the Browser's Chrome), are the dashboard's own, not part of that
+    """What an app's process is started with: the platform's environment less what would tie it to an agent's session
+    -- a harness's session the platform was started in, an agent's own variables (agent_layer.api.environment's
+    `without_agent`): the app, and what it starts (the Browser's Chrome), are the platform's own, not part of that
     session -- its name (GALAXIA_APP), unbuffered output; on Galaxia's Python, this Galaxia's galaxia_app first on its
     path; in an environment of its own, nothing of Galaxia's path (it has galaxia_app installed)."""
     env = without_agent(dict(os.environ if base is None else base))

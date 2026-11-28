@@ -131,7 +131,7 @@ class Application(Protocol):
     # -- the apps
 
     def runs_apps(self) -> bool:
-        """Whether apps run here at all (a dashboard serving): without, no app can move or be started."""
+        """Whether apps run here at all (a platform serving): without, no app can move or be started."""
 
     def apps(self) -> Dict[str, App]:
         """The apps the application runs, by name."""
@@ -161,7 +161,7 @@ class Application(Protocol):
 
 
 class NoApplication:
-    """The agent layer with no application (tests, a tool run without the dashboard): no titles, nothing saved, no
+    """The agent layer with no application (tests, a tool run without the platform): no titles, nothing saved, no
     tasks, no apps; what it is told, dropped."""
 
     def group_titles(self) -> Dict[str, str]:

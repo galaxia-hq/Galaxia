@@ -12,7 +12,7 @@ sys.path.insert(0, ROOT)
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 from application_layer.installer import finding, installing  # noqa: E402
-from application_layer.testing import Dashboard, HomeBase  # noqa: E402
+from application_layer.testing import Platform, HomeBase  # noqa: E402
 from galaxia_interface.manifest import load  # noqa: E402
 
 FOLDER = os.path.join(ROOT, "apps", "notifications")
@@ -37,10 +37,10 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(finding.origin(FOLDER, os.path.join(ROOT, "no-such-home")), "galaxia")
 
 
-class InADashboardTest(HomeBase):
+class InAPlatformTest(HomeBase):
     def setUp(self):
         super().setUp()
-        self.d = Dashboard().within(self)
+        self.d = Platform().within(self)
 
     def test_listed_for_the_page_never_offered(self):
         listed = {a["name"]: a for a in self.d.get("/api/apps")["apps"]}

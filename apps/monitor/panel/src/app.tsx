@@ -1,6 +1,6 @@
 // THE MONITOR'S PANEL at work: every actor of the groups not hidden, a column for each group of the list that has any,
 // Saved and Closed folded to a strip until opened (each column's fold kept in this browser) -- and in each, a card for
-// each actor (Monitor.tsx, from model.ts's model). It reaches the dashboard through its `galaxia` alone: the home
+// each actor (Monitor.tsx, from model.ts's model). It reaches the platform through its `galaxia` alone: the home
 // followed (home.ts: home.watch), each card's turn read with home.monitor -- for the cards in sight, again when the
 // actor changes (sigOf), at most every GAP ms -- what the page shows (layout.watch: the cards open marked), the look
 // (ui.theme: its colours, and how an actor at work is drawn). A card pressed: the overlay closed (ui.close) and its
@@ -19,7 +19,7 @@ import type { Actor, Gatherer, Home, MonData } from "./types";
 /** How often each card's turn is read at most, and how many at a time. */
 export const GAP = 1000,
   BATCH = 24;
-const FOLD_KEY = "ag-dashboard-monitor-folded";
+const FOLD_KEY = "ag-platform-monitor-folded";
 /** A Mac: a card's beside is ⌘+click, and Ctrl+click (a right click) too. */
 const MAC = /mac|iphone|ipad/i.test(navigator.platform || "");
 

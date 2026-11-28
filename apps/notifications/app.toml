@@ -33,7 +33,7 @@ name = "system"
 label = "On this computer too"
 type = "boolean"
 default = true
-description = "Also show a system notification when the dashboard isn't in front."
+description = "Also show a system notification when the platform isn't in front."
 
 [capabilities]
 home = true            # the home followed (home.watch) and the apps found (apps.list): what wants the reader, in words

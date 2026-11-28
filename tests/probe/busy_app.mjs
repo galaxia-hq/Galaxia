@@ -104,14 +104,14 @@ async function processes(browser) {
   return ps.filter((l) => mark.test(l)).length;
 }
 
-// the desktop app (frontend/desktop, built: its dist/), shown this side's dashboard: its home and port
+// the desktop app (frontend/desktop, built: its dist/), shown this side's platform: its home and port
 const DESKTOP = path.resolve(process.cwd(), "../desktop");
 async function desktop(url) {
   const home = (await (await fetch(url + "api/home")).json()).home;
   const env = { ...process.env, GALAXIA_APPS_INDEX: "" };
   for (const k of [
     "AG_ACTOR",
-    "AG_DASHBOARD",
+    "AG_PLATFORM",
     "AG_COMMAND",
     "ANTHROPIC_BASE_URL",
   ])
@@ -125,7 +125,7 @@ async function desktop(url) {
     env,
   });
   const page = await app.firstWindow();
-  await page.waitForURL((u) => u.protocol === "http:", { timeout: 60000 }); // (the dashboard's page, not its note)
+  await page.waitForURL((u) => u.protocol === "http:", { timeout: 60000 }); // (the platform's page, not its note)
   await page.setViewportSize({ width: 1300, height: 900 }).catch(() => {});
   return { browser: app, page };
 }

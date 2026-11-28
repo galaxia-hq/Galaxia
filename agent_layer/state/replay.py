@@ -3,7 +3,7 @@
     python -m agent_layer.state.replay [--home H] [--group G] [--show N]
 
 prints the home's agents now by status -- as the home lists them (data.py's words) and as the reducer has them
-(StatusCode) -- and, where a dashboard kept the reducer's snapshot (follow.py: `agent_states`, `agent_state_rows` in
+(StatusCode) -- and, where a platform kept the reducer's snapshot (follow.py: `agent_states`, `agent_state_rows` in
 agent.db), each agent's state there set beside what a replay from the start says at the same rows: a follower that
 resumed from its snapshot, and read only what came after, should say what one that read it all says. Read-only: the
 reducer runs in memory, every database is opened with sqlite's mode=ro, any other open of a file in the home or write
@@ -67,7 +67,7 @@ def read_only(root: str) -> Iterator[None]:
 
 def now_listed(group: Optional[str] = None) -> Dict[str, Any]:
     """The home's agents now, by status, as data.py lists them -- each group read alone, with the runtime's rows, their
-    states from one follower that read the home once, as a dashboard's does: {agents, words: {the page's word: how
+    states from one follower that read the home once, as a platform's does: {agents, words: {the page's word: how
     many}, codes: {the reducer's StatusCode: how many}, seconds}."""
     began = time.time()
     follower = follow.Follower(keep=False)
@@ -101,7 +101,7 @@ def now_listed(group: Optional[str] = None) -> Dict[str, Any]:
 
 
 def against_snapshot(group: Optional[str] = None) -> Optional[Dict[str, Any]]:
-    """Each agent's state in the snapshot a dashboard kept, set beside a replay of its database from the start to the
+    """Each agent's state in the snapshot a platform kept, set beside a replay of its database from the start to the
     snapshot's last row there, each as it stood when last stepped: {compared, agree, disagreements: [{source, agent,
     kept, replayed, row, fields}], pairs: {(kept, replayed): how many}}; None where no snapshot is kept."""
     with store.reading() as conn:

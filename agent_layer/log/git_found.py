@@ -1,7 +1,7 @@
 """What files.py's `_git` found in a database of ag's, kept in the agent layer's own (home_kit's store: agent.db):
 the calls that ran git so as to change files, the files they changed, and the work trees they made. Finding them reads
 every file record of every group in the database (every one in the home's one database: about ten seconds on a home of
-a few GB), so a dashboard started again takes what was kept and reads on from where it was kept up to. Only a cache:
+a few GB), so a platform started again takes what was kept and reads on from where it was kept up to. Only a cache:
 with nothing kept, the database is read from its start, as before.
 
 Table `git_read`, one row per database read:
@@ -22,7 +22,7 @@ Table `git_found`, what was found in it, one row per thing, read back in the ord
     at              when its record was stored (seconds)
     session         the session (channel) it was found in
 
-Written by whichever dashboard reads on: several may run on one home, and a row found twice is kept once. It names no
+Written by whichever platform reads on: several may run on one home, and a row found twice is kept once. It names no
 group and no actor, so a move, a merge or a discard leaves it as it is (store.py): it follows the database's records,
 which those do not change."""
 import sqlite3
@@ -34,7 +34,7 @@ from home_kit import store
 #: again, once, with the new rules.
 RULES = 1
 CALL, CHANGED, TREE = "call", "changed", "tree"
-#: Rows read on with nothing found are kept as read at most this many behind: a dashboard started again reads them again.
+#: Rows read on with nothing found are kept as read at most this many behind: a platform started again reads them again.
 KEEP_ROWS = 5000
 #: Seconds a write waits for another's on agent.db: past it, what was found waits for the next read's.
 WAIT = 0.5

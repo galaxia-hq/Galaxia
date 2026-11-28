@@ -1,5 +1,5 @@
 """An agent's terminal: open_terminal, type, resize (DESIGN.md, "AgentAPI"), done with today's code until stage 3 moves
-it into the agent layer: the terminals the dashboard's sessions run (sessions.py's `terminal`, `type`, `resize`). A
+it into the agent layer: the terminals the platform's sessions run (sessions.py's `terminal`, `type`, `resize`). A
 terminal's id is its agent's, the id of its session. A plain shell is no agent's: the Terminal app's.
 
 Transitional calls (DESIGN.md's table), what today's routes read until the stage that removes them:
@@ -28,7 +28,7 @@ class TerminalCalls:
                       group: Optional[str] = None) -> str:
         """The agent's terminal, its harness's own screen, started unless it runs already -- in its classic screen, or
         with `fullscreen` the screen its settings choose -- `cols` x `rows` (sessions.py's `terminal`): its id, the
-        agent's. An agent of `group` not started here is taken into the dashboard's table first (`adopt`), as `send`
+        agent's. An agent of `group` not started here is taken into the platform's table first (`adopt`), as `send`
         takes it."""
         started = self.parts.sessions
         with today_errors():
@@ -38,7 +38,7 @@ class TerminalCalls:
         return agent
 
     def type(self, terminal: str, data: bytes) -> None:
-        """What was typed, as typed (sessions.py's `type`: a key that stops a turn held while the dashboard's own keys
+        """What was typed, as typed (sessions.py's `type`: a key that stops a turn held while the platform's own keys
         go in). `data` is UTF-8, the page's keys as it sends them."""
         try:
             text = data.decode("utf-8", "surrogatepass")

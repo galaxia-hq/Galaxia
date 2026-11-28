@@ -166,9 +166,9 @@
     $("reminding").textContent = `in ${got.in} s…`;
     setTimeout(() => { $("reminding").textContent = ""; }, got.in * 1000);
   });
-  // a file its backend writes, served by the dashboard: a URL (a link's), galaxia.url's
+  // a file its backend writes, served by the platform: a URL (a link's), galaxia.url's
   $("export").href = galaxia.url("export", { dl: 1 });
-  $("keys").hidden = !galaxia.has("ui.requestFocus");     // (a dashboard older than 1.1 has none)
+  $("keys").hidden = !galaxia.has("ui.requestFocus");     // (a platform older than 1.1 has none)
   $("keys").addEventListener("click", async () => {        // the keys asked of the page, then the box given them
     await galaxia.ui.requestFocus();
     $("text").focus();

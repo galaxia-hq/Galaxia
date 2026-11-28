@@ -1,5 +1,5 @@
 """The page's own connection to the server (DESIGN.md, "The end"; its plan's step 3): one WebSocket from the
-dashboard's page, on its own origin, at PATH -- `/_galaxia/ws`, where a panel's is on its app's origin -- carrying the
+platform's page, on its own origin, at PATH -- `/_galaxia/ws`, where a panel's is on its app's origin -- carrying the
 same messages a panel's does (galaxia_interface's protocol: panel_socket.py's ProtocolSocket, the panel kit's and the
 page's @galaxia/protocol Connection), dispatched by the one dispatcher and capability check every app's call goes
 through (apps/calls.py's `serve`, apps/capabilities.py's `check`), as a principal of its own: the compositor
@@ -8,7 +8,7 @@ need no instance, bound to no instance unless a call names one. The page's `gala
 (frontend/compositor/src/core/api/galaxia.ts), so a feature of the page written against it is written as a first party
 panel is: moving it into a frame is a change of transport, not a rewrite.
 
-Checked as the page's own routes are: only the dashboard's own page (`own_page`, as its stream socket /api/ws checks
+Checked as the page's own routes are: only the platform's own page (`own_page`, as its stream socket /api/ws checks
 it: from the page's origin -- a browser always says where a page is -- to this host as named, not a name rebound to it);
 else closed before it is accepted. Nothing of an app's origin reaches it (api/apps.py's `Origins` answers those)."""
 

@@ -3,7 +3,7 @@
 // as it moves (`_drag`, the panel's own coordinates: the press keeps the pointer's events in its frame) and as it is let
 // go or given up (`_drag_end`). The page draws the item's label under the pointer and marks where it would go -- a
 // panel that takes drops (its `drop` handler registered: the kit says so, `_drops`), never the one it came from; else
-// the page itself, for what the page takes -- and, let go, gives it there: to the panel's `drop` (through the dashboard,
+// the page itself, for what the page takes -- and, let go, gives it there: to the panel's `drop` (through the platform,
 // over its own connection: its answer whether it took it), or to the page (an actor shown, a link or a file opened, as
 // a click would: PaneHooks' `dropOnPage`) -- or, a drag the page carries as one of its own (PaneHooks' `carry`: a row of
 // the Sidebar's, played over the page as a row of its own list is), there. The page's own drags (an actor's row of the list: HTML5's, carrying

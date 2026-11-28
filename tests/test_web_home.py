@@ -1,5 +1,5 @@
 """The browser tests' home (web_home.py) still builds, and its merged form (--merged) too: a change to how ag stores a
-session, or merges a home, or to what the dashboard reads of it, shows here first, before the browser tests
+session, or merges a home, or to what the platform reads of it, shows here first, before the browser tests
 (frontend/compositor/e2e/) fail on a page with nothing in it."""
 import contextlib
 import io
@@ -15,17 +15,17 @@ from ag.ag_harness import home as ag_home  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from agent_layer.coordination import folders  # noqa: E402
 from agent_layer.log import data  # noqa: E402
-from home_kit import home as dashboard_home  # noqa: E402
+from home_kit import home as platform_home  # noqa: E402
 
 
 class WebHomeTest(unittest.TestCase):
     def setUp(self):
-        self.saved = paths.TRACE_DIR, paths.AG_HOME, dashboard_home.GALAXIA
+        self.saved = paths.TRACE_DIR, paths.AG_HOME, platform_home.GALAXIA
         self.tmp = tempfile.TemporaryDirectory()
 
     def tearDown(self):
         paths.TRACE_DIR, paths.AG_HOME = self.saved[:2]
-        dashboard_home.point_at(self.saved[2])
+        platform_home.point_at(self.saved[2])
         ag_home._HOMES.clear()
         self.tmp.cleanup()
 

@@ -2,7 +2,7 @@
 
 First party apps for the browser tests of slots (protocol 1.4: `[panel] slot`; frontend/compositor's
 e2e/platform-slots.spec.ts): first party only as a test makes one -- this folder named by `GALAXIA_FIRST_PARTY_APPS`
-and found through `AG_APPS_PATH` (the "platform" dashboard of frontend/compositor/playwright.config.ts) -- never
+and found through `AG_APPS_PATH` (the "platform" platform of frontend/compositor/playwright.config.ts) -- never
 shipped (apps/ holds Galaxia's own). One app a slot: Veil (`overlay`), Nook (`corner`), Launch (`new_tab`) -- the
-`side` slot is the list's column, the Sidebar's (Galaxia's own, apps/sidebar), here as on any dashboard -- each a panel
+`side` slot is the list's column, the Sidebar's (Galaxia's own, apps/sidebar), here as on any platform -- each a panel
 alone that says which it is, Nook as tall as it asks; and Dock, a panel of the work area taking what is dropped on it.

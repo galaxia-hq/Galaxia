@@ -1,5 +1,5 @@
-"""What a call fails with, by kind: the same on both sides of the connection (protocol.py), so a refusal the dashboard
-makes is raised in the app as `Refused`, and one an app's handler raises reaches the dashboard as "refused".
+"""What a call fails with, by kind: the same on both sides of the connection (protocol.py), so a refusal the platform
+makes is raised in the app as `Refused`, and one an app's handler raises reaches the platform as "refused".
 
     GalaxiaError   any of them: `kind` (a word) and its message
     Refused        not allowed: a capability the app did not ask for, an agent that is not its to message

@@ -56,7 +56,7 @@ test("Details opens beside the chat, and closes", async ({ page }) => {
 });
 
 test("Details is one panel: the actor, its context and the Gatherer's work, one under another", async ({ page }) => {
-  // the Claude Code actor run by the dashboard, its message box open: for `/context`, below
+  // the Claude Code actor run by the platform, its message box open: for `/context`, below
   const homes = await homeAs(page, (home) => {
     for (const g of home.gatherers as { agents: Record<string, unknown>[] }[])
       for (const a of g.agents)

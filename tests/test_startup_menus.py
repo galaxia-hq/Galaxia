@@ -19,7 +19,7 @@ from agent_layer.log import chat_view, data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.runtime.drivers import terminal  # noqa: E402
 from agent_layer.state import step as reducer  # noqa: E402
-from test_dashboard_sessions import SessionsBase  # noqa: E402
+from test_platform_sessions import SessionsBase  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "menus")
 UP, DOWN, ENTER = "\x1b[A", "\x1b[B", "\r"
@@ -141,7 +141,7 @@ class AskTest(unittest.TestCase):
         sent = [{"cid": "c1", "text": "hi", "at": now - 3}]
         late = [{"cid": "c1", "text": "hi", "at": now - 20}]
         self.assertEqual(status(sent=sent), data.RUNNING)
-        self.assertEqual(status(sent=sent, terminal=False), data.IDLE)              # no terminal of the dashboard's
+        self.assertEqual(status(sent=sent, terminal=False), data.IDLE)              # no terminal of the platform's
         self.assertEqual(status(sent=late), data.IDLE)                              # not seen this long: not at work
         self.assertEqual(status(sent=late, answer={"call": "dialog:x", "at": now - 2}), data.RUNNING)  # held behind a
         #                                                                             menu answered a moment ago
@@ -198,7 +198,7 @@ class WatchTest(SessionsBase):
 
 
 class PickTest(SessionsBase):
-    """An option picked from the page, typed into the dashboard's terminal for the session (the fake ag echoes each
+    """An option picked from the page, typed into the platform's terminal for the session (the fake ag echoes each
     read); the menu its screen shows, stood in for (`_shown`)."""
 
     def typed(self):

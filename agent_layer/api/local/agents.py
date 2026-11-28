@@ -1,12 +1,12 @@
 """Agents: start, send, stop, answer, close, reopen, discard, rename; agents, state, detail, harnesses, models
-(DESIGN.md, "AgentAPI"), done with today's code until stage 3 moves it into the agent layer: the dashboard's sessions
+(DESIGN.md, "AgentAPI"), done with today's code until stage 3 moves it into the agent layer: the platform's sessions
 (sessions.py), its groups (groups.py), names (naming.py) and coordinator agents (coordination.py).
 
 Transitional calls (DESIGN.md's table), what today's routes and modules read until the stage that removes them:
 
-    sessions(), session(agent)         today's rows of the sessions started from the dashboard (stage 5)
+    sessions(), session(agent)         today's rows of the sessions started from the platform (stage 5)
     home_records(group, agents)        today's records of some agents of a group, as the home lists them (stage 4)
-    put_away(agent, unused_since)      the dashboard's process for an agent left unused ended, kept to resume (stage 5)
+    put_away(agent, unused_since)      the platform's process for an agent left unused ended, kept to resume (stage 5)
     actors_op(actor, op, body)         what an agent's `ag actors <op>` asks, done by coordination.py (stage 7)
 """
 
@@ -41,7 +41,7 @@ class AgentsCalls:
     _version: Callable[[], Version]                         # LocalAgentAPI's
 
     def _dialog(self, agent: AgentId) -> Optional[dict]:
-        """What the agent's terminal -- the dashboard's -- shows asking the user now, where a message typed into it
+        """What the agent's terminal -- the platform's -- shows asking the user now, where a message typed into it
         would answer the dialog (its harness's `messages_answer_asks`: codex's): a question its turn waits on (a
         message's keys would pick its options), or the plan it asks whether to take (Enter would take it). None:
         nothing, or a harness whose dialogs a message waits for."""
@@ -58,18 +58,18 @@ class AgentsCalls:
     # -- commands ------------------------------------------------------------------------------------------------------
 
     def start(self, spec: StartSpec) -> Started:
-        """A new session in the dashboard's table (sessions.py's `create`), its harness harness_kit's default where
+        """A new session in the platform's table (sessions.py's `create`), its harness harness_kit's default where
         `spec` names none; its agent starts with its first message. In a group of its own (`alone`), run under `group`
         (groups.py's `start_alone`). A coordinator agent
         (role COORDINATOR): the one over the node `over`, started if it has none (coordination.py's
         `page_coordinator`). Of `spec`, today's code does not take the message, the name, the driver or the
-        contributions: the dashboard sends the first message itself, and gives every agent its tools (stage 5)."""
+        contributions: the platform sends the first message itself, and gives every agent its tools (stage 5)."""
         started = self.parts.sessions
         harness = spec.harness or harness_kit.DEFAULT
         with _refused():
             if spec.role == COORDINATOR:
                 if self.parts.crew is None:
-                    raise Refused("this dashboard runs no coordinator agents")
+                    raise Refused("this platform runs no coordinator agents")
                 row = self.parts.crew.page_coordinator(spec.over or "", spec.cwd or None, spec.harness or None)
             elif spec.alone:
                 row = groups.start_alone(started, spec.group, spec.cwd, harness, spec.permission_mode, spec.model)
@@ -83,7 +83,7 @@ class AgentsCalls:
              fullscreen: Optional[bool] = False) -> Sent:
         """The message typed into its terminal, or one opened for it (`cols` x `rows`, `fullscreen`; None: its
         harness's own way, harness_kit's `fullscreen`), or given to its agent (sessions.py's `send`); one of `group` not
-        started here taken into the dashboard's table first (`adopt`). While the terminal the dashboard runs for it asks
+        started here taken into the platform's table first (`adopt`). While the terminal the platform runs for it asks
         whether to take its plan (the Server's `dialog`: codex's), the message is what to change instead ("No, stay in
         Plan mode", then the message). Refused while it waits on a question there, and while its terminal's message box
         cannot take it (its `box` in the details).
@@ -118,7 +118,7 @@ class AgentsCalls:
         """What it asks whose id is `ask_id` answered with `choice` (answers.py; a menu's, {"pick": its option}): a
         dialog only its terminal's screen shows (data.py's `shown_ask`: a menu as it starts, a permission no hook
         reported), else what its gatherer's records say it asks (`asking_of`: a question, a plan, a permission).
-        Refused once that is no longer open. Typed into the dashboard's terminal for it, with its dialog's keys
+        Refused once that is no longer open. Typed into the platform's terminal for it, with its dialog's keys
         (sessions.py's `answer`)."""
         row = self.session(agent)
         ask = None
@@ -146,7 +146,7 @@ class AgentsCalls:
     def rename(self, agent: AgentId, name: str, *, group: Optional[str] = None, harness: Optional[str] = None,
                cwd: Optional[str] = None) -> Renamed:
         """The reader's name for it ("": none): a `name` event in `group`, put in by ag (naming.py), given to its
-        harness's own store too (`store`: what was done there, `error`: why not), and -- where the dashboard runs its
+        harness's own store too (`store`: what was done there, `error`: why not), and -- where the platform runs its
         terminal -- typed there as the harness's own command once its turn is over (sessions.py's `rename`; `terminal`:
         held for it). Its pages told."""
         given = naming.clean(name)
@@ -183,14 +183,14 @@ class AgentsCalls:
     # -- transitional (module doc) -------------------------------------------------------------------------------------
 
     def sessions(self) -> List[Dict[str, Any]]:
-        """Every session started from the dashboard, newest first, as its table has it (sessions.py's `list`)."""
+        """Every session started from the platform, newest first, as its table has it (sessions.py's `list`)."""
         return self.parts.sessions.list()
 
     def session(self, agent: AgentId) -> Dict[str, Any]:
         """The agent's session, as `sessions` lists it."""
         row = next((x for x in self.parts.sessions.list() if x["session_id"] == agent), None)
         if row is None:
-            raise NotFound(f"no session {agent} started from the dashboard")
+            raise NotFound(f"no session {agent} started from the platform")
         return row
 
     def home_records(self, group: str, agents: Sequence[AgentId]) -> List[Dict[str, Any]]:
@@ -202,7 +202,7 @@ class AgentsCalls:
             raise Refused(f"{group}'s records were not read: {exc}") from exc
 
     def put_away(self, agent: AgentId, unused_since: float) -> bool:
-        """The dashboard's own process for the agent ended as the dashboard's own end ends it, kept -- shown Idle, and
+        """The platform's own process for the agent ended as the platform's own end ends it, kept -- shown Idle, and
         resumed by its next message or terminal -- if nothing was done with it since `unused_since` (sessions.py's
         `put_away`): whether it was."""
         return self.parts.sessions.put_away(agent, unused_since)
@@ -211,7 +211,7 @@ class AgentsCalls:
         """What the agent `actor`'s `ag actors <op>` asked, `body` its options: coordination.py's answer."""
         crew = self.parts.crew
         if crew is None:
-            raise Refused("this dashboard runs no coordination")
+            raise Refused("this platform runs no coordination")
         text = lambda k: str(body.get(k) or "")              # noqa: E731
         given = lambda k: text(k) or None                     # noqa: E731
         with _refused():

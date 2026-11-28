@@ -22,13 +22,13 @@ from agent_layer.coordination import folders, gatherer_folders, group_admin, gro
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.state import live  # noqa: E402
-from home_kit import home as dashboard_home  # noqa: E402
+from home_kit import home as platform_home  # noqa: E402
 from agent_layer.api import Invalid, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.api.local.testing import version as agent_version  # noqa: E402
-# test_dashboard_groups.GroupsTest's home -- groups a (c1, c3) and b (c2) in the home's one database -- borrowed by its
+# test_platform_groups.GroupsTest's home -- groups a (c1, c3) and b (c2) in the home's one database -- borrowed by its
 # methods: the class itself is not named in this module, so its own tests run in theirs only
-import test_dashboard_groups  # noqa: E402
+import test_platform_groups  # noqa: E402
 import socket_mode  # noqa: E402
 
 
@@ -39,8 +39,8 @@ class FoldersCallsTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.addCleanup(dashboard_home.point_at, dashboard_home.point_at(tmp.name))   # Galaxia's home; ag's its ag/
-        top = dashboard_home.HOME
+        self.addCleanup(platform_home.point_at, platform_home.point_at(tmp.name))   # Galaxia's home; ag's its ag/
+        top = platform_home.HOME
         for module, name, value in ((paths, "AG_HOME", top), (paths, "TRACE_DIR", os.path.join(top, "gatherers"))):
             self.addCleanup(setattr, module, name, getattr(module, name))
             setattr(module, name, value)
@@ -127,12 +127,12 @@ class FoldersCallsTest(unittest.TestCase):
         self.started.list.return_value = rows = [{"session_id": "c1"}]
         home = {"gatherers": [{"name": "g", "agents": [
             {"channel": "c1", "status": "running", "session": {"session_id": "c1", "terminal": True}},
-            {"channel": "c2", "status": "idle", "session": None}]}]}               # not the dashboard's
+            {"channel": "c2", "status": "idle", "session": None}]}]}               # not the platform's
         with mock.patch.object(data, "home", return_value=home) as read:
             left = self.rung(lambda: self.api.close_folder(f"folder:{paper}", group="g"))
         read.assert_called_once_with(rows, None)                               # read afresh: its sessions, its records
         self.started.stop.assert_called_once_with("c1")
-        self.assertEqual(left, [{"channel": "c2", "why": "the dashboard isn't running it"}])
+        self.assertEqual(left, [{"channel": "c2", "why": "the platform isn't running it"}])
         self.assertEqual(saved.stored(), {})                                    # its bookmark off
         self.assertIsNotNone(folders.of("g")["folders"][0]["closed"])
         self.assertEqual(self.rung(lambda: self.api.reopen_folder(f"folder:{paper}", group="g")), self.hub.version)
@@ -165,9 +165,9 @@ class FoldersCallsTest(unittest.TestCase):
 
 
 class GroupsCallsTest(unittest.TestCase):
-    """The groups calls in the home's one database, its records put in by ag here (test_dashboard_groups.py's home)."""
+    """The groups calls in the home's one database, its records put in by ag here (test_platform_groups.py's home)."""
 
-    merged_home = test_dashboard_groups.GroupsTest
+    merged_home = test_platform_groups.GroupsTest
     home_set_up, insert, members, made, events = (merged_home.setUp, merged_home.insert, merged_home.members,
                                                    merged_home.made, merged_home.events)
 
@@ -285,9 +285,9 @@ class GroupsCallsTest(unittest.TestCase):
 
 
 class RoutesTest(unittest.TestCase):
-    """api/home.py's routes through a dashboard served on that home: each answers as it did, from AgentAPI."""
+    """api/home.py's routes through a platform served on that home: each answers as it did, from AgentAPI."""
 
-    merged_home = test_dashboard_groups.GroupsTest
+    merged_home = test_platform_groups.GroupsTest
     home_set_up, insert, made = merged_home.setUp, merged_home.insert, merged_home.made
 
     def setUp(self):
@@ -404,7 +404,7 @@ class RoutesTest(unittest.TestCase):
         self.assertEqual((code, got["folders"]["a"]["filed"]), (200, {"c1": paper}))
         code, got = self.post("/api/folders", {"gatherer": "a", "do": "close", "id": paper})
         self.assertEqual((code, got["left"], got["saved"], got["folders"]),
-                         (200, [{"channel": "c1", "why": "the dashboard isn't running it"}], {}, folders.stored()))
+                         (200, [{"channel": "c1", "why": "the platform isn't running it"}], {}, folders.stored()))
         self.assertEqual(self.post("/api/folders", {"gatherer": "b", "do": "reopen", "id": paper}),
                          (400, {"error": f"no folder {paper} in b"}))
         code, got = self.post("/api/gatherer-folders", {"do": "new", "name": "Shelf"})

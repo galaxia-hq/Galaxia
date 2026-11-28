@@ -12,7 +12,7 @@ contributions.watch: the compositor, the Sidebar and Chat once they are apps).
         watch(cancelled) -> each `now()` as it changes         (the first at once)
 
 A value is kept until set again, or -- a badge -- its instance closes; an app no longer found contributes nothing, its
-values let go of. Nothing is written: an app sets them again as its backend starts (a restarted dashboard starts it
+values let go of. Nothing is written: an app sets them again as its backend starts (a restarted platform starts it
 anew)."""
 
 import json

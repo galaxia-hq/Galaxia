@@ -1,5 +1,5 @@
 """When the reader last looked at each actor, kept in the application's own database
-(<home>/galaxia.db, store.py: next to hiding.py's and saved.py's tables), so every dashboard on this home shows the same
+(<home>/galaxia.db, store.py: next to hiding.py's and saved.py's tables), so every platform on this home shows the same
 actors FINISHED (the page: done since the reader last looked) -- at either address the page is opened at
 (localhost, 127.0.0.1: each a browser storage of its own), in any browser, after a restart. Table `seen`,
 one row per actor looked at:
@@ -9,7 +9,7 @@ one row per actor looked at:
     at                  when it was looked at (ISO, UTC)
 
 A row only moves forward: a look at an older `last` (a page behind the server) keeps the newer one. No
-table yet: no dashboard on this home has kept a look, and the page takes every actor as seen."""
+table yet: no platform on this home has kept a look, and the page takes every actor as seen."""
 
 from datetime import datetime, timezone
 from typing import Dict, List, Optional

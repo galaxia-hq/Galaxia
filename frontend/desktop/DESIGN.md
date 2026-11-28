@@ -1,10 +1,10 @@
 # The ag desktop app: design
 
-Status: design agreed (2026-11-04). Steps 1 to 4 built: the app shows the home's dashboard; its Browsers' tabs are
-native pages ag drives over the app's link; what the dashboard draws over the screen elsewhere, Pick and Area, and the
+Status: design agreed (2026-11-04). Steps 1 to 4 built: the app shows the home's platform; its Browsers' tabs are
+native pages ag drives over the app's link; what the platform draws over the screen elsewhere, Pick and Area, and the
 user's own input there work on them; and so do find, downloads, sites' permission asks and page dialogs. Step 5
 (signing and shipping) is next.
-A throwaway prototype (an Electron shell around a test dashboard, kept outside the repo) tried each risky part on
+A throwaway prototype (an Electron shell around a test platform, kept outside the repo) tried each risky part on
 2026-11-04; what it showed is below.
 
 **Since the Browser became an app (2026-11-07, DESIGN.md, "Apps: the platform"):** the Browser's code is
@@ -16,33 +16,33 @@ them there. Three things work differently, and generally -- for any app that ask
 Browser alone:
 - **Where a page goes:** the page no longer marks its panes for the preload to scan. The app's panel reports where its
   screen is (the panel kit's `galaxia.ui.nativePlace`), the page offsets that by the panel's frame, checks the
-  dashboard's own overlays over it, and hands the list to the preload (`agApp.place`); a still picture goes back through
+  platform's own overlays over it, and hands the list to the preload (`agApp.place`); a still picture goes back through
   the page to the panel (`galaxia.ui.nativeStills`), which says once it is drawn (`galaxia.ui.nativeDrawn`; the
   preload's `agApp.onStill`, `agApp.stillDrawn`). Since the Browser runs in a process of its own (galaxia_app), the
-  dashboard relays the link to that process as its `native` stream.
+  platform relays the link to that process as its `native` stream.
 - **The link** (`/api/desktop`) is the app host's (application_layer/server/api/apps.py, `desktop.py`'s token): it hands it to each
   such app, every message tagged with its app ("app"). The desktop app keeps each app's pages apart -- made, seen,
   driven and placed for that app alone -- each app in a profile of its own; the Browser's is `persist:browsers`, as
   before, so its logins stay. A message naming no app is the Browser's.
 - **Hiding a page:** closing its panel, not switching the actor's view; clicking its actor opens the panel again.
 
-The app is the dashboard in a window of its own, with one difference: a Browser's page is a real, native Chromium
+The app is the platform in a window of its own, with one difference: a Browser's page is a real, native Chromium
 page inside the Browser pane, not a streamed picture of a hidden Chrome tab.
 
-**Otherwise the app works exactly as the dashboard does now** (decided 2026-11-04). It shows the same page, from the
+**Otherwise the app works exactly as the platform does now** (decided 2026-11-04). It shows the same page, from the
 same server, with the same views, panels, settings and keys. Nothing else gets an app-only version, and `galaxia`
-stays as it is. Everything below is about the Browser, or about running the dashboard in a window.
+stays as it is. Everything below is about the Browser, or about running the platform in a window.
 
 ## Why
 
-- **The Browser is a picture today.** ag's own Chrome runs headless and the dashboard streams its tab as video (or
+- **The Browser is a picture today.** ag's own Chrome runs headless and the platform streams its tab as video (or
   JPEG frames). A click shows 20–40 ms later; scrolling costs CPU; text can go soft while frames catch up.
 - **A lot of code exists only because the page is a picture.** `browser.py` and `browser_video.py` (about 4,900
   lines) include the capture extension and its windows, UI_JS (pointer shape, tooltips, drop-down lists, date and color
   pickers, the right-click menu, Cmd+F), the clipboard bridge and the key-beep fix. A native page does all of these
   itself.
-- **A web page can't hold one.** The dashboard is a page in your browser, and a page can only show another site in an
-  iframe: most sites refuse that (Google Docs, Figma, GitHub), logins break in it, and the dashboard's scripts can't
+- **A web page can't hold one.** The platform is a page in your browser, and a page can only show another site in an
+  iframe: most sites refuse that (Google Docs, Figma, GitHub), logins break in it, and the platform's scripts can't
   reach into it for the agent. Only a native app can put a real page inside its window.
 
 ## What the prototype showed
@@ -55,7 +55,7 @@ stays as it is. Everything below is about the Browser, or about running the dash
 | Google sign-in with a debugging port open (Electron `--remote-debugging-port`; CEF too) | Refused: "This browser or app may not be secure" |
 | Google sign-in with the browser's name faked (Chrome, then Google Chrome, hints included) | Refused |
 | Google sign-in with **no debugging port**, the app's **honest name** (`… Electron/45.0.0`) and ag's connection attached the whole time | **Passed** (reached Google's 2-step prompt). The user's own `~/workspace/mini-browser` (plain Electron, no port) passes too |
-| Dashboard HTML over the native page | Hidden: a native view is drawn above the page's HTML |
+| Platform HTML over the native page | Hidden: a native view is drawn above the page's HTML |
 
 So Google refuses a browser it can see is remote-controlled through an open port, or one claiming to be what it isn't,
 not Electron as such, and not ag's agent being connected.
@@ -70,10 +70,10 @@ not Electron as such, and not ag's agent being connected.
 ## How it fits together
 
 ```
-the ag app (Electron)                                     the dashboard server (Python, as today)
+the ag app (Electron)                                     the platform server (Python, as today)
 ┌──────────────────────────────────────────┐              ┌─────────────────────────────────┐
 │ window                                   │              │                                 │
-│  ├─ the dashboard page (as served) ◀─────┼── HTTP, WS ──┤ api/  (unchanged for the page)  │
+│  ├─ the platform page (as served) ◀─────┼── HTTP, WS ──┤ api/  (unchanged for the page)  │
 │  └─ Browser tabs: native views,          │              │                                 │
 │     each kept over its pane              │              │ browser.py: Browsers, the tools │
 │ main process                             │              │   └─ AppCdp (new): the app link │
@@ -86,12 +86,12 @@ the ag app (Electron)                                     the dashboard server (
 ### The app
 
 - Electron, a pinned version, in `frontend/desktop/` (TypeScript: the main process and a preload), built with the repo's pnpm.
-- **Starting:** it finds the home's running dashboard the way `galaxia --open` does (`_serves_this_home`: its
+- **Starting:** it finds the home's running platform the way `galaxia --open` does (`_serves_this_home`: its
   `/api/home`), and if none is running, starts `galaxia start --no-open` detached, so actors outlive the app as they outlive a
   browser tab today. It needs Galaxia installed (`galaxia` on the PATH); bundling Python comes later, if at all. So
-  relaunching the app never restarts the dashboard: `galaxia restart` does
+  relaunching the app never restarts the platform: `galaxia restart` does
   (application_layer/server/restart.py), and the app's link reconnects by itself.
-- **The window** loads the page the server serves, not a copy of it, so a dashboard update needs no app update.
+- **The window** loads the page the server serves, not a copy of it, so a platform update needs no app update.
 - **In the app, a Browser is always a native page** (decided 2026-11-04). There is no setting for it, and the app
   never shows a streamed Browser.
 - **Browsers pause when the app quits** (decided 2026-11-04). A page runs inside the app, so quitting closes it;
@@ -117,7 +117,7 @@ the ag app (Electron)                                     the dashboard server (
 The prototype's relay, made permanent and turned around: the app opens no port of its own.
 
 - The app opens one WebSocket to the server, `/api/desktop` (in `api/browser.py`: only the Browser's own code names
-  it, the dashboard's rule 3), its first message a token in the home (`<home>/desktop-token`, mode 0600,
+  it, the platform's rule 3), its first message a token in the home (`<home>/desktop-token`, mode 0600,
   made by whichever side needs it first). A web page can't read it, and its socket would say where it is (Origin),
   which the app's never does: either is refused.
 - The app tells ag of its pages as they come, change and go, unasked: ag asks a Chrome for that only in some modes, and
@@ -150,12 +150,12 @@ The prototype's relay, made permanent and turned around: the app opens no port o
 - The same Browser opened in an ordinary browser (another tab, another computer) keeps streaming: the server
   screencasts from the app's view. To be checked: a hidden view may draw too rarely for that.
 
-### What the dashboard draws over the page
+### What the platform draws over the page
 
-A native view is drawn above the page's HTML, so anything the dashboard draws over the pane is hidden behind it.
+A native view is drawn above the page's HTML, so anything the platform draws over the pane is hidden behind it.
 
 - **Menus and popovers that overlap the pane** (the activity list, Settings, hover cards, dialogs): the preload sees
-  something of the dashboard's at points of the pane (`elementFromPoint`), and the app swaps the view for a still
+  something of the platform's at points of the pane (`elementFromPoint`), and the app swaps the view for a still
   picture of it (`capturePage`, shown in the pane's own image) until the overlay closes. A page hidden when its pane
   is covered (a tab switched to under a menu) has nothing drawn to capture, or only an old drawing: its picture is
   Chrome's own (`Page.captureScreenshot`, which draws the page for it). A page that leaves its pane drops its picture,
@@ -165,17 +165,17 @@ A native view is drawn above the page's HTML, so anything the dashboard draws ov
   its own, as UI_JS is in its own Chrome, told what to draw as the Browser's state changes (`_draw_cues`). Its marks are
   in a closed shadow root under one `<ag-cues>` element that never takes the pointer: a page's scripts can see that
   element, not into it. (The plan was Chrome's `Overlay` domain for the outline; one script for all of it is simpler,
-  and the outline's fade and the pointer's glide match the dashboard's.)
+  and the outline's fade and the pointer's glide match the platform's.)
 - **Pick:** Chrome's own inspector (`Overlay.setInspectMode`, then `inspectNodeRequested`): the element under the
   pointer outlined, the page given no input, a click picks. **Area:** a layer of `CUES_JS`'s, for that moment only,
-  that takes the drag. The dashboard's Pick and Area buttons ask for either (`/browser/w/<key>/mode`); the state says
-  which is on. After a pick the dashboard's message box has the keys again.
+  that takes the drag. The platform's Pick and Area buttons ask for either (`/browser/w/<key>/mode`); the state says
+  which is on. After a pick the platform's message box has the keys again.
 
 ### Your input
 
 - Your clicks, keys, scrolling and typing go straight into the view; none of it passes through the server.
 - **What you did, for the agent** ("clicked button Pay", "typed into Email", never what was typed): `CUES_JS` reports
-  clicks and typing, as `log` does from the dashboard's input today. The agent's own clicks reach it too: ag leaves
+  clicks and typing, as `log` does from the platform's input today. The agent's own clicks reach it too: ag leaves
   out what comes while its action is under way (they arrive before its tool answers). In the app, ag finds the element
   at a point as a click does, passing through what the pointer passes through (its marks among them).
 - **Holding your input while the agent acts** (its `expect` checks): ag tells the app (`App.hold`, a message of its own
@@ -187,24 +187,24 @@ A native view is drawn above the page's HTML, so anything the dashboard draws ov
 - **A page has the keys only when you give them** (a press on it): Chromium also gives a page the keys when a
   navigation commits in it (a new site's page) and when it is sent `Page.bringToFront` (the agent switching tabs).
   Chrome has only the tab shown in its window; the app has every Browser's every page, shown or not, so an agent at
-  work in another task's Browser took the keys from you typing in the dashboard. A page that takes them unasked hands
+  work in another task's Browser took the keys from you typing in the platform. A page that takes them unasked hands
   them straight back to where you had them (`Pages.tookKeys`, keys.ts's `keepsKeys`); with the window behind another
-  app's, once it is in front again, as focusing the dashboard would bring it there.
+  app's, once it is in front again, as focusing the platform would bring it there.
 
 ### What Electron leaves to the app
 
 | | In the app (built in step 4 unless said) |
 |---|---|
 | Right-click menu | Back, Forward, Reload, cut/copy/paste, copy link, Find in Page… |
-| Find (Cmd+F) | A Cmd+F the page doesn't take itself (`CUES_JS`; Google Docs has its own) opens the dashboard's find bar, which finds with Chrome's own find in the page (`App.find`: `findInPage`), "n of m" as today |
-| Downloads | Into the app's downloads folder, in its data folder (`<home>/apps/<app>/data/downloads`, named as Chrome names a second one), told to ag as Chrome tells it (`Browser.downloadWillBegin`, `downloadProgress`), so the dashboard lists them as today. Its notice sits over the page's still picture, and goes after 8 s |
+| Find (Cmd+F) | A Cmd+F the page doesn't take itself (`CUES_JS`; Google Docs has its own) opens the platform's find bar, which finds with Chrome's own find in the page (`App.find`: `findInPage`), "n of m" as today |
+| Downloads | Into the app's downloads folder, in its data folder (`<home>/apps/<app>/data/downloads`, named as Chrome names a second one), told to ag as Chrome tells it (`Browser.downloadWillBegin`, `downloadProgress`), so the platform lists them as today. Its notice sits over the page's still picture, and goes after 8 s |
 | Site permissions (camera, notifications, …) | Asked by the app's own dialog over the window, once per site, kept (`<home>/desktop/permissions.json`); what Chrome grants unasked, granted; anything else refused. Full screen is refused for now |
-| Page dialogs (alert, confirm, prompt) | Electron's own can't be closed when ag answers them, and it has no prompt. So `page-preload.cts` hands the page's to the app, which tells ag as Chrome would (`Page.javascriptDialogOpening`); the dashboard's dialog card (over the page's still picture) or the agent's `dialog` tool answers. The page is held still meanwhile, so whatever else ag asks of it is refused at once. "Leave site?": left, unasked (the agent's navigations would wait on no one) |
+| Page dialogs (alert, confirm, prompt) | Electron's own can't be closed when ag answers them, and it has no prompt. So `page-preload.cts` hands the page's to the app, which tells ag as Chrome would (`Page.javascriptDialogOpening`); the platform's dialog card (over the page's still picture) or the agent's `dialog` tool answers. The page is held still meanwhile, so whatever else ag asks of it is refused at once. "Leave site?": left, unasked (the agent's navigations would wait on no one) |
 | File choosers | Native, nothing to build |
 | Passkeys, Touch ID | Step 5: `app.configureWebAuthn` (Electron 44–45), in a signed app only |
 | Protected video (Netflix, …) | None: it needs a Widevine license from Google |
 
-The dashboard's dialog card took the pane's input handling until now (its prompt's text went to the page, its OK click
+The platform's dialog card took the pane's input handling until now (its prompt's text went to the page, its OK click
 was lost): it is shielded as the pane's other panels are, in a browser tab too.
 
 ### Logins
@@ -222,25 +222,28 @@ Electron's app, this package's postinstall -- which the page's build, installing
     pnpm start                          # the app, on Galaxia's home (GALAXIA_HOME, else ~/.galaxia), its platform on port 4200
     pnpm start -- --home DIR --port N   # another home, or port
     pnpm test                           # unit tests (CI runs these, with the types)
-    AG_PYTHON=<a Python with ag's dashboard packages> pnpm e2e   # the app end to end, with real dashboards
+    AG_PYTHON=<a Python with ag's platform packages> pnpm e2e   # the app end to end, with real platforms
 
 The app's own files (its window's place, the sites' permissions, the Browsers' profiles) are in Galaxia's home,
 `<home>/desktop/` (`src/profile.ts`). A platform it starts writes to `<home>/logs/desktop.log`.
 
-On a Mac, `pnpm start` runs the app as **AGUI** (`scripts/bundle.mjs`). macOS takes an app's name in the Dock, Cmd+Tab
+On a Mac, `pnpm start` runs the app as **Galaxia** (`scripts/bundle.mjs`). macOS takes an app's name in the Dock, Cmd+Tab
 and the menu bar, and its icon, from the bundle it runs from, which for `electron .` is Electron's own. So the script
-makes `out/AGUI.app` the first time and again after Electron, the icon or the script changes:
-- Electron's app, cloned so it takes almost no disk, with AGUI's name, its own bundle id (`io.github.ucbepic.agui`) and
+makes `out/Galaxia.app` the first time and again after Electron, the icon or the script changes:
+- Electron's app, cloned so it takes almost no disk, with Galaxia's name, its own bundle id (`io.github.szeighami.galaxia`) and
   `icon.icns`;
 - its code a link to this folder, so it always runs this checkout's `dist/`;
 - signed ad hoc, for this Mac only.
 
-You can keep `out/AGUI.app` in the Dock. Opened from there, it runs `dist/` as last built. The icons are drawn by
+You can keep `out/Galaxia.app` in the Dock. Opened from there, it runs `dist/` as last built. (Until 2026-11-28 it was
+`out/AGUI.app`, `io.github.ucbepic.agui` -- actor-gatherer's app's name and id too: macOS took them for one app. A
+checkout from before keeps that bundle in `out/`, unused: taken out of the Dock and deleted, the new one kept there
+instead. Its profile is the same, `<home>/desktop/`.) The icons are drawn by
 `application_layer/server/art/logo.py`. This is not the shipped app (step 5).
 
 ## Steps
 
-1. **The app:** the window, finding or starting the dashboard, a development run. The Browser still streams.
+1. **The app:** the window, finding or starting the platform, a development run. The Browser still streams.
 2. **App mode:** the app link, `AppCdp`, views placed by target id, popups, the tools unchanged. Tests: `browser.py`
    against a fake app link (unit); the app itself through Playwright's Electron runner (end to end). Playwright opens a
    debugging port to drive Electron: tests only, never in the app we ship.
@@ -252,11 +255,11 @@ You can keep `out/AGUI.app` in the Dock. Opened from there, it runs `dist/` as l
 ## Decisions
 
 Made (2026-11-04):
-- **The app is the dashboard as it is now,** but for the Browser: no app-only versions of anything else.
+- **The app is the platform as it is now,** but for the Browser: no app-only versions of anything else.
 - **Native only in the app:** no streamed Browser and no Browser setting there.
 - **Browsers pause when the app quits:** their pages close, and reopen at the same pages when the app starts again.
-- **The app shows the home's running dashboard, else starts one,** and quitting the app leaves that server and the
-  actors running, as closing the dashboard's browser tab does today. This follows from the app being the dashboard as
+- **The app shows the home's running platform, else starts one,** and quitting the app leaves that server and the
+  actors running, as closing the platform's browser tab does today. This follows from the app being the platform as
   it is now.
 - **Mac first, unsigned builds first.** Signing, for anyone else to run it, comes with step 5.
 

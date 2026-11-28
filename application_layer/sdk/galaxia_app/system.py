@@ -8,7 +8,7 @@ whatever its manifest asks.
     pane.agents.view(channel)       # a call as the public ones are made: its parameters in order, a Stream for a stream
 
 A system call named as a public one (agents.send) is the system tier's when such an app makes it: its own parameters,
-its reach. `galaxia.has(name)` says whether this dashboard serves one to the app."""
+its reach. `galaxia.has(name)` says whether this platform serves one to the app."""
 
 from typing import Any, Dict, List, Optional
 
@@ -49,7 +49,7 @@ class SystemAgents(parts.Part):
         return self._call("agents.answer", {"channel": channel, "call": call, "choice": choice})
 
     def interrupt(self, channel: str) -> None:
-        """any agent's turn stopped as Chat's Esc stops it: Esc typed into the terminal the dashboard runs for it,
+        """any agent's turn stopped as Chat's Esc stops it: Esc typed into the terminal the platform runs for it,
         only while it works or asks, or a message opens its turn -- refused while it starts or is idle, where Esc
         would answer its harness's menu, or rewind (capability `chat`)"""
         return self._call("agents.interrupt", {"channel": channel})
@@ -82,7 +82,7 @@ class SystemAgents(parts.Part):
         once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; `chat`
         false: no {chat} (the Details view's: {detail} alone); and, `actor`, {actor} -- the agent as the home
         lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info,
-        default, terminals}: the harnesses' facts, as the home has them, and whether the dashboard runs agents'
+        default, terminals}: the harnesses' facts, as the home has them, and whether the platform runs agents'
         terminals) at once and as the home changes (capability `chat`)"""
         return self._call("agents.view", {
             "channel": channel,
@@ -648,7 +648,7 @@ class SystemHome(parts.Part):
     _part = "home"
 
     def read(self, topics: Optional[List[Any]] = None) -> Dict[str, Any]:
-        """the home as the dashboard's list has it, read now (as /api/home): every group and its actors -- each its
+        """the home as the platform's list has it, read now (as /api/home): every group and its actors -- each its
         state, what it asks, its session -- its apps' open notifications; what the user keeps of them (hiding,
         titles, saved, folders, gatherer_folders, places, tasks, seen); the harnesses (harness_info, harnesses),
         where a new actor starts (cwd, home_dir, permission_modes), the group each open app is in (app_groups),

@@ -35,23 +35,23 @@ fake.answers["agents.state"] = ({ channel }) => ({ status: "running" }); // or f
 await runThePanel(galaxia);
 fake.made("notices.send"); // [{title, text, ...}]: each call's args, in order
 fake.calls; // [{call, args}]: every call, as the definition names it
-fake.refused; // [{call, kind, message}]: what the dashboard would have refused
+fake.refused; // [{call, kind, message}]: what the platform would have refused
 ```
 
-**Each call is checked as the dashboard checks it**: the protocol's capability check (`@galaxia/protocol`'s
+**Each call is checked as the platform checks it**: the protocol's capability check (`@galaxia/protocol`'s
 `check`), which the interface's test vectors (`application_layer/interface/galaxia_interface/vectors/capabilities.json`)
 pin as they pin the server's -- the manifest's capabilities, the agents attached, the call's arguments and types, the
 system tier refused to an app not first party. A refused call rejects with a `GalaxiaError` of its kind (`refused`,
 `invalid`, `not_found`), as it would in a panel. Its options:
 
-| Option       |                                                                                                                                                                                                                                         |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `manifest`   | the app's app.toml as data (`name`, `label`, `capabilities`, `events`). None: Galaxia's own app asking every system capability, first party. `null`: every call allowed, its arguments still checked                                    |
-| `firstParty` | whether the app comes with Galaxia: the system tier's need                                                                                                                                                                              |
-| `instance`   | the instance its panel shows (`galaxia.instance`: app, label, group "g", id "i1", ...); `null` for none -- the page's own client is bound to no instance                                                                                |
-| `attached`   | the channels of the agents attached to it (`agents.attach` and `detach` change `fake.attached`)                                                                                                                                         |
-| `calls`      | the calls served, as the dashboard's hello lists them (`galaxia.has`); any other refused as none here (`not_found`). Default: every public call a panel makes, and the system tier's of the system capabilities it asks, if first party |
-| `answers`    | each call's answer, by its definition name; also `fake.answers[...] = ...` as the test goes                                                                                                                                             |
+| Option       |                                                                                                                                                                                                                                        |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifest`   | the app's app.toml as data (`name`, `label`, `capabilities`, `events`). None: Galaxia's own app asking every system capability, first party. `null`: every call allowed, its arguments still checked                                   |
+| `firstParty` | whether the app comes with Galaxia: the system tier's need                                                                                                                                                                             |
+| `instance`   | the instance its panel shows (`galaxia.instance`: app, label, group "g", id "i1", ...); `null` for none -- the page's own client is bound to no instance                                                                               |
+| `attached`   | the channels of the agents attached to it (`agents.attach` and `detach` change `fake.attached`)                                                                                                                                        |
+| `calls`      | the calls served, as the platform's hello lists them (`galaxia.has`); any other refused as none here (`not_found`). Default: every public call a panel makes, and the system tier's of the system capabilities it asks, if first party |
+| `answers`    | each call's answer, by its definition name; also `fake.answers[...] = ...` as the test goes                                                                                                                                            |
 
 **Answers by default**, where the test gives none: `agents.attached` the agents attached; `agents.state` an idle
 agent; `events.insert` kept in `fake.rows`, which `events.read` and `events.subscribe` give back (so `galaxia.events.on`
@@ -80,7 +80,7 @@ first, as the page does.
 `fake.setSettings(values)` (kept, and `settings.onChange` told), `fake.dropOn(item, x, y)` (1.4: something dropped
 on the panel -- its `ui.onDrop` handler's answer, whether it took it).
 
-**The connection** goes as a dashboard restarting takes it: `fake.drop()` ends each open stream "gone" and fails every
+**The connection** goes as a platform restarting takes it: `fake.drop()` ends each open stream "gone" and fails every
 call so; `fake.reopen()` opens it again, and what waits for that is told (`events.on` subscribed again from its
 place). A panel's (or a ported feature's) reconnecting is tested so.
 

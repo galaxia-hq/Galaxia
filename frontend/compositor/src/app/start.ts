@@ -38,7 +38,7 @@ import { linkLayout } from "./links/layout";
 /** What the page's tests, and a reader at the console, reach: its stream (e2e/streams.spec.ts), its `galaxia` and its
  * markdown (app-links, notes-links, latex). */
 const agPage = Object.freeze({
-  /** A stream of the dashboard's, as `new EventSource(url)`, on the page's one WebSocket (core/api/stream.ts). */
+  /** A stream of the platform's, as `new EventSource(url)`, on the page's one WebSocket (core/api/stream.ts). */
   stream,
   /** The page's `galaxia` (core/api/galaxia.ts): the calls its features make of Galaxia's interface, over its own
    * connection. */

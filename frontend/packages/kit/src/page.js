@@ -3,7 +3,7 @@
 import { MARK, PageCalls } from "@galaxia/protocol";
 
 const params = new URLSearchParams(location.search);
-export const HOST = params.get("host") || ""; // the dashboard's origin: the only one listened to, and posted to
+export const HOST = params.get("host") || ""; // the platform's origin: the only one listened to, and posted to
 // a popup's frame (1.3: ui.popup), kept ready by the page: bound to its opener's instance once it is opened
 export const POPUP = params.get("popup") === "1";
 export const BOUND = { gatherer: params.get("gatherer") || "", instance: params.get("instance") || "" };

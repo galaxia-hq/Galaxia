@@ -140,7 +140,7 @@ test("a folder's + in the Sidebar: a harness chosen from its menu starts an acto
     await expect(launcher(page).locator('.nt-chip[data-pop="nt:in"] .val')).toHaveText(`${GATHERER} › Ideas`);
     await expect(launcher(page).locator('.nt-chip[data-pop="nt:on"] .val')).toHaveText("Claude Code");
     expect(
-      await page.evaluate(() => ["place", "harness"].map((k) => localStorage.getItem(`ag-dashboard-start-${k}`))),
+      await page.evaluate(() => ["place", "harness"].map((k) => localStorage.getItem(`ag-platform-start-${k}`))),
     ).toEqual([JSON.stringify({ g: GATHERER, folder: ideas }), JSON.stringify("claude")]);
   } finally {
     await noFolders(page);

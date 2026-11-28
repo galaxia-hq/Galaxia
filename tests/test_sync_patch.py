@@ -22,7 +22,7 @@ from application_layer.server import server, sync  # noqa: E402
 from application_layer.server.sync import PatchError, Version, apply, diff, quiet  # noqa: E402
 from application_layer.server.sync import patch as sync_patch  # noqa: E402
 from application_layer.server.sync.records import table  # noqa: E402
-from home_kit import home as dashboard_home  # noqa: E402
+from home_kit import home as platform_home  # noqa: E402
 import web_home  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -37,7 +37,7 @@ def read_web_home() -> dict:
     """The browser tests' home as the page gets it (`read_home`), as JSON has it, at web_home's NOW -- what depends on
     the machine (its folders, the harnesses found on it) and the harnesses' marks (long SVGs) put plainly."""
     tmp = tempfile.TemporaryDirectory()
-    saved = paths.AG_HOME, paths.TRACE_DIR, dashboard_home.HOME
+    saved = paths.AG_HOME, paths.TRACE_DIR, platform_home.HOME
     try:
         with redirect_stdout(io.StringIO()):
             web_home.build(os.path.join(tmp.name, "ag"))
@@ -48,7 +48,7 @@ def read_web_home() -> dict:
             finally:
                 httpd.server_close()
     finally:
-        paths.AG_HOME, paths.TRACE_DIR, dashboard_home.HOME = saved
+        paths.AG_HOME, paths.TRACE_DIR, platform_home.HOME = saved
         tmp.cleanup()
     got.update(home="/h/ag", cwd="/w/demo", home_dir="/h", harnesses=["claude", "codex"], hook_servers=[])
     for name, info in got["harness_info"].items():

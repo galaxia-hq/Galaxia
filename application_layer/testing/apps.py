@@ -1,11 +1,11 @@
 """Apps installed for a test; and what Galaxia's own tests of its Python server, run in their process, drive its host
-with (`insert_here`) -- never the harness's Dashboard, a process of its own.
+with (`insert_here`) -- never the harness's Platform, a process of its own.
 
     installed(folders, into)      a folder holding each app folder (a link to it, under its app's name): what
-                                  AG_APPS_PATH names, so a dashboard finds those apps as installed
+                                  AG_APPS_PATH names, so a platform finds those apps as installed
     write_app(root, name, toml, backend, panel)   an app's folder written: app.toml, its backend, a panel's page
     insert_here(...)              what the host writes through `ag home insert`, run in this process on the test's home
-                                  (an AppHost's `write`: the dashboard runs ag as a command; a test needs none)
+                                  (an AppHost's `write`: the platform runs ag as a command; a test needs none)
     until(test, seconds)          `test()` true within `seconds` (polled), as a test waits on another thread or process"""
 
 import gc
@@ -24,7 +24,7 @@ from galaxia_interface.manifest import load
 
 def installed(folders: Iterable[str], into: Optional[str] = None) -> str:
     """A folder holding a link to each app folder in `folders`, named after its app (its manifest's name): what
-    AG_APPS_PATH names, so a dashboard finds them installed. `into`: where (default: a new temporary folder)."""
+    AG_APPS_PATH names, so a platform finds them installed. `into`: where (default: a new temporary folder)."""
     into = into or tempfile.mkdtemp(prefix="galaxia-apps-")
     os.makedirs(into, exist_ok=True)
     for folder in folders:

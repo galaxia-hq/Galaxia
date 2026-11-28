@@ -33,13 +33,13 @@ export const turnStatus = (a: Actor): Status => {
 // When the reader last looked at each actor: its `last` (data.py: its latest activity, in the server's
 // clock) at that moment. An actor that has stopped with activity after that is FINISHED: done, and not yet
 // seen. Looking means having it open in a pane while the page is visible. Kept by the server (seen.py,
-// `home.seen`: {gatherer: {channel: last}}) so every dashboard on this home shows the same: at either address
+// `home.seen`: {gatherer: {channel: last}}) so every platform on this home shows the same: at either address
 // (localhost, 127.0.0.1 -- each a browser storage of its own), in any browser, after a restart. The page's
 // copy takes the larger of the server's and its own looks, so a home read before a look was kept does not
-// undo it. Before any dashboard on the home kept a look (`home.seen` null), every actor there is taken as
+// undo it. Before any platform on the home kept a look (`home.seen` null), every actor there is taken as
 // seen -- as of this browser's own look, where it kept one before -- and handed to the server. A server from
 // before `seen` (none in its home): kept in this browser, as it was.
-const SEEN_KEY = "ag-dashboard-seen"; // where this browser kept them before
+const SEEN_KEY = "ag-platform-seen"; // where this browser kept them before
 /** here: kept in this browser */
 export const seen = { at: {} as Record<string, number>, here: false, handing: false, dropped: false };
 function keptHere(): Record<string, number> {

@@ -3,7 +3,7 @@
 # the list, a tab's menu, its own panel's frame's menu, its item in the top bar -- run in its backend, given what each
 # was picked on; it sets a badge on an actor and its item in the top bar; its panel drags a note out (ui.drag) and takes
 # what is dropped on it (ui.onDrop). Not installed with the test apps of tests/apps/: what it adds shows on every page
-# (the palette's button), so its browser tests run on a dashboard of their own (frontend/compositor's
+# (the palette's button), so its browser tests run on a platform of their own (frontend/compositor's
 # playwright.config.ts: the "platform" projects, e2e/platform-*.spec.ts).
 name = "beacon"
 label = "Beacon"

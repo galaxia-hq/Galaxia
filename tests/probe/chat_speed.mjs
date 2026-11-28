@@ -1,4 +1,4 @@
-// chat_speed.py's driver: the dashboard's page in Chrome, its agent pane drawn by the page itself (a checkout before step
+// chat_speed.py's driver: the platform's page in Chrome, its agent pane drawn by the page itself (a checkout before step
 // 4c) or by Chat's panel in a frame of its own (after: every agent pane) -- found as the page is loaded. Each measure
 // taken where the pane draws -- the page, or Chat's frame -- on a clock both share (performance.timeOrigin + now: the
 // same moment in either document): an init script, run in every frame, wraps WebSocket (a frame of the page's stream,
@@ -138,7 +138,7 @@ const results = {
   focusShown: [],
 };
 
-/** When (epoch ms) the group's log stored the dashboard's own event of `type` whose payload holds `word` -- ag's time of
+/** When (epoch ms) the group's log stored the platform's own event of `type` whose payload holds `word` -- ag's time of
  * it, `inserted_at` -- waited for 10 s at most; null then. */
 async function keptAt(type, word) {
   const home = path.join(AG_HOME, "context.db");
@@ -262,7 +262,7 @@ for (let i = 0; i < ROUNDS; i++) {
   const kept = await keptAt("chat_sent", word); // its chat_sent in the group's log
   r.sentKept.push(kept === null ? null : kept - sent.epoch);
   await page.waitForTimeout(300);
-  // Esc, the actor at work as the page has it (a message just sent into its terminal): the key to the dashboard's answer
+  // Esc, the actor at work as the page has it (a message just sent into its terminal): the key to the platform's answer
   const word2 = `esc-${Date.now()}-${i}`;
   await ctx.locator("#composer-text").fill(word2);
   const esc = await ctx.evaluate(async (word) => {
@@ -309,7 +309,7 @@ for (let i = 0; i < ROUNDS; i++) {
   r.escRefused.push(esc ? esc.refused : null);
   await page.waitForTimeout(1200);
   // a question its turn waits on (as Claude Code's hook records one: chat_speed_ask.py), answered as Chat answers it --
-  // agents.answer, on the page's own connection -- to the dashboard's answer, and to the harness having the option's
+  // agents.answer, on the page's own connection -- to the platform's answer, and to the harness having the option's
   // key typed
   const call = `probe-q-${Date.now()}-${i}`;
   ask("ask", call);

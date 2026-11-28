@@ -1,4 +1,4 @@
-"""The dashboard's own actions on a session, kept in its gatherer as events of the session -- put in with ag's own code
+"""The platform's own actions on a session, kept in its gatherer as events of the session -- put in with ag's own code
 in this process (agent_layer/log/writer.py: what `ag home insert` did), as naming.py keeps a name -- so what the
 harness then did can be checked against what the reader did:
 
@@ -11,11 +11,11 @@ harness then did can be checked against what the reader did:
 
 and, of what the harness asked, what its own record or calls would say once they could: a permission answered here
 whose dialog the terminal then showed closed -- the tool it allowed may run long before its next call says so --
-as `ask_settled` (call, how "answered", by "dashboard"; harness_kit's Facts), the same event its hook records then.
+as `ask_settled` (call, how "answered", by "platform"; harness_kit's Facts), the same event its hook records then.
 
 Each has an id of its own, made when the action is taken, and its time (`at`). Each is put in in the background, in
-the order taken (the writer's): the action is never held up for it, and a failure is a line in the dashboard's log,
-never in the reader's way. Only a dashboard that serves a page keeps them (`ENABLED`, server.py's): a test's sessions
+the order taken (the writer's): the action is never held up for it, and a failure is a line in the platform's log,
+never in the reader's way. Only a platform that serves a page keeps them (`ENABLED`, server.py's): a test's sessions
 keep none.
 
     insert(gatherer, events)            events put in, waited for (what keeps state in a gatherer: groups.py's and
@@ -77,7 +77,7 @@ def record(gatherer: Optional[str], channel: Optional[str], events: List[dict], 
             return False
         if isinstance(error, writer.NoLog) and time.time() < end and os.path.isdir(root):
             return True
-        print(f"dashboard: {', '.join(e['type'] for e in events)} not kept for {channel}: {error}", file=sys.stderr,
+        print(f"platform: {', '.join(e['type'] for e in events)} not kept for {channel}: {error}", file=sys.stderr,
               flush=True)
         return False
 
@@ -109,7 +109,7 @@ def _later(fn) -> None:
 
 
 def chat_sent(gatherer: str, channel: str, text: str, at: Optional[float] = None, cid: Optional[str] = None) -> None:
-    """`at`: when it was sent, where that was before now (as the dashboard took it, before typing it; a new codex
+    """`at`: when it was sent, where that was before now (as the platform took it, before typing it; a new codex
     session's, kept until it had its thread). `cid`: the send's id (sessions.py's `send`)."""
     record(gatherer, channel, [_event(CHAT_SENT, text=text, **({"at": at} if at is not None else {}),
                                       **({"cid": cid} if cid else {}))])
@@ -122,7 +122,7 @@ def answer_given(gatherer: str, channel: str, sent: dict) -> None:
 
 def ask_settled(gatherer: Optional[str], channel: str, call: str, summary: Optional[str] = None) -> None:
     """A permission (`call`, its ask's key) answered here, its dialog seen closed: no longer asked."""
-    record(gatherer, channel, [_event(ASK_SETTLED, call=call, how="answered", result=None, by="dashboard", summary=summary)])
+    record(gatherer, channel, [_event(ASK_SETTLED, call=call, how="answered", result=None, by="platform", summary=summary)])
 
 
 def terminal_input(gatherer: Optional[str], channel: str, now: Optional[float] = None) -> None:

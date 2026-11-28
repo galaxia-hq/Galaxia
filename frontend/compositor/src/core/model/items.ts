@@ -7,7 +7,7 @@ import * as prefs from "../prefs";
 export * from "@galaxia/ui/items";
 
 // -4: system/developer messages and the preamble hidden by default
-export const SHOWN_KEY = "ag-dashboard-shown-types-4";
+export const SHOWN_KEY = "ag-platform-shown-types-4";
 
 function shownAtFirst(): Set<string> {
   const v = prefs.list(SHOWN_KEY);

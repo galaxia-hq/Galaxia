@@ -1,7 +1,7 @@
-"""An app's backend as a plain program (galaxia_app's `connect()`, `galaxia.run()`): started by the dashboard as its
+"""An app's backend as a plain program (galaxia_app's `connect()`, `galaxia.run()`): started by the platform as its
 manifest's command says, its prints -- even as it is imported -- the log's, one object for every connect(), its
-handlers registered by decorators, served once it runs and until the dashboard closes the connection, what follows
-run() its cleanup; its children inheriting neither the connection nor the dashboard's mark; connect() elsewhere refused,
+handlers registered by decorators, served once it runs and until the platform closes the connection, what follows
+run() its cleanup; its children inheriting neither the connection nor the platform's mark; connect() elsewhere refused,
 saying so; FakeGalaxia given its setup function, as its program gives it connect()'s object."""
 
 import json
@@ -20,7 +20,7 @@ import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 from galaxia_app import GalaxiaError, Response, connect  # noqa: E402
 from galaxia_app.app import NAME_ENV  # noqa: E402
 from galaxia_interface.protocol import GALAXIA, Connection  # noqa: E402
-from galaxia_app.testing import FakeDashboard, FakeGalaxia, hello  # noqa: E402
+from galaxia_app.testing import FakePlatform, FakeGalaxia, hello  # noqa: E402
 
 LIBRARY = os.path.join(ROOT, "application_layer", "sdk")
 
@@ -90,14 +90,14 @@ class ProgramTest(unittest.TestCase):
         self.log = os.path.join(self.folder, "log")
 
     def start(self):
-        """The program started as the dashboard starts an app's: in its folder, marked, its pipes the protocol's."""
+        """The program started as the platform starts an app's: in its folder, marked, its pipes the protocol's."""
         env = {**os.environ, "PYTHONPATH": LIBRARY, NAME_ENV: "plain", "PLAIN_DONE": self.folder}
         with open(self.log, "wb") as log:
             self.proc = subprocess.Popen([sys.executable, "-m", "plain"], cwd=self.folder, env=env,
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log)
         self.addCleanup(self._end)
         from galaxia_interface.manifest import load
-        self.dash = FakeDashboard("plain", load(self.folder))
+        self.dash = FakePlatform("plain", load(self.folder))
         self.conn = Connection(self.proc.stdout, self.proc.stdin, GALAXIA, serve=self.dash.serve, name="test")
         self.dash.conn = self.conn
         self.conn.exchange({**hello(), "label": "Plain"}, first=False)
@@ -116,7 +116,7 @@ class ProgramTest(unittest.TestCase):
         said = json.loads(got["content"][0]["text"])
         self.assertEqual(said, {"child": "not_started", "same": True, "mark": None, "label": "Plain"})
         began = time.time()
-        self.conn.close()                                                  # the dashboard gone: run() returns
+        self.conn.close()                                                  # the platform gone: run() returns
         self.assertEqual(self.proc.wait(10), 0)
         self.assertLess(time.time() - began, 8)                            # its child kept no pipe of the protocol's
         with open(os.path.join(self.folder, "after")) as fh:

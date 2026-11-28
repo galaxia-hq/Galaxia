@@ -1,7 +1,7 @@
 // Esc in Chat, and a message the harness took back (esc.ts): when the page may type Esc into an actor's terminal -- the
 // system tier's agents.interrupt, through the page's `galaxia`, played by a fake Galaxia (@galaxia/kit/testing) -- when
 // the message taken back is still in the harness's box untouched, and how it is put in Chat's message box and taken out
-// again. (These were tests/test_dashboard_esc.py's EscTest, on the old page's code.)
+// again. (These were tests/test_platform_esc.py's EscTest, on the old page's code.)
 import type { FakeGalaxia } from "@galaxia/kit/testing";
 import { failure } from "@galaxia/protocol";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -44,7 +44,7 @@ const type = (t: string) => {
 /** A reload: the box and the drafts as a new page has them -- what was put kept in the tab, as drafts are. */
 const reload = () => {
   box = "";
-  sessionStorage.removeItem("ag-dashboard-drafts");
+  sessionStorage.removeItem("ag-platform-drafts");
   keepDraft(A, "");
 };
 
@@ -58,14 +58,14 @@ beforeEach(() => {
 });
 
 describe("Esc", () => {
-  it("goes only to an actor at work in a terminal the dashboard runs", () => {
+  it("goes only to an actor at work in a terminal the platform runs", () => {
     expect(
       [
         actor("running"),
         actor("asking"),
         actor("idle"), // a build of its context: still idle
         { ...actor("idle"), building: true } as Actor,
-        actor("running", { terminal: false }), // no terminal of the dashboard's
+        actor("running", { terminal: false }), // no terminal of the platform's
         actor("running", { starting: true }), // starting: Esc is "No" to trust
       ].map((a) => canInterrupt(A, a)),
     ).toEqual([true, true, false, false, false, false]);

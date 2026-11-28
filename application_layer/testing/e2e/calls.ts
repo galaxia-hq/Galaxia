@@ -1,13 +1,13 @@
 // The calls a panel makes over its own connection to Galaxia (its WebSocket, /_galaxia/ws: galaxia_interface's
 // protocol), held or changed by the test: what would start an actor or message one -- which the test home's actors have
-// no terminal for -- answered by the test instead, a refusal among them; and an answer the dashboard gives changed on
+// no terminal for -- answered by the test instead, a refusal among them; and an answer the platform gives changed on
 // its way back. Re-exported by test.ts.
 import type { Page } from "./pw";
 
 /** A call the panel made over its own connection and the test held: its name and its arguments. */
 export type HeldCall = { call: string; args: Record<string, unknown> };
 
-/** A refusal a held call answers with, as the dashboard refuses one: its kind ("refused", "busy", ...) and why. Thrown
+/** A refusal a held call answers with, as the platform refuses one: its kind ("refused", "busy", ...) and why. Thrown
  * (or returned) by a function of `holdCalls`'s `held`. */
 export class Refusal extends Error {
   constructor(
@@ -21,7 +21,7 @@ export class Refusal extends Error {
 /** The calls named in `held` the panel makes over its own connection (galaxia.agents.send, agents.answer,
  * agents.start, ...) answered by the test -- each with what its function returns (undefined: null), or, its function
  * throwing (a Refusal, or any error: kind "refused") or returning a Refusal, refused so -- the rest passed on to the
- * dashboard; and the dashboard's answers to the calls named in `replies` changed by them on their way back. A call
+ * platform; and the platform's answers to the calls named in `replies` changed by them on their way back. A call
  * carrying bytes is passed on, never held. Set before the panel opens (its connection's every opening is held so).
  * -> the calls held, as they come. */
 export async function holdCalls(

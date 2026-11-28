@@ -53,7 +53,7 @@ class Followed:
 
 
 def schema(conn: sqlite3.Connection) -> sqlite3.Connection:
-    """A bare gatherer database's tables, enough for the dashboard to read events by channel from."""
+    """A bare gatherer database's tables, enough for the platform to read events by channel from."""
     conn.executescript("""CREATE TABLE IF NOT EXISTS event_types (event_type_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE,
                               created_at TEXT NOT NULL DEFAULT '');
         CREATE TABLE IF NOT EXISTS events (row_id INTEGER PRIMARY KEY, inserted_at TEXT NOT NULL, event_id TEXT,

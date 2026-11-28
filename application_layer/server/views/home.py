@@ -50,7 +50,7 @@ def home(agents, notices: Optional[app_notices.Kept] = None) -> dict:
     try:
         notices.read(agents, got)
     except Exception as exc:  # noqa: BLE001 - the home listed all the same, its notifications as last read
-        print(f"dashboard: the apps' notifications not read now: {exc!r}", file=sys.stderr, flush=True)
+        print(f"platform: the apps' notifications not read now: {exc!r}", file=sys.stderr, flush=True)
     return avatars.assign(assembled(got, notices))
 
 

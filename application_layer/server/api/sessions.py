@@ -1,6 +1,6 @@
 """The agents started from the page: started, sent messages, stopped, discarded; a question its terminal asks
 answered; what actors' `ag actors` ask -- each through AgentAPI (agent_layer/api/local/agents.py, DESIGN.md's stage 2),
-answered as the page reads it: a session's row as the dashboard's table has it (`session`). A coordinator agent is
+answered as the page reads it: a session's row as the platform's table has it (`session`). A coordinator agent is
 started by the system tier's agents.coordinator alone (apps/organize.py's `coordinator`)."""
 
 from fastapi import APIRouter
@@ -38,7 +38,7 @@ def send_message(agents: Agents, body: Body) -> Response:
 
     Typed into its terminal, or one opened for it (that size, that screen), or to its agent (sessions.py's `send`);
     a Claude Code or codex session not started here (gatherer, channel) taken into the table first (sessions.py's
-    `adopt`). While the codex in the dashboard's terminal asks whether to implement its plan, what to change instead
+    `adopt`). While the codex in the platform's terminal asks whether to implement its plan, what to change instead
     ("No, stay in Plan mode", then the message); refused while it waits on a question there (`dialog`), and while its
     terminal's message box is not there, empty, to take it -- a dialog, a menu, a question, a permission asked, or
     something typed there and not sent: the error then has `box` (sessions.py's NotAtBox). The message goes as typed:
@@ -74,7 +74,7 @@ def answer_ask(agents: Agents, body: Body) -> Response:
     """{session_id, id, choice}: what it asks (data.py's `asking`: a question, a plan, a permission -- the one whose id
     is `id`; `call`, as the page named it before -- or a dialog only its terminal's screen shows, `shown_ask`'s: a menu
     as it starts, a permission no hook reported), answered with `choice` (answers.py; a dialog's, {"pick": its option})
-    -> the answer. The one path for every kind: the dashboard's terminal for the session answered with its dialog's
+    -> the answer. The one path for every kind: the platform's terminal for the session answered with its dialog's
     keys (sessions.py's `answer`)."""
     agent, choice = str(body.get("session_id") or ""), body.get("choice")
     agents.answer(agent, str(body.get("id") or body.get("call") or ""), choice if isinstance(choice, dict) else {})

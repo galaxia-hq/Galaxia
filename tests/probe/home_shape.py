@@ -115,7 +115,7 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
         conn.close()
     fit = sorted(ch for ch in placed if sizes.get(ch, 0) <= ANSWERED_EVENTS)
     answered = rnd.sample(fit, min(answers, len(fit)))
-    for ch in answered:                              # a permission answered: its call the dashboard's key
+    for ch in answered:                              # a permission answered: its call the platform's key
         actions.insert(placed[ch], [{"type": actions.ANSWER_GIVEN, "id": f"answer_given:{secrets.token_hex(8)}",
                                      "properties": {"channel": ch},
                                      "payload": {"at": time.time(), "call": f"permission:{secrets.token_hex(6)}",

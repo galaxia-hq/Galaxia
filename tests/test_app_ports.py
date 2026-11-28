@@ -1,6 +1,6 @@
 """Each app's panel on a port of its own (application_layer/server/app_ports.py): a port chosen once per home and kept,
 so a panel's origin -- and the storage the browser keeps for it -- is the same after a restart; another chosen (and
-kept) when the one kept is taken; the dashboard listening on each, an app found after it started too, and each port
+kept) when the one kept is taken; the platform listening on each, an app found after it started too, and each port
 answering for its own app alone, with the checks an app's origin gets (api/apps.py's `Origins`)."""
 import http.client
 import json
@@ -15,7 +15,7 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import app_ports, server  # noqa: E402
-from test_dashboard_app_host import NOTES, HostBase, insert_here, write_app  # noqa: E402
+from test_platform_app_host import NOTES, HostBase, insert_here, write_app  # noqa: E402
 
 
 def ask(port, path, method="GET", host=None, origin=None, body=None):
@@ -48,7 +48,7 @@ class PortsTest(HostBase):
         one = app_ports.Ports()
         port = one.port("notes")
         self.assertEqual(one.origin("notes"), f"http://127.0.0.1:{port}")
-        self.assertEqual(app_ports.Ports().port("notes"), port)                # another dashboard of the home: the same
+        self.assertEqual(app_ports.Ports().port("notes"), port)                # another platform of the home: the same
         self.assertEqual(app_ports.kept(), {"notes": port})
         self.assertNotEqual(app_ports.Ports().port("slack"), port)             # another app: another port
         self.assertEqual(set(app_ports.kept()), {"notes", "slack"})
@@ -101,16 +101,16 @@ class ServedPortsTest(HostBase):
         other = int(listed["other"].rsplit(":", 1)[1])
         self.assertNotEqual(other, port)
         self.assertEqual(ask(other, "/")[0], 200)
-        self.assertEqual(ask(port, "/api/home")[0], 404)                       # nothing of the dashboard's
+        self.assertEqual(ask(port, "/api/home")[0], 404)                       # nothing of the platform's
         self.assertEqual(ask(port, "/", host=f"rebound.example:{port}")[0], 403)
         self.assertEqual(ask(httpd.server_port, "/", host=f"notes.localhost:{httpd.server_port}")[0], 403)
         httpd.shutdown()
         httpd.server_close()
-        again = self.serve()                                                   # the dashboard started again
+        again = self.serve()                                                   # the platform started again
         self.assertEqual(again.app_host.origin("notes"), origin)
         self.assertEqual(ask(port, "/"), (200, b"<!doctype html><title>Notes</title>"))
 
-    def test_an_app_found_after_the_dashboard_started_is_served_on_a_port_of_its_own(self):
+    def test_an_app_found_after_the_platform_started_is_served_on_a_port_of_its_own(self):
         httpd = self.serve()
         write_app(self.apps_dir, "late", named("late"))
         self.assertIn("late", httpd.app_host.find()["added"])

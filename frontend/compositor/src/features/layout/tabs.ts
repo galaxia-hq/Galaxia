@@ -20,7 +20,7 @@
 // (filling) goes in it. The close key closes the tab shown (closeShown) -- the only one, emptied: a new tab again.
 // A task closed in the list (its ×) is closed in the tabs too (closed): its tab closed, as that tab's × does, if it held
 // nothing else; else the task out of it.
-// A PAGE of the dashboard's -- the Apps page -- is a tab's too (openPage): a tab holding no task shows it in place of
+// A PAGE of the platform's -- the Apps page -- is a tab's too (openPage): a tab holding no task shows it in place of
 // the new-tab page, named after it, kept when left as one with tasks is; a task clicked in the list goes in a tab of
 // its own, as from a tab with tasks. One tab at most shows a page: opened again, that tab is shown.
 import { glyph } from "@galaxia/ui/glyphs";
@@ -356,7 +356,7 @@ export class Tabs {
     return { id: t.id, draft: t.draft || "", page: t.page || "" };
   }
 
-  /** A page of the dashboard's (PAGES) in a tab of its own: the tab showing it already, shown; else the tab shown, if it
+  /** A page of the platform's (PAGES) in a tab of its own: the tab showing it already, shown; else the tab shown, if it
    * shows nothing and has nothing typed in it; else a new tab after it, shown -- the tab left kept as it is. */
   async openPage(page: string): Promise<void> {
     if (this.switching) await this.settling;

@@ -1,2 +1,2 @@
 # Everything, for working on ag: this clone, editable, with its dependencies and every extra (pyproject.toml).
--e .[codex,dashboard]
+-e .[codex,platform]

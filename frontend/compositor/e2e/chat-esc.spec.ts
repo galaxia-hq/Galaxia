@@ -1,4 +1,4 @@
-// Esc in Chat (features/page/main-view.js): the agent's turn interrupted -- the key typed into the terminal the dashboard runs
+// Esc in Chat (features/page/main-view.js): the agent's turn interrupted -- the key typed into the terminal the platform runs
 // for it: agents.interrupt, over the page's own connection (its `galaxia`) -- from the message box, and from anywhere
 // else on the page that nothing else takes it. The same while the agent asks: the question dismissed, as an Esc on it in
 // its terminal.
@@ -15,7 +15,7 @@ const ASK = {
   questions: [{ question: "Which fruit do you prefer?", options: [{ label: "Apple" }, { label: "Pear" }] }],
 };
 
-/** The Claude Code actor, its terminal run by the dashboard and its message box open, at work (`asking`: asking you
+/** The Claude Code actor, its terminal run by the platform and its message box open, at work (`asking`: asking you
  * ASK) -- once the page shows it so: an Esc before that is rightly not sent; the interrupts sent, as the page's
  * connection carries them (agents.interrupt: the channel of each). */
 async function actorAtWork(page: Page, asking: boolean) {

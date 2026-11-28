@@ -1,11 +1,11 @@
-"""A panel's own connection to the dashboard: one WebSocket per panel, on its app's own origin (its port, app_ports.py),
+"""A panel's own connection to the platform: one WebSocket per panel, on its app's own origin (its port, app_ports.py),
 at PATH -- `/_galaxia/ws?gatherer=<its group>&instance=<its instance's id>` -- over which its `galaxia` object's calls
 go, and its handlers' calls come. Only what acts on the page in front of the user (`galaxia.ui`) goes through the page
 around the panel instead, by postMessage (frontend/compositor/src/features/apps/host.ts).
 
 Its messages are galaxia_interface's protocol, as an app's backend speaks it over its stdin and stdout (protocol.py):
 each message one text frame of JSON; one holding bytes says `"bytes": n`, each bytes value in it `{"$bytes": [offset,
-length]}`, and the next frame, binary, is those n bytes. Ids are each side's own: the panel's odd, the dashboard's even.
+length]}`, and the next frame, binary, is those n bytes. Ids are each side's own: the panel's odd, the platform's even.
 
     from the panel
       {"hello": {"protocol", "library"}}            first
@@ -16,7 +16,7 @@ length]}`, and the next frame, binary, is those n bytes. Ids are each side's own
       {"cancel": id}                                a stream it no longer wants
     to the panel
       {"hello": {"protocol", "calls", "conn", "origin"}}   or {"hello": {"protocol", "refused"}}, and closed;
-                                                    `origin` the dashboard's own (galaxia.origin)
+                                                    `origin` the platform's own (galaxia.origin)
       {"reply": id, "value"}, {"reply": id, "error": kind, "message"}
       {"reply": id, "stream": true}, then {"stream": id, "item"}..., {"stream": id, "end": true} or its "error"
       {"id", "call": handler, "args"}               a handler's call: `panel_tool`, a tool its panel answers (the
@@ -112,7 +112,7 @@ class ProtocolSocket:
         self.seat = f"{seat}:{self.id}"                      # an editor of the shared files of its own, as a page is
         self.loop = asyncio.get_running_loop()
         self.sending = asyncio.Lock()
-        self.ids = itertools.count(2, 2)                     # the dashboard's own: even
+        self.ids = itertools.count(2, 2)                     # the platform's own: even
         self.asked: Dict[int, "asyncio.Future"] = {}         # its handlers' calls, waiting for the other side's answer
         self.streams: Dict[int, Any] = {}                    # each stream it answers: what cancels it
         self.over = threading.Event()
@@ -211,7 +211,7 @@ class ProtocolSocket:
         theirs = str((hello.get("hello") or {}).get("protocol") or "")
         if theirs.split(".")[0] != VERSION.split(".")[0]:
             try:
-                await self.send({"hello": {"protocol": VERSION, "refused": f"the dashboard speaks protocol {VERSION}, "
+                await self.send({"hello": {"protocol": VERSION, "refused": f"the platform speaks protocol {VERSION}, "
                                            f"the {self.what} {theirs or 'none'}: reload the {self.what}"}})
                 await self.ws.close(code=1002)
             except (WebSocketDisconnect, RuntimeError):
@@ -360,7 +360,7 @@ class PanelSocket(ProtocolSocket):
         return served(calls.system_of(self.host, self.app))
 
     def hello_more(self) -> dict:
-        """The dashboard's own origin (`origin`), as the panel names this host: where what the page shows is served --
+        """The platform's own origin (`origin`), as the panel names this host: where what the page shows is served --
         an actor's avatar, an app's mark (galaxia.origin)."""
         name = (self.ws.headers.get("host") or "127.0.0.1").rsplit(":", 1)[0] or "127.0.0.1"
         return {"origin": f"http://{name}:{self.host.port}"}

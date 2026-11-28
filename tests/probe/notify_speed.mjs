@@ -1,4 +1,4 @@
-// notify_speed.py's driver: what the reader feels of Notifications on dashboards side by side in Chrome, a round of
+// notify_speed.py's driver: what the reader feels of Notifications on platforms side by side in Chrome, a round of
 // each in turn -- the page's own pop-ups (features/notify, before step 6's switch) or Notifications' panel in the
 // screen's corner (apps/notifications, after). Run from frontend/compositor (its Playwright).
 //
@@ -18,7 +18,7 @@ import path from "node:path";
 
 const { chromium } = createRequire(path.join(process.cwd(), "package.json"))("@playwright/test");
 
-const DASHBOARDS = (process.env.DASHBOARDS || "")
+const PLATFORMS = (process.env.PLATFORMS || "")
   .split(",")
   .filter(Boolean)
   .map((s) => {
@@ -195,10 +195,10 @@ const p90 = (xs) => {
   return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * 0.9))] : null;
 };
 
-const results = Object.fromEntries(DASHBOARDS.map((d) => [d.name, []]));
-const instances = Object.fromEntries(DASHBOARDS.map((d) => [d.name, { id: "" }]));
+const results = Object.fromEntries(PLATFORMS.map((d) => [d.name, []]));
+const instances = Object.fromEntries(PLATFORMS.map((d) => [d.name, { id: "" }]));
 for (let i = 0; i < ROUNDS; i++)
-  for (const d of DASHBOARDS) {
+  for (const d of PLATFORMS) {
     try {
       results[d.name].push(await round(d, instances[d.name], i));
     } catch (e) {

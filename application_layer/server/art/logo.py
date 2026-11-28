@@ -1,4 +1,4 @@
-"""logo.py: draws AGUI's mark -- three robot actors (sky, pink, teal) held in a G, the gatherer, whose stroke turns in
+"""logo.py: draws Galaxia's mark -- three robot actors (sky, pink, teal) held in a G, the gatherer, whose stroke turns in
 and ends in an antenna bulb like theirs -- with the avatars' own kit (avatars/kit.py: its palette, its kawaii face), and
 writes it where it is used:
 
@@ -6,7 +6,7 @@ writes it where it is used:
   (--side, the bar's, cut round each robot so the three stay apart);
 - frontend/compositor/index.html, between <!--FAVICON--> and <!--/FAVICON-->: the same as the page's icon, its colours fixed,
   light or dark as the browser is;
-- application_layer/server/icons/agui.svg: that icon, as a file;
+- application_layer/server/icons/galaxia.svg: that icon, as a file;
 - the app's icon, the mark on a white tile, as pictures (PNG, drawn by a headless Chrome: $CHROME, else where it is
   installed): application_layer/server/icons/, what the page's manifest names -- the icon a browser installs the page as an app
   with, as Chrome's "Install" does, and puts in the Dock or the task bar -- and frontend/desktop/icon.png, the desktop app's
@@ -31,7 +31,7 @@ from kit import CREAM, P, face, shine  # noqa: E402
 
 ROOT = os.path.join(HERE, "..", "..", "..")
 PAGE = os.path.join(ROOT, "frontend", "compositor", "index.html")
-ICON = os.path.join(ROOT, "application_layer", "server", "icons", "agui.svg")
+ICON = os.path.join(ROOT, "application_layer", "server", "icons", "galaxia.svg")
 ICONS = os.path.join(ROOT, "application_layer", "server", "icons")
 DESKTOP_ICON = os.path.join(ROOT, "frontend", "desktop", "icon.png")
 DESKTOP_ICNS = os.path.join(ROOT, "frontend", "desktop", "icon.icns")
@@ -40,8 +40,8 @@ DESKTOP_ICNS = os.path.join(ROOT, "frontend", "desktop", "icon.icns")
 # "tile", the mark on a white rounded square, for where an icon is shown as it is; "full", on white to its edges, the
 # mark inside the middle 80% every mask keeps (a "maskable" icon: Chrome on macOS cuts it to the Dock's rounded square,
 # Safari to its own)
-APP_ICONS = [("agui-192.png", "tile", 192), ("agui-512.png", "tile", 512), ("agui-maskable-192.png", "full", 192),
-             ("agui-maskable-512.png", "full", 512), ("apple-touch-icon.png", "full", 180)]
+APP_ICONS = [("galaxia-192.png", "tile", 192), ("galaxia-512.png", "tile", 512), ("galaxia-maskable-192.png", "full", 192),
+             ("galaxia-maskable-512.png", "full", 512), ("apple-touch-icon.png", "full", 180)]
 
 f = lambda v: f"{v:.2f}".rstrip("0").rstrip(".")  # noqa: E731
 
@@ -89,10 +89,10 @@ def placed(body, cx, cy, scale):
 
 # the G's colour, top to bottom: the robots' own -- pink at its top, by the pink one; sky down its side; teal at its foot,
 # by the teal one -- over the canvas (userSpaceOnUse), so the G, its arm and its bulb share it
-GRAD = ('<defs><linearGradient id="agui-g" gradientUnits="userSpaceOnUse" x1="0" y1="4.6" x2="0" y2="59.4">'
+GRAD = ('<defs><linearGradient id="galaxia-g" gradientUnits="userSpaceOnUse" x1="0" y1="4.6" x2="0" y2="59.4">'
         f'<stop offset="0" stop-color="{P("pink").main}"/><stop offset=".5" stop-color="{P("sky").main}"/>'
         f'<stop offset="1" stop-color="{P("teal").main}"/></linearGradient></defs>')
-G = "url(#agui-g)"
+G = "url(#galaxia-g)"
 
 
 def mark():
@@ -187,7 +187,7 @@ def icns(png, out):
     """The 1024 picture `png` as a macOS icon file (.icns, every size the Finder and the Dock ask for), by macOS's own
     sips and iconutil: the desktop app's bundle's (frontend/desktop/scripts/bundle.mjs)."""
     with tempfile.TemporaryDirectory() as tmp:
-        kit = os.path.join(tmp, "agui.iconset")
+        kit = os.path.join(tmp, "galaxia.iconset")
         os.makedirs(kit)
         for px in (16, 32, 128, 256, 512):
             for scale in (1, 2):

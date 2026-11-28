@@ -5,9 +5,9 @@
 // - an agent attached is told what the memo holds, and the panels who is attached now ({agents: [...]});
 // - its panel's requests, each a route: `count` (how many notes, how many panels open), `remind` (a notification a few
 //   seconds later, after the user's setting), `ticks` (a few server-sent events), `frames` (a stream of frames, each a
-//   head and bytes), `export` (the notes written to a file in its data folder, which the dashboard serves), `peek?path=`
-//   (whatever file it is asked for, which the dashboard serves only from the folders the app may serve), `told` (what
-//   the dashboard tells it: the panel a request comes from, who made the instance's last `add`, its home, its clock);
+//   head and bytes), `export` (the notes written to a file in its data folder, which the platform serves), `peek?path=`
+//   (whatever file it is asked for, which the platform serves only from the folders the app may serve), `told` (what
+//   the platform tells it: the panel a request comes from, who made the instance's last `add`, its home, its clock);
 // - its settings, read once and kept as the user changes them; the panels open, kept as each opens and closes.
 import fs from "node:fs";
 import path from "node:path";
@@ -93,7 +93,7 @@ export function setup(galaxia: Galaxia): void {
     panel: request.panel,
     last_add: lastAdd.get(here.instance.id) ?? null,
     home: await galaxia.data.home(),
-    now: Date.now() / 1000, // (a test harness's dashboard holds its apps' clocks as its own)
+    now: Date.now() / 1000, // (a test harness's platform holds its apps' clocks as its own)
   }));
 }
 

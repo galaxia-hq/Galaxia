@@ -2,7 +2,7 @@
 (/api/agent), its transcript, history, files and context, Chat's view of it (the stream's `chat`), the History view's
 outline and records, the apps (/api/apps, the Apps page's catalog) and the settings. They describe the JSON for
 FastAPI's schema (each route's `response_model`), which generates the page's types (frontend/compositor/src/core/api/types.gen.ts:
-`pnpm gen:types`), and are checked against real answers in the tests (test_dashboard_app.py: each validates, and gives
+`pnpm gen:types`), and are checked against real answers in the tests (test_platform_app.py: each validates, and gives
 back exactly what it was given); the routes do not serialize through them -- they send the JSON json.dumps writes, as
 the page has always read it.
 
@@ -52,7 +52,7 @@ class Failed(Model):
 # ---------------------------------------------------------------------------------------------------- the home
 
 class Name(Model):
-    """An actor's name (data.py's `_names`): the reader's (`by` "user"), else its harness's own, or the dashboard's."""
+    """An actor's name (data.py's `_names`): the reader's (`by` "user"), else its harness's own, or the platform's."""
 
     text: str
     by: Optional[str]
@@ -160,8 +160,8 @@ class Holder(Model):
 
     pid: int
     by: Optional[str]
-    dashboard: Maybe[bool]
-    """the dashboard's own terminal, or a process under it"""
+    platform: Maybe[bool]
+    """the platform's own terminal, or a process under it"""
 
 
 class Background(Model):
@@ -183,7 +183,7 @@ class Sent(Model):
 
 
 class Session(Model):
-    """A session the dashboard started or keeps (sessions.py's table, with `list`'s state of it now)."""
+    """A session the platform started or keeps (sessions.py's table, with `list`'s state of it now)."""
 
     session_id: str
     gatherer: str
@@ -203,9 +203,9 @@ class Session(Model):
     over: Optional[str]
     harness_id: Optional[str]
     queued: List[str]
-    """its messages waiting in the dashboard's queue"""
+    """its messages waiting in the platform's queue"""
     terminal: bool
-    """the dashboard runs it in a terminal"""
+    """the platform runs it in a terminal"""
     answer: Optional[Dict[str, Any]]
     typed: Optional[Number]
     """when anything was last typed into its terminal"""
@@ -215,13 +215,13 @@ class Session(Model):
     fullscreen: bool
     pid: Optional[int]
     since: Optional[Number]
-    """when the dashboard's process of it started"""
+    """when the platform's process of it started"""
     sent: List[Sent]
 
 
 class Actor(Model):
     """An actor, as the list shows it (data.py's `_agents`; one started here with no message yet, `_with_started`'s),
-    with its session, if the dashboard has one, and its avatar (avatars.py's `attach`)."""
+    with its session, if the platform has one, and its avatar (avatars.py's `attach`)."""
 
     channel: str
     harness: Optional[str]
@@ -399,7 +399,7 @@ class HarnessInfo(Model):
     mark: Optional[str]
     """its mark, an SVG"""
     runs: bool
-    """the dashboard runs it: it can start and resume its sessions"""
+    """the platform runs it: it can start and resume its sessions"""
     fullscreen: bool
     stopped: StoppedSays
     ask_says: AskSays
@@ -659,7 +659,7 @@ class Capabilities(Model):
     manage_apps: Maybe[bool]
     """the apps installed: the app manager"""
     notifications: Maybe[bool]
-    """the dashboard's notifications, said and settled"""
+    """the platform's notifications, said and settled"""
     contributions: Maybe[bool]
     """the system tier's: other apps' contributions drawn at its places, a command picked there run (1.4)"""
 
@@ -784,7 +784,7 @@ class HookServer(Model):
 
 class Home(Model):
     """The home (/api/home, and the stream's `home`): every gatherer and its actors, what the reader keeps of them, what
-    each harness is; and what a new session starts from here (`Server.read_home`). A snapshot's home (`ag dashboard
+    each harness is; and what a new session starts from here (`Server.read_home`). A snapshot's home (`galaxia
     --out`: data.snapshot) is data.home()'s alone: none of read_home's fields (`app_groups` on)."""
 
     home: str
@@ -1286,11 +1286,11 @@ class Current(Model):
 
 class Waits(Model):
     """What waits for the agent's next step (chat_view.py's `waiting`): held by its harness for its turn's end
-    ("queued"), sent from Chat while it worked ("chat"), or in the dashboard's own queue for it ("dashboard")."""
+    ("queued"), sent from Chat while it worked ("chat"), or in the platform's own queue for it ("platform")."""
 
     text: str
     cid: Optional[str]
-    how: Literal["queued", "chat", "dashboard"]
+    how: Literal["queued", "chat", "platform"]
 
 
 class ChatView(Model):

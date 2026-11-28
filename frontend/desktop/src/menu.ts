@@ -1,6 +1,6 @@
 // The right-click menu of the app's window, and of the Browser's native pages: a browser's, with the spellchecker's
 // fixes first when the word clicked is misspelled. On a Mac the spellchecker is the system's own, the one drawing the
-// red underline under a word in a text box (and the one the dashboard's page asks through the preload: preload.cts).
+// red underline under a word in a text box (and the one the platform's page asks through the preload: preload.cts).
 import { clipboard, type ContextMenuParams, type MenuItemConstructorOptions, type WebContents } from "electron";
 
 export const FIXES = 5; // the spellchecker's guesses offered, at most

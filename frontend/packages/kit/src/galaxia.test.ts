@@ -1,5 +1,5 @@
 // The panel kit (frontend/packages/kit/src/galaxia.js, served to each panel at /_galaxia/galaxia.js), loaded as a panel
-// loads it, in a frame whose page and whose own connection to the dashboard this test plays: its `galaxia` object has
+// loads it, in a frame whose page and whose own connection to the platform this test plays: its `galaxia` object has
 // the definition's calls and handlers (@galaxia/protocol's, from galaxia_interface's definition) -- each call for both
 // sides over the panel's own connection, in galaxia_interface's protocol, the page's (`ui`) by postMessage -- and
 // nothing else: the old kit (AgApp.connect()) is gone.
@@ -138,7 +138,7 @@ describe("the panel's galaxia object", () => {
     expect(f.sent.length).toBe(n);
   });
 
-  it("rejects with the dashboard's refusal, its kind kept", async () => {
+  it("rejects with the platform's refusal, its kind kept", async () => {
     f.served["agents.interrupt"] = () => ({ error: "refused", message: "Notes may not message its agents" });
     await expect(g.agents.interrupt("c1")).rejects.toMatchObject({
       kind: "refused",
@@ -166,7 +166,7 @@ describe("the panel's galaxia object", () => {
     expect(got).toHaveLength(1);
   });
 
-  it("ends a stream the dashboard ends, with why", async () => {
+  it("ends a stream the platform ends, with why", async () => {
     const s = g.events.subscribe(["x"]) as unknown as { done: Promise<Error | null> };
     await tick();
     f.tell({ stream: sent(f, "events.subscribe")[0].id, error: "refused", message: "not types it may read" });

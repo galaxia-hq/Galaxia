@@ -2,7 +2,7 @@
 galaxia_app), no other app found: the gateway's tools and instructions given to an app's
 agent alone, the guard on its files and the hook that asks it; an app's own agent started from the page's menu or by the
 coordinator agent, and named after its app; its mark; the files shared live given only to an app that asks; the
-libraries the dashboard shares with panels; and the desktop app's link, handed to the app that asks native_view, each
+libraries the platform shares with panels; and the desktop app's link, handed to the app that asks native_view, each
 message tagged with it."""
 import http.client
 import json
@@ -29,8 +29,8 @@ from agent_layer.state import live  # noqa: E402
 from application_layer.server import (app_agents, app_host, application_side, desktop, server,  # noqa: E402
                                          task_links, tool_gateway)
 from application_layer.testing import until  # noqa: E402
-from test_dashboard import HomeBase  # noqa: E402
-from test_dashboard_app_host import insert_here, launched  # noqa: E402
+from test_platform import HomeBase  # noqa: E402
+from test_platform_app_host import insert_here, launched  # noqa: E402
 
 APPS = os.path.join(ROOT, "tests", "apps")
 GUARD = os.path.join(ROOT, "agent_layer", "runtime", "edit_guard.py")      # the agent layer's, the app's url asked
@@ -122,9 +122,9 @@ class GatewayTest(Hosted):
 
 
 class GuardScriptTest(unittest.TestCase):
-    def test_the_guard_asks_the_dashboard_and_refuses_as_the_harness_has_it(self):
-        """The guard as Claude Code's hook runs it: the path from the hook's input, asked of the dashboard, and the
-        refusal in the hook's own words; a path not asked about, or a dashboard it cannot reach, lets the edit go."""
+    def test_the_guard_asks_the_platform_and_refuses_as_the_harness_has_it(self):
+        """The guard as Claude Code's hook runs it: the path from the hook's input, asked of the platform, and the
+        refusal in the hook's own words; a path not asked about, or a platform it cannot reach, lets the edit go."""
         from http.server import BaseHTTPRequestHandler, HTTPServer
         asked = []
 
@@ -217,7 +217,7 @@ class NativeLinkTest(Hosted):
 
 
 class ServedBase(Hosted):
-    """The test apps through the dashboard's server."""
+    """The test apps through the platform's server."""
 
     def setUp(self):
         super().setUp()
@@ -231,7 +231,7 @@ class ServedBase(Hosted):
         self.h = self.httpd.app_host
 
     def get(self, app, path, method="GET", body=None, origin=None):
-        """A request to `app`'s own origin (its port: app_ports.py), or None: to the dashboard's."""
+        """A request to `app`'s own origin (its port: app_ports.py), or None: to the platform's."""
         port = int(self.h.origin(app).rsplit(":", 1)[1]) if app else self.port
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
         headers = {"Host": f"127.0.0.1:{port}", **({"Origin": origin} if origin else {}),
@@ -345,7 +345,7 @@ class Socket:
 
 
 class DesktopLinkTest(ServedBase):
-    """The desktop app's link through the dashboard (/api/desktop): its token checked, then handed to the app that asks
+    """The desktop app's link through the platform (/api/desktop): its token checked, then handed to the app that asks
     native_view, each message tagged with it."""
 
     def native(self):

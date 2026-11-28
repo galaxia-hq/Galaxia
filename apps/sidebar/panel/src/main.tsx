@@ -3,6 +3,7 @@
 // the panel's head, index.html, with the home, as this script loads), the list's modules handed what they take of what
 // is around them (frame/page.ts), what the page shows, the apps found and what they add to rows followed, then the home
 // (the head's stream adopted), the list drawn as each comes; the page's theme and shape followed.
+import "@galaxia/ui/old-keys"; // first: the keys this browser kept under the old name moved, before any is read
 import "./styles";
 import type { GalaxiaGlobal } from "@galaxia/kit/galaxia";
 import type { GalaxiaFirstParty } from "@galaxia/kit/galaxia-system";

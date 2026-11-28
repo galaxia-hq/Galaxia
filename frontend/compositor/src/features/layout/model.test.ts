@@ -158,12 +158,12 @@ describe("the migration from the six keys", () => {
   it("reads the tabs, the shown tab's arrangement, and what each task was left with and its trees", () => {
     const leaf = { id: "c1" };
     const kept: Record<string, string> = {
-      "ag-dashboard-screen-tabs": JSON.stringify({ tabs: two().tabs, current: "b" }),
-      "ag-dashboard-screen": JSON.stringify(leaf),
-      "ag-dashboard-task-layouts-2": JSON.stringify({
+      "ag-platform-screen-tabs": JSON.stringify({ tabs: two().tabs, current: "b" }),
+      "ag-platform-screen": JSON.stringify(leaf),
+      "ag-platform-task-layouts-2": JSON.stringify({
         "g\u0000c1": { actors: ["c1"], focus: "c1", views: { c1: "files" }, at: 5 },
       }),
-      "ag-dashboard-task-trees": JSON.stringify({
+      "ag-platform-task-trees": JSON.stringify({
         "g\u0000c1": { tree: leaf, at: 7 },
         "g\u0000t1": { tree: leaf, at: 3 },
       }),
@@ -180,11 +180,11 @@ describe("the migration from the six keys", () => {
 
   it("keeps whatever else an older page kept with a task (its widths), and prefers the one key once it is there", () => {
     const old: Record<string, string> = {
-      "ag-dashboard-task-layouts-2": JSON.stringify({ "g\u0000t1": { actors: ["a"], sizes: { a: 0.5 }, at: 1 } }),
+      "ag-platform-task-layouts-2": JSON.stringify({ "g\u0000t1": { actors: ["a"], sizes: { a: 0.5 }, at: 1 } }),
     };
     expect(migrate((k) => old[k] ?? null).tasks["g\u0000t1"].left!.sizes).toEqual({ a: 0.5 });
     const now = { ...two(), current: "b" };
-    const both: Record<string, string> = { ...old, "ag-dashboard-layout": JSON.stringify(now) };
+    const both: Record<string, string> = { ...old, "ag-platform-layout": JSON.stringify(now) };
     expect(load((k) => both[k] ?? null)).toEqual({
       ...now,
       focus: null, // (the page's alone)
@@ -197,15 +197,15 @@ describe("the migration from the six keys", () => {
       items: {},
       open: [],
     });
-    expect(load((k) => (k === "ag-dashboard-layout" ? "{broken" : (old[k] ?? null))).tasks["g\u0000t1"]).toBeTruthy();
+    expect(load((k) => (k === "ag-platform-layout" ? "{broken" : (old[k] ?? null))).tasks["g\u0000t1"]).toBeTruthy();
   });
 
   it("reads the page's panes and the apps' panels above them, as the page last showed them", () => {
     const panes = { here: ["g", "c1"], size: 1, focus: 0, others: [{ g: "g", c: "c2", view: "files", size: 2 }] };
     const apps = { apps: [{ app: "notes", instance: "i1", g: "g", size: 1 }] };
     const old: Record<string, string> = {
-      "ag-dashboard-panes": JSON.stringify(panes),
-      "ag-dashboard-top-apps": JSON.stringify(apps),
+      "ag-platform-panes": JSON.stringify(panes),
+      "ag-platform-top-apps": JSON.stringify(apps),
     };
     const l = migrate((k) => old[k] ?? null);
     expect([l.panes, l.apps]).toEqual([panes, apps.apps]);
@@ -269,7 +269,7 @@ describe("the migration from the six keys", () => {
     l = setAuto(l, "g\u0000c2");
     expect([l.entered, l.auto]).toEqual(["g\u0000t1", "g\u0000c2"]);
     const kept = JSON.stringify(l);
-    expect(load((k) => (k === "ag-dashboard-layout" ? kept : null))).toMatchObject({
+    expect(load((k) => (k === "ag-platform-layout" ? kept : null))).toMatchObject({
       entered: null,
       laidOut: [],
       auto: null,

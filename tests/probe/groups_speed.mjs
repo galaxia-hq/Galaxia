@@ -1,4 +1,4 @@
-// groups_speed.py's driver: Manage groups on two dashboards in Chrome, a round of each in turn. Run from
+// groups_speed.py's driver: Manage groups on two platforms in Chrome, a round of each in turn. Run from
 // frontend/compositor (its Playwright). Manage groups is found where it draws: in the page itself (before step 10's
 // switch), or in the overlay's frame (Groups, apps/groups) -- each moment timed by the browser's one clock
 // (performance.timeOrigin + performance.now(), the same in every document of the page).
@@ -146,7 +146,7 @@ async function round(url, n) {
 const urls = { before: BEFORE, after: AFTER };
 const runs = { before: [], after: [] };
 let n = 0;
-await round(BEFORE, n++); // (each warmed once: the first page load of a dashboard builds what it keeps)
+await round(BEFORE, n++); // (each warmed once: the first page load of a platform builds what it keeps)
 await round(AFTER, n++);
 for (let i = 0; i < ROUNDS; i++)
   for (const side of i % 2 ? ["after", "before"] : ["before", "after"]) runs[side].push(await round(urls[side], n++));

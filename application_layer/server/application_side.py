@@ -1,5 +1,5 @@
 """The application's side, as the agent layer's coordination asks it (agent_layer.api.application's Application): the
-dashboard's own records of agents and groups -- the user's titles for groups (titles.py), the agents saved for later
+platform's own records of agents and groups -- the user's titles for groups (titles.py), the agents saved for later
 (saved.py), the tasks (tasks.py) -- and its apps (the app host, app_agents.py's `start`, access.py's words for them).
 The Server hands one to the agent layer as it builds it (`build(..., application=ApplicationSide())`); the app host is
 the server's, read at each call (the gateway's, tool_gateway.HOST, as coordination read it: none, no apps run here).

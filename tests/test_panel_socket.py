@@ -28,7 +28,7 @@ from application_layer.server import server  # noqa: E402
 from application_layer.server.apps import calls  # noqa: E402
 from galaxia_interface import definition  # noqa: E402
 from galaxia_interface.protocol import Streamed  # noqa: E402
-from test_dashboard_app_host import NOTES, HostBase, insert_here, write_app  # noqa: E402
+from test_platform_app_host import NOTES, HostBase, insert_here, write_app  # noqa: E402
 
 
 class Panel:
@@ -132,16 +132,16 @@ class PanelSocketTest(HostBase):
 
     def test_only_the_app_s_own_panel_connects_and_it_names_its_instance(self):
         dash = f"http://127.0.0.1:{self.httpd.server_port}"
-        for kw in ({"origin": dash}, {"origin": ""}, {"origin": "http://127.0.0.1:1"},   # the dashboard's, none, another
+        for kw in ({"origin": dash}, {"origin": ""}, {"origin": "http://127.0.0.1:1"},   # the platform's, none, another
                    {"host": f"evil.example:{self.port}"},                               # a name rebound to this machine
                    {"query": "gatherer=g&instance=0000000000000000"},                   # no such instance
                    {"query": f"gatherer=other&instance={self.inst.id}"},                # nor there
                    {"path": "/api/ws"}):                                                # not its path
             with self.subTest(**kw):
                 self.assertFalse(self.panel(**kw).accepted)
-        dashboard_port = Panel(self.httpd.server_port, self.query, self.origin, path="/_galaxia/ws")
-        self.addCleanup(dashboard_port.close)
-        self.assertFalse(dashboard_port.accepted)                     # on the dashboard's own port: none
+        platform_port = Panel(self.httpd.server_port, self.query, self.origin, path="/_galaxia/ws")
+        self.addCleanup(platform_port.close)
+        self.assertFalse(platform_port.accepted)                     # on the platform's own port: none
         p = self.panel()
         self.assertTrue(p.accepted)
         hello = p.hello()["hello"]
@@ -234,7 +234,7 @@ class PanelSocketTest(HostBase):
         self.assertTrue(seats[0].startswith("panel:pages:"))
         self.assertTrue(seats[3].startswith("app:pages:7"))
 
-    def test_its_calls_are_the_dashboard_s_own_checked_as_a_panel_s(self):
+    def test_its_calls_are_the_platform_s_own_checked_as_a_panel_s(self):
         self.h.attach("g", self.inst.id, "c1")
         p = self.panel()
         p.hello()
@@ -257,7 +257,7 @@ class PanelSocketTest(HostBase):
         asked = p.until(lambda m: m.get("call") == "panel_tool")
         self.assertEqual(asked["args"]["tool"], "picked")
         self.assertEqual(asked["args"]["args"], {"why": "x"})
-        self.assertEqual(asked["id"] % 2, 0)                           # the dashboard's ids: even
+        self.assertEqual(asked["id"] % 2, 0)                           # the platform's ids: even
         p.say({"reply": asked["id"], "value": {"content": [{"type": "text", "text": "the second row"}]}})
         t.join(10)
         self.assertEqual(got[0].content, [{"type": "text", "text": "the second row"}])

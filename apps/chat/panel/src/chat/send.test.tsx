@@ -1,5 +1,5 @@
 // Sending from a message box (send.ts): the message shown as sent at once and the box emptied; on a failure the words
-// back as the actor's draft and why kept for the line under the box (SendError.tsx); the dashboard's own commands done,
+// back as the actor's draft and why kept for the line under the box (SendError.tsx); the platform's own commands done,
 // not sent; a harness's "/" command not shown pending, its terminal shown; nothing sent while another process holds it
 // or a message is on its way -- each send agents.send, through the page's `galaxia` (a fake's). And the line under the
 // box (SendError.tsx), the header's controls (Controls.tsx).
@@ -96,7 +96,7 @@ describe("a send", () => {
     expect(line.textContent).toBe("");
   });
 
-  it("does the dashboard's own commands here, and shows a harness's '/' command's terminal", async () => {
+  it("does the platform's own commands here, and shows a harness's '/' command's terminal", async () => {
     keepDraft(A, "/context");
     expect(await send(A, "/context", from())).toBe(true);
     expect(posted()).toEqual([]);

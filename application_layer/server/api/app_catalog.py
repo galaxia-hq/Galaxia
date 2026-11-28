@@ -17,7 +17,7 @@ test harness's way to set an app's settings. The Settings app makes the same thr
                                                  (its settings_changed) -> {agent?, on_task?, settings?}
 
 With `actor` -- `ag apps` run in an agent's shell, which says who asks -- install and uninstall only ask the user
-(app_requests.py): {waiting: the request}, done once the user approves it in the dashboard (Settings: apps.decide):
+(app_requests.py): {waiting: the request}, done once the user approves it in the platform (Settings: apps.decide):
 
     GET  /api/apps/requests                      {requests}: those waiting
     GET  /api/apps/requests/<id>                 one, as its agent's `ag apps` waits on it

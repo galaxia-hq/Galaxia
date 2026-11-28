@@ -24,7 +24,7 @@ export { addItem };
 export { build, firstTree, leafId, PANE_MIN, TOP_BAND, TOP_MIN, BELOW_MIN, FOLD_UNDER } from "./build";
 export type { Built, Old, Shown, Shows } from "./build";
 
-const TOP_KEY = "ag-dashboard-editor-height";
+const TOP_KEY = "ag-platform-editor-height";
 const lastTop = (): number | null => {
   try {
     const h = Number(localStorage.getItem(TOP_KEY));

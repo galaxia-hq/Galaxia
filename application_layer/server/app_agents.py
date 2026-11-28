@@ -8,7 +8,7 @@ here, so they make the same thing. Each reaches agents through AgentAPI (`agents
         says whose it is, {"app": <name>, "key": <instance>} -- the page shows an app's actor by it -- attached to the
         instance before its harness starts, so the tool gateway gives it the app's tools, instructions and guard at
         launch (tool_gateway.py's `contributions`); named once its gatherer has it (`name`, else the manifest's
-        `[agent] name`) -> (its session, as the dashboard's table has it: AgentAPI's transitional `session`; the
+        `[agent] name`) -> (its session, as the platform's table has it: AgentAPI's transitional `session`; the
         instance)
 
     role_of(session)   the app and instance a session's role names: {"app": name, "key": id}, or an app's own older
@@ -99,7 +99,7 @@ class Messenger:
         self.agents = agents
 
     def _started_here(self, channel: str) -> bool:
-        """Whether the agent is one of the sessions started from the dashboard (AgentAPI's transitional `session`)."""
+        """Whether the agent is one of the sessions started from the platform (AgentAPI's transitional `session`)."""
         try:
             self.agents.session(channel)
         except NotFound:

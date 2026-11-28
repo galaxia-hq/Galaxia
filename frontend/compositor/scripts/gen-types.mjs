@@ -8,7 +8,7 @@
 //   pnpm gen:types      write the file
 //   pnpm check:types    the file as it would be written compared with the one there: different, an error (CI's check)
 //
-// AG_PYTHON: the Python with the dashboard's dependencies (default python3). The schema is this checkout's: its root is
+// AG_PYTHON: the Python with the platform's dependencies (default python3). The schema is this checkout's: its root is
 // put first on PYTHONPATH, whatever application_layer the Python has installed.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -25,7 +25,7 @@ const OUTS = [
   path.join(ROOT, "apps/chat/panel/src/core/api/types.gen.ts"),
   path.join(ROOT, "apps/sidebar/panel/src/core/api/types.gen.ts"),
 ];
-const HEAD = `// What the dashboard's routes answer, generated from the server's OpenAPI schema (application_layer/server/models.py) by
+const HEAD = `// What the platform's routes answer, generated from the server's OpenAPI schema (application_layer/server/models.py) by
 // scripts/gen-types.mjs: \`pnpm gen:types\` writes it again, and CI fails when it is stale. Not edited by hand: the page
 // names these types through ./types.ts.
 `;

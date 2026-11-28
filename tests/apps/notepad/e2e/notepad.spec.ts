@@ -1,5 +1,5 @@
 // Notepad's own browser tests: its panel, on its own origin, talking to Galaxia over the panel kit -- a note the user adds
-// stored and shown, one an agent's tool adds told to the panel, a file its backend writes served by the dashboard, the
+// stored and shown, one an agent's tool adds told to the panel, a file its backend writes served by the platform, the
 // keyboard asked for. Galaxia's helpers (./galaxia: test with its checks, the test home and its actors) are linked in by
 // playwright.config.ts.
 import type { FrameLocator, Locator, Page } from "@playwright/test";
@@ -81,7 +81,7 @@ test("a note an agent's tool adds reaches the panel, and its backend's word", as
   ).toHaveCount(1);
 });
 
-test("its notes exported: a file its backend writes, served by the dashboard in ranges", async ({
+test("its notes exported: a file its backend writes, served by the platform in ranges", async ({
   page,
 }) => {
   await openActor(page, CLAUDE);

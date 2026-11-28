@@ -1,7 +1,7 @@
 """The runtime's runners (agent_layer/runtime/runner.py): a runner per session, each with its own lock, its commands run
 in order on its own thread, handed to it by the registry (registry.py) -- so two sessions' commands run at once, and one
 session's slow step (a terminal waiting for its message box) holds up its own commands only: not another session's, nor
-the list. A fake ag runs each agent (test_dashboard_sessions.py's); no real agent runs."""
+the list. A fake ag runs each agent (test_platform_sessions.py's); no real agent runs."""
 
 import os
 import sys
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from harness_kit.base import Box  # noqa: E402
 from agent_layer.runtime import registry, runner, sessions  # noqa: E402
-from test_dashboard_sessions import SessionsBase  # noqa: E402
+from test_platform_sessions import SessionsBase  # noqa: E402
 
 
 class RunnersBase(SessionsBase):
@@ -170,7 +170,7 @@ class CloseTest(RunnersBase):
         self.chat(None)
 
     def test_closed_while_a_command_waits(self):
-        """The dashboard's end while a send waits on its terminal's box and a key waits behind it: the key refused, the
+        """The platform's end while a send waits on its terminal's box and a key waits behind it: the key refused, the
         terminal hung up and its end recorded (kept), the send given CLOSE_WAIT -- and nothing started after."""
         sid = self.opened()
         mine = self.s.runners[sid]
@@ -188,7 +188,7 @@ class CloseTest(RunnersBase):
             self.assertEqual(str(typed[0]), runner.CLOSING)
             row = self.session(sid)
             self.assertEqual((row["status"], row["terminal"]), ("stopped", False))
-            self.assertGreater(row["kept"], 0)                  # the dashboard's end: kept, not closed
+            self.assertGreater(row["kept"], 0)                  # the platform's end: kept, not closed
             with self.assertRaisesRegex(sessions.SessionError, runner.CLOSING):
                 self.s.send(sid, "later")
             let_go.set()
@@ -198,7 +198,7 @@ class CloseTest(RunnersBase):
         self.assertNotIn("hello", self.typed())
 
     def test_its_end_waits_for_each_end_to_be_recorded(self):
-        """The dashboard's end returns once its terminal's end is recorded: the terminal's reader lets go of it as it
+        """The platform's end returns once its terminal's end is recorded: the terminal's reader lets go of it as it
         ends, before it records that end -- and is waited for all the same."""
         sid = self.opened()
         t = self.term(sid)

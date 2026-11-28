@@ -80,7 +80,7 @@ export async function pickTheme(page: Page, theme: string) {
   );
   await page.locator("#about-btn").click();
   await page.locator("#open-settings").click();
-  const pane = page.locator(".app-pane[data-app=settings]"); // (in its tab: a page of the dashboard's)
+  const pane = page.locator(".app-pane[data-app=settings]"); // (in its tab: a page of the platform's)
   const pick = pane
     .frameLocator("iframe")
     .locator(`[data-theme-pick="${theme}"]`);

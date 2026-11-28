@@ -9,7 +9,7 @@ import { Markdown } from "@galaxia/ui/Markdown";
 import { FoldedOutput, callLine, summary } from "./calls";
 import { transcriptBlocks, type Line, type Part, type TxBlock, type TxItem } from "./blocks";
 
-const NOTES_KEY = "ag-dashboard-transcript-notes";
+const NOTES_KEY = "ag-platform-transcript-notes";
 
 /** Whether the transcript shows the harness's system messages and ag's notes: the reader's choice, kept in this browser. */
 export const useNotes = create<{ on: boolean; set(on: boolean): void }>()((set) => ({

@@ -2,7 +2,7 @@
 // far as it reads them) and of an actor's latest turn (home.monitor's: monitor.py's `actor`).
 import type { StageActor, Work } from "@galaxia/ui/stage/model";
 
-/** A session the dashboard started or keeps (sessions.py's): what its agent is doing, said before what data.py decided. */
+/** A session the platform started or keeps (sessions.py's): what its agent is doing, said before what data.py decided. */
 export interface Session {
   status?: string | null;
   queued?: unknown[] | null;
@@ -82,7 +82,7 @@ export interface Home {
   titles?: Record<string, string> | null;
   saved?: Record<string, Record<string, unknown>> | null;
   folders?: Record<string, Tree> | null;
-  /** when the reader last looked at each actor ({group: {channel: last}}); null: no dashboard kept a look yet */
+  /** when the reader last looked at each actor ({group: {channel: last}}); null: no platform kept a look yet */
   seen?: Record<string, Record<string, number>> | null;
   harness_info?: Record<string, Harness> | null;
 }

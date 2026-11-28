@@ -1,9 +1,9 @@
 """Chat's backend (apps/chat/backend: TypeScript, on @galaxia/app), built as such an app's is -- one file,
 backend/dist/backend.mjs, its manifest's command `node backend/dist/backend.mjs` -- passes the conformance check, and
-runs in a dashboard from the repository's apps/ (a source checkout's): its panel's routes answered for History's records
-and the reader's own chat views, kept in its data folder -- and a record running marked the dashboard's (the process
-that started the backend), one left by a dashboard that is gone shown failed. The cases of the server's routes these
-replace (test_dashboard_history.py's RecordRoutesTest)."""
+runs in a platform from the repository's apps/ (a source checkout's): its panel's routes answered for History's records
+and the reader's own chat views, kept in its data folder -- and a record running marked the platform's (the process
+that started the backend), one left by a platform that is gone shown failed. The cases of the server's routes these
+replace (test_platform_history.py's RecordRoutesTest)."""
 import json
 import os
 import sys
@@ -15,7 +15,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
-from application_layer.testing import Dashboard, HomeBase  # noqa: E402
+from application_layer.testing import Platform, HomeBase  # noqa: E402
 from galaxia_app import conformance  # noqa: E402
 from node_apps import CHAT, CHAT_BACKEND, built  # noqa: E402
 
@@ -38,14 +38,14 @@ class ConformanceTest(unittest.TestCase):
         self.assertIn("@galaxia/app", got[0][2])
 
 
-class InADashboardTest(HomeBase):
+class InAPlatformTest(HomeBase):
     def setUp(self):
         super().setUp()
         built(CHAT_BACKEND)
         data = self.data_folder("chat")                       # what Chat keeps in its data folder: a record, a view
         _write(os.path.join(data, "records", "00000000abcd.json"), json.dumps({**REC, "id": "00000000abcd", "created": 1}))
         _write(os.path.join(data, "views", "mine.js"), "window.mine = 1;")
-        self.d = Dashboard(apps=[CHAT]).within(self)
+        self.d = Platform(apps=[CHAT]).within(self)
         self.inst = self.d.open("chat", "g", self.tmp.name)
 
     def ask(self, method, path, body=None):
@@ -73,15 +73,15 @@ class InADashboardTest(HomeBase):
         data = self.d.data_folder("chat")
         self.assertEqual(sorted(os.listdir(os.path.join(data, "records"))), ["00000000abcd.json"])
 
-    def test_a_running_record_is_the_dashboard_s(self):
+    def test_a_running_record_is_the_platform_s(self):
         status, kept = self.ask("POST", "records", {"record": {**REC, "status": "running", "created": time.time()}})
-        self.assertEqual((status, kept["server"]), (200, self.d.pid))      # the dashboard that started the backend
+        self.assertEqual((status, kept["server"]), (200, self.d.pid))      # the platform that started the backend
         _write(os.path.join(self.d.data_folder("chat"), "records", "0123456789ac.json"),
                json.dumps({**REC, "id": "0123456789ac", "status": "running", "server": 2 ** 22 + 12345}))
         listed = {r["id"]: r for r in self.ask("GET", "records?group=g")[1]}
         self.assertEqual(listed["0123456789ab"]["status"], "running")
         self.assertEqual((listed["0123456789ac"]["status"], listed["0123456789ac"]["error"]),
-                         ("failed", "the dashboard stopped before the model answered"))
+                         ("failed", "the platform stopped before the model answered"))
 
     def test_the_reader_s_own_views(self):
         self.assertEqual(self.ask("GET", "views"), (200, ["mine.js"]))

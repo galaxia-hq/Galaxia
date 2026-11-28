@@ -6,7 +6,7 @@
                   `import galaxia_interface`; interface/README.md, its specification)
     sdk           galaxia_app, what a Python app is written with: the `galaxia` object over the app's stdin and stdout,
                   FakeGalaxia, the conformance check (its own package and pyproject: `import galaxia_app`)
-    server        the dashboard's server: its routes, its views of the agents, the sync hub, the apps' host and their
+    server        the platform's server: its routes, its views of the agents, the sync hub, the apps' host and their
                   tool gateway (`/mcp`), and the page it serves (built from frontend/)
     installer     installing apps: where they are, which Galaxia ships, each one's environment, Galaxia's index
                   (index.toml), a home's first run

@@ -1,4 +1,4 @@
-"""The reader's name for an actor: kept in its gatherer, as an event of the dashboard's, and given to its harness.
+"""The reader's name for an actor: kept in its gatherer, as an event of the platform's, and given to its harness.
 
     record(gatherer, channel, name)     a `name` event by "user" in the actor's channel, put in with ag's own code in
                                         this process (agent_layer/log/writer.py: what `ag home insert` did): what the
@@ -8,7 +8,7 @@
                                         Code's record of the session, codex's state -- where its list of sessions to
                                         resume, and its next run, read it
 
-A session running in the dashboard's terminal is also told, by its own command (`rename_command`: Claude Code's and
+A session running in the platform's terminal is also told, by its own command (`rename_command`: Claude Code's and
 codex's `/rename`), once its turn is over: sessions.py's `rename`.
 """
 

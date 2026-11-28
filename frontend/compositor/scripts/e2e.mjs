@@ -1,8 +1,8 @@
 // `pnpm e2e`: the browser tests (playwright.config.ts) in each engine -- Chromium, Firefox, WebKit -- all three at once:
 // each engine's run is the host's tests, the host's with no app, the platform's own and a first run's (four projects),
-// on dashboards of its own, started for it on fresh homes (the config's webServer) at ports of its own (AG_E2E_PORT,
+// on platforms of its own, started for it on fresh homes (the config's webServer) at ports of its own (AG_E2E_PORT,
 // default 47913, + 0, 10, 20), so what one engine's run marks seen or opens does not reach another, and each starts at
-// the clock the tests hold the page at. Within a run the tests go one at a time, as its dashboards' home is shared
+// the clock the tests hold the page at. Within a run the tests go one at a time, as its platforms' home is shared
 // (the config's workers: 1). The page and the panel kit are built once, first, for all of them (AG_E2E_BUILT: the
 // config's webServer then serves that build rather than building again).
 //
@@ -26,7 +26,7 @@ const named = args.some((a) => a === "--project" || a.startsWith("--project="));
 const port = Number(process.env.AG_E2E_PORT || 47913);
 const atOnce = process.env.E2E_SERIAL === "1" ? 1 : Math.max(1, Number(process.env.E2E_AT_ONCE) || ENGINES.length);
 // the host's tests, the host's with no app at all, the platform's own (1.4: contributions, drags, slots) and a first
-// run's (no group, no model set); each engine's dashboards 10 ports after the one before's (the config's four: its
+// run's (no group, no model set); each engine's platforms 10 ports after the one before's (the config's four: its
 // AG_E2E_PORT, + 2, + 4, + 6)
 const runs = named
   ? [{ name: "chosen", projects: [], port }]
@@ -38,7 +38,7 @@ const runs = named
 const toLogs = runs.length > 1 && atOnce > 1;
 const cli = path.join(HERE, "node_modules/@playwright/test/cli.js");
 
-// the page's build, the panel kit's and the shipped apps' panels (what the dashboards serve: every agent pane is Chat's,
+// the page's build, the panel kit's and the shipped apps' panels (what the platforms serve: every agent pane is Chat's,
 // apps/chat; Settings', apps/settings; every actor full screen the Monitor's, apps/monitor; the corner Notifications',
 // apps/notifications; Manage groups Groups', apps/groups; a new tab's page the Launcher's, apps/launcher: each
 // apps/*/panel, scripts/panels.mjs), and the TypeScript backends: the test app's (Memo's, which the test home installs:

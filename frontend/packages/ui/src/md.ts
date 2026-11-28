@@ -39,12 +39,12 @@ const URIS =
 const APP_LINK = /^ag:\/\/([a-z][a-z0-9_]{0,23})(?:[/?#]|$)/;
 // A file's path, as an agent writes one (no scheme, not to a host, not an anchor or query alone), or a file:// link:
 // marked data-path, for the page to open in an app that shows files (src/features/layout/pane-links.ts's openFileLink; the rules
-// it is read by, features/apps/links.ts's filePath) -- not a link the dashboard draws itself, as /api/image?…
+// it is read by, features/apps/links.ts's filePath) -- not a link the platform draws itself, as /api/image?…
 const FILE_LIKE = /^(?:file:\/\/|(?![a-z][a-z0-9+.-]*:|\/\/|[#?~]))./i;
 
 let ready: boolean | undefined;
-/** Where the apps' marks are served: the dashboard's origin -- "" on its page; a panel of Galaxia's own, on its app's
- * origin, names the dashboard's (setMarkOrigin). */
+/** Where the apps' marks are served: the platform's origin -- "" on its page; a panel of Galaxia's own, on its app's
+ * origin, names the platform's (setMarkOrigin). */
 let markOrigin = "";
 export function setMarkOrigin(origin: string): void {
   markOrigin = origin.replace(/\/$/, "");

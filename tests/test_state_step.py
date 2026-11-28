@@ -1,5 +1,5 @@
 """The reducer (agent_layer/state/step.py): each rule of data.py's module doc, as a sequence of ag's events of one
-agent's channel and the clock's ticks -- what the hook records, what the harness's record says, the dashboard's actions
+agent's channel and the clock's ticks -- what the hook records, what the harness's record says, the platform's actions
 and the runtime's facts -- and the status it comes to. Made-up sessions throughout."""
 
 import copy
@@ -62,7 +62,7 @@ class Channel:
     def fact(self, fact_type, after=1.0, **payload):
         return self.add(fact_type, {"at": self.at + after, **payload}, after=after)
 
-    # the runtime's facts and the dashboard's actions
+    # the runtime's facts and the platform's actions
     def session(self, kind="session_state", **payload):
         return self.add(kind, {"at": self.at + 1.0, **payload})
 
@@ -206,7 +206,7 @@ class AskTest(unittest.TestCase):
         ch.session(status="terminal")
         ch.add("answer_given", {"at": ch.at, "call": "toolu_q", "summary": "a.py", "expect": ["a.py"]})
         self.assertEqual(ch.state.status, StatusCode.ASKING)             # typed: not recorded yet
-        state = ch.fact("ask_settled", call="toolu_q", how="answered", by="dashboard")
+        state = ch.fact("ask_settled", call="toolu_q", how="answered", by="platform")
         self.assertEqual(state.status, StatusCode.RUNNING)
 
     def test_a_question_dismissed(self):
@@ -257,7 +257,7 @@ class AskTest(unittest.TestCase):
         state = ch.fact("asked", call="perm:1", kind="permission", tool="Bash", said="Run the tests")
         self.assertEqual((state.status, state.asking.kind, state.asking.text),
                          (StatusCode.ASKING, AskKind.PERMISSION, "Run the tests"))
-        state = ch.fact("ask_settled", call="perm:1", how="answered", by="dashboard")   # answered here, dialog closed
+        state = ch.fact("ask_settled", call="perm:1", how="answered", by="platform")   # answered here, dialog closed
         self.assertEqual(state.status, StatusCode.RUNNING)
 
 

@@ -1,4 +1,4 @@
-"""NOTIFICATIONS an app sends the user (app_notices.py, Host.notify; the dashboard's app_host.py, api/apps.py,
+"""NOTIFICATIONS an app sends the user (app_notices.py, Host.notify; the platform's app_host.py, api/apps.py,
 views/home.py's `open_notices`): what one may say, which are open from an instance's records -- as an agent's `asked`
 is until its `ask_settled` -- the host's checks (the `notify` capability), its records, the routes, an app in its own
 process sending one, the page told as each is written, and no agent ever shown one."""
@@ -16,12 +16,12 @@ from ag.ag_harness.store import operations as store  # noqa: E402
 from application_layer.server import app_host, server  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from agent_layer.log import data  # noqa: E402
-from home_kit import home as dashboard_home  # noqa: E402
+from home_kit import home as platform_home  # noqa: E402
 from galaxia_interface import manifest  # noqa: E402
 from application_layer.server.app_backend import AppError  # noqa: E402
 from application_layer.server import app_notices as notices  # noqa: E402
 from channels import ch  # noqa: E402
-from test_dashboard_app_host import BACKEND, NOTES, ROOT, HostBase, insert_here, write_app  # noqa: E402
+from test_platform_app_host import BACKEND, NOTES, ROOT, HostBase, insert_here, write_app  # noqa: E402
 
 BELL = NOTES.replace('name = "notes"', 'name = "bell"').replace('label = "Notes"', 'label = "Bell"').replace(
     "notes.added", "bell.added").replace('reads = ["user_message"]', 'reads = ["user_message"]\nnotify = true').replace(
@@ -82,7 +82,7 @@ class MadeTest(unittest.TestCase):
         self.assertEqual((got["title"], got["text"], got["key"], got["show"], got["where"]),
                          ("New message from Leo", "a line", "dm:leo", ["ag", "system"], {"c": "D1"}))
         self.assertEqual(len(got["id"]), 12)
-        self.assertEqual(notices.made("x")["show"], ["ag"])                 # popped up in the dashboard, by default
+        self.assertEqual(notices.made("x")["show"], ["ag"])                 # popped up in the platform, by default
         self.assertEqual(notices.made("x", show=["system"])["show"], ["system"])
         self.assertEqual(notices.made("x", show=())["show"], [])             # quiet: only listed
         self.assertTrue(notices.made("t" * 500)["title"].endswith("…"))
@@ -260,7 +260,7 @@ class HostTest(HostBase):
 
     def open_now(self):
         self.host.flush()
-        conn = sqlite3.connect(f"file:{dashboard_home.db_path('g')}?mode=ro", uri=True)
+        conn = sqlite3.connect(f"file:{platform_home.db_path('g')}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
         try:
             return views_home.open_notices(data.app_records(conn, None, views_home.NOTICE_RECORDS))

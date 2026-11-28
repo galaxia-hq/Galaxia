@@ -122,10 +122,10 @@ class AppEventsCalls:
         return sessions._has_calls(group, agent)
 
     def set_role(self, agent: AgentId, role: Optional[str]) -> Version:
-        """The role of an agent the dashboard started (sessions.py's `set_role`): an app's own agent's, the app and
+        """The role of an agent the platform started (sessions.py's `set_role`): an app's own agent's, the app and
         instance it is of, once another app took the instance over."""
         if self.parts.sessions is None:
-            raise NotFound(f"no session {agent} started from the dashboard")
+            raise NotFound(f"no session {agent} started from the platform")
         self.parts.sessions.set_role(agent, role)
         return self._version()
 

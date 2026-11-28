@@ -1,4 +1,4 @@
-"""The page's own connection (DESIGN.md, "The end", step 3: api/page_socket.py): a WebSocket from the dashboard's page
+"""The page's own connection (DESIGN.md, "The end", step 3: api/page_socket.py): a WebSocket from the platform's page
 to its own origin's /_galaxia/ws, speaking the protocol a panel's does, its calls dispatched by the one dispatcher and
 capability check as the compositor's (apps/compositor.py) -- Galaxia's own, trusted as a first party app: the system
 tier and the public calls that need no instance, bound to no instance unless a call names one. Checked as the page's
@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from application_layer.server.app_backend import AppError  # noqa: E402
 from application_layer.server.apps import calls, capabilities, compositor  # noqa: E402
-from application_layer.testing import Dashboard, HomeBase, Panel, until  # noqa: E402
+from application_layer.testing import Platform, HomeBase, Panel, until  # noqa: E402
 from galaxia_interface import definition  # noqa: E402
 
 
@@ -68,12 +68,12 @@ class PrincipalTest(unittest.TestCase):
 
 
 class PageSocketTest(HomeBase):
-    """A dashboard on a test home (group g: c1 on Codex, c2 on Claude Code), the fake ag of the sessions' tests run for
+    """A platform on a test home (group g: c1 on Codex, c2 on Claude Code), the fake ag of the sessions' tests run for
     an agent's terminal, and the page's connection to it."""
 
     def setUp(self):
         super().setUp()
-        from test_dashboard_sessions import FAKE_AG
+        from test_platform_sessions import FAKE_AG
         fake = os.path.join(self.tmp.name, "fake_ag.py")
         with open(fake, "w") as fh:                       # (a name's event, what Chat sent: the agent layer's own
             fh.write(FAKE_AG)                             # writes, with ag's code, no `ag home insert`)
@@ -83,7 +83,7 @@ class PageSocketTest(HomeBase):
         env.start()
         self.addCleanup(env.stop)
         self.work = tempfile.mkdtemp(dir=self.tmp.name)
-        self.d = Dashboard(live_updates=True).within(self)
+        self.d = Platform(live_updates=True).within(self)
         self.p = Panel.page(self.d, timeout=20)
         self.addCleanup(self.p.close)
 
@@ -134,7 +134,7 @@ class PageSocketTest(HomeBase):
             with self.subTest(call):
                 self.assertEqual(self.error(call, args)["error"], "not_found")
 
-    def test_only_the_dashboard_s_own_page_opens_it(self):
+    def test_only_the_platform_s_own_page_opens_it(self):
         for origin, host in ((f"http://elsewhere.example:{self.d.port}", f"127.0.0.1:{self.d.port}"),   # another page
                              (f"http://rebound.example:{self.d.port}", f"rebound.example:{self.d.port}"),   # a name
                              (None, f"127.0.0.1:{self.d.port}")):                     # no origin: no page's

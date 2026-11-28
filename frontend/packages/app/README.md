@@ -59,21 +59,21 @@ import { setup } from "./backend.ts";
 
 const galaxia = await connect(); // the hello; every later connect() gives the same object
 setup(galaxia);
-await galaxia.run(); // served until the dashboard closes the connection
+await galaxia.run(); // served until the platform closes the connection
 // what follows run() is the program's cleanup
 ```
 
-The dashboard starts it when it is first needed, in the app's folder, and restarts it if it dies. A handler's call
+The platform starts it when it is first needed, in the app's folder, and restarts it if it dies. A handler's call
 that arrives before `galaxia.run()` waits for it, so everything `setup` registers is there first. Handlers may be async;
 each call is answered on its own, so a call made while another waits (the app asking Galaxia while Galaxia waits for its
 tool's answer) is answered meanwhile. Once `run()` resolves, let go of what keeps the process alive (a server, an
-interval: `unref()` a timer that should not) so it ends; the dashboard ends it 5 s after closing its stdin otherwise.
+interval: `unref()` a timer that should not) so it ends; the platform ends it 5 s after closing its stdin otherwise.
 
-Its stdout belongs to the protocol. Importing `@galaxia/app` in a process the dashboard started takes stdin and stdout
+Its stdout belongs to the protocol. Importing `@galaxia/app` in a process the platform started takes stdin and stdout
 for the protocol at once: from then on `console.log` -- yours, a library's, a child process's given the process's
 stdout -- goes to its log (`<home>/apps/memo/log`). Its child processes inherit neither the connection nor
-the dashboard's mark (`GALAXIA_APP`): a child that imports `@galaxia/app` is not an app. `connect()` in a process the
-dashboard did not start rejects with a `GalaxiaError` of kind `not_started`: test it with `FakeGalaxia` instead. A
+the platform's mark (`GALAXIA_APP`): a child that imports `@galaxia/app` is not an app. `connect()` in a process the
+platform did not start rejects with a `GalaxiaError` of kind `not_started`: test it with `FakeGalaxia` instead. A
 test harness's fixed clock reaches it as a Python app's (`GALAXIA_CLOCK_BEHIND`: `Date.now()` and `new Date()` held
 back).
 
@@ -153,7 +153,7 @@ A route returns JSON, or a `Response`. Throwing `Invalid` answers 400, `Refused`
 any other `GalaxiaError` 500, each as `{"error": kind, "message"}`; a body that is not JSON (and not `raw`) is 400 before
 the function runs. Answers that are not JSON:
 
-- `Response.fileAt(path, { mediaType, filename, download, root })`: a file on disk the dashboard serves itself, ranges
+- `Response.fileAt(path, { mediaType, filename, download, root })`: a file on disk the platform serves itself, ranges
   and all, from the folders the app may serve.
 - `Response.stream(items)`: frames, each `[head, data]` (a JSON object, and a `Uint8Array` or null), `{head, data}`, or
   a head alone; `items` any iterable or async iterable (a generator). The panel reads them with `galaxia.stream(path)`.
@@ -163,7 +163,7 @@ the function runs. Answers that are not JSON:
 ## Testing
 
 - **Unit tests:** `@galaxia/app/testing`'s `FakeGalaxia` connects the app, in the test's process, to an in-memory
-  dashboard that answers every call of the definition, checks each against the app's manifest as the dashboard does
+  platform that answers every call of the definition, checks each against the app's manifest as the platform does
   (the protocol's capability check, which the interface's test vectors pin), and records what the app did -- over the
   protocol itself, through a pair of pipes:
 
@@ -191,7 +191,7 @@ the function runs. Answers that are not JSON:
   `folder` or `manifest` (`manifestOf(data)`), `data`, `home`, `docs`, `calls`.
 
 - **Conformance:** `python -m galaxia_app.conformance --app . -- node dist/backend.mjs`.
-- **Against a real dashboard, and in a browser:** as any app (the Python guide's "Testing"): `application_layer.testing`
+- **Against a real platform, and in a browser:** as any app (the Python guide's "Testing"): `application_layer.testing`
   runs its manifest's command. Galaxia's own: `tests/test_app_node.py` and `frontend/compositor/e2e/app-node.spec.ts`.
 
 ## Building, installing, running

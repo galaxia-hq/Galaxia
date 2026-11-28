@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import actions, facts, sessions  # noqa: E402
-from test_dashboard_sessions import SessionsBase  # noqa: E402
+from test_platform_sessions import SessionsBase  # noqa: E402
 
 
 class RecordsTest(unittest.TestCase):

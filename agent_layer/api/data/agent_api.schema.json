@@ -9,7 +9,7 @@
   "properties": {
     "$schema": {"type": "string"},
     "protocol": {
-      "description": "What the two sides check as they connect (the hello's `protocol`): a change to a call or a type moves it on, and a daemon and a dashboard of different protocols refuse each other",
+      "description": "What the two sides check as they connect (the hello's `protocol`): a change to a call or a type moves it on, and a daemon and a platform of different protocols refuse each other",
       "type": "integer",
       "minimum": 1
     },

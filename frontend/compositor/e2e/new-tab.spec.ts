@@ -150,7 +150,7 @@ test("+ opens a new tab: Enter starts an actor where its line says, what was typ
   await expect(chip(page, "on")).toHaveText("Codex");
   // kept by the page, for every start box of it (layout.set_start), not in the Launcher's own frame's storage
   expect(
-    await page.evaluate(() => ["place", "harness"].map((k) => localStorage.getItem(`ag-dashboard-start-${k}`))),
+    await page.evaluate(() => ["place", "harness"].map((k) => localStorage.getItem(`ag-platform-start-${k}`))),
   ).toEqual([JSON.stringify({ g: GATHERER, folder: FOLDER.id }), JSON.stringify("codex")]);
 });
 
@@ -160,8 +160,8 @@ test("a new tab starts where the page's start pick says: the place and harness i
   await newTabHome(page);
   await page.addInitScript(
     ([g, folder]) => {
-      localStorage.setItem("ag-dashboard-start-place", JSON.stringify({ g, folder })); // (as the list's start keeps it)
-      localStorage.setItem("ag-dashboard-start-harness", JSON.stringify("codex"));
+      localStorage.setItem("ag-platform-start-place", JSON.stringify({ g, folder })); // (as the list's start keeps it)
+      localStorage.setItem("ag-platform-start-harness", JSON.stringify("codex"));
     },
     [GATHERER, FOLDER.id] as const,
   );
@@ -180,7 +180,7 @@ test("on the home's one database, a new tab starts an actor on its own, on any h
   await menuItem(page, "On its own").click();
   await expect(chip(page, "in")).toHaveText("On its own");
   await expect(chip(page, "on")).toHaveText("Claude Code");
-  await chip(page, "on").click(); // Codex too: its session is kept under the dashboard's id from its start
+  await chip(page, "on").click(); // Codex too: its session is kept under the platform's id from its start
   await menuItem(page, "Codex").click();
   await expect(chip(page, "on")).toHaveText("Codex");
   await expect(launcher(page).locator(".nt-app").first()).toBeDisabled(); // apps open in a group

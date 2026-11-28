@@ -77,7 +77,7 @@ describe("the files", () => {
     expect(hits.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(hits);
     expect(useSide.getState().hiddenKinds.has("hit")).toBe(false);
-    expect(JSON.parse(localStorage.getItem("ag-dashboard-files-hidden-kinds")!)).toEqual([]);
+    expect(JSON.parse(localStorage.getItem("ag-platform-files-hidden-kinds")!)).toEqual([]);
   });
 
   it("leaves out the temporary folders' and git's files until asked for", () => {

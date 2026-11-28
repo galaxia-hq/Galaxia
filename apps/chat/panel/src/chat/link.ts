@@ -57,7 +57,7 @@ export interface Pane {
 /** An actor's state as the list words it: its status and the word for it. */
 export type Status = readonly [string, string];
 
-/** What a view of the reader's own draws with, of the page's and the other features' (agDashboard, own-views.ts). */
+/** What a view of the reader's own draws with, of the page's and the other features' (agPlatform, own-views.ts). */
 export interface ReaderParts {
   el(tag: string, attrs?: Record<string, unknown>, ...kids: unknown[]): HTMLElement;
   svgEl(tag: string, attrs?: Record<string, unknown>): Element;
@@ -123,8 +123,8 @@ export interface ChatHost {
 
   // -- THE AGENT PANE'S OTHER VIEWS: in a frame, code of the same app (apps/chat), Chat's own -- no call
 
-  /** one of the dashboard's own commands typed in pane `p`'s box (`/context`): done there (Details), true */
-  dashboardCommand(text: string, p: Pane): boolean;
+  /** one of the platform's own commands typed in pane `p`'s box (`/context`): done there (Details), true */
+  platformCommand(text: string, p: Pane): boolean;
   /** Details open beside pane `p`'s view, or shut; its tooltip */
   setDetails(p: Pane, open: boolean, part?: string): void;
   readonly detailsTip: string;

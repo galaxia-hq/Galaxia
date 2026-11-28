@@ -22,7 +22,7 @@
 //
 // ESLint, @eslint/js and globals are loaded from where it runs (the working directory's node_modules -- an app's own, or
 // Galaxia's frontend's -- or GALAXIA_LINT_FROM's), as e2e/pw.ts loads Playwright: an installed Galaxia has no
-// node_modules of its own. The panel kit's files are beside this one, as installed (the dashboard's panel_kit/, built
+// node_modules of its own. The panel kit's files are beside this one, as installed (the platform's panel_kit/, built
 // with its page: application_layer/server/page_build.py).
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -42,7 +42,7 @@ const globalsMod = await load("globals");
 const globals = { browser: pick(globalsMod, "browser") };
 
 const KIT = path.resolve(import.meta.dirname, "..", "server", "panel_kit"); // the panel kit, as Galaxia serves it
-// what the shared libraries a panel loads before its own code put on window (the panel kit's; the dashboard's vendor/)
+// what the shared libraries a panel loads before its own code put on window (the panel kit's; the platform's vendor/)
 const LIBS = {
   Galaxia: "readonly",
   agKit: "readonly",

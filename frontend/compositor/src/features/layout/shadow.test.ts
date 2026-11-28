@@ -53,11 +53,11 @@ describe("the layout's store", () => {
 
   it("drops the keys of before once it keeps its own", () => {
     const old = { tabs: [{ id: "s1", tasks: ["g\u0000a"] }], current: "s1" };
-    localStorage.setItem("ag-dashboard-screen-tabs", JSON.stringify(old));
+    localStorage.setItem("ag-platform-screen-tabs", JSON.stringify(old));
     shadow.start();
     expect(M.shown(shadow.now())).toEqual(["g\u0000a"]);
     shadow.persist();
-    expect(localStorage.getItem("ag-dashboard-screen-tabs")).toBeNull();
+    expect(localStorage.getItem("ag-platform-screen-tabs")).toBeNull();
     expect(kept().current).toBe("s1");
   });
 });

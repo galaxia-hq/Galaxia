@@ -1,5 +1,5 @@
 """The reducer followed over a home (agent_layer/state/follow.py): what it says of each agent is what the home lists, on
-a gatherer ag's own server wrote, as the hooks send their records -- the dashboard's follower, caught up at each read,
+a gatherer ag's own server wrote, as the hooks send their records -- the platform's follower, caught up at each read,
 or each read's own; a snapshot resumed says what a replay from the start says, having read only what came after;
 changes come by version; a database made again is read from its start; a ring of the hub wakes it; AgentAPI's `state`
 and `changes` answer from it; and a follower that fails, or cannot start, leaves the home read all the same. Made-up
@@ -30,7 +30,7 @@ from agent_layer.api.types import StatusCode  # noqa: E402
 from agent_layer.log import data, tail  # noqa: E402
 from agent_layer.state import follow, live, replay  # noqa: E402
 from harness_kit.base import Fact, Facts  # noqa: E402
-from home_kit import home as dashboard_home  # noqa: E402
+from home_kit import home as platform_home  # noqa: E402
 from home_kit import store  # noqa: E402
 
 ADAPTOR = ClaudeAdaptor()
@@ -54,8 +54,8 @@ class HomeTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        saved = paths.TRACE_DIR, paths.AG_HOME, dashboard_home.point_at(self.tmp.name)
-        paths.AG_HOME = dashboard_home.HOME
+        saved = paths.TRACE_DIR, paths.AG_HOME, platform_home.point_at(self.tmp.name)
+        paths.AG_HOME = platform_home.HOME
         paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
         ag_home._HOMES.clear()
         # Put back as a cleanup, not in tearDown (which runs before the cleanups): after what a test started on the
@@ -66,7 +66,7 @@ class HomeTest(unittest.TestCase):
     @staticmethod
     def put_back(saved):
         paths.TRACE_DIR, paths.AG_HOME = saved[:2]
-        dashboard_home.point_at(saved[2])
+        platform_home.point_at(saved[2])
         ag_home._HOMES.clear()
 
     def ask(self, *requests):
@@ -244,7 +244,7 @@ class FollowTest(HomeTest):
 
 
 class LifecycleTest(HomeTest):
-    """The dashboard's own: the follower started as it starts watching, the one each home read takes its statuses from."""
+    """The platform's own: the follower started as it starts watching, the one each home read takes its statuses from."""
 
     def watching(self):
         api = LocalAgentAPI(AgentParts(sessions=None, hub=live.Hub(), live_updates=True))
@@ -273,7 +273,7 @@ class LifecycleTest(HomeTest):
         self.assertEqual(got, {a: data.WORDS[code.value] for a, code in FollowTest.WANT.items()})   # read itself
         self.assertIn("state: the log not followed", said.getvalue())
 
-    def test_a_follower_that_cannot_start_leaves_the_dashboard_going(self):
+    def test_a_follower_that_cannot_start_leaves_the_platform_going(self):
         self.some_agents()
         with unittest.mock.patch.object(follow.Follower, "start", side_effect=RuntimeError("no threads")), \
                 unittest.mock.patch("sys.stderr", io.StringIO()) as said:
@@ -293,7 +293,7 @@ class ReplayTest(HomeTest):
         follower = follow.Follower(keep=True)
         follower.catch_up()
         follower.save()
-        with replay.read_only(dashboard_home.HOME):
+        with replay.read_only(platform_home.HOME):
             got = replay.against_snapshot()
             listed = replay.now_listed()
         self.assertEqual((got["compared"], got["agree"]), (len(FollowTest.WANT), len(FollowTest.WANT)))
@@ -302,13 +302,13 @@ class ReplayTest(HomeTest):
         with store.transaction(follow.STATES) as conn:                  # one kept wrong: the working one's said of another
             raw = conn.execute(f"SELECT state FROM {follow.STATES} WHERE agent = 'working'").fetchone()[0]
             conn.execute(f"UPDATE {follow.STATES} SET state = ? WHERE agent = 'over'", (raw,))
-        with replay.read_only(dashboard_home.HOME):
+        with replay.read_only(platform_home.HOME):
             got = replay.against_snapshot()
         self.assertEqual([(x["agent"], x["kept"], x["replayed"]) for x in got["disagreements"]], [("over", "running", "idle")])
 
     def test_nothing_is_written(self):
         self.some_agents()
-        with replay.read_only(dashboard_home.HOME):
+        with replay.read_only(platform_home.HOME):
             self.assertIsNone(replay.against_snapshot())                    # none kept
             with self.assertRaises(sqlite3.OperationalError):
                 follow.Follower(keep=True).save()

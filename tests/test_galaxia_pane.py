@@ -2,7 +2,7 @@
 (definition.SYSTEM) -- what the page's own pane reads and does, of any agent of the home -- each answered by what
 answers the page's route, refused to any app not first party (shipped with Galaxia; a test's: its folder in one
 GALAXIA_FIRST_PARTY_APPS names) whatever it asks, and to one that does not ask `chat`; kept out of the public contract
-(its schema, recorded per version; calls.py; galaxia.d.ts). Through FakeGalaxia, and through a real dashboard on a test home, as a panel calls
+(its schema, recorded per version; calls.py; galaxia.d.ts). Through FakeGalaxia, and through a real platform on a test home, as a panel calls
 them (and a backend): the view stream and its versions, the terminal stream's bytes and its start over from all that
 is kept, Chat's send and Esc, the reads, the agent renamed, closed, reopened and discarded, the group's model run over
 picked history and what it made saved where a harness reads it."""
@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from application_layer.server.app_backend import AppError, Instance  # noqa: E402
 from application_layer.server.apps import calls, capabilities  # noqa: E402
-from application_layer.testing import Dashboard, HomeBase, Panel, until, write_app  # noqa: E402
+from application_layer.testing import Platform, HomeBase, Panel, until, write_app  # noqa: E402
 from galaxia_app import calls as public_calls  # noqa: E402
 from galaxia_app import system  # noqa: E402
 from galaxia_interface import capabilities as rules  # noqa: E402
@@ -33,7 +33,7 @@ from home_kit.home import db_path  # noqa: E402
 
 PANE = [c for c in definition.SYSTEM.values() if c.capability == "chat"    # an agent's pane (the shell's apps':
         and c.where != definition.PANEL]                                  # test_galaxia_shell.py), served by the
-OWN = [c for c in PANE if c.name not in definition.CALLS]        # dashboard; those of the system tier alone (not
+OWN = [c for c in PANE if c.name not in definition.CALLS]        # platform; those of the system tier alone (not
                                                                  # named as a public call)
 #: An agent pane's calls of the page around it (its app's manifest's [panel] slot "agent"), answered by the page.
 PAGE_ANSWERS = [c for c in definition.SYSTEM.values() if c.capability == "chat" and c.where == definition.PANEL]
@@ -175,7 +175,7 @@ class StubHost:
 
 
 class CheckTest(unittest.TestCase):
-    """The one check (galaxia_interface's capabilities.py), as the dashboard makes it (apps/capabilities.py)."""
+    """The one check (galaxia_interface's capabilities.py), as the platform makes it (apps/capabilities.py)."""
 
     def setUp(self):
         self.root = tempfile.mkdtemp()
@@ -312,13 +312,13 @@ class FakeTest(unittest.TestCase):
             system.at(here).agents.send("c9", "hi", cid="k1")
 
 
-class DashboardTest(HomeBase):
-    """A dashboard on a test home (group g: c1 on Codex, c2 on Claude Code), the fake ag of the sessions' tests run for
+class PlatformTest(HomeBase):
+    """A platform on a test home (group g: c1 on Codex, c2 on Claude Code), the fake ag of the sessions' tests run for
     an agent's terminal; the pane app first party, a copy elsewhere not, and one that does not ask `chat`."""
 
     def setUp(self):
         super().setUp()
-        from test_dashboard_sessions import FAKE_AG
+        from test_platform_sessions import FAKE_AG
         fake = os.path.join(self.tmp.name, "fake_ag.py")
         with open(fake, "w") as fh:                       # (a name's event, what Chat sent: the agent layer's own
             fh.write(FAKE_AG)                             # writes, with ag's code, no `ag home insert`)
@@ -332,7 +332,7 @@ class DashboardTest(HomeBase):
         self.work = tempfile.mkdtemp(dir=self.tmp.name)
         folders = [app(first, "pane"), app(os.path.join(self.tmp.name, "path"), "notpane"),
                    app(first, "plainpane", "notify = true")]          # first party, not asking chat
-        self.d = Dashboard(apps=folders, live_updates=True).within(self)
+        self.d = Platform(apps=folders, live_updates=True).within(self)
         self.inst = self.d.open("pane", "g", self.work)
         self.p = Panel(self.d, "pane", self.inst, timeout=20)
         self.addCleanup(self.p.close)
@@ -391,11 +391,11 @@ class DashboardTest(HomeBase):
             conn.close()
 
     def session(self, channel):
-        """The session the dashboard started, as /api/sessions lists it."""
+        """The session the platform started, as /api/sessions lists it."""
         return next(s for s in self.d.get("/api/sessions") if s["session_id"] == channel)
 
     def started(self, harness="claude"):
-        """A new agent of group g started from the dashboard (the fake ag runs as its harness): its channel."""
+        """A new agent of group g started from the platform (the fake ag runs as its harness): its channel."""
         return self.d.post("/api/sessions", {"gatherer": "g", "cwd": self.work, "harness": harness})["session_id"]
 
     def terminal_text(self, sid, wanted, seen):
@@ -469,7 +469,7 @@ class DashboardTest(HomeBase):
                                              "terminals": home["terminals"]})
         self.assertIn("claude", seen["harnesses"]["info"])
         self.cancel(sid)
-        agent = self.started("codex")                                                # one started from the dashboard
+        agent = self.started("codex")                                                # one started from the platform
         sid = self.stream("agents.view", {"channel": agent, "actor": True})
         first = self.item(sid, lambda i: "actor" in i)["actor"]
         self.assertEqual((first["channel"], first["session"]["session_id"], first["session"]["terminal"]),
@@ -522,7 +522,7 @@ class DashboardTest(HomeBase):
                 self.terminal_text(sid, "[got ESC]", seen)                            # Esc, as Chat's is typed
                 self.cancel(sid)
 
-    def test_esc_refused_with_no_terminal_of_the_dashboard_s(self):
+    def test_esc_refused_with_no_terminal_of_the_platform_s(self):
         got = self.error("agents.interrupt", {"channel": "c1"})                      # not started here
         self.assertEqual(got["error"], "not_found")
 

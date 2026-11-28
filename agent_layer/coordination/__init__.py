@@ -1,7 +1,7 @@
 """Coordination: the organization tree, the coordinators over a node of it, messages between agents and watches
 (DESIGN.md, "The agent layer").
 
-The dashboard's modules, moved here as they were (stage 3):
+The platform's modules, moved here as they were (stage 3):
 
     coordination        agents talking to one another, the coordinator agents, watches; what `ag actors` asks
     coordinators        where the coordinator agents are, and which one is over whom

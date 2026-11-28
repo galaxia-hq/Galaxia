@@ -1,7 +1,7 @@
 """An agent's terminal through AgentAPI (agent_layer/api/local/terminal.py): opened, typed into, resized, and what it
 prints read by where it ends -- each done with today's sessions.py, its refusals AgentAPI's -- and the routes of
 api/terminal.py, which call them, answering and streaming as they did before. A fake ag runs in each terminal
-(test_dashboard_sessions.py's); no real agent runs."""
+(test_platform_sessions.py's); no real agent runs."""
 
 import base64
 import json
@@ -25,7 +25,7 @@ from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.state import live  # noqa: E402
-from test_dashboard_sessions import SessionsBase  # noqa: E402
+from test_platform_sessions import SessionsBase  # noqa: E402
 import socket_mode  # noqa: E402
 
 OUT = re.compile(r'event: out\ndata: \{"data": "([A-Za-z0-9+/=]*)", "at": (\d+), "reset": (true|false)\}\n\n')
@@ -120,7 +120,7 @@ class TerminalCallsTest(TerminalBase):
             self.api.resize(agent, 80, 24)
         with self.assertRaisesRegex(Invalid, "isn't UTF-8"):
             self.api.type(agent, b"\xff")
-        with self.assertRaisesRegex(Refused, "no session nope started from the dashboard"):
+        with self.assertRaisesRegex(Refused, "no session nope started from the platform"):
             self.api.open_terminal("nope", 80, 24)
         with unittest.mock.patch.object(sessions, "TERMINALS", False):
             with self.assertRaisesRegex(Refused, "pseudo-terminal"):
@@ -223,7 +223,7 @@ class RoutesTest(TerminalBase):
 
     def test_its_refusals_answer_as_before(self):
         self.assertEqual(self.post("/api/terminal", {"session_id": "nope", "cols": 80, "rows": 24}),
-                         (400, {"error": "no session nope started from the dashboard"}))
+                         (400, {"error": "no session nope started from the platform"}))
         self.assertEqual(self.post("/api/terminal", {"gatherer": "g", "channel": "not a channel"}),
                          (400, {"error": "not a session of a gatherer"}))
 

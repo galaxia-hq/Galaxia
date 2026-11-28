@@ -1,6 +1,6 @@
 // The Transcript view (application_layer/server/DESIGN.md, A5) in its frame (core/ui/frame.tsx), for the actor the page hands it: its
 // blocks kept by what they are from one draw to the next, so a call opened stays open as the transcript grows. And, for
-// the reader's own views (agDashboard's transcriptBlocks, foldedOutput, notesSwitch), its parts, each a node of its own.
+// the reader's own views (agPlatform's transcriptBlocks, foldedOutput, notesSwitch), its parts, each a node of its own.
 import { nodeOf } from "../core/ui/node";
 import { viewFrame } from "../core/ui/frame";
 import { FoldedOutput } from "./calls";

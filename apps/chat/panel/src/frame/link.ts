@@ -38,7 +38,7 @@ import { drawTranscript, foldedOutputNode, notesSwitchNode, transcriptBlockNodes
 import { fitBox } from "./box";
 import { render } from "./data";
 import { actorLogo } from "./head";
-import { callsNow, dashboardCommand, DETAILS_TIP, drawPane, renderPane, setDetails } from "./main-view";
+import { callsNow, platformCommand, DETAILS_TIP, drawPane, renderPane, setDetails } from "./main-view";
 import { canMinimize, chatMin, ME_MARKS, MINI_VIEW, setChatMin } from "./mini";
 import { allPanes, drawingPane, paneAt, paneInfo, paneKey, paneOf, paneWith } from "./pane";
 import { appWords, say } from "./shim";
@@ -164,7 +164,7 @@ export function linkChat(): void {
     },
     detailsTip: DETAILS_TIP,
     setDetails: (p, open, part) => setDetails(asFrame(p), open, part),
-    dashboardCommand: (text, p) => dashboardCommand(text, asFrame(p)),
+    platformCommand: (text, p) => platformCommand(text, asFrame(p)),
     chatMin: (p) => chatMin(asFrame(p)),
     canMinimize: (p) => canMinimize(asFrame(p)),
     setChatMin: (p, on) => setChatMin(asFrame(p), on),

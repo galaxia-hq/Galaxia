@@ -112,7 +112,7 @@ class HereAgents(parts.HereAgentsOwn):
         return self._call("agents.attached", {})
 
     def list(self, all: Optional[bool] = None) -> List[Any]:
-        """the agents, as the dashboard lists them: {channel, name, avatar, folder, status} -- and (1.2) hue (its
+        """the agents, as the platform lists them: {channel, name, avatar, folder, status} -- and (1.2) hue (its
         avatar's), said (the first line of its latest message from the user), last (when it last did something),
         harness, role ("coordinator" for a group's coordinator agent); all: the group's"""
         return self._call("agents.list", {"all": all})

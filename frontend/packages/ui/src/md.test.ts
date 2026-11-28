@@ -6,7 +6,7 @@ import { codeFolded, fence } from "./highlight/fence";
 import { markdown, replyBlocksFrom, splitReply, unplanned } from "./md";
 import { HARNESS_INFO, loadVendored } from "./testing";
 
-/** The harnesses' reply blocks as harness_kit has them (tests/test_dashboard_plan.py checks that they are). */
+/** The harnesses' reply blocks as harness_kit has them (tests/test_platform_plan.py checks that they are). */
 beforeAll(() => {
   loadVendored();
   replyBlocksFrom(() => HARNESS_INFO);

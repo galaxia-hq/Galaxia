@@ -1,6 +1,6 @@
-// The fake Galaxia (testing.ts): a panel's `galaxia` in memory -- each call checked as the dashboard checks it, answered
+// The fake Galaxia (testing.ts): a panel's `galaxia` in memory -- each call checked as the platform checks it, answered
 // by what the test gives or by defaults, recorded; its streams pushed into by the test; its handlers driven; and the
-// connection dropped and opened again, as a dashboard restarting does.
+// connection dropped and opened again, as a platform restarting does.
 import { failure } from "@galaxia/protocol";
 import { describe, expect, it } from "vitest";
 import { FakeGalaxia } from "./testing";
@@ -33,7 +33,7 @@ describe("the fake's calls", () => {
     expect(g.url("api/x", { a: 1 })).toBe("/api/x?a=1&gatherer=g&instance=i1");
   });
 
-  it("refuses what the dashboard refuses, by the same check", async () => {
+  it("refuses what the platform refuses, by the same check", async () => {
     const fake = new FakeGalaxia({ manifest: NOTES, attached: ["c1"] });
     const g = fake.galaxia;
     const kind = (p: Promise<unknown>) =>
@@ -127,7 +127,7 @@ describe("the fake's events and connection", () => {
     await tick();
     expect(seen).toEqual([{ n: 1 }]);
     expect(fake.rows).toHaveLength(1);
-    fake.drop(); // the dashboard restarted: the stream gone, every call failing so
+    fake.drop(); // the platform restarted: the stream gone, every call failing so
     expect(await g.agents.attached().catch((e) => e.kind)).toBe("gone");
     fake.reopen();
     await tick();

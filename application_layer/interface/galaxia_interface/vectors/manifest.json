@@ -151,7 +151,7 @@
         "name = \"theme\"",
         "type = \"choice\"",
         "choices = [\"light\", \"dark\"]",
-        "from_config = \"dashboard.theme\"",
+        "from_config = \"platform.theme\"",
         "",
         "[capabilities]",
         "notify = true",
@@ -255,7 +255,7 @@
             "default": "light",
             "description": "",
             "choices": ["light", "dark"],
-            "from_config": "dashboard.theme"
+            "from_config": "platform.theme"
           }
         ],
         "slot": "panel",

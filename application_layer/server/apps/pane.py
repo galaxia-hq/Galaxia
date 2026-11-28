@@ -4,7 +4,7 @@ reads and does, for a first party app asking `chat` (galaxia_interface's capabil
 refuses it to any other app), each answered by what answers the page's route: the same
 AgentAPI call, or the same function of agent_pane.py where the route does more. Chat reaches any agent of the home,
 not only those attached to its instance: an agent's group is the call's `group`, else the group of the agent's session
-(started from the dashboard), else the instance's.
+(started from the platform), else the instance's.
 
     agents.view           the stream's `chat` and `agent` (api/stream.py): agent_pane's chat_of, detail_of, signature,
                           woken by the server's hub as the page's stream is; and (`actor`) the agent as the stream's
@@ -60,7 +60,7 @@ def is_chat(c: Any) -> bool:
 
 def group_of(c: Any, a: dict) -> str:
     """The group of the agent (or the read) a call names: its `group`; else its session's (one started from the
-    dashboard); else the instance's -- with none (the compositor's call), refused (400): name its group."""
+    platform); else the instance's -- with none (the compositor's call), refused (400): name its group."""
     if a.get("group"):
         return str(a["group"])
     channel = a.get("channel")
@@ -72,12 +72,12 @@ def group_of(c: Any, a: dict) -> str:
         except AgentAPIError:
             pass
     if c.inst is None:
-        raise AppError(f"{channel or 'its group'}: no session of the dashboard's, and no group named", 400)
+        raise AppError(f"{channel or 'its group'}: no session of the platform's, and no group named", 400)
     return c.inst.gatherer
 
 
 def _session(c: Any, channel: str) -> Optional[dict]:
-    """The agent's session, started from the dashboard (or taken in), as its table has it; None: none."""
+    """The agent's session, started from the platform (or taken in), as its table has it; None: none."""
     try:
         return c.agents.session(channel)
     except NotFound:
@@ -85,10 +85,10 @@ def _session(c: Any, channel: str) -> Optional[dict]:
 
 
 def _terminal_of(c: Any, channel: str) -> str:
-    """The id of the agent's terminal the dashboard runs (its session's); 404: none."""
+    """The id of the agent's terminal the platform runs (its session's); 404: none."""
     row = _session(c, channel)
     if row is None:
-        raise AppError(f"{channel}: no terminal of the dashboard's", 404)
+        raise AppError(f"{channel}: no terminal of the platform's", 404)
     return str(row["session_id"])
 
 
@@ -156,13 +156,13 @@ def listed(c: Any, group: str, channel: str, woken: bool = False) -> list:
     one for every stream a change woke) -- its session, state, what it asks and what Esc took back among it: [("actor",
     its record, or None: the home lists no such agent of the group), ("harnesses", {info, default, terminals}: the
     harnesses' facts as the home has them -- their labels, what each says it asks and stopped with -- and whether the
-    dashboard runs agents' terminals, the home's `terminals`, where it says)]. A host of its own: the agent
-    layer's home, read now; the home not read now (the dashboard's database locked): nothing, read again next time."""
+    platform runs agents' terminals, the home's `terminals`, where it says)]. A host of its own: the agent
+    layer's home, read now; the home not read now (the platform's database locked): nothing, read again next time."""
     read = getattr(c.host, "home_view", None)
     try:
         home = read(woken) if read is not None else c.agents.home_agents()
     except Exception as exc:  # noqa: BLE001 - as the page's stream: the record kept as it was sent, read again later
-        print(f"dashboard: agents.view's actor not read now ({exc})", file=sys.stderr, flush=True)
+        print(f"platform: agents.view's actor not read now ({exc})", file=sys.stderr, flush=True)
         return []
     record = next((agent for g in home.get("gatherers") or () if g.get("name") == group
                    for agent in g.get("agents") or () if agent.get("channel") == channel), None)

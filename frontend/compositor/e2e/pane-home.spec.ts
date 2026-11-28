@@ -1,5 +1,5 @@
 // A pane opened beside the actor shown (features/layout/panes.ts's addPane) draws its Chat with no read of the home
-// of its own -- a read of every actor of every group, the longest the dashboard makes -- nor loads the page again: it
+// of its own -- a read of every actor of every group, the longest the platform makes -- nor loads the page again: it
 // is Chat's panel (apps/chat), which asks for its actor's view alone (agents.view). Its Chat waited for that read when
 // panes were frames of the page: a task's actors beside its first were "Loading…" for seconds each time the task was
 // opened.

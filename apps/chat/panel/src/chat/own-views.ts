@@ -1,4 +1,4 @@
-// THE READER'S OWN VIEWS: what a view gets to draw with (`agDashboard`, window.agDashboard: how a view in a file of its
+// THE READER'S OWN VIEWS: what a view gets to draw with (`agPlatform`, window.agPlatform: how a view in a file of its
 // own adds itself, views.ts's chatView, and the page's helpers -- markdown, times, counts, the context's and size cards,
 // the Transcript's blocks, the cards under the history), and each file in Chat's data folder's views/
 // (<home>/apps/chat/data/views/), loaded once the panel is up -- read through Chat's host (ownViews,
@@ -12,11 +12,11 @@ import { askingNote, errorNote } from "./notes";
 import { addChatView } from "./views";
 
 /** What a view draws with (see above); set as the page starts, once everything a view is drawn with is there. */
-export let agDashboard: Readonly<Record<string, unknown>> | null = null;
+export let agPlatform: Readonly<Record<string, unknown>> | null = null;
 
 declare global {
   interface Window {
-    agDashboard?: Readonly<Record<string, unknown>>;
+    agPlatform?: Readonly<Record<string, unknown>>;
   }
 }
 
@@ -38,7 +38,7 @@ export async function loadOwnViews(): Promise<void> {
 /** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {
   const r = P().reader;
-  agDashboard = window.agDashboard = Object.freeze({
+  agPlatform = window.agPlatform = Object.freeze({
     chatView: addChatView,
     el: r.el,
     svgEl: r.svgEl,

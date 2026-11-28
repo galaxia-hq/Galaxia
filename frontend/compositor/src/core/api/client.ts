@@ -1,4 +1,4 @@
-// The dashboard's own routes, as the page calls them: JSON in, JSON out, an error said in words.
+// The platform's own routes, as the page calls them: JSON in, JSON out, an error said in words.
 
 /** GET `path`'s JSON. */
 export async function get<T>(path: string): Promise<T> {

@@ -41,7 +41,7 @@ export function homeCame(requests: readonly { id: string }[]): void {
   void openSettings(`request/${encodeURIComponent(r.id)}`);
 }
 
-// "No model set" -- in config.toml or for this dashboard (AG_LLM_MODEL): every Gatherer call fails until one is -- on the
+// "No model set" -- in config.toml or for this platform (AG_LLM_MODEL): every Gatherer call fails until one is -- on the
 // logo, read as the page starts and each time its menu opens or the page comes back in front (Settings, in a frame,
 // may have set it); and, as the page starts with none, Settings opened at the model's box (a home with no group too).
 let modelAsked = false;

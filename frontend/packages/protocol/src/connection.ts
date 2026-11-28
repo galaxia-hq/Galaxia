@@ -85,7 +85,7 @@ export class Connection {
   get calls(): readonly string[] | null {
     return this.#calls;
   }
-  /** The dashboard's own origin, as its hello says ("" before the first, or from a server that says none). */
+  /** The platform's own origin, as its hello says ("" before the first, or from a server that says none). */
   get origin(): string {
     return this.#origin;
   }
@@ -134,7 +134,7 @@ export class Connection {
             origin?: unknown;
           };
           if (h.refused || !compatible(h.protocol, PROTOCOL))
-            return reject(new Error(h.refused || `the dashboard speaks protocol ${h.protocol}, this side ${PROTOCOL}`));
+            return reject(new Error(h.refused || `the platform speaks protocol ${h.protocol}, this side ${PROTOCOL}`));
           if (this.#ended) {
             ws.close();
             return reject(failure("gone", `${this.#o.what} is closed`));

@@ -14,7 +14,7 @@
 //               calls). What starts actors -- the start menus and boxes, the card's start buttons, the new actor's
 //               form -- the Sidebar's own (frame/starts.ts)
 //   notify      an app's notification opened (notify.open) or dismissed (notify.settle)
-//   appActors   an app's own agent (its role), its avatar from the dashboard's origin, an app's words in a message
+//   appActors   an app's own agent (its role), its avatar from the platform's origin, an app's words in a message
 //   appHost     the apps found (apps.list), an app's instance opened (apps.open)
 import { askedIn, askedOfIn, roleOf, type AskingApp } from "@galaxia/ui/asked";
 import { tildePath } from "@galaxia/ui/highlight";

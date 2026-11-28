@@ -1,4 +1,4 @@
-// The SDK, driven as the dashboard drives an app: an app's setup given the object of one connected to the fake Galaxia
+// The SDK, driven as the platform drives an app: an app's setup given the object of one connected to the fake Galaxia
 // over the protocol itself -- its handlers called, its calls answered and checked, its errors by kind.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -269,7 +269,7 @@ describe("an app's backend on the fake Galaxia", () => {
   });
 });
 
-describe("connect() outside the dashboard", () => {
+describe("connect() outside the platform", () => {
   it("refuses, saying how to test it", async () => {
     const { connect } = await import("./index.ts");
     await assert.rejects(connect(), (e: { kind?: string }) => e.kind === "not_started");

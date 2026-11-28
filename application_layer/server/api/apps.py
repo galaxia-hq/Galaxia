@@ -1,7 +1,7 @@
 """The apps (app_host.py): what the page asks of them, what an app in its own process asks of the host, and each app's
-own origin (`Origins`) -- its panel's files and its backend's routes, and nothing of the dashboard's.
+own origin (`Origins`) -- its panel's files and its backend's routes, and nothing of the platform's.
 
-On the dashboard's origin, for its page:
+On the platform's origin, for its page:
 
     GET  /api/apps?gatherer=G                    the apps found, broken ones, G's instances and their agents
     POST /api/apps/open    {app, gatherer, folder?, args?, channel?, reuse?}   an instance (attached to `channel`, if
@@ -24,7 +24,7 @@ For agents (tool_gateway.py): POST /mcp/<actor>, the apps' MCP server; POST /api
 An app in its own process asks the host over its own stdin and stdout (galaxia_interface's protocol: apps/process.py),
 not over HTTP.
 
-On an app's own origin, http://127.0.0.1:<its port> (app_ports.py; app_host's `origin`), which a page of the dashboard
+On an app's own origin, http://127.0.0.1:<its port> (app_ports.py; app_host's `origin`), which a page of the platform
 frames: GET its panel's files (`/` is its entry); the panel's library, part of the apps' contract and versioned with
 its protocol (KIT_FILES: /_galaxia/galaxia.js, the panel kit, and kit.js and kit.css, `agKit` and the theme's colours,
 each with its TypeScript declarations: frontend/packages/kit's build, page_build.KIT); and
@@ -32,7 +32,7 @@ each with its TypeScript declarations: frontend/packages/kit's build, page_build
 an answer its backend streams relayed as it comes: server-sent events, a chunked body, frames -- the panel it came
 from named by X-Galaxia-Panel (its connection's id: kept as its query's `_panel` when it is one of the instance's open
 panels, else none); and its panel's own connection, a WebSocket at /_galaxia/ws (panel_socket.py). A write there only
-from that origin. No other route of the dashboard answers there, its own WebSocket included. (A library an app's panel
+from that origin. No other route of the platform answers there, its own WebSocket included. (A library an app's panel
 is built on is the app's to serve: galaxia_fileedit's panel, its backend's `fileedit/...`.)"""
 
 import asyncio
@@ -262,7 +262,7 @@ async def apps_mcp(agents: Agents, actor: str, request: Request) -> Response:
                           lambda name, args: tool_gateway.call(agents.sessions(), actor, name, args),
                           tool_gateway.NAME, tool_gateway.endpoint(actor),
                           tool_gateway.instructions(row["gatherer"], channels=channels, head=head),
-                          unknown=tool_gateway.gone)
+                          unknown=tool_gateway.gone, aliases=tool_gateway.OLD_NAMES)
     status, got = await anyio.to_thread.run_sync(serve)
     return answer(got, status) if got is not None else Response(status_code=status)
 
@@ -280,7 +280,7 @@ def apps_agent(srv: Parts, agents: Agents, body: Body) -> Response:
 
 @router.get("/apps/mark/{name}.svg")
 def apps_mark(srv: Parts, name: str) -> Response:
-    """An app's mark (its manifest's `mark`), from the dashboard's own origin: the badge on an agent it started."""
+    """An app's mark (its manifest's `mark`), from the platform's own origin: the badge on an agent it started."""
     h = getattr(srv, "app_host", None)
     hosted = h.apps.get(name) if h is not None else None
     m = hosted.manifest if hosted is not None else None
@@ -298,7 +298,7 @@ def apps_mark(srv: Parts, name: str) -> Response:
 @router.websocket("/api/desktop")
 async def desktop_link(ws: WebSocket) -> None:
     """The ag desktop app's link (frontend/desktop/DESIGN.md, "The app link"; desktop.py): one WebSocket the desktop app opens to
-    its dashboard, over which it plays the browser for the native pages of the apps that ask `native_view` -- the
+    its platform, over which it plays the browser for the native pages of the apps that ask `native_view` -- the
     Chrome DevTools Protocol, each message JSON text, as Chrome's own connection carries them, each tagged with its app
     ("app": app_host.py's `native_link`) -- until either side closes. The desktop app opens no port of its own: nothing
     connects to it. Only the desktop app may use it: its first message is the home's token (desktop.py's `app_token`),
@@ -403,10 +403,10 @@ def apps_stream(srv: Parts, app: str = "", gatherer: str = "", instance: str = "
 
 class Origins:
     """Requests to an app's origin -- its own port (app_ports.py), which a request came in on -- answered here, never
-    by the dashboard's routes: its panel's files, and its backend's /api/ -- its instance named by the query
+    by the platform's routes: its panel's files, and its backend's /api/ -- its instance named by the query
     (gatherer, instance) or the path (IN_PATH) -- and its panel's own connection (panel_socket.py), nothing else. Only
-    as this host is named (a page elsewhere whose name was rebound to this address reads nothing), as the dashboard's
-    own port answers. Every request to the dashboard's own port passes on."""
+    as this host is named (a page elsewhere whose name was rebound to this address reads nothing), as the platform's
+    own port answers. Every request to the platform's own port passes on."""
 
     def __init__(self, app):
         self.app = app
@@ -481,7 +481,7 @@ class Origins:
 
 
 def _framed(srv) -> dict:
-    """An app's answers framed by the dashboard's own page, or by its own (its panel's frames: a PDF's viewer, a page
+    """An app's answers framed by the platform's own page, or by its own (its panel's frames: a PDF's viewer, a page
     it previews), and read as what they say they are; each an agent cluster of its origin's own (Origin-Agent-Cluster:
     every app's origin is 127.0.0.1's site, whatever its port, so a browser would put the page and every panel on one
     main thread -- one busy panel holding up the page's keys and every other panel's start; keyed by origin, Chrome and

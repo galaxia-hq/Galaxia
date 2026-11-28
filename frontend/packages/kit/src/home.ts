@@ -3,7 +3,7 @@
 // (@galaxia/protocol's applyHomePatch: the server's own cases pin it), each actor given its key (`${group}\0${channel}`,
 // as everything of the home is keyed: @galaxia/ui/home/keys), and the home told whole each time. Changes that don't fit
 // the home it has (made from another, or not to be made): the stream closed and opened again at once, the home whole
-// first; ended by the dashboard (gone, restarting), opened again a second later (AGAIN_MS). `again()` asks for the home
+// first; ended by the platform (gone, restarting), opened again a second later (AGAIN_MS). `again()` asks for the home
 // whole anew (after a change of the panel's own, say, as the page reads its home again after one).
 //
 // `adopt`: a home.watch of the same fields asked before the follower is made -- a panel's head asks it as its own script
@@ -13,7 +13,7 @@
 // Groups, the Monitor, Notifications and the Sidebar follow the home so.
 import { applyHomePatch, PatchError, type HomeChange } from "@galaxia/protocol";
 
-/** How long after the dashboard ended its stream the home is followed again. */
+/** How long after the platform ended its stream the home is followed again. */
 export const AGAIN_MS = 1000;
 
 /** What of a panel's `galaxia` following the home takes: home.watch, as a first party panel's (and the page's) have it. */

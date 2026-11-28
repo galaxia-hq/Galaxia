@@ -1,9 +1,9 @@
 // What the agent waits on the user for (data.py's `asking`): the questions it asked, each with its options, or the plan
-// it asks them to approve. Where the dashboard runs the session's terminal, answered here: what is picked is typed into
+// it asks them to approve. Where the platform runs the session's terminal, answered here: what is picked is typed into
 // the terminal's dialog (answers.ts's answer: POST /api/answer, sessions.py's `answer`), and the terminal shows it
 // answered as if it had been picked there; elsewhere it is answered in the terminal that runs the session. Not
 // `answerable` (a view to read by): shown, and answered in Chat or the terminal. Codex's questions asked as it goes on
-// working (`async`) show while it runs; its plan, once its turn proposed one and its terminal (the dashboard's) asks
+// working (`async`) show while it runs; its plan, once its turn proposed one and its terminal (the platform's) asks
 // whether to implement it. A permission it asks before a tool runs (`kind` "permission", as its hook reported it): the
 // call as its harness shows it, allowed or denied ({allow, text}). A dialog only its terminal's screen shows (`kind`
 // "dialog": a menu its harness shows as it starts -- an update, a folder to trust -- or a permission no hook reported):

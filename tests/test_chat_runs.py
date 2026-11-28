@@ -1,6 +1,6 @@
 """The recorded runs of actors (tests/chat_runs/*.json), replayed (tests/chat_replay.py): each rebuilds the gatherer as
 it stood, moment by moment, in time and with a source late; and Chat's view, made at each moment, passes the checks
-(tests/chat_check.py); and so do the views the dashboard sent as each was recorded."""
+(tests/chat_check.py); and so do the views the platform sent as each was recorded."""
 
 import os
 import sys
@@ -86,8 +86,8 @@ class RecordedRunsTest(unittest.TestCase):
                 self.assertEqual(check(views, sends=sends), [])
                 self.assertEqual(ends[1], ends[0])
 
-    def test_what_the_dashboard_streamed_passes_the_checks(self):
-        """The views the dashboard's stream sent Chat as the run went (record.py's `streamed`): as a page has them."""
+    def test_what_the_platform_streamed_passes_the_checks(self):
+        """The views the platform's stream sent Chat as the run went (record.py's `streamed`): as a page has them."""
         runs = [n for n in chat_replay.names() if chat_replay.load(n).get("streamed")]
         self.assertTrue(runs)
         for name in runs:

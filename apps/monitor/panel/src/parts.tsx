@@ -1,5 +1,5 @@
 // What the Monitor's cards draw as the page's list draws it (its features/list/Parts.tsx, faces.ts; core/page/harness.ts,
-// icons.ts): an actor's face -- its avatar, served by the dashboard (galaxia.origin's), or its harness's mark -- the
+// icons.ts): an actor's face -- its avatar, served by the platform (galaxia.origin's), or its harness's mark -- the
 // bookmark of the saved, a folder's icon, and the glyph of an actor at work on one clock.
 import { useState } from "react";
 import { avatarUrl } from "@galaxia/ui/stage/model";

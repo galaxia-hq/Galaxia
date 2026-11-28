@@ -42,8 +42,8 @@ export const test = base.extend({
 
 const undos: ((page: Page) => Promise<unknown>)[] = [];
 
-// Each app's panel's origin, as the dashboard lists it (/api/apps): a port of the app's own (application_layer/server/
-// app_ports.py), chosen as the run's dashboard found it -- read as each test starts.
+// Each app's panel's origin, as the platform lists it (/api/apps): a port of the app's own (application_layer/server/
+// app_ports.py), chosen as the run's platform found it -- read as each test starts.
 const origins: Record<string, string> = {};
 async function readOrigins(page: Page) {
   const got = (await (await page.request.get("/api/apps")).json()) as {
@@ -57,9 +57,9 @@ export function appOrigin(name: string): string {
   if (!o) throw new Error(`${name}: no such app listed`);
   return o;
 }
-/** The panel's own connection to the dashboard (application_layer/server/api/panel_socket.py), played by the test for
- * an instance the test made up (the dashboard knows none such, so it refuses the panel's): its hellos, its message
- * stream, and each handler's call the page hands it (/api/apps/handle) passed on to it, as the dashboard would. Calls
+/** The panel's own connection to the platform (application_layer/server/api/panel_socket.py), played by the test for
+ * an instance the test made up (the platform knows none such, so it refuses the panel's): its hellos, its message
+ * stream, and each handler's call the page hands it (/api/apps/handle) passed on to it, as the platform would. Calls
  * are answered null. */
 export async function fakePanelSocket(page: Page, instance: string) {
   const conn = `fake-${instance}`;
@@ -141,7 +141,7 @@ export { holdCalls, Refusal, type HeldCall } from "./calls";
 /** The engines the tests run in (a playwright config's projects, each named after its engine: "chromium", or
  * "chromium-<what>"). */
 export type Engine = "chromium" | "firefox" | "webkit";
-/** The test (called in it) skipped in `engines`, for a reason outside the dashboard: `why`, said in the run's report.
+/** The test (called in it) skipped in `engines`, for a reason outside the platform: `why`, said in the run's report.
  * Every one is listed in playwright.config.ts's head. */
 export function skipIn(engines: Engine[], why: string) {
   test.skip(engines.includes(engine()), why);
@@ -152,7 +152,7 @@ export function fixmeIn(engines: Engine[], why: string) {
   test.fixme(engines.includes(engine()), why);
 }
 /** This file's tests in a Chrome that keeps the apps' frames in the page's process, as Firefox and WebKit do -- not as
- * shipped (the dashboard's Origin-Agent-Cluster: each app's origin a process of its own). For a file whose tests' own
+ * shipped (the platform's Origin-Agent-Cluster: each app's origin a process of its own). For a file whose tests' own
  * hovers, drags and pulls cross from one frame to another -- the page's and a panel's, a panel's and its popup's (the
  * Sidebar's rows and their hover card): the pointer Playwright gives Chrome (DevTools' Input domain, sent to the frame
  * under it) crosses into and out of a frame of another process without the events a hand's pointer brings -- the page
@@ -193,7 +193,7 @@ export function caretAt(at: Locator, end: boolean): Promise<void> {
   }, end);
 }
 
-/** The key a shortcut's ⌘ or Ctrl is in the page or panel `at`, as its own code tells a Mac (the dashboard's
+/** The key a shortcut's ⌘ or Ctrl is in the page or panel `at`, as its own code tells a Mac (the platform's
  * core/page/dom.ts, a panel's): "Meta" where it takes itself to be on one, else "Control". Engines differ: Chromium
  * says the platform of its user agent (Desktop Chrome's: Windows), Firefox and WebKit the computer's (a Mac's, here). */
 export function modKey(at: Page | Frame): Promise<"Meta" | "Control"> {
@@ -289,7 +289,7 @@ export async function desktopApp(page: Page) {
       onStill: (cb: unknown) =>
         ((w.__galaxiaDesktop as Record<string, unknown>).still = cb),
       stillDrawn: (target: string) => drawn.push(target),
-      focusDashboard: () => {},
+      focusPlatform: () => {},
     };
   });
   type Played = {

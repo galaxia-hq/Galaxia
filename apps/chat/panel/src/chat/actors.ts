@@ -1,5 +1,5 @@
 // Chat's own state of each actor, by its key: what was sent from here that the server's view of the conversation does
-// not have yet (`sends`: shown at once, by its id, until the view has it a moment later -- the dashboard keeps each from
+// not have yet (`sends`: shown at once, by its id, until the view has it a moment later -- the platform keeps each from
 // the moment it is sent), a send on its way, why the last one was not sent, the Esc sent for it, and the turn picked
 // (its files and commands shown at the left; null: the latest, followed). What sends, interrupts and picks is an action
 // here or beside it (send.ts, esc.ts); Chat (ChatMain.tsx, Controls.tsx, SendError.tsx) draws from it, and draws again as

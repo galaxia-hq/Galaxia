@@ -1,6 +1,6 @@
 // How a turn stopped short, in its harness's own words (harness_kit's `stopped_says`, in @galaxia/ui's harness-info.json, which
-// test_dashboard_esc.py checks are harness_kit's): each harness's, and plain ones for a harness that says none its own.
-// The cases test_dashboard_esc.py ran on the old page's stoppedLine.
+// test_platform_esc.py checks are harness_kit's): each harness's, and plain ones for a harness that says none its own.
+// The cases test_platform_esc.py ran on the old page's stoppedLine.
 import { HARNESS_INFO as INFO } from "@galaxia/ui/testing";
 import { describe, expect, it } from "vitest";
 import { actorOf, homeOf } from "../core/api/testing";

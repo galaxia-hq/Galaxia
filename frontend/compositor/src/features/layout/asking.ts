@@ -1,5 +1,5 @@
 // What an actor asks, as an app's panel is told it (app-hooks.ts's appActorSaid): what an answer names it by, and
-// whether it is answered from the page -- the dashboard's terminal open and nothing typed in it since, not reopened
+// whether it is answered from the page -- the platform's terminal open and nothing typed in it since, not reopened
 // since by a harness that does not ask again -- as Chat reads it (apps/chat's asking/ask.ts: the same rules).
 import type { Actor, Asking } from "./types";
 

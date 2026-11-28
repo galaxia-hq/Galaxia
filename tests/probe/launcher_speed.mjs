@@ -1,4 +1,4 @@
-// launcher_speed.py's driver: a new tab's page on two dashboards in Chrome, a round of each in turn, each round in a
+// launcher_speed.py's driver: a new tab's page on two platforms in Chrome, a round of each in turn, each round in a
 // browser context of its own (no tabs kept from the round before). Run from frontend/compositor (its Playwright).
 //
 // Every document -- the page's, and the Launcher's frame's where the new tab's page is one -- is given a watcher before

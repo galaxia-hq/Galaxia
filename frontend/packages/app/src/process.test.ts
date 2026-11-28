@@ -1,4 +1,4 @@
-// An app's process, as the dashboard starts one: marked GALAXIA_APP, its stdin and stdout the protocol's -- what it
+// An app's process, as the platform starts one: marked GALAXIA_APP, its stdin and stdout the protocol's -- what it
 // prints, and what a child it starts prints, in its log (stderr), never on the protocol; its children not marked; its
 // clock held behind; ended with status 0 once its stdin closes. And the generated calls are the definition's.
 import assert from "node:assert/strict";
@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { FakeDashboard, manifestOf } from "./testing.ts";
+import { FakePlatform, manifestOf } from "./testing.ts";
 
 const INDEX = path.join(import.meta.dirname, "index.ts");
 const APP = `
@@ -35,7 +35,7 @@ describe("an app's process", () => {
     let log = "";
     proc.stderr.on("data", (c: Buffer) => (log += c));
     const ended = new Promise<number | null>((resolve) => proc.on("exit", resolve));
-    const dash = new FakeDashboard("probe", manifestOf({ name: "probe", tools: [{ name: "now" }] }));
+    const dash = new FakePlatform("probe", manifestOf({ name: "probe", tools: [{ name: "now" }] }));
     const theirs = await dash.connect(proc.stdout, proc.stdin);
     assert.equal(theirs.app, "probe");
     assert.match(String(theirs.library), /^@galaxia\/app /);
@@ -53,7 +53,7 @@ describe("an app's process", () => {
     assert.match(log, /cleaned up\n/);
   });
 
-  it("not started by the dashboard: connect() refuses", () => {
+  it("not started by the platform: connect() refuses", () => {
     const out = execFileSync(
       process.execPath,
       [

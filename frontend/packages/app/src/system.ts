@@ -1,7 +1,7 @@
 // Galaxia's system tier, as a backend of one of Galaxia's own apps makes it (galaxia_app's system.py): what only an app
 // that comes with Galaxia -- first party, shipped in its repository's apps/ -- may call, versioned with Galaxia itself
 // and free to change in any commit. Any other app is refused each call, whatever its manifest asks; `galaxia.has(name)`
-// says whether this dashboard serves one to the app. Typed apart (calls.gen.ts's System*), so no other app's types show
+// says whether this platform serves one to the app. Typed apart (calls.gen.ts's System*), so no other app's types show
 // them.
 //
 //   import { system } from "@galaxia/app/system";

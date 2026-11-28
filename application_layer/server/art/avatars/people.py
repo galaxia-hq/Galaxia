@@ -456,7 +456,7 @@ def nefertiti(p=P("gray")):
 
 SINGLE = [newton, van_gogh, shakespeare, curie, darwin, cleopatra, tesla, mozart, lovelace, kahlo, earhart, einstein,
           sejong, rumi, mansa_musa, carver, basho, al_khwarizmi, ramanujan, hokusai, murasaki, tubman, douglass, nefertiti]
-# How each moves while its actor works, in the dashboard's Chat view: a move, then an effect round it if
+# How each moves while its actor works, in the platform's Chat view: a move, then an effect round it if
 # any (application_layer/server/avatars/README.md names them all).
 MOTIONS = {
     "newton": "nod", "van-gogh": "sway breeze", "shakespeare": "beckon", "curie": "sway glow",

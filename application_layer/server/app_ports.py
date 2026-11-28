@@ -1,20 +1,20 @@
 """Each app's panel on a port of its own (DESIGN.md, "Apps: the platform"): its origin is
-http://127.0.0.1:<port> -- another port, another origin, so its page can't read the dashboard's or call its /api -- and
-the dashboard listens there too, answering only that app's panel files and its backend's routes (api/apps.py's
+http://127.0.0.1:<port> -- another port, another origin, so its page can't read the platform's or call its /api -- and
+the platform listens there too, answering only that app's panel files and its backend's routes (api/apps.py's
 `Origins`, which knows a request's app by the port it came in on).
 
 A port is chosen once per home, the first time the app is found, and kept in <home>/app_ports.json
 ({name: port}): the panel's origin, and so what the browser keeps for it (its localStorage, its IndexedDB), is the same
 after a restart. The system chooses it (a free port of its own range, which no browser refuses to load), unless the one
-kept is taken as the dashboard starts (another program has it now): then another is chosen, and kept instead. An app
+kept is taken as the platform starts (another program has it now): then another is chosen, and kept instead. An app
 uninstalled keeps its line, for when it is installed again. This module alone reads and writes the file.
 
 Not `<name>.localhost`, as before 2026-11-24: Safari asks macOS to resolve a page's name, and macOS doesn't resolve
 *.localhost, so no panel loaded in Safari. What a port doesn't keep apart is cookies, which a browser keeps by host
-alone: every app's panel and the dashboard share 127.0.0.1's (neither the dashboard nor any app sets one; an app must
+alone: every app's panel and the platform share 127.0.0.1's (neither the platform nor any app sets one; an app must
 not count on one being its own).
 
-    Ports(listening)      one dashboard's: its apps' ports; `listening`, it listens on each (the server's), else it
+    Ports(listening)      one platform's: its apps' ports; `listening`, it listens on each (the server's), else it
                           only names them (a host made alone: its origins)
       .origin(name)       the app's panel's origin, its port chosen and kept now if it has none
       .listen(names)      a socket listening on the port of each app named that has none yet -> the new ones (and each
@@ -68,7 +68,7 @@ def keep(name: str, port: int) -> None:
 
 
 def _bind(port: int) -> socket.socket:
-    """A socket listening at HOST:`port` (0: one the system chooses), as the dashboard's own is bound (server.py)."""
+    """A socket listening at HOST:`port` (0: one the system chooses), as the platform's own is bound (server.py)."""
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         if os.name != "nt":      # Windows' SO_REUSEADDR would let this bind a port another program is listening on
@@ -82,18 +82,18 @@ def _bind(port: int) -> socket.socket:
 
 
 class Ports:
-    """One dashboard's apps' ports (module doc)."""
+    """One platform's apps' ports (module doc)."""
 
     def __init__(self, listening: bool = False):
         self.listening = listening
         self.lock = threading.Lock()
-        self.ports: Dict[str, int] = {}                    # each app's port, as this dashboard has it now
+        self.ports: Dict[str, int] = {}                    # each app's port, as this platform has it now
         self.sockets: Dict[str, socket.socket] = {}        # those listened on
         self.names: Dict[int, str] = {}                    # their apps, by port
         self.add: Optional[Callable[[socket.socket], None]] = None   # the server's, once it serves
 
     def port(self, name: str) -> int:
-        """The app's port: as this dashboard has it, else as the home keeps it, else one chosen now and kept."""
+        """The app's port: as this platform has it, else as the home keeps it, else one chosen now and kept."""
         with self.lock:
             if name in self.ports:
                 return self.ports[name]
@@ -123,7 +123,7 @@ class Ports:
                     try:
                         sock = _bind(want)
                     except OSError as exc:
-                        print(f"dashboard: {name}'s port {want} is taken ({exc}): another chosen", file=sys.stderr,
+                        print(f"platform: {name}'s port {want} is taken ({exc}): another chosen", file=sys.stderr,
                               flush=True)
                 if sock is None:
                     sock = _bind(0)

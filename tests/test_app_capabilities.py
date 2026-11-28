@@ -1,4 +1,4 @@
-"""What an app may call, checked by the dashboard on every call (application_layer/server/apps/capabilities.py over
+"""What an app may call, checked by the platform on every call (application_layer/server/apps/capabilities.py over
 galaxia_interface's capabilities.py): each call refused without the capability it needs and allowed with it -- both ways
 in: its backend's, as its process's connection serves it (apps/calls.py's `serve`), and its panel's (`check` with
 side="panel", as the panel's postMessage path asks it)."""

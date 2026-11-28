@@ -1,6 +1,6 @@
 // What an app may call, by its manifest's capabilities: galaxia_interface's capabilities.py's `check` (the interface's
 // README, "Capabilities"), in TypeScript -- what a fake Galaxia in JavaScript checks each call by (the panel kit's
-// testing.ts), so a test refuses what the dashboard would, and what a server in TypeScript will (DESIGN.md, step 15).
+// testing.ts), so a test refuses what the platform would, and what a server in TypeScript will (DESIGN.md, step 15).
 // The interface's test vectors pin it, case by case, as they pin the Python one (capabilities.test.ts).
 //
 //   check(manifest, call, args, attached, side, firstParty)   throws why the call is refused: a GalaxiaError of kind

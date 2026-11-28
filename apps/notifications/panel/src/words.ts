@@ -1,6 +1,6 @@
 // What wants the reader, in words and with a face, as the list names and draws each (its tasks.ts, groups.ts, faces.ts):
 // a group by the reader's name for it, an actor by its name or what it was last asked, an app instance by the user's
-// name for it or its kind and what it shows -- read from the home and the apps found, and the faces from the dashboard's
+// name for it or its kind and what it shows -- read from the home and the apps found, and the faces from the platform's
 // own origin (`origin`: an avatar, an app's mark) or the home's harnesses (a harness's mark).
 import { askedIn } from "@galaxia/ui/asked";
 import { firstLine } from "@galaxia/ui/format";

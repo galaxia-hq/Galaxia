@@ -1,6 +1,6 @@
 """The History view's data, as ag's log holds it (the page: the History view): a gatherer's history laid out to be
 looked through and picked from -- each event, light, and the tasks ag has segmented it into -- searched; what the reader
-picks, rendered as one transcript; and the gatherer's model run over it, as a job. What the dashboard keeps of those
+picks, rendered as one transcript; and the gatherer's model run over it, as a job. What the platform keeps of those
 jobs' answers -- its extracts, saved where a harness reads them -- is extracts.py's.
 
     outline(gatherer, channel, after)    the events after row `after` (every channel's, or one's): each
@@ -19,7 +19,7 @@ jobs' answers -- its extracts, saved where a harness reads them -- is extracts.p
                                          is over (`job`); stopped by `stop_job`
 
 The model is ag's own ([policies.llm]), asked through ag's command (`ag home complete`) as the
-dashboard runs ag for everything else, never imported: the call is logged with the Gatherer's
+platform runs ag for everything else, never imported: the call is logged with the Gatherer's
 others, and put to the gatherer -- and to the actor, when every row picked is one actor's. Nothing
 here writes to a gatherer's database."""
 

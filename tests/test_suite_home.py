@@ -1,7 +1,7 @@
 """The suite never writes the user's own homes (tests/_suite_home): run as CI and the usual command run it, with
 GALAXIA_HOME and AG_HOME naming stand-ins for the user's real ~/.galaxia and ~/.ag, the tests that wrote into the
 default home before leave both byte for byte as they were -- the recorded runs' replays (chat_replay.py), whose views
-kept what git did in the home's database (the dashboard's then, the agent layer's now), and the state follower's, whose
+kept what git did in the home's database (the platform's then, the agent layer's now), and the state follower's, whose
 thread kept its states on in the home its test had put back; the guard runs before any test module is imported; and
 Galaxia's code never reads AG_HOME nor ~/.ag, the user's own ag's (home_kit/home.py: ag's home is Galaxia's ag/)."""
 
@@ -39,7 +39,7 @@ def contents(folder: str) -> dict:
 
 
 def stand_in(folder: str) -> str:
-    """A home laid out as a user's ag's is -- its config, a group, a dashboard's database with a row of its own -- at
+    """A home laid out as a user's ag's is -- its config, a group, actor-gatherer's database (its dashboard.db) with a row of its own -- at
     `folder`."""
     os.makedirs(os.path.join(folder, "gatherers", "g"))
     with open(os.path.join(folder, "config.toml"), "w") as fh:
@@ -72,7 +72,7 @@ def galaxia_stand_in(folder: str) -> str:
 def unittest_run(env: dict, *args: str) -> subprocess.CompletedProcess:
     """`python -m unittest <args>` in tests/, on `env`'s GALAXIA_HOME and AG_HOME."""
     env = dict(env, PYTHONPATH=os.pathsep.join(p for p in (os.path.dirname(TESTS), env.get("PYTHONPATH")) if p))
-    for name in ("AG_DASHBOARD", "AG_ACTOR"):
+    for name in ("AG_PLATFORM", "AG_ACTOR"):
         env.pop(name, None)
     return subprocess.run([sys.executable, "-m", "unittest", *args], cwd=TESTS, env=env, capture_output=True, text=True,
                           timeout=600)

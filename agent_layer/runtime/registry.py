@@ -29,7 +29,7 @@ from agent_layer.runtime.runner import Runner
 from agent_layer.runtime.sessions import ALONE, COLUMNS, GATHERER, PERMISSION_MODES, ROLES, SESSION_ID, SENT_KEPT
 from home_kit import store
 
-CLOSE_WAIT = 5.0                   # the dashboard's end: how long the commands still running are waited for, all told
+CLOSE_WAIT = 5.0                   # the platform's end: how long the commands still running are waited for, all told
 
 
 class Sessions:
@@ -47,7 +47,7 @@ class Sessions:
         self.contributions = contributions or NO_CONTRIBUTIONS
         self.lock = threading.Lock()                # `runners`, the table of them, alone
         self.runners: Dict[str, Runner] = {}       # each session's runner, by its id, once a command came for it
-        self.closing = False            # the dashboard stopping: what ends now is kept, and no command is taken
+        self.closing = False            # the platform stopping: what ends now is kept, and no command is taken
         conn = self._db()               # a process from before is gone: what it was running stopped, and kept
         try:
             live = "WHERE status IN ('starting', 'running', 'idle', 'terminal')"
@@ -176,7 +176,7 @@ class Sessions:
 
     def list(self) -> List[dict]:
         """Every session the table has, newest first, each with `queued` (its messages waiting), `pid` (the
-        dashboard's process for it), `since` (when that started), `terminal` (whether that is a terminal) and
+        platform's process for it), `since` (when that started), `terminal` (whether that is a terminal) and
         `fullscreen` (whether it runs Claude Code's full screen), `answer` (the last answer typed from the page,
         `answer`), `typed` (when anything was last typed into its terminal) and `stopped_at` (when what was last typed
         there was a key that stops a turn alone; None: something else was -- after its call before, its message taken
@@ -307,7 +307,7 @@ class Sessions:
             raise SessionError("the message is empty")
         runner = self._runner_of(session_id)
         if runner is None:
-            raise SessionError(f"no session {session_id} started from the dashboard")
+            raise SessionError(f"no session {session_id} started from the platform")
         return runner.call(runner.send, text, cols, rows, fullscreen)
 
     def stop(self, session_id: str) -> dict:
@@ -319,18 +319,18 @@ class Sessions:
         again straight away. The session as `list` has it."""
         runner = self._runner_of(session_id)
         if runner is None:
-            raise SessionError(f"no session {session_id} started from the dashboard")
+            raise SessionError(f"no session {session_id} started from the platform")
         return runner.call(runner.stop)
 
     def discard(self, session_id: str) -> None:
         """A session that never started, forgotten (module doc): its row deleted, and the agent layer's rows of it as an
         actor (store.discard_actor); then the application told (`on_discarded`), which lets go of its own -- what it
-        answers said, the session forgotten all the same. Refused while a process of the dashboard's runs for it, or a
+        answers said, the session forgotten all the same. Refused while a process of the platform's runs for it, or a
         message waits for one, and once a turn of it has ended; that its gatherer has no conversation of it is the caller's to tell (data.py's
         `has_conversation`)."""
         runner = self._runner_of(session_id)
         if runner is None:
-            raise SessionError(f"no session {session_id} started from the dashboard")
+            raise SessionError(f"no session {session_id} started from the platform")
         s = runner.call(runner.discard)
         with self.lock:
             if self.runners.get(session_id) is runner:
@@ -340,12 +340,12 @@ class Sessions:
             try:
                 self.on_discarded(s["gatherer"], session_id)
             except Exception as exc:  # noqa: BLE001 - its own rows: what went wrong said, the discard done
-                print(f"dashboard: the application's rows of {session_id} not let go: {exc}", file=sys.stderr,
+                print(f"platform: the application's rows of {session_id} not let go: {exc}", file=sys.stderr,
                       flush=True)
         self._changed(s["gatherer"], session_id)
 
     def put_away(self, session_id: str, before: float) -> bool:
-        """The session's process ended as the dashboard's own end ends it, its end KEPT (module doc) -- shown
+        """The session's process ended as the platform's own end ends it, its end KEPT (module doc) -- shown
         Idle, and resumed by its next message or terminal -- if nothing was done with it since `before`: not
         started since, nothing typed into its terminal, no answer being typed into it, no turn of its agent's
         running or waiting, no command of it running or waiting. Whether it was put away; a terminal's end is recorded
@@ -370,12 +370,12 @@ class Sessions:
             raise SessionError("a terminal needs a Unix pseudo-terminal, which this system does not have")
         runner = self._runner_of(session_id)
         if runner is None:
-            raise SessionError(f"no session {session_id} started from the dashboard")
+            raise SessionError(f"no session {session_id} started from the platform")
         return runner.call(runner.open_terminal, cols, rows, fullscreen, prompt)
 
     def type(self, session_id: str, data: str) -> None:
         """What was typed in the page, to the session's terminal, as typed (its driver's `type`: a key that stops a turn
-        held while the dashboard's own keys go in). Such a key (Esc) goes to the terminal at once, not behind the
+        held while the platform's own keys go in). Such a key (Esc) goes to the terminal at once, not behind the
         runner's commands -- a message waiting on its screen for its box, BOX_SETTLE -- which the terminal holds it
         for instead (`keys_ahead`): answered in milliseconds, typed after them; any other key in its place among
         them."""
@@ -397,7 +397,7 @@ class Sessions:
     def rename(self, session_id: str, command: str) -> bool:
         """The harness's command that names the session (harness_kit's `rename_command`: the harness's `/rename ...`),
         held to be typed into its terminal once its turn is over (`rename_due`), in place of one held before: True,
-        or False when the dashboard runs no terminal for it (nothing is held)."""
+        or False when the platform runs no terminal for it (nothing is held)."""
         runner = self._runner(session_id, make=False)
         if runner is None:
             return False
@@ -424,7 +424,7 @@ class Sessions:
     def answer(self, session_id: str, ask: dict, choice: dict) -> dict:
         """What the session's terminal asks (data.py's `asking`: a question, a plan to approve, a permission) answered
         with `choice` (answers.py): its keys typed into the terminal one at a time, ANSWER_GAP apart, as if picked
-        there. Refused where the dashboard has no terminal for the session, or where something was typed into
+        there. Refused where the platform has no terminal for the session, or where something was typed into
         it since it asked -- its dialog may no longer be as it first showed -- or, codex's, where the terminal
         opened after it asked: codex does not ask again on resuming. A permission is refused too where the terminal
         opened after it asked (the process that asked is gone, and its dialog with it) or its screen shows no dialog
@@ -434,15 +434,15 @@ class Sessions:
         (sessions.py's DIALOG): one of its options picked."""
         runner = self._runner(session_id, make=False)
         if runner is None:
-            raise SessionError("the dashboard doesn't run this session's terminal. Answer it in the terminal that does.")
+            raise SessionError("the platform doesn't run this session's terminal. Answer it in the terminal that does.")
         return runner.call(runner.answer, ask, choice)
 
-    # -- the dashboard's end
+    # -- the platform's end
 
     def close(self) -> None:
         """Every agent's stdin closed, so each ends after its turn; any still running after 5 s is
         stopped; every terminal hung up, and killed if still there after 5 s. Returns once each one's
-        end is recorded. Each is kept: the dashboard's end did not close it. The commands waiting are refused, and
+        end is recorded. Each is kept: the platform's end did not close it. The commands waiting are refused, and
         those after; those running given CLOSE_WAIT, all told."""
         with self.lock:
             self.closing = True

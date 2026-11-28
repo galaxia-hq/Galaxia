@@ -19,7 +19,7 @@ export interface PaneHooks {
   /** The message box of an actor's pane focused, if one shows it (its keys taken back from a native page first). */
   focusAgent: (gatherer: string, channel: string) => void;
   /** The actors as the list shows them (an app asking `actors`): by gatherer, each one's name, avatar, folder and
-   * status; and the dashboard's own folder and the home folder. */
+   * status; and the platform's own folder and the home folder. */
   actors?: () => Actors;
   /** An actor shown in the pane in focus (an app asking `message_actors`: ui.show). */
   showActor?: (gatherer: string, channel: string) => Promise<unknown> | void;

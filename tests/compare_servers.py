@@ -1,4 +1,4 @@
-"""The dashboard's server before and after its move to FastAPI, compared: both run on one home (tests/web_home.py's, a
+"""The platform's server before and after its move to FastAPI, compared: both run on one home (tests/web_home.py's, a
 folder of recorded sessions, unless HOME is given), each asked every GET route of the old server's list -- with good
 parameters and bad ones -- and the writes that change nothing (refused, or not found), and their answers compared: status,
 content type, body (JSON as data, less `now` -- the time each was read -- and a preview's `token`).
@@ -51,9 +51,9 @@ def old_server_source(rev):
 def old_server(source):
     """The old server module, beside the package's own (its relative imports the package's). What it calls of the
     package that has changed since is given to it as it calls it (`_as_before`)."""
-    from application_layer import dashboard
+    from application_layer import server as package
     mod = types.ModuleType("application_layer.server.server_before_fastapi")
-    mod.__file__ = os.path.join(os.path.dirname(dashboard.__file__), "server.py")   # its static/ and vendor/
+    mod.__file__ = os.path.join(os.path.dirname(package.__file__), "server.py")   # its static/ and vendor/
     mod.__package__ = "application_layer.server"
     sys.modules[mod.__name__] = mod
     exec(compile(source, mod.__file__, "exec"), mod.__dict__)   # noqa: S102 - our own file, from git
@@ -233,7 +233,7 @@ def main():
     ap.add_argument("home", nargs="?", help="a home to serve (default: tests/web_home.py's, built in a temporary folder)")
     ap.add_argument("--old", help="the git revision of the old server.py")
     a = ap.parse_args()
-    for name in ("ANTHROPIC_BASE_URL", "AG_ACTOR", "AG_DASHBOARD"):     # never this session's own
+    for name in ("ANTHROPIC_BASE_URL", "AG_ACTOR", "AG_PLATFORM"):     # never this session's own
         os.environ.pop(name, None)
     tmp = None
     if a.home:
@@ -245,10 +245,10 @@ def main():
     try:
         os.environ["GALAXIA_HOME"] = home_dir                       # Galaxia's home, ag's in its ag/
         os.environ["AG_HOME"] = os.path.join(home_dir, "ag")
-        from home_kit import home as dashboard_home
+        from home_kit import home as platform_home
         from application_layer.server import server
-        dashboard_home.point_at(home_dir)
-        views = os.path.join(home_dir, "dashboard", "views")
+        platform_home.point_at(home_dir)
+        views = os.path.join(home_dir, "platform", "views")
         os.makedirs(views, exist_ok=True)
         with open(os.path.join(views, "mine.js"), "w") as fh:
             fh.write("export default {};\n")

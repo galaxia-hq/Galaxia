@@ -13,13 +13,13 @@ import { el } from "../core/page/dom";
 import { galaxia } from "../core/features";
 
 const params = new URLSearchParams(location.search);
-/** The dashboard's origin: the page around the panel (the kit's HOST). */
+/** The platform's origin: the page around the panel (the kit's HOST). */
 export const HOST = params.get("host") || "";
 
 interface SaidApp {
   name: string;
   label: string;
-  /** its mark's URL (the dashboard's), if it has one */
+  /** its mark's URL (the platform's), if it has one */
   mark: string | null;
   asked: { when?: string; pattern?: string; otherwise?: string } | null;
 }

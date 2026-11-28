@@ -286,7 +286,7 @@ def _events(conn, channel: str, stops: List[dict] = (), after: int = 0, pending:
 
 
 def _sent(conn, channel: str, after: int = 0, before: Optional[int] = None, dense: bool = False) -> List[tuple]:
-    """The messages the session sent other actors of its gatherer (`ag actors send`, `new`), as the dashboard kept them
+    """The messages the session sent other actors of its gatherer (`ag actors send`, `new`), as the platform kept them
     (coordination.py's `actor_message`), oldest first: [(row_id, {kind, to, to_name, text, at})]."""
     out = []
     where = _of(channel, after, before, dense)
@@ -342,7 +342,7 @@ def _git(conn) -> dict:
     it writes at the root ("gitdir: <repository>/.git/worktrees/<name>"), which the hook found a call (`call`: the one
     that made it, or one running then, of any session) created, recorded at `at`}. Kept, and read on from the last row
     read: a gatherer's calls and what they did to files are many, what git did far fewer. Kept on disk too
-    (git_found.py): a dashboard started again reads on from where it was kept up to, not from the database's start.
+    (git_found.py): a platform started again reads on from where it was kept up to, not from the database's start.
     Of every session, as another's git changes the files a session's calls find changed. Read only where a turn's change
     is weighed (`_pass`'s `by_git`): never for Chat's view."""
     types = dict(conn.execute("SELECT name, event_type_id FROM event_types WHERE name IN ('tool_call', 'file_touched')"))

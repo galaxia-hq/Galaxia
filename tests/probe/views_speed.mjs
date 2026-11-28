@@ -1,4 +1,4 @@
-// views_speed.py's driver: the pane's views on one dashboard in Chrome, drawn by the page itself ("page") or by Chat's
+// views_speed.py's driver: the pane's views on one platform in Chrome, drawn by the page itself ("page") or by Chat's
 // panel in a frame of its own ("frame": ?chat-frame), a round of each in turn, from a fresh page load. Each timed from
 // the press (its pointerdown, in whichever document it landed: the page's list, or the frame's controls) to the first
 // frame that shows it, where the pane draws -- on a clock both documents share (performance.timeOrigin + now). Run

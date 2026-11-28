@@ -33,7 +33,7 @@
    },
    "capability": null,
    "stream": false,
-   "doc": "the agents, as the dashboard lists them: {channel, name, avatar, folder, status} -- and (1.2) hue (its avatar's), said (the first line of its latest message from the user), last (when it last did something), harness, role (\"coordinator\" for a group's coordinator agent); all: the group's"
+   "doc": "the agents, as the platform lists them: {channel, name, avatar, folder, status} -- and (1.2) hue (its avatar's), said (the first line of its latest message from the user), last (when it last did something), harness, role (\"coordinator\" for a group's coordinator agent); all: the group's"
   },
   "agents.harnesses": {
    "where": "both",
@@ -1051,7 +1051,7 @@
    },
    "capability": null,
    "stream": false,
-   "doc": "the home the dashboard runs on: its folder (a home copied elsewhere is another). 1.2"
+   "doc": "the home the platform runs on: its folder (a home copied elsewhere is another). 1.2"
   },
   "settings.get": {
    "where": "both",
@@ -1096,7 +1096,7 @@
    },
    "capability": "actors",
    "stream": true,
-   "doc": "the group's actors as the dashboard's list shows them, as they change: {agents: [{channel, name, avatar, status: [kind, words], harness, cwd, role, saved, asking, asked_of, ...}], harnesses: [{name, label}] (those a new actor can start on), start_cwd (where one starts), home_dir, cwd}. 1.2"
+   "doc": "the group's actors as the platform's list shows them, as they change: {agents: [{channel, name, avatar, status: [kind, words], harness, cwd, role, saved, asking, asked_of, ...}], harnesses: [{name, label}] (those a new actor can start on), start_cwd (where one starts), home_dir, cwd}. 1.2"
   },
   "ui.theme": {
    "where": "panel",
@@ -1550,7 +1550,7 @@
     "type": "object"
    },
    "stream": false,
-   "doc": "its panel's /api/<path>: {status, headers, body (bytes)}, or a stream (a screen's frames), or (1.1) {status, headers, file: {path, type, name, download, root?}}: a file on disk the dashboard serves, ranges and all, if it is under the folders the app may serve (capabilities.served_file); (1.2) a stream of frames, its head's Content-Type FRAMES and each item {head, data (bytes or null)}, which the dashboard frames for the panel (galaxia.stream). panel (1.2): the panel that asked, its id as panel_opened gave it"
+   "doc": "its panel's /api/<path>: {status, headers, body (bytes)}, or a stream (a screen's frames), or (1.1) {status, headers, file: {path, type, name, download, root?}}: a file on disk the platform serves, ranges and all, if it is under the folders the app may serve (capabilities.served_file); (1.2) a stream of frames, its head's Content-Type FRAMES and each item {head, data (bytes or null)}, which the platform frames for the panel (galaxia.stream). panel (1.2): the panel that asked, its id as panel_opened gave it"
   },
   "attached": {
    "where": "backend",
@@ -1708,7 +1708,7 @@
     "type": "null"
    },
    "stream": false,
-   "doc": "a panel of the instance connected (its connection to the dashboard open): its id, which its requests and its tool calls carry. 1.2"
+   "doc": "a panel of the instance connected (its connection to the platform open): its id, which its requests and its tool calls carry. 1.2"
   },
   "panel_closed": {
    "where": "backend",
@@ -1732,7 +1732,7 @@
     "type": "null"
    },
    "stream": false,
-   "doc": "that panel gone: closed, reloaded, its page left, the dashboard's page gone. 1.2"
+   "doc": "that panel gone: closed, reloaded, its page left, the platform's page gone. 1.2"
   },
   "settings_changed": {
    "where": "both",

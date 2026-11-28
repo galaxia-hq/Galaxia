@@ -15,7 +15,7 @@ test's while it runs.
                                       (`before_home_goes`) -- before removing it
     conn(group)                       ag's database of a group, open (sqlite3), for what a test reads of its events
 
-What builds it is ag's own code (its hooks' server calls), the same a dashboard reads; the clock held at AT while it
+What builds it is ag's own code (its hooks' server calls), the same a platform reads; the clock held at AT while it
 does, so every run stores the same times."""
 
 import contextlib
@@ -33,7 +33,7 @@ from typing import Optional, Sequence, Tuple
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "harnesses")
 AT = 1790874000                 # 2026-10-01 17:00 UTC: when the sessions were stored
-NOW = AT + 3600                 # an hour after: when the browser tests run, as their page's clock and the dashboard's say
+NOW = AT + 3600                 # an hour after: when the browser tests run, as their page's clock and the platform's say
 GATHERER = "demo"               # the browser tests' group
 CWD = "/w/demo"
 #: The executable the home's model runs ([policies.llm] claude_command, codex_command): none on any PATH, so the
@@ -154,7 +154,7 @@ def _store(group: str, actors: Sequence[Actor], cwd: str) -> None:
 def _avatars() -> None:
     """Each actor of the home pointed at given its avatar now (one it has kept), and the line it says."""
     from agent_layer.api import local                   # each actor's avatar given now, and the line it says chosen
-    from application_layer.server import avatars     # by a fixed seed: the dashboard keeps them, not choosing anew
+    from application_layer.server import avatars     # by a fixed seed: the platform keeps them, not choosing anew
     random.seed(0)
     avatars.assign(local.alone().home_agents())
 
@@ -181,7 +181,7 @@ class HomeBase(unittest.TestCase):
         home = os.path.join(self.tmp.name, "home")
         self.env = unittest.mock.patch.dict(os.environ, {"GALAXIA_HOME": home, "AG_HOME": os.path.join(home, "ag")})
         self.env.start()
-        for name in ("AG_ACTOR", "AG_DASHBOARD"):      # never the session's own the tests run in
+        for name in ("AG_ACTOR", "AG_PLATFORM"):      # never the session's own the tests run in
             os.environ.pop(name, None)
         with contextlib.redirect_stderr(io.StringIO()):  # (ag's word on each event it stores)
             self.home = build(home, self.GROUP, self.ACTORS, cwd=self.tmp.name)
@@ -190,7 +190,7 @@ class HomeBase(unittest.TestCase):
         self.stops = []                                  # what a test serves on the home: stopped in tearDown
 
     def tearDown(self):
-        # Before the home goes: what writes in it stopped -- a dashboard the test serves, its apps' backends (an app in
+        # Before the home goes: what writes in it stopped -- a platform the test serves, its apps' backends (an app in
         # its own process among them), the hosts' writes of what they were handed.
         for stop in reversed(self.stops):
             stop()
@@ -217,7 +217,7 @@ class HomeBase(unittest.TestCase):
 
     def data_folder(self, app: str) -> str:
         """Where app `app`'s data folder is in the test's home: <home>/apps/<app>/data (the platform makes it as
-        the app first asks for it: Dashboard.data_folder)."""
+        the app first asks for it: Platform.data_folder)."""
         from application_layer.installer import installing
         return installing.data_path(self.home, app)
 

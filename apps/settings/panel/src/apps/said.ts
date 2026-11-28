@@ -75,7 +75,7 @@ export const said = {
     return [
       ...(a.own_process ? ["Run its own process on this computer"] : []),
       ...(a.can || []).map(first),
-      ...(a.own_process ? [] : ["Runs in the dashboard's process"]),
+      ...(a.own_process ? [] : ["Runs in the platform's process"]),
     ];
   },
   /** (1.4) What it adds to the screen, each in words: its commands and where, its badges, its top bar items. */

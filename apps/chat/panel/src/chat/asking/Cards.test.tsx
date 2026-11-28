@@ -119,7 +119,7 @@ describe("a question", () => {
     expect(posted[0][1]).toMatchObject({ choice: { answers: [{ options: [0] }, { options: [1] }] } });
   });
 
-  it("says where it is answered when not here: a view to read by, or no terminal of the dashboard's", () => {
+  it("says where it is answered when not here: a view to read by, or no terminal of the platform's", () => {
     const { unmount } = show(asking({ kind: "question", call: "q3", questions: [FRUIT] }), false);
     expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.getByRole("status").textContent).toBe("Answer it in Chat or in the terminal.");

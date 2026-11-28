@@ -1,11 +1,11 @@
 """The two build steps pyproject.toml can't say.
 
-The dashboard's page and the panel kit it serves, built from frontend/ into application_layer/server/static/ and
+The platform's page and the panel kit it serves, built from frontend/ into application_layer/server/static/ and
 panel_kit/, and the shipped apps' panels and TypeScript backends (apps/<name>/panel/ into its dist/,
 apps/<name>/backend/ into its dist/backend.mjs: Chat's, Settings' and the Monitor's panels, Chat's backend)
 (application_layer/server/page_build.py) when a wheel is built from a checkout (`pip install .`, `pip install
 git+...`), so the wheel carries them. With no Node to build them, the wheel goes without them: the agent layer alone needs no Node.
-An editable install (`pip install -e .`) builds nothing: the dashboard builds them when it first starts. From an sdist
+An editable install (`pip install -e .`) builds nothing: the platform builds them when it first starts. From an sdist
 (PyPI's) they come built, and nothing runs.
 
 The apps Galaxia ships (apps/, at the repository's root: no package), copied into the wheel's
@@ -35,11 +35,11 @@ def _page_build():
 
 
 class BuildPage(Command):
-    description = "build the dashboard's page (frontend/compositor/ into application_layer/server/static/), in a checkout"
+    description = "build the platform's page (frontend/compositor/ into application_layer/server/static/), in a checkout"
     user_options = []
 
     def initialize_options(self):
-        self.editable_mode = False                   # set by an editable install: the dashboard builds it, from here
+        self.editable_mode = False                   # set by an editable install: the platform builds it, from here
 
     def finalize_options(self):
         pass
@@ -51,7 +51,7 @@ class BuildPage(Command):
         try:
             page.build()
         except page.NoTools as exc:
-            self.warn(f"the wheel goes without the dashboard's page: {exc}")
+            self.warn(f"the wheel goes without the platform's page: {exc}")
         except page.BuildError as exc:
             raise SetupError(str(exc)) from None
 

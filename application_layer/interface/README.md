@@ -77,7 +77,7 @@ records), the apps found and open (`apps.list`), each actor's latest turn (`home
 things (`layout.new_tab`, `layout.set_draft`, `layout.set_start`: the Launcher's, the start pick the Sidebar's too), and
 its frame host's (`apps.watch`, `apps.handle`);
 `config` -- ag's settings (`config.read`, `model`, `defaults`, `save`) and the page's look (`config.look`);
-`manage_apps` -- the app manager (`apps.catalog` ... `apps.decide`); `notifications` -- the dashboard's notes and
+`manage_apps` -- the app manager (`apps.catalog` ... `apps.decide`); `notifications` -- the platform's notes and
 notifications (`notify.*`; not the public `notify`, an app's own `notices.*`).
 
 What is generated from it, each checked for drift:

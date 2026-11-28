@@ -1,6 +1,6 @@
 """What the reader feels of the agent pane's views (DESIGN.md, "The end", step 4: History, Details, Messages and the
 Transcript), drawn by the page itself or by Chat's panel in a frame of its own (step 4c: ?chat-frame, before the
-switch), measured in Chrome on one dashboard of this checkout on the browser tests' home (tests/web_home.py --serve:
+switch), measured in Chrome on one platform of this checkout on the browser tests' home (tests/web_home.py --serve:
 the Claude Code and Codex actors of recorded sessions), a round of each in turn, from a fresh page load: an actor's
 pane first opened (a click on its row to its Chat drawn), the other actor switched to and back, Details opened (to its
 Actor part, which needs the agent's detail), History opened (to its rows) and switched to the other actor (to its
@@ -23,8 +23,8 @@ W = os.path.dirname(os.path.dirname(HERE))
 
 
 def serve(checkout: str, port: int) -> subprocess.Popen:
-    """`checkout`'s dashboard on the browser tests' home at `port`, until stopped."""
-    env = {k: v for k, v in os.environ.items() if k not in ("AG_DASHBOARD", "AG_ACTOR")}
+    """`checkout`'s platform on the browser tests' home at `port`, until stopped."""
+    env = {k: v for k, v in os.environ.items() if k not in ("AG_PLATFORM", "AG_ACTOR")}
     env["PYTHONPATH"] = os.pathsep.join([checkout, os.path.join(checkout, "application_layer/interface"),
                                          os.path.join(checkout, "application_layer/sdk")])
     proc = subprocess.Popen([sys.executable, os.path.join(checkout, "tests/web_home.py"), "--serve", str(port)],
@@ -38,7 +38,7 @@ def serve(checkout: str, port: int) -> subprocess.Popen:
         except OSError:
             time.sleep(0.5)
     proc.kill()
-    raise SystemExit(f"{checkout}: no dashboard at {port}")
+    raise SystemExit(f"{checkout}: no platform at {port}")
 
 
 def main() -> int:
@@ -53,7 +53,7 @@ def main() -> int:
         return subprocess.run(["node", os.path.join(HERE, "views_speed.mjs")], cwd=os.path.join(W, "frontend/compositor"),
                               env=env).returncode
     finally:
-        proc.terminate()                    # serve.py stops its dashboard and daemon, and removes its home
+        proc.terminate()                    # serve.py stops its platform and daemon, and removes its home
         try:
             proc.wait(60)
         except subprocess.TimeoutExpired:

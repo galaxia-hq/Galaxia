@@ -1,7 +1,7 @@
 // The screen's own places (protocol 1.4: a manifest's `[panel] slot`, a first party app's alone, one app a slot): the
 // side column, the overlay over the screen, the bottom right corner, a new tab's page -- each its app's panel, drawn
 // there by the page and not in a task, the list giving it no row. The test apps are tests/first_party_apps/ (Dock,
-// Veil, Nook, Launch), first party as a test makes one, on the platform's own dashboard.
+// Veil, Nook, Launch), first party as a test makes one, on the platform's own platform.
 import { open } from "./home";
 import { expect, test } from "./test";
 

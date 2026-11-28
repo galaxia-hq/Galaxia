@@ -41,7 +41,7 @@ const turn = (n: number) => ({
 const turns = (count: number) => Array.from({ length: count }, (_, n) => turn(n));
 
 /** The page's streams as the server sends them, the Claude Code actor's conversation `count()` turns long, the actor
- * writable from here (its session the dashboard's, idle); `again()` sends the conversation again, as long as it is now. */
+ * writable from here (its session the platform's, idle); `again()` sends the conversation again, as long as it is now. */
 async function longChat(page: Page, count: () => number) {
   const long = (v: Record<string, unknown>) => ({
     ...v,

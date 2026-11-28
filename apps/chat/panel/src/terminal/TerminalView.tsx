@@ -11,7 +11,7 @@ export interface TermFrame {
   none: boolean;
   /** its terminal runs */
   running: boolean;
-  /** why it cannot be messaged here: another process has it open, or the dashboard cannot run it */
+  /** why it cannot be messaged here: another process has it open, or the platform cannot run it */
   held: string;
   readOnly: string;
   /** how its terminal went: ended (its code), or did not open (why) */

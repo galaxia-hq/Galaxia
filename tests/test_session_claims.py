@@ -1,6 +1,6 @@
 """One process per session: ag records which process has each session open (`_open`, claimed by its
 launcher and by each call), refuses a second one -- a launch, a call after /resume -- and the
-dashboard's chat messages any closed Claude Code session, letting it go after each turn."""
+platform's chat messages any closed Claude Code session, letting it go after each turn."""
 import asyncio
 import json
 import os
@@ -26,8 +26,8 @@ from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients  # noqa: 
 from ag.integrations.tools.hook_server.hook_server import Answer  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
-from test_dashboard import HomeBase  # noqa: E402
-from test_dashboard_sessions import SessionsBase  # noqa: E402
+from test_platform import HomeBase  # noqa: E402
+from test_platform_sessions import SessionsBase  # noqa: E402
 
 LINUX = os.path.isdir("/proc")
 SID = "0b9e7a52-61b1-4c9b-9a3e-5d2f3a1c7e10"
@@ -110,7 +110,7 @@ class ClaimTest(HomeBase):
             self.assertEqual(home_main(["claim", "g", "s1", "--pid", str(os.getpid())]), 0)        # took it over
         self.assertEqual(child.wait(timeout=5), -15)
 
-    def test_the_dashboard_sees_who_has_it_open(self):
+    def test_the_platform_sees_who_has_it_open(self):
         child, other = sleeper()
         self.addCleanup(child.kill)
         store.claim(self.conn(), "c1", other, "launcher")
@@ -204,7 +204,7 @@ class ChattableTest(unittest.TestCase):
         self.assertTrue(data.chattable({**base, "alive": False}))
         self.assertFalse(data.chattable({**base, "alive": True}))                            # its last call's process runs
         self.assertFalse(data.chattable({**base, "holder": {"pid": 9}}))
-        self.assertTrue(data.chattable({**base, "holder": {"pid": 9, "dashboard": True}}))  # the dashboard's own
+        self.assertTrue(data.chattable({**base, "holder": {"pid": 9, "platform": True}}))  # the platform's own
         self.assertTrue(data.chattable({**base, "harness": "codex"}))                        # codex too
         self.assertFalse(data.chattable({**base, "harness": "pi"}))
         self.assertFalse(data.chattable({"harness": "claude"}))                              # nowhere to resume it

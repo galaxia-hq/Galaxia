@@ -1,4 +1,4 @@
-"""For tests only: the agent side behind the AgentAPI a dashboard holds -- a LocalAgentAPI, or the one a Loopback
+"""For tests only: the agent side behind the AgentAPI a platform holds -- a LocalAgentAPI, or the one a Loopback
 reaches through JSON (agent_layer/api/loopback.py). No module of the application reaches it (tests/test_layers.py):
 the application has AgentAPI's calls alone. Over the socket the agent side runs in the daemon's process: a test that
 reaches it there is skipped.

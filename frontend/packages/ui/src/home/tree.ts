@@ -1,5 +1,5 @@
 // FOLDERS (folders.py, `home.folders`: {group: {folders: [{id, parent, name}], filed: {channel: folder id}}}), kept by
-// the server so every dashboard on this home shows the same: the list as a tree, each group its top folder. An actor
+// the server so every platform on this home shows the same: the list as a tree, each group its top folder. An actor
 // is in one folder, or at its gatherer's top (one filed in a folder deleted since: at the top); a folder in another, or
 // at the top. Each gatherer's and each folder's BOX lists, in this order: its folders; its actors open, the newest
 // first, each staying in its place whatever its status does; its terminals, its saved actors once closed and its other

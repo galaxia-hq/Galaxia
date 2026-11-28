@@ -37,7 +37,7 @@ What a stream of an open file sends (Joined.take), each (name, value):
 The server's (HostDocs): livedocs.py's documents, and of the agents -- an agent's changes to a file and who changed
 which -- what AgentAPI answers (`file_changes`, `writers`), for an app whose manifest asks `docs`, run in the server's
 own process (app_host.py's Bound.docs). Each refusal of theirs an AppError; the same calls the page made of the
-dashboard's routes before the Editor became an app.
+platform's routes before the Editor became an app.
 """
 
 import queue
@@ -151,7 +151,7 @@ class Docs(ABC):
     @abstractmethod
     def changes(self, gatherer: str, channel: str, path: str, since: float, cwd: str = "") -> dict:
         """What the actor changed of the file since `since`: {changes: [{at, via, asked, kinds, changed, error,
-        blocks}]} -- each block as the dashboard's Chat shows a file's: {t: "diff", old, new, ...} -- or {error}."""
+        blocks}]} -- each block as the platform's Chat shows a file's: {t: "diff", old, new, ...} -- or {error}."""
 
     @abstractmethod
     def writers(self, directories: List[str], since: float) -> Dict[str, List[dict]]:
@@ -164,7 +164,7 @@ def _app_error(exc: Exception) -> AppError:
 
 
 class HostDocs(Docs):
-    """The dashboard's (module doc): over its LiveDocs and AgentAPI (None: the server reaches no agents)."""
+    """The platform's (module doc): over its LiveDocs and AgentAPI (None: the server reaches no agents)."""
 
     def __init__(self, docs: "livedocs.LiveDocs", agents: Optional[AgentAPI] = None):
         self._docs, self._agents = docs, agents
@@ -261,11 +261,11 @@ class HostDocs(Docs):
 
     def changes(self, gatherer: str, channel: str, path: str, since: float, cwd: str = "") -> dict:
         if self._agents is None:
-            raise AppError("this dashboard reaches no agents", 404)
+            raise AppError("this platform reaches no agents", 404)
         return self._call(lambda: self._agents.file_changes(channel, path, since, group=gatherer, cwd=cwd))
 
     def writers(self, directories: List[str], since: float) -> Dict[str, List[dict]]:
         if self._agents is None:
-            raise AppError("this dashboard reaches no agents", 404)
+            raise AppError("this platform reaches no agents", 404)
         return self._call(lambda: self._agents.writers(directories, since))
 

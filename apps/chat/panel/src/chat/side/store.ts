@@ -6,11 +6,11 @@
 import { create } from "zustand";
 import * as prefs from "../../core/prefs";
 
-const KINDS_KEY = "ag-dashboard-files-hidden-kinds",
-  TMP_KEY = "ag-dashboard-files-tmp",
-  GIT_KEY = "ag-dashboard-files-git",
-  SIDE_KEY = "ag-dashboard-files-side-folded-2", // -2: folded by default
-  BG_KEY = "ag-dashboard-files-bg-open";
+const KINDS_KEY = "ag-platform-files-hidden-kinds",
+  TMP_KEY = "ag-platform-files-tmp",
+  GIT_KEY = "ag-platform-files-git",
+  SIDE_KEY = "ag-platform-files-side-folded-2", // -2: folded by default
+  BG_KEY = "ag-platform-files-bg-open";
 
 /** A pane under this many pixels (two side by side, a small window) has no room for the panel beside the conversation:
  * there it starts folded, whatever the choice kept, and opens over the conversation (files-view.css), not beside it --

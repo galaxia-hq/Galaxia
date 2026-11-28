@@ -1,9 +1,9 @@
-// THE TERMINAL VIEW: the session in its harness's own UI, its interactive process run by the dashboard in a
+// THE TERMINAL VIEW: the session in its harness's own UI, its interactive process run by the platform in a
 // pseudo-terminal, drawn by xterm.js (term.ts), in a frame of React's with what covers it while it does not run
 // (mount.tsx, TerminalView.tsx). Showing a session in the view opens its terminal, once each time the session is chosen:
 // one that exits or fails to open is not opened again until asked (a button). Once open it has the session -- the Chat
 // view's message box types into it -- until it is closed (the list's close button) or exits. A message sent while none
-// is open opens it too (unless the home's config says `[dashboard] chat = "headless"`), the message its first. Added
+// is open opens it too (unless the home's config says `[platform] chat = "headless"`), the message its first. Added
 // among the panes' views through Chat's part of the page's core (core/features/chat.ts).
 import type { Home } from "../core/api/types";
 import { chat, shell } from "../core/features";
@@ -25,7 +25,7 @@ import {
   type TermActor,
 } from "./term";
 
-/** Whether a terminal the dashboard opens for `info` takes the whole screen (its harness's). */
+/** Whether a terminal the platform opens for `info` takes the whole screen (its harness's). */
 export const fullscreenFor = (info: TermActor): boolean => fullscreenIn(state.home as Home | null, info);
 
 // xterm.js and its addons (vendor/: the page's copies, in the panel's build), loaded the first time a terminal is

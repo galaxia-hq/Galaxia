@@ -46,11 +46,11 @@ test("an app opens above the panes, with no agent attached, its panel on an orig
   await expect(side(page).locator("#agents .agent.task")).toHaveCount(0);
   await expect(panel.locator("#focus")).toHaveText(CLAUDE_CHANNEL);
   await expect(panel.locator("#theme")).toHaveText(/^(light|dark)$/);
-  // the panel can't read the dashboard's page or its routes -- another origin (another port): what it is answered is
+  // the panel can't read the platform's page or its routes -- another origin (another port): what it is answered is
   // opaque (asked as CORS asks, refused: WebKit says so as an error of the page's) -- and its own answers none of them
   const reached = await notepadFrame(page).evaluate(async () => {
-    const dashboard = new URLSearchParams(location.search).get("host") || "";
-    const theirs = await fetch(`${dashboard}/api/home`, { mode: "no-cors" });
+    const platform = new URLSearchParams(location.search).get("host") || "";
+    const theirs = await fetch(`${platform}/api/home`, { mode: "no-cors" });
     return [theirs.type, theirs.status, (await fetch("/api/home")).status];
   });
   expect(reached).toEqual(["opaque", 0, 404]);

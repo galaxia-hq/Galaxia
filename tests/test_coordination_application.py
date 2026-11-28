@@ -1,5 +1,5 @@
 """The application's side, as coordination asks it (agent_layer/api/application.py): coordination and groups driven by
-a fake one -- what they read of it, what they ask of it, and what they tell it when groups change -- and the dashboard's
+a fake one -- what they read of it, what they ask of it, and what they tell it when groups change -- and the platform's
 own (application_layer/server/application_side.py) keeping titles, saved and seen marks, tasks and task links right through a move,
 a merge and a split, while the agent layer, alone, moves only its own rows."""
 
@@ -21,11 +21,11 @@ from agent_layer.api.application import (AgentsMoved, App, AppAgent, Application
 from agent_layer.coordination import coordination, folders, group_admin, groups  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from home_kit import store  # noqa: E402
-from test_dashboard_app_host import NOTES, insert_here, write_app  # noqa: E402
+from test_platform_app_host import NOTES, insert_here, write_app  # noqa: E402
 # the homes of the groups' and the coordination's tests, borrowed: their classes are not named in this module, so their
 # own tests run in theirs only
-import test_dashboard_coordination  # noqa: E402
-import test_dashboard_groups  # noqa: E402
+import test_platform_coordination  # noqa: E402
+import test_platform_groups  # noqa: E402
 
 
 class FakeApplication:
@@ -109,13 +109,13 @@ class InterfaceTest(unittest.TestCase):
 
 
 class FakeSideGroupsTest(unittest.TestCase):
-    """Groups `a` (c1, c3) and `b` (c2) in the home's one database (test_dashboard_groups.py's home), changed with a fake
+    """Groups `a` (c1, c3) and `b` (c2) in the home's one database (test_platform_groups.py's home), changed with a fake
     application's side: what a change reads of it, and what it tells it."""
 
     home_set_up, insert, members, made, events, rows = (
-        test_dashboard_groups.GroupsTest.setUp, test_dashboard_groups.GroupsTest.insert,
-        test_dashboard_groups.GroupsTest.members, test_dashboard_groups.GroupsTest.made,
-        test_dashboard_groups.GroupsTest.events, test_dashboard_groups.GroupsTest.rows)
+        test_platform_groups.GroupsTest.setUp, test_platform_groups.GroupsTest.insert,
+        test_platform_groups.GroupsTest.members, test_platform_groups.GroupsTest.made,
+        test_platform_groups.GroupsTest.events, test_platform_groups.GroupsTest.rows)
 
     def setUp(self):
         self.home_set_up()
@@ -170,7 +170,7 @@ class FakeSideGroupsTest(unittest.TestCase):
     def test_apps_move_only_where_the_application_runs_them(self):
         work = folders.make("a", "Work")
         folders.file("a", ["c1", "app:x1"], work)
-        with self.assertRaisesRegex(groups.GroupError, "the dashboard that runs them"):
+        with self.assertRaisesRegex(groups.GroupError, "the platform that runs them"):
             self.changes.move("a", "b", folder=work)
         self.fake.running_apps = True
         with self.assertRaisesRegex(groups.GroupError, "a has no app x1"):
@@ -204,7 +204,7 @@ class FakeSideGroupsTest(unittest.TestCase):
         self.assertEqual(titles.stored(), {})                               # the application's to keep, not the agent layer's
 
 
-class FakeSideCoordinationTest(test_dashboard_coordination.CoordinationBase):
+class FakeSideCoordinationTest(test_platform_coordination.CoordinationBase):
     """`ag actors` with a fake application's side: two actors of gatherer g started here, A and B (CoordinationBase's)."""
 
     def setUp(self):
@@ -218,9 +218,9 @@ class FakeSideCoordinationTest(test_dashboard_coordination.CoordinationBase):
         self.assertEqual({x["channel"]: x["saved"] for x in self.crew.list(self.a)["actors"]}, {self.a: False, self.b: True})
         self.crew.unsave(self.a, self.b)
         self.assertEqual(self.fake.saved_marks["g"], {})
-        self.assertEqual(saved.stored(), {})                                # nothing of the dashboard's own written
+        self.assertEqual(saved.stored(), {})                                # nothing of the platform's own written
 
-    def test_dashboard_ls_shows_its_tasks_and_app_instances(self):
+    def test_platform_ls_shows_its_tasks_and_app_instances(self):
         self.fake.task_records["g"] = {"tasks": [{"id": 7, "name": "Trip"}], "tasked": {self.a: 7, "app:b12": 7}}
         self.fake.instances["g"] = [instance("b12", "browser", "work")]
         top = self.crew.tree_text(self.a, "/")
@@ -244,14 +244,14 @@ class FakeSideCoordinationTest(test_dashboard_coordination.CoordinationBase):
 
 
 class RealSideTest(unittest.TestCase):
-    """The dashboard's own side (application_side.py) told of moves, merges and splits made by groups.py: groups `a`
+    """The platform's own side (application_side.py) told of moves, merges and splits made by groups.py: groups `a`
     (c1, c3) and `b` (c2) in the home's one database, and an app host running `pages` (many instances) and `news`
     (one per group)."""
 
     home_set_up, insert, members, made, rows = (
-        test_dashboard_groups.GroupsTest.setUp, test_dashboard_groups.GroupsTest.insert,
-        test_dashboard_groups.GroupsTest.members, test_dashboard_groups.GroupsTest.made,
-        test_dashboard_groups.GroupsTest.rows)
+        test_platform_groups.GroupsTest.setUp, test_platform_groups.GroupsTest.insert,
+        test_platform_groups.GroupsTest.members, test_platform_groups.GroupsTest.made,
+        test_platform_groups.GroupsTest.rows)
 
     def setUp(self):
         self.home_set_up()

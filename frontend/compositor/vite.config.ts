@@ -1,13 +1,13 @@
-// The dashboard's front end (application_layer/server/DESIGN.md). Its build goes to application_layer/server/static/, which the server serves
-// and the Python package ships; `vite` alone serves it in development, the dashboard's own routes passed through to
-// the dashboard at AG_DASHBOARD_URL (default: the one ag runs, http://127.0.0.1:4200).
+// The platform's front end (application_layer/server/DESIGN.md). Its build goes to application_layer/server/static/, which the server serves
+// and the Python package ships; `vite` alone serves it in development, the platform's own routes passed through to
+// the platform at AG_PLATFORM_URL (default: the one ag runs, http://127.0.0.1:4200).
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vitest/config";
 
-const dashboard = process.env.AG_DASHBOARD_URL || "http://127.0.0.1:4200";
+const platform = process.env.AG_PLATFORM_URL || "http://127.0.0.1:4200";
 const VENDOR = ["marked.min.js", "purify.min.js", "xterm.js", "addon-fit.js", "addon-webgl.js"];
 
-/** In development, the vendored scripts the dashboard puts where index.html says <!--VENDOR--> (server.py's page()). */
+/** In development, the vendored scripts the platform puts where index.html says <!--VENDOR--> (server.py's page()). */
 const vendorInDev: Plugin = {
   name: "ag-vendor-in-dev",
   apply: "serve",
@@ -35,13 +35,13 @@ export default defineConfig({
   plugins: [react(), vendorInDev, katexWoff2],
   build: { outDir: "../../application_layer/server/static", emptyOutDir: true },
   server: {
-    host: "127.0.0.1", // as the dashboard's own address
+    host: "127.0.0.1", // as the platform's own address
     proxy: Object.fromEntries(
-      // the Host kept as the page's, as the dashboard's own-page check (server.py's own_page) expects
+      // the Host kept as the page's, as the platform's own-page check (server.py's own_page) expects
       ["/api", "/avatars", "/icons", "/manifest.webmanifest", "/vendor", "/views", "/apps", "/_galaxia"].map((p) => [
         p,
         // ws: the page's streams' socket, /api/ws, and its own connection, /_galaxia/ws (core/api/galaxia.ts)
-        { target: dashboard, changeOrigin: false, ws: true },
+        { target: platform, changeOrigin: false, ws: true },
       ]),
     ),
   },

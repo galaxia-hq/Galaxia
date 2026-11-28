@@ -1,16 +1,16 @@
-"""The dashboard's local server: the page (frontend/, built into static/) and the JSON it reads, from the
+"""The platform's local server: the page (frontend/, built into static/) and the JSON it reads, from the
 context manager's home (data.py), read-only -- a FastAPI app (app.py, its routers in api/) run by uvicorn.
 `python -m application_layer.server --routes` lists the routes, each with the first line of its handler's docstring.
 
-The POSTs are the only writes, and only to the dashboard's own tables and records, the agents it
+The POSTs are the only writes, and only to the platform's own tables and records, the agents it
 runs, the gatherers `ag new` makes, the builds and model calls `ag home build` and `ag home complete`
 start, its own events the agent layer puts in (an actor's name), the harness's own store of a name
 (naming.py), the files a History extract is saved as (where Claude Code reads them, once the reader has
 seen them), ag's config.toml, and the files shared live as they are edited (livedocs.py: under the directory the
 page names), and what its apps run and keep (app_host.py: a project's preview runs, its Execute button's)
 -- besides the avatar the home gives an actor it has not seen before
-(avatars.py), kept in the dashboard's own table:
-the gatherers' databases are otherwise only read. They are taken from the dashboard's own page only
+(avatars.py), kept in the platform's own table:
+the gatherers' databases are otherwise only read. They are taken from the platform's own page only
 (app.py's `OwnPage`), and the server listens on localhost unless told otherwise.
 
 `page(snapshot)` is the page itself, the libraries it renders markdown with (VENDOR: marked,
@@ -138,7 +138,7 @@ def page(snapshot: Optional[dict] = None) -> str:
     """The page; with `snapshot`, its data inside it, and all it needs in it -- the Sidebar's panel among it, to draw its
     list (side_snapshot). Not built: a page saying how."""
     if not os.path.exists(INDEX):
-        return ("<!doctype html><meta charset=utf-8><title>AGUI</title><p style=\"font: 14px system-ui; margin: 40px\">"
+        return ("<!doctype html><meta charset=utf-8><title>Galaxia</title><p style=\"font: 14px system-ui; margin: 40px\">"
                 f"Galaxia's page is not built here. In the repository, run <code>{BUILD}</code>, then reload. "
                 "(ag from PyPI comes with it built.)</p>")
     with open(INDEX, encoding="utf-8") as fh:
@@ -191,7 +191,7 @@ class Server:
         # the agent side (DESIGN.md, stages 2-7): made by the agent layer, reached only through AgentAPI -- in this
         # process; each call through JSON with GALAXIA_AGENT_API=loopback (agent_layer/api/loopback.py); or, with
         # GALAXIA_AGENT_API=socket, over the socket of the home's agent daemon, which runs the agents and outlives the
-        # dashboard (agent_layer/api/client.py: started if none runs). Given what the application contributes to each
+        # platform (agent_layer/api/client.py: started if none runs). Given what the application contributes to each
         # agent at launch (the apps' tools), and the application's side, which its coordination reads and tells of
         # changes of groups (application_side.py). Its changes rung on the hub as they come (its `rings`).
         self.application = application_side.ApplicationSide()
@@ -229,7 +229,7 @@ class Server:
         access.HOST, access.LEAD, access.ROWS = self.app_host, tool_gateway.lead, self._rows   # who may
         self.app_host.may_use = access.may_use                        # use an app's instance, asked at every call; what
         self.app_host.changed = access.settle                         # an agent may use, settled as instances change
-        tool_gateway.DASHBOARD = self._dashboard_ls                   # the list as agents walk it (dashboard_ls)
+        tool_gateway.PLATFORM = self._platform_ls                   # the list as agents walk it (platform_ls)
         app_requests.RING = lambda: self.hub.ring(None, what="list")  # an agent's asking to install: the page told
         self.app_host.told = lambda g: self.hub.ring(g, what="list")  # an app's notifications: the home read again
         self.app_host.apps_changed = self.lists_changed               # an app installed or gone: its version, read
@@ -254,8 +254,8 @@ class Server:
 
     # -- what the routes share (api/)
 
-    def _dashboard_ls(self, actor: str, where: str) -> str:
-        """dashboard_ls for an actor (coordination.py's `tree_text`), its refusal an app tool's (AppError)."""
+    def _platform_ls(self, actor: str, where: str) -> str:
+        """platform_ls for an actor (coordination.py's `tree_text`), its refusal an app tool's (AppError)."""
         try:
             return self.agent_api.tree_text(actor, where)
         except AgentAPIError as exc:
@@ -319,10 +319,10 @@ class Server:
         from . import app
         with self._lock:
             if self._uvicorn is not None or self.socket is None:
-                raise RuntimeError("the dashboard's server serves already, or is closed")
+                raise RuntimeError("the platform's server serves already, or is closed")
             self._uvicorn, self._done = app.uvicorn_server(self.app), threading.Event()
             done = self._done
-            threading.Thread(target=self._run, args=(self._uvicorn, done), name="ag-dashboard-server",
+            threading.Thread(target=self._run, args=(self._uvicorn, done), name="ag-platform-server",
                              daemon=True).start()
         try:
             while not done.wait(poll_interval):
@@ -371,7 +371,7 @@ class Server:
             if part is not None:
                 part.close()
         if tool_gateway.HOST is self.app_host:          # the gateway's no longer: no session is given a closed host's
-            tool_gateway.HOST, tool_gateway.ORIGIN, tool_gateway.DASHBOARD = None, "", None
+            tool_gateway.HOST, tool_gateway.ORIGIN, tool_gateway.PLATFORM = None, "", None
         if access.HOST is self.app_host:
             access.HOST = None
         if self._rows is not None and task_links.ROWS is self._rows:   # its rows no longer read through its
@@ -406,7 +406,7 @@ def serve(host: str = "127.0.0.1", port: int = 4200, live_updates: bool = True,
     """The server, bound and ready (`serve_forever()` runs it); `server_close()` stops it, its
     listener and its sessions' agents. Without `live_updates`, streams are woken by nothing but
     their keep-alive (and the sessions' own changes). `agents`: how it reaches its agents unless GALAXIA_AGENT_API says
-    (agent_layer/api/client.py's `mode`): the dashboard's own process, over the home's daemon (__main__.py).
+    (agent_layer/api/client.py's `mode`): the platform's own process, over the home's daemon (__main__.py).
     `first_run`: the home's first run (the installer's first_run.py) -- the apps of Galaxia's index it starts with
     installed in the background, unless they were -- as `galaxia` serves; never a test's. `test_control`: the test
     harness's control routes (api/test_control.py), on a test's server alone."""

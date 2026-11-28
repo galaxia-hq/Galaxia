@@ -181,7 +181,7 @@ describe("streams over one socket", () => {
     a.addEventListener("home", (ev) => seen.push(`home ${(ev as MessageEvent).data}`));
     a.onopen = () => seen.push("open");
     a.onmessage = (ev) => seen.push(`message ${(ev as MessageEvent).data}`);
-    sock().gone(); // refused, or no WebSockets on this dashboard
+    sock().gone(); // refused, or no WebSockets on this platform
     expect(FakeEventSource.all.map((e) => e.url)).toEqual(["/api/stream"]);
     const own = FakeEventSource.all[0];
     own.readyState = 1;

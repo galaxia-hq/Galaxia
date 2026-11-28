@@ -1,22 +1,22 @@
 # Testing an app against Galaxia
 
-What an app's own repository uses to test itself against an installed Galaxia: a home of a test's own, a dashboard
+What an app's own repository uses to test itself against an installed Galaxia: a home of a test's own, a platform
 on it with the app installed, and the same home served for Playwright with Galaxia's helpers. The test app
 `tests/apps/notepad` is set up this way; copy its `package.json`, `playwright.config.ts`, `tsconfig.json`,
 `.gitignore` and `e2e/` to start.
 
-The dashboard is a black box: Galaxia's server runs in a process of its own, and a test reaches it only as anything
+The platform is a black box: Galaxia's server runs in a process of its own, and a test reaches it only as anything
 else does -- over HTTP (the page's routes, the app's own origin), an app panel's connection, and, for what no such
 route gives, its control routes (below). Nothing of the server's is in the test's process, so any server -- Python's
 now, the one the server is being ported to later -- passes or fails the same tests.
 
 ## 1. Install Galaxia
 
-In the app repository's own environment (a venv), Galaxia with the dashboard's dependencies:
+In the app repository's own environment (a venv), Galaxia with the platform's dependencies:
 
 ```sh
 python -m venv .venv
-.venv/bin/pip install "galaxia[dashboard] @ git+https://github.com/szeighami/Galaxia"   # or: pip install -e ../Galaxia[dashboard]
+.venv/bin/pip install "galaxia[platform] @ git+https://github.com/szeighami/Galaxia"   # or: pip install -e ../Galaxia[platform]
 ```
 
 That installs `galaxia_app` (what the app is written with, and `galaxia_interface`, the contract it is built on) and
@@ -26,8 +26,8 @@ That installs `galaxia_app` (what the app is written with, and `galaxia_interfac
 
 Three levels, from the fastest:
 
-- **Unit tests, no dashboard.** `galaxia_app.testing.FakeGalaxia` gives the app's `setup(galaxia)` an object of an
-  in-memory Galaxia, in the test's process, that checks each call against the app's manifest, as the dashboard does,
+- **Unit tests, no platform.** `galaxia_app.testing.FakeGalaxia` gives the app's `setup(galaxia)` an object of an
+  in-memory Galaxia, in the test's process, that checks each call against the app's manifest, as the platform does,
   and records what it did. Notepad's own, `tests/apps/notepad/tests/test_notepad.py`, are such tests: run from the
   app's folder (`python -m unittest discover -s tests`), or anywhere after `pip install -e .`.
 
@@ -47,30 +47,30 @@ Three levels, from the fastest:
   ```
 
   `fake.request(...)` answers a Response (`.json()`; a stream's items as they come: frames as `(head, data)`);
-  `fake.end_subscriptions()` ends every events.subscribe stream, as a dashboard going does (what follows them, events.on,
+  `fake.end_subscriptions()` ends every events.subscribe stream, as a platform going does (what follows them, events.on,
   subscribes again); what the fake answers is set on it: `fake.home`, `fake.settings`, `fake.states`, `fake.panels` --
   and, for a `setup` that asks them as it starts, given to it: `FakeGalaxia(setup, folder=".", data=..., home=...)`.
 
 - **Conformance.** The app's own process, checked against the protocol:
   `python -m galaxia_app.conformance --app . -- python -m notepad.backend`.
 
-- **Against a real dashboard.** `HomeBase` gives each test a home of its own, removed after -- a Galaxia home,
+- **Against a real platform.** `HomeBase` gives each test a home of its own, removed after -- a Galaxia home,
   `self.home`, with ag's in it, `self.ag_home` (its `ag/`), GALAXIA_HOME and AG_HOME the test's while it runs -- with
   group `g`, a Codex actor `c1` and a Claude Code actor `c2`, its model's CLIs a name on no PATH (home.py's `NO_MODEL_CLI`: what the Gatherer's
   model would do -- History's task builds, records -- fails at once, as on a machine with neither CLI; never the
-  user's own `claude` or `codex`). `Dashboard(apps=[...])` starts a dashboard on it, a process of its own, with the
+  user's own `claude` or `codex`). `Platform(apps=[...])` starts a platform on it, a process of its own, with the
   app folders given installed and no other but Galaxia's own (`apps/`: Settings, Chat, the Launcher; its index is read as
   none: nothing reaches the apps' repositories); it is stopped, with its apps' processes, before the home goes
   (`.within(self)`), or by `close()` -- and in any case once the test's process is gone.
 
   ```python
   import os
-  from application_layer.testing import Dashboard, HomeBase, Panel
+  from application_layer.testing import Platform, HomeBase, Panel
 
   class NotepadTest(HomeBase):
       def setUp(self):
           super().setUp()
-          self.d = Dashboard(apps=[os.getcwd()]).within(self)       # stopped before the home goes
+          self.d = Platform(apps=[os.getcwd()]).within(self)       # stopped before the home goes
 
       def test_a_note_kept_is_exported(self):
           inst = self.d.open("notepad", "g", self.tmp.name)            # as the page opens one
@@ -87,11 +87,11 @@ Three levels, from the fastest:
           assert got["content"][0]["text"] == "the user picked: milk"
   ```
 
-  What a `Dashboard` gives, each an HTTP call:
+  What a `Platform` gives, each an HTTP call:
 
   | | |
   |---|---|
-  | `d.ask(method, path, body)`, `d.get(path)`, `d.post(path, body)` | the dashboard's own routes, as its page asks them |
+  | `d.ask(method, path, body)`, `d.get(path)`, `d.post(path, body)` | the platform's own routes, as its page asks them |
   | `d.stream(path)` | one of its streams of server-sent events, read as they come (`next(name)`, `close()`) |
   | `d.origin(app)` | the app's own origin, `http://127.0.0.1:<its port>` |
   | `d.open(app, group, folder, channel)` | an instance opened, as the page opens one: galaxia_app's `Instance` |
@@ -104,24 +104,24 @@ Three levels, from the fastest:
   | `d.events(app, inst, types, channel)` | its events, as it may read them, its records written first |
   | `d.guard(group, channel, path)` | what its edit guard says to an agent about to change `path` with its own tools (None: nothing) |
   | `d.backend_pid(app)` | its backend's process id, the backend started if it was not |
-  | `d.data_folder(app)` | its data folder, made, as `galaxia.data.folder()` answers it: `<home>/apps/<app>/data`. `self.data_folder(app)` (HomeBase's) is where it is, for a test that puts files there before a dashboard starts |
-  | `s = d.schedules()` | its `[[schedules]]`, as the dashboard runs them, at the test home's clock: `s.tick(at)` runs each one due at `at` -> their names (`"<app>/<schedule>"`), `s.state[name]["last"]` what came of one (`ok`, ...). Its first tick only notes the time; each runs from its next time on |
-  | `d.adopt_actors(rows)` | actors an older version of the app started -- sessions as the agent layer lists them, `{session_id, gatherer, cwd, role}`, the role `{"<app>": "<instance id>"}` -- attached to that instance, as the dashboard does as it starts |
+  | `d.data_folder(app)` | its data folder, made, as `galaxia.data.folder()` answers it: `<home>/apps/<app>/data`. `self.data_folder(app)` (HomeBase's) is where it is, for a test that puts files there before a platform starts |
+  | `s = d.schedules()` | its `[[schedules]]`, as the platform runs them, at the test home's clock: `s.tick(at)` runs each one due at `at` -> their names (`"<app>/<schedule>"`), `s.state[name]["last"]` what came of one (`ok`, ...). Its first tick only notes the time; each runs from its next time on |
+  | `d.adopt_actors(rows)` | actors an older version of the app started -- sessions as the agent layer lists them, `{session_id, gatherer, cwd, role}`, the role `{"<app>": "<instance id>"}` -- attached to that instance, as the platform does as it starts |
   | `d.desktop_token()` | what the desktop app connects to its link (`/api/desktop`) with, for a test that plays it |
 
-  `Dashboard(..., live_updates=True)`: its streams woken by each change of the home, not by their keep-alive alone;
+  `Platform(..., live_updates=True)`: its streams woken by each change of the home, not by their keep-alive alone;
   `clock_behind=S`: its clock, and its apps', held S seconds behind the computer's. The server's environment is the
   test's, so what a test sets in `os.environ` before it starts (an app's fake outside service, its clock:
   `GALAXIA_CLOCK_BEHIND`) reaches the app's process; what it said on its output is shown once it stops (`d.log`).
 
   `application_layer.testing` also has `Panel(d, app, inst)` (its panel's own connection, by hand: the calls the
   panel makes, as the panel -- `p.call("docs.open", {...})`, then `p.item(stream, "init")`; `p.call("ui.on_message")`
-  a stream of what its backend tells its panels; `p.handle(name, fn)` answers the dashboard's calls of a handler,
+  a stream of what its backend tells its panels; `p.handle(name, fn)` answers the platform's calls of a handler,
   `p.asked("settings_changed")` gives the next one's args, `p.id` and `p.headers` are what its requests carry; and
   `Panel.page(d)`, the page's own connection, the compositor's, as the page's `galaxia` calls the system tier),
   `installed(folders)` (an `AG_APPS_PATH` for them), `write_app` and `until`.
 
-  Before 2026-11-25 the dashboard ran in the test's process, and `d.host` was its apps' host. It is gone; each of its
+  Before 2026-11-25 the platform ran in the test's process, and `d.host` was its apps' host. It is gone; each of its
   calls has its way in above: `host.call` -> `d.tool`; `host.attach` -> `d.in_task`; `host.agents_of`,
   `host.instances_of`, `host.instance` -> `d.agents_of`, `d.instances`; `host.flush` and `host.read` -> `d.events`;
   `host.guard` -> `d.guard`; `host.data_folder` -> `d.data_folder`; `host.backend(app).process.pid` ->
@@ -144,7 +144,7 @@ environment is the test's: `GALAXIA_HOME` and `AG_HOME` (the test's homes), `AG_
 The browser tests' `serve` starts it the same way, with `--port N --clock-behind S --watch-stdin`.
 
 What no route of the page's, an app's or an agent's gives, the server answers on its control routes -- only when
-started with `--test-control` (never otherwise: a dashboard of anyone's answers each "not found"), and only to this
+started with `--test-control` (never otherwise: a platform of anyone's answers each "not found"), and only to this
 machine by name, as every route. They are the harness's contract with any server it tests
 (`application_layer/server/api/test_control.py`):
 
@@ -183,7 +183,7 @@ python -m application_layer.testing.serve --app . --port 47931
 ```
 
 The home: group `demo`, a Claude Code actor the list shows as "Parser fixes" and a Codex actor shown by its last
-request, stored at a fixed time, and the dashboard's clock an hour after (`AT`, `NOW`) -- its apps' processes' too
+request, stored at a fixed time, and the platform's clock an hour after (`AT`, `NOW`) -- its apps' processes' too
 (`GALAXIA_CLOCK_BEHIND`, galaxia_app's `held_clock`) -- so every run draws the same page.
 
 Galaxia's Playwright helpers come with it (`application_layer/testing/e2e/`). `python -m
@@ -192,7 +192,7 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
 
 1. `package.json`: `@playwright/test` as a dev dependency, at the version Galaxia's `frontend/compositor/package.json` has. Then
    `npm install` and `npx playwright install chromium firefox webkit`.
-2. `playwright.config.ts`: link the helpers as the config loads, and start the dashboard as its `webServer`:
+2. `playwright.config.ts`: link the helpers as the config loads, and start the platform as its `webServer`:
 
    ```ts
    const PYTHON = process.env.GALAXIA_PYTHON || "python3";
@@ -225,7 +225,7 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
    played in the page, for a panel's native pages: where the page asks them kept, a still picture sent, those drawn),
    and `holdCalls` (the calls a panel makes over its own connection, held by the test: what would message or start an
    actor -- the test home's actors have no terminal to type into -- answered by it, or refused, `throw new
-   Refusal("busy", ...)`; the dashboard's answers to others changed on their way back):
+   Refusal("busy", ...)`; the platform's answers to others changed on their way back):
 
    ```ts
    const held = await holdCalls(page, { "agents.send": (args) => ({ channel: args.channel }) });   // before it opens
@@ -242,6 +242,6 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
 
 - With `GALAXIA_AGENT_API=socket`, `serve` starts the home's agent daemon itself, on the same clock.
 - An app that reaches the outside world (a web API) fakes it in its own tests. Its backend runs in a process of its own,
-  so it reads where its fake is from its environment, which the dashboard passes on: Slack's names a fake Slack client
+  so it reads where its fake is from its environment, which the platform passes on: Slack's names a fake Slack client
   (`SLACK_FAKE=<a .py file or module>:<class>`), Paper news's a file of arXiv's pages (`PAPER_NEWS_ARXIV`); each app's
-  `playwright.config.ts` sets its own before the dashboard starts.
+  `playwright.config.ts` sets its own before the platform starts.

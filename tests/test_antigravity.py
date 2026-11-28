@@ -1,4 +1,4 @@
-"""What the dashboard makes of the antigravity harness's events: Antigravity's CLI (agy) on its Gemini API route, its
+"""What the platform makes of the antigravity harness's events: Antigravity's CLI (agy) on its Gemini API route, its
 calls and results drawn, its notes and command labels, what it asks answered by its own dialog. The shapes are agy
 1.4.12's, from a live run, trimmed. ag's own tests of the harness (harness_kit's reading, its adaptor, its hook) are in
 ag's repository (github.com/szeighami/ag)."""
@@ -125,8 +125,8 @@ def pb(*fields):
     return out
 
 
-class DashboardTest(unittest.TestCase):
-    """What the dashboard makes of agy's events: Chat's parts, its notes and command labels, what it answers with."""
+class PlatformTest(unittest.TestCase):
+    """What the platform makes of agy's events: Chat's parts, its notes and command labels, what it answers with."""
 
     def test_its_calls_and_results_drawn(self):
         from agent_layer.log import data

@@ -2,7 +2,7 @@
 // (or a press anywhere else in the page, or Tab away) keeps what is typed, Esc leaves it as it was, and nothing typed
 // takes the reader's name back -- the harness's own, or what it was last asked, shows again. Kept as an event in its
 // gatherer and given to its harness (agents.rename): Claude Code's or codex's own list of sessions shows it, and a
-// session in the dashboard's terminal is told with its harness's /rename once its turn is over. The box (the list's,
+// session in the platform's terminal is told with its harness's /rename once its turn is over. The box (the list's,
 // Parts.tsx's NameBox) is one element for as long as it is open (`nameInput`; `nameFor`, the naming it was opened for).
 // A press anywhere but in the box ends it -- also where the keys stay put (History's rows, a scroll bar) or go into a
 // pane's frame (agPanes.focus): the list's rows stay where they are as it is drawn again, so the press's click still
@@ -10,7 +10,7 @@
 //
 // Naming a TASK or an APP, as an actor is named: its name in its row double-clicked (or F2 on its row), or its card's
 // pencil (card.ts's editInCard) -- `state.renaming.c` its item ("task:<id>", "app:<instance id>"), `kind` which, `auto`
-// what it is called when not named. Kept: a task's name by the dashboard (tasks.py: tasks.rename), an app's
+// what it is called when not named. Kept: a task's name by the platform (tasks.py: tasks.rename), an app's
 // with its instance (app_host.py's `rename`: apps.rename), which its panel's head shows too. Nothing typed
 // takes the name back: a task named by what is in it again, an app by its own title.
 import { appInfo, appsKnown, readApps } from "./apps";

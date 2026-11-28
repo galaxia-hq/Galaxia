@@ -33,7 +33,7 @@ interface State {
 }
 
 /** What Manage groups has folded: "g:<group>", "f:<group>:<folder id>", "alone" (those on their own at the top). */
-export const FOLDED_KEY = "ag-dashboard-manage-groups-folded";
+export const FOLDED_KEY = "ag-platform-manage-groups-folded";
 
 export const useGroups = create<State>(() => ({ open: false, folded: new Set(), naming: null, move: null, home: 0 }));
 const set = (s: Partial<State>) => useGroups.setState(s);

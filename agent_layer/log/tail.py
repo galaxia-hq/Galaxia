@@ -25,7 +25,7 @@ from home_kit import store
 from . import data
 
 HOME_SOURCE = ""
-#: The types whose payload `step` reads whole: the records of the hook and of the harness's record, the dashboard's
+#: The types whose payload `step` reads whole: the records of the hook and of the harness's record, the platform's
 #: actions and the runtime's facts.
 PAYLOADS = ("reply_end", "call_failed", "recap", "session_file", "message_queued", "message_sent", "message_withdrawn",
             "asked", "ask_settled", "turn_stopped", "task_started", "task_ended", "task_activity", "chat_sent",

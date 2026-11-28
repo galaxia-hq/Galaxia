@@ -57,7 +57,7 @@ async function open(url) {
   const env = { ...process.env, GALAXIA_APPS_INDEX: "" };
   for (const k of [
     "AG_ACTOR",
-    "AG_DASHBOARD",
+    "AG_PLATFORM",
     "AG_COMMAND",
     "ANTHROPIC_BASE_URL",
   ])

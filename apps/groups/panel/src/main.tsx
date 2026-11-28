@@ -2,6 +2,7 @@
 // kit's `galaxia`, /_galaxia/galaxia.js: Groups' instance of the overlay slot, in the first group), then Manage groups
 // drawn -- its host the frame's (frame.ts: the system tier's calls, the home followed through home.watch) -- open as
 // long as the page shows the overlay; the page's theme followed (ui.theme).
+import "@galaxia/ui/old-keys"; // first: the keys this browser kept under the old name moved, before any is read
 import "./styles";
 import type { GalaxiaGlobal } from "@galaxia/kit/galaxia";
 import { createRoot } from "react-dom/client";

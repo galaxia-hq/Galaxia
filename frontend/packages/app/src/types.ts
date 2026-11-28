@@ -158,17 +158,17 @@ export interface Galaxia extends Omit<GalaxiaCalls, keyof GalaxiaOwn>, GalaxiaOw
   /** Its name, and its label (its manifest's). */
   readonly app: string;
   readonly label: string;
-  /** The protocol the dashboard speaks. */
+  /** The protocol the platform speaks. */
   readonly protocol: string;
   /** The object bound to `instance`: one of instances.list()'s (or its id: then a promise of it, looked up there). */
   at(instance: Instance | JSONObject): Here;
   at(instance: string): Promise<Here>;
-  /** Whether the dashboard serves `call` here (its hello's list): "agents.interrupt", or as the panel names it. */
+  /** Whether the platform serves `call` here (its hello's list): "agents.interrupt", or as the panel names it. */
   has(call: string): boolean;
   /** fn(instance): an instance of an app its manifest `replaces` (that app gone) -> how much it wants it (0: not at
    * all; none registered: 1). */
   takesOver<F extends (instance: Instance) => Maybe<number>>(fn: F): F;
-  /** Its handlers served -- a call that came before now waiting for it, answered first -- until the dashboard closes the
+  /** Its handlers served -- a call that came before now waiting for it, answered first -- until the platform closes the
    * connection: then it resolves, and what follows it is the program's cleanup. */
   run(): Promise<void>;
 }

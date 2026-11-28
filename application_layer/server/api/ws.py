@@ -20,7 +20,7 @@ What it is sent, text, the stream's id and an event's name each on a line of its
     <id>\\n!end\\n           it ended (the page may open it again, as an EventSource would)
     <id>\\n!fail\\n<status>  it was refused or is not a stream: not tried again
 
-Only the dashboard's own page may open one (`own_page`): a page elsewhere may open a WebSocket to any server, where it
+Only the platform's own page may open one (`own_page`): a page elsewhere may open a WebSocket to any server, where it
 could not read these streams' answers over HTTP."""
 
 import json
@@ -42,7 +42,7 @@ PASSED = (b"host", b"origin", b"user-agent", b"cookie")   # the socket's headers
 
 
 def own_page(ws: WebSocket) -> bool:
-    """Whether the socket is the dashboard's own page's: from its origin (a browser always says where a page is), to
+    """Whether the socket is the platform's own page's: from its origin (a browser always says where a page is), to
     this host as named (not a name rebound to it)."""
     origin, host = ws.headers.get("origin"), ws.headers.get("host") or ""
     return bool(origin) and urlsplit(origin).netloc == host and named_here(host, ws.app.state.server)

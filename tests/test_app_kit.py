@@ -227,11 +227,11 @@ class PanelKitTest(unittest.TestCase):
         with open(apps.KIT_FILES["/_galaxia/galaxia.js"], encoding="utf-8") as fh:          # (as it is served: built)
             script %= fh.read()
         got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
-        self.assertEqual(got["hello"], "_hello: the dashboard did not answer in 30 s")
+        self.assertEqual(got["hello"], "_hello: the platform did not answer in 30 s")
         self.assertTrue(got["cleared"])
         self.assertEqual(got["tried"], [False])
         self.assertEqual((got["waits"], got["timers"]), ([30000, 30000], 1))   # (none for the connection's call)
-        self.assertEqual(got["focus"], "ui.focus: the dashboard did not answer in 30 s")
+        self.assertEqual(got["focus"], "ui.focus: the platform did not answer in 30 s")
         self.assertEqual(got["read"], "events.read: the panel's connection is closed")
 
 

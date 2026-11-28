@@ -1,7 +1,7 @@
 """The harness apps test themselves with in their own repositories (application_layer/testing/): a home of a test's own,
-a dashboard on it with the app folders given installed, and the browser tests' home served -- and, with it, the host
+a platform on it with the app folders given installed, and the browser tests' home served -- and, with it, the host
 itself with no app (DESIGN.md, "Apps: plan" C; Galaxia comes with none since E but its own, Settings): its own flows
-work with no app installed; and a file a process app answers its panel with, served by the dashboard from disk, ranges and all,
+work with no app installed; and a file a process app answers its panel with, served by the platform from disk, ranges and all,
 only from the folders the app may serve."""
 import json
 import os
@@ -16,7 +16,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from application_layer.testing import Dashboard, HomeBase, installed, until  # noqa: E402
+from application_layer.testing import Platform, HomeBase, installed, until  # noqa: E402
 from application_layer.testing import e2e_path, home as homes  # noqa: E402
 from application_layer.installer import finding, installing  # noqa: E402
 
@@ -45,7 +45,7 @@ class NoAppsTest(HomeBase):
 
     def setUp(self):
         super().setUp()
-        self.d = Dashboard().within(self)
+        self.d = Platform().within(self)
 
     def test_the_page_and_its_reads_with_no_app(self):
         status, page, _ = self.d.ask("GET", "/")
@@ -72,7 +72,7 @@ class NoAppsTest(HomeBase):
 
     def test_the_control_routes_answer_the_harness_alone(self):
         """The control routes (/_test/...) on the server the harness started with --test-control; on one started
-        without it, not found -- a dashboard of anyone's never answers them."""
+        without it, not found -- a platform of anyone's never answers them."""
         self.assertEqual(self.d.post("/_test/flush"), {})
         plain = subprocess.Popen([sys.executable, "-m", "application_layer.server", "--home", self.home, "--port", "0",
                                   "--no-open", "--no-build", "--no-first-run", "--no-live-updates", "--agents",
@@ -107,18 +107,18 @@ class NoAppsGatewayTest(HomeBase):
         with mock.patch.object(tool_gateway, "HOST", host):
             names = {t["name"] for t in tool_gateway.tools("g", ("c1",))}
             self.assertTrue(names)
-            self.assertTrue(all(n.startswith(("apps_", "dashboard_")) for n in names), names)
+            self.assertTrue(all(n.startswith(("apps_", "platform_")) for n in names), names)
             self.assertNotIn("Notes", tool_gateway.instructions("g", channels=("c1",)))
 
 
 class AroundAnAppTest(HomeBase):
-    """What the dashboard does around an app, as the harness lets an app's own test do it (README.md, section 2): its
+    """What the platform does around an app, as the harness lets an app's own test do it (README.md, section 2): its
     data folder made; an instance put in an agent's task; its schedules looked at; an
     actor of an older version of it adopted."""
 
     def setUp(self):
         super().setUp()
-        self.d = Dashboard(apps=[os.path.join(APPS, "scribe"), NOTEPAD]).within(self)
+        self.d = Platform(apps=[os.path.join(APPS, "scribe"), NOTEPAD]).within(self)
 
     def test_its_data_folder_in_galaxia_s_folder_of_the_home(self):
         self.assertEqual(self.data_folder("notepad"), os.path.join(self.home, "apps", "notepad", "data"))
@@ -145,12 +145,12 @@ class AroundAnAppTest(HomeBase):
 
 
 class ProcessAppFileTest(HomeBase):
-    """A process app's answer that names a file (galaxia_app's Response.file_at): served by the dashboard from disk, in
+    """A process app's answer that names a file (galaxia_app's Response.file_at): served by the platform from disk, in
     the ranges asked for; one outside the folders the app may serve, refused."""
 
     def setUp(self):
         super().setUp()
-        self.d = Dashboard(apps=[NOTEPAD]).within(self)
+        self.d = Platform(apps=[NOTEPAD]).within(self)
         self.folder = tempfile.mkdtemp(dir=self.tmp.name)
         self.inst = self.d.open("notepad", "g", self.folder)
         self.assertFalse(self.d.tool("notepad", self.inst, "add", {"text": "milk"}, caller=None)["isError"])
@@ -198,7 +198,7 @@ class ServeTest(unittest.TestCase):
 
     def test_it_serves_the_home_with_the_apps_given_alone(self):
         port = free_port()
-        env = {k: v for k, v in os.environ.items() if k not in ("AG_DASHBOARD", "AG_ACTOR", "AG_APPS_PATH",
+        env = {k: v for k, v in os.environ.items() if k not in ("AG_PLATFORM", "AG_ACTOR", "AG_APPS_PATH",
                                                                 installing.INDEX_ENV, "AG_HOME")}
         env["PYTHONPATH"] = ROOT
         proc = subprocess.Popen([sys.executable, "-m", "application_layer.testing.serve", "--app", NOTEPAD, "--port",

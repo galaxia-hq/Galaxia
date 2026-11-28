@@ -10,7 +10,7 @@ by name when it starts is only what it may use then.
     offered(gatherer, channels)  those whose tools an agent is given by name when it starts: each "group" app, and each
                                  "task" app it may use an instance of then (every one, for a coordinator agent)
     tools(gatherer, channels)    the tools for the apps themselves (AG_TOOLS: apps_list, apps_help, apps_mine,
-                                 apps_call, dashboard_ls), and the offered apps' own, as MCP lists them: `<app>_<tool>`,
+                                 apps_call, platform_ls), and the offered apps' own, as MCP lists them: `<app>_<tool>`,
                                  each with the host's `instance` argument
     instructions(gatherer, ...)  what every agent is told of the apps: the MCP server's `instructions` (Claude Code adds
                                  them to its system prompt), and `ag apps`'s list -- every app installed, and who may
@@ -28,7 +28,7 @@ by name when it starts is only what it may use then.
                                  (agent_layer/api/contributions.py): `contributions`, and when the MCP server last
                                  listed its tools to the agent (mcp.py's `listed`), which its first message waits for
 
-`HOST` (the AppHost), `ORIGIN` (where the dashboard serves) and `DASHBOARD` (dashboard_ls's answer: coordination.py's
+`HOST` (the AppHost), `ORIGIN` (where the platform serves) and `PLATFORM` (platform_ls's answer: coordination.py's
 `tree`) are the server's, set as it starts."""
 
 import json
@@ -44,19 +44,19 @@ from .app_backend import AppError, Caller, Instance, ToolResult
 
 NAME = "ag-apps"                # the MCP server's name: harnesses show its tools as mcp__ag-apps__<app>_<tool>
 HOST = None                     # the server's AppHost (server.py)
-ORIGIN = ""                     # where the dashboard serves (server.py)
-DASHBOARD: Optional[Callable[[str, str], str]] = None   # dashboard_ls's answer for an actor and a path (server.py)
+ORIGIN = ""                     # where the platform serves (server.py)
+PLATFORM: Optional[Callable[[str, str], str]] = None   # platform_ls's answer for an actor and a path (server.py)
 
-ABOUT = ("The apps of this dashboard: each a panel the user may have open beside your conversation. What you do in one, "
+ABOUT = ("The apps of this platform: each a panel the user may have open beside your conversation. What you do in one, "
          "the user sees there; what the user does there, you are told as a message from its stream. You may use an "
          "app's instance when it is in your task -- or, for an app every agent of your group shares, always -- and "
          "each call is checked when you make it. An app's tools are named <app>_<tool>; give `instance` when you may "
          "use more than one of its instances. For the apps themselves: apps_list (every app installed, and who may use "
          "it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), "
          "apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) "
-         "and dashboard_ls (the dashboard's folders, tasks, actors and apps, walked like a directory). Your harness "
+         "and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness "
          "may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list).")
-CLI = ("Run them in your shell, where they reach the dashboard on this machine: `ag apps list`, `ag apps help <app>`, "
+CLI = ("Run them in your shell, where they reach the platform on this machine: `ag apps list`, `ag apps help <app>`, "
        "`ag apps mine`, `ag apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `ag tasks [path]`.")
 PYTHON = ("From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` "
           "(on PYTHONPATH in your shell): `agapps.app(\"<app>\").<tool>(...)` calls <app>_<tool>, checked as any call "
@@ -133,7 +133,7 @@ def task_apps(gatherer: str, channels: Tuple[str, ...] = ()) -> List["Manifest"]
 
 AG_TOOLS = (
     {"name": "apps_list", "inputSchema": {"type": "object", "properties": {}},
-     "description": "Every app installed in this dashboard: what each is, who may use its instances (the agents in its "
+     "description": "Every app installed in this platform: what each is, who may use its instances (the agents in its "
                     "task, or every agent of the group), whether it can start with an agent of its own, and its tools' "
                     "names."},
     {"name": "apps_help", "inputSchema": {"type": "object", "required": ["app"], "properties": {
@@ -149,13 +149,17 @@ AG_TOOLS = (
         "instance": {"type": "string", "description": "Which instance, if you may use more than one (its id)."}}},
      "description": "Call a tool of an app you may use but were not given by name: one put in your task after you "
                     "started. The same check as any app tool's: you must be able to use the instance."},
-    {"name": "dashboard_ls", "inputSchema": {"type": "object", "properties": {
+    {"name": "platform_ls", "inputSchema": {"type": "object", "properties": {
         "path": {"type": "string", "description": "A folder's path (`Figures/Plots`), `task:<id>`, or `/` for your "
                                                   "group's top; none: where you are."}}},
-     "description": "The dashboard's folders, tasks, actors and app instances, walked like a directory: what is in a "
+     "description": "The platform's folders, tasks, actors and app instances, walked like a directory: what is in a "
                     "folder or a task, with each actor's status and each app instance's id. Read only."},
 )
 AG_TOOL_NAMES = tuple(t["name"] for t in AG_TOOLS)
+#: A tool of AG_TOOLS by the name it had before, which an agent started then still calls it by -- its list of tools is
+#: read only as its session starts -- and `ag tasks` of an ag older than 0.3.0 asks (to remove after the next restart,
+#: every agent started again: DESIGN.md, "The rename").
+OLD_NAMES = {"dashboard_ls": "platform_ls"}
 
 
 def tools(gatherer: str, channels: Tuple[str, ...] = (), head: bool = False) -> List[dict]:
@@ -206,7 +210,7 @@ def contributions(s: dict) -> Contributions:
 
 
 class Provider:
-    """The apps' contributions to every agent the dashboard starts, as the agent layer asks for them at its launch
+    """The apps' contributions to every agent the platform starts, as the agent layer asks for them at its launch
     (agent_layer/api/contributions.py's ContributionsProvider)."""
 
     def launch(self, s: dict) -> Contributions:
@@ -234,7 +238,7 @@ def row_of(rows: List[dict], actor: str) -> dict:
     """The session an actor's id names (its own, or the one it was started under), else AppError."""
     row = next((r for r in rows if actor and actor in (r["session_id"], r.get("started_as"))), None)
     if row is None:
-        raise AppError(f"{actor or '(none)'}: not an actor this dashboard runs", 404)
+        raise AppError(f"{actor or '(none)'}: not an actor this platform runs", 404)
     return row
 
 
@@ -286,10 +290,10 @@ def _none_yours(gatherer: str, m) -> str:
     from . import app_policy                                    # (it reads the home's config: here when needed)
     held = access.holders(gatherer, m.name)
     joins = app_policy.of(m) == "join"
-    how = ("One is yours to use once it is in your task: the user puts one in it from the dashboard (\"+\" on your "
+    how = ("One is yours to use once it is in your task: the user puts one in it from the platform (\"+\" on your "
            "row, or dragging it onto your row). " if joins else
            "The user has set it not to be put in an actor's task, so none can be yours unless they change that on "
-           "the dashboard's Apps page. ")
+           "the platform's Apps page. ")
     return (f"{m.label}: you may use none of its instances. " + how
             + (f"Open in your group: {'; '.join(held)}." if held else "None is open in your group."))
 
@@ -301,12 +305,13 @@ def _not_yours(row: dict, m, named: str, mine: List[tuple]) -> str:
                 + ("; ".join(_instance_line(i, w) for i, w in mine) or "none") + ".")
     return (f"{named}: you may not use {access.shown(there)}: it is not in your task. Yours: "
             + ("; ".join(_instance_line(i, w) for i, w in mine) or "none")
-            + ". The user can put it in your task from the dashboard.")
+            + ". The user can put it in your task from the platform.")
 
 
 def call(rows: List[dict], actor: str, name: str, args: dict) -> dict:
     """A tool called by an actor (its id): MCP's result, {content, isError} -- a refusal one too, for the agent to
     read."""
+    name = OLD_NAMES.get(name, name)
     try:
         row = row_of(rows, actor)
         if name in AG_TOOL_NAMES:
@@ -336,10 +341,10 @@ def _ag_tool(row: dict, name: str, args: dict) -> dict:
         return _text(apps_help(g, str(args.get("app") or "")))
     if name == "apps_mine":
         return _text(apps_mine(row))
-    if name == "dashboard_ls":
-        if DASHBOARD is None:
-            raise AppError("dashboard_ls: the dashboard has no view of its lists here")
-        return _text(DASHBOARD(actor_of(row), str(args.get("path") or "")))
+    if name == "platform_ls":
+        if PLATFORM is None:
+            raise AppError("platform_ls: the platform has no view of its lists here")
+        return _text(PLATFORM(actor_of(row), str(args.get("path") or "")))
     app, tool = str(args.get("app") or "").strip(), str(args.get("tool") or "").strip()
     if not app or not tool:
         raise AppError("apps_call: `app` and `tool` (apps_help lists an app's tools)")

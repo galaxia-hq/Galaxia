@@ -6,7 +6,7 @@ import type { CatalogApp } from "./types";
 
 const HUES = ["#2a78d6", "#1baf7a", "#6250d6", "#c4502d", "#c98500", "#d55181", "#0a7489"];
 
-/** An app's mark: its own (its manifest's `mark`, served by the dashboard on its own origin: `galaxia.origin`), else
+/** An app's mark: its own (its manifest's `mark`, served by the platform on its own origin: `galaxia.origin`), else
  * its initial on a colour of its own. */
 export function Mark({ app, size }: { app: CatalogApp; size: number }) {
   if (app.mark && app.origin !== "index" && app.origin !== "staged")

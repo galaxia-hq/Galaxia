@@ -156,7 +156,7 @@ describe("math in a message", () => {
 
 describe("KaTeX that can't load", () => {
   it("leaves math as written, and throws nothing", async () => {
-    // a page open from before the dashboard built itself anew: KaTeX's part of the build gone
+    // a page open from before the platform built itself anew: KaTeX's part of the build gone
     vi.resetModules();
     vi.doMock("./katex", () => {
       throw new Error("Failed to fetch dynamically imported module");

@@ -90,7 +90,7 @@ class ResolutionTest(unittest.TestCase):
         self.assertNotEqual(late.returncode, 0)                                            # not let pass
         self.assertIn("galaxia_interface was imported from", late.stderr)
 
-    def test_this_checkout_s_own_tests_and_dashboard_find_this_copy(self):
+    def test_this_checkout_s_own_tests_and_platform_find_this_copy(self):
         import galaxia_app
         import galaxia_app.manifest
         import galaxia_interface

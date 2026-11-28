@@ -1,5 +1,5 @@
-"""The dashboard's FastAPI app (`create`): its routers (api/, one per feature), each request first through `OwnPage`
--- the query read as the page's (`first_values`), and only the dashboard's own page let write -- and errors answered
+"""The platform's FastAPI app (`create`): its routers (api/, one per feature), each request first through `OwnPage`
+-- the query read as the page's (`first_values`), and only the platform's own page let write -- and errors answered
 as the page reads them (api/common.py). `uvicorn` is the server that runs it (server.py's `serve_forever`).
 
 `python -m application_layer.server --routes` prints `routes()`: every route, with what its handler's docstring says first;
@@ -43,7 +43,7 @@ def create(srv: Optional["server.Server"] = None) -> FastAPI:
         from .api import test_control                              # `schema`), never on another's
         app.include_router(test_control.router)
     app.add_middleware(OwnPage)
-    app.add_middleware(apps_api.Origins)         # outermost: an app's origin never reaches the dashboard's routes
+    app.add_middleware(apps_api.Origins)         # outermost: an app's origin never reaches the platform's routes
     app.add_exception_handler(HTTPException, _no_route)
     app.add_exception_handler(RequestValidationError, _not_valid)
     app.add_exception_handler(common.Answered, _answered)
@@ -125,7 +125,7 @@ def first_values(query: bytes) -> bytes:
 
 
 def own_page(headers: Headers, host_named: bool, json_only: bool = True) -> bool:
-    """Whether a write comes from the dashboard's own page: JSON (which a page elsewhere can send only after a
+    """Whether a write comes from the platform's own page: JSON (which a page elsewhere can send only after a
     preflight this server never answers), from no other origin, to this host as named (not a name rebound to it)."""
     origin = headers.get("origin")
     return (not json_only or (headers.get("content-type") or "").split(";")[0].strip() == "application/json") \
@@ -135,7 +135,7 @@ def own_page(headers: Headers, host_named: bool, json_only: bool = True) -> bool
 class OwnPage:
     """Every request's query read as the page's (`first_values`), its path's leading slashes made one, as http.server's
     handler did; a read (GET) answered only to this host as named (`named_here`), else 403, so a page elsewhere whose
-    name was rebound to this address reads nothing; and a write (POST, PUT, PATCH, DELETE) taken from the dashboard's own page only (`own_page`), its body
+    name was rebound to this address reads nothing; and a write (POST, PUT, PATCH, DELETE) taken from the platform's own page only (`own_page`), its body
     no larger than MAX_BODY: else 403 -- or, a body too large from the page to /api, 400 -- its connection not used
     again. PUT, PATCH and DELETE never (an app's panel, on its own origin, is api/apps.py's `Origins`'). A method other
     than these and GET: 501, as http.server's handler answered it -- so no preflight is ever answered."""

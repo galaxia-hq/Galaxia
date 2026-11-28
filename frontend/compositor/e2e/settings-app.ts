@@ -1,6 +1,6 @@
 // Settings (apps/settings: the first party app -- the look, ag's settings, the app manager), as the specs drive it:
 // opened from the logo's menu (its "Open Settings", or "Manage apps": at its Apps), its panel in its tab (a page of the
-// dashboard's: features/layout/settings-page.ts), its page in that panel's frame.
+// platform's: features/layout/settings-page.ts), its page in that panel's frame.
 import type { Page } from "@playwright/test";
 import { expect } from "./test";
 

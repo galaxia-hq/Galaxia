@@ -7,7 +7,7 @@ one's methods, path, and the first paragraph of its handler's docstring (what it
 OpenAPI schema, as JSON (what frontend/compositor/scripts/gen-types.mjs makes the page's types of).
 
 What a test's server is started with (application_layer/testing/: its harness, the browser tests' `serve`), never a
-dashboard of anyone's: --port 0 (any free port) and --ready-file FILE (its address written there once it listens);
+platform of anyone's: --port 0 (any free port) and --ready-file FILE (its address written there once it listens);
 --no-build (the page served as it is built); --no-first-run (no app of Galaxia's index installed); --no-live-updates
 (its streams woken by their keep-alive alone, no actor adopted, no schedule run); --agents in-process (its agents in
 its own process, unless GALAXIA_AGENT_API says otherwise); --clock-behind SECONDS (its clock, and its apps', held that
@@ -31,7 +31,7 @@ from agent_layer.api import AgentAPIError, client as agent_client, local as agen
 from . import galaxia_home, page_build, server
 from .views import home as views_home
 
-NEEDED = ["fastapi", "uvicorn", "sse_starlette"]   # what of pyproject.toml's `dashboard` extra it can't start without
+NEEDED = ["fastapi", "uvicorn", "sse_starlette"]   # what of pyproject.toml's `platform` extra it can't start without
                                                   # (pycrdt it can: the Editor is left out), missing when ag is alone
 
 
@@ -73,8 +73,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = ap.parse_args(argv)
     missing = [name for name in NEEDED if importlib.util.find_spec(name) is None]
     if missing:
-        print(f"galaxia: the dashboard's packages are not installed ({', '.join(missing)} missing): "
-              "from a checkout of Galaxia: pip install -e '.[dashboard]'",
+        print(f"galaxia: the platform's packages are not installed ({', '.join(missing)} missing): "
+              "from a checkout of Galaxia: pip install -e '.[platform]'",
               file=sys.stderr)
         return 1
     if args.routes:
@@ -106,7 +106,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             fh.write(server.page(views_home.snapshot(loopback.chosen(agents))))
         print(f"wrote {os.path.abspath(args.out)}")
         return 0
-    where.reading()                                # ag's migrations wait for no dashboard (where.py)
+    where.reading()                                # ag's migrations wait for no platform (where.py)
     try:
         httpd = server.serve(args.host, args.port, live_updates=args.live_updates,
                              agents=args.agents,                 # its agents in the home's daemon (a test's: here);
@@ -118,7 +118,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     except (OSError, ValueError) as exc:
         url = _url(args.host, args.port)
         if args.open and getattr(exc, "errno", None) == errno.EADDRINUSE and _serves_this_home(url):
-            print(f"dashboard: {url}  (already running, on home {galaxia_home.home()})", file=sys.stderr)
+            print(f"platform: {url}  (already running, on home {galaxia_home.home()})", file=sys.stderr)
             _open(url)
             return 0
         print(f"galaxia: cannot listen on {args.host}:{args.port}: {exc}", file=sys.stderr)
@@ -137,7 +137,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.watch_stdin:
             _stop_once_stdin_closes()
         updates = httpd.agent_api.listening()
-        print(f"dashboard: http://{args.host}:{httpd.server_port}/  (home {galaxia_home.home()}; live from {updates}; "
+        print(f"platform: http://{args.host}:{httpd.server_port}/  (home {galaxia_home.home()}; live from {updates}; "
               f"Ctrl-C to stop)", file=sys.stderr)
         if args.ready_file:
             _ready(args.ready_file, _url(args.host, httpd.server_port).rstrip("/"))
@@ -190,7 +190,7 @@ def _stop_once_stdin_closes() -> None:
         except (OSError, ValueError):
             pass
         os.kill(os.getpid(), signal.SIGTERM)
-    threading.Thread(target=watch, name="ag-dashboard-stdin", daemon=True).start()
+    threading.Thread(target=watch, name="ag-platform-stdin", daemon=True).start()
 
 
 def _url(host: str, port: int) -> str:
@@ -201,7 +201,7 @@ def _url(host: str, port: int) -> str:
 
 
 def _serves_this_home(url: str) -> bool:
-    """Whether the server at `url` is a dashboard of this home (its /api/home says so)."""
+    """Whether the server at `url` is a platform of this home (its /api/home says so)."""
     return galaxia_home.serves(url)
 
 

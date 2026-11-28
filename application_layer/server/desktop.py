@@ -1,4 +1,4 @@
-"""The ag desktop app's link (frontend/desktop/DESIGN.md, "The app link"): the WebSocket it opens to its dashboard
+"""The ag desktop app's link (frontend/desktop/DESIGN.md, "The app link"): the WebSocket it opens to its platform
 (api/apps.py's /api/desktop), over which it plays the browser for the native pages of the apps that ask for them
 (galaxia_interface's `native_view`: the Browser's) -- handed to those apps by the app host (app_host.py's
 `native_link`).

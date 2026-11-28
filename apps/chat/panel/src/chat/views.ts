@@ -3,10 +3,10 @@
 // feed, gives the view its card (card.tsx): a frame that follows its newest, what waits to be sent, and the box to write
 // the next (for an actor that can be messaged here).
 //
-// A view is added with agDashboard.chatView({...}) (own-views.ts): here, or from a file of its own in Chat's data folder,
+// A view is added with agPlatform.chatView({...}) (own-views.ts): here, or from a file of its own in Chat's data folder,
 // <home>/apps/chat/data/views/*.js, which its panel loads when it starts (its backend's `views`):
 //
-//   agDashboard.chatView({
+//   agPlatform.chatView({
 //     id: "bubbles",                    // unique; the reader's choice is kept by it
 //     name: "Bubbles",                  // on the switch
 //     icon: "M2 4h12M2 8h12M2 12h8",    // optional: its icon beside its name, an SVG path in a 16x16 box, stroked
@@ -45,7 +45,7 @@
 // the model answered that no call has stored yet: row_id null), earlier (older items not loaded)}, running, queued,
 // noneYet (what a view says while there is nothing yet), held (why the session cannot be messaged here -- another process
 // has it open -- or ""), writable (whether it can be messaged from here at all), loadEarlier(), rerender(), api
-// (agDashboard: el, markdown, the page's other helpers)}, and for a composer: input(attrs), the text box to build it
+// (agPlatform: el, markdown, the page's other helpers)}, and for a composer: input(attrs), the text box to build it
 // around (Enter sends, Shift+Enter a new line, what is typed kept across redraws), and send(text), which sends it, clears
 // the box, and shows an error under the composer when the send fails (true when it was sent). Controls marked data-send
 // are disabled while a message is being sent, and while the session is held. A view that throws is shown as having
@@ -133,7 +133,7 @@ export interface ChatViewDef {
 export type ChatView = ChatViewDef & { name: string; feed: string; background: boolean };
 
 export const CHAT_VIEWS = new Map<string, ChatView>();
-export const CHAT_VIEW_KEY = "ag-dashboard-chat-view";
+export const CHAT_VIEW_KEY = "ag-platform-chat-view";
 
 /** What a view can draw from: the views that come with the page add theirs as the page starts (and a view of the reader's
  * own may name any of them). */
@@ -180,7 +180,7 @@ export const settled = (view: ChatViewDef): ChatView => ({
   ...view,
 });
 
-/** A view added (agDashboard.chatView): every pane drawn again with it once the page has its home. */
+/** A view added (agPlatform.chatView): every pane drawn again with it once the page has its home. */
 export function addChatView(view: ChatViewDef): void {
   const wrong = wrongView(view, CHAT_FEEDS);
   if (wrong) throw new Error(wrong);

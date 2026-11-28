@@ -15,7 +15,7 @@ changed, not with the database (DESIGN.md, "The agent layer": the home's reads).
     looked(file, channel, call), look(file, channel, call, row, found)
                               what an answer of the channel's came to (data.py's `answer_result`), as of its newest row
                               then: kept with the channel, in the snapshot too
-    KEEP                      whether each index keeps its snapshot in agent.db (the daemon's, a live dashboard's: set
+    KEEP                      whether each index keeps its snapshot in agent.db (the daemon's, a live platform's: set
                               by `start_watching`); else it is in memory alone, for this process's reads
     save_all()                every index's snapshot kept now (as the agent layer shuts down)
 

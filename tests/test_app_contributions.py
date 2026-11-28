@@ -3,7 +3,7 @@ a panel -- its [[commands]], [[menus]], [[badges]] and [[status]] -- at Galaxia'
 runs a command the user picked (`command`: commands.handle), given only what it was picked on; it sets a badge on an
 actor it may reach (badges.set) and an item of the top bar (status.set); whoever draws a point reads them through the
 system tier (contributions.watch) and runs a command there (commands.run), refused unless the app offers it at that
-point and its target is of that point's shape. On FakeGalaxia, the conformance check, and a dashboard; and the slots
+point and its target is of that point's shape. On FakeGalaxia, the conformance check, and a platform; and the slots
 of the screen's own (`[panel] slot`), a first party app's alone, one app each."""
 import os
 import sys
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 from application_layer.installer import finding  # noqa: E402
 from application_layer.server.contributions import Contributions  # noqa: E402
-from application_layer.testing import Dashboard, HomeBase, Panel, until, write_app  # noqa: E402
+from application_layer.testing import Platform, HomeBase, Panel, until, write_app  # noqa: E402
 from galaxia_app import conformance  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
 from galaxia_interface import capabilities  # noqa: E402
@@ -245,11 +245,11 @@ class SlotsFoundTest(unittest.TestCase):
         #  test's too)
 
 
-class InADashboardTest(HomeBase):
+class InAPlatformTest(HomeBase):
     def setUp(self):
         super().setUp()
         root = tempfile.mkdtemp(dir=self.tmp.name)
-        self.d = Dashboard(apps=[beacon(root)]).within(self)
+        self.d = Platform(apps=[beacon(root)]).within(self)
         self.inst = self.d.open("beacon", "g", self.tmp.name, channel="c1")
         self.p = Panel.page(self.d, timeout=20)
         self.addCleanup(self.p.close)

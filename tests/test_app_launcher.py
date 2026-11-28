@@ -1,4 +1,4 @@
-"""The Launcher (apps/launcher: Galaxia's first party app of the new_tab slot, a new tab's page) in a dashboard: found
+"""The Launcher (apps/launcher: Galaxia's first party app of the new_tab slot, a new tab's page) in a platform: found
 where Galaxia keeps its own (finding.SHIPPED) on any home, first party, listed with its slot and offered to no one; its
 instance the home's own (in no group, as the page's slots open theirs), its panel's connection making the system
 tier's calls it asks (the home followed, an actor started) and none it does not."""
@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 from application_layer.installer import finding  # noqa: E402
-from application_layer.testing import Dashboard, HomeBase, Panel  # noqa: E402
+from application_layer.testing import Platform, HomeBase, Panel  # noqa: E402
 from galaxia_interface.manifest import load  # noqa: E402
 
 LAUNCHER = os.path.join(finding.SHIPPED, "launcher")
@@ -28,10 +28,10 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(caps, {"home", "organize", "chat", "layout", "notifications"})
 
 
-class InADashboardTest(HomeBase):
+class InAPlatformTest(HomeBase):
     def setUp(self):
         super().setUp()
-        self.d = Dashboard(apps=[NOTEPAD]).within(self)
+        self.d = Platform(apps=[NOTEPAD]).within(self)
 
     def test_found_listed_with_its_slot_and_offered_to_no_one(self):
         listed = {a["name"]: a for a in self.d.get("/api/apps?gatherer=g")["apps"]}

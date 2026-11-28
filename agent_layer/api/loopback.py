@@ -5,7 +5,7 @@ hub -- only what JSON holds.
 
     Loopback(local)     an AgentAPI over a LocalAgentAPI: each call made a JSON line, which its `_serve` (the agent
                         layer's side) answers with JSON lines
-    chosen(local)       the AgentAPI the dashboard reaches its agent side by: `local` itself, or, with
+    chosen(local)       the AgentAPI the platform reaches its agent side by: `local` itself, or, with
                         GALAXIA_AGENT_API=loopback in the environment, a Loopback over it
     CALLS               the calls it answers: those AgentAPI's data says are served (calls.py's, generated from
                         data/agent_api.json: AgentAPI's and DESIGN.md's transitional ones), no other
@@ -28,7 +28,7 @@ from .calls import CALLS as DECLARED, Calls
 from .errors import AgentAPIError, Invalid
 from .types import plain, typed
 
-ENV = "GALAXIA_AGENT_API"           # "loopback": the dashboard's agent side reached through JSON (`chosen`)
+ENV = "GALAXIA_AGENT_API"           # "loopback": the platform's agent side reached through JSON (`chosen`)
 LOOPBACK = "loopback"
 
 CALLS = frozenset(DECLARED)

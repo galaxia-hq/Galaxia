@@ -19,7 +19,7 @@ const HERE = import.meta.dirname;
 export const OUT = path.resolve(HERE, "../../../application_layer/server/panel_kit");
 
 /** kit.css's head: what it is, and where it comes from. */
-const CSS_HEAD = `/* The panels' kit's colours: the dashboard's theme, as every app's panel reads it -- served by the host at
+const CSS_HEAD = `/* The panels' kit's colours: the platform's theme, as every app's panel reads it -- served by the host at
    /_galaxia/kit.css, part of the apps' contract, and linked before the panel's own stylesheets. The page around the
    panel sets the theme's colours on the panel's :root once it connects (galaxia.js's applyTheme: the tokens'
    PANEL_COLOURS); these are the same colours, so a panel reads var(--ink) with no fallback of its own and is drawn

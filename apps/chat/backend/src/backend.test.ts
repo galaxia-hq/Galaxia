@@ -1,5 +1,5 @@
 // Chat's backend's own tests: its setup(galaxia) given @galaxia/app's fake Galaxia's object, as its program gives it
-// connect()'s -- its panel's routes for History's records (tests/test_dashboard_history.py's RecordRoutesTest, the
+// connect()'s -- its panel's routes for History's records (tests/test_platform_history.py's RecordRoutesTest, the
 // server's routes these replace) and the reader's own views (the page's /api/views, /views/<name>).
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -22,7 +22,7 @@ const write = (file: string, text: string) => {
 describe("Chat's backend", () => {
   let tmp: string, home: string, data: string;
   const started: FakeGalaxia[] = [];
-  /** Its backend connected to a fake dashboard on the test's home and data folder. */
+  /** Its backend connected to a fake platform on the test's home and data folder. */
   const start = async () => {
     const fake = await FakeGalaxia.start((g) => setup(g, { owner: OWNER, alive: (pid) => pid === OWNER }), {
       folder: FOLDER,
@@ -57,7 +57,7 @@ describe("Chat's backend", () => {
     assert.deepEqual(await fake.json(null, "GET", "records", undefined, { query: { group: "g" } }), [200, []]); // no instance named
   });
 
-  it("marks one running its dashboard's, and refuses what is not a record", async () => {
+  it("marks one running its platform's, and refuses what is not a record", async () => {
     const fake = await start();
     const [, kept] = await fake.json(null, "POST", "records", { record: { ...REC, status: "running" } });
     assert.equal((kept as { server: number }).server, OWNER);

@@ -60,7 +60,7 @@ interface Subscribing {
 }
 
 /** `galaxia.events.on`: fn(event) for each event of `types` as it is stored, those after `after` first -- its place
- * kept, subscribed again once `link` opens again (the dashboard restarted) or a second after its stream ends; a
+ * kept, subscribed again once `link` opens again (the platform restarted) or a second after its stream ends; a
  * refusal (it never will) said on the console, and not tried again. */
 export function follow(
   o: Subscribing,

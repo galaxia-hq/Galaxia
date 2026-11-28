@@ -23,7 +23,7 @@ import harness_kit
 
 #: Where a record can be saved: one directory's sessions, or every session of this user.
 TARGETS = ("dir", "user")
-SUFFIX = ".ag-dashboard"            # a file is written whole beside where it goes, then put in place
+SUFFIX = ".ag-platform"            # a file is written whole beside where it goes, then put in place
 
 
 class SaveRefused(ValueError):

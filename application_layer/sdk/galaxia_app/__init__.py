@@ -13,7 +13,7 @@ manifest's format, the capability rules, the formats -- which this library is bu
 And, moved to galaxia_interface and re-exported here under their old names (galaxia_app.manifest is
 galaxia_interface.manifest): definition, protocol, frames, errors, events, manifest, capabilities, links, schedules.
 
-Standard library only: an app installs this package and nothing of the dashboard. Everything an app uses is importable
+Standard library only: an app installs this package and nothing of the platform. Everything an app uses is importable
 from here. An app's backend is a plain program:
 
     from galaxia_app import Invalid, Response, connect
@@ -32,7 +32,7 @@ from here. An app's backend is a plain program:
         setup(galaxia)
         galaxia.run()
 
-Imported in a process the dashboard started (NAME_ENV in its environment), it takes the protocol's stdin and stdout at
+Imported in a process the platform started (NAME_ENV in its environment), it takes the protocol's stdin and stdout at
 once: a print, from then on, lands in the app's log; and a test harness's clock is held from then on too (CLOCK_ENV)."""
 
 import os as _os
@@ -69,7 +69,7 @@ from .app import (LIBRARY, NAME_ENV, REGISTERED, UNBOUND, Caller, Galaxia, Here,
                   Link, Request, Response, ToolResult, __version__, connect, held_clock, take_stdio)
 from .parts import Follower  # noqa: E402,F401
 
-if _os.environ.get(NAME_ENV):          # a process the dashboard started: the protocol's stdin and stdout taken now,
+if _os.environ.get(NAME_ENV):          # a process the platform started: the protocol's stdin and stdout taken now,
     take_stdio()                         # before anything is printed (app.py's take_stdio), and a test harness's clock
     held_clock()                         # held before the app's modules take time.time (held_clock)
 

@@ -1,4 +1,4 @@
-"""What a harness sends besides its messages -- its system prompt, its tool definitions -- as the dashboard shows it:
+"""What a harness sends besides its messages -- its system prompt, its tool definitions -- as the platform shows it:
 first, with what the provider counted beyond it all. ag's own tests of the preamble (stated with each call, kept once
 per distinct text, named by the read) are in ag's repository (github.com/szeighami/ag)."""
 import io
@@ -22,7 +22,7 @@ from ag.ag_harness.server import serve  # noqa: E402
 from ag.ag_harness.server.__main__ import server_for  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from agent_layer.log import data  # noqa: E402
-from home_kit import home as dashboard_home  # noqa: E402
+from home_kit import home as platform_home  # noqa: E402
 from ag.integrations.harnesses.codex.adaptor import to_events as codex  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.call_ag import preamble_of  # noqa: E402
 
@@ -43,12 +43,12 @@ class HomeBase(unittest.TestCase):
         self.saved = paths.TRACE_DIR, paths.AG_HOME
         paths.AG_HOME = os.path.join(self.tmp.name, "ag")
         paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
-        self.saved_home = dashboard_home.point_at(os.path.dirname(paths.AG_HOME))   # the dashboard reads the same home
+        self.saved_home = platform_home.point_at(os.path.dirname(paths.AG_HOME))   # the platform reads the same home
         ag_home._HOMES.clear()
 
     def tearDown(self):
         paths.TRACE_DIR, paths.AG_HOME = self.saved
-        dashboard_home.point_at(self.saved_home)
+        platform_home.point_at(self.saved_home)
         ag_home._HOMES.clear()
         self.tmp.cleanup()
 
@@ -65,7 +65,7 @@ class HomeBase(unittest.TestCase):
 
 
 class StoredTest(HomeBase):
-    def test_the_dashboard_shows_it_first_and_what_the_provider_counted_beyond_it(self):
+    def test_the_platform_shows_it_first_and_what_the_provider_counted_beyond_it(self):
         pre = [{"name": "instructions", "text": "You are codex. " * 50}]
         first, = self.ask({"op": "rewrite", "gatherer": "s", "properties": {"channel": "c1"},
                            "events": codex.to_events([DEV, user("q", 1)]), "preamble": pre})

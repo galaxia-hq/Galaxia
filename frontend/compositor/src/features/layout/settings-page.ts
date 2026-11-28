@@ -1,5 +1,5 @@
 // SETTINGS' PAGE: Settings (apps/settings, the first party app), the home's own -- its instance in no group (the server's
-// app_host.py HOME), so a home with no group has it -- shown in a tab of its own as a page of the dashboard's
+// app_host.py HOME), so a home with no group has it -- shown in a tab of its own as a page of the platform's
 // (tabs.ts's openPage("settings"), named after it: tab-look.ts's PAGES), its panel's frame in the work area's box for a
 // tab showing nothing. The frame is made as Settings is first opened -- put in that box at once, hidden, so it loads
 // while its tab is drawn -- and kept there, hidden while another tab shows, never moved (`keepIn`: what else the box

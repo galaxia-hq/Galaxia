@@ -101,7 +101,7 @@ describe("Bubble", () => {
       role: "coordinator",
       over: "folder:3",
       avatar: null,
-      name: { text: "Figures coordinator", by: "dashboard" },
+      name: { text: "Figures coordinator", by: "platform" },
     });
     const env = { from: "coordinator" as const, id: "ff-1", name: null, over: "paper/Figures", text: "Wait." };
     const said = (agents: Actor[]) => {

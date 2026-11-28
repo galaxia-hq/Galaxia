@@ -33,7 +33,7 @@
    },
    "capability": null,
    "stream": false,
-   "doc": "the agents, as the dashboard lists them: {channel, name, avatar, folder, status}; all: the group's"
+   "doc": "the agents, as the platform lists them: {channel, name, avatar, folder, status}; all: the group's"
   },
   "agents.attach": {
    "where": "both",
@@ -1448,7 +1448,7 @@
     "type": "object"
    },
    "stream": false,
-   "doc": "its panel's /api/<path>: {status, headers, body (bytes)}, or a stream (a screen's frames), or (1.1) {status, headers, file: {path, type, name, download, root?}}: a file on disk the dashboard serves, ranges and all, if it is under the folders the app may serve (capabilities.served_file)"
+   "doc": "its panel's /api/<path>: {status, headers, body (bytes)}, or a stream (a screen's frames), or (1.1) {status, headers, file: {path, type, name, download, root?}}: a file on disk the platform serves, ranges and all, if it is under the folders the app may serve (capabilities.served_file)"
   },
   "attached": {
    "where": "backend",

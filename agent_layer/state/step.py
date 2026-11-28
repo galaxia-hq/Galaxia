@@ -4,7 +4,7 @@
 
 over the events of the agent's channel in row order -- what its harness's hook records (records.py: model_call,
 reply_part, reply_end, call_failed, recap, session_file), what its harness's own record says (harness_kit's Facts:
-message_*, asked, ask_settled, turn_stopped, task_*), the dashboard's actions on it (actions.py: chat_sent,
+message_*, asked, ask_settled, turn_stopped, task_*), the platform's actions on it (actions.py: chat_sent,
 answer_given, terminal_input), the runtime's facts (facts.py: session_made, session_state, session_discarded), and its
 conversation (every other type) -- and the clock, which comes in as an event too ({"type": "tick", "at": ...}), so a
 deadline is a step like any other. Pure: no I/O, no clock read; the state given is never changed.
@@ -162,7 +162,7 @@ def _memory() -> Dict[str, Any]:
         "session": None,         # the runtime's session: {status, kept, ended, since, at, made, adopted, error}
         "discarded": False,
         "chat_at": None,         # when a message was last sent from Chat (not a "/" command)
-        "answer_at": None,       # when the dashboard last answered what it asked
+        "answer_at": None,       # when the platform last answered what it asked
         "typed": None,           # when keys were last typed into its terminal from the page
         "recap": None,
         "turn": None,            # {n, began, ended, message, first, last, calls}
@@ -549,7 +549,7 @@ def row_facts(row: dict, memory: Dict[str, Any], now: float) -> List[Dict[str, A
     if answer and isinstance(answer.get("at"), (int, float)):
         out.append({"type": "answer_given", "payload": {"at": answer["at"], "call": answer.get("call")}})
         if answer.get("closed") and answer.get("call"):            # a permission answered here, its dialog seen closed
-            out.append({"type": "ask_settled", "payload": {"call": answer["call"], "how": "answered", "by": "dashboard"}})
+            out.append({"type": "ask_settled", "payload": {"call": answer["call"], "how": "answered", "by": "platform"}})
     if isinstance(row.get("typed"), (int, float)):
         out.append({"type": "terminal_input", "payload": {"at": row["typed"]}})
     return out

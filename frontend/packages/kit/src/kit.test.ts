@@ -45,7 +45,7 @@ describe("agKit.patch", () => {
 });
 
 describe("agKit.ago", () => {
-  it("says how long ago as the dashboard does", () => {
+  it("says how long ago as the platform does", () => {
     const now = Date.now() / 1000;
     for (const t of [null, now - 5, now - 200, now - 7300, now - 90000]) expect(kit.ago(t)).toBe(ago(t));
   });

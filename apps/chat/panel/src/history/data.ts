@@ -165,7 +165,7 @@ const finishing = new Set<string>();
 
 /** Record `rec`, being made: its job waited for (history.job, JOB_WAIT seconds at a time; asked again AGAIN_MS after the
  * connection goes) until it is over, then the model's answer put in it -- memories checked -- and kept, unless it was
- * deleted meanwhile (here, or by its host). A job no longer known (the dashboard restarted, or it was let go long ago)
+ * deleted meanwhile (here, or by its host). A job no longer known (the platform restarted, or it was let go long ago)
  * fails it, saying so. Once at a time for a record, in this page. */
 export async function finish(rec: Rec): Promise<void> {
   if (finishing.has(rec.id)) return;

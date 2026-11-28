@@ -19,15 +19,15 @@ type Held = { home: Home; v: unknown };
 export interface PanelRouted {
   /** each call answered here (by `answers`), in order */
   calls: { call: string; args: Args }[];
-  /** the latest home the dashboard sent sent again, as the homes make it now */
+  /** the latest home the platform sent sent again, as the homes make it now */
   again(): void;
   /** each home handed the panel, as the homes made it, latest last */
   homes: Home[];
-  /** the home held still, once the panel has one: the dashboard's changes not handed it (as the page's stream
+  /** the home held still, once the panel has one: the platform's changes not handed it (as the page's stream
    * held back) -- till let go: `anew()` */
   still: boolean;
-  /** the home followed anew: let go of if held still, each home.watch ended on its way, as the dashboard ends one --
-   * the panel's follower asks for it again (a second on), whole, as the dashboard has it now */
+  /** the home followed anew: let go of if held still, each home.watch ended on its way, as the platform ends one --
+   * the panel's follower asks for it again (a second on), whole, as the platform has it now */
   anew(): void;
 }
 /** The route of one app's panel's connection, for a page: what each helper added to it. */
@@ -38,7 +38,7 @@ interface Routed extends PanelRouted {
   answers: Record<string, (args: Args) => unknown>;
   /** calls taken here: fn(call, args, go) -> true if it took it (and then passes, answers or refuses it, or never) */
   takers: ((call: string, args: Args, go: CallGo) => boolean)[];
-  /** the dashboard's answers changed on their way back: fn(call, args, value) -> the value */
+  /** the platform's answers changed on their way back: fn(call, args, value) -> the value */
   replies: ((call: string, args: Args, value: unknown) => unknown)[];
   socket: WebSocketRoute | null;
   watches: Map<number, Held | null>;

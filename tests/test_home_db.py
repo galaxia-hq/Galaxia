@@ -1,6 +1,6 @@
 """The home's one database (`ag home merge`'s): once `<home>/context.db` exists, every gatherer's database is that one
 (ag's paths.merged), and a gatherer is a group of its channels -- those whose latest `group` record names it. The
-dashboard lists each gatherer's actors as those of its group."""
+platform lists each gatherer's actors as those of its group."""
 import os
 import sys
 import json
@@ -18,12 +18,12 @@ from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # 
 from application_layer.server import app_host  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from agent_layer.log import data, files, history  # noqa: E402
-from home_kit import home as dashboard_home  # noqa: E402
+from home_kit import home as platform_home  # noqa: E402
 import codex_items  # noqa: E402
 from channels import ch  # noqa: E402
 from replies import insert  # noqa: E402
 from scripted import PREAMBLE, ScriptedLLM, conversation  # noqa: E402
-from test_dashboard_app_host import NOTES, insert_here, write_app  # noqa: E402
+from test_platform_app_host import NOTES, insert_here, write_app  # noqa: E402
 import scripted  # noqa: E402
 
 
@@ -55,7 +55,7 @@ class MergedHomeTest(unittest.TestCase):
         self.saved = paths.TRACE_DIR, paths.AG_HOME
         paths.AG_HOME = os.path.join(self.tmp.name, "ag")
         paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
-        self.saved_home = dashboard_home.point_at(os.path.dirname(paths.AG_HOME))
+        self.saved_home = platform_home.point_at(os.path.dirname(paths.AG_HOME))
         for g in ("a", "b"):
             os.makedirs(os.path.join(paths.TRACE_DIR, g))
             with open(os.path.join(paths.TRACE_DIR, g, "gatherer.toml"), "w") as fh:
@@ -72,7 +72,7 @@ class MergedHomeTest(unittest.TestCase):
 
     def tearDown(self):
         paths.TRACE_DIR, paths.AG_HOME = self.saved
-        dashboard_home.point_at(self.saved_home)
+        platform_home.point_at(self.saved_home)
         self.tmp.cleanup()
 
     def listed(self, h):
@@ -280,7 +280,7 @@ class FirstGroupTest(scripted.ServerHome):
         self.assertEqual(self.groups(), [("c1", "a"), ("c1", "x")])
 
     def test_none_over_the_record_of_an_actor_started_on_its_own(self):
-        """The dashboard puts its record in before its first call (groups.py's `start_alone`), through ag as the group it
+        """The platform puts its record in before its first call (groups.py's `start_alone`), through ag as the group it
         runs under: that record is the conversation's first, and ag adds none at its first call."""
         self.ask({"op": "insert", "gatherer": "a", "properties": {"channel": "c1"},
                   "events": [{"type": "group", "id": "group:c1:alone", "payload": {"group": "self:c1", "under": "a"}}]})

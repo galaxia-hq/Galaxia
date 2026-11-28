@@ -21,7 +21,7 @@ through its task, kept per group since last settled; each one gained or lost, or
 conversation -- a message from "Apps" it reads before its next call -- and kept as an `app_access` record in its
 channel. A group's app is never told: every agent of the group may use it, always; nor is an agent that has had no
 model call yet (`STARTED`), which is given what it may use as it starts. The first settle of a group after the
-dashboard starts only takes note."""
+platform starts only takes note."""
 
 import threading
 from typing import Callable, Dict, List, Optional, Tuple
@@ -40,7 +40,7 @@ LEAD: Optional[Callable[[dict], bool]] = None   # whether a session is its group
 #: given what it may use when it starts, and told nothing before -- a message in its channel would make it a
 #: conversation before its first
 STARTED: Optional[Callable[[str, str], bool]] = None
-#: the sessions started from the dashboard, each its row (AgentAPI's transitional `sessions`: server.py)
+#: the sessions started from the platform, each its row (AgentAPI's transitional `sessions`: server.py)
 ROWS: Optional[Callable[[], List[dict]]] = None
 
 
@@ -71,7 +71,7 @@ def _manifest(app: str):
 
 
 def task_label(gatherer: str, tid: int, known: Optional[dict] = None) -> str:
-    """What task `tid` is called: its name, quoted, else "task:<id>", as dashboard_ls names it (`known`:
+    """What task `tid` is called: its name, quoted, else "task:<id>", as platform_ls names it (`known`:
     tasks.of(gatherer), read already)."""
     got = known if known is not None else tasks.of(gatherer)
     name = next((t["name"] for t in got.get("tasks", []) if t["id"] == tid), "")
