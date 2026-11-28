@@ -695,7 +695,7 @@ fails).
 | 4 | Chat (step G): ported, then a panel and a small backend -- in TypeScript, on a Node SDK for app backends sharing the protocol's core -- measured (switching agents, a pane's first open, typing, Esc, focus across the frame, memory with four panes), switched | `apps/chat/`; the page's agent pane gone |
 | 5 | The system tier grows: `home`, `organize`, `layout`, `config`, `manage_apps`, `notifications`; slots; `ui.drag`; a panel's streams over its WebSocket (not HTTP: the browser's six connections to an origin); contributions (commands, menus, badges, status) in the public contract, at Galaxia's contribution points, the compositor's drawn by it and a command palette | what the shell's apps need; an app present on the shared screen without a panel |
 | 6-11 | Notifications, Settings (with the app manager: step H), Monitor, Launcher, Groups, Sidebar: each ported, framed, switched | `apps/` whole |
-| 11b | Chat's view in Chat (decided 2026-11-28; after the user's switch to Galaxia, before 12): the agent layer knows no conversation, only events. AgentAPI lets an app query an agent's events (after a cursor, by type, a range of rows; large bodies such as a command's output fetched on their own) beside what is the agent's and not an event (its status as the home lists it, the runtime's queue for its terminal, what its terminal shows). Chat takes the agent's status from there, the one the home lists (follow.py's states, as_read), and keeps no reducer of its own: today chat_view.py replays the reducer itself, from its own read and its own look at the process, so Chat and the Sidebar, Monitor and Notifications can disagree for a moment; Chat adds only its own (a send shown before it is stored, a turn Esc took back). Chat's TypeScript backend makes from them everything Chat shows: turns, files and commands, bubbles, messages sent mid-turn, sends shown before stored, the window of latest turns, the reader's chat views; kept from a cursor, and on disk, as the agent layer keeps them now. agent_layer/log's chat_view.py and the turn-building of files.py leave the agent layer; a long session's pane, cold and warm, on a copy of the user's real data, no slower | the agent layer's log is events and queries over them; Chat owns its view |
+| 11b | Chat's view in Chat (decided 2026-11-28; after the user's switch to Galaxia, before 12): the agent layer knows no conversation, only events. AgentAPI lets an app query an agent's events (after a cursor, by type, a range of rows; large bodies such as a command's output fetched on their own) beside what is the agent's and not an event (its status as the home lists it, the runtime's queue for its terminal, what its terminal shows). Chat takes the agent's status from there, the one the home lists (follow.py's states, as_read), and keeps no reducer of its own: today chat_view.py replays the reducer itself, from its own read and its own look at the process, so Chat and the Sidebar, Monitor and Notifications can disagree for a moment; Chat adds only its own (a send shown before it is stored, a turn Esc took back). Chat's TypeScript backend makes from them everything Chat shows: turns, files and commands, bubbles, messages sent mid-turn, sends shown before stored, the window of latest turns, the reader's chat views; kept from a cursor, and on disk, as the agent layer keeps them now. agent_layer/log's chat_view.py and the turn-building of files.py leave the agent layer; a long session's pane, cold and warm, on a copy of the user's real data, no slower. In three phases: "Step 11b: the plan", below | the agent layer's log is events and queries over them; Chat owns its view |
 | 12 | The compositor's cleanup: one layout store, frames that never move, React chrome; the glue and `core/api` gone; the home read through `home.watch` | `frontend/compositor/` as above |
 | 13 | A database for each layer (step F), and Galaxia's data in `<home>/galaxia/`: dashboard.db split; app_settings.json, app_schedules.json and desktop-token, still shared with actor-gatherer, moved; no `home_kit` in the application layer; AgentAPI described as data, its clients (Python now, TypeScript for step 15) generated | nothing shared with actor-gatherer; the server's port unblocked |
 | 14 | ag out (stage 8): ag and harness_kit a dependency, a repository of their own (github.com/szeighami/ag: actor-gatherer's, with their history); the changes listed in stage 8 carried there; ag knowing nothing of Galaxia but where its address is (as built: below) | Galaxia holds only its own code |
@@ -1725,6 +1725,81 @@ that stream -- which main.tsx did before it gave the list its page, so takeHome 
 Sidebar's list") and nothing drew the list till the home next changed, for as long as it stayed the same. The home is
 now followed last, once the list has its page and has started, as a home that comes later finds it
 (e2e/sidebar-start.spec.ts holds the panel's script till its home has come, the homes after it held back).
+
+#### Step 11b: the plan
+
+Decided 2026-11-28 (the plan's row 11b). Today the agent layer builds what Chat shows: chat_view.py makes the view --
+turns from files.py's pass over the session (`files_of`, its `_Carry`, `_chunked`, the `_Mark`s every MARK_TURNS turns,
+kept in memory and in chat_kept/ on disk), the sends from Chat linked to the messages they became, what waits, what Esc
+took back -- and works the agent's status out again itself (`_status`: `replayed`, the reducer over the channel's
+events read there, with its own look at the process and the terminal), so Chat and the Sidebar, the Monitor and
+Notifications, which read the home's status (follow.py's follower, `as_read`), can disagree for a moment. After 11b the
+agent layer keeps no conversation: ag's log is events, and AgentAPI queries them; Chat's backend makes the view.
+
+Three phases, each its own branch, each merged before the next starts.
+
+**Phase 1, the agent layer's side, nothing removed** (branch `11b-events`).
+- AgentAPI's **events** (group History; served by `agent_layer/api/local/events.py`, read by `agent_layer/log/events.py`):
+  `events(agent, group=, after=0, before=None, types=None, turns=None, limit=EVENTS_LIMIT, preview=PREVIEW,
+  reads_after=None) -> EventPage`. The agent's events after row `after` (its cursor), before row `before` (a range),
+  of `types` alone (by the types' index where those are few in a long channel, as data.py's `_by_type`), `limit` at
+  most -- or, `turns`, from the `turns`-th newest message that opens a turn (a user message of the kind USER or
+  USER_COMMAND, as harness_kit reads it: a long session's first read is its latest turns' rows, not its every event;
+  a note stored just ahead of an opening message is before it, so one asks a turn more). Each event an `Event` as
+  `app_events` has them -- row, type, at (seconds), text, payload, properties (ag's `p_*` but the channel) -- and
+  `parts`, the conversation's events as their harness's rules read them (data.py's `parts`, whole: the one place
+  harness_kit is read), with the bodies cut to `preview` characters (a string longer, a list past it): a tool's
+  output, a call's input, a note, a record's payload, the readable text -- but the user's and the model's words and
+  its thinking, never; where each was cut, `cut` ([`Cut`]: its path in the event, its whole size, what was kept).
+  `preview` None: nothing cut. The page: `first` (the row it began at), `next` (the cursor: every event of the agent
+  up to it is in this page or before), `more` (rows past `limit`: read on from `next`), `newest` (the database's
+  newest row, read first, the page bounded by it, so a row stored as it read is in the next page), `remade` (fewer
+  rows than `after`: the database made again -- read it from its start), `withdrawn` (the agent's events ag withdrew
+  now, [`Withdrawn`]: row, read, when -- what changes in place, and so sent whole with every page), and `reads` (the
+  agent's model calls of ag's read log, [`Read`]: id, at, the row it answered; after read `reads_after`, `reads_next`
+  the cursor; -1 from the read before `first`; None: none) -- what Esc's hang-ups are read by.
+  `event_body(agent, row, path, group=)`: one body whole, by its path in the event (a `Cut`'s).
+- AgentAPI's **agent_now(agent, group=) -> AgentNow** (group Agents): what is the agent's and not an event, from the
+  home's one source -- its record as the home lists it (data.py's `actors`: the home's index, follow.py's state,
+  `as_read`, `_with_state`): status in the page's words and the reducer's own (`state`: {code, stopped, cut, stop},
+  now on every agent of the home, from the same `as_read`), turn_over, stopped, failing, asking, background, running,
+  taken_back, wake; the runtime's: its queue for the terminal (`queued`), the sends from Chat as each came (`sent`),
+  when its process ended (`ended`), and what its terminal shows (`terminal`: open, the dialog it shows, its message
+  box since a stop key -- `box`, now on the session's row the home carries, as chat_row had it -- when a stop key and
+  any key were last typed). `AgentNow.from_record(group, record)` (types.py) makes it of a home record: one
+  projection for the agent layer's answer and the application's.
+- **The system tier** (definition.json's `system`, apps/pane.py; capability `chat`): `agents.events` (a page),
+  `agents.watch_events` (a stream: the pages from its cursor, or its latest `turns`, to the newest, then a page each
+  time new rows are stored -- woken by the hub, as agents.view is, and every KEEPALIVE -- or the withdrawn rows
+  change), `agents.event_body`, and `agents.now` (a stream: {now} at once and as it changes -- the agent's record in
+  the host's home read, the one home.watch carries to the Sidebar; AgentAPI's agent_now where the host has none).
+- **Checked by**: tests/test_agent_events.py -- the calls' semantics (after, before, types, turns, limit, previews and
+  `event_body`, withdrawn, reads), the cursor's continuity as rows are appended (every event once, in order, whatever
+  the limit), the status equal to the home's (agent_now against home_agents' record, and agents.now against the host's
+  home read, across states), and the first read's cost bounded on tests/probe/long_session.py's session (the rows it
+  reads a few turns' worth, not the session's). Measured on a copy of the user's real data: below, "As built (step
+  11b, phase 1)".
+
+**Phase 2, Chat's backend makes the view** (nothing switched: the panel still draws agents.view's `chat`).
+- apps/chat/backend: per agent shown, a view kept from its cursor and on disk (Chat's data folder): the session's turn
+  heads from its user messages and the facts that decide which open a turn (`types`: user_message, message_sent,
+  message_queued, message_withdrawn -- cheap at any length), its latest window's turns from `turns` = WINDOW + a few,
+  then `agents.watch_events` from the cursor; files.py's turn-building (`_turn_starts`, `_pass` for NO_TURN: turns,
+  more, replies, now, last, stopped, calls, sent) and chat_view.py's view (the sends linked to their messages,
+  opening, waiting, taken_back, the `unsent` turn) ported to TypeScript, `current` from `agents.now` (chat_view's
+  `_state` over the home's record: no reducer of its own); the earlier turns by range (`before` the window's first
+  row), a turn's files and commands by its range with `preview` None; the reader's chat views as now.
+- Checked by: a comparison run, event for event, of chat_view.view and the backend's view -- every recorded run of
+  tests/chat_replay.py step by step, the long synthetic session as it grows, and the real copy -- each difference
+  found fixed or listed; the backend's own tests (FakeGalaxia).
+
+**Phase 3, the switch and the removal.**
+- Chat's panel takes its view from its backend, and its status from `agents.now`; agents.turns and agents.files the
+  backend's. Gone: chat_view.py, files.py's turn-building (`files_of`, `_pass`, `_Carry`, `_chunked`, `_Mark`, chat_kept's
+  "files" and "replay"), AgentAPI's transitional `chat_view` and `files`, agents.view's `chat`, and the planned `turns`
+  call and its `Turn` (the agent layer knows no turn).
+- Checked by: every check, and a long session's pane cold (the platform just started) and warm on a copy of the
+  user's real data, no slower than the phase 1 baseline of chat_view's (below).
 
 ### Apps: the contract (protocol 1.3)
 
