@@ -484,6 +484,70 @@ class PlatformTest(HomeBase):
         self.assertEqual(set(self.item(plain, lambda i: True)), {"chat"})
         self.cancel(plain)
 
+    # -- its events, and what is its own beside them (step 11b: what Chat's backend makes its view of)
+
+    def test_its_events_a_page_a_body_whole_and_as_they_are_stored(self):
+        page = self.value("agents.events", {"channel": "c2", "turns": 1, "preview": 40, "reads_after": -1})
+        self.assertTrue(page["events"])
+        self.assertEqual({e["agent"] for e in page["events"]}, {"c2"})
+        self.assertEqual(page["next"], page["newest"])
+        whole = self.value("agents.events", {"channel": "c2", "after": page["first"] - 1, "preview": 0,
+                                             "stored": True})
+        self.assertEqual([e["row"] for e in whole["events"]], [e["row"] for e in page["events"]])
+        event, cut = next((e, k) for e in page["events"] for k in e["cut"])
+        got = self.value("agents.event_body", {"channel": "c2", "row": event["row"], "path": cut["path"]})
+        value = next(e for e in whole["events"] if e["row"] == event["row"])
+        for step in cut["path"]:
+            value = value[step]
+        self.assertEqual(got, {"value": value})
+        self.assertEqual(self.error("agents.event_body", {"channel": "c2", "row": event["row"],
+                                                          "path": ["parts", 999]})["error"], "not_found")
+        some = self.value("agents.events", {"channel": "c2", "types": ["user_message"], "limit": 1})
+        self.assertEqual(([e["type"] for e in some["events"]], some["more"]), (["user_message"], True))
+        agent = self.started()                                                       # its events as they come
+        sid = self.stream("agents.watch_events", {"channel": agent, "reads_after": 0})
+        first = self.item(sid, lambda i: "page" in i)["page"]
+        self.value("agents.send", {"channel": agent, "text": "the events, please", "cid": "e-1"})
+        seen = list(first["events"])
+        while not any(e["type"] == "chat_sent" for e in seen):
+            later = self.item(sid, lambda i: "page" in i)["page"]
+            self.assertGreaterEqual(later["first"], first["next"] + 1)               # read on from the cursor
+            seen += later["events"]
+            first = later
+        sent = next(e for e in seen if e["type"] == "chat_sent")
+        self.assertEqual((sent["agent"], sent["payload"]["cid"]), (agent, "e-1"))
+        rows = [e["row"] for e in seen]
+        self.assertEqual(rows, sorted(set(rows)))                                  # each once, in order
+        self.cancel(sid)
+
+    def test_its_own_now_is_what_the_home_lists(self):
+        from agent_layer.api.types import AgentNow
+
+        def listed(channel):
+            home = self.d.get("/api/home")
+            record = next((a for g in home["gatherers"] if g["name"] == "g" for a in g["agents"]
+                           if a["channel"] == channel), None)
+            return AgentNow.from_record("g", record).to_dict() if record is not None else None
+        sid = self.stream("agents.now", {"channel": "c2"})
+        now = self.item(sid, lambda i: "now" in i)["now"]
+        self.assertEqual(now, listed("c2"))
+        self.assertEqual((now["agent"], now["group"], now["code"]), ("c2", "g", now["status"]))
+        self.cancel(sid)
+        agent = self.started("codex")
+        sid = self.stream("agents.now", {"channel": agent})
+        self.assertEqual(self.item(sid, lambda i: "now" in i)["now"]["terminal"]["open"], False)
+        self.value("agents.reopen", {"channel": agent, "cols": 80, "rows": 24})      # the home changed: told
+        opened = self.item(sid, lambda i: (i.get("now") or {}).get("terminal", {}).get("open") is True)["now"]
+        self.assertEqual(opened["agent"], agent)
+        self.assertTrue(until(lambda: listed(agent)["terminal"]["open"]))
+        settled = listed(agent)                                                      # as the home lists it, settled
+        if opened != settled:
+            self.assertEqual(self.item(sid, lambda i: i.get("now") == settled)["now"], settled)
+        self.cancel(sid)
+        none = self.stream("agents.now", {"channel": "nope", "group": "g"})
+        self.assertIsNone(self.item(none, lambda i: "now" in i)["now"])              # the home lists no such agent
+        self.cancel(none)
+
     def test_the_terminal_its_bytes_resize_keys_and_esc_and_its_start_over(self):
         agent = self.started()
         sid = self.stream("agents.terminal", {"channel": agent, "cols": 80, "rows": 24, "open": True})
