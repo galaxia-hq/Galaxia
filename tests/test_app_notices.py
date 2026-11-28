@@ -241,6 +241,9 @@ class KeptTest(unittest.TestCase):
         self.assertEqual(sorted(agents.asked), [("g", 0), ("h", 0)])   # each group with a log read
         self.assertEqual([x["id"] for x in kept.of("g")["i1"]["notices"]], ["a"])
         self.assertEqual(kept.of("h"), {})
+        kept.open["i2"], kept.where["i2"], kept.read_to["h"] = [{"id": "x", "at": 1.0}], "h", (5, "app_notified", "t")
+        kept.read(agents, self.home(merged=False))               # h's database made again: h's forgotten, not g's
+        self.assertEqual((kept.of("h"), [x["id"] for x in kept.of("g")["i1"]["notices"]]), ({}, ["a"]))
 
 
 class HostTest(HostBase):

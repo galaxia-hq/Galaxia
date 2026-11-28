@@ -122,12 +122,22 @@ class Kept:
     def _reset(self, home: tuple) -> None:
         self.home, self.read_to, self.where, self.app, self.open = home, {}, {}, {}, {}
 
+    def _forget(self, db: str, group: str, merged: bool) -> None:
+        """What was read of the database `db` forgotten: the home's one, all of it; a group's own, its instances'."""
+        if merged:
+            return self._reset(self.home)
+        self.read_to.pop(db, None)
+        for inst in [i for i, g in self.where.items() if g == group]:
+            self.where.pop(inst, None)
+            self.app.pop(inst, None)
+            self.open.pop(inst, None)
+
     def _read(self, agents, db: str, group: str, merged: bool) -> None:
         to = self.read_to.get(db)
         got = agents.app_events(group, KEPT_TYPES, after=to[0] - 1 if to else 0)
         if to:                                               # the newest read, as it was: else made again
             if not got or (got[0].row, got[0].type, got[0].at) != to:
-                self._reset(self.home)
+                self._forget(db, group, merged)
                 return self._read(agents, db, group, merged)
             got = got[1:]
         records: List[Tuple[str, str, dict]] = []
