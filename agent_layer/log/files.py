@@ -885,6 +885,27 @@ class _Carry:
     used: frozenset              # the messages the harness held (data.meanwhile) the earlier turns' were matched with
     asked: tuple                 # the earlier turns' first messages: ((at, the text sent, stripped), ...)
     left_out: frozenset          # the earlier rows left out, withdrawn (`_left_out`)
+    marks: tuple = ()            # where what was kept was on the way here, every MARK_TURNS turns or so (_Mark)
+
+
+#: How many turns apart what is kept is marked on its way (`_Mark`): an earlier turn's files are read from the mark
+#: before it to the one after it.
+MARK_TURNS = 24
+
+
+@dataclasses.dataclass(frozen=True)
+class _Mark:
+    """What was kept of a session's earlier turns at one point on its way (`_Carry`), as a pass over the turns after it
+    needs it -- not their heads, nor what tells a later event finds it stale: an earlier turn's files are read from the
+    mark before it (`_older`), its calls' results and files touched all before the mark after it (a later event naming
+    one finds what is kept stale, its marks with it)."""
+    row: int
+    first: int                   # how many turns came before
+    known: Dict[str, Sheet]
+    calls: Dict[str, dict]
+    agents: Dict[str, str]
+    spawned: Dict[str, dict]
+    used: frozenset
 
 
 _KEPT: "collections.OrderedDict[tuple, _Carry]" = collections.OrderedDict()   # (database, channel, cwd) -> its carry
@@ -923,7 +944,7 @@ def disk_format() -> str:
 
 class _Unpickler(pickle.Unpickler):
     def find_class(self, module, name):
-        if (module, name) in _KEPT_TYPES or (module == __name__ and name in ("_Carry", "Sheet")):
+        if (module, name) in _KEPT_TYPES or (module == __name__ and name in ("_Carry", "_Mark", "Sheet")):
             return super().find_class(module, name)
         raise pickle.UnpicklingError(f"not kept: {module}.{name}")
 
@@ -1082,18 +1103,34 @@ def files_of(conn, channel: str, turn: Optional[int] = None, cwd: str = "", keep
         if carry is not None and (top < carry.top or _left_out(conn, channel, kept, carry.row) != carry.left_out):
             carry = None                             # made again, or an earlier event withdrawn (or no longer)
             _forget(key)
-        if carry is not None and turn not in (None, NO_TURN) and turn < len(carry.heads):
-            carry = None                             # an earlier turn's files: from the start (kept as it is)
-            path = ""
+    # a turn's files, one of those kept (or, nothing kept yet, it may be): read apart once what is kept is read on
+    older = bool(path) and turn not in (None, NO_TURN) and (carry is None or turn < len(carry.heads))
     chunk = CHUNK_ROWS
     while True:
         try:
-            return _read(conn, ctx, kept, carry, turn, key if path else None, top, chunk)
+            out, left, carry = _read(conn, ctx, kept, carry, NO_TURN if older else turn, key if path else None, top,
+                                     chunk)
+            break
         except _Stale:                               # from the start, in longer stretches: at last in one
             _forget(key)
             if chunk is None:
-                path = ""                            # (and then nothing kept: nothing to go stale)
+                path, older = "", False              # (and then nothing kept: nothing to go stale)
             carry, chunk = None, chunk * 4 if chunk and chunk * 4 < top else None
+    if not older:
+        return out
+    if carry is not None and turn < len(carry.heads):
+        try:                                         # one of those kept: from the mark before it to the one after
+            got = _older(conn, ctx, kept, carry, turn, left["mine"])
+        except _Stale:
+            got = None
+        if got is not None:
+            return dict(out, turn=turn, files=got["files"], commands=got["commands"])
+        return _read(conn, ctx, kept, None, turn, None, top, None)[0]
+    try:                                             # one of the latest after all: read again, it kept in full
+        return _read(conn, ctx, kept, carry, turn, key, top, None)[0]
+    except _Stale:
+        _forget(key)
+        return _read(conn, ctx, kept, None, turn, None, top, None)[0]
 
 
 def _forget(key: tuple) -> None:
@@ -1129,10 +1166,25 @@ def _read(conn, ctx: dict, kept: str, carry: Optional[_Carry], turn: Optional[in
         got = _moved(conn, ctx, kept, carry, evs, rows, sent, turn, top, key)
         if got is not None:
             carry, evs, sent = got
-    out = _pass(dict(ctx, sent=sent), evs, carry, turn, True)[0]
+    out, left = _pass(dict(ctx, sent=sent), evs, carry, turn, True)
     if key is not None and carry is not was:         # kept on disk as it moved on, the read having held
         disk_keep(conn, "files", key, carry.top, carry)
-    return out
+    return out, left, carry
+
+
+def _older(conn, ctx: dict, kept: str, carry: _Carry, turn: int, mine) -> dict:
+    """Turn `turn`'s files, `files_of`'s, of the turns kept (`carry`'s): read from the mark before it (`_Mark`; none:
+    from the session's start) to the mark after it (or `carry`'s row), on top of what that mark kept -- its calls'
+    results and files touched all come before the mark after it. `mine`: the work trees all the session's calls make."""
+    marks = carry.marks
+    m = next((m for m in reversed(marks) if m.first <= turn), None)
+    end = min([x.row for x in marks if x.first > turn] + [carry.row])
+    base = None if m is None else dataclasses.replace(
+        carry, row=m.row, heads=carry.heads[:m.first], went_on=carry.went_on[:m.first], ats=carry.ats[:m.first],
+        known=m.known, calls=m.calls, ids=frozenset(), pending=frozenset(), agents=m.agents, spawned=m.spawned,
+        mine=frozenset(), used=m.used, asked=carry.asked[:m.first], marks=())
+    evs, _, sent, c = _span(conn, ctx, kept, base, end)
+    return _pass(dict(c, sent=sent, mine=mine), evs, base, turn, False)[0]
 
 
 def _span(conn, ctx: dict, kept: str, carry: Optional[_Carry], before: Optional[int] = None) -> tuple:
@@ -1154,27 +1206,30 @@ def _span(conn, ctx: dict, kept: str, carry: Optional[_Carry], before: Optional[
 
 def _moved(conn, ctx: dict, kept: str, carry: Optional[_Carry], evs: list, rows: list, sent: list,
            turn: Optional[int], top: int, key: tuple) -> Optional[tuple]:
-    """What is kept moved on over the events `evs` (`_span`'s, from `carry` on), where it may (`_boundary`): (the carry
-    made, kept with `key`, the events after it, the messages sent after it); None where it may not."""
-    channel = ctx["channel"]
-    first = len(carry.heads) if carry is not None else 0
-    held = [q for q in ctx["held"] if carry is None or _held_key(q) not in carry.used]
-    if carry is not None and _held_earlier(carry, held):
-        raise _Stale("a message of an earlier turn's held by the harness")
-    starts, _ = _turn_starts(evs, list(held))
-    least = turn if turn not in (None, NO_TURN) else first + len(starts)
-    j = _boundary(evs, starts, first, [(r, c) for r, c, _ in rows], least)
-    if j is None:
-        return None
-    row = evs[j][0]                                  # those turns passed over once, kept
-    _, run = _pass(dict(ctx, sent=[m for m in sent if m[0] < row]), evs[:j], carry, -1, False)
-    carry = _carried(carry, run, row, top, _left_out(conn, channel, kept, row))
-    with _KEPT_LOCK:
-        _KEPT[key] = carry
-        _KEPT.move_to_end(key)
-        while len(_KEPT) > KEPT_SESSIONS:
-            _KEPT.popitem(last=False)
-    return carry, evs[j:], [m for m in sent if m[0] >= row]
+    """What is kept moved on over the events `evs` (`_span`'s, from `carry` on), where it may (`_boundary`), MARK_TURNS
+    turns at most at a time, each a mark (`_Mark`): (the carry made, kept with `key`, the events after it, the messages
+    sent after it); None where it may not."""
+    channel, moved = ctx["channel"], None
+    while True:
+        first = len(carry.heads) if carry is not None else 0
+        held = [q for q in ctx["held"] if carry is None or _held_key(q) not in carry.used]
+        if carry is not None and _held_earlier(carry, held):
+            raise _Stale("a message of an earlier turn's held by the harness")
+        starts, _ = _turn_starts(evs, list(held))
+        least = min(turn if turn not in (None, NO_TURN) else first + len(starts), first + max(MARK_TURNS, STEP_TURNS))
+        j = _boundary(evs, starts, first, [(r, c) for r, c, _ in rows], least)
+        if j is None:
+            return moved
+        row = evs[j][0]                              # those turns passed over once, kept
+        _, run = _pass(dict(ctx, sent=[m for m in sent if m[0] < row]), evs[:j], carry, -1, False)
+        carry = _carried(carry, run, row, top, _left_out(conn, channel, kept, row))
+        with _KEPT_LOCK:
+            _KEPT[key] = carry
+            _KEPT.move_to_end(key)
+            while len(_KEPT) > KEPT_SESSIONS:
+                _KEPT.popitem(last=False)
+        evs, sent, rows = evs[j:], [m for m in sent if m[0] >= row], [r for r in rows if r[0] >= row]
+        moved = carry, evs, sent
 
 
 def _chunked(conn, ctx: dict, kept: str, carry: Optional[_Carry], turn: Optional[int], key: tuple, top: int,
@@ -1217,7 +1272,19 @@ def _carried(carry: Optional[_Carry], run: dict, row: int, top: int, left_out: f
                   ids=(carry.ids if carry is not None else frozenset()) | ids, pending=frozenset(pending),
                   agents=dict(run["agents"]), spawned={k: dict(v) for k, v in run["spawned"].items()},
                   mine=frozenset(run["mine"]), used=(carry.used if carry is not None else frozenset()) | run["used"],
-                  asked=asked, left_out=left_out)
+                  asked=asked, left_out=left_out, marks=_marked(carry, run, row, heads, calls))
+
+
+def _marked(carry: Optional[_Carry], run: dict, row: int, heads: tuple, calls: Dict[str, dict]) -> tuple:
+    """`carry`'s marks, and one where a pass moved what is kept on to row `row` (`run`; the calls it keeps, `calls`),
+    MARK_TURNS on from the last."""
+    marks = carry.marks if carry is not None else ()
+    if marks and len(heads) - marks[-1].first < MARK_TURNS:
+        return marks
+    known = run["known"].flat()
+    return marks + (_Mark(row=row, first=len(heads), known=known, calls=calls, agents=dict(run["agents"]),
+                          spawned={k: dict(v) for k, v in run["spawned"].items()},
+                          used=(carry.used if carry is not None else frozenset()) | run["used"]),)
 
 
 def _touch_rows(conn, channel: str, after: int = 0, before: Optional[int] = None) -> List[tuple]:
@@ -1250,6 +1317,7 @@ def _pass(ctx: dict, evs: list, carry: Optional[_Carry], turn: Optional[int], fi
     known = _Known(carry.known if carry is not None else None)   # each file's lines as last seen, over the session
     calls: Dict[str, dict] = dict(carry.calls) if carry is not None else {}   # a call waiting for its result, by id
     mine: set = set(carry.mine) if carry is not None else set()   # the work trees the session's calls make
+    mine |= set(ctx.get("mine") or ())               # (all of them, for an earlier turn read apart: `_older`)
     want = None
 
     def earlier(n: int) -> dict:

@@ -228,6 +228,28 @@ class LongSession(unittest.TestCase):
         self.conn.commit()                                     # the database made again: its row kept up to another
         self.assertIsNone(files.disk_kept(self.conn, "files", self.key))
 
+    def test_an_earlier_turn_s_files_are_read_from_the_mark_before_it_to_the_one_after(self):
+        was = files.MARK_TURNS
+        files.MARK_TURNS = 10
+        self.addCleanup(setattr, files, "MARK_TURNS", was)
+        self.grow(self.top // 2)
+        self.check()
+        self.grow(self.top)
+        n = len(self.check()["turns"])
+        carry = files._KEPT[self.key]
+        self.assertGreater(len(carry.marks), 10)
+        mine = self.conn.execute("SELECT count(*) FROM events WHERE p_channel = ?", (self.channel,)).fetchone()[0]
+        for k in (0, 2, 7, n // 3, n // 2, len(carry.heads) - 1, n - 2):
+            kept, rows = self.read_rows(lambda: files.files_of(self.conn, self.channel, k, self.cwd))
+            self.assertTrue(same(kept, files.files_of(self.conn, self.channel, k, self.cwd, keep=False)), f"turn {k}")
+            self.assertLess(len(rows), mine / 5, f"turn {k}")    # the turns around it, and the latest
+        self.assertIs(files._KEPT[self.key], carry)            # what is kept left as it was
+        self.restart()                                         # and as kept on disk, after a restart
+        k = n // 2
+        kept, rows = self.read_rows(lambda: files.files_of(self.conn, self.channel, k, self.cwd))
+        self.assertTrue(same(kept, files.files_of(self.conn, self.channel, k, self.cwd, keep=False)))
+        self.assertLess(len(rows), mine / 5)
+
     def test_the_view_and_the_files_give_the_latest_turns_and_the_earlier_by_their_numbers(self):
         self.grow(self.top)
         whole = files.files_of(self.conn, self.channel, None, self.cwd, keep=False)["turns"]
