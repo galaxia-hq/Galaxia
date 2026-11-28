@@ -13,6 +13,7 @@ stage 2). A command answers the hub's version once it is done: the change it mad
 
 from .agents import AgentsCalls
 from .app_events import AppEventsCalls
+from .events import EventsCalls
 from .feeds import FeedsCalls
 from .history import HistoryCalls
 from .lifecycle import LifecycleCalls
@@ -22,8 +23,8 @@ from .settings import SettingsCalls
 from .terminal import TerminalCalls
 
 
-class LocalAgentAPI(AgentsCalls, TerminalCalls, OrganizationCalls, HistoryCalls, AppEventsCalls, SettingsCalls,
-                    FeedsCalls, LifecycleCalls):
+class LocalAgentAPI(AgentsCalls, TerminalCalls, OrganizationCalls, HistoryCalls, EventsCalls, AppEventsCalls,
+                    SettingsCalls, FeedsCalls, LifecycleCalls):
     """AgentAPI over today's code (module doc)."""
 
     def __init__(self, parts: AgentParts):

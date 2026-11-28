@@ -18,8 +18,8 @@ from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence, Tupl
 
 from .application import App, AppAgent, AppInstance, GroupChange
 from .definition import Call, Param
-from .types import (ActorState, AgentId, AgentSummary, Change, Contributions, Event, EventTypeSpec, Harness, ModelSet,
-                    Node, Renamed, Ring, Sent, StartSpec, Started, ToolServer, Turn, Version)
+from .types import (ActorState, AgentId, AgentNow, AgentSummary, Change, Contributions, Event, EventPage, EventTypeSpec,
+                    Harness, ModelSet, Node, Renamed, Ring, Sent, StartSpec, Started, ToolServer, Turn, Version)
 
 PROTOCOL_VERSION = 2
 
@@ -70,6 +70,11 @@ class AgentAPI(Protocol):
     def state(self, agent: AgentId) -> ActorState:
         """What the agent is doing now (`state`'s reducer over ag's log), at the version it was at. NotFound: no such
         agent."""
+
+    def agent_now(self, agent: AgentId, *, group: str) -> AgentNow:
+        """What is the agent's now and not an event (`AgentNow`): its record as the home lists it, read for it alone
+        (data.py's `actors`) -- the status the Sidebar shows -- and the runtime's queue and terminal. NotFound: the home
+        lists no such agent of the group."""
 
     def detail(self, agent: AgentId, *, group: str) -> Dict[str, Any]:
         """Its model calls and the context each was given. `group`: as the history calls' -- the group the caller names
@@ -146,10 +151,22 @@ class AgentAPI(Protocol):
 
     # -- History
 
-    def events(self, *, group: Optional[str] = None, agent: Optional[AgentId] = None, after: Optional[int] = None,
-               before: Optional[int] = None, limit: int = 200) -> List[Event]:
-        """Events of ag's log, oldest first: of `group` (None: every group's), of `agent`'s channel, between rows
-        `after` and `before`, `limit` at most. (Not served yet.)"""
+    def events(self, agent: AgentId, *, group: str, after: int = 0, before: Optional[int] = None,
+               types: Optional[Sequence[str]] = None, skip: Optional[Sequence[str]] = None, turns: Optional[int] = None,
+               limit: int = 2000, preview: Optional[int] = 4000, stored: bool = False, reads_after: Optional[int] = None
+               ) -> EventPage:
+        """A page of the agent's events (`EventPage`; agent_layer/log/events.py): after row `after` (its cursor) and
+        before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`, `limit` at most --
+        or from the `turns`-th newest message that opens a turn (a long session's first read: its latest turns' rows),
+        where that is later. Each event as it was stored, a conversation's as its harness's rules read it (`parts`; its
+        text and payload too with `stored`), every body longer than `preview` characters cut to it (None: none), but the
+        user's and the model's words and its thinking. With them the agent's events withdrawn now, and its model calls
+        after read `reads_after` (-1: from the one before the page's first row; None: none). `group`: as the history
+        calls'."""
+
+    def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: str) -> Any:
+        """One body of the agent's event of row `row`, whole: the value at `path` in it (a Cut's), as `events` has it
+        with nothing cut. NotFound: no such event of the agent, or nothing there."""
 
     def event(self, row: int) -> Event:
         """One event of ag's log, by its row. NotFound: none. (Not served yet.)"""
@@ -289,6 +306,12 @@ class Calls:
         agent."""
         return self._call("state", {"agent": agent})
 
+    def agent_now(self, agent: AgentId, *, group: str) -> AgentNow:
+        """What is the agent's now and not an event (`AgentNow`): its record as the home lists it, read for it alone
+        (data.py's `actors`) -- the status the Sidebar shows -- and the runtime's queue and terminal. NotFound: the home
+        lists no such agent of the group."""
+        return self._call("agent_now", {"agent": agent, "group": group})
+
     def detail(self, agent: AgentId, *, group: str) -> Dict[str, Any]:
         """Its model calls and the context each was given. `group`: as the history calls' -- the group the caller names
         the agent under, whose log holds it."""
@@ -365,6 +388,27 @@ class Calls:
         """The agents put in the folder; None: at their group's top. `groups`: groups, put in a folder of groups ("all":
         the list's top)."""
         return self._call("file", {"agents": agents, "folder": folder, "group": group, "groups": groups})
+
+    def events(self, agent: AgentId, *, group: str, after: int = 0, before: Optional[int] = None,
+               types: Optional[Sequence[str]] = None, skip: Optional[Sequence[str]] = None, turns: Optional[int] = None,
+               limit: int = 2000, preview: Optional[int] = 4000, stored: bool = False, reads_after: Optional[int] = None
+               ) -> EventPage:
+        """A page of the agent's events (`EventPage`; agent_layer/log/events.py): after row `after` (its cursor) and
+        before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`, `limit` at most --
+        or from the `turns`-th newest message that opens a turn (a long session's first read: its latest turns' rows),
+        where that is later. Each event as it was stored, a conversation's as its harness's rules read it (`parts`; its
+        text and payload too with `stored`), every body longer than `preview` characters cut to it (None: none), but the
+        user's and the model's words and its thinking. With them the agent's events withdrawn now, and its model calls
+        after read `reads_after` (-1: from the one before the page's first row; None: none). `group`: as the history
+        calls'."""
+        return self._call("events", {"agent": agent, "group": group, "after": after, "before": before, "types": types,
+                                     "skip": skip, "turns": turns, "limit": limit, "preview": preview, "stored": stored,
+                                     "reads_after": reads_after})
+
+    def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: str) -> Any:
+        """One body of the agent's event of row `row`, whole: the value at `path` in it (a Cut's), as `events` has it
+        with nothing cut. NotFound: no such event of the agent, or nothing there."""
+        return self._call("event_body", {"agent": agent, "row": row, "path": path, "group": group})
 
     def transcript(self, agent: AgentId, *, group: str, after: Optional[int] = None, before: Optional[int] = None
                    ) -> Dict[str, Any]:
@@ -695,6 +739,10 @@ CALLS: Dict[str, Call] = {
     "state": Call("state", (
         Param("agent", AgentId),
     ), ActorState),
+    "agent_now": Call("agent_now", (
+        Param("agent", AgentId),
+        Param("group", str, keyword=True),
+    ), AgentNow),
     "detail": Call("detail", (
         Param("agent", AgentId),
         Param("group", str, keyword=True),
@@ -768,6 +816,25 @@ CALLS: Dict[str, Call] = {
         Param("group", Optional[str], None, keyword=True),
         Param("groups", Sequence[str], (), keyword=True),
     ), Version),
+    "events": Call("events", (
+        Param("agent", AgentId),
+        Param("group", str, keyword=True),
+        Param("after", int, 0, keyword=True),
+        Param("before", Optional[int], None, keyword=True),
+        Param("types", Optional[Sequence[str]], None, keyword=True),
+        Param("skip", Optional[Sequence[str]], None, keyword=True),
+        Param("turns", Optional[int], None, keyword=True),
+        Param("limit", int, 2000, keyword=True),
+        Param("preview", Optional[int], 4000, keyword=True),
+        Param("stored", bool, False, keyword=True),
+        Param("reads_after", Optional[int], None, keyword=True),
+    ), EventPage),
+    "event_body": Call("event_body", (
+        Param("agent", AgentId),
+        Param("row", int),
+        Param("path", Sequence[Any]),
+        Param("group", str, keyword=True),
+    ), Any),
     "transcript": Call("transcript", (
         Param("agent", AgentId),
         Param("group", str, keyword=True),

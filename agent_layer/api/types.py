@@ -9,7 +9,9 @@ the same values go over the agent layer's socket once it runs as its own process
     Harness        a harness an agent can run on here
     StartSpec      how to start an agent, with its Contributions
     Change         one change in the `changes` feed
-    Event          one event of ag's log
+    Event          one event of ag's log; Cut, where `events` cut one of its bodies
+    EventPage      a page of an agent's events, from a cursor; Withdrawn, Read: what ag keeps beside them
+    AgentNow       what is the agent's now and not an event, as the home lists it; AgentTerminal, what its terminal shows
     EventTypeSpec  an event type `insert` declares to ag before its events, with its PropertySpecs
     Node           one node of the organization tree
     Started, Sent, Renamed, ModelSet   what `start`, `send`, `rename` and `set_model` answer; every other command
@@ -158,6 +160,69 @@ class AgentSummary(Base):
 
 
 @dataclass
+class AgentTerminal(Base):
+    """What the terminal the platform runs for an agent shows (AgentNow's): whether it has one open, the dialog its
+    screen shows that no hook reported (its driver's, as seen: title, question, lines, options, cursor, menu, since),
+    what its message box shows since a key that stops a turn was typed (harness_kit's Box: "empty", "holds"; None: not
+    known, or no such key the last typed), and when that key, and any key, were last typed there."""
+    open: bool = False
+    shown: Optional[Dict[str, Any]] = None
+    box: Optional[str] = None
+    stopped_at: Optional[float] = None
+    typed: Optional[float] = None
+
+
+#: The state's own code of a status in the page's words, for a record from before records carried it (AgentNow's).
+_CODES = {"running": "running", "background": "background", "asking": "asking", "idle": "idle", "error": "error",
+          "closed": "closed"}
+
+
+@dataclass
+class AgentNow(Base):
+    """What is the agent's now and not an event, as the home lists it (`agent_now`; `from_record` of the home's record):
+    its status in the page's words and its state's own code, how its turn stopped or was cut off, what it waits on the
+    person for, its tasks that run, what Esc took back -- the reducer's, read with the runtime's row and what is seen of
+    its process and terminal (step.py's `as_read`), the one the Sidebar shows -- and the runtime's: its queue for the
+    agent's terminal, the sends from Chat as each came, when its process ended, and what its terminal shows."""
+    agent: AgentId
+    group: str
+    status: str                                # the page's word: running, background, asking, idle, error, closed
+    code: StatusCode                           # the state's own
+    turn_over: bool = True
+    running: bool = False                      # at work, or a build running for it
+    stopped: Optional[Dict[str, Any]] = None   # how its turn stopped short: {kind (interrupted, error), at, text, status}
+    cut_off: Optional[str] = None              # how its turn was cut off: "esc", "closed" (the state's `stopped`)
+    cut: Optional[float] = None                # when its newest call was hung up on (Esc), as its turn ran
+    stop: Optional[Dict[str, Any]] = None      # how its harness's record says the turn stopped, where that ended it
+    failing: Optional[Dict[str, Any]] = None
+    asking: Optional[Dict[str, Any]] = None
+    background: List[Dict[str, Any]] = field(default_factory=list)
+    taken_back: Optional[Dict[str, Any]] = None   # the message Esc took back into its harness's box: {text, at, since}
+    queued: List[str] = field(default_factory=list)          # the runtime's queue for its terminal
+    sent: List[Dict[str, Any]] = field(default_factory=list)  # the messages sent from Chat, as the runtime had each
+    ended: float = 0.0                         # when the runtime's process for it last ended (0: never)
+    terminal: AgentTerminal = field(default_factory=AgentTerminal)
+
+    @classmethod
+    def from_record(cls, group: str, record: Dict[str, Any]) -> "AgentNow":
+        """The agent's record as the home lists it (data.py's: its `status` and the rest, its `state` -- the state's
+        own words -- and its `session`, the runtime's row) as an AgentNow: what the agent layer answers of it and what
+        the application makes of the home it reads, the same."""
+        state, s = record.get("state") or {}, record.get("session") or {}
+        status = str(record.get("status") or "idle")
+        return cls(agent=str(record["channel"]), group=group, status=status,
+                   code=StatusCode(state.get("code") or _CODES.get(status, "idle")),
+                   turn_over=bool(record.get("turn_over", True)), running=bool(record.get("running")),
+                   stopped=record.get("stopped"), cut_off=state.get("cut_off"), cut=state.get("cut"),
+                   stop=state.get("stop"), failing=record.get("failing"), asking=record.get("asking"),
+                   background=list(record.get("background") or []), taken_back=record.get("taken_back"),
+                   queued=[str(q) for q in s.get("queued") or []], sent=list(s.get("sent") or []),
+                   ended=float(s.get("ended") or 0.0),
+                   terminal=AgentTerminal(open=bool(s.get("terminal")), shown=s.get("shown"), box=s.get("box"),
+                                          stopped_at=s.get("stopped_at"), typed=s.get("typed")))
+
+
+@dataclass
 class Harness(Base):
     """A harness an agent can run on here (`harnesses`): one the home can start -- ag's config.toml has an entry for it
     whose command is on the PATH."""
@@ -254,6 +319,16 @@ class Change(Base):
 
 
 @dataclass
+class Cut(Base):
+    """Where `events` cut a body of an event to its preview: its path in the event (keys and indexes: ["parts", 3,
+    "text"]), its whole size (a string's characters, a list's items) and how much of it was kept. `event_body` answers
+    it whole."""
+    path: List[Any]
+    size: int
+    kept: int
+
+
+@dataclass
 class Event(Base):
     row: int
     type: str
@@ -262,6 +337,46 @@ class Event(Base):
     text: Optional[str]
     payload: Any = None
     properties: Dict[str, Any] = field(default_factory=dict)   # kept beside it by ag: its channel, an app's own, ...
+    parts: List[Dict[str, Any]] = field(default_factory=list)  # a conversation's event as its harness's rules read it
+    cut: List[Cut] = field(default_factory=list)               # where `events` cut its bodies to a preview
+
+
+@dataclass
+class Withdrawn(Base):
+    """An event of the agent's ag withdrew: stored for a model call hung up on (Esc) and not sent again -- in no context
+    since. `read`: the call's read (None: not known); `at`: when."""
+    row: int
+    read: Optional[int] = None
+    at: Optional[float] = None
+
+
+@dataclass
+class Read(Base):
+    """One model call of the agent's, as ag's read log has it: its id, when ag read its context, and the row of the
+    event it answered (the newest it carried)."""
+    id: int
+    at: Optional[float]
+    row: Optional[int] = None
+
+
+@dataclass
+class EventPage(Base):
+    """A page of an agent's events (`events`; agent_layer/log/events.py): from row `first` on, oldest first; `next` the
+    cursor -- every event of the agent from `first` to it is in this page -- and `more` whether more came before the
+    page's end (past its limit: read on from `next`); `newest` the database's newest row as it was read, which bounds
+    it; `remade` a database with fewer rows than the cursor (made again: read it from its start). With them what
+    changes in place, whole: the agent's events withdrawn now; and its model calls after the read cursor asked
+    (`reads_next` the cursor on, `reads_more` more past the limit)."""
+    events: List[Event]
+    first: int
+    next: int
+    more: bool = False
+    newest: int = 0
+    remade: bool = False
+    withdrawn: List[Withdrawn] = field(default_factory=list)
+    reads: List[Read] = field(default_factory=list)
+    reads_next: int = 0
+    reads_more: bool = False
 
 
 @dataclass

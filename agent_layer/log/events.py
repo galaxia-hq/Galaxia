@@ -1,0 +1,289 @@
+"""An agent's events as AgentAPI's `events` answers them (DESIGN.md, "Step 11b: the plan"): ag's log read for one
+channel, a page at a time from a cursor -- no conversation made of them: Chat's backend makes its view of them.
+
+    page(conn, channel, ...)       the agent's events after a row (its cursor), before a row, of some types, or from
+                                   its latest turns on, `limit` at most, their bodies cut to a preview -- with what ag
+                                   keeps of the channel that changes in place (the events it withdrew) and its model
+                                   calls (ag's read log), each from a cursor of its own: a dict, AgentAPI's EventPage
+    body(conn, channel, row, path) one value of an event, whole: what a preview cut (a Cut's path)
+    cut(value, limit, path, cuts)  `value` with each body longer than `limit` cut, where it was told in `cuts`
+    openings(conn, channel)        the rows of the messages that open the agent's turns, oldest first
+
+An event, as a dict of AgentAPI's Event: {row, type, at (seconds), agent, text, payload (parsed), properties (ag's
+p_<name> columns it has, but the channel), parts, cut}. `parts`: a conversation's event (not a record of the hook's,
+the harness's record's, the platform's, the runtime's or an app's) as its harness's rules read it (data.py's `parts`,
+whole) -- the one place harness_kit's reading of a harness's own format is done -- its text and payload, the same
+again in the harness's own format, sent only where asked (`stored`); a record's parts are none, its payload says it.
+A body is any string longer than the preview, or a list whose strings come to more (a file's lines, a long detail):
+cut to it -- but the user's and the model's words and the model's thinking (a part of kind "text" in the role "user"
+or "assistant", or "thinking"; the text of a user's or the model's message), which are never cut. Each cut is told
+as {path (from the event: ["parts", 3, "text"], ["payload", "detail", "lines"]), size (the whole's: its characters,
+or its items), kept (of them)}.
+
+How a page reads: the rows after its cursor by their own order where few rows of every channel came since (NEAR);
+else by the channel's index -- or, of a few types in a long channel, by the types' (data.py's `_by_type`). Each page is
+bounded by the database's newest row, read first: SQLite gives each row the next id as it is stored, and ag never
+deletes one, so every row a later read finds is after it -- a database made again (fewer rows than the cursor) is said
+(`remade`).
+"""
+
+import json
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+import harness_kit
+from harness_kit import Kind
+
+from . import data
+
+#: The most of a body sent (characters), unless asked otherwise: as much of a command's output as Chat shows.
+PREVIEW = 4000
+#: How many events a page holds, unless asked otherwise; and the most it may.
+LIMIT = 2000
+MOST = 20_000
+#: Rows of every channel after a cursor few enough to read by their own order: more, by the channel's index.
+NEAR = 5000
+#: The records: what the hook, the harness's record, the platform and the runtime say of a session, and the apps'
+#: records -- each read by its payload, not as the conversation (data.py's RECORDS, APP_RECORDS; an app's own types are
+#: named `<app>.<what>`).
+RECORDS = frozenset(data.RECORDS + data.APP_RECORDS)
+#: The types whose readable text is the user's or the model's own words: never cut.
+WORDS = frozenset({"user_message", "agent_message", "agent_reasoning"})
+#: The kinds of a user message that open a turn (`openings`): the user's words, a command they typed.
+OPENS = frozenset({Kind.USER, Kind.USER_COMMAND})
+
+
+def is_record(type_name: str) -> bool:
+    return type_name in RECORDS or "." in type_name
+
+
+# ---------------------------------------------------------------- bodies cut
+
+
+def _chars(value) -> int:
+    """About how many characters `value` comes to: its strings' (a list's or a dict's, all of them)."""
+    if isinstance(value, str):
+        return len(value)
+    if isinstance(value, list):
+        return sum(_chars(v) for v in value) + len(value)
+    if isinstance(value, dict):
+        return sum(len(k) + _chars(v) for k, v in value.items())
+    return 4
+
+
+def cut(value, limit: int, path: List[Any], cuts: List[dict]):
+    """`value` with every body longer than `limit` cut to it (module doc) -- a string to its first `limit` characters, a
+    list to its items while their characters come to `limit` (at least its first) -- each cut told in `cuts`, by its
+    path from `path`. A dict's keys are kept, each value cut on its own."""
+    if isinstance(value, str):
+        if len(value) <= limit:
+            return value
+        cuts.append({"path": list(path), "size": len(value), "kept": limit})
+        return value[:limit]
+    if isinstance(value, list):
+        if _chars(value) <= limit:
+            return value
+        out, used = [], 0
+        for i, item in enumerate(value):
+            size = _chars(item)
+            if out and used + size > limit:
+                cuts.append({"path": list(path), "size": len(value), "kept": len(out)})
+                return out
+            out.append(cut(item, limit, path + [i], cuts))
+            used += min(size, limit)
+        return out
+    if isinstance(value, dict):
+        return {k: cut(v, limit, path + [k], cuts) for k, v in value.items()}
+    return value
+
+
+def _words(part: dict) -> bool:
+    """Whether a part is the user's or the model's words, or its thinking: never cut."""
+    return part.get("kind") == "thinking" or (part.get("kind") == "text" and part.get("role") in ("user", "assistant"))
+
+
+# ---------------------------------------------------------------- reading
+
+
+class _Columns:
+    """What a page reads its rows with, worked out once: ag's columns of the events, its types by id."""
+
+    def __init__(self, conn):
+        cols = data._columns(conn, "events")
+        self.ok = data.CHANNEL in cols
+        self.props = [c for c in sorted(cols) if c.startswith("p_") and c != data.CHANNEL]
+        self.names = {tid: name for tid, name in conn.execute("SELECT event_type_id, name FROM event_types")}
+        self.ids = {name: tid for tid, name in self.names.items()}
+        self.select = ("SELECT e.row_id, e.event_type_id, e.inserted_at, e.text, e.payload_json"
+                       + "".join(f", e.{c}" for c in self.props) + " FROM events e")
+
+
+def _event(r, cols: _Columns, channel: str, harness: Optional[str], preview: Optional[int], stored: bool) -> dict:
+    """One row (`_Columns.select`'s) as an event (module doc), its bodies cut to `preview` (None: none); a
+    conversation's event with its text and payload as stored (`stored`), else its parts alone."""
+    typ = cols.names.get(r[1]) or "?"
+    raw, text = r[4], r[3]
+    properties = {c[2:]: r[5 + i] for i, c in enumerate(cols.props) if r[5 + i] is not None}
+    record = is_record(typ)
+    payload = None
+    if record or stored:
+        try:
+            payload = json.loads(raw) if raw else None
+        except ValueError:
+            payload = raw
+    parts = [] if record else data.parts(typ, raw, text, None, harness, properties.get("kind"))
+    if not (record or stored):
+        text = None
+    cuts: List[dict] = []
+    if preview is not None:
+        if text is not None and typ not in WORDS:
+            text = cut(text, preview, ["text"], cuts)
+        payload = cut(payload, preview, ["payload"], cuts)
+        parts = [p if _words(p) else cut(p, preview, ["parts", i], cuts) for i, p in enumerate(parts)]
+    return {"row": r[0], "type": typ, "at": data._seconds(r[2]), "agent": channel, "text": text, "payload": payload,
+            "properties": properties, "parts": parts, "cut": cuts}
+
+
+def _rows(conn, cols: _Columns, channel: str, first: int, upper: int, ids: Optional[List[int]], skip: List[int],
+          n: int) -> list:
+    """The channel's rows from `first` to `upper`, of the types `ids` alone (None: any) and none of `skip`, oldest
+    first, `n` at most (module doc: by which index)."""
+    if upper < first or (ids is not None and not ids):
+        return []
+    marks = lambda xs: ", ".join("?" * len(xs))                          # noqa: E731
+    kinds, args = "", []
+    if ids is not None:
+        kinds, args = f" AND +e.event_type_id IN ({marks(ids)})", list(ids)
+    if skip:
+        kinds += f" AND +e.event_type_id NOT IN ({marks(skip)})"
+        args += list(skip)
+    if upper - first < NEAR:                         # few rows of every channel: by their own order
+        where = f"e.row_id >= ? AND e.row_id <= ? AND ifnull(+e.{data.CHANNEL}, '') = ?"
+        head = [first, upper, channel]
+    elif ids is not None and _by_type(conn, channel, ids):   # a few types of a long channel: by the types' index
+        where = (f"e.event_type_id IN ({marks(ids)}) AND e.row_id >= ? AND e.row_id <= ? "
+                 f"AND ifnull(+e.{data.CHANNEL}, '') = ?")
+        head = [*ids, first, upper, channel]
+    else:                                            # by the channel's index
+        where = f"ifnull(e.{data.CHANNEL}, '') = ? AND e.row_id >= ? AND e.row_id <= ?"
+        head = [channel, first, upper]
+    return conn.execute(f"{cols.select} WHERE {where}{kinds} ORDER BY e.row_id LIMIT ?", [*head, *args, n]).fetchall()
+
+
+def _by_type(conn, channel: str, ids: Sequence[int]) -> bool:
+    """data.py's `_by_type`, of the types by their ids."""
+    names = [n for n, in conn.execute(f"SELECT name FROM event_types WHERE event_type_id IN "
+                                       f"({', '.join('?' * len(ids))})", list(ids))]
+    return bool(names) and data._by_type(conn, channel, names)
+
+
+def openings(conn, channel: str) -> List[int]:
+    """The rows of the messages that open the agent's turns, oldest first: its user messages of the kinds OPENS, as
+    stored (their `kind`) or as its harness's rules read their text -- not one written as a turn ran (MID_TURN), an
+    answer to what it asked (ASK_REPLY), nor a subagent's report handed back. Read on from the last read (data.py's
+    `_rows_of`)."""
+    harness = data._harness(conn, channel)
+    out = []
+    for m in data._rows_of(conn, channel, "user_message"):
+        kind = m[data.ROW_KIND] or harness_kit.words(m[data.ROW_TEXT] or "", harness)[0]
+        if kind in OPENS:
+            out.append(m[data.ROW_ID])
+    return out
+
+
+def withdrawn(conn, channel: str) -> List[dict]:
+    """The channel's events ag withdrew, now: [{row, read (the read of the call it came with; None: not known), at}],
+    by their rows -- few: those of calls hung up on (`_withdrawn`, each looked up by its row)."""
+    if "_withdrawn" not in data._tables(conn):
+        return []
+    return [{"row": row, "read": read, "at": data._seconds(at)} for row, read, at in conn.execute(
+        f"SELECT w.row_id, w.read_id, w.withdrawn_at FROM _withdrawn w CROSS JOIN events e ON e.row_id = w.row_id "
+        f"WHERE ifnull(+e.{data.CHANNEL}, '') = ? ORDER BY w.row_id", (channel,))]
+
+
+def reads(conn, channel: str, after: int, first: int, limit: int) -> Tuple[List[dict], int, bool]:
+    """The channel's model calls (ag's read log) after read `after` (-1: from the newest before row `first` -- the
+    call that came before the page's events -- or the first), oldest first, `limit` at most: ([{id, at, row (the event
+    it answered)}], the cursor to read on from, more)."""
+    if data.CHANNEL not in data._columns(conn, "_reads"):
+        return [], max(after, 0), False
+    if after < 0:
+        got = conn.execute(f"SELECT max(read_id) FROM _reads WHERE ifnull({data.CHANNEL}, '') = ? AND row_id < ?",
+                           (channel, first)).fetchone()[0]
+        after = got - 1 if got is not None else 0
+    rows = conn.execute(f"SELECT read_id, read_at, row_id FROM _reads WHERE ifnull({data.CHANNEL}, '') = ? "
+                        f"AND read_id > ? ORDER BY read_id LIMIT ?", (channel, after, limit + 1)).fetchall()
+    more = len(rows) > limit
+    rows = rows[:limit]
+    out = [{"id": r[0], "at": data._seconds(r[1]), "row": r[2]} for r in rows]
+    return out, (out[-1]["id"] if out else after), more
+
+
+def page(conn, channel: str, after: int = 0, before: Optional[int] = None, types: Optional[Sequence[str]] = None,
+         skip: Optional[Sequence[str]] = None, turns: Optional[int] = None, limit: int = LIMIT,
+         preview: Optional[int] = PREVIEW, stored: bool = False, reads_after: Optional[int] = None) -> dict:
+    """A page of the channel's events (module doc): those after row `after` and before row `before` (None: to the
+    newest), of `types` alone (None: any) and none of `skip`, `limit` at most -- from the `turns`-th newest message
+    that opens a turn (`openings`), where that is later; a conversation's event its parts alone, or with its text and
+    payload as stored too (`stored`). {events, first, next, more, newest, remade, withdrawn, reads,
+    reads_next, reads_more}: `next` the cursor -- every event of the channel from `first` to it is in this page --,
+    `more` whether events past `limit` come before `before`; `reads` the channel's model calls after `reads_after`
+    (`reads`; None: none read)."""
+    after = max(0, int(after or 0))
+    limit = max(1, min(int(limit), MOST))
+    top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+    out = {"events": [], "first": after + 1, "next": after, "more": False, "newest": top, "remade": after > top,
+           "withdrawn": [], "reads": [], "reads_next": max(reads_after or 0, 0), "reads_more": False}
+    cols = _Columns(conn)
+    if out["remade"] or not cols.ok:
+        return out
+    first = after + 1
+    if turns is not None:
+        opens = openings(conn, channel)
+        if turns <= 0:
+            first = top + 1
+        elif len(opens) >= turns:
+            first = max(first, opens[-turns])
+    upper = top if before is None else min(top, int(before) - 1)
+    ids = None if types is None else [cols.ids[t] for t in types if t in cols.ids]
+    skipped = [cols.ids[t] for t in skip or () if t in cols.ids]
+    rows = _rows(conn, cols, channel, first, upper, ids, skipped, limit + 1)
+    more = len(rows) > limit
+    rows = rows[:limit]
+    harness = data._harness(conn, channel)
+    out.update(events=[_event(r, cols, channel, harness, preview, stored) for r in rows], first=first, more=more,
+               next=rows[-1][0] if more else max(after, upper), withdrawn=withdrawn(conn, channel))
+    if reads_after is not None:
+        out["reads"], out["reads_next"], out["reads_more"] = reads(conn, channel, int(reads_after), first, limit)
+    return out
+
+
+class NoSuch(LookupError):
+    """No such event of the channel, or nothing at that path of it."""
+
+
+def body(conn, channel: str, row: int, path: Sequence[Any]) -> Any:
+    """The value at `path` of the channel's event of row `row` (its form in `page`, nothing cut): a body a preview cut,
+    by its Cut's path. NoSuch: no such event of the channel, or no such path in it."""
+    cols = _Columns(conn)
+    if not cols.ok:
+        raise NoSuch(f"no event {row}")
+    r = conn.execute(f"{cols.select} WHERE e.row_id = ? AND ifnull(+e.{data.CHANNEL}, '') = ?",
+                     (int(row), channel)).fetchone()
+    if r is None:
+        raise NoSuch(f"no event {row} of {channel}")
+    value: Any = _event(r, cols, channel, data._harness(conn, channel), None, True)
+    for step in path:
+        if isinstance(value, dict) and isinstance(step, str) and step in value:
+            value = value[step]
+        elif isinstance(value, list) and isinstance(step, int) and not isinstance(step, bool) and 0 <= step < len(value):
+            value = value[step]
+        else:
+            raise NoSuch(f"event {row}: nothing at {list(path)}")
+    return value
+
+
+def empty(after: int = 0, reads_after: Optional[int] = None) -> dict:
+    """The page of a channel with no database yet: nothing in it."""
+    return {"events": [], "first": max(0, after) + 1, "next": max(0, after), "more": False, "newest": 0,
+            "remade": False, "withdrawn": [], "reads": [], "reads_next": max(reads_after or 0, 0), "reads_more": False}
+
