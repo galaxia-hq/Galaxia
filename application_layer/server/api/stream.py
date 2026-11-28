@@ -72,13 +72,13 @@ def stream(srv: Parts, gatherer: Optional[str] = None, channel: Optional[str] = 
         return agent_pane.chat_of(agents, g, c)
 
     def home_of(woken: bool):
-        """The home's read (sync's `Version`), or LEFT while the dashboard's database stays locked past store.TIMEOUT
+        """The home's read (sync's `Version`), or LEFT while the platform's database stays locked past store.TIMEOUT
         (the application's reads of it, or the agent layer's: its Refused): the page keeps the one it has, and the
         stream reads it again at its next wake, or KEEPALIVE seconds on."""
         try:
             return srv.home_view(woken, versioned=True)
         except (sqlite3.OperationalError, Refused) as exc:
-            print(f"dashboard: the home not read now ({exc}); kept as the page has it", file=sys.stderr, flush=True)
+            print(f"platform: the home not read now ({exc}); kept as the page has it", file=sys.stderr, flush=True)
             return LEFT
 
     def home_event(woken: bool) -> Optional[bytes]:

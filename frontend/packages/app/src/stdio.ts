@@ -1,4 +1,4 @@
-// The process an app's backend runs in, as the dashboard starts it (the interface's README, "An app's process"): its
+// The process an app's backend runs in, as the platform starts it (the interface's README, "An app's process"): its
 // stdin and stdout the protocol's, its stderr its log; marked GALAXIA_APP (its name); its clock held behind the
 // computer's by GALAXIA_CLOCK_BEHIND seconds, where set (a test harness's fixed clock). As galaxia_app's take_stdio and
 // held_clock, both done as @galaxia/app is first imported in such a process -- before the app's own modules run -- so
@@ -13,7 +13,7 @@ import fs from "node:fs";
 import net from "node:net";
 import type { Readable, Writable } from "node:stream";
 
-/** The app's name, which the dashboard starts its process with. */
+/** The app's name, which the platform starts its process with. */
 export const NAME_ENV = "GALAXIA_APP";
 /** Seconds the app's clock is behind the computer's: a test harness's fixed clock, which its apps keep too. */
 export const CLOCK_ENV = "GALAXIA_CLOCK_BEHIND";
@@ -22,7 +22,7 @@ let taken: { input: Readable; output: Writable } | null = null;
 let startedAs = "";
 let held = false;
 
-/** The name the dashboard started this process with ("" for none: not an app's process). */
+/** The name the platform started this process with ("" for none: not an app's process). */
 export const startedName = (): string => startedAs || process.env[NAME_ENV] || "";
 
 /** A new descriptor of what `fd` is, close-on-exec: null where there is no /dev/fd. */

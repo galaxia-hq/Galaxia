@@ -42,8 +42,8 @@ async function heed(page: Page, pick: string) {
 
 type Item = Record<string, unknown>;
 /** The connection of Notifications' panel (its origin's /_galaxia/ws), passed through the test: `each` given every
- * stream item the dashboard sends (its call, its id) -> the item to send on (null: none), and its socket; `take`, each
- * call the panel makes -> its answer here (undefined: passed on to the dashboard). */
+ * stream item the platform sends (its call, its id) -> the item to send on (null: none), and its socket; `take`, each
+ * call the panel makes -> its answer here (undefined: passed on to the platform). */
 async function cornerRouted(
   page: Page,
   each: (call: string, id: number, item: Item, ws: WebSocketRoute) => Item | null,

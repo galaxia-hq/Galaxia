@@ -1,4 +1,4 @@
-// In the app's dashboard page (frontend/desktop/DESIGN.md, "A tab in its pane"): tells the page it is in the app, and takes from
+// In the app's platform page (frontend/desktop/DESIGN.md, "A tab in its pane"): tells the page it is in the app, and takes from
 // the page where each native page goes -- the page works it out from what its apps' panels report (the panel
 // kit's ui.nativePlace: frontend/compositor/src/features/apps/native.ts), each frame: where the panel's element is in the window, the page it
 // asks shown there, whether something covers it, and whose it is (its app) -- so the app keeps that page over it, or,
@@ -60,7 +60,7 @@ const aWord = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
 contextBridge.exposeInMainWorld("agApp", {
   native: true,
-  focusDashboard: () => ipcRenderer.send("ag:focus"), // the keys back to the dashboard from a native page
+  focusPlatform: () => ipcRenderer.send("ag:focus"), // the keys back to the platform from a native page
   raise: () => ipcRenderer.send("ag:raise"), // the window brought to the front (a notification of the page's clicked)
   place: (stages: unknown) => {
     const list: Stage[] = (Array.isArray(stages) ? stages : []).filter((s) => s && typeof s === "object").map((s) => ({

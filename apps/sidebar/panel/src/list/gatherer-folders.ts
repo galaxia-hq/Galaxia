@@ -1,5 +1,5 @@
 // FOLDERS OF GATHERERS (gatherer_folders.py, `home.gatherer_folders`: {folders: [{id, parent, name}], filed: {gatherer:
-// folder id}}), kept by the server so every dashboard on this home shows the same: above the gatherers, only to organise
+// folder id}}), kept by the server so every platform on this home shows the same: above the gatherers, only to organise
 // the list. None kept: the list as without them, every gatherer at its top. One holds gatherers and folders of gatherers
 // and nothing else: no actor is started in one, none is counted on its line -- its buttons, on hover: a folder in it,
 // rename (F2), delete (what is in it moves up a level). A folder made outside every group -- from the list's head (its
@@ -26,7 +26,7 @@ import type { Gatherer } from "./types";
 
 export { GF, GFS };
 export const GF_NEW = "New folder";
-const GF_FOLDED_KEY = "ag-dashboard-gatherer-folders-folded";
+const GF_FOLDED_KEY = "ag-platform-gatherer-folders-folded";
 export const gfFolded = new Set((prefs.list(GF_FOLDED_KEY) as number[] | null) || []);
 export function gfShow(id: number, open: boolean): void {
   if (open) gfFolded.delete(id);

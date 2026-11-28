@@ -383,7 +383,7 @@ describe("what the Gatherer's model makes", () => {
     expect(asked.rows).toEqual([[2, 4]]);
     expect(asked.instruction).toContain("MEMORIES"); // the memory's system message
     expect(asked.request).toContain("only the commands");
-    expect([asked.purpose, asked.group]).toEqual(["dashboard-memory", "demo"]);
+    expect([asked.purpose, asked.group]).toEqual(["platform-memory", "demo"]);
     const running = records.kept.get(JOB.id)!;
     expect(running).toMatchObject({
       gatherer: "demo",

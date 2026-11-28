@@ -1,14 +1,14 @@
 """Notepad's backend: a plain program, run as its manifest says (`python -m notepad.backend`) -- `setup(galaxia)`
 registers what it answers on the `galaxia` object (connect()'s, or a test's FakeGalaxia's), then `galaxia.run()`
-serves it until the dashboard closes the connection.
+serves it until the platform closes the connection.
 
 - its tool `add` keeps a note as an event, and tells the open panels;
 - an agent attached is told what the notepad holds, and the panels who is attached now (`{"agents": [...]}`);
 - its panel's requests, each a route: `count` (how many notes, how many panels open), `remind` (a notification a few
   seconds later -- the panel closed meanwhile, or the page left: what a notification is for -- after the user's
   setting), `ticks` (a few server-sent events), `frames` (a stream of frames, each a head and bytes), `export` (the
-  notes written to a file in its data folder, which the dashboard serves: ranges and all), `peek?path=` (whatever file
-  it is asked for, which the dashboard serves only from the folders the app may serve), `told` (what the dashboard
+  notes written to a file in its data folder, which the platform serves: ranges and all), `peek?path=` (whatever file
+  it is asked for, which the platform serves only from the folders the app may serve), `told` (what the platform
   tells it: the panel a request comes from, who made the instance's last `add`, its home -- what Galaxia's tests check);
 - its settings ([[settings]]: how long a reminder waits, whether the panel tells its agents what the user adds), read
   once and kept as the user changes them (settings.on_change);
@@ -124,7 +124,7 @@ def setup(galaxia):
 
     @galaxia.requests.get("told")
     def told(here, query, request):
-        """What the dashboard tells it: the panel this request comes from (None: none of the instance's open panels),
+        """What the platform tells it: the panel this request comes from (None: none of the instance's open panels),
         the caller of the instance's last `add` ({channel, panel}), and the home it runs on (data.home)."""
         return {"panel": request.panel, "last_add": last_add.get(here.instance.id), "home": galaxia.data.home()}
 

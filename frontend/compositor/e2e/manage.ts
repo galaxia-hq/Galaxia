@@ -1,7 +1,7 @@
 // Manage groups -- Groups' panel (apps/groups: a first party app of the overlay slot, in a frame of its own) -- as the
 // specs drive it: opened from the settings panel (the logo); its rows found by their names -- not their switches,
 // which name groups too -- and dragged as the list's are, a change of group asked first there (in the list, done at
-// once by the default rule). What it asks of the dashboard -- Galaxia's groups.* and folders.*, on its panel's own
+// once by the default rule). What it asks of the platform -- Galaxia's groups.* and folders.*, on its panel's own
 // connection -- taken by the test (`groupsCalls`); the home it follows (home.watch) and the apps' manifests (apps.list)
 // changed on their way as the list's are (`groupsHome`).
 import type { FrameLocator, Locator, Page, WebSocketRoute } from "@playwright/test";
@@ -170,7 +170,7 @@ export async function groupsHome(
   r.list = list;
 }
 
-/** Groups' calls of the dashboard (groups.*, folders.*) taken by the test: each kept as it was made, in order -- {call,
+/** Groups' calls of the platform (groups.*, folders.*) taken by the test: each kept as it was made, in order -- {call,
  * ...its arguments} -- and answered with what `answer` makes of it (undefined: {}; thrown: refused, a Refused's kind
  * or "refused"); none passed on. */
 export async function groupsCalls(page: Page, answer: (asked: Asked) => unknown = () => ({})): Promise<Asked[]> {

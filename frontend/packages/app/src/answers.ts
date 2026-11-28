@@ -1,6 +1,6 @@
 // What a backend's handlers are given and answer, as galaxia_app's app.py has them: an Instance, a tool's Caller and its
 // ToolResult, a panel's Request and the Response to it (JSON, text, bytes, a stream of server-sent events, chunks or
-// frames, or a file the dashboard serves itself), and the desktop app's Link.
+// frames, or a file the platform serves itself), and the desktop app's Link.
 import { Buffer } from "node:buffer";
 import { FRAMES } from "./calls.gen.ts";
 import { Gone, Invalid, STATUS } from "./errors.ts";
@@ -9,7 +9,7 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 type Items<T> = Iterable<T> | AsyncIterable<T>;
 
-/** One opened copy of the app: `id` the dashboard's, `gatherer` its group, `folder` what it works on (an app with one
+/** One opened copy of the app: `id` the platform's, `gatherer` its group, `folder` what it works on (an app with one
  * per folder); `title` and `data` the app's own (what instances.onOpen sets); `name` what the user called it. */
 export interface Instance {
   readonly id: string;
@@ -100,8 +100,8 @@ export class ToolResult {
 /** What a tool handler may answer: a ToolResult, text, JSON, or nothing ("done"). */
 export type ToolAnswer = ToolResult | string | number | boolean | Record<string, unknown> | unknown[] | null | void;
 
-/** A request its panel made of the backend (/api/<path> on the app's origin): `query` holds the dashboard's own `_here`
- * -- "1" when the page asking is on the dashboard's machine; `panel`, the panel that asked (null: a request that names
+/** A request its panel made of the backend (/api/<path> on the app's origin): `query` holds the platform's own `_here`
+ * -- "1" when the page asking is on the platform's machine; `panel`, the panel that asked (null: a request that names
  * none -- a URL in an <img>, a link). */
 export class Request {
   readonly method: string;
@@ -130,7 +130,7 @@ export class Request {
   }
 }
 
-/** A file the dashboard serves for a request (Response.fileAt). */
+/** A file the platform serves for a request (Response.fileAt). */
 export interface FileAt {
   path: string;
   type: string;
@@ -149,7 +149,7 @@ export type EventItem = [string, unknown] | { event?: string; data?: unknown };
 
 /** The answer to a panel's request: a status, a body, headers -- or a stream (`events`: server-sent events; `chunks`:
  * a body sent piece by piece; `stream`: frames, each {head, data}), relayed to the panel as it comes -- or a file on disk
- * (`fileAt`), which the dashboard serves itself, in the ranges asked for. */
+ * (`fileAt`), which the platform serves itself, in the ranges asked for. */
 export class Response {
   readonly status: number;
   readonly body: Uint8Array;
@@ -202,7 +202,7 @@ export class Response {
   ): Response {
     return new Response(options.status ?? 200, "", { "Content-Type": FRAMES, ...(options.headers || {}) }, items);
   }
-  /** The file at `path` (absolute), served by the dashboard from disk, in the ranges the page asks for -- as
+  /** The file at `path` (absolute), served by the platform from disk, in the ranges the page asks for -- as
    * `mediaType` (guessed from its name when not given), inline, or (`download`) to be saved as `filename`. Only a
    * regular file under the folders the app may serve (its data folder, the instance's folder, its own folder; or, an
    * app asking `docs`, one under `root`); any other is refused (403), none there 404. */

@@ -1,4 +1,4 @@
-// What the dashboard's routes answer, generated from the server's OpenAPI schema (application_layer/server/models.py) by
+// What the platform's routes answer, generated from the server's OpenAPI schema (application_layer/server/models.py) by
 // scripts/gen-types.mjs: `pnpm gen:types` writes it again, and CI fails when it is stale. Not edited by hand: the page
 // names these types through ./types.ts.
 export interface paths {
@@ -13,7 +13,7 @@ export interface paths {
      * Manifest
      * @description The page as an app (its web app manifest, which index.html links): its name and the icons a browser installs it
      *     with -- Chrome's "Install", Safari's "Add to Dock" -- and shows in the Dock or the task bar; opened in a window of
-     *     its own at this dashboard's page.
+     *     its own at this platform's page.
      */
     get: operations["manifest_manifest_webmanifest_get"];
     put?: never;
@@ -352,7 +352,7 @@ export interface paths {
      *     terminal}.
      *
      *     A `name` event in its gatherer, put in by ag (naming.py), given to its harness's own store too (`store`: what was
-     *     done there, `error`: why not), and -- where the dashboard runs its terminal -- typed there as the harness's own
+     *     done there, `error`: why not), and -- where the platform runs its terminal -- typed there as the harness's own
      *     command once its turn is over (sessions.py's `rename`; `terminal`: held for it).
      */
     post: operations["name_api_name_post"];
@@ -737,7 +737,7 @@ export interface paths {
      *
      *     Typed into its terminal, or one opened for it (that size, that screen), or to its agent (sessions.py's `send`);
      *     a Claude Code or codex session not started here (gatherer, channel) taken into the table first (sessions.py's
-     *     `adopt`). While the codex in the dashboard's terminal asks whether to implement its plan, what to change instead
+     *     `adopt`). While the codex in the platform's terminal asks whether to implement its plan, what to change instead
      *     ("No, stay in Plan mode", then the message); refused while it waits on a question there (`dialog`), and while its
      *     terminal's message box is not there, empty, to take it -- a dialog, a menu, a question, a permission asked, or
      *     something typed there and not sent: the error then has `box` (sessions.py's NotAtBox). The message goes as typed:
@@ -806,7 +806,7 @@ export interface paths {
      * @description {session_id, id, choice}: what it asks (data.py's `asking`: a question, a plan, a permission -- the one whose id
      *     is `id`; `call`, as the page named it before -- or a dialog only its terminal's screen shows, `shown_ask`'s: a menu
      *     as it starts, a permission no hook reported), answered with `choice` (answers.py; a dialog's, {"pick": its option})
-     *     -> the answer. The one path for every kind: the dashboard's terminal for the session answered with its dialog's
+     *     -> the answer. The one path for every kind: the platform's terminal for the session answered with its dialog's
      *     keys (sessions.py's `answer`).
      */
     post: operations["answer_ask_api_answer_post"];
@@ -1198,7 +1198,7 @@ export interface paths {
     };
     /**
      * Apps Mark
-     * @description An app's mark (its manifest's `mark`), from the dashboard's own origin: the badge on an agent it started.
+     * @description An app's mark (its manifest's `mark`), from the platform's own origin: the badge on an agent it started.
      */
     get: operations["apps_mark_apps_mark__name__svg_get"];
     put?: never;
@@ -1466,7 +1466,7 @@ export interface components {
     /**
      * Actor
      * @description An actor, as the list shows it (data.py's `_agents`; one started here with no message yet, `_with_started`'s),
-     *     with its session, if the dashboard has one, and its avatar (avatars.py's `attach`).
+     *     with its session, if the platform has one, and its avatar (avatars.py's `attach`).
      */
     Actor: {
       channel: string;
@@ -1873,7 +1873,7 @@ export interface components {
       config?: boolean;
       /** @description the apps installed: the app manager */
       manage_apps?: boolean;
-      /** @description the dashboard's notifications, said and settled */
+      /** @description the platform's notifications, said and settled */
       notifications?: boolean;
       /** @description the system tier's: other apps' contributions drawn at its places, a command picked there run (1.4) */
       contributions?: boolean;
@@ -2219,7 +2219,7 @@ export interface components {
       label: string;
       /** @description its mark, an SVG */
       mark: string | null;
-      /** @description the dashboard runs it: it can start and resume its sessions */
+      /** @description the platform runs it: it can start and resume its sessions */
       runs: boolean;
       fullscreen: boolean;
       stopped: components["schemas"]["StoppedSays"];
@@ -2274,8 +2274,8 @@ export interface components {
     Holder: {
       pid: number;
       by: string | null;
-      /** @description the dashboard's own terminal, or a process under it */
-      dashboard?: boolean;
+      /** @description the platform's own terminal, or a process under it */
+      platform?: boolean;
     };
     /**
      * Home
@@ -2572,7 +2572,7 @@ export interface components {
     };
     /**
      * Name
-     * @description An actor's name (data.py's `_names`): the reader's (`by` "user"), else its harness's own, or the dashboard's.
+     * @description An actor's name (data.py's `_names`): the reader's (`by` "user"), else its harness's own, or the platform's.
      */
     Name: {
       text: string;
@@ -2787,7 +2787,7 @@ export interface components {
     };
     /**
      * Session
-     * @description A session the dashboard started or keeps (sessions.py's table, with `list`'s state of it now).
+     * @description A session the platform started or keeps (sessions.py's table, with `list`'s state of it now).
      */
     Session: {
       session_id: string;
@@ -2807,9 +2807,9 @@ export interface components {
       role: string | null;
       over: string | null;
       harness_id: string | null;
-      /** @description its messages waiting in the dashboard's queue */
+      /** @description its messages waiting in the platform's queue */
       queued: string[];
-      /** @description the dashboard runs it in a terminal */
+      /** @description the platform runs it in a terminal */
       terminal: boolean;
       answer: {
         [key: string]: unknown;
@@ -2823,7 +2823,7 @@ export interface components {
       } | null;
       fullscreen: boolean;
       pid: number | null;
-      /** @description when the dashboard's process of it started */
+      /** @description when the platform's process of it started */
       since: number | null;
       sent: components["schemas"]["Sent"][];
     };
@@ -3119,13 +3119,13 @@ export interface components {
     /**
      * Waits
      * @description What waits for the agent's next step (chat_view.py's `waiting`): held by its harness for its turn's end
-     *     ("queued"), sent from Chat while it worked ("chat"), or in the dashboard's own queue for it ("dashboard").
+     *     ("queued"), sent from Chat while it worked ("chat"), or in the platform's own queue for it ("platform").
      */
     Waits: {
       text: string;
       cid: string | null;
       /** @enum {string} */
-      how: "queued" | "chat" | "dashboard";
+      how: "queued" | "chat" | "platform";
     };
     /**
      * Work

@@ -1,5 +1,5 @@
 // FOLDERS (folders.py, `home.folders`: {gatherer: {folders: [{id, parent, name}], filed: {channel: folder id}}}), kept by
-// the server so every dashboard on this home shows the same: the list as a tree, each gatherer its top folder -- what
+// the server so every platform on this home shows the same: the list as a tree, each gatherer its top folder -- what
 // each box lists, and in which order, is tree.ts's and model.ts's. A folder is folded till opened (kept in this
 // browser); folded, its actors open in a pane stay in view under it. Folders only organise the list: what a gatherer's
 // actors share of one another's context is the gatherer's, whatever folder each is in. A folder CLOSED (its ×,
@@ -35,7 +35,7 @@ export const actorsWithin = (g: Gatherer, id: number | null): Actor[] => LT.acto
 export const shownClosed = (g: Gatherer, f: Folder | null): boolean => LT.shownClosed(CTX, g, f);
 // Each folder open or not (its key: its gatherer, its id), kept in this browser; a folder made, or one an actor is put
 // in, opened
-const FOLDERS_OPEN_KEY = "ag-dashboard-folders-open";
+const FOLDERS_OPEN_KEY = "ag-platform-folders-open";
 export const foldersOpen = new Set((prefs.list(FOLDERS_OPEN_KEY) as string[] | null) || []);
 export const isOpenFolder = (gname: string, id: number): boolean =>
   gname === GF ? !gfFolded.has(id) : foldersOpen.has(folderKey(gname, id));

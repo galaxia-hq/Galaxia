@@ -1,4 +1,4 @@
-// A view drawn by React for code that builds nodes -- the reader's own views (agDashboard's helpers), the old page's --
+// A view drawn by React for code that builds nodes -- the reader's own views (agPlatform's helpers), the old page's --
 // in a node of its own: the node a mount of the page's root (mounts.tsx), so its events reach React wherever the node
 // is put. Such a node is often made again at each draw and the old one dropped: those off the page are let go of, but
 // the newest NODES_KEPT.

@@ -14,7 +14,7 @@
 //
 // A refusal is the SDK's: 400 {"error": "invalid", message} (no such record id, a record not one), 404 a view that is
 // not one. The hot path -- an agent's view, send, Esc, its terminal, its files -- never comes here: Chat's panel calls
-// the dashboard for those (the system tier's `chat`).
+// the platform for those (the system tier's `chat`).
 import path from "node:path";
 import { Invalid, NotFound, Response, type Galaxia } from "@galaxia/app";
 import { Records, type RecordsOptions } from "./records.ts";
@@ -40,7 +40,7 @@ export function setup(galaxia: Galaxia, o: ChatOptions = {}): void {
     }));
 
   galaxia.requests.get("records", async (_here, query) => {
-    const group = String(query.group || ""); // (not `gatherer`: the dashboard's word, the instance's group)
+    const group = String(query.group || ""); // (not `gatherer`: the platform's word, the instance's group)
     if (!group) throw new Invalid("records: whose? (?group=<group>)");
     return (await open()).records.list(group);
   });

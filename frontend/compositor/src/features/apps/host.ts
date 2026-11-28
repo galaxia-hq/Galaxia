@@ -5,7 +5,7 @@
 // the page: the panel's `galaxia.ui` calls come here by postMessage, from the app's origin only, and are answered as
 // calls.ts says. What the panel is told of the page (the theme, the agent in focus, the group's actors, a native page's
 // still picture) goes back the same way. The rest of its calls, and its handlers' calls, go over its own connection to
-// the dashboard (api/panel_socket.py): the page hands it a handler's call through the dashboard (`intent`).
+// the platform (api/panel_socket.py): the page hands it a handler's call through the platform (`intent`).
 // The layout (src/features/layout/app-panels.ts) keeps the pane among its others, as it keeps an actor's -- and
 // MINIMIZES it by the rules an actor's pane is minimized by (features/layout/mins.ts; protocol 1.3), telling it so here
 // (`minimized`): its panel told its mode (ui.mode), and drawn either in its own small form (its manifest's `[panel]
@@ -85,7 +85,7 @@ export function startedInSight(): Promise<void>[] {
 
 /** A handler's call for the panel (the definition's panel handlers), from the page's own name for it: a link to
  * something in the app opened (its `link`), one of its notices clicked (`notice_opened`), any other intent (`intent`) --
- * handed to the panel over its own connection, by the dashboard (/api/apps/handle: api/panel_socket.py). */
+ * handed to the panel over its own connection, by the platform (/api/apps/handle: api/panel_socket.py). */
 function handlerOf(kind: string, data: Record<string, unknown>): [string, Record<string, unknown>] {
   if (kind === "link") return ["link", data];
   if (kind === "notice") return ["notice_opened", { where: data.where ?? null, id: data.id }];
@@ -96,7 +96,7 @@ function handlerOf(kind: string, data: Record<string, unknown>): [string, Record
 export class AppPane {
   readonly node: HTMLElement;
   readonly frame: HTMLIFrameElement;
-  /** Its panel's own connection to the dashboard (api/panel_socket.py), as the panel names it once it is open. */
+  /** Its panel's own connection to the platform (api/panel_socket.py), as the panel names it once it is open. */
   private conn = "";
   private base: Stream | null = null;
   private attached: string[] = [];
@@ -159,7 +159,7 @@ export class AppPane {
       "sandbox",
       "allow-scripts allow-same-origin allow-forms allow-popups allow-downloads allow-modals",
     );
-    // a page of its own may go full screen (pdf.js's presentation mode), as one on the dashboard's origin may: another
+    // a page of its own may go full screen (pdf.js's presentation mode), as one on the platform's origin may: another
     // origin is let only as `allow` says (WebKit says a check it fails as an error of the page's)
     this.frame.setAttribute("allow", "fullscreen");
     // its panel closed (the app left open): a small × over its frame's top right corner, which the panel keeps clear
@@ -286,7 +286,7 @@ export class AppPane {
   }
 
   /** (1.4) `item` dropped on its panel at (`x`, `y`), its own coordinates: handed to its `drop` handler over its own
-   * connection (through the dashboard) -> whether it took it. */
+   * connection (through the platform) -> whether it took it. */
   async drop(item: DragItem, x: number, y: number): Promise<boolean> {
     if (!this.conn) return false;
     const got = await post<{ value?: unknown }>("/api/apps/handle", {
@@ -339,7 +339,7 @@ export class AppPane {
     );
   }
 
-  /** The app, the instance's group and its id: what the dashboard's /api/apps routes name an instance by. */
+  /** The app, the instance's group and its id: what the platform's /api/apps routes name an instance by. */
   where(): { app: string; gatherer: string; instance: string } {
     return { app: this.app.name, gatherer: this.instance.gatherer, instance: this.instance.id };
   }

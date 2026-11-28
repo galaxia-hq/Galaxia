@@ -51,7 +51,7 @@ request<T = unknown>(path: string, body?: unknown, options?: GalaxiaRequestOptio
 stream(path: string, query?: Record<string, string | number | boolean>): GalaxiaStream<GalaxiaFrame>;`,
   `/** The URL of its backend's /api/<path> for this instance, as galaxia.request asks it: for what the page loads by itself (an <img src>, a link to download, a video), which names no panel. 1.2 */
 url(path: string, query?: Record<string, string | number | boolean | null | undefined>): string;`,
-  `/** Whether this dashboard serves the call \`name\` here: named as this object has it ("agents.interrupt", "ui.nativePlace") or as the definition does ("ui.native_place"). 1.2 */
+  `/** Whether this platform serves the call \`name\` here: named as this object has it ("agents.interrupt", "ui.nativePlace") or as the definition does ("ui.native_place"). 1.2 */
 has(name: string): boolean;`,
   `/** In a popup's own page (galaxia.ui.popup), what it is and the panel that opened it, at the other end of their port; null in a panel. 1.3 */
 readonly popup: GalaxiaPopupSelf | null;`,
@@ -303,7 +303,7 @@ export interface GalaxiaPopupSelf {
 export interface Galaxia {
   readonly protocol: GalaxiaProtocol;
   readonly instance: GalaxiaInstance;
-  /** The dashboard's own origin, as the panel's connection's hello says it: where what the page shows is served (an actor's avatar, /avatars/<name>.svg; an app's mark, /apps/mark/<app>.svg). */
+  /** The platform's own origin, as the panel's connection's hello says it: where what the page shows is served (an actor's avatar, /avatars/<name>.svg; an app's mark, /apps/mark/<app>.svg). */
   readonly origin: string;
 ${OWN_TOP.map((m) => m.replace(/^/gm, "  ")).join("\n")}
 ${Object.entries(parts)

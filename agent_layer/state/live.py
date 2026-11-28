@@ -100,7 +100,7 @@ class Hub:
         the home shows besides its actors' data (sessions started here, what the reader hid or saved);
         "file": the gatherer's files changed (the Fallback's) -- told of already, if ag told of a change of
         it lately, with the channel; else what ag wrote (ag/ag_tools/notify.py's, with its `row`), or "" (the
-        dashboard's)."""
+        platform's)."""
         if what == "llm" and self.on_llm:
             self.on_llm()
         g = gatherer_key(gatherer) if gatherer else None
@@ -136,7 +136,7 @@ class Listener:
         folder = os.path.join(home.HOME, LISTENERS)
         try:
             os.makedirs(folder, exist_ok=True)
-            self.path = os.path.join(folder, f"dashboard-{os.getpid()}-{id(self) & 0xffff:x}.sock")
+            self.path = os.path.join(folder, f"platform-{os.getpid()}-{id(self) & 0xffff:x}.sock")
             if os.path.exists(self.path):
                 os.unlink(self.path)
             self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)

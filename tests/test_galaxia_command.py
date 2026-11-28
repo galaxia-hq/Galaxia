@@ -31,7 +31,7 @@ def free_port() -> int:
 
 
 class HelpTest(unittest.TestCase):
-    def test_it_says_its_commands_and_the_platform_never_the_dashboard(self):
+    def test_it_says_its_commands_and_the_platform_never_the_platform(self):
         got = galaxia("--help")
         self.assertEqual(got.returncode, 0, got.stderr)
         for command in ("galaxia [start]", "galaxia stop", "galaxia restart", "galaxia status", "galaxia apps",

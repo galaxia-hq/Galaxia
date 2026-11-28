@@ -9,8 +9,8 @@ moment, so its parts never disagree.
       current:    {state, turn, doing, failing, asking}: the latest turn's state -- opening, working, asking, done,
                   stopped (`stopped`: how) or idle (no turn) -- and `turn` its n ("opening" for the opening)
       waiting:    what waits for the agent's next step: [{text, cid, how}] -- "queued" in the harness, held for its
-                  turn's end; "chat", sent from Chat while it worked, not yet in its record; "dashboard", in the
-                  dashboard's own queue for its terminal
+                  turn's end; "chat", sent from Chat while it worked, not yet in its record; "platform", in the
+                  platform's own queue for its terminal
       taken_back: the message Esc took back before any of its answer came (data.py's `taken_back`), {text, cid, at}
       version:    what changed it: the same version, the same view
       turns_from, turns_count: which of the turns `turns` are -- the latest files.WINDOW, unless asked for others
@@ -48,7 +48,7 @@ from home_kit import store
 OPENING, WORKING, ASKING, DONE, STOPPED, IDLE = "opening", "working", "asking", "done", "stopped", "idle"
 #: A send from Chat the harness has not had for this long: said so (its terminal may be asking something first).
 UNSEEN_SECONDS = reducer.UNSEEN_SECONDS
-#: How much later than the message it became a send may say it was sent (seconds): none, as the dashboard keeps a send
+#: How much later than the message it became a send may say it was sent (seconds): none, as the platform keeps a send
 #: before it types it (sessions.py's `send`); a gatherer's sends from before that were kept once typed, ~0.2 s after.
 #: Small: the same words sent again soon after are another send.
 SENT_BEFORE = 1.0
@@ -70,7 +70,7 @@ def _said(text: Optional[str]) -> str:
 
 def _sends(conn, channel: str, session: Optional[dict]) -> List[dict]:
     """The messages sent from Chat, oldest first: [{cid, text, at}] -- as the gatherer keeps them (`chat_sent`), and as
-    the dashboard has them in memory from the moment each came, before it typed it (the session's `sent`), one by its
+    the platform has them in memory from the moment each came, before it typed it (the session's `sent`), one by its
     id. Not "/" commands, which the harness runs itself."""
     out: Dict[str, dict] = {}
     for _, f in data._facts(conn, channel, ("chat_sent",), RECORD_READ):
@@ -264,7 +264,7 @@ def _sorted_out(sends: List[dict], shown: List[tuple], backs: List[dict]) -> Tup
 def _status(conn, channel: str, session: Optional[dict], now: float) -> Tuple[reducer.Tracked, reducer.Why]:
     """The agent's state as agent_layer/state has it, and what it came of (step.py's `as_read`): its events read from
     `conn`, from their start (`replayed`), with the session's row and what is seen of its process (`data.process_of`)
-    and of its terminal (a dialog no hook reported: `data.shown_ask`; the dashboard's queue for it)."""
+    and of its terminal (a dialog no hook reported: `data.shown_ask`; the platform's queue for it)."""
     state = replayed(conn, channel) if data.CHANNEL in data._columns(conn, "events") else None
     process = data.process_of(conn, channel)
     return reducer.as_read(state, channel, now, session, _outside(session, process, now))
@@ -427,7 +427,7 @@ def _state(conn, turns: List[dict], opening: Optional[dict], backs: List[dict], 
 
 def view(conn, channel: str, session: Optional[dict] = None, now: Optional[float] = None,
          turns_from: Optional[int] = None, turns_to: Optional[int] = None) -> dict:
-    """Chat's view of the channel's conversation (module doc). `session`: the dashboard's row of the actor's session
+    """Chat's view of the channel's conversation (module doc). `session`: the platform's row of the actor's session
     (sessions.py's: `queued`, `ended`, `sent`, ...), if it has one. Of its turns, those from `turns_from` to `turns_to`
     -- None: the latest files.WINDOW, to the end (files.py's `windowed`: `turns_from` the first one's number,
     `turns_count` how many there are); each made of them all, its state of the latest."""
@@ -521,7 +521,7 @@ def view(conn, channel: str, session: Optional[dict] = None, now: Optional[float
             s = next((s for s in pending if _said(s["text"]) == _said(said)), None)
             waiting.append({"text": said, "cid": s["cid"] if s else None, "how": "queued"})
     for text in (session or {}).get("queued") or []:
-        waiting.append({"text": text, "cid": None, "how": "dashboard"})
+        waiting.append({"text": text, "cid": None, "how": "platform"})
     current = _state(conn, turns, opening, backs, state, why)
     top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
     withdrawn = conn.execute("SELECT count(*) FROM _withdrawn").fetchone()[0] if "_withdrawn" in tables else 0
@@ -555,7 +555,7 @@ def unstored(session: Optional[dict], now: Optional[float] = None) -> dict:
                    "unseen": now - s["at"] > UNSEEN_SECONDS}
     opening, back = _stop_on(opening, session)
     waiting = [{"text": s["text"], "cid": s.get("cid"), "how": "chat"} for s in sends[1:]]
-    waiting += [{"text": t, "cid": None, "how": "dashboard"} for t in (session or {}).get("queued") or []]
+    waiting += [{"text": t, "cid": None, "how": "platform"} for t in (session or {}).get("queued") or []]
     stopped = (opening or {}).get("stopped")
     _, why = reducer.as_read(None, (session or {}).get("session_id") or "", now, session, _outside(session, {}, now))
     menu = None if stopped or not (why.ask and why.ask.get("menu")) else _asked(None, why.ask)

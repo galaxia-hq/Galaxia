@@ -1,12 +1,12 @@
-"""A home for the dashboard's browser tests (frontend/compositor/e2e/): application_layer/testing/home.py's -- its group `demo` holds
+"""A home for the platform's browser tests (frontend/compositor/e2e/): application_layer/testing/home.py's -- its group `demo` holds
 a Claude Code actor and a Codex actor, each the longest conversation of a recorded session of its harness, stored at a
-fixed clock (AT) -- served by application_layer/testing/serve.py, as an app's own browser tests are, with the dashboard's
+fixed clock (AT) -- served by application_layer/testing/serve.py, as an app's own browser tests are, with the platform's
 clock an hour after (NOW), as the tests hold the page's, so every run draws the same page. The test apps (tests/apps/)
 are installed in it, and no other but Galaxia's own (apps/: Settings, the Launcher, ...); its index is read as none
 (serve.py).
 
     python tests/web_home.py HOME            build it at HOME (a folder that does not exist yet)
-    python tests/web_home.py --serve PORT    build one in a temporary folder and run the dashboard on it, at PORT,
+    python tests/web_home.py --serve PORT    build one in a temporary folder and run the platform on it, at PORT,
                                              until stopped (frontend/compositor/playwright.config.ts starts it so)
     python tests/web_home.py --snapshot FILE build one, and write the page with its data inside it to FILE
     python tests/web_home.py --serve PORT --merged
@@ -14,7 +14,7 @@ are installed in it, and no other but Galaxia's own (apps/: Settings, the Launch
                                              one in its folder "Reviews" -- and the home made one database by ag's own
                                              merge (`ag home merge`), so actors can move between the groups
 
-`--serve` starts the home's agent daemon itself, its clock held as the dashboard's, and stops it before the folder is
+`--serve` starts the home's agent daemon itself, its clock held as the platform's, and stops it before the folder is
 removed (serve.py).
 """
 import argparse
@@ -64,19 +64,19 @@ def merge_lab() -> None:
 
 
 def serve_at(port: int, merged: bool = False) -> None:
-    """A home built in a temporary folder, and the dashboard on it at `port` until stopped; the folder removed then:
+    """A home built in a temporary folder, and the platform on it at `port` until stopped; the folder removed then:
     application_layer/testing/serve.py's, with the test apps installed (tests/apps/). `merged`: made one database
     first, with a second group (merge_lab)."""
     # ag run from this checkout (the agents it starts)
     os.environ.setdefault("AG_COMMAND", f"{shlex.quote(sys.executable)} -m ag.cli")         # ag's, where it is installed
     from node_apps import CHAT_BACKEND, MEMO, built
     built(MEMO)                                     # (its backend one built file, as a TypeScript app's is)
-    built(CHAT_BACKEND)                             # and Chat's, Galaxia's own (apps/chat), for a dashboard that has it
+    built(CHAT_BACKEND)                             # and Chat's, Galaxia's own (apps/chat), for a platform that has it
     served.serve(port, TEST_APPS, before=merge_lab if merged else None)
 
 
 def snapshot_to(out: str) -> None:
-    """The page with a home's data inside it (`ag-dashboard --out`), written to `out`, as at NOW."""
+    """The page with a home's data inside it (`ag-platform --out`), written to `out`, as at NOW."""
     tmp = tempfile.mkdtemp(prefix="ag-web-home-")
     try:
         build(os.path.join(tmp, "home"))

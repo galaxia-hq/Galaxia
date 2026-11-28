@@ -1,4 +1,4 @@
-// monitor_speed.py's driver: the Monitor on two dashboards in Chrome, a round of each in turn -- drawn by the page
+// monitor_speed.py's driver: the Monitor on two platforms in Chrome, a round of each in turn -- drawn by the page
 // itself (its #monitor) or by the Monitor app's panel in the overlay slot's frame, whichever the page has. Each measure
 // taken where the Monitor draws, on a clock every frame shares (performance.timeOrigin + now: the same moment in either
 // document): the press noted where it is made, the first frame showing its answer where that is drawn. Run from a
@@ -159,7 +159,7 @@ async function round(url) {
 
 const urls = { before: BEFORE, after: AFTER };
 const runs = { before: [], after: [] };
-await round(BEFORE); // (each warmed once: the first page load of a dashboard builds what it keeps)
+await round(BEFORE); // (each warmed once: the first page load of a platform builds what it keeps)
 await round(AFTER);
 for (let i = 0; i < ROUNDS; i++)
   for (const side of i % 2 ? ["after", "before"] : ["before", "after"])

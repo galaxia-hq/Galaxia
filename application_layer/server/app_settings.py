@@ -23,7 +23,7 @@
                             not declare, a value it does not take) -> values_of(m, config) now
 
 Kept in <home>/app_settings.json, {name: {"agent": bool, "on_task": str, "settings": {...}}}: a file of the
-dashboard's own, not events or config.toml -- the choice is an app's, in no one gatherer, ag never reads it, and every
+platform's own, not events or config.toml -- the choice is an app's, in no one gatherer, ag never reads it, and every
 page (a browser's, the desktop app's) reads the same. This module alone reads and writes it. An app uninstalled keeps
 its line, for when it is installed again."""
 

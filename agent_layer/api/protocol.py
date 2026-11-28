@@ -9,7 +9,7 @@ type of its own in types.py as its implementation moves into the agent layer (DE
 Every command answers the Version its effect appears at in `changes` (`start`, `send`, `rename` and `set_model` in a
 type of their own, with it). Errors are errors.py's.
 
-While today's code does the calls (local/), it knows an agent by its session in the dashboard's table and by its group:
+While today's code does the calls (local/), it knows an agent by its session in the platform's table and by its group:
 where the caller knows more of an agent than that table has, it says so -- `group`, `harness`, `cwd` -- until `state`
 knows every agent (stage 4), and those keywords go.
 

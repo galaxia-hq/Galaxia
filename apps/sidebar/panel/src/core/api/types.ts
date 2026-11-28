@@ -1,4 +1,4 @@
-// What the dashboard's routes answer, by the names the page gives it: the types generated from the server's schema
+// What the platform's routes answer, by the names the page gives it: the types generated from the server's schema
 // (./types.gen.ts, from application_layer/server/models.py: `pnpm gen:types`), so a change of the server's that breaks what the page
 // reads fails `tsc` where it is read (application_layer/server/DESIGN.md, B2). Each type's fields, and what each is, are the
 // model's: a field always there is required, one sometimes left out optional, one perhaps null `| null`.
@@ -24,9 +24,9 @@ export type HomePatch = Schemas["HomePatch"];
 export type HomeChange = Schemas["HomeChange"];
 /** A gatherer, or group, and its actors. */
 export type Gatherer = Schemas["Gatherer"];
-/** An actor, as the home has it (data.py's), with its session if the dashboard has one, and its avatar. */
+/** An actor, as the home has it (data.py's), with its session if the platform has one, and its avatar. */
 export type Actor = Schemas["Actor"];
-/** A session the dashboard started or keeps (sessions.py's). */
+/** A session the platform started or keeps (sessions.py's). */
 export type Session = Schemas["Session"];
 /** What an actor waits on the user for (data.py's `asking`). */
 export type Ask = Schemas["Ask"];
@@ -49,7 +49,7 @@ export type Folders = Schemas["Folders"];
 /** A gatherer's tasks, and the task each item is in. */
 export type Tasks = Schemas["Tasks"];
 export type Task = Schemas["Task"];
-/** What the dashboard knows of a harness (data.py's `harness_info`, from harness_kit). */
+/** What the platform knows of a harness (data.py's `harness_info`, from harness_kit). */
 export type HarnessInfo = Schemas["HarnessInfo"];
 /** A harness's words for a turn stopped short (harness_kit's `stopped_says`). */
 export type StoppedSays = Schemas["StoppedSays"];

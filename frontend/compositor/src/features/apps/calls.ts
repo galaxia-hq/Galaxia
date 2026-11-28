@@ -1,6 +1,6 @@
 // What the page answers of a panel's calls (the panel kit: frontend/packages/kit/src/galaxia.js), by the definition's
 // names (@galaxia/protocol's CALLS, from galaxia_interface's definition). Most of a panel's calls go over its own
-// connection to the dashboard (api/panel_socket.py), served as its backend's are: every call whose `where` is "both",
+// connection to the platform (api/panel_socket.py), served as its backend's are: every call whose `where` is "both",
 // and ui.on_message (ON_SOCKET). The page answers the rest of `ui` -- what acts on the page in front of the user --
 // each once (`ANSWERS`), with the page's hooks (the list's actors, the panes, the desktop app's native pages). The kit
 // answers `KIT_ANSWERS` itself, from what the page pushes it (the theme, the agent in focus, the group's actors).
@@ -43,7 +43,7 @@ export const ANSWERS: Record<string, Answer> = {
   },
   "ui.intent": (p, a) => p.hooks.intent(text(a.kind), (a.data || {}) as Args, p).then(() => null),
   "ui.link": (p, a) => {
-    if (!p.hooks.openLink) throw new Error("links to apps open only in the dashboard's own page");
+    if (!p.hooks.openLink) throw new Error("links to apps open only in the platform's own page");
     return Promise.resolve(p.hooks.openLink(text(a.href), p)).then(() => null);
   },
   "ui.native_place": (p, a) => {
@@ -58,7 +58,7 @@ export const ANSWERS: Record<string, Answer> = {
   },
   "ui.native_release": (p) => {
     need(p.app, "native_view");
-    desktop()?.focusDashboard?.();
+    desktop()?.focusPlatform?.();
     p.frame.focus();
     return null;
   },

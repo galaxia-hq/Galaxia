@@ -1,6 +1,6 @@
 """The system tier's `organize` calls (definition.SYSTEM; DESIGN.md, "The end", step 5): the home arranged as the
-user arranges it in the dashboard's list -- actors started and saved, groups, folders and tasks, apps opened, named and
-closed -- for Galaxia's own apps (the Sidebar, Groups, the Launcher) and the compositor. Where the dashboard also has a
+user arranges it in the platform's list -- actors started and saved, groups, folders and tasks, apps opened, named and
+closed -- for Galaxia's own apps (the Sidebar, Groups, the Launcher) and the compositor. Where the platform also has a
 route for it (api/home.py, api/sessions.py, api/apps.py: its local HTTP API, `ag` and the tests'), it is the one
 implementation of both: the route hands its body here, as the call hands its arguments.
 

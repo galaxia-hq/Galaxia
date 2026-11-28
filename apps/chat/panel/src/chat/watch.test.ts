@@ -1,7 +1,7 @@
 // Chat following its actors itself (watch.ts), through the page's `galaxia` -- a fake's (@galaxia/kit/testing): one
 // agents.view for each actor a pane shows, its items kept (its view, its record as the home lists it, the harnesses'
 // facts) and the panes drawn again; let go of once no pane shows it, none while the page is not live, followed again a
-// second after the dashboard ends it; and an actor read once, the page paused. And what else Chat reaches the server
+// second after the platform ends it; and an actor read once, the page paused. And what else Chat reaches the server
 // by: a pasted image kept (upload.ts), a call's image shown (side/image.tsx).
 import type { FakeGalaxia } from "@galaxia/kit/testing";
 import { failure } from "@galaxia/protocol";
@@ -165,11 +165,11 @@ describe("Chat's own streams", () => {
     expect(followedNow()).toEqual([]);
   });
 
-  it("follows an actor again a second after the dashboard ends its stream, not one refused", async () => {
+  it("follows an actor again a second after the platform ends its stream, not one refused", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     shown = [A];
     follow(A);
-    fake.stream("agents.view").end(failure("gone", "the dashboard restarted"));
+    fake.stream("agents.view").end(failure("gone", "the platform restarted"));
     await vi.advanceTimersByTimeAsync(AGAIN_MS + 10);
     expect(fake.streams("agents.view")).toHaveLength(2);
     expect(followedNow()).toEqual([A]);

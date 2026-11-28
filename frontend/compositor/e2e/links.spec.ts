@@ -104,7 +104,7 @@ test("a link of an actor with no app for it opens a new one in its task, at the 
   await expect(appPane(page)).toHaveCount(1);
   await expect.poll(() => seen.links).toEqual([LINK]); // told its panel, which asked its backend to open it
   expect(seen.opened).toEqual([expect.objectContaining({ app: "scribe", gatherer: GATHERER, channel: seen.channel })]);
-  await expect(page).toHaveURL(/127\.0\.0\.1/); // still the dashboard, no tab of its own
+  await expect(page).toHaveURL(/127\.0\.0\.1/); // still the platform, no tab of its own
 });
 
 test("a link of an actor with one opens in it, no other made", async ({ page }) => {

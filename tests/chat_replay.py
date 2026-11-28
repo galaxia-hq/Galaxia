@@ -1,10 +1,10 @@
 """A recorded run of an actor (tests/chat_runs/*.json, made by tests/chat_runs/record.py), replayed: the gatherer as
-it stood at each moment of the run, and the actor's session as the dashboard had it then -- for Chat's view to be made
+it stood at each moment of the run, and the actor's session as the platform had it then -- for Chat's view to be made
 from at each, and the views checked (tests/chat_check.py; application_layer/server/CHAT_VIEW.md).
 
 `moments(run, late={"record": 0.3})` replays it with one source stored later than it came, against the others: the
-harness's own record (`RECORD`: ag follows its file, and can be behind), the dashboard's events (`DASHBOARD`: put in by
-a process of their own), the session as the dashboard has it, or the new-task checks and builds (`checks`: ag's worker
+harness's own record (`RECORD`: ag follows its file, and can be behind), the platform's events (`PLATFORM`: put in by
+a process of their own), the session as the platform has it, or the new-task checks and builds (`checks`: ag's worker
 process). Not ag's conversation, its reads and its withdrawals: ag writes them in order, one call's after another's,
 and the hook records how a call ended after them -- one read of the gatherer finds them as they were.
 
@@ -34,16 +34,16 @@ RUNS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chat_runs")
 #: The events the harness's own record of the session gives (ag's follower of its file): a source of its own.
 RECORD = {"message_sent", "message_queued", "message_withdrawn", "turn_stopped", "asked", "ask_settled", "task_started",
           "task_activity", "task_ended", "session_file", "name", "recap", "harness"}
-#: The events the dashboard keeps of what it did.
-DASHBOARD = {"chat_sent", "terminal_input", "answer_given"}
+#: The events the platform keeps of what it did.
+PLATFORM = {"chat_sent", "terminal_input", "answer_given"}
 #: The sources a run's changes come from, as `late` names them.
-SOURCES = ("record", "dashboard", "session", "checks")
+SOURCES = ("record", "platform", "session", "checks")
 
 
 @dataclass
 class Moment:
     """The run at one moment: when (seconds since the epoch), the gatherer as it stood (`conn`, a connection to a copy
-    built up to then -- valid until the next moment), the session as the dashboard had it (None before its first
+    built up to then -- valid until the next moment), the session as the platform had it (None before its first
     sample), and what the run had done by then."""
     at: float
     conn: sqlite3.Connection
@@ -65,7 +65,7 @@ def _source(table: str, row: dict, types: Dict[int, str]) -> str:
     if table == "_reads":
         return "conversation"
     name = types.get(row.get("event_type_id"), "")
-    return "record" if name in RECORD else "dashboard" if name in DASHBOARD else "conversation"
+    return "record" if name in RECORD else "platform" if name in PLATFORM else "conversation"
 
 
 def _insert(conn: sqlite3.Connection, table: str, row: dict) -> None:
@@ -139,7 +139,7 @@ def moments(run: dict, late: Optional[Dict[str, float]] = None, typed: bool = Fa
         for row in run.get(table, []):
             if typed and types.get(row.get("event_type_id")) == "chat_sent":
                 continue
-            if id(row) in kept:                            # stored as the dashboard now stores it: its time and id
+            if id(row) in kept:                            # stored as the platform now stores it: its time and id
                 f = json.loads(row["payload_json"] or "{}")
                 row = dict(row, payload_json=json.dumps(dict(f, at=kept[id(row)]["at"], cid=kept[id(row)]["cid"])))
             if types.get(row.get("event_type_id")) == "message_queued" and run.get("harness", "claude") == "claude":
@@ -196,9 +196,9 @@ def moments(run: dict, late: Optional[Dict[str, float]] = None, typed: bool = Fa
             forget(conn)
         done = [a for a in actions if a["at"] <= at]
         state = session
-        if typed and (session or {}).get("session"):     # none kept by the dashboard either
+        if typed and (session or {}).get("session"):     # none kept by the platform either
             state = dict(session, session=dict(session["session"], sent=[]))
-        if sent:                                           # the dashboard's sends, known to it as each came
+        if sent:                                           # the platform's sends, known to it as each came
             state = dict(session or {})
             state["session"] = dict(state.get("session") or {}, sent=sent)
         yield Moment(at, conn, state, done)
@@ -241,7 +241,7 @@ def _seconds(stamp) -> float:
 
 
 def _sent(run: dict, types: Dict[int, str]) -> List[tuple]:
-    """The sends from Chat as the dashboard knows them in memory (sessions.py's `send`: kept as each came, before it is
+    """The sends from Chat as the platform knows them in memory (sessions.py's `send`: kept as each came, before it is
     typed), with when it came to know each: [(at, {cid, text, at})] -- each `chat_sent` the run stored, from the page's
     Enter that sent it (the latest before the time it has), its id as chat_view's `send_id` makes it from that time. In
     memory, never late: what the harness then does comes after it."""
@@ -250,7 +250,7 @@ def _sent(run: dict, types: Dict[int, str]) -> List[tuple]:
 
 def _sent_rows(run: dict, types: Dict[int, str]) -> List[tuple]:
     """`_sent`'s, each with its `chat_sent` row: [(row, (at, {cid, text, at}))]. The recordings stored a send's time as
-    the dashboard had it once it had typed it, and no id; the dashboard now keeps it, and stores it, from the moment it
+    the platform had it once it had typed it, and no id; the platform now keeps it, and stores it, from the moment it
     came, with its id -- which the replay stores in its place."""
     enters = sorted(a["at"] for a in run.get("actions", []) if a.get("what") == "key Enter")
     out = []
@@ -260,7 +260,7 @@ def _sent_rows(run: dict, types: Dict[int, str]) -> List[tuple]:
         f = json.loads(row["payload_json"] or "{}")
         if not isinstance(f.get("at"), (int, float)) or not f.get("text"):
             continue
-        if f.get("cid"):                                   # recorded as the dashboard keeps it now
+        if f.get("cid"):                                   # recorded as the platform keeps it now
             out.append((row, (f["at"], {"cid": f["cid"], "text": f["text"], "at": f["at"]})))
             continue
         came = max((e for e in enters if e <= f["at"]), default=f["at"])

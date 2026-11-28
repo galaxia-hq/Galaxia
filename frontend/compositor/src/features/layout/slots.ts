@@ -242,7 +242,7 @@ function unplace(p: Placed): void {
 // apps found say it is the app kept, its manifest the same (vouched: till then, a frame of whatever has that origin
 // now -- another home's app -- is told nothing); its instance, opened again, the one it was bound to, else it is put
 // anew bound to that one. Not the app kept (another, or none): taken away, and placed as the apps found say.
-const KEPT_SIDE = "ag-dashboard-side-app";
+const KEPT_SIDE = "ag-platform-side-app";
 function keepSide(app: AppManifest, instance: Instance): void {
   try {
     localStorage.setItem(KEPT_SIDE, JSON.stringify({ app, instance }));

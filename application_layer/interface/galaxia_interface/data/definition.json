@@ -2,10 +2,10 @@
   "$schema": "./definition.schema.json",
   "protocol": "1.4",
   "added": {
-    "1.1": "ui.request_focus; a request's answer may be a file the dashboard serves (`file`: Response.file_at)",
+    "1.1": "ui.request_focus; a request's answer may be a file the platform serves (`file`: Response.file_at)",
     "1.2": "ui.native_stills, ui.native_drawn: a native page's still picture, drawn by its panel while it is covered; agents.harnesses; agents.list's agents with their hue, said, last and harness; ui.actors; agents.send to \"gatherer\": the group's coordinator agent, started if it has none; events.subscribe's channel; data.home; settings.get and the settings_changed handler (the app's own [[settings]]); the panel_opened and panel_closed handlers, and the panel a request (`panel`) or a tool call (its caller's `panel`) came from; the error kind \"busy\" (a refusal that may pass later: an agent's terminal busy); a request answered with frames (Response.stream: each {head, data}); the capability `context`, which events.insert of a context type (context_stream, environment_update) needs",
     "1.3": "instances.close: an app ends an instance of its own; panel modes: ui.mode, a panel minimized as an actor's pane is, told \"whole\" or \"compact\"; ui.compact_height, the height its own small form needs (the manifest's [panel] compact); ui.set_mode, whole or minimized asked for, as the panel's button would; ui.popup, a second frame of the app placed outside the panel (the manifest's [panel] popups), talking to the panel over a port of their own",
-    "1.4": "contributions, what an app adds to the shared screen without a panel: its manifest's [[commands]] (run by its backend's `command` handler: commands.handle), [[menus]] (a command offered at one of Galaxia's contribution points, with a `when`), [[badges]] (badges.set: a mark on an actor) and [[status]] (status.set: an item of the top bar); ui.drag and the `drop` handler: dragging between apps' panels and the page; the manifest's [panel] slot (side, overlay, corner, new_tab: a first party app's alone); and the panel kit's requests.stream (a panel's streams over its own WebSocket, over HTTP where it has none) and galaxia.origin (the dashboard's origin, in a panel's hello)"
+    "1.4": "contributions, what an app adds to the shared screen without a panel: its manifest's [[commands]] (run by its backend's `command` handler: commands.handle), [[menus]] (a command offered at one of Galaxia's contribution points, with a `when`), [[badges]] (badges.set: a mark on an actor) and [[status]] (status.set: an item of the top bar); ui.drag and the `drop` handler: dragging between apps' panels and the page; the manifest's [panel] slot (side, overlay, corner, new_tab: a first party app's alone); and the panel kit's requests.stream (a panel's streams over its own WebSocket, over HTTP where it has none) and galaxia.origin (the platform's origin, in a panel's hello)"
   },
   "frames": "application/vnd.galaxia.frames",
   "system_capabilities": ["chat", "home", "organize", "layout", "config", "manage_apps", "notifications", "contributions"],
@@ -53,7 +53,7 @@
       "capability": null,
       "stream": false,
       "since": "1.0",
-      "doc": "the agents, as the dashboard lists them: {channel, name, avatar, folder, status} -- and (1.2) hue (its avatar's), said (the first line of its latest message from the user), last (when it last did something), harness, role (\"coordinator\" for a group's coordinator agent); all: the group's"
+      "doc": "the agents, as the platform lists them: {channel, name, avatar, folder, status} -- and (1.2) hue (its avatar's), said (the first line of its latest message from the user), last (when it last did something), harness, role (\"coordinator\" for a group's coordinator agent); all: the group's"
     },
     "agents.harnesses": {
       "where": "both",
@@ -467,7 +467,7 @@
       "capability": "actors",
       "stream": true,
       "since": "1.2",
-      "doc": "the group's actors as the dashboard's list shows them, as they change: {agents: [{channel, name, avatar, status: [kind, words], harness, cwd, role, saved, asking, asked_of, ...}], harnesses: [{name, label}] (those a new actor can start on), start_cwd (where one starts), home_dir, cwd}. 1.2"
+      "doc": "the group's actors as the platform's list shows them, as they change: {agents: [{channel, name, avatar, status: [kind, words], harness, cwd, role, saved, asking, asked_of, ...}], harnesses: [{name, label}] (those a new actor can start on), start_cwd (where one starts), home_dir, cwd}. 1.2"
     },
     "ui.theme": {
       "where": "panel",
@@ -739,7 +739,7 @@
       "stream": false,
       "since": "1.0",
       "params_since": {"panel": "1.2"},
-      "doc": "its panel's /api/<path>: {status, headers, body (bytes)}, or a stream (a screen's frames), or (1.1) {status, headers, file: {path, type, name, download, root?}}: a file on disk the dashboard serves, ranges and all, if it is under the folders the app may serve (capabilities.served_file); (1.2) a stream of frames, its head's Content-Type FRAMES and each item {head, data (bytes or null)}, which the dashboard frames for the panel (galaxia.stream). panel (1.2): the panel that asked, its id as panel_opened gave it"
+      "doc": "its panel's /api/<path>: {status, headers, body (bytes)}, or a stream (a screen's frames), or (1.1) {status, headers, file: {path, type, name, download, root?}}: a file on disk the platform serves, ranges and all, if it is under the folders the app may serve (capabilities.served_file); (1.2) a stream of frames, its head's Content-Type FRAMES and each item {head, data (bytes or null)}, which the platform frames for the panel (galaxia.stream). panel (1.2): the panel that asked, its id as panel_opened gave it"
     },
     "attached": {
       "where": "backend",
@@ -795,7 +795,7 @@
       "returns": "null",
       "stream": false,
       "since": "1.2",
-      "doc": "a panel of the instance connected (its connection to the dashboard open): its id, which its requests and its tool calls carry. 1.2"
+      "doc": "a panel of the instance connected (its connection to the platform open): its id, which its requests and its tool calls carry. 1.2"
     },
     "panel_closed": {
       "where": "backend",
@@ -803,7 +803,7 @@
       "returns": "null",
       "stream": false,
       "since": "1.2",
-      "doc": "that panel gone: closed, reloaded, its page left, the dashboard's page gone. 1.2"
+      "doc": "that panel gone: closed, reloaded, its page left, the platform's page gone. 1.2"
     },
     "settings_changed": {
       "where": "both",
@@ -901,7 +901,7 @@
       "returns": "null",
       "capability": "chat",
       "stream": false,
-      "doc": "any agent's turn stopped as Chat's Esc stops it: Esc typed into the terminal the dashboard runs for it, only while it works or asks, or a message opens its turn -- refused while it starts or is idle, where Esc would answer its harness's menu, or rewind"
+      "doc": "any agent's turn stopped as Chat's Esc stops it: Esc typed into the terminal the platform runs for it, only while it works or asks, or a message opens its turn -- refused while it starts or is idle, where Esc would answer its harness's menu, or rewind"
     },
     "agents.state": {
       "where": "both",
@@ -925,7 +925,7 @@
       "returns": "object",
       "capability": "chat",
       "stream": true,
-      "doc": "what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening, its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; `chat` false: no {chat} (the Details view's: {detail} alone); and, `actor`, {actor} -- the agent as the home lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info, default, terminals}: the harnesses' facts, as the home has them, and whether the dashboard runs agents' terminals) at once and as the home changes"
+      "doc": "what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening, its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; `chat` false: no {chat} (the Details view's: {detail} alone); and, `actor`, {actor} -- the agent as the home lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info, default, terminals}: the harnesses' facts, as the home has them, and whether the platform runs agents' terminals) at once and as the home changes"
     },
     "agents.detail": {
       "where": "both",
@@ -1191,7 +1191,7 @@
       "returns": "object",
       "capability": "chat",
       "stream": true,
-      "doc": "every group's actors as the dashboard's list shows them, as they change, what is now first: {gatherers: [{name, agents}], harnesses, home_dir, cwd} -- the agent pane's: a message between actors names one of any group (a coordinator agent's)"
+      "doc": "every group's actors as the platform's list shows them, as they change, what is now first: {gatherers: [{name, agents}], harnesses, home_dir, cwd} -- the agent pane's: a message between actors names one of any group (a coordinator agent's)"
     },
     "home.read": {
       "where": "both",
@@ -1199,7 +1199,7 @@
       "returns": "object",
       "capability": "home",
       "stream": false,
-      "doc": "the home as the dashboard's list has it, read now (as /api/home): every group and its actors -- each its state, what it asks, its session -- its apps' open notifications; what the user keeps of them (hiding, titles, saved, folders, gatherer_folders, places, tasks, seen); the harnesses (harness_info, harnesses), where a new actor starts (cwd, home_dir, permission_modes), the group each open app is in (app_groups), the agents' requests to install an app (app_requests); `topics`, the home's fields wanted (none: all) -- those alone, and `now`"
+      "doc": "the home as the platform's list has it, read now (as /api/home): every group and its actors -- each its state, what it asks, its session -- its apps' open notifications; what the user keeps of them (hiding, titles, saved, folders, gatherer_folders, places, tasks, seen); the harnesses (harness_info, harnesses), where a new actor starts (cwd, home_dir, permission_modes), the group each open app is in (app_groups), the agents' requests to install an app (app_requests); `topics`, the home's fields wanted (none: all) -- those alone, and `now`"
     },
     "home.watch": {
       "where": "both",

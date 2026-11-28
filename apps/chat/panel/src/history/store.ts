@@ -18,7 +18,7 @@ import { ranges, type Selection } from "./tree";
 /** the time a search waits for the typing to stop */
 const SEARCH_MS = 250;
 
-const TYPES_KEY = "ag-dashboard-history-types";
+const TYPES_KEY = "ag-platform-history-types";
 
 /** Saving a record where a harness reads it: which harness, where to, what each file would get (history.py's plan), and
  * how it went. */
@@ -214,7 +214,7 @@ export async function make(st: HistStore, gatherer: string, kind: string, again:
       throw new Error(`instructions can be at most ${MAX_ASK.toLocaleString("en-US")} characters`);
     const job = (await galaxia.system.history.complete(rows, KINDS[what][1], {
       request: requestFor(what, ask),
-      purpose: "dashboard-" + what,
+      purpose: "platform-" + what,
       group,
     })) as Record<string, unknown>;
     const made = {

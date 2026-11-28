@@ -1,7 +1,7 @@
 {
   "name": "@galaxia/desktop",
   "private": true,
-  "description": "The ag desktop app (frontend/desktop/DESIGN.md): the dashboard in a window of its own",
+  "description": "The ag desktop app (frontend/desktop/DESIGN.md): the platform in a window of its own",
   "type": "module",
   "main": "dist/main.js",
   "scripts": {

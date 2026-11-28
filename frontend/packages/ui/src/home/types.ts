@@ -8,7 +8,7 @@ export interface Name {
   text: string;
   by?: string | null;
 }
-/** A session the dashboard started or keeps (sessions.py's), as far as the rules read it. */
+/** A session the platform started or keeps (sessions.py's), as far as the rules read it. */
 export interface Session {
   session_id?: string;
   status?: string | null;

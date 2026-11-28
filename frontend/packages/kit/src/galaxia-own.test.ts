@@ -1,6 +1,6 @@
 // The panel kit's own calls, over the definition's (galaxia.js's "THE KIT'S OWN"): its backend asked for its own
 // instance (galaxia.request), a stream of frames read (galaxia.stream), the URL of a route for what the page loads by
-// itself (galaxia.url), what this dashboard serves here (galaxia.has), an agent told (galaxia.agents.tell), events
+// itself (galaxia.url), what this platform serves here (galaxia.has), an agent told (galaxia.agents.tell), events
 // followed through its connection's reopening (galaxia.events.on).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { frame, sent, tick, type Fn, type Frame, type Obj } from "./in-frame";
@@ -143,7 +143,7 @@ describe("the kit's own: requests, frames, url, has, tell, events.on", () => {
     expect(fetched[0].url).toBe(g.url("file", { id: "F 1", v: "thumb" })); // the same form as galaxia.request's
   });
 
-  it("says which calls this dashboard serves here: its connection's, and the page's ui", async () => {
+  it("says which calls this platform serves here: its connection's, and the page's ui", async () => {
     expect(g.has("agents.send")).toBe(true);
     expect(g.has("agents.interrupt")).toBe(false); // (not in this connection's hello)
     expect(g.has("ui.theme")).toBe(true); // a page from before it said: each ui call but the desktop app's
@@ -206,7 +206,7 @@ describe("the kit's own: requests, frames, url, has, tell, events.on", () => {
     f.tell({ stream: first.id, item: { row_id: 5 } });
     expect(got).toEqual([3, 5]);
     expect(on.position).toBe(5);
-    f.drop(); // the dashboard restarted: its connection opened again a second later
+    f.drop(); // the platform restarted: its connection opened again a second later
     await new Promise((r) => setTimeout(r, 1300));
     const again = sent(f, "events.subscribe").at(-1)!;
     expect(again.args).toEqual({ types: ["notes.x"], after: 5 });

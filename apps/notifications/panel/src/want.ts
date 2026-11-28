@@ -15,7 +15,7 @@ export interface Want {
 }
 
 /** Why an actor wants the reader, as the list says its status: waiting for them ("asking") or stopped on an error
- * ("error") -- but while the dashboard's session of it is starting, running a message or has failed (its status says
+ * ("error") -- but while the platform's session of it is starting, running a message or has failed (its status says
  * that first: the page's core/model/session.ts's sessionStatus); null, nothing. */
 export function wantOf(a: Actor): "asking" | "error" | null {
   const s = a.session;

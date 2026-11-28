@@ -1,5 +1,5 @@
-"""Which actors the reader saved for later, to come back to and finish: kept in the dashboard's own
-database (<home>/galaxia.db, store.py: next to hiding.py's tables), so every dashboard on
+"""Which actors the reader saved for later, to come back to and finish: kept in the platform's own
+database (<home>/galaxia.db, store.py: next to hiding.py's tables), so every platform on
 this home shows the same ones. Table `saved`, one row per actor saved:
 
     gatherer, channel   the actor
@@ -10,12 +10,12 @@ closed ones; and its gatherer is not hidden for having had nothing for a week. I
 reader unsaves it. Where it is in the list is folders.py's: saving or unsaving it never moves it.
 
 A saved actor's process is PUT AWAY (`Rest`) once it has been left unused for REST_SECONDS: the
-dashboard's own process for it -- its terminal, or its message box's agent -- ended as a restart ends
+platform's own process for it -- its terminal, or its message box's agent -- ended as a restart ends
 it, kept (AgentAPI's `put_away`), so it shows Idle and its next message or terminal resumes it.
 Unused (`resting`): its turn over, with nothing of it running in the background or waiting on the user;
 no activity of it (a call, an event: its record's `last`), nothing typed into its terminal, no process
 started for it, for REST_SECONDS; and no page has it open in a pane (live.py's `shown`). Its status is
-read for it alone (AgentAPI's `home_records`), not the whole home. A process the dashboard does not run (a
+read for it alone (AgentAPI's `home_records`), not the whole home. A process the platform does not run (a
 terminal outside it) is never touched."""
 
 import threading
@@ -89,9 +89,9 @@ def resting(home: dict, shown: Set[str], now: float) -> List[str]:
 
 class Rest:
     """Every REST_CHECK seconds, the saved actors' processes left unused put away (module doc): `agents`,
-    AgentAPI (LocalAgentAPI: the sessions started from the dashboard, read and put away by its transitional
+    AgentAPI (LocalAgentAPI: the sessions started from the platform, read and put away by its transitional
     calls); `shown`, the actors the pages have open ({(gatherer, channel)}: live.py's Hub.shown). Of the
-    gatherers, only the actors that may be due are read: saved, with a process of the dashboard's, not shown,
+    gatherers, only the actors that may be due are read: saved, with a process of the platform's, not shown,
     not started or typed into for REST_SECONDS."""
 
     def __init__(self, agents: AgentAPI, shown: Callable[[], set]):

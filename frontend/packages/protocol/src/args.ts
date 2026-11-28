@@ -53,7 +53,7 @@ export const toolResult = (got: unknown): { content: { type: string; text: strin
 
 /** A backend's /api/<path> for an instance, as a panel asks it: `path` (an "api/" before it, or a query of its own,
  * taken), `query`'s values set (null and undefined left out), then the instance -- `gatherer` and `instance`, the
- * dashboard's keys. */
+ * platform's keys. */
 export function apiPath(
   path: string,
   query: Record<string, unknown> | null | undefined,

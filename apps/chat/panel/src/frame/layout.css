@@ -891,7 +891,7 @@ button.agent-group:hover {
 } /* idle: no dot, so the ones that need the reader stand out */
 /* its bookmark and ×, the list's, one under the other just left of the avatar -- placed from the avatar, not the tile's
    edge, so 1px off it in every tile, however deep its folder (a tile in a folder in a folder is 6px narrower). The
-   bookmark on top, where every actor has it, the × under it (only one the dashboard can close has one), as the list
+   bookmark on top, where every actor has it, the × under it (only one the platform can close has one), as the list
    has them left to right: shown while it is hovered, in focus or the one shown -- a saved one's too, filled (its card
    says it is saved). Where there is no hovering, the one shown's, and the bookmarks filled. No fade in: the rail is
    drawn anew on each change of the home, and a new tile under a resting pointer -- the rail scrolled, set back where it

@@ -1,4 +1,4 @@
-// The ag desktop app (frontend/desktop/DESIGN.md): the dashboard in a window of its own. It works exactly as the dashboard in a
+// The ag desktop app (frontend/desktop/DESIGN.md): the platform in a window of its own. It works exactly as the platform in a
 // browser does -- the same page, from the same server -- but for the Browser, whose tabs are native pages placed over
 // its pane (browsers.ts). It finds or starts that server, holds its window, and keeps the Browsers' pages.
 import { app, BrowserWindow, ipcMain, Menu, nativeTheme, shell } from "electron";
@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { appToken, Link, Pages, type Dialog, type Stage } from "./browsers.ts";
-import { connect, DEFAULT_PORT, homeOf, loginEnv } from "./dashboard.ts";
+import { connect, DEFAULT_PORT, homeOf, loginEnv } from "./platform.ts";
 import { appMenu } from "./keys.ts";
 import { editItems, spellingItems, tidy } from "./menu.ts";
 import { profileOf } from "./profile.ts";
@@ -35,9 +35,9 @@ app.setName("AGUI"); // the name it shows: its menu's About, Hide and Quit (the 
 app.setPath("userData", profileOf(home));
 
 let win: BrowserWindow | null = null;
-let dashboard: URL | null = null;
+let platform: URL | null = null;
 let pages: Pages | null = null; // the Browsers' native pages, in `win`
-let link: Link | null = null; // and ag's hold on them, through the dashboard
+let link: Link | null = null; // and ag's hold on them, through the platform
 let quitting = false;
 
 if (!app.requestSingleInstanceLock()) app.quit(); // one app per home: a second start shows the first one's window
@@ -73,11 +73,11 @@ function keepPlace(w: BrowserWindow): void {
   w.on("close", save);
 }
 
-// ---- links: the dashboard's own in the app, the rest in the user's browser -----------------------------------------
+// ---- links: the platform's own in the app, the rest in the user's browser -----------------------------------------
 
 function ours(url: string): boolean {
   try {
-    return dashboard !== null && new URL(url).origin === dashboard.origin;
+    return platform !== null && new URL(url).origin === platform.origin;
   } catch {
     return false;
   }
@@ -89,7 +89,7 @@ function outside(url: string): void {
 
 function wire(w: BrowserWindow): void {
   w.webContents.setWindowOpenHandler(({ url }) => {
-    // A dashboard page a link opens in a new tab: a window of its own, as in a browser -- with no preload, so a Browser
+    // A platform page a link opens in a new tab: a window of its own, as in a browser -- with no preload, so a Browser
     // shown there streams as in a browser (only the main window holds native pages).
     if (ours(url)) return { action: "allow", overrideBrowserWindowOptions: { webPreferences: { preload: "" } } };
     outside(url);
@@ -115,7 +115,7 @@ function wire(w: BrowserWindow): void {
 
 // ---- the window ----------------------------------------------------------------------------------------------------
 
-/** A short page of the app's own in the window: while the dashboard starts, or why it couldn't. */
+/** A short page of the app's own in the window: while the platform starts, or why it couldn't. */
 function note(w: BrowserWindow, text: string, retry = false): void {
   const dark = nativeTheme.shouldUseDarkColors;
   const esc = text.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] as string);
@@ -129,14 +129,14 @@ function note(w: BrowserWindow, text: string, retry = false): void {
 }
 
 async function show(w: BrowserWindow): Promise<void> {
-  note(w, "Starting the dashboard…");
+  note(w, "Starting the platform…");
   try {
-    // Opened from the Finder or the Dock, the app has none of the user's shell's environment: a dashboard it starts
+    // Opened from the Finder or the Dock, the app has none of the user's shell's environment: a platform it starts
     // gets the login shell's (PATH, API keys), as one started in a terminal would.
     const url = await connect(home, port, () => (process.env.SHLVL ? process.env : loginEnv(process.env)));
-    dashboard = new URL(url);
+    platform = new URL(url);
     if (!link && pages) {
-      link = new Link(pages, `ws://${dashboard.host}/api/desktop`, () => appToken(home), log);
+      link = new Link(pages, `ws://${platform.host}/api/desktop`, () => appToken(home), log);
       link.start();
     }
     await w.loadURL(url);
@@ -185,7 +185,7 @@ function open(): void {
 ipcMain.on("ag:stages", (event, stages: Stage[]) => {
   if (win && event.sender === win.webContents) pages?.place(stages);
 });
-// A pane's still picture drawn by the dashboard (preload.cts): its page may now be hidden under it.
+// A pane's still picture drawn by the platform (preload.cts): its page may now be hidden under it.
 ipcMain.on("ag:still-drawn", (event, target: unknown) => {
   if (win && event.sender === win.webContents) pages?.drawn(String(target));
 });
@@ -194,18 +194,18 @@ ipcMain.on("ag:dialog", (event, d: Dialog) => {
   if (pages) pages.dialog(event, d);
   else event.returnValue = d.type === "confirm" ? false : null;
 });
-// A word added to the user's dictionary, from the dashboard's page (an app's panel offering a misspelled word's fixes:
+// A word added to the user's dictionary, from the platform's page (an app's panel offering a misspelled word's fixes:
 // the page asks it only as the user clicks): the system's own, as Add to Dictionary in the right-click menu adds it.
 ipcMain.on("ag:learn", (event, word: unknown) => {
   if (!win || event.sender !== win.webContents || typeof word !== "string") return;
   const w = word.trim();
   if (w && w.length <= 100 && !/\s/.test(w)) win.webContents.session.addWordToSpellCheckerDictionary(w);
 });
-// The dashboard's page asking for the keys back from a native page (a pick made: the message box next).
+// The platform's page asking for the keys back from a native page (a pick made: the message box next).
 ipcMain.on("ag:focus", (event) => {
   if (win && event.sender === win.webContents) win.webContents.focus();
 });
-// The dashboard's page asking for its window in front: one of its notifications clicked (the page's own, the system's).
+// The platform's page asking for its window in front: one of its notifications clicked (the page's own, the system's).
 ipcMain.on("ag:raise", (event) => {
   if (!win || event.sender !== win.webContents) return;
   if (win.isMinimized()) win.restore();
@@ -214,8 +214,8 @@ ipcMain.on("ag:raise", (event) => {
   app.focus({ steal: true });
 });
 
-// The menu: Cmd+T and Cmd+W the dashboard's screen tabs' (keys.ts's appMenu) -- the page's, in the main window; in a window
-// of a dashboard page a link opened (no preload, so no tabs of its own), Close Tab closes it, as a browser's last tab.
+// The menu: Cmd+T and Cmd+W the platform's screen tabs' (keys.ts's appMenu) -- the page's, in the main window; in a window
+// of a platform page a link opened (no preload, so no tabs of its own), Close Tab closes it, as a browser's last tab.
 function menu(): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate(appMenu(process.platform === "darwin", (key, w) => {
     const bw = w instanceof BrowserWindow ? w : BrowserWindow.getFocusedWindow();

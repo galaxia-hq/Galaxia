@@ -1,7 +1,7 @@
 // What the page answers of the system tier's calls that are the page's own (shell-calls.ts): each of the definition's
 // (`where` "panel") answered once -- a stream as one of the page's -- Settings' look among them, but an agent pane's `ui`
 // calls (calls.ts's, as a panel's `ui` calls are); checked as
-// the dashboard checks every call (an app of Galaxia's own, asking the call's capability); answered by the features it is
+// the platform checks every call (an app of Galaxia's own, asking the call's capability); answered by the features it is
 // of, through the page's core.
 import { SYSTEM } from "@galaxia/protocol";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -46,7 +46,7 @@ describe("the page's answers to the system tier's calls of the page's", () => {
     );
   });
 
-  it("serve them to an app of Galaxia's own asking each one's capability alone, checked as the dashboard checks", () => {
+  it("serve them to an app of Galaxia's own asking each one's capability alone, checked as the platform checks", () => {
     expect(shellServed(app({ capabilities: { layout: true } })).sort()).toEqual([
       "layout.close",
       "layout.follow",
@@ -257,7 +257,7 @@ describe("the page's answers to the system tier's calls of the page's", () => {
         () => {},
         () => {},
       ),
-    ).toThrow(/not let the dashboard notify/);
+    ).toThrow(/not let the platform notify/);
     Fake.permission = "granted";
     const items: unknown[] = [];
     let ended = false;

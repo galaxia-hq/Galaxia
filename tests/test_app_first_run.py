@@ -1,7 +1,7 @@
 """A home's first run (application_layer/installer/first_run.py; DESIGN.md, "Apps: plan" E): the apps of Galaxia's
 index marked `default` installed from git in the background as `galaxia` starts on a home that never had them,
 end to end through the Apps page's API -- the index the test's (GALAXIA_APPS_INDEX), its sources file:// repositories of
-the test apps (tests/apps/), never GitHub: the dashboard answers at once, each app said installing, then installed or
+the test apps (tests/apps/), never GitHub: the platform answers at once, each app said installing, then installed or
 failed with why, a failed one retried; the home's mark written once every default was tried, so one uninstalled after is
 not installed again; what an app kept before, in <home>/apps/<name>/data, copied into its data folder; <home>/apps/,
 actor-gatherer's, left as it was.
@@ -64,7 +64,7 @@ class FirstRunBase(HomeBase):
                          f'default = {"true" if default else "false"}\n\n')
 
     def start(self):
-        """A dashboard on the home, as `galaxia` starts one: its first run with it."""
+        """A platform on the home, as `galaxia` starts one: its first run with it."""
         if self.httpd is not None:
             self.stop()
         self.httpd = server.serve("127.0.0.1", 0, live_updates=False, first_run=True)
@@ -156,7 +156,7 @@ class FirstRunTest(FirstRunBase):
                                      side="panel")["name"], "ghost")
         self.assertEqual(self.settled(["ghost"]), {"ghost": "installed"})
         self.assertEqual(first_run.read_mark(self.home)["apps"]["ghost"]["state"], "installed")
-        # uninstalled by the user, then the dashboard started again: not installed again (its mark)
+        # uninstalled by the user, then the platform started again: not installed again (its mark)
         self.assertEqual(self.api("POST", "/api/apps/uninstall", {"name": "shelf"})[0], 200)
         self.assertEqual({a["name"]: a["state"] for a in self.catalog()["available"]}, {"shelf": "", "extra": ""})
         self.start()

@@ -37,7 +37,7 @@ export async function taskHome(page: Page, together: boolean, running = false) {
     for (const a of agents) a.cwd = "/work/demo";
     if (running)
       for (const a of agents) {
-        a.session = { ...(a.session || {}), session_id: a.channel, terminal: true }; // closable: the dashboard runs it
+        a.session = { ...(a.session || {}), session_id: a.channel, terminal: true }; // closable: the platform runs it
         a.chattable = true;
       }
     home.harnesses = ["claude", "codex"];

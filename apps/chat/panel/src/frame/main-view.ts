@@ -67,16 +67,16 @@ export function setDetails(p: Pane, open: boolean, part?: string): void {
     at = body && body.querySelector<HTMLElement>(`#details-${part}`);
   if (body && at) body.scrollTop = at.offsetTop - body.offsetTop;
 }
-// The dashboard's own commands, typed in the message box: done here, not sent to the agent. Any other "/" goes to the
+// The platform's own commands, typed in the message box: done here, not sent to the agent. Any other "/" goes to the
 // agent as written.
 //   /context   ag's context for the actor -- what the model was really sent -- in the details panel, at its Context
-const DASHBOARD_COMMANDS: Record<string, (p: Pane) => void> = {
+const PLATFORM_COMMANDS: Record<string, (p: Pane) => void> = {
   "/context": (p) => setDetails(p, true, "context"),
 };
-/** A command of the dashboard's own, typed in the pane's box: done there; whether it was one. */
-export function dashboardCommand(text: unknown, p: Pane): boolean {
+/** A command of the platform's own, typed in the pane's box: done there; whether it was one. */
+export function platformCommand(text: unknown, p: Pane): boolean {
   const run =
-    DASHBOARD_COMMANDS[
+    PLATFORM_COMMANDS[
       String(text ?? "")
         .trim()
         .toLowerCase()

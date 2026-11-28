@@ -7,15 +7,15 @@ import type { Home } from "../api/types";
 
 export { SyncedHome } from "./home";
 
-export interface DashboardState {
+export interface PlatformState {
   home: Home | null;
   setHome: (home: Home | null) => void;
 }
 
-export const useDashboard = create<DashboardState>()((set) => ({
+export const usePlatform = create<PlatformState>()((set) => ({
   home: null,
   setHome: (home) => set({ home }),
 }));
 
 // The harnesses' reply blocks a message's Markdown draws as cards (@galaxia/ui's md.ts): the home's harness_info.
-replyBlocksFrom(() => useDashboard.getState().home?.harness_info || {});
+replyBlocksFrom(() => usePlatform.getState().home?.harness_info || {});

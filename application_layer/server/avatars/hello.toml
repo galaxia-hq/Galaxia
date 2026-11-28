@@ -1,5 +1,5 @@
-# What each actor says before its first message: in the dashboard's Chat view, under its avatar waving.
-# Read by the dashboard as it runs (application_layer/server/avatars.py): change a line here and it shows from the next
+# What each actor says before its first message: in the platform's Chat view, under its avatar waving.
+# Read by the platform as it runs (application_layer/server/avatars.py): change a line here and it shows from the next
 # update, or reload the page -- nothing to restart or redraw.
 #
 # One entry per character, by its picture's name (application_layer/server/avatars/<kind>/<name>.svg): one drawn in every

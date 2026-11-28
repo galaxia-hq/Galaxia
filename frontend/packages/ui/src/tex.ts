@@ -174,7 +174,7 @@ const waiting = new Set<() => void>();
 export const texLoaded = (): Katex | undefined => katex;
 
 /** KaTeX loaded (its script, styles and fonts, a part of the build of its own), once; each waiting told. If it can't
- * be (a page open from before the dashboard built itself anew: its part is gone), math stays as written. */
+ * be (a page open from before the platform built itself anew: its part is gone), math stays as written. */
 export function loadTex(): Promise<Katex | undefined> {
   loading ??= import("./katex").then(
     (m) => {

@@ -245,7 +245,7 @@ export function start(): void {
   // it shows is the server's view of the conversation (application_layer/server/CHAT_VIEW.md: the stream's `chat`, chat_view.py's),
   // made from one read -- the turns, the latest's state, what waits, the message Esc took back -- by the actor's key
   // (data.ts); and the messages sent from the page's box, each by its id (`cid`), until the view has it, a moment later:
-  // the dashboard keeps each from the moment it is sent.
+  // the platform keeps each from the moment it is sent.
   addChatView({
     // "files": named so once, and kept as its id, with the readers' choices of it
     id: "files",

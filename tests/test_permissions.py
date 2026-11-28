@@ -1,6 +1,6 @@
 """The permissions Claude Code asks in its terminal before a tool runs: its PermissionRequest hook added for the run by
 ag's launcher (`with_settings`), its reports recorded by the hook server as `asked` and settled as its thread calls its
-model again or asks again (proxy_hook.py's `reported`, `moved_on`), what the dashboard shows of one (data.py's
+model again or asks again (proxy_hook.py's `reported`, `moved_on`), what the platform shows of one (data.py's
 `ask_view`), and its dialog answered from the page with keys (answers.py, sessions.py's `answer`, POST /api/answer)."""
 import asyncio
 import json
@@ -35,9 +35,9 @@ from agent_layer.log import chat_view, data  # noqa: E402
 from agent_layer.runtime import answers, sessions  # noqa: E402
 from agent_layer.runtime.drivers import terminal  # noqa: E402
 from home_kit import store  # noqa: E402
-from home_kit import home as dashboard_home  # noqa: E402
-from test_dashboard_answers import GathererBase, call  # noqa: E402
-from test_dashboard_sessions import SessionsBase  # noqa: E402
+from home_kit import home as platform_home  # noqa: E402
+from test_platform_answers import GathererBase, call  # noqa: E402
+from test_platform_sessions import SessionsBase  # noqa: E402
 import socket_mode  # noqa: E402
 
 #: What Claude Code 2.1.319's PermissionRequest hook POSTed for a Bash call, as it drew its dialog.
@@ -352,7 +352,7 @@ def dialog(cursor=0, options=("Yes", "Yes, and always allow access to /w from th
 
 
 class TypedTest(SessionsBase):
-    """Typed into the dashboard's terminal for the session (the fake ag logs each read); its dialog as its screen
+    """Typed into the platform's terminal for the session (the fake ag logs each read); its dialog as its screen
     shows it, stood in for (`_shown`)."""
 
     def typed(self):
@@ -485,8 +485,8 @@ class EndpointTest(SessionsBase):
         self.post({"session_id": sid, "cols": 100, "rows": 30}, "/api/terminal")
         self.until(lambda: os.path.exists(self.log) and self.logged())
         time.sleep(0.3)
-        os.makedirs(os.path.join(dashboard_home.HOME, "gatherers", "g"), exist_ok=True)
-        conn = sqlite3.connect(os.path.join(dashboard_home.HOME, "gatherers", "g", "context.db"))
+        os.makedirs(os.path.join(platform_home.HOME, "gatherers", "g"), exist_ok=True)
+        conn = sqlite3.connect(os.path.join(platform_home.HOME, "gatherers", "g", "context.db"))
         conn.executescript("""CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
             CREATE TABLE events (row_id INTEGER PRIMARY KEY, inserted_at TEXT NOT NULL, event_id TEXT, event_type_id INTEGER NOT NULL,
               payload_json TEXT NOT NULL, tokens INTEGER NOT NULL, text TEXT, counted INTEGER, p_channel, p_answer_id);""")

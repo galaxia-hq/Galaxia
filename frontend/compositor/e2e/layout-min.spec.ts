@@ -193,7 +193,7 @@ test("a bar dragged keeps the layout in the browser once, when it is let go, not
     w.__writes = 0;
     const set = Storage.prototype.setItem;
     Storage.prototype.setItem = function (k: string, v: string) {
-      if (k === "ag-dashboard-layout") w.__writes++;
+      if (k === "ag-platform-layout") w.__writes++;
       return set.call(this, k, v);
     };
   });

@@ -1,4 +1,4 @@
-# The dashboard on a standard stack: plan
+# The platform on a standard stack: plan
 
 Status: A0–A4, B1, B2, B3, B4 and B5 built; A3b (the old page as modules, `src/legacy/` gone) built; A5 built (the
 renderers the views share, in `core/ui/`; Chat, the list, Details, Transcript, Messages, History and Terminal, the
@@ -8,7 +8,7 @@ items built (the layout model, steps 1-4c-3c: the model the page's source, rende
 page's pop-ups on Radix; the layout in TypeScript), but the page's frame and the pane around each view are TypeScript
 that builds its nodes by hand (`features/page/`'s `main-view.ts`, `patch.ts`), not React yet. A1's build step, the
 server serving it and `publish.yml` building it came with A3, the first step with something to build. It moves the
-dashboard to the tools most web front ends and Python APIs are built with now, in steps that keep it working.
+platform to the tools most web front ends and Python APIs are built with now, in steps that keep it working.
 
 ## Why
 
@@ -23,7 +23,7 @@ dashboard to the tools most web front ends and Python APIs are built with now, i
 - **One scope for everything.** About 440 functions and 47 top-level `let`s share one script scope. Any section can
   call or overwrite any other, and two features picking the same name clash (`MARKS`, in #193).
 - **Each pane is the whole page again**, in an iframe, with its own copy of the code and state.
-- **Tests cut the page apart by marker strings.** `test_dashboard_code.py`, `_plan`, `_esc`, `_coordination` and
+- **Tests cut the page apart by marker strings.** `test_platform_code.py`, `_plan`, `_esc`, `_coordination` and
   `_avatars` slice sections out of `page.html` and run them in Node with stubs. Visual checks are one-off CDP
   scripts, rewritten for each change.
 - **The server routes by if-chain.** `server.py`'s `do_GET` has about 65 `if url.path == "..."` checks, each
@@ -35,7 +35,7 @@ dashboard to the tools most web front ends and Python APIs are built with now, i
 | Concern | Today | Standard choice | Why |
 |---|---|---|---|
 | Build and dev server | None; esbuild only for the Editor's bundle | **Vite**, **TypeScript**, **pnpm** | The default for new front ends: hot reload in development, a bundle for release, types checked in CI. pnpm keeps one package store for all worktrees. |
-| UI | Hand-built DOM and redraw checks | **React** | The most used UI library. The other choices below have React versions, and the agents that build this dashboard write it fluently. |
+| UI | Hand-built DOM and redraw checks | **React** | The most used UI library. The other choices below have React versions, and the agents that build this platform write it fluently. |
 | Client state | One `state` object and 47 globals | **Zustand** store, fed by the event stream; **TanStack Query** for data fetched on demand (history pages, files, search) | The common pairing: pushed state in a store, fetched data cached by key. |
 | Styling | 2,200 lines in one `<style>`, theme as CSS variables | **A stylesheet per feature** (`features/<name>/*.css`), imported by its module; the theme's CSS variables kept | Keeps today's CSS and look. CSS Modules were the plan, not taken: the page's classes are what its Playwright specs find its parts by, and scoped names would change every one of them. The sheets apply in the order `main.ts` imports them. |
 | Menus, popovers, dialogs, tooltips | Hand-written (`popMenu`, `placePop`, `openPop`) | **Radix UI** primitives, unstyled | Keyboard use, focus and placement handled; styled with our CSS. |
@@ -57,7 +57,7 @@ dashboard to the tools most web front ends and Python APIs are built with now, i
   builds it before `python -m build`, so the PyPI package carries it. From a checkout, `ag dashboard` builds it
   when it starts and the build is missing or older than `frontend/` (`application_layer/server/page_build.py`), so a pull
   needs nothing more than a restart.
-- **The dashboard stops being standard-library only:** it adds fastapi, uvicorn, pydantic and sse-starlette.
+- **The platform stops being standard-library only:** it adds fastapi, uvicorn, pydantic and sse-starlette.
   ag itself doesn't change.
 - **Views are rewritten, not moved.** That is where the risk is. Each view gets its Playwright tests before it is
   rewritten, and keeps them after.
@@ -65,7 +65,7 @@ dashboard to the tools most web front ends and Python APIs are built with now, i
 ## Where the code goes
 
 ```
-frontend/                  the dashboard's front end: Vite, TypeScript, React
+frontend/                  the platform's front end: Vite, TypeScript, React
   package.json, vite.config.ts, tsconfig.json, eslint.config.js, index.html
   src/
     main.tsx               the page's one React root, the App drawn in it (Galaxia's DESIGN.md, stage 6)
@@ -90,7 +90,7 @@ frontend/                  the dashboard's front end: Vite, TypeScript, React
       transcript/  terminal/  history/  settings/
       editor/              CodeMirror and Yjs, Tree, Changes, Conflicts, Preview
     apps/                  index.ts (APPS), docwriter/, browser/
-    compat/                agDashboard.chatView, for <home>/apps/chat/data/views/*.js
+    compat/                agPlatform.chatView, for <home>/apps/chat/data/views/*.js
     styles.ts              the page's own styles, in page.html's order
   tests/                   Vitest
   e2e/                     Playwright: a spec per view, screenshots (tests/web_home.py builds and serves its home)
@@ -105,11 +105,11 @@ application_layer/server/
   data.py, files.py, …     the logic, unchanged
 ```
 
-**Snapshots** (`ag-dashboard --out FILE`) stay one file: the built `index.html` with its script, styles and the data
+**Snapshots** (`ag-platform --out FILE`) stay one file: the built `index.html` with its script, styles and the data
 inlined, as `page()` inlines the vendored scripts today.
 
 **Your own chat views** in `<home>/apps/chat/data/views/*.js` (Chat's data folder: its backend serves them) keep
-working: `compat/` keeps `agDashboard.chatView`, and a component mounts what a view's `render()` returns.
+working: `compat/` keeps `agPlatform.chatView`, and a component mounts what a view's `render()` returns.
 
 ## Rules
 
@@ -121,21 +121,21 @@ Checked by ESLint and tests in CI:
    (its `provide.ts`) before any module starts; what the list, Chat and the layout take besides (modules' namespaces
    read as they change, the views beside Chat) is handed down by the app (`src/app/links/`, type-checked against the
    feature's `link.ts`). One React root: `react-dom/client` only in `main.tsx`.
-3. No code of the dashboard names an app (DocWriter, the Browser, Notes): each is a repository of its own, installed in
+3. No code of the platform names an app (DocWriter, the Browser, Notes): each is a repository of its own, installed in
    the home and reached only through the app host and the `galaxia` interface's contract (DESIGN.md, "Apps: the platform"), as one
-   written by anyone else would be (`test_dashboard_apps.py`).
+   written by anyone else would be (`test_platform_apps.py`).
 4. Only `layout/` arranges the page. A view draws into the element it is given, and never moves an iframe: a browser
    reloads an iframe that is moved.
 5. `tsc --noEmit` passes, and `types.gen.ts` matches the server's schema.
 6. No file over 500 lines (ESLint's `max-lines`).
-7. `test_harness_untouched.py` stays: the dashboard names no harness.
+7. `test_harness_untouched.py` stays: the platform names no harness.
 
 ## Working on the page
 
 ```
 cd frontend && corepack pnpm install     # once per checkout or worktree (one package store for all of them)
-corepack pnpm build                      # the page the dashboard serves (application_layer/server/static/)
-AG_DASHBOARD_URL=http://127.0.0.1:4200 corepack pnpm dev   # the page from source, reloading on each change
+corepack pnpm build                      # the page the platform serves (application_layer/server/static/)
+AG_PLATFORM_URL=http://127.0.0.1:4200 corepack pnpm dev   # the page from source, reloading on each change
 corepack pnpm test && corepack pnpm e2e  # unit tests; browser tests (AG_PYTHON, PW_CHANNEL: playwright.config.ts)
 ```
 
@@ -190,17 +190,17 @@ moved into `state`. A3's script checks the same at its finer cuts, where a secti
   git diff $base -- ag_dashboard/page.html > /tmp/page.diff
   node frontend/compositor/scripts/split.mjs --port /tmp/page.diff /tmp/page.html | git apply
   ```
-- **Tests** that read the page (`test_dashboard_code`, `_plan`, `_esc`, `_coordination`, `_avatars`,
+- **Tests** that read the page (`test_platform_code`, `_plan`, `_esc`, `_coordination`, `_avatars`,
   `test_harness_untouched`) read it through `tests/page_source.py`, which puts `page.html`'s text back together.
   `split.test.ts` checks the split and the port.
-- **Installing and pulling.** The dashboard is an extra, `actor-gatherer[dashboard]` (its Python packages), so
+- **Installing and pulling.** The platform is an extra, `actor-gatherer[dashboard]` (its Python packages), so
   ag alone needs neither them nor Node. `application_layer/server/page_build.py` builds the page (pnpm through Node's
   corepack, a pnpm of one's own, or npx), and `ag dashboard` runs it when it starts and the build is missing or
   older than `frontend/`: the first start in an editable install, and the first after a pull. So only those who
-  use the dashboard need Node, and after a pull a restart is enough. A wheel built from a checkout builds it too
+  use the platform need Node, and after a pull a restart is enough. A wheel built from a checkout builds it too
   (`setup.py`'s one build step; with no Node, the wheel goes without it), and `publish.yml` builds it before
   `python -m build`, whose wheel then takes it from the sdist. A git hook was the first choice for pulls; it
-  needed turning on in each clone, and it rebuilt the page under a dashboard still running the old server.
+  needed turning on in each clone, and it rebuilt the page under a platform still running the old server.
 
 Left open: the production build carries no source maps. `build.sourcemap` is set to no effect with this setup
 (a small project gets them; this one did not, and why is not found yet), so it is off; in development
@@ -226,7 +226,7 @@ scope where everything they touched already was. So its files became ordinary mo
   listeners, what it set up and drew -- is its exported `start()`, and `src/page.js` imports every module and then
   calls each `start()` in the order the files ran, so listeners are added, and things drawn, in the same order as
   before. The script checked that no declaration reads, as it loads, a feature module's `const` (which may not have
-  loaded yet): the two that did (`window.agDashboard`, `CHAT_HOST`'s `BESIDE_KEY`) became a statement and a core
+  loaded yet): the two that did (`window.agPlatform`, `CHAT_HOST`'s `BESIDE_KEY`) became a statement and a core
   constant.
 - **No module assigns another's variables** (modules can't): the five places that did call a function of the
   variable's own module now (`setAutoShown`, `rekeyTask`, `dropFolderClosing`, `keepAvatarMode`).
@@ -253,7 +253,7 @@ Each of these modules still goes as its view is rewritten (A5, A6), and a new vi
   (`core/store`, Zustand). It moves into `core/api/stream.ts` with the shell (A6). Since the panes are parts of the page
   (A6), it serves them all -- each pane's actor an `actor` of it -- still the old page's code (settings/panel.js's
   `connect`, `streamTake`).
-- **The first view:** ag's part of the dashboard's panel (the model, the defaults, the harnesses, Browser logins,
+- **The first view:** ag's part of the platform's panel (the model, the defaults, the harnesses, Browser logins,
   config.toml's dialog) is `features/settings/` now: a component drawn into the old panel's `#cfg`, its own Zustand
   store for config.toml, its markup and classes as before so it looks the same. Its tests (`AgSettings.test.tsx`,
   Testing Library) cover what each form sends and shows.
@@ -293,10 +293,10 @@ out of the old script, as one implementation that the old page and React both us
 - **For React, not used by a view yet:** `core/ui/Markdown.tsx` (the same HTML in the same boxes as `markdown()`) and
   `core/ui/Code.tsx` (a block as `codeFence` draws it). Their buttons work by the document's one `codeClick`
   listener, the old page's for now; it moves with the shell (A6).
-- **Tests:** `test_dashboard_code.py` and `test_dashboard_plan.py`'s cases are Vitest's now, beside the modules
+- **Tests:** `test_platform_code.py` and `test_platform_plan.py`'s cases are Vitest's now, beside the modules
   (`highlight/*.test.ts`, `md.test.ts`); the components' own in `Markdown.test.tsx` and `Code.test.tsx`. Vitest runs
   the vendored marked and DOMPurify (`core/ui/testing.ts`). The plan's cases use the reply blocks in
-  `core/ui/harness-info.json`; `test_dashboard_plan.py` checks those are harness_kit's.
+  `core/ui/harness-info.json`; `test_platform_plan.py` checks those are harness_kit's.
 
 **A5, second part: Chat's turn list in React (`features/chat/`).** The conversation at the right of the Chat view (the
 old page's "Files view") is React now; what is around it is still the old page's.
@@ -326,7 +326,7 @@ old page's "Files view") is React now; what is around it is still the old page's
   stage (`atWork`, `atRest`, `greeting`: its rewrite comes later); a call as the files-and-commands panel draws it
   (`callView`, `callLabel`: that panel, `fileBlock` and the rest of `filesRender`'s side stay); an actor's face
   (`crewFace`, the panes' too) and the message parsing the list shares (`envelope`, whose patterns
-  `test_dashboard_coordination.py` checks against coordination.py's); a Browser's message (`bwWords`: only `apps/`
+  `test_platform_coordination.py` checks against coordination.py's); a Browser's message (`bwWords`: only `apps/`
   names an app); a message's words as matched (`typedAs`, `sameWords`, the message box's); the icons; and the page's
   redraw, its side (`foldSide`, `setFilesTurn`), its views, and the end of an Esc. The message box and sending, Esc
   (`interrupt`, `canInterrupt`), and the question, plan and error cards (`10-chat.js`) stay too.
@@ -352,7 +352,7 @@ old page's "Files view") is React now; what is around it is still the old page's
   report and encrypted thinking, an interrupted turn's call and stopped line, messages joined mid-turn, the actor done,
   the hello (its stage kept across a redraw) and the first turn drawn in its place; two screenshots more. Vitest:
   `Turns.test.tsx` (the turn list drawn by the mount, with a host standing in: `testing.tsx`), `Bubble.test.tsx`,
-  `Hosted.test.tsx`, `pull.test.ts`, `Working.test.tsx` (the cases `test_dashboard_esc.py` ran on the old
+  `Hosted.test.tsx`, `pull.test.ts`, `Working.test.tsx` (the cases `test_platform_esc.py` ran on the old
   `stoppedLine`, on the words in `core/ui/harness-info.json`, which that test now checks are harness_kit's),
   `core/format.test.ts`.
 
@@ -426,13 +426,13 @@ as components of one page:
   store by what they answer: picks, words typed, the question shown, the answer on its way or why it was not taken, the
   cards dismissed), and `Cards.tsx`, `Asking.tsx`, `Options.tsx` draw them in the old markup. A single choice's options
   are Radix's RadioGroup (the arrow keys move between them; a click, not the arrow keys, moves on to the next question,
-  as before). Chat draws them in its frame; the other views and the reader's own (`agDashboard.askingNote`,
+  as before). Chat draws them in its frame; the other views and the reader's own (`agPlatform.askingNote`,
   `.errorNote`) get a node per actor kept from draw to draw (`asking/mount.tsx`), the card's box itself. The call a
   permission is for is still the old page's node (the host's `permissionView`).
 - **Chat's own state of each actor** (`actors.ts`, a store by the actor's key): the messages sent from here the
   server's view does not have yet, a send on its way, why the last one failed, the Esc sent, the turn picked. Its
   actions: `send.ts` (from any view's box; what it needs of the page handed to it, `SendFrom`), `esc.ts` (Esc, and the
-  message the harness took back put in the box -- `test_dashboard_esc.py`'s cases are `esc.test.ts` now), `showTurn` (a
+  message the harness took back put in the box -- `test_platform_esc.py`'s cases are `esc.test.ts` now), `showTurn` (a
   turn picked once its files have come). The frame reads it itself (`feed.ts`'s `feedOf`), so a send, a failure, an Esc,
   an answer or a pick draws only Chat, at once -- not the page. `SendError.tsx` (the line under the box) and
   `Controls.tsx` (the header: the view's tools and Chat's "Latest", the view switch, Minimize, Details, in a
@@ -551,7 +551,7 @@ Chat was: a component scoped to the actor key the page hands it (taken from `sta
   chips) are a store in `core/model/items.ts`, with the items' types and groups the old page took from helpers.js and
   state.js; a harness's facts the views read are `core/model/harness.ts`. Gone: chat.js's cards, main-view.js's panel and
   facts, `details/charts.js`, the page's `state.readId`, `state.context`, `drawCharts`. The reader's own views keep
-  `agDashboard.contextItem`, `.columns`, `.typeChips`, `.contextCard` and `.sizeCard`: the same components, each drawn in a
+  `agPlatform.contextItem`, `.columns`, `.typeChips`, `.contextCard` and `.sizeCard`: the same components, each drawn in a
   node of its own (`core/ui/node.tsx`'s `nodeOf`, its root, so its clicks reach React). Vitest: `model.test.ts`,
   `Details.test.tsx`.
 - **Messages and Transcript** draw their frames themselves (a view's `mount`, as Chat's): `core/ui/frame.tsx`'s
@@ -565,7 +565,7 @@ Chat was: a component scoped to the actor key the page hands it (taken from `sta
   their loaders moved from data.js: `details/events.ts` (`/api/history`, the feed the reader's own views draw from by
   default) and `transcript/data.ts` (`/api/transcript`, a page at a time); the page still draws them at each change of
   the feed (mainSignature). The notes switch is a store (`useNotes`), as the type chips are. Gone: transcript.js,
-  `state.chat`, `state.tx`, `state.txCwd`. The reader's own views keep `agDashboard.transcriptBlocks`, `.foldedOutput`
+  `state.chat`, `state.tx`, `state.txCwd`. The reader's own views keep `agPlatform.transcriptBlocks`, `.foldedOutput`
   and `.notesSwitch`, as nodes. Vitest: `transcript.test.tsx`, `details/messages.test.tsx`.
 - **History** (`features/history/`): the view (`HistoryView.tsx`: the bar, the list, each row drawn by its key and
   drawn again only when what it shows changed), the panel at the right (`Side.tsx`, a record's saving in `Save.tsx`), the
@@ -667,7 +667,7 @@ modules import kept, with the same behaviour:
   facts and marks), `home.ts` (lookups in the home), `avatar.ts` (an actor at work, done, waving hello) and its stage,
   `stage.ts`, drawn from what the pure `stage-model.ts` works out (its reactions, its look and the moves between, its
   classes, when it looks again; Vitest: `stage-model.test.ts`) and its tools' SVG (`stage-props.ts`); `get` and `post`
-  are `core/api/client.ts`'s, which were the same. `test_dashboard_avatars.py` reads the hues from `avatar.ts` and
+  are `core/api/client.ts`'s, which were the same. `test_platform_avatars.py` reads the hues from `avatar.ts` and
   `stage.ts`.
 - **features/page/**, the shell: `data.ts` (the home, each pane's actor's calls and view feed, loaded; the page's draws,
   `render`, `mainSignature`, `listSignature`; its live state), `look.ts` (the theme, the avatar mode, Chat's earlier
@@ -700,7 +700,7 @@ was TypeScript, what was left of the old half went:
   markup from them, and `Stage.tsx` draws it. The monitor renders `AtWork` itself (its card keeps its own record, under
   "monitor <channel>"); `core/page/avatar.ts` keeps only the avatar mode, re-exporting the picture, the done avatar's
   grow-in and the hues. One record for the page: a done avatar grows in once, whichever view draws it.
-  `test_dashboard_avatars.py` reads the hues from `model.ts`.
+  `test_platform_avatars.py` reads the hues from `model.ts`.
 - **`main.ts` starts the page**, as `page.js` did: each feature's link filled, then each module's `start()` in the same
   order, then ag's settings (`settings/panel.ts`'s `mountAgSettings`). Its imports keep the order the bridge,
   `styles.ts` and `page.js` loaded them in, so the styles cascade as before (the built CSS was byte-identical).
@@ -709,7 +709,7 @@ was TypeScript, what was left of the old half went:
   `Pane`. Where an app's panel is the layout's `AppPanel` and core and the list each read less of it, the link converts
   once, with a comment.
 - **The bridge:** `window.agLegacy` gave way to `mountAgSettings`; `window.agNext`, which only the tests used, is
-  `window.agPage` (`window.agDashboard` is the reader's own views' API).
+  `window.agPage` (`window.agPlatform` is the reader's own views' API).
 - **Tests that read the page** (`tests/page_source.py`) follow `main.ts`'s imports, every `.js`, `.ts` and `.tsx`
   module: `page.js`'s, kept to `.js`, had come down to one file.
 
@@ -739,7 +739,7 @@ page drew. Now each actor's pane is a part of the one page:
   on)`, `minRedraw(p)`; `chat/mini/`'s lines and its one card, for the pane hovered), the shell's pane, Details, History, Esc
   (`escapeShown(p)`, `interrupt(p, info)`), the links clicked in a pane (`linkClicked(href, ev, path, p)`). Nothing in a
   view reads `state.selected`; a list module calling with no pane (`select`'s `loadChat()`, `chatToEnd()`, `showKept`)
-  means the page's own. The reader's own views (`agDashboard`) are drawn for the pane being drawn (`drawingPane`).
+  means the page's own. The reader's own views (`agPlatform`) are drawn for the pane being drawn (`drawingPane`).
 - *Each actor's own state in the new code*, where it was the page's one: Chat's folds (`store.ts`'s `foldsOf(key)`), the
   frames on the page (`useOnPage`'s keys), the files panel folded and too narrow (`side/store.ts`'s `panels`), a pull
   and a turn kept in place in their pane's conversation (`pull.ts`), the read picked on the size chart
@@ -831,7 +831,7 @@ The layout slice comes first, in four steps, each with every test passing:
    - 4a (built): each task's record is the model's -- what it was left with (`left`, the old page's `taskLayouts`,
      with whatever else an older page kept there) and its tree and tabs (`tasks.ts`'s `Tasks`, now pure rules:
      `setTree`, `addTaskTab`, `showTaskTab`, `changeTaskTab`, `closeTaskTab`, `renameTaskTab`). The model is kept under
-     one key, `ag-dashboard-layout` (`load`), made once from the keys of before (`migrate`), which are then dropped:
+     one key, `ag-platform-layout` (`load`), made once from the keys of before (`migrate`), which are then dropped:
      `screen-tabs`, `task-layouts-2`, `task-trees`.
    - 4b (built): the page's panes and the apps' panels above them as it last showed them (`savePanes`,
      `saveAppPanes`: the model's `panes` and `apps`, page-wide as they were) and the tab shown's arrangement (`work.ts`:
@@ -916,7 +916,7 @@ What went another way, and why:
 - **The models describe, they do not serialize.** Each main route declares its model (`response_model`, for the
   schema B2 generates types from) but sends the JSON `json.dumps` writes, as before. Serialized through Pydantic,
   the keys would be reordered, non-ASCII written as is, NaN refused, and a model's field the answer lacks (every
-  route answers `{error}` for a gatherer with no database) a 500. `test_dashboard_app.py` checks each model takes
+  route answers `{error}` for a gatherer with no database) a 500. `test_platform_app.py` checks each model takes
   real answers and gives them back unchanged. Fields not named are kept; which are always there, and of what type, is
   B2's.
 - **Bad parameters are still "not found".** Query parameters are declared with types (`Whole`: digits only, as the
@@ -936,14 +936,14 @@ What went another way, and why:
   disconnects, where the old one noticed at its next write (up to 15 s). A server stopping ends every open stream, so
   uvicorn's wait for connections to close is short.
 - **The page's streams share one WebSocket** (`api/ws.py`, `/api/ws`; the page's `core/api/stream.ts`), added after
-  the move. A browser keeps at most six HTTP/1.1 connections to the dashboard open, for all its tabs together, and an
+  the move. A browser keeps at most six HTTP/1.1 connections to the platform open, for all its tabs together, and an
   EventSource holds one for as long as it is open: two tabs, or one with a terminal, an Editor and a Preview, held them
   all, and every other request the page made (a message sent, Chat's turns, a key typed) waited in the browser for one
   to close. On the socket, each stream is opened by its URL and runs as that GET would -- the same route, its checks,
   what it holds let go when the page lets it go -- its events passed on as they come; the routes are unchanged and
-  still answer a plain GET. Only the dashboard's own page may open the socket (its Origin is this host's: a page
+  still answer a plain GET. Only the platform's own page may open the socket (its Origin is this host's: a page
   elsewhere may open a WebSocket to any server). `stream(url)` behaves as `new EventSource(url)`, tried again as one
-  is; where the socket never works (a dashboard without wsproto), each stream is an EventSource again. A pane's frame
+  is; where the socket never works (a platform without wsproto), each stream is an EventSource again. A pane's frame
   opens a socket of its own. DocWriter's page, built apart (vendor/docwriter), still uses an EventSource.
 - **uvicorn runs in a thread of its own** under `Server.serve_forever()`, on the socket `serve()` bound (so port 0
   works and `server_port` is known at once): the caller's thread keeps Ctrl-C and `__main__.py`'s SIGTERM and SIGHUP
@@ -963,7 +963,7 @@ when it is stale.
   what it asks, how a turn stopped, a file's sources and their blocks, a harness's words). A route that can answer
   {error} declares `Union[X, Failed]`. The stream's events are its `text/event-stream` answer's schema (`Stream`: each
   event's data by its name). They still only describe: the JSON sent is json.dumps's, unchanged.
-- **Checked against real answers.** `test_dashboard_app.py` requests every route the page reads of a served dashboard,
+- **Checked against real answers.** `test_platform_app.py` requests every route the page reads of a served platform,
   on the test's home and on the browser tests' (`web_home.py`: a Claude Code and a Codex actor from recorded sessions),
   and checks each answer against the model its route declares: it validates -- a field said to be there that the
   answer lacks, or one of another type, fails it -- and dumps back unchanged. While the models were made, every answer
@@ -978,7 +978,7 @@ when it is stale.
   changed; `pnpm check:types` does the same locally. A FastAPI or Pydantic upgrade that changes the schema shows there.
 - **The page reads them.** `core/api/types.ts` names the generated types (`Home`, `Actor`, `Agent`, `Turn`, `ChatView`,
   ...), and the features' response types are those: a feature keeps a view of its own only where the page adds to an
-  answer (a read's `counted_tokens`, an actor's `key`) or a snapshot's home lacks what a running dashboard sends (the
+  answer (a read's `counted_tokens`, an actor's `key`) or a snapshot's home lacks what a running platform sends (the
   list's home: `server.py`'s `read_home` fields optional). `failed()` tells {error} apart. Tests build whole answers
   with `core/api/testing.ts`. The old `.js` modules are not type-checked: they read the server unchecked until they
   move.
@@ -996,14 +996,14 @@ What went another way, and why:
 what the shared code asks of it -- found there by name (`named`), by its page's path (`under`) or by its actor's
 session (`of`):
 - `name` (its role's key, its routes' first part, its flag in `ag actors new`) and `label`;
-- `start(sessions)`: its running part, one per dashboard (`Server.apps`, by name), which `create(gatherer, cwd, harness,
+- `start(sessions)`: its running part, one per platform (`Server.apps`, by name), which `create(gatherer, cwd, harness,
   model)`s a new one and its actor, `name_actor(key, name)`s it and `close()`s; `served_at(origin)`;
 - `available(running)`, and `home(running)`, what the home says of it (`home_fields`, which `models.Home` adds);
 - `key_of(session)`, `launch_args(session)` (`sessions.extra_args`), `compose(running, session, text)` (`/api/send`);
 - `error` (its status the HTTP status), `path()`, `max_body` and `page_writes` (`OwnPage`), `router()`.
 
 `sessions.py`, `coordination.py`, `server.py`, `app.py`, `models.py` and `api/sessions.py` loop over `APPS` instead of
-naming each. A session's role is still `{"<app name>": key}`, so stored sessions don't change. `test_dashboard_apps.py`
+naming each. A session's role is still `{"<app name>": key}`, so stored sessions don't change. `test_platform_apps.py`
 checks rule 3 on the server (no module but the apps' own, `apps.py` and their routers names one in its code: strings and
 identifiers, not comments and docstrings), with an allow-list of six entries, each saying why, and that each app gives the
 interface. `compare_servers.py` still finds all 197 answers the same.
@@ -1022,7 +1022,7 @@ What went another way, and why:
   its folder" for "a DocWriter writes in its folder".
 - **Moved into the apps' own code:** the Browser's error status (from `api/common.py` into `api/browser.py`'s
   `BrowserErrors`, for all its routes: the same answers); DocWriter's MCP server's name (`mcp.NAME` is now a generic
-  default, "ag-dashboard"; DocWriter passes `docwriter.MCP_NAME`), its body limit (`server.DOCWRITER_BODY`, now
+  default, "ag-platform"; DocWriter passes `docwriter.MCP_NAME`), its body limit (`server.DOCWRITER_BODY`, now
   `docwriter.MAX_BODY`) and its availability (`docwriter.available()`); `docwriter.key_of`, which also checks the key
   is one (16 hex digits) where `coordination.py` took any string -- a role nothing writes.
 - **The routers' order:** the apps' come last in `APPS`' order, so `--routes` lists DocWriter's before the Browser's. No
@@ -1033,7 +1033,7 @@ What went another way, and why:
 - **`compare_servers.py`** gives the old server's call of `Coordination` (an argument per app) its new form
   (`_as_before`): the old `server.py` runs on today's modules.
 
-**B4. The dashboard's database in one place (`store.py`).** Built. Twelve modules each opened `dashboard.db` their
+**B4. The platform's database in one place (`store.py`).** Built. Twelve modules each opened `dashboard.db` their
 own way (37 `sqlite3.connect` calls), made their tables on every write, added columns by hand, and kept their own lists
 of which tables follow an actor that moves group, a group merged or an actor discarded; two such lists disagreed (a
 discarded actor's task row left behind, a moved actor's branch left under its old group). Now:
@@ -1072,7 +1072,7 @@ Not built now. Each becomes a change in one place, given the steps above:
 | Later | What it takes |
 |---|---|
 | Another app like DocWriter | A folder in `frontend/compositor/src/apps/` and its entry in `APPS`; a module and its entry in `apps.py`; its router. Rule 3 shows anything missed. |
-| Apps from outside the repo | A public `agDashboard.app(...)` beside `chatView`, and Python entry points adding to `apps.py`'s list. |
+| Apps from outside the repo | A public `agPlatform.app(...)` beside `chatView`, and Python entry points adding to `apps.py`'s list. |
 | `ag actors new --app <name>` | One flag over `apps.py`'s list, with `--docwriter` and `--browser` kept as aliases. |
 | Dragging panels anywhere | `layout/` only: the `layout` slice becomes a tree of splits and tabs drawn by [dockview](https://github.com/mathuo/dockview) (`dockview-react`; no dependencies, drag to dock, saved layouts, MIT). Its docs require `renderer: 'always'` for panels holding iframes, which matches rule 4. |
 | Saved or preset arrangements | The `layout` slice, saved and loaded. |
@@ -1082,7 +1082,7 @@ Not built now. Each becomes a change in one place, given the steps above:
 
 - **React** (recommended) or another framework (Vue, Svelte). React for its libraries and because the agents
   write it most fluently.
-- **FastAPI** (recommended), so the dashboard is no longer standard-library only.
+- **FastAPI** (recommended), so the platform is no longer standard-library only.
 - **The build after a pull** in your editable install: a git hook, or by hand. (Built: `ag dashboard`'s start
   builds it, `page_build.py`.)
 - **When to run A3:** the open `page.html` work has to be merged first, or ported that day.
@@ -1096,7 +1096,7 @@ Checked on each project's current default branch (2026-11-02). None matches all 
 | [marimo](https://github.com/marimo-team/marimo/tree/main/marimo/_server/api/endpoints) | `marimo/_server/api/endpoints/*.py` (23 files, each a `router`, mounted in `api/router.py`); `frontend/compositor/src/{components,core,plugins}` | The closest overall: a Python server with a router per feature, and a React, TypeScript and Vite front end with `core/` state (jotai), CodeMirror 6 and xterm.js. It streams over a WebSocket. |
 | [mitmproxy](https://github.com/mitmproxy/mitmproxy/tree/main/web/src/js) | `web/src/js/ducks/store.ts` (Redux Toolkit); `mitmproxy/tools/web/app.py` | A Python tool's React and TypeScript UI, built by Vite, with one store fed by live updates (A4). |
 | [Gitea](https://github.com/go-gitea/gitea/tree/main/web_src/js/features) | `web_src/js/features/*.ts`, `web_src/js/components/*.vue`, `web_src/css/features/` | Moving a large hand-written front end gradually, over many PRs (jQuery removed piece by piece), as A3–A6 do. Built by Vite. |
-| [Ray dashboard](https://github.com/ray-project/ray/tree/master/python/ray/dashboard/modules) | `modules/<feature>/*_head.py` with `@routes.get(...)`; `client/src/pages/<feature>` | Server modules per feature, mirrored by the client's pages. |
+| [Ray platform](https://github.com/ray-project/ray/tree/master/python/ray/platform/modules) | `modules/<feature>/*_head.py` with `@routes.get(...)`; `client/src/pages/<feature>` | Server modules per feature, mirrored by the client's pages. |
 | [pgAdmin 4](https://github.com/pgadmin-org/pgadmin4/tree/master/web/pgadmin/tools/psql) | `tools/psql/` (Flask routes beside a React component using xterm.js); `tools/sqleditor/` (CodeMirror 6) | A Python server with React, xterm.js and CodeMirror; zustand for state. |
 | [VS Code](https://github.com/microsoft/vscode/tree/main/src/vs/workbench/contrib) | `src/vs/workbench/contrib/<feature>/browser/*.contribution.ts` | Features that register themselves, and import rules between layers checked by lint. Very large. |
 | [ttyd](https://github.com/tsl0922/ttyd/tree/main/html/src) | `html/src/components/terminal/` | A terminal component around xterm.js, and a whole UI built into one inlined HTML file, as our snapshots are. Preact; its server is C. |

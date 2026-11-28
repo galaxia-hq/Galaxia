@@ -228,6 +228,6 @@ describe("Manage groups", () => {
     fireEvent.click(row("Work").querySelector("button.mg-fold")!);
     expect(row("Parser")).toBeUndefined();
     expect(row("lab")).toBeUndefined(); // a group inside it, folded with it
-    expect(p.host.kept.list("ag-dashboard-manage-groups-folded")).toEqual(["f:demo:5"]);
+    expect(p.host.kept.list("ag-platform-manage-groups-folded")).toEqual(["f:demo:5"]);
   });
 });

@@ -7,7 +7,7 @@ import { NOW } from "./home";
 import { sideCard } from "./sidebar";
 import { appOrigin, expect, test } from "./test";
 
-const KEPT = "ag-dashboard-side-app";
+const KEPT = "ag-platform-side-app";
 const side = (page: Page) => page.locator("#slot-side > .app-pane[data-app=sidebar] > iframe");
 const rows = (page: Page) =>
   page.frameLocator("#slot-side > .app-pane[data-app=sidebar] > iframe").locator("#agents .agent");
@@ -49,7 +49,7 @@ test("a frame kept that is not the Sidebar's as the apps found have it is taken 
   page,
 }) => {
   await openFramed(page);
-  // what is kept names another app's origin (the Notepad's), as what another home's dashboard on this port kept would
+  // what is kept names another app's origin (the Notepad's), as what another home's platform on this port kept would
   const other = appOrigin("notepad");
   await page.evaluate(
     ([k, o]) => {

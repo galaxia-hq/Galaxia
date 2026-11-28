@@ -40,7 +40,7 @@ function MoreViews({ feed, host }: { feed: DetailsFeed; host: DetailsHost }) {
   );
 }
 
-/** The actor's own facts: where it runs, as what, and how the dashboard can reach it. */
+/** The actor's own facts: where it runs, as what, and how the platform can reach it. */
 function Facts({ feed }: { feed: DetailsFeed }) {
   const { info, home } = feed,
     s = info.session,
@@ -56,9 +56,9 @@ function Facts({ feed }: { feed: DetailsFeed }) {
       !canChat(home, info)
         ? `Only ${runnableNames(home, "and")} sessions with a directory can be messaged here`
         : s && s.terminal
-          ? "Open in the dashboard's terminal"
+          ? "Open in the platform's terminal"
           : s
-            ? `Run by the dashboard · permissions ${s.permission_mode}`
+            ? `Run by the platform · permissions ${s.permission_mode}`
             : "Started elsewhere · a message resumes it here with auto permissions",
     ],
   ];

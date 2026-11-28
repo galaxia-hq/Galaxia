@@ -403,7 +403,7 @@ const harnessButtons = (hs: string[]) =>
   hs.map((h) => ({ value: h, name: harnessName(h), html: htmlOf(harnessBadge(h)) }));
 
 /** The box for a new actor of `g`: the directory it works in (the one tried, `cwd`, if starting there failed -- why:
- * `error`; else the dashboard's own), the folders its actors work in a click away, a button for each harness, Enter
+ * `error`; else the platform's own), the folders its actors work in a click away, a button for each harness, Enter
  * starting `harness`. `alone`: the list head's, for an actor on its own run under `g` -- the folders any actor works in. */
 export function railNewBox(
   g: Gatherer | null,

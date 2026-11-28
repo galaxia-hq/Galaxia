@@ -1,11 +1,11 @@
-"""A fake Galaxia, for an app's own unit tests: the app run in the test's process against an in-memory dashboard that
-serves every call of the definition, checks each against the app's manifest as the dashboard does (the interface's
+"""A fake Galaxia, for an app's own unit tests: the app run in the test's process against an in-memory platform that
+serves every call of the definition, checks each against the app's manifest as the platform does (the interface's
 capabilities.py), and records what the app did. The two talk over the protocol itself, through pipes, so what passes
 here is what goes over an app's stdin and stdout.
 
     with FakeGalaxia(setup, folder="path/to/notepad") as fake:       # its setup(galaxia) given the fake's object;
                                                                     # its app.toml read: what it may call
-        inst = fake.open(folder="/tmp/x")                           # its `open` handler, as the dashboard opens one
+        inst = fake.open(folder="/tmp/x")                           # its `open` handler, as the platform opens one
         fake.attach(inst, "c1")                                     # an agent attached: its `attached` handler
         result = fake.tool(inst, "add", {"text": "hi"}, caller="c1")   # {content, isError}
         fake.request(inst, "GET", "count").json()                  # a Response (its stream, if it answered one;
@@ -15,9 +15,9 @@ here is what goes over an app's stdin and stdout.
 What it drives, each one of the app's handlers (definition.HANDLERS): open, close, sleep, folded, attach / detach,
 tool, request (`panel=`: as that panel asked; a stream of frames read back as (head, data)), guard, scheduled,
 takes_over, native, panel_open / panel_close (a panel connected and gone: its id), set_settings (the user's change),
-end_subscriptions (every events.subscribe stream ended, as a dashboard going ends them), command (1.4: one of its
+end_subscriptions (every events.subscribe stream ended, as a platform going ends them), command (1.4: one of its
 [[commands]] run as the user picks it, given a target -- the palette's, `{"point": "palette"}`, by default -- checked to
-be of its point's shape and offered there, as the dashboard checks it).
+be of its point's shape and offered there, as the platform checks it).
 What it records, as the app made each call:
 
     calls       [(call, args)]: every call, in order, its instance as its id; `refused`: those refused, and why
@@ -35,8 +35,8 @@ GALAXIA_FIRST_PARTY_APPS names -- asking `chat`, an agent's pane): agents.view t
 `terminals` (set_terminal, print_to, exit_terminal), what is typed and resized kept in `typed`, `resized`;
 agents.upload keeps the file in data.home's galaxia/uploads (as Galaxia does). The shell's (`home`, `organize`, `layout`,
 `config`, `manage_apps`, `notifications`: the Sidebar's, Settings', ...): home.read answers `home_data` (the home, as
-the dashboard lists it: an empty one by default) and home.watch tells it whole, {home, v} -- each `set_home` a new one,
-told whole again (a real dashboard tells its changes after the first: the fake never does) -- `topics` keeping those
+the platform lists it: an empty one by default) and home.watch tells it whole, {home, v} -- each `set_home` a new one,
+told whole again (a real platform tells its changes after the first: the fake never does) -- `topics` keeping those
 fields alone and `now`; apps.list lists the fake's own instances; apps.close closes one of them (any other id only
 recorded, in `closed`); every other stream tells `answers[call]` first, if given (a value, or fn(args) -> it), then
 each item `push(call, item)` pushes to the streams of it open. Every other call answers `answers[call]` -- a value,
@@ -49,9 +49,9 @@ panel_close count them too), `data` (data.folder; a temporary folder by default)
 folder by default) -- both given to FakeGalaxia too, for a `setup` that asks them at once -- `settings` (settings.get:
 the user's values, over the manifest's defaults). docs.* are refused unless `docs` is given: an object with the methods
 definition names (listing, about, ...), called with the call's arguments. An app is first party here (the capability
-`chat`'s need) only as the dashboard finds one for a test: its folder in one GALAXIA_FIRST_PARTY_APPS names.
+`chat`'s need) only as the platform finds one for a test: its folder in one GALAXIA_FIRST_PARTY_APPS names.
 
-FakeDashboard is the dashboard's side alone, for anything else that plays it: the conformance check (conformance.py)
+FakePlatform is the platform's side alone, for anything else that plays it: the conformance check (conformance.py)
 serves an app's process with it."""
 
 import json
@@ -71,7 +71,7 @@ from galaxia_interface.protocol import GALAXIA, VERSION, Connection, Incoming, S
 from .app import Instance, Response, Session, connect
 
 
-#: The home a fake dashboard lists until a test sets one (home.read, home.watch: set_home): no group, nothing kept.
+#: The home a fake platform lists until a test sets one (home.read, home.watch: set_home): no group, nothing kept.
 EMPTY_HOME: Dict[str, Any] = {
     "home": "", "merged": True, "now": 0, "running_seconds": 0, "gatherers": [], "hook_servers": [], "hiding": {},
     "titles": {}, "saved": {}, "folders": {}, "gatherer_folders": {"folders": [], "filed": {}}, "places": {},
@@ -81,7 +81,7 @@ EMPTY_HOME: Dict[str, Any] = {
 
 
 def hello(calls: Optional[List[str]] = None, label: str = "", system: Iterable[str] = ()) -> dict:
-    """The dashboard's hello: its protocol, the calls it serves (every backend call of definition's, by default -- and
+    """The platform's hello: its protocol, the calls it serves (every backend call of definition's, by default -- and
     the system tier's of the system capabilities `system`, those a first party app asks), and the app's label."""
     mine = [c for c in definition.SYSTEM.values() if c.capability in tuple(system)]
     served = sorted({c.name for c in (*definition.CALLS.values(), *mine) if c.where != definition.PANEL}) \
@@ -89,8 +89,8 @@ def hello(calls: Optional[List[str]] = None, label: str = "", system: Iterable[s
     return {"protocol": VERSION, "calls": list(served), **({"label": label} if label else {})}
 
 
-class FakeDashboard:
-    """The dashboard's side, in memory (module doc). `manifest`: the app's, whose capabilities each call is checked
+class FakePlatform:
+    """The platform's side, in memory (module doc). `manifest`: the app's, whose capabilities each call is checked
     against (None: every call allowed)."""
 
     def __init__(self, name: str, manifest: Optional[Manifest] = None, data: Optional[str] = None,
@@ -138,7 +138,7 @@ class FakeDashboard:
     # -- the connection
 
     def connect(self, reader: Any, writer: Any, calls: Optional[List[str]] = None) -> Connection:
-        """This dashboard answering an app over `reader` and `writer`: the hellos (the app's first), then served."""
+        """This platform answering an app over `reader` and `writer`: the hellos (the app's first), then served."""
         conn = Connection(reader, writer, GALAXIA, serve=self.serve, name=f"fake galaxia for {self.name}")
         self.conn = conn
         mine = [c for c in definition.SYSTEM_CAPABILITIES if self.manifest is not None and getattr(
@@ -149,7 +149,7 @@ class FakeDashboard:
         return conn.start()
 
     def ask(self, handler: str, args: dict, timeout: Optional[float] = 30.0) -> Any:
-        """One of the app's handlers called, as the dashboard calls it."""
+        """One of the app's handlers called, as the platform calls it."""
         if self.conn is None:
             raise GalaxiaError("not connected")
         return self.conn.request(handler, args, timeout)
@@ -467,7 +467,7 @@ class FakeDashboard:
         return Streamed(items(), cancel=self._ring)
 
     def set_home(self, home: dict) -> None:
-        """The home as the dashboard lists it now (home.read's): told whole to each home.watch stream."""
+        """The home as the platform lists it now (home.read's): told whole to each home.watch stream."""
         with self.changed:
             self.home_data = json.loads(json.dumps(home))
             self._home_v += 1
@@ -482,7 +482,7 @@ class FakeDashboard:
                     "attached": {i.id: list(self.attached.get(i.id, ())) for i in mine}}
 
     def _apps_close(self, inst, args, _):
-        """Any app's instance closed (the system tier's): one of the fake's own as the dashboard closes one."""
+        """Any app's instance closed (the system tier's): one of the fake's own as the platform closes one."""
         with self.lock:
             own = self.instances.get(str(args["id"]))
         if own is not None:
@@ -563,7 +563,7 @@ class FakeDashboard:
         return {"path": path}
 
     def _instances_close(self, inst, args, _):
-        """The instance ended by the app itself (1.3), as the dashboard closes one: its `close` handler told, then it is
+        """The instance ended by the app itself (1.3), as the platform closes one: its `close` handler told, then it is
         gone (`closed`: the ids so closed)."""
         self.close_instance(inst)
         with self.lock:
@@ -581,7 +581,7 @@ class FakeDashboard:
             return {**{x.name: x.default for x in declared}, **self.settings}
 
     def set_settings(self, **values: Any) -> dict:
-        """The user's change of the app's settings, as the Apps page makes one: each value checked as the dashboard
+        """The user's change of the app's settings, as the Apps page makes one: each value checked as the platform
         checks it (Invalid), kept, and the app's settings_changed handler told -> all of them now."""
         from galaxia_interface.manifest import setting_value
         for name, value in values.items():
@@ -599,7 +599,7 @@ class FakeDashboard:
         return now
 
     def panel_open(self, inst: Instance) -> str:
-        """A panel of `inst` connected, as the dashboard tells the app (panel_opened) -> its id."""
+        """A panel of `inst` connected, as the platform tells the app (panel_opened) -> its id."""
         panel = secrets.token_hex(8)
         with self.lock:
             self.panels[inst.id] = int(self.panels.get(inst.id, 0)) + 1
@@ -620,7 +620,7 @@ class FakeDashboard:
 
     def served_file(self, inst: Optional[Instance], named: dict) -> str:
         """The real path of the file a request's answer names (Response.file_at), if the app may serve it, as the
-        dashboard checks it (capabilities.served_file): under its data folder, the instance's folder, its own folder,
+        platform checks it (capabilities.served_file): under its data folder, the instance's folder, its own folder,
         or (docs) the root it names. Refused, NotFound."""
         folders = [self._data_folder(None, {}, None), inst.folder if inst is not None else None,
                    self.manifest.folder if self.manifest is not None else None]
@@ -635,7 +635,7 @@ class FakeDashboard:
         with self.changed:
             self.changed.notify_all()
 
-    # -- driving the app, as the dashboard does
+    # -- driving the app, as the platform does
 
     def open(self, folder: Optional[str] = None, args: Optional[dict] = None, gatherer: Optional[str] = None,
              instance_id: Optional[str] = None) -> Instance:
@@ -675,7 +675,7 @@ class FakeDashboard:
         self.ask("detached", {"instance": inst.to_dict(), "channel": channel})
 
     def end_subscriptions(self) -> None:
-        """Every events.subscribe stream open now ended from the dashboard's side, as a dashboard going ends them: what
+        """Every events.subscribe stream open now ended from the platform's side, as a platform going ends them: what
         follows them (events.on) subscribes again."""
         with self.changed:
             self._streams_ended += 1
@@ -689,7 +689,7 @@ class FakeDashboard:
 
 
 class FakeGalaxia:
-    """An app run against a FakeDashboard in this process (module doc): `setup`, a function given the object to register
+    """An app run against a FakePlatform in this process (module doc): `setup`, a function given the object to register
     its handlers on (an app's `setup(galaxia)`, which its program calls with `connect()`'s). `folder`: the app's,
     whose app.toml says its name and what it may call (or `manifest`, read already); `data` and `home`: what
     data.folder and data.home answer, from the first call on (`setup`'s own); `calls`: what the fake says it serves in
@@ -705,7 +705,7 @@ class FakeGalaxia:
         self.setup = setup
         if not name:
             name = manifest.name if manifest is not None else "app"
-        self.dashboard = FakeDashboard(name, manifest, data, docs, home=home)
+        self.platform = FakePlatform(name, manifest, data, docs, home=home)
         self.timeout = timeout
         a_r, d_w = os.pipe()
         d_r, a_w = os.pipe()
@@ -721,7 +721,7 @@ class FakeGalaxia:
         t = threading.Thread(target=connecting, name=f"fake-{name}-app", daemon=True)
         t.start()
         try:
-            self.dashboard.connect(dash_in, dash_out, calls)
+            self.platform.connect(dash_in, dash_out, calls)
         except GalaxiaError:
             t.join(timeout)
             if "error" in got:
@@ -729,34 +729,34 @@ class FakeGalaxia:
             raise
         t.join(timeout)
         if "error" in got:
-            self.dashboard.close()
+            self.platform.close()
             raise got["error"]
         self.session: Session = got["session"]
         self.galaxia = self.session.galaxia
 
     def __getattr__(self, name: str) -> Any:
-        return getattr(self.__dict__["dashboard"], name)       # what it recorded, and what it answers with
+        return getattr(self.__dict__["platform"], name)       # what it recorded, and what it answers with
 
     @property
     def home(self) -> Optional[str]:
         """What data.home answers (a temporary folder, unless set)."""
-        return self.dashboard.home
+        return self.platform.home
 
     @home.setter
     def home(self, value: Optional[str]) -> None:
-        self.dashboard.home = value
+        self.platform.home = value
 
     # -- the app's handlers
 
     def open(self, folder: Optional[str] = None, args: Optional[dict] = None, gatherer: Optional[str] = None) -> Instance:
-        return self.dashboard.open(folder, args, gatherer)
+        return self.platform.open(folder, args, gatherer)
 
     def close(self, inst: Optional[Instance] = None) -> None:
         """`inst` closed (its `close` handler); none given, the whole fake: the app's connection ends, its followers
         closed (as `galaxia.run()` returning closes them)."""
         if inst is not None:
-            return self.dashboard.close_instance(inst)
-        self.dashboard.close()
+            return self.platform.close_instance(inst)
+        self.platform.close()
         if self.session.conn is not None:
             self.session.conn.wait(self.timeout)
             self.session.conn.close()
@@ -766,25 +766,25 @@ class FakeGalaxia:
             f.close()
 
     def sleep(self, inst: Instance) -> None:
-        self.dashboard.ask("sleep", {"instance": inst.to_dict()}, self.timeout)
+        self.platform.ask("sleep", {"instance": inst.to_dict()}, self.timeout)
 
     def attach(self, inst: Instance, channel: str) -> None:
         """Agent `channel` attached to `inst`: its `attached` handler told."""
-        self.dashboard.attach(inst, channel)
+        self.platform.attach(inst, channel)
 
     def detach(self, inst: Instance, channel: str) -> None:
         """Agent `channel` detached from `inst`: its `detached` handler told."""
-        self.dashboard.detach(inst, channel)
+        self.platform.detach(inst, channel)
 
     def folded(self, inst: Instance, was: str, title: str = "") -> None:
-        self.dashboard.ask("folded", {"instance": inst.to_dict(), "was": was, "title": title or was}, self.timeout)
+        self.platform.ask("folded", {"instance": inst.to_dict(), "was": was, "title": title or was}, self.timeout)
 
     def tool(self, inst: Instance, tool: str, args: Optional[dict] = None,
              caller: Union[None, str, dict] = None) -> dict:
         """Its tool called: by the agent `caller` (a channel), or the user (None) -> {content, isError}. A tool it
         doesn't have, or a refusal its handler raised: the error, raised."""
         who = {"channel": caller, "gatherer": inst.gatherer} if isinstance(caller, str) else dict(caller or {})
-        return self.dashboard.ask("tool", {"instance": inst.to_dict(), "tool": tool, "args": dict(args or {}),
+        return self.platform.ask("tool", {"instance": inst.to_dict(), "tool": tool, "args": dict(args or {}),
                                            "caller": who}, self.timeout)
 
     def text(self, inst: Instance, tool: str, args: Optional[dict] = None, caller: Union[None, str, dict] = None) -> str:
@@ -799,14 +799,14 @@ class FakeGalaxia:
         for events, bytes for chunks, (head, data) for frames). `body` bytes, or JSON (a dict, a list); `panel`: as
         that panel asked (panel_open's id)."""
         raw = body if isinstance(body, (bytes, bytearray)) else (b"" if body is None else json.dumps(body).encode())
-        got = self.dashboard.ask("request", {**({"instance": inst.to_dict()} if inst else {}), "method": method,
+        got = self.platform.ask("request", {**({"instance": inst.to_dict()} if inst else {}), "method": method,
                                              "path": path, "query": {"_here": "1", **(query or {})},
                                              "body": bytes(raw), **({"panel": panel} if panel else {})},
                                  self.timeout)
         if not isinstance(got, Stream):
-            if isinstance(got.get("file"), dict):        # a file the dashboard serves: checked as it checks one
+            if isinstance(got.get("file"), dict):        # a file the platform serves: checked as it checks one
                 named = dict(got["file"])
-                named["path"] = self.dashboard.served_file(inst, named)
+                named["path"] = self.platform.served_file(inst, named)
                 return Response(int(got["status"]), b"", dict(got.get("headers") or {}), file=named)
             return Response(int(got["status"]), bytes(got.get("body") or b""), dict(got.get("headers") or {}))
         head = next(got)
@@ -823,36 +823,36 @@ class FakeGalaxia:
 
     def guard(self, inst: Instance, path: str, caller: Union[None, str, dict] = None) -> Optional[str]:
         who = {"channel": caller, "gatherer": inst.gatherer} if isinstance(caller, str) else dict(caller or {})
-        return self.dashboard.ask("guard", {"instance": inst.to_dict(), "path": path, "caller": who}, self.timeout)
+        return self.platform.ask("guard", {"instance": inst.to_dict(), "path": path, "caller": who}, self.timeout)
 
     def scheduled(self, schedule: str, due: Optional[float] = None) -> Optional[float]:
-        return self.dashboard.ask("scheduled", {"schedule": schedule, "due": time.time() if due is None else due},
+        return self.platform.ask("scheduled", {"schedule": schedule, "due": time.time() if due is None else due},
                                   self.timeout)
 
     def takes_over(self, inst: Instance) -> int:
-        return int(self.dashboard.ask("takes_over", {"instance": inst.to_dict()}, self.timeout))
+        return int(self.platform.ask("takes_over", {"instance": inst.to_dict()}, self.timeout))
 
     def command(self, name: str, target: Optional[dict] = None) -> Any:
         """(1.4) Its command `name` run, as the user picks it on `target` ({point, ...}; none: in the palette): what it
-        answers. Refused, as the dashboard refuses it, unless the target is of its point's shape and the manifest
+        answers. Refused, as the platform refuses it, unless the target is of its point's shape and the manifest
         offers the command there."""
         from galaxia_interface.contributions import target_of
         target = dict(target or {"point": "palette"})
         point = str(target.get("point") or "")
         given = target_of(point, target)
-        m = self.dashboard.manifest
+        m = self.platform.manifest
         if m is not None and not m.offers(name, point):
             raise Refused(f"{name}: not a command {m.label} offers at {point}")
-        return self.dashboard.ask("command", {"name": name, "target": given}, self.timeout)
+        return self.platform.ask("command", {"name": name, "target": given}, self.timeout)
 
     def native(self) -> Stream:
         """The desktop app's link: a stream both ways -- `send(text)` to the app, iterate what it sends."""
-        return self.dashboard.ask("native", {}, self.timeout)
+        return self.platform.ask("native", {}, self.timeout)
 
     def events(self, kind: Optional[str] = None) -> List[dict]:
         """The payloads of the events it inserted (of type `kind`)."""
-        with self.dashboard.lock:
-            return [r["payload"] for r in self.dashboard.rows if kind is None or r["type"] == kind]
+        with self.platform.lock:
+            return [r["payload"] for r in self.platform.rows if kind is None or r["type"] == kind]
 
     def __enter__(self) -> "FakeGalaxia":
         return self
@@ -861,4 +861,4 @@ class FakeGalaxia:
         self.close()
 
 
-__all__ = ["FakeGalaxia", "FakeDashboard", "hello"]
+__all__ = ["FakeGalaxia", "FakePlatform", "hello"]

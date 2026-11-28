@@ -4,7 +4,7 @@ application_layer/server/art/avatars/draw.py, or put there by hand: the README t
 names (`data-hue`), as it does how the character moves while its actor works (`data-motion`: the
 Chat view's, the page's `.buddy`). What each can say before its actor's first message is in a file beside
 them, hello.toml (`LINES`), read again whenever it changes. Which actor has which is kept in the application's own database
-(<home>/galaxia.db, store.py: next to hiding.py's tables), so every dashboard on this home shows the same. Table
+(<home>/galaxia.db, store.py: next to hiding.py's tables), so every platform on this home shows the same. Table
 `avatars`, one row per actor given one:
 
     gatherer, channel   the actor
@@ -154,7 +154,7 @@ def path(name: str) -> Optional[str]:
 
 
 def order(name: str) -> str:
-    """Where a picture never given comes: a fixed shuffle, the same on every dashboard."""
+    """Where a picture never given comes: a fixed shuffle, the same on every platform."""
     return hashlib.sha1(name.encode()).hexdigest()
 
 
@@ -227,7 +227,7 @@ def assign(home: dict) -> dict:
     with _lock:
         conn = store.write("avatars")
         try:
-            conn.execute("BEGIN IMMEDIATE")          # another dashboard on this home gives none meanwhile
+            conn.execute("BEGIN IMMEDIATE")          # another platform on this home gives none meanwhile
             rows = _rows(conn)
             has = {(g, c): a for g, c, a, _ in rows}
             said = {(g, c): s for g, c, _, s in rows if s is not None}

@@ -147,7 +147,7 @@ def _write(text: str, version: str) -> None:
     except tomllib.TOMLDecodeError as exc:
         raise BadSetting(f"not saved because the file doesn't parse: {exc}") from exc
     os.makedirs(os.path.dirname(path()), exist_ok=True)
-    tmp = path() + ".dashboard"
+    tmp = path() + ".platform"
     with open(tmp, "w", encoding="utf-8") as fh:
         fh.write(text)
     os.replace(tmp, path())

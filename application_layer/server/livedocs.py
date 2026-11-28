@@ -474,7 +474,7 @@ class Room:
     def __init__(self, path: str):
         text, sig = read(path)
         self.path, self.lock = path, threading.RLock()
-        self.epoch = uuid.uuid4().hex               # this document: a page that had another (the dashboard restarted)
+        self.epoch = uuid.uuid4().hex               # this document: a page that had another (the platform restarted)
         self.doc = Doc(allow_multithreading=True)   # starts again from this one
         self.doc[ROOT] = self.text = Text(text)
         self.disk, self.sig = text, sig

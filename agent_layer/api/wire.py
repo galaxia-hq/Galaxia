@@ -146,9 +146,9 @@ def refusal(daemon: dict, application: dict) -> Optional[str]:
         return None
     home = daemon.get("home") or application.get("home") or "its home"
     return (f"the agent layer's daemon for {home} (pid {daemon.get('pid')}) speaks its protocol "
-            f"{daemon.get('protocol')!r}, the dashboard (pid {application.get('pid')}) protocol "
+            f"{daemon.get('protocol')!r}, the platform (pid {application.get('pid')}) protocol "
             f"{application.get('protocol')!r}: they refuse each other. Stop the daemon (python -m agent_layer.daemon "
-            f"--home {home} --stop), which ends its agents, then start the dashboard again: both from the same code")
+            f"--home {home} --stop), which ends its agents, then start the platform again: both from the same code")
 
 
 def hello(**more) -> dict:

@@ -9,7 +9,7 @@ indexes), the columns added to it since, and what becomes of its rows when what 
                                                            function of the table's own, does instead what it needs
     a group is merged into another (groups.py's `merge`)   `merged`: MOVE (its rows to the other group's name), DROP
                                                            (the group is gone: so are they), STAY (left: another part
-                                                           of the dashboard follows them), or a function of its own
+                                                           of the platform follows them), or a function of its own
     an actor is discarded (sessions.py's `discard`)        a table with `actor` loses its rows, unless `discarded` is
                                                            False (a row that stands for something outside the table)
 

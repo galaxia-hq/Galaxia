@@ -3,7 +3,7 @@
 // instance attached to the actor -- the one whose panel shows, if several are; with none, a new one in the actor's
 // folder, put in its task (an actor alone made a task with it: task_links.py), told the link. Its panel shown above,
 // selected; the actor's task entered first, if another is shown. Left as they were, the browser's own to open: a link
-// to this dashboard or to no web page (mailto:, file:), a click with a key held (⌘, Ctrl, Shift, ⌥) or another button,
+// to this platform or to no web page (mailto:, file:), a click with a key held (⌘, Ctrl, Shift, ⌥) or another button,
 // a link where there is no agent to give the app (a terminal of its own, the gatherer agent's), and any link when no
 // app installed takes open-url. A link to something in an app (ag://) or to a file opened in the app there
 // (openAppLink, openFileLink).
@@ -27,7 +27,7 @@ const fileLink = (href: string) => !!L.appLinks.filePath(href); // a file's path
 
 /** Whether the page takes a click on a link to `href` shown with the actor of pane `p` (the one clicked in; this page's
  * own, by default). A link to something in an app (ag://, openAppLink), or to a file -- file://, or a path in what an
- * agent wrote (`path`: one Chat drew from its words, @galaxia/ui's md.ts's data-path; not one of the dashboard's own, as
+ * agent wrote (`path`: one Chat drew from its words, @galaxia/ui's md.ts's data-path; not one of the platform's own, as
  * /api/image?…): openFileLink -- always, whatever key is held: never the browser's to open. */
 export function linkClicked(href: string, ev: MouseEvent | null, path = false, p: Pane | null = null): boolean {
   const pane = p || L.paneView.paneAt(ev?.target) || panes.here,

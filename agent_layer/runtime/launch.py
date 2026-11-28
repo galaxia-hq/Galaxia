@@ -33,13 +33,13 @@ from agent_layer.runtime import edit_guard
 from agent_layer.runtime.errors import SessionError
 from home_kit import home, ptys
 
-#: What tells a command an actor runs which actor runs it, and which dashboard delivers its messages (coordination.py,
-#: `ag actors`): set in every session the dashboard starts (`actor_env`), as each harness also says (its own session's
+#: What tells a command an actor runs which actor runs it, and which platform delivers its messages (coordination.py,
+#: `ag actors`): set in every session the platform starts (`actor_env`), as each harness also says (its own session's
 #: variable: Claude Code's CLAUDE_CODE_SESSION_ID, codex's CODEX_THREAD_ID). Named in agent_layer/api/environment.py,
 #: for the application to leave out of a process it starts from an agent's shell.
-ACTOR_VAR, DASHBOARD_VAR = environment.ACTOR_VAR, environment.DASHBOARD_VAR
-DASHBOARD: Optional[str] = None                # this dashboard's address, as its server set it (lifecycle.py's `serve_at`)
-# What says the dashboard itself runs inside a harness's session (harness_kit's `session_env`); its agents are sessions
+ACTOR_VAR, PLATFORM_VAR = environment.ACTOR_VAR, environment.PLATFORM_VAR
+PLATFORM: Optional[str] = None                # this platform's address, as its server set it (lifecycle.py's `serve_at`)
+# What says the platform itself runs inside a harness's session (harness_kit's `session_env`); its agents are sessions
 # of their own.
 PARENT_SESSION = tuple(sorted({v for h in harness_kit.HARNESSES.values() for v in h.session_env}))
 
@@ -56,7 +56,7 @@ def ag_command() -> List[str]:
 
 
 def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
-    """The environment an agent runs in: the dashboard's, less what says the dashboard runs inside
+    """The environment an agent runs in: the platform's, less what says the platform runs inside
     a Claude Code session -- that session's own variables, and its API pointed at a hook server ag
     started, which ag refuses to hook again -- and with ag's home Galaxia's (<galaxia home>/ag: AG_HOME), and Galaxia's
     named (GALAXIA_HOME), so that `ag` and `galaxia` run in it are on the platform's home."""
@@ -74,8 +74,8 @@ def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
 
 def actor_env(s: dict, env: Dict[str, str]) -> Dict[str, str]:
     """`env` for the session `s` (a row of the table) to run in: who it is (ACTOR_VAR: the id it was started under --
-    a codex session's before its thread had one, which coordination.py knows it by) and the dashboard that runs it."""
-    return {**env, ACTOR_VAR: s.get("started_as") or s["session_id"], **({DASHBOARD_VAR: DASHBOARD} if DASHBOARD else {})}
+    a codex session's before its thread had one, which coordination.py knows it by) and the platform that runs it."""
+    return {**env, ACTOR_VAR: s.get("started_as") or s["session_id"], **({PLATFORM_VAR: PLATFORM} if PLATFORM else {})}
 
 
 def entry_env(harness: str) -> Dict[str, str]:
@@ -164,15 +164,15 @@ def contributed_args(given: Contributions, s: dict) -> List[str]:
 
 def trusts_folders() -> bool:
     """Whether a session's terminal starts with its folder trusted, so its harness does not first ask there whether to
-    trust it (harness_kit's `trust`): the home's config.toml's `[dashboard] trust_folders`, true unless it says false
+    trust it (harness_kit's `trust`): the home's config.toml's `[platform] trust_folders`, true unless it says false
     (or the file cannot be read)."""
     try:
         import tomllib
         with open(os.path.join(home.HOME, "config.toml"), "rb") as fh:
-            dashboard = tomllib.load(fh).get("dashboard")
+            platform = tomllib.load(fh).get("platform")
     except (OSError, ValueError):
         return True
-    return not (isinstance(dashboard, dict) and dashboard.get("trust_folders") is False)
+    return not (isinstance(platform, dict) and platform.get("trust_folders") is False)
 
 
 def unsaid(argv: List[str], told: Optional[str]) -> List[str]:
@@ -207,7 +207,7 @@ def terminal_command(s: dict, resume: bool, fullscreen: bool, prompt: Optional[s
         raise SessionError(f"unknown harness {s['harness']!r}")
     first = h.first_prompt(prompt) if prompt and not typed_later else []   # its first message, never read as an option
     told = instructions(s)
-    screen = h.screen_env(fullscreen)            # its screen as asked, whatever the dashboard's own environment says
+    screen = h.screen_env(fullscreen)            # its screen as asked, whatever the platform's own environment says
     env = {**{k: v for k, v in actor_env(s, agent_env()).items() if k not in ptys.OUTER_TERMINAL and k not in screen},
            "TERM": "xterm-256color", "COLORTERM": "truecolor", **{k: v for k, v in screen.items() if v is not None}}
     trusted, untrusted = [], None                # its folder trusted: no question first, holding back its message

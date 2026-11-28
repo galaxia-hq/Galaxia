@@ -21,7 +21,7 @@ describe("the rules", () => {
     expect(statusOf(ctxOf(home), { ...a, status: "asking" })).toEqual(["asking", "Waiting for you"]);
   });
 
-  it("take what the reader saw from the home's `seen`; every actor seen, before any dashboard kept a look", () => {
+  it("take what the reader saw from the home's `seen`; every actor seen, before any platform kept a look", () => {
     const a = actor("g", "a", { last: 300 });
     expect(seenOf(homeOf([gatherer("g", [a])], { seen: { g: { a: 250 } } }))).toEqual({ "g\u0000a": 250 });
     expect(seenOf(homeOf([gatherer("g", [a])], { seen: null }))).toEqual({ "g\u0000a": 300 });

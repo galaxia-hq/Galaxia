@@ -20,7 +20,7 @@ export interface Tab {
   focus: string | null;
   /** what its new-tab page's message box holds (a tab showing nothing) */
   draft?: string;
-  /** a page of the dashboard's it shows in place of its new-tab page, holding no task: "apps" */
+  /** a page of the platform's it shows in place of its new-tab page, holding no task: "apps" */
   page?: string;
   /** its panels as they were last laid out, for its map on the bar (tab-map.ts) */
   map?: Cell[];
@@ -105,7 +105,7 @@ export interface Layout {
   open?: string[];
 }
 
-export const KEY = "ag-dashboard-layout";
+export const KEY = "ag-platform-layout";
 export const TASKS_KEPT = 200;
 let made = 0;
 export const newTabId = (): string => `t${Date.now().toString(36)}${(made++).toString(36)}`;
@@ -401,7 +401,7 @@ export const noted = (l: Layout, screen: Node | null, focus: string | null): Lay
   withTab(l, l.current, (t) => ({ ...t, screen, focus }));
 /** Tab `id`'s map, as its panels were last laid out. */
 export const mapped = (l: Layout, id: string, map: Cell[]): Layout => withTab(l, id, (t) => ({ ...t, map }));
-/** The tab shown showing a page of the dashboard's in place of its new-tab page. */
+/** The tab shown showing a page of the platform's in place of its new-tab page. */
 export const setPage = (l: Layout, page: string): Layout => withTab(l, l.current, (t) => ({ ...t, page }));
 /** What tab `id`'s new-tab page's box holds now ("": none). */
 export const setDraft = (l: Layout, text: string, id = l.current): Layout =>
@@ -410,7 +410,7 @@ export const setDraft = (l: Layout, text: string, id = l.current): Layout =>
     delete rest.draft;
     return text ? { ...rest, draft: text } : rest;
   });
-/** A page of the dashboard's (the Apps page): the tab showing it already, shown; else in the tab shown if it shows
+/** A page of the platform's (the Apps page): the tab showing it already, shown; else in the tab shown if it shows
  * nothing (no task, draft or page: its name aside), or in a new tab. */
 export function openPage(l: Layout, page: string, id = newTabId()): Layout {
   const there = l.tabs.find((t) => t.page === page);
@@ -548,12 +548,12 @@ export const PAGE_ONLY = [
 ] as const satisfies readonly (keyof Layout)[];
 
 export const OLD_KEYS = [
-  "ag-dashboard-screen-tabs",
-  "ag-dashboard-task-layouts-2",
-  "ag-dashboard-task-trees",
-  "ag-dashboard-screen",
-  "ag-dashboard-panes",
-  "ag-dashboard-top-apps",
+  "ag-platform-screen-tabs",
+  "ag-platform-task-layouts-2",
+  "ag-platform-task-trees",
+  "ag-platform-screen",
+  "ag-platform-panes",
+  "ag-platform-top-apps",
 ];
 
 /** The layout kept: KEY's, if readable; else made from the keys of before (migrate). */
@@ -592,12 +592,12 @@ const read = (get: (k: string) => string | null, k: string): unknown => {
   }
 };
 
-/** The layout the six keys of before held: the screen tabs (ag-dashboard-screen-tabs, the tab shown's arrangement in
- * ag-dashboard-screen), what each task was left with (ag-dashboard-task-layouts-2) and its trees and tabs
- * (ag-dashboard-task-trees), the page's panes and the apps' panels above them (ag-dashboard-panes, -top-apps); with no
+/** The layout the six keys of before held: the screen tabs (ag-platform-screen-tabs, the tab shown's arrangement in
+ * ag-platform-screen), what each task was left with (ag-platform-task-layouts-2) and its trees and tabs
+ * (ag-platform-task-trees), the page's panes and the apps' panels above them (ag-platform-panes, -top-apps); with no
  * tabs kept, the page opens as it does on a fresh home. */
 export function migrate(get: (k: string) => string | null): Layout {
-  const kept = read(get, "ag-dashboard-screen-tabs") as { tabs?: Tab[]; current?: string } | null;
+  const kept = read(get, "ag-platform-screen-tabs") as { tabs?: Tab[]; current?: string } | null;
   const tabs = (kept?.tabs || []).filter((t) => t && typeof t.id === "string" && Array.isArray(t.tasks));
   const l: Layout = tabs.length
     ? {
@@ -615,15 +615,15 @@ export function migrate(get: (k: string) => string | null): Layout {
         tasks: {},
       }
     : empty();
-  const panes = read(get, "ag-dashboard-panes") as PanesKept | null;
+  const panes = read(get, "ag-platform-panes") as PanesKept | null;
   if (panes && Array.isArray(panes.others)) l.panes = panes;
-  const apps = read(get, "ag-dashboard-top-apps") as { apps?: AppKept[] } | null;
+  const apps = read(get, "ag-platform-top-apps") as { apps?: AppKept[] } | null;
   if (apps && Array.isArray(apps.apps) && apps.apps.length) l.apps = apps.apps;
-  const screen = read(get, "ag-dashboard-screen") as Node | null;
+  const screen = read(get, "ag-platform-screen") as Node | null;
   const here = shownTab(l);
   if (screen && !here.screen) here.screen = screen;
-  const layouts = (read(get, "ag-dashboard-task-layouts-2") || {}) as Record<string, Partial<Left>>;
-  const trees = (read(get, "ag-dashboard-task-trees") || {}) as Record<
+  const layouts = (read(get, "ag-platform-task-layouts-2") || {}) as Record<string, Partial<Left>>;
+  const trees = (read(get, "ag-platform-task-trees") || {}) as Record<
     string,
     { tree: Node; at: number; tabs?: TaskTab[]; tab?: string }
   >;

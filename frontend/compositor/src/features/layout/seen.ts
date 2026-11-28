@@ -6,7 +6,7 @@ import { apps, galaxia } from "../../core/features";
 import { appItem, key } from "../../core/model/keys";
 import { newerTasks } from "../../core/model/home-read";
 import * as prefs from "../../core/prefs";
-import { useDashboard } from "../../core/store";
+import { usePlatform } from "../../core/store";
 import { appsAtWork } from "./app-panels";
 import { appsFollowHome, appsGone } from "./group-apps";
 import { L, isAt, panes, renderAgents, snap, state } from "./link";
@@ -18,12 +18,12 @@ import type { Actor, PageHome } from "./types";
 // When the reader last looked at each actor: its `last` (data.py: its latest activity, in the server's clock) at that
 // moment. An actor that has stopped with activity after that is FINISHED: done, and not yet seen. Looking means having
 // it open in a pane while the page is visible. Kept by the server (seen.py, `home.seen`: {gatherer: {channel: last}})
-// so every dashboard on this home shows the same: at either address (localhost, 127.0.0.1 -- each a browser storage of
+// so every platform on this home shows the same: at either address (localhost, 127.0.0.1 -- each a browser storage of
 // its own), in any browser, after a restart. The page's copy takes the larger of the server's and its own looks, so a
-// home read before a look was kept does not undo it. Before any dashboard on the home kept a look (`home.seen` null),
+// home read before a look was kept does not undo it. Before any platform on the home kept a look (`home.seen` null),
 // every actor there is taken as seen -- as of this browser's own look, where it kept one before -- and handed to the
 // server. A server from before `seen` (none in its home): kept in this browser, as it was.
-const SEEN_KEY = "ag-dashboard-seen"; // where this browser kept them before
+const SEEN_KEY = "ag-platform-seen"; // where this browser kept them before
 /** here: kept in this browser */
 export const seen = { at: {} as Record<string, number>, here: false, handing: false, dropped: false };
 function keptHere(): Record<string, number> {
@@ -92,9 +92,9 @@ export function takeHome(home: PageHome): void {
   appsGone(home); // one closed since the last home (its app itself, another page): its group's apps read again
   if (state.home) home.tasks = newerTasks(state.home.tasks, home.tasks, home.now);
   else newerTasks({}, home.tasks, home.now);
-  useDashboard
+  usePlatform
     .getState()
-    .setHome(home as unknown as Parameters<ReturnType<typeof useDashboard.getState>["setHome"]>[0]); // the new code's store has it too (core/store)
+    .setHome(home as unknown as Parameters<ReturnType<typeof usePlatform.getState>["setHome"]>[0]); // the new code's store has it too (core/store)
   for (const g of home.gatherers)
     for (const a of g.agents) {
       if (taken.has(a)) continue;
@@ -172,7 +172,7 @@ export function markSeen(): void {
 
 // Groups this browser hid or showed before the server kept such choices (hiding.py, `home.hiding`): handed to the
 // server once (groups.hide), then dropped here.
-const HIDDEN_KEY = "ag-dashboard-hidden-gatherers";
+const HIDDEN_KEY = "ag-platform-hidden-gatherers";
 let hidingMoved = false;
 export async function moveHidingToServer(): Promise<void> {
   const v = prefs.json(HIDDEN_KEY) as { hidden?: string[]; shown?: string[] } | null;

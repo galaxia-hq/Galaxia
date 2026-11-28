@@ -13,11 +13,11 @@ import type { Actor } from "./types";
 
 /** What a send needs of the page it is sent from. */
 export interface SendFrom {
-  /** the actor as the page has it now: its session, if the dashboard runs one */
+  /** the actor as the page has it now: its session, if the platform runs one */
   info: Actor;
   /** another process has its session open: nothing sent from here */
   held: boolean;
-  /** one of the dashboard's own commands (`/context`), done by the page: true, and not sent */
+  /** one of the platform's own commands (`/context`), done by the page: true, and not sent */
   command(text: string): boolean;
   /** what a terminal the message opens is opened with: full screen or not, its size */
   opens(): Record<string, unknown>;
@@ -40,7 +40,7 @@ function newCid(): string {
   }
 }
 
-/** `text` sent to `actor`: true once sent (or done here, a command of the dashboard's), false if not. */
+/** `text` sent to `actor`: true once sent (or done here, a command of the platform's), false if not. */
 export async function send(actor: string, text: unknown, from: SendFrom): Promise<boolean> {
   const t = String(text ?? "").trim();
   if (from.command(t)) {
@@ -68,7 +68,7 @@ export async function send(actor: string, text: unknown, from: SendFrom): Promis
   const s = from.info.session;
   try {
     const opens = from.opens() as { cols?: number; rows?: number; fullscreen?: boolean };
-    // its session's, as the dashboard runs it; one not started here, taken in by its group
+    // its session's, as the platform runs it; one not started here, taken in by its group
     const got = (await galaxia.system.agents.send(s ? s.session_id : channel, t, {
       cid,
       ...opens,

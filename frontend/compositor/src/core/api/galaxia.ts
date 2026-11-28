@@ -9,7 +9,7 @@
 // A feature is handed it through the page's registry (core/features/galaxia.ts), and is written against it as a first
 // party panel is against its `galaxia`: `galaxia.system.agents.terminal(channel, cols, rows, { open: true })`. Moving
 // the feature into a frame is then a change of transport, not a rewrite. Opened on its first call; a call made while it
-// opens waits for it, one made while it is closed (the dashboard restarting) fails at once ("gone"), as a panel's.
+// opens waits for it, one made while it is closed (the platform restarting) fails at once ("gone"), as a panel's.
 import type { GalaxiaFirstParty } from "@galaxia/kit/galaxia-system";
 import {
   bindCall,
@@ -46,7 +46,7 @@ export function pageConnection(): Connection {
       ) as unknown as SocketLike,
     library: "galaxia-page",
     what: "the page's connection",
-    refused: "the page's connection to the dashboard was refused",
+    refused: "the page's connection to the platform was refused",
     failed: (e) => console.warn(`the page's connection: ${e.message}: tried again`),
   });
 }

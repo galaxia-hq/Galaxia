@@ -1,4 +1,4 @@
-// The dashboard's page: its one React root, made once, in a box of its own that shows nothing (index.html's #app),
+// The platform's page: its one React root, made once, in a box of its own that shows nothing (index.html's #app),
 // the App drawn in it at once (app/App.tsx), which starts the page. App is imported first: it brings the page's modules
 // in the order their styles cascade (app/start.ts).
 import { App } from "./app/App";

@@ -25,8 +25,8 @@ import type { Gatherer } from "./types";
 import { workPlacer } from "./work-area";
 import * as H from "./home";
 
-const START_PLACE_KEY = "ag-dashboard-start-place";
-export const START_HARNESS_KEY = "ag-dashboard-start-harness";
+const START_PLACE_KEY = "ag-platform-start-place";
+export const START_HARNESS_KEY = "ag-platform-start-harness";
 /** A place things start in: a group (and a folder of it), or on its own. */
 export type Place = { alone: true } | { alone?: false; g: string; folder: number | null };
 

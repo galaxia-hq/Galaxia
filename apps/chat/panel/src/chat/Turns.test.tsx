@@ -326,7 +326,7 @@ describe("Turns", () => {
 
   it("draws what waits for the agent's next step at the latest turn's end", () => {
     const ts = turns(1);
-    const waiting = [waitsOf("queued one", "queued"), waitsOf("in its queue", "dashboard")];
+    const waiting = [waitsOf("queued one", "queued"), waitsOf("in its queue", "platform")];
     const { page } = testPage(ts, {
       view: chatView(ts, { current: now(ts, "working"), waiting }),
       mine: [{ cid: "p1", text: "sent here", at: NOW * 1000 - 1000 }], // at work: it waits too
@@ -476,7 +476,7 @@ describe("before the first turn", () => {
   });
 
   it("draws what waits before the first turn above the actor", () => {
-    const { page } = testPage([], { view: chatView([], { waiting: [waitsOf("in its queue", "dashboard")] }) });
+    const { page } = testPage([], { view: chatView([], { waiting: [waitsOf("in its queue", "platform")] }) });
     const node = page.draw();
     expect(node.querySelector(":scope > .fl-turn > .fl-pending .tx")!.textContent).toBe("in its queue");
     expect(node.querySelector(".fl-hello")!.children.length).toBe(1); // the actor, no line

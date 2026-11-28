@@ -22,7 +22,7 @@ export interface Actor {
   asking?: Ask | null;
   stopped?: { at?: number | null; text?: string | null } | null;
   failing?: { at?: number | null; error?: string | null } | null;
-  /** the session the dashboard runs for it, as far as its status reads it */
+  /** the session the platform runs for it, as far as its status reads it */
   session?: { status?: string | null; queued?: unknown[] | null } | null;
 }
 

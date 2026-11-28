@@ -124,7 +124,7 @@ export interface GalaxiaPopupSelf {
 export interface Galaxia {
   readonly protocol: GalaxiaProtocol;
   readonly instance: GalaxiaInstance;
-  /** The dashboard's own origin, as the panel's connection's hello says it: where what the page shows is served (an actor's avatar, /avatars/<name>.svg; an app's mark, /apps/mark/<app>.svg). */
+  /** The platform's own origin, as the panel's connection's hello says it: where what the page shows is served (an actor's avatar, /avatars/<name>.svg; an app's mark, /apps/mark/<app>.svg). */
   readonly origin: string;
   /** Its backend's /api/<path> for this instance: its JSON answer (null for none). `body` is sent as JSON (POST, unless `method` says) -- a Blob, ArrayBuffer or typed array as it is, for a raw route; a non-2xx answer rejects with a GalaxiaError: the backend's {"error": kind, "message"}. 1.2 */
   request<T = unknown>(path: string, body?: unknown, options?: GalaxiaRequestOptions): Promise<T>;
@@ -132,14 +132,14 @@ export interface Galaxia {
   stream(path: string, query?: Record<string, string | number | boolean>): GalaxiaStream<GalaxiaFrame>;
   /** The URL of its backend's /api/<path> for this instance, as galaxia.request asks it: for what the page loads by itself (an <img src>, a link to download, a video), which names no panel. 1.2 */
   url(path: string, query?: Record<string, string | number | boolean | null | undefined>): string;
-  /** Whether this dashboard serves the call `name` here: named as this object has it ("agents.interrupt", "ui.nativePlace") or as the definition does ("ui.native_place"). 1.2 */
+  /** Whether this platform serves the call `name` here: named as this object has it ("agents.interrupt", "ui.nativePlace") or as the definition does ("ui.native_place"). 1.2 */
   has(name: string): boolean;
   /** In a popup's own page (galaxia.ui.popup), what it is and the panel that opened it, at the other end of their port; null in a panel. 1.3 */
   readonly popup: GalaxiaPopupSelf | null;
   readonly agents: {
     /** the channels of the agents attached to the instance */
     attached(): Promise<unknown[]>;
-    /** the agents, as the dashboard lists them: {channel, name, avatar, folder, status} -- and (1.2) hue (its avatar's), said (the first line of its latest message from the user), last (when it last did something), harness, role ("coordinator" for a group's coordinator agent); all: the group's */
+    /** the agents, as the platform lists them: {channel, name, avatar, folder, status} -- and (1.2) hue (its avatar's), said (the first line of its latest message from the user), last (when it last did something), harness, role ("coordinator" for a group's coordinator agent); all: the group's */
     list(options?: { all?: boolean }): Promise<unknown[]>;
     /** the harnesses an agent can be started on here (agents.start's `harness`), the default first: [{name, label}]. 1.2 */
     harnesses(): Promise<unknown[]>;
@@ -270,7 +270,7 @@ export interface Galaxia {
   readonly ui: {
     /** the agent in focus, as it changes */
     selection(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
-    /** the group's actors as the dashboard's list shows them, as they change: {agents: [{channel, name, avatar, status: [kind, words], harness, cwd, role, saved, asking, asked_of, ...}], harnesses: [{name, label}] (those a new actor can start on), start_cwd (where one starts), home_dir, cwd}. 1.2 (capability `actors`) */
+    /** the group's actors as the platform's list shows them, as they change: {agents: [{channel, name, avatar, status: [kind, words], harness, cwd, role, saved, asking, asked_of, ...}], harnesses: [{name, label}] (those a new actor can start on), start_cwd (where one starts), home_dir, cwd}. 1.2 (capability `actors`) */
     actors(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     /** {mode, vars}, as it changes */
     theme(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;

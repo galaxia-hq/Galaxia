@@ -1,6 +1,6 @@
 """Apps' schedules (galaxia_interface's schedules.py, application_layer/server/app_schedules.py; DESIGN.md, "Apps: the
-platform"): when a schedule is due, how a manifest says one, and the dashboard running them -- once per due time, caught
-up after the computer slept or the dashboard was off, tried again when the backend says so, and only for an app someone
+platform"): when a schedule is due, how a manifest says one, and the platform running them -- once per due time, caught
+up after the computer slept or the platform was off, tried again when the backend says so, and only for an app someone
 has open."""
 import json
 import os
@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from galaxia_interface.manifest import Manifest, ManifestError, parse  # noqa: E402
 from galaxia_interface import schedules  # noqa: E402
 from application_layer.server import app_schedules  # noqa: E402
-from test_dashboard_app_host import NOTES, HostBase, write_app  # noqa: E402
+from test_platform_app_host import NOTES, HostBase, write_app  # noqa: E402
 
 NY = ZoneInfo("America/New_York")
 
@@ -112,7 +112,7 @@ class ManifestTest(unittest.TestCase):
         self.assertIn("no [backend]", str(got.exception))
 
 
-# ---------------------------------------------------------------- the dashboard running them
+# ---------------------------------------------------------------- the platform running them
 
 
 class FakeApp:
@@ -179,7 +179,7 @@ class RunTest(unittest.TestCase):
         self.s.tick(ny(2026, 11, 9, 12, 0))
         self.assertEqual(self.s.tick(ny(2026, 11, 12, 9, 0)), ["feed/s"])  # three missed: the latest, once
         self.assertEqual(self.host.app.runs, [("s", ny(2026, 11, 12, 0, 15))])
-        again = self.schedules()                                           # the dashboard started again
+        again = self.schedules()                                           # the platform started again
         self.assertEqual(again.tick(ny(2026, 11, 12, 10, 0)), [])          # what ran is kept
         self.assertEqual(again.tick(ny(2026, 11, 13, 7, 0)), ["feed/s"])
         with open(self.path) as fh:

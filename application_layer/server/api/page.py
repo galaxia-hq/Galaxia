@@ -25,7 +25,7 @@ TOUCH_ICON = "apple-touch-icon.png"  # Safari's: on white to its edges, which Sa
 def manifest() -> Response:
     """The page as an app (its web app manifest, which index.html links): its name and the icons a browser installs it
     with -- Chrome's "Install", Safari's "Add to Dock" -- and shows in the Dock or the task bar; opened in a window of
-    its own at this dashboard's page."""
+    its own at this platform's page."""
     body = {"id": "/", "name": "AGUI", "short_name": "AGUI", "start_url": "/", "scope": "/", "display": "standalone",
             "background_color": "#ffffff",
             "icons": [{"src": f"/icons/{name}", "sizes": f"{px}x{px}", "type": "image/png", "purpose": purpose}

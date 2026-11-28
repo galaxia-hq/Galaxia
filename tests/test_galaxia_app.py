@@ -105,7 +105,7 @@ class Jot:
             return {"id": here.notices.send("Listed", show=[])}
         if req.path == "secret":
             return here.agents.transcript("c1")                    # not asked for: refused
-        if req.path == "file":                                     # a file the dashboard serves, from disk
+        if req.path == "file":                                     # a file the platform serves, from disk
             return Response.file_at(req.query["path"], download=bool(req.query.get("dl")), root=req.query.get("root"))
         return None
 
@@ -182,7 +182,7 @@ class ObjectTest(unittest.TestCase):
         with self.assertRaises(NotFound):
             self.fake.tool(self.inst, "nosuch")
         with self.assertRaises(NotFound):
-            self.fake.dashboard.ask("nosuch_handler", {})
+            self.fake.platform.ask("nosuch_handler", {})
 
     def test_a_call_refused_by_its_capabilities_is_raised_in_the_app(self):
         with self.assertRaises(Refused) as ctx:                   # raised in its handler: its request refused too
@@ -202,7 +202,7 @@ class ObjectTest(unittest.TestCase):
         self.assertEqual(self.fake.notices[0]["id"], got["id"])
         self.assertEqual((self.fake.notices[0]["title"], self.fake.notices[0]["show"]), ("Look", ["ag"]))
         self.fake.request(self.inst, "GET", "quiet")
-        self.assertEqual(self.fake.notices[1]["show"], [])              # as the dashboard keeps it: none
+        self.assertEqual(self.fake.notices[1]["show"], [])              # as the platform keeps it: none
 
     def test_a_file_answered_is_named_and_served_only_from_the_folders_the_app_may_serve(self):
         data = self.fake.galaxia.data.folder()
@@ -264,7 +264,7 @@ class ObjectTest(unittest.TestCase):
             self.assertEqual([sub.get(10)["payload"]["text"] for _ in range(2)], ["a", "b"])
         self.fake.attach(self.inst, "c2")
         with here.agents.states() as states:
-            self.assertEqual(states.get(10), {"channel": "c2", "state": self.fake.dashboard._state("c2")})
+            self.assertEqual(states.get(10), {"channel": "c2", "state": self.fake.platform._state("c2")})
             self.fake.set_state("c2", status="running")
             self.assertEqual(states.get(10)["state"]["status"], "running")
         self.assertTrue(self.fake.galaxia.has("agents.interrupt"))
@@ -302,12 +302,12 @@ class FakeTest(unittest.TestCase):
 
 
 class ProgramTest(unittest.TestCase):
-    """An app's program (`connect()`, `galaxia.run()`, run as the dashboard runs it): its stdout the protocol's alone,
+    """An app's program (`connect()`, `galaxia.run()`, run as the platform runs it): its stdout the protocol's alone,
     whatever it prints; another major refused and said; a test harness's clock held from before its module is
     imported."""
 
     def program(self, name: str, source: str, **env: str) -> subprocess.Popen:
-        """`source` as module `name` in a folder of its own, run there as the dashboard runs an app's process."""
+        """`source` as module `name` in a folder of its own, run there as the platform runs an app's process."""
         folder = tempfile.mkdtemp()
         with open(os.path.join(folder, f"{name}.py"), "w") as fh:
             fh.write(textwrap.dedent(source))

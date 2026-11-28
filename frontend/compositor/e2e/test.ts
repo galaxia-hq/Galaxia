@@ -1,6 +1,6 @@
 // What the browser tests share: Galaxia's Playwright helpers, shipped with it for apps' tests too (application_layer/testing/
 // e2e/test.ts: `test` with its checks, the apps' origins, a panel's faked connection, an app's panel's menu, the engines'
-// skips, one process for a file's frames...), and, the dashboard's own tests' alone, the page's stream and its own connection changed on their way
+// skips, one process for a file's frames...), and, the platform's own tests' alone, the page's stream and its own connection changed on their way
 // (chatAs, homeAs, galaxiaAs, galaxiaHeld, galaxiaRouted).
 import type { Frame, FrameLocator, Locator, Page, WebSocketRoute } from "@playwright/test";
 import { applyHomePatch } from "../src/core/api/home-patch";
@@ -22,7 +22,7 @@ import { panelRouted } from "./panel-as";
 type Item = Record<string, unknown>;
 type Args = Record<string, unknown>;
 
-/** What a call taken here does next: passed on to the dashboard (now or later), answered here, or refused here. */
+/** What a call taken here does next: passed on to the platform (now or later), answered here, or refused here. */
 export interface CallGo {
   pass(): void;
   answer(value: unknown): void;
@@ -41,10 +41,10 @@ export interface GalaxiaRouted {
   /** each stream's item changed on its way to the page: fn(call, args, item, later) -> the item (null: not sent now;
    * `later(item)` sends one on that stream later) */
   changes: ((call: string, args: Args, item: Item, later: (item: Item) => void) => Item | null)[];
-  /** the dashboard's answers changed on their way back: fn(call, args, value) -> the value */
+  /** the platform's answers changed on their way back: fn(call, args, value) -> the value */
   replies: ((call: string, args: Args, value: unknown) => unknown)[];
   /** the streams open on the routed connections now: their connection, call, args, and the last item of each kind the
-   * dashboard sent -- what `again` sends again, changed as the changes change it now */
+   * platform sent -- what `again` sends again, changed as the changes change it now */
   open: Map<string, { socket: WebSocketRoute; id: number; call: string; args: Args; last: Map<string, Item> }>;
   /** the connection routed last */
   socket: WebSocketRoute | null;
@@ -196,7 +196,7 @@ export async function chatAs(
   return { again: () => againItems(r, "agents.view", "chat") };
 }
 
-/** What a function of galaxiaAs's answers returns to pass its call on to the dashboard after all. */
+/** What a function of galaxiaAs's answers returns to pass its call on to the platform after all. */
 export const PASS = Symbol("passed on");
 
 /** The page's own connection (/_galaxia/ws: its `galaxia`, core/api/galaxia.ts) passed through to the server, but each
@@ -309,7 +309,7 @@ export async function listedAs(
   home: () => Record<string, unknown> | undefined = () => undefined,
 ): Promise<GalaxiaRouted> {
   const r = await galaxiaRouted(page);
-  let known: { info?: unknown; default?: unknown } = {}; // the harnesses' facts as the dashboard sent them last
+  let known: { info?: unknown; default?: unknown } = {}; // the harnesses' facts as the platform sent them last
   r.changes.push((call, args, item) => {
     if (call !== "agents.view" || !(item.actor || item.harnesses)) return item;
     const group = String(args.group ?? "");

@@ -1,5 +1,5 @@
 // A first run: a home with no group, no actor and no model set (application_layer/testing/serve.py --empty:
-// playwright.config.ts's fourth dashboard, the projects "<engine>-fresh"). The page opens Settings -- the home's own
+// playwright.config.ts's fourth platform, the projects "<engine>-fresh"). The page opens Settings -- the home's own
 // instance, in no group (features/layout/settings-page.ts) -- at the model's box, as it opened that box before Settings
 // was an app; and the logo's menu opens it again there, with no group to open it in.
 import { NOW } from "./home";
@@ -15,7 +15,7 @@ test("a fresh home with no group and no model opens Settings at the model", asyn
   await page.goto("/");
   await expect(settingsPane(page)).toBeVisible({ timeout: 30_000 });
   const tab = page.locator(".lay-tabs:visible .lay-tab[aria-selected=true]");
-  await expect(tab).toContainText("Settings"); // its tab, a page of the dashboard's
+  await expect(tab).toContainText("Settings"); // its tab, a page of the platform's
   const model = settings(page).locator("#cfg-model-name");
   await expect(model).toBeVisible();
   await expect(model).toBeFocused(); // at the model: its box

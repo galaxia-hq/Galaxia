@@ -1,9 +1,9 @@
 """An app whose backend is written in TypeScript, on @galaxia/app (frontend/packages/app): Memo, Notepad's backend
 ported (tests/apps/memo), built as such an app is -- one file, dist/backend.mjs, its manifest's command `node
-dist/backend.mjs` -- passes the conformance check, and runs in a dashboard as a Python app does: its instance opened,
+dist/backend.mjs` -- passes the conformance check, and runs in a platform as a Python app does: its instance opened,
 its tool called as the user and as an agent, its events stored, its panel's requests answered -- JSON, a file the
-dashboard serves, a stream of frames and one of server-sent events relayed -- its settings told, its clock the
-dashboard's; and it installs from a folder with nothing installed for it."""
+platform serves, a stream of frames and one of server-sent events relayed -- its settings told, its clock the
+platform's; and it installs from a folder with nothing installed for it."""
 import os
 import sys
 import time
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 from application_layer.installer import installing  # noqa: E402
-from application_layer.testing import Dashboard, HomeBase  # noqa: E402
+from application_layer.testing import Platform, HomeBase  # noqa: E402
 from galaxia_app import conformance  # noqa: E402
 from galaxia_interface import frames  # noqa: E402
 from node_apps import MEMO, built  # noqa: E402
@@ -30,10 +30,10 @@ class ConformanceTest(unittest.TestCase):
         self.assertIn("@galaxia/app", got[0][2])
 
 
-class InADashboardTest(HomeBase):
+class InAPlatformTest(HomeBase):
     def setUp(self):
         super().setUp()
-        self.d = Dashboard(apps=[built(MEMO)], clock_behind=86400).within(self)
+        self.d = Platform(apps=[built(MEMO)], clock_behind=86400).within(self)
         self.inst = self.d.open("memo", "g", self.tmp.name, channel="c1")
 
     def test_its_tool_its_events_and_its_requests(self):
@@ -45,7 +45,7 @@ class InADashboardTest(HomeBase):
         self.assertEqual([(e["payload"]["text"], e["properties"]["by"]) for e in kept],
                          [("milk", "c1"), ("bread", "user")])
         self.assertEqual(self.d.app_get("memo", self.inst, "count"), {"notes": 2, "panels": 0})
-        status, body, _ = self.d.app_ask("memo", self.inst, "GET", "export")              # a file the dashboard serves
+        status, body, _ = self.d.app_ask("memo", self.inst, "GET", "export")              # a file the platform serves
         self.assertEqual((status, body), (200, b"- milk\n- bread\n"))
         status, body, _ = self.d.app_ask("memo", self.inst, "GET", "peek?path=/etc/hosts")
         self.assertEqual(status, 403)                                                     # none it may serve
@@ -63,7 +63,7 @@ class InADashboardTest(HomeBase):
         self.assertEqual(self.d.app_ask("memo", self.inst, "POST", "remind", {"text": "x"})[1], {"in": 30})
         told = self.d.app_get("memo", self.inst, "told")
         self.assertEqual(os.path.realpath(told["home"]), os.path.realpath(self.home))
-        self.assertAlmostEqual(told["now"], time.time() - 86400, delta=60)              # the dashboard's clock
+        self.assertAlmostEqual(told["now"], time.time() - 86400, delta=60)              # the platform's clock
 
 
 class InstalledTest(HomeBase):

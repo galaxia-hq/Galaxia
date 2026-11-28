@@ -1,10 +1,10 @@
 // A fake Galaxia, for an app backend's unit tests (`@galaxia/app/testing`), as galaxia_app.testing's FakeGalaxia is a
 // Python one's: the app's `setup(galaxia)` given the object of an app connected, in the test's process, to an in-memory
-// dashboard (fake-dashboard.ts) that serves every call of the definition, checks each against the app's manifest as the
-// dashboard does, and records what the app did. The two talk over the protocol itself, through a pair of pipes.
+// platform (fake-platform.ts) that serves every call of the definition, checks each against the app's manifest as the
+// platform does, and records what the app did. The two talk over the protocol itself, through a pair of pipes.
 //
 //   const fake = await FakeGalaxia.start(setup, { folder });      // its app.toml read: what it may call
-//   const inst = await fake.open({ folder: "/tmp/x" });           // its instances.onOpen, as the dashboard opens one
+//   const inst = await fake.open({ folder: "/tmp/x" });           // its instances.onOpen, as the platform opens one
 //   await fake.attach(inst, "c1");                                // an agent attached: its agents.onAttached
 //   await fake.text(inst, "add", { text: "milk" }, "c1");         // its tool, as agent c1 calls it: the result's text
 //   (await fake.request(inst, "GET", "count")).json();           // its panel's request: a Response
@@ -15,18 +15,18 @@
 // detach, tool, text, request (`panel`: as that panel asked; a stream's items as they come: frames [head, data],
 // events [name, value], chunks bytes), json, guard, scheduled, takesOver, native, panelOpen, panelClose, setSettings,
 // endSubscriptions, command (1.4: one of its [[commands]] run as the user picks it, on a target -- the palette's by
-// default -- refused unless its manifest offers it there). What it records and answers: the FakeDashboard's (its
+// default -- refused unless its manifest offers it there). What it records and answers: the FakePlatform's (its
 // fields, read through the fake: badges and status among them).
 import type { GalaxiaStream } from "@galaxia/protocol";
 import { PassThrough } from "node:stream";
 import { Response, type Instance } from "./answers.ts";
 import { connectOver } from "./app.ts";
-import { FakeDashboard, type FakeDocs } from "./fake-dashboard.ts";
+import { FakePlatform, type FakeDocs } from "./fake-platform.ts";
 import { loadManifest, offers, type Manifest } from "./manifest.ts";
 import type { Session } from "./session.ts";
 import type { Galaxia } from "./types.ts";
 
-export { FakeDashboard, hello, type FakeDocs } from "./fake-dashboard.ts";
+export { FakePlatform, hello, type FakeDocs } from "./fake-platform.ts";
 export { firstParty, loadManifest, manifestOf, offers, type Manifest } from "./manifest.ts";
 
 type Args = Record<string, unknown>;
@@ -50,7 +50,7 @@ export interface FakeOptions {
 }
 
 /** A stream an app answered with: its items as they come; `send` one the other way (a two-way stream: the desktop
- * link); `close` it from the dashboard's side. */
+ * link); `close` it from the platform's side. */
 export interface FakeStream {
   readonly items: GalaxiaStream<unknown>;
   send(item: unknown): void;
@@ -61,131 +61,131 @@ const who = (inst: Instance, caller: Caller): Args =>
   typeof caller === "string" ? { channel: caller, gatherer: inst.gatherer } : { ...(caller || {}) };
 
 export class FakeGalaxia {
-  readonly dashboard: FakeDashboard;
+  readonly platform: FakePlatform;
   readonly session: Session;
   /** The object the app's handlers have. */
   readonly galaxia: Galaxia;
   readonly #ran: Promise<void>;
 
-  private constructor(dashboard: FakeDashboard, session: Session, ran: Promise<void>) {
-    this.dashboard = dashboard;
+  private constructor(platform: FakePlatform, session: Session, ran: Promise<void>) {
+    this.platform = platform;
     this.session = session;
     this.galaxia = session.galaxia;
     this.#ran = ran;
   }
 
-  /** `setup` run on the object of an app connected to a fake dashboard: its handlers registered, then served. */
+  /** `setup` run on the object of an app connected to a fake platform: its handlers registered, then served. */
   static async start(setup: (galaxia: Galaxia) => unknown, o: FakeOptions = {}): Promise<FakeGalaxia> {
     const manifest = o.manifest !== undefined ? o.manifest : o.folder ? loadManifest(o.folder) : null;
     const name = o.name || manifest?.name || "app";
-    const dashboard = new FakeDashboard(name, manifest, { data: o.data, home: o.home, docs: o.docs });
+    const platform = new FakePlatform(name, manifest, { data: o.data, home: o.home, docs: o.docs });
     const toApp = new PassThrough(),
       fromApp = new PassThrough();
     const [, session] = await Promise.all([
-      dashboard.connect(fromApp, toApp, o.calls || null),
+      platform.connect(fromApp, toApp, o.calls || null),
       connectOver(toApp, fromApp, name),
     ]);
     try {
       await setup(session.galaxia);
     } catch (e) {
-      dashboard.close();
+      platform.close();
       throw e;
     }
-    return new FakeGalaxia(dashboard, session, session.galaxia.run());
+    return new FakeGalaxia(platform, session, session.galaxia.run());
   }
 
-  // -- what it recorded, and what it answers with: the dashboard's
+  // -- what it recorded, and what it answers with: the platform's
 
   get rows() {
-    return this.dashboard.rows;
+    return this.platform.rows;
   }
   get told() {
-    return this.dashboard.told;
+    return this.platform.told;
   }
   get notices() {
-    return this.dashboard.notices;
+    return this.platform.notices;
   }
   get cleared() {
-    return this.dashboard.cleared;
+    return this.platform.cleared;
   }
   get sent() {
-    return this.dashboard.sent;
+    return this.platform.sent;
   }
   get answered() {
-    return this.dashboard.answered;
+    return this.platform.answered;
   }
   get interrupted() {
-    return this.dashboard.interrupted;
+    return this.platform.interrupted;
   }
   get started() {
-    return this.dashboard.started;
+    return this.platform.started;
   }
   get closed() {
-    return this.dashboard.closed;
+    return this.platform.closed;
   }
   /** (1.4) badges.set's as they are now ("<instance id> <badge> <channel>" -> {value, tip}); status.set's (item ->
    * {text, tip}). */
   get badges() {
-    return this.dashboard.badges;
+    return this.platform.badges;
   }
   get status() {
-    return this.dashboard.status;
+    return this.platform.status;
   }
   get calls() {
-    return this.dashboard.calls;
+    return this.platform.calls;
   }
   get refused() {
-    return this.dashboard.refused;
+    return this.platform.refused;
   }
   get states() {
-    return this.dashboard.states;
+    return this.platform.states;
   }
   get panels() {
-    return this.dashboard.panels;
+    return this.platform.panels;
   }
   get answers() {
-    return this.dashboard.answers;
+    return this.platform.answers;
   }
   get settings() {
-    return this.dashboard.settings;
+    return this.platform.settings;
   }
   /** The system tier's agent's pane, as the fake plays it (a first party app's): views, terminals, what was typed. */
   get pane() {
-    return this.dashboard.pane;
+    return this.platform.pane;
   }
   /** The system tier's shell's calls, as the fake plays them (a first party app's): the home it lists (setHome), the
    * items pushed to a stream (push). */
   get shell() {
-    return this.dashboard.shell;
+    return this.platform.shell;
   }
   /** The payloads of the events it inserted (of type `kind`). */
   events(kind?: string): unknown[] {
-    return this.dashboard.rows.filter((r) => !kind || r.type === kind).map((r) => r.payload);
+    return this.platform.rows.filter((r) => !kind || r.type === kind).map((r) => r.payload);
   }
 
   // -- the app's handlers
 
   open(o: { folder?: string; args?: Args; gatherer?: string } = {}): Promise<Instance> {
-    return this.dashboard.open(o);
+    return this.platform.open(o);
   }
   /** `inst` closed (its instances.onClose); none given, the whole fake: the app's connection ends, its run() resolves,
    * its followers closed. */
   async close(inst?: Instance): Promise<void> {
-    if (inst) return this.dashboard.closeInstance(inst);
-    this.dashboard.close();
+    if (inst) return this.platform.closeInstance(inst);
+    this.platform.close();
     await this.#ran;
   }
   async sleep(inst: Instance): Promise<void> {
-    await this.dashboard.ask("sleep", { instance: { ...inst } });
+    await this.platform.ask("sleep", { instance: { ...inst } });
   }
   attach(inst: Instance, channel: string): Promise<void> {
-    return this.dashboard.attach(inst, channel);
+    return this.platform.attach(inst, channel);
   }
   detach(inst: Instance, channel: string): Promise<void> {
-    return this.dashboard.detach(inst, channel);
+    return this.platform.detach(inst, channel);
   }
   async folded(inst: Instance, was: string, title = ""): Promise<void> {
-    await this.dashboard.ask("folded", { instance: { ...inst }, was, title: title || was });
+    await this.platform.ask("folded", { instance: { ...inst }, was, title: title || was });
   }
   /** Its tool called: by the agent `caller` (a channel), or the user (none) -> {content, isError}. A tool it doesn't
    * have, or a refusal its handler threw: rejected so. */
@@ -195,7 +195,7 @@ export class FakeGalaxia {
     args: Args = {},
     caller?: Caller,
   ): Promise<{ content: Args[]; isError: boolean }> {
-    return (await this.dashboard.ask("tool", { instance: { ...inst }, tool, args, caller: who(inst, caller) })) as {
+    return (await this.platform.ask("tool", { instance: { ...inst }, tool, args, caller: who(inst, caller) })) as {
       content: Args[];
       isError: boolean;
     };
@@ -220,7 +220,7 @@ export class FakeGalaxia {
       o.body instanceof Uint8Array
         ? o.body
         : new TextEncoder().encode(o.body === undefined ? "" : JSON.stringify(o.body));
-    const got = (await this.dashboard.ask("request", {
+    const got = (await this.platform.ask("request", {
       ...(inst ? { instance: { ...inst } } : {}),
       method,
       path,
@@ -234,7 +234,7 @@ export class FakeGalaxia {
         const named = got.file as { path: string; type: string; name: string; download: boolean };
         return new Response(Number(got.status), "", headers, null, {
           ...named,
-          path: this.dashboard.servedFile(inst, named),
+          path: this.platform.servedFile(inst, named),
         });
       }
       return new Response(Number(got.status), (got.body as Uint8Array) || new Uint8Array(0), headers);
@@ -266,43 +266,43 @@ export class FakeGalaxia {
     return [r.status, r.body.length ? r.json() : null];
   }
   async guard(inst: Instance, path: string, caller?: Caller): Promise<string | null> {
-    return (await this.dashboard.ask("guard", { instance: { ...inst }, path, caller: who(inst, caller) })) as
+    return (await this.platform.ask("guard", { instance: { ...inst }, path, caller: who(inst, caller) })) as
       string | null;
   }
   async scheduled(schedule: string, due = Date.now() / 1000): Promise<number | null> {
-    return (await this.dashboard.ask("scheduled", { schedule, due })) as number | null;
+    return (await this.platform.ask("scheduled", { schedule, due })) as number | null;
   }
   /** (1.4) Its command `name` run as the user picks it on `target` ({point, ...}; none: in the palette) -> what it
-   * answers. Refused, as the dashboard refuses it, unless its manifest offers the command at that point. */
+   * answers. Refused, as the platform refuses it, unless its manifest offers the command at that point. */
   async command(name: string, target: Args = { point: "palette" }): Promise<unknown> {
     const point = String(target.point || "");
-    const m = this.dashboard.manifest;
+    const m = this.platform.manifest;
     if (m && !offers(m, name, point))
       throw Object.assign(new Error(`${name}: not a command ${m.label} offers at ${point}`), { kind: "refused" });
-    return this.dashboard.ask("command", { name, target: { ...target, point } });
+    return this.platform.ask("command", { name, target: { ...target, point } });
   }
   async takesOver(inst: Instance): Promise<number> {
-    return Number(await this.dashboard.ask("takes_over", { instance: { ...inst } }));
+    return Number(await this.platform.ask("takes_over", { instance: { ...inst } }));
   }
   /** The desktop app's link: a stream both ways -- `send(text)` to the app, its items what the app sends. */
   async native(): Promise<FakeStream> {
-    const got = (await this.dashboard.ask("native", {})) as { id: number; stream: GalaxiaStream<unknown> };
-    const peer = this.dashboard.peer!;
+    const got = (await this.platform.ask("native", {})) as { id: number; stream: GalaxiaStream<unknown> };
+    const peer = this.platform.peer!;
     return { items: got.stream, send: (item) => peer.streamItem(got.id, item), close: () => got.stream.close() };
   }
   panelOpen(inst: Instance): Promise<string> {
-    return this.dashboard.panelOpen(inst);
+    return this.platform.panelOpen(inst);
   }
   panelClose(inst: Instance, panel: string): Promise<void> {
-    return this.dashboard.panelClose(inst, panel);
+    return this.platform.panelClose(inst, panel);
   }
   setSettings(values: Args): Promise<Args> {
-    return this.dashboard.setSettings(values);
+    return this.platform.setSettings(values);
   }
   endSubscriptions(): void {
-    this.dashboard.endSubscriptions();
+    this.platform.endSubscriptions();
   }
   setState(channel: string, state: Args): void {
-    this.dashboard.setState(channel, state);
+    this.platform.setState(channel, state);
   }
 }

@@ -1,12 +1,12 @@
 """The system tier's `config` and `manage_apps` as the server answers them (DESIGN.md, "The end": Settings, a first party
-app, with the app manager in it; application_layer/server/apps/config.py, manage_apps.py): through a real dashboard on
+app, with the app manager in it; application_layer/server/apps/config.py, manage_apps.py): through a real platform on
 a test home, as the page's own connection makes them (the compositor: what the page's Settings and Apps page call) and
 as a first party app's panel does -- each the same as the route it takes the place of answered, every refusal of its
 kind; refused to an app not first party whatever it asks, and to a first party app that does not ask the capability.
 And Settings itself, shipped with Galaxia (apps/settings): found on every home, never uninstalled, nothing to agents.
 
-ag's settings are set by the real `ag model` (the dashboard's AG_COMMAND), as test_local_api_settings.py's are; an
-app installed from a folder of the test's own, as test_dashboard_app_catalog.py's."""
+ag's settings are set by the real `ag model` (the platform's AG_COMMAND), as test_local_api_settings.py's are; an
+app installed from a folder of the test's own, as test_platform_app_catalog.py's."""
 import os
 import sys
 import tempfile
@@ -18,7 +18,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from application_layer.installer import finding  # noqa: E402
-from application_layer.testing import Dashboard, HomeBase, Panel, write_app  # noqa: E402
+from application_layer.testing import Platform, HomeBase, Panel, write_app  # noqa: E402
 from galaxia_interface import capabilities as rules  # noqa: E402
 from galaxia_interface import definition  # noqa: E402
 
@@ -60,7 +60,7 @@ def app(root: str, name: str, caps: str = "", version: str = "1", more: str = ""
 
 
 class SettingsCallsTest(HomeBase):
-    """A dashboard on a test home: `prefs` a first party app asking config and manage_apps (as Settings, which Galaxia
+    """A platform on a test home: `prefs` a first party app asking config and manage_apps (as Settings, which Galaxia
     ships, does), `stranger` one not first party asking them too, `plain` a first party app asking neither; `tidy`, a
     folder of the test's own to install."""
 
@@ -74,7 +74,7 @@ class SettingsCallsTest(HomeBase):
         folders = [app(first, "prefs", both), app(os.path.join(self.tmp.name, "path"), "stranger", both),
                    app(first, "plain", "notify = true")]
         self.tidy = app(os.path.join(self.tmp.name, "src"), "tidy", more=TIDY)
-        self.d = Dashboard(apps=folders, live_updates=True).within(self)
+        self.d = Platform(apps=folders, live_updates=True).within(self)
         self.page = Panel.page(self.d, timeout=60)
         self.addCleanup(self.page.close)
         self.work = tempfile.mkdtemp(dir=self.tmp.name)

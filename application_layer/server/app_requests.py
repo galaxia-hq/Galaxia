@@ -1,5 +1,5 @@
 """An AGENT'S ASKING to install, update or uninstall an app -- `ag apps install|update|uninstall` run in an agent's shell,
-which says who asks (ag/cli/apps.py: `actor`) -- kept until the user approves or declines it in the dashboard: an app
+which says who asks (ag/cli/apps.py: `actor`) -- kept until the user approves or declines it in the platform: an app
 installed runs its code on the user's computer, unsandboxed, so only the user installs one. The Apps page, and `ag apps`
 run in the user's own terminal (no agent's), install at once as before.
 
@@ -12,7 +12,7 @@ run in the user's own terminal (no agent's), install at once as before.
 
 A request: {id, actor, gatherer, op ("install", "update", "uninstall"), args (what app_catalog's call takes), about (the
 staged app, or the installed one, as the Apps page shows it), state ("waiting", "approved", "declined", "failed"), said,
-at}. Kept in the dashboard's memory: a restart forgets those waiting (their agents ask again)."""
+at}. Kept in the platform's memory: a restart forgets those waiting (their agents ask again)."""
 
 import secrets
 import threading
@@ -67,7 +67,7 @@ def get(rid: str) -> dict:
     with _lock:
         r = _requests.get(rid)
     if r is None:
-        raise AppError(f"{rid}: no such request (the dashboard restarted since? ask again)", 404)
+        raise AppError(f"{rid}: no such request (the platform restarted since? ask again)", 404)
     return dict(r)
 
 

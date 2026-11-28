@@ -1,6 +1,6 @@
 """An app's backend as a process of its own (application_layer/server/apps/process.py): started when it is first
 needed, on Galaxia's Python with this checkout's galaxia_app; restarted after it dies, after a backoff that grows;
-stopped with the dashboard; its stderr its log, kept and rotated; one of another protocol major refused and not started
+stopped with the platform; its stderr its log, kept and rotated; one of another protocol major refused and not started
 again; one that says no hello, killed."""
 
 import json
@@ -31,7 +31,7 @@ def setup(galaxia):
     galaxia.tools.handle("where", lambda here, args, caller: {
         "pid": os.getpid(), "library": galaxia_app.__file__, "python": sys.executable,
         "app": galaxia.app, "mark": os.environ.get("GALAXIA_APP"), "pythonpath": os.environ.get("PYTHONPATH"),
-        "env": {k: os.environ.get(k) for k in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "AG_ACTOR", "AG_DASHBOARD",
+        "env": {k: os.environ.get(k) for k in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "AG_ACTOR", "AG_PLATFORM",
                                                "GALAXIA_TEST_KEPT")}})
     galaxia.tools.handle("die", lambda here, args, caller: os._exit(int(args.get("code", 7))))
     galaxia.tools.handle("shout", lambda here, args, caller: print("x" * int(args["n"])) or "shouted")
@@ -93,14 +93,14 @@ class ProcessTest(unittest.TestCase):
         self.assertIn("starting, pid", self.said())                 # its print: the log's
 
     def test_started_with_nothing_of_an_agent_s_session_in_its_environment(self):
-        """The dashboard started in a harness's session (or an agent's shell): its app's process -- and what it starts,
-        the Browser's Chrome -- is the dashboard's own, so that session's variables and an agent's are left out."""
-        said = {"CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "s-1", "AG_ACTOR": "a1", "AG_DASHBOARD": "http://x",
+        """The platform started in a harness's session (or an agent's shell): its app's process -- and what it starts,
+        the Browser's Chrome -- is the platform's own, so that session's variables and an agent's are left out."""
+        said = {"CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "s-1", "AG_ACTOR": "a1", "AG_PLATFORM": "http://x",
                 "GALAXIA_TEST_KEPT": "yes"}
         with unittest.mock.patch.dict(os.environ, said):
             got = self.tool(self.start(), "where")["env"]
         self.assertEqual(got, {"CLAUDECODE": None, "CLAUDE_CODE_SESSION_ID": None, "AG_ACTOR": None,
-                               "AG_DASHBOARD": None, "GALAXIA_TEST_KEPT": "yes"})
+                               "AG_PLATFORM": None, "GALAXIA_TEST_KEPT": "yes"})
 
     def test_a_process_that_dies_is_started_again_after_a_growing_backoff(self):
         p = self.start()
@@ -121,7 +121,7 @@ class ProcessTest(unittest.TestCase):
         self.assertIn("restarting in 2 s", said)                    # it grows while it keeps dying
         self.assertEqual(p.starts, 3)
 
-    def test_stopped_with_the_dashboard_its_cleanup_run(self):
+    def test_stopped_with_the_platform_its_cleanup_run(self):
         p = self.start()
         pid = self.tool(p, "where")["pid"]
         p.stop()

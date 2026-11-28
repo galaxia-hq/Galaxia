@@ -44,7 +44,7 @@ const appOfActor = (info: PageActor): App | null => {
   const r = appRole(info);
   return r && !SNAPSHOT ? (appHost.named(r.app) as App | undefined) || null : null;
 };
-/** The app's mark on an actor's avatar: its manifest's `mark`, from the dashboard's own origin. */
+/** The app's mark on an actor's avatar: its manifest's `mark`, from the platform's own origin. */
 function appMark(info: PageActor): HTMLImageElement | null {
   const app = appOfActor(info);
   if (!app || !app.mark) return null;

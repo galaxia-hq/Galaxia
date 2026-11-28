@@ -72,7 +72,7 @@ const miniFoot = (ctx: MiniCtx): Node[] => {
     miniClose(ctx.pane),
   ].filter((n) => !!n) as Node[];
 };
-const MINI_SPLIT_KEY = "ag-dashboard-mini-split",
+const MINI_SPLIT_KEY = "ag-platform-mini-split",
   MINI_BOX_MIN = 150,
   MINI_LINES_MIN = 140;
 function setMiniSplit(f: number): void {

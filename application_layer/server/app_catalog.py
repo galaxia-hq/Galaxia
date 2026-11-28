@@ -179,7 +179,7 @@ def discard(staged_id: str) -> dict:
 
 def retry(host, name: str) -> dict:
     if getattr(host, "first_run", None) is None:
-        raise InstallError("this dashboard installs no app in the background")
+        raise InstallError("this platform installs no app in the background")
     return host.first_run.retry(name)
 
 

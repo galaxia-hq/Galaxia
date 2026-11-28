@@ -1,10 +1,10 @@
 // The system tier's calls of the shell's apps (`home`, `organize`, `layout`, `config`, `manage_apps`, `notifications`:
 // the Sidebar's, Settings', ...), as the fake Galaxia answers them (galaxia_app.testing's): home.read answers `homeData`
-// (the home as the dashboard lists it: an empty one by default) and home.watch tells it whole, {home, v} -- each setHome
-// a new one, told whole again (a real dashboard tells its changes after the first: the fake never does) -- `topics`
+// (the home as the platform lists it: an empty one by default) and home.watch tells it whole, {home, v} -- each setHome
+// a new one, told whole again (a real platform tells its changes after the first: the fake never does) -- `topics`
 // keeping those fields alone and `now`; apps.list lists the fake's own instances; apps.close closes one of them (any
 // other id only recorded, in `closed`); every other stream tells `answers[call]` first, if given (a value, or fn(args)
-// -> it), then each item `push(call, item)` pushes to the streams of it open. Every other call is the dashboard's
+// -> it), then each item `push(call, item)` pushes to the streams of it open. Every other call is the platform's
 // default: `answers[call]`, else {} (or null).
 import { Streamed, type Incoming } from "@galaxia/protocol";
 import type { Instance } from "./answers.ts";
@@ -12,7 +12,7 @@ import type { Changes } from "./fake-pane.ts";
 
 type Args = Record<string, unknown>;
 
-/** The home a fake dashboard lists until a test sets one (home.read, home.watch: setHome): no group, nothing kept. */
+/** The home a fake platform lists until a test sets one (home.read, home.watch: setHome): no group, nothing kept. */
 export const EMPTY_HOME: Readonly<Args> = Object.freeze({
   home: "",
   merged: true,
@@ -40,7 +40,7 @@ export const EMPTY_HOME: Readonly<Args> = Object.freeze({
   app_requests: [],
 });
 
-/** What the shell's calls read of the fake dashboard around them. */
+/** What the shell's calls read of the fake platform around them. */
 export interface ShellHost {
   readonly instances: Map<string, Instance>;
   readonly attached: Map<string, string[]>;
@@ -72,7 +72,7 @@ export class FakeShell {
     return OWN[call](this, args, inc);
   }
 
-  /** The home as the dashboard lists it now: told whole to each home.watch stream. */
+  /** The home as the platform lists it now: told whole to each home.watch stream. */
   setHome(home: Args): void {
     this.homeData = copy(home);
     this.#v += 1;

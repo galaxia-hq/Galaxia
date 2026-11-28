@@ -1,6 +1,6 @@
 """Whether a session is still going: the hook server finds the harness's process on the other end
 of each call's connection (peer.py), ag keeps it with the call's read (`_reads.pid`,
-`pid_started`), and the dashboard asks whether that process still runs and whether its turn is
+`pid_started`), and the platform asks whether that process still runs and whether its turn is
 over -- RUNNING, IDLE, or CLOSED."""
 import os
 import socket
@@ -16,10 +16,10 @@ from ag.integrations.tools.hook_server import peer  # noqa: E402
 from agent_layer.api.types import StatusCode  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.state import step as reducer  # noqa: E402
-from home_kit import home as dashboard_home  # noqa: E402
+from home_kit import home as platform_home  # noqa: E402
 from channels import ch  # noqa: E402
 from scripted import agent, user  # noqa: E402
-from test_dashboard import HomeBase  # noqa: E402
+from test_platform import HomeBase  # noqa: E402
 import codex_items  # noqa: E402
 from replies import answered, insert, turn  # noqa: E402
 
@@ -43,17 +43,17 @@ class PeerTest(unittest.TestCase):
         found = peer.process_of(addr, conn.getsockname())
         self.assertEqual(found, peer.identity(child.pid))
         self.assertTrue(peer.alive(found))
-        self.assertTrue(dashboard_home.process_alive(found["pid"], found["started"]))   # the dashboard's own check agrees
+        self.assertTrue(platform_home.process_alive(found["pid"], found["started"]))   # the platform's own check agrees
         child.kill()
         child.wait()
         self.assertFalse(peer.alive(found))
-        self.assertFalse(dashboard_home.process_alive(found["pid"], found["started"]))
+        self.assertFalse(platform_home.process_alive(found["pid"], found["started"]))
 
     def test_a_pid_given_to_another_process_is_not_it(self):
         me = peer.identity(os.getpid())
         self.assertFalse(peer.alive(dict(me, started=me["started"] + "0")))
-        self.assertFalse(dashboard_home.process_alive(me["pid"], me["started"].split(":")[0] + ":1"))
-        self.assertIsNone(dashboard_home.process_alive(None, None))          # nothing recorded
+        self.assertFalse(platform_home.process_alive(me["pid"], me["started"].split(":")[0] + ":1"))
+        self.assertIsNone(platform_home.process_alive(None, None))          # nothing recorded
 
     def test_no_such_connection_no_process(self):
         self.assertIsNone(peer.process_of(("127.0.0.1", 1), ("127.0.0.1", 2)))

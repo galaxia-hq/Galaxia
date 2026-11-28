@@ -4,11 +4,11 @@ import { plainClick, webLink } from "./link-rules";
 
 describe("link-rules", () => {
   const base = "http://127.0.0.1:4200/";
-  it("takes a web page outside this dashboard, whole", () => {
+  it("takes a web page outside this platform, whole", () => {
     expect(webLink("https://example.com/a?b#c", base)).toBe("https://example.com/a?b#c");
     expect(webLink("http://example.com", base)).toBe("http://example.com/");
   });
-  it("leaves this dashboard's own, other schemes, and what is no address", () => {
+  it("leaves this platform's own, other schemes, and what is no address", () => {
     expect(webLink("/api/image?x", base)).toBe("");
     expect(webLink("http://127.0.0.1:4200/x", base)).toBe("");
     expect(webLink("mailto:a@b.c", base)).toBe("");

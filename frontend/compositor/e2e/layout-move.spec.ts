@@ -144,7 +144,7 @@ test("a task's arrangement, the first time it shows, is made from the widths an 
   const [a, b] = Object.keys(t.tasked);
   await page.addInitScript(
     ([key, a, b]) => {
-      if (localStorage.getItem("ag-dashboard-task-trees")) return;
+      if (localStorage.getItem("ag-platform-task-trees")) return;
       const old = {
         actors: [a, b],
         focus: a,
@@ -155,7 +155,7 @@ test("a task's arrangement, the first time it shows, is made from the widths an 
         topH: null,
         at: 1,
       };
-      localStorage.setItem("ag-dashboard-task-layouts-2", JSON.stringify({ [key]: old }));
+      localStorage.setItem("ag-platform-task-layouts-2", JSON.stringify({ [key]: old }));
     },
     [`demo\u0000t${id}`, a, b],
   );

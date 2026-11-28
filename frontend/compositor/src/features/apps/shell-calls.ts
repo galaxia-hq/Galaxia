@@ -1,6 +1,6 @@
 // What the page answers of the system tier's calls that are the page's own (galaxia_interface's definition, `where`
 // "panel"): those an app of Galaxia's own -- the Sidebar, Notifications, the Launcher, Monitor -- makes of the page around
-// its frame, by postMessage, as a panel's `ui` calls come (calls.ts). Each checked as the dashboard checks every call
+// its frame, by postMessage, as a panel's `ui` calls come (calls.ts). Each checked as the platform checks every call
 // (@galaxia/protocol's `check`: the app first party, asking the call's capability, its arguments of their types), then
 // answered by the feature it is of, through the page's core (core/features/): what the page shows, followed and changed
 // (layout's: the new tab the Launcher draws too), what wants the reader, said (notifications'), and the page's look as
@@ -139,7 +139,7 @@ export const SHELL_STREAMS: Record<string, StreamAnswer> = {
   "notify.system": (_p, a, item, end) => {
     if (!("Notification" in window)) throw failure("not_found", "notify.system: no notifications here");
     if (Notification.permission !== "granted")
-      throw failure("refused", "notify.system: the user has not let the dashboard notify on this computer");
+      throw failure("refused", "notify.system: the user has not let the platform notify on this computer");
     const n = new Notification(text(a.title), { body: text(a.text), ...(a.tag ? { tag: text(a.tag) } : {}) });
     n.onclick = () => {
       window.focus();
@@ -159,7 +159,7 @@ export function shellServed(app: AppInfo): string[] {
   return Object.keys({ ...SHELL, ...SHELL_STREAMS }).filter((n) => !!caps[SYSTEM[n]?.capability || ""]);
 }
 
-/** Refused (by its kind) unless pane `p`'s app may make `op` with `a`, as the dashboard checks every call: one check. */
+/** Refused (by its kind) unless pane `p`'s app may make `op` with `a`, as the platform checks every call: one check. */
 export function checked(p: AppPane, op: string, a: Args): void {
   const m = { name: p.app.name, label: p.app.label, capabilities: p.app.capabilities as unknown as Args };
   check(m, op, a, p.agents(), "panel", !!p.app.first_party);

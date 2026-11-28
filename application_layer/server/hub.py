@@ -117,7 +117,7 @@ class AgentChanges:
                     self.seen = ring.v
                     self._more.notify_all()
         except Exception as exc:  # noqa: BLE001 - the page then learns of the agents' changes at its keep-alive only
-            print(f"dashboard: the agent layer's changes no longer followed: {exc!r}", file=sys.stderr, flush=True)
+            print(f"platform: the agent layer's changes no longer followed: {exc!r}", file=sys.stderr, flush=True)
 
     def caught_up(self, version: int, timeout: float = 5.0) -> bool:
         """Whether the agent layer's changes up to `version` were rung here, waiting `timeout` seconds at most."""

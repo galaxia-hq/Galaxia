@@ -2,12 +2,12 @@
 // says while there is nothing yet, and which of the card's parts a view has.
 import type { FeedData } from "./views";
 
-/** Why an actor cannot be messaged from here at all -- a harness the dashboard does not run, or no directory -- said the
+/** Why an actor cannot be messaged from here at all -- a harness the platform does not run, or no directory -- said the
  * same in every view (the card's foot, the Terminal's cover); `names`, the harnesses it runs. */
 export const readOnlyWhy = (names: string): string =>
   `Read only. Only ${names} sessions with a known directory can be messaged here.`;
 
-/** Why an actor the dashboard can run cannot be messaged now -- another process has it open (data.py's chattable false)
+/** Why an actor the platform can run cannot be messaged now -- another process has it open (data.py's chattable false)
  * -- or "": none. Closing that process would change it. */
 export function heldWhy(
   info: { chattable?: boolean; holder?: { pid?: number } | null; pid?: number | null },

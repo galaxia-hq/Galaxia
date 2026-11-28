@@ -1,4 +1,4 @@
-"""What the tests that run ag under the dashboard share: conversations as codex sends them, a scripted Gatherer model
+"""What the tests that run ag under the platform share: conversations as codex sends them, a scripted Gatherer model
 (ScriptedLLM: tasks of a few turns each, rankings reversed, every call recorded), and a home with ag's server asked
 over stdio (ServerHome). Kept from ag's own tests (its test_core.py, test_server.py), which moved with ag to its own
 repository (github.com/szeighami/ag)."""

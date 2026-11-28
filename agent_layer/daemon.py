@@ -1,10 +1,10 @@
 """`python -m agent_layer.daemon [--home H] [--no-live-updates] [--stop]`: the agent layer in its own process (DESIGN.md,
-"The daemon"), so that restarting the dashboard leaves its agents running.
+"The daemon"), so that restarting the platform leaves its agents running.
 
 It builds the agent side (agent_layer/api/local/side.py's `build`) with the application's callbacks made over the socket
 (Remote: each call made of the application connected, or as callbacks.py's rule says while none is), follows ag
 (`start_watching`), and serves AgentAPI on `<home>/agent.sock` (mode 0600; `<home>` Galaxia's: ag's is <home>/ag) in the
-socket's protocol (agent_layer/api/ wire.py) to the applications that connect -- the dashboard, through
+socket's protocol (agent_layer/api/ wire.py) to the applications that connect -- the platform, through
 agent_layer/api/client.py, which starts it, detached, when none runs. It holds the agents' processes and their
 terminals.
 
@@ -13,13 +13,13 @@ terminals.
     its log           `<home>/logs/agent-daemon.log`: what it says, and its output and errors
     its end           SIGTERM (or SIGINT, SIGHUP), `--stop`, or its socket or its lock gone (its home removed -- the
                       socket of a home at a long path is in the temporary folder: wire.py's `paths` -- or replaced): its
-                      connections closed, the agent side shut down -- every agent's process ended, as the dashboard's
-                      end did before -- its socket and pid file removed. The dashboard's going does not end it.
+                      connections closed, the agent side shut down -- every agent's process ended, as the platform's
+                      end did before -- its socket and pid file removed. The platform's going does not end it.
 
 What it answers itself, of AgentAPI's: `start_watching` (it follows ag from its start: nothing more), `serve_at` (where
 the newest application that said so serves: where agents' `ag actors` reach it) and `shutdown` (refused: it stops as
 above). And, of its own service "daemon": `leave`, the connection asking no longer counted, how many others are
-left answered (a dashboard that stops the daemon with it, as the tests' do, stops it only when none is); `version`,
+left answered (a platform that stops the daemon with it, as the tests' do, stops it only when none is); `version`,
 how far its `rings` have gone (the tests' `testing.version`).
 """
 
@@ -36,8 +36,8 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 LOCK_WAIT = 2.0             # how long a starting daemon tries for the home's lock (another may only be looking at it)
-STOPS_WITH_DASHBOARD = "GALAXIA_DAEMON_STOPS_WITH_DASHBOARD"   # the tests': "1", stopped with its last dashboard
-ALONE_GRACE = 5.0           # how long such a daemon waits for a dashboard to connect again before it stops
+STOPS_WITH_PLATFORM = "GALAXIA_DAEMON_STOPS_WITH_PLATFORM"   # the tests': "1", stopped with its last platform
+ALONE_GRACE = 5.0           # how long such a daemon waits for a platform to connect again before it stops
 CALL_BACK_WAIT = 120.0      # how long a call back waits for the application's answer, before it is taken as away
 SOCKET_CHECK = 2.0          # how often it looks that its socket is still its own
 MISSING = object()
@@ -246,7 +246,7 @@ class Daemon:
             if told:
                 say(f"told the application the {told} call(s) back made while none was connected")
                 self.local.parts.hub.ring(None, what="list")       # its pages read their home again
-        self._dashboard_url()
+        self._platform_url()
         return True
 
     def _gone(self, connection: Connection, link, why: Optional[str] = None) -> None:
@@ -259,16 +259,16 @@ class Daemon:
             if was_application:
                 self.applications.remove(connection)
         say(f"{'an application' if was_application else 'a client'} left (pid {connection.pid}: {why or link.why})")
-        self._dashboard_url()
-        if os.environ.get(STOPS_WITH_DASHBOARD, "") not in ("", "0"):   # tests' daemons: stopped with their last
-            threading.Timer(ALONE_GRACE, self._stop_if_alone).start()    # dashboard, even one killed without leaving
+        self._platform_url()
+        if os.environ.get(STOPS_WITH_PLATFORM, "") not in ("", "0"):   # tests' daemons: stopped with their last
+            threading.Timer(ALONE_GRACE, self._stop_if_alone).start()    # platform, even one killed without leaving
 
     def _stop_if_alone(self) -> None:
-        """Stopped where no connection came back within ALONE_GRACE (STOPS_WITH_DASHBOARD's daemons only)."""
+        """Stopped where no connection came back within ALONE_GRACE (STOPS_WITH_PLATFORM's daemons only)."""
         with self.lock:
             alone = not self.connections
         if alone and not self.stopping.is_set():
-            say(f"no dashboard connected for {ALONE_GRACE:g}s ({STOPS_WITH_DASHBOARD}): stopping")
+            say(f"no platform connected for {ALONE_GRACE:g}s ({STOPS_WITH_PLATFORM}): stopping")
             self.stopping.set()
 
     def _application(self) -> Optional[Connection]:
@@ -276,9 +276,9 @@ class Daemon:
         with self.lock:
             return next((c for c in reversed(self.applications) if not c.link.closed.is_set()), None)
 
-    def _dashboard_url(self) -> None:
-        """Where agents' `ag actors` reach the dashboard: the newest application's that said where it serves (none
-        left: the last one's, where a dashboard started again would serve)."""
+    def _platform_url(self) -> None:
+        """Where agents' `ag actors` reach the platform: the newest application's that said where it serves (none
+        left: the last one's, where a platform started again would serve)."""
         with self.lock:
             urls = [c.url for c in self.applications if c.url]
         if urls and self.local is not None:
@@ -307,7 +307,7 @@ class Daemon:
             raise Refused("the agent layer's daemon stops with SIGTERM, or python -m agent_layer.daemon --stop")
         if call == "serve_at":
             connection.url = arguments.get("url")
-            self._dashboard_url()
+            self._platform_url()
             return None
         return getattr(self.local, call)(**arguments)
 
@@ -435,10 +435,10 @@ def _log_to(path: str) -> None:
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m agent_layer.daemon",
                                  description="The agent layer in its own process: it runs the agents, and serves "
-                                             "AgentAPI to the dashboard on <home>/agent.sock.")
+                                             "AgentAPI to the platform on <home>/agent.sock.")
     ap.add_argument("--home", help="Galaxia's home (default: GALAXIA_HOME, or ~/.galaxia); ag's is its ag/")
     ap.add_argument("--live-updates", action=argparse.BooleanOptionalAction, default=True,
-                    help="follow ag's notifications (--no-live-updates: not, as a dashboard served without them)")
+                    help="follow ag's notifications (--no-live-updates: not, as a platform served without them)")
     ap.add_argument("--stop", action="store_true", help="stop the home's daemon (its agents end), and wait for it")
     ap.add_argument("--clock-behind", type=float, default=0.0, metavar="SECONDS",
                     help="its clock held this many seconds behind the machine's: a test home's, served at the time "

@@ -1,6 +1,6 @@
 // What the panel kit's tests share (galaxia.test.ts, galaxia-own.test.ts, galaxia-modes.test.ts): the kit (galaxia.js,
 // built as the server serves it: build.mjs) loaded as a panel loads it, in a frame whose page and whose own connection
-// to the dashboard the test plays.
+// to the platform the test plays.
 import { CALLS, PROTOCOL } from "@galaxia/protocol";
 import { expect } from "vitest";
 import { galaxiaJs } from "../build.mjs";
@@ -31,9 +31,9 @@ export interface Frame {
   /** The connection's, by call: a value, or {error, message}; none, null. */
   served: Record<string, (a: Record<string, unknown>) => unknown>;
   push: (m: Record<string, unknown>, ports?: MessagePort[]) => void;
-  /** A message from the dashboard over the panel's connection (`blob`: its bytes, in the frame after it). */
+  /** A message from the platform over the panel's connection (`blob`: its bytes, in the frame after it). */
   tell: (m: Record<string, unknown>, blob?: Uint8Array) => void;
-  /** The connection gone, as when the dashboard restarts. */
+  /** The connection gone, as when the platform restarts. */
   drop: () => void;
   /** An event on the frame's window (a pointer moved, pressed, out of it), as the browser fires it. */
   fire: (kind: string, ev: Record<string, unknown>) => void;
@@ -66,7 +66,7 @@ export class Ported {
   ) {}
 }
 
-/** The kit in a frame of the dashboard's page, with its own connection: each call answered as `answers` / `served`.
+/** The kit in a frame of the platform's page, with its own connection: each call answered as `answers` / `served`.
  * `popup`: a frame of a popup's page, kept ready (1.3: `?popup=1`, bound to no instance till it is opened). */
 export function frame(opts: { popup?: boolean } = {}): Frame {
   const on: Record<string, (ev: unknown) => void> = {};
@@ -135,7 +135,7 @@ export function frame(opts: { popup?: boolean } = {}): Frame {
       held = m;
     }
     close() {
-      // (the panel's own close: the dashboard sees it go, and so does the panel, a moment later)
+      // (the panel's own close: the platform sees it go, and so does the panel, a moment later)
       this.made.closed = true;
       if (this.readyState === 3) return;
       this.readyState = 3;

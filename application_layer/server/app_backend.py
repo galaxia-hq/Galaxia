@@ -122,7 +122,7 @@ class Response:
     """The backend's answer to a request its panel made (`App.request`): a body; or, `events`, server-sent events
     (`Response.stream`); or, `chunks`, a body sent piece by piece as each comes (`Response.chunked`: a screen's frames);
     or, `file`, a file on disk served as it is, in the ranges asked for (`Response.file_at`: a video the page seeks in, a
-    large PDF). An app in its own process answers with galaxia_app's Response.file_at, which the dashboard checks
+    large PDF). An app in its own process answers with galaxia_app's Response.file_at, which the platform checks
     (apps/capabilities.py's `served_file`) and serves as this one."""
     status: int = 200
     body: bytes = b""
@@ -207,7 +207,7 @@ class Host(ABC):
     def notify(self, instance: Instance, title: str, text: str = "", key: Optional[str] = None,
                show: Sequence[str] = ("ag",), where: Any = None) -> str:
         """A notification to the user, for an app whose manifest asks `notify` (manifest.NOTICE_TYPES): `title`, a line
-        of `text`; listed by the dashboard until the user looks at the instance, and popped up where `show` says: "ag",
+        of `text`; listed by the platform until the user looks at the instance, and popped up where `show` says: "ag",
         there; "system", on the computer; neither (`()`), only listed; `where` (JSON) handed back to the panel as the
         user clicks it
         (its `galaxia.notices.onOpen`). A newer one of the same `key` takes the open one's place. -> its id."""
@@ -286,7 +286,7 @@ class App:
         """An agent was detached from the instance (told as `attached` is)."""
 
     def native(self, send: Callable[[str], None], close: Callable[[], None]) -> Optional[Callable[[Optional[str]], None]]:
-        """The ag desktop app connected (an app whose manifest asks `native_view`, run inside the dashboard): its link,
+        """The ag desktop app connected (an app whose manifest asks `native_view`, run inside the platform): its link,
         over which the app drives its native pages with the Chrome DevTools Protocol, the desktop app playing the
         browser (frontend/desktop/DESIGN.md, "The app link"; the pages this app makes are its own, apart from another app's).
         `send(text)` a message to it, `close()` the link ended. Returns what takes each message from it (None: the link
@@ -308,7 +308,7 @@ class App:
         return 1
 
     def panel_opened(self, instance: Instance, panel: str) -> None:
-        """A panel of the instance connected (its own connection to the dashboard): `panel` its id, which its requests
+        """A panel of the instance connected (its own connection to the platform): `panel` its id, which its requests
         carry (their query's `_panel`). Nothing to do, by default."""
 
     def panel_closed(self, instance: Instance, panel: str) -> None:

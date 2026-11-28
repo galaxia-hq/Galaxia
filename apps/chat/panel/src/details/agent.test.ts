@@ -54,11 +54,11 @@ describe("the agent's detail, followed", () => {
     const took: unknown[] = [];
     followAgents([ONE], (_, agent) => took.push(agent));
     const waiting = agentOf(ONE);
-    fake.drop(); // the dashboard restarting: every stream ends "gone"
+    fake.drop(); // the platform restarting: every stream ends "gone"
     await vi.advanceTimersByTimeAsync(0);
     await expect(waiting).resolves.toBeNull(); // not kept waiting
     expect(fake.streams("agents.view")).toHaveLength(1);
-    fake.reopen(); // the dashboard back
+    fake.reopen(); // the platform back
     await vi.advanceTimersByTimeAsync(1000);
     expect(fake.streams("agents.view")).toHaveLength(2);
     fake.stream("agents.view").end(failure("not_found", "demo: no such group"));

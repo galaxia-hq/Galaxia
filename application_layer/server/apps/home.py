@@ -50,7 +50,7 @@ def _every_group(c: Any, topics: Optional[List[str]]) -> None:
     try:
         names = c.agents.group_names()
     except Exception as exc:  # noqa: BLE001 - the home lists those read so far
-        print(f"dashboard: the groups' apps not read now ({exc})", file=sys.stderr, flush=True)
+        print(f"platform: the groups' apps not read now ({exc})", file=sys.stderr, flush=True)
         return
     load(names)
 
@@ -77,7 +77,7 @@ def read(c: Any, a: dict) -> dict:
 def watch(c: Any, a: dict) -> Streamed:
     """The home as it changes (module doc): {home, v} first, then {v, base, changes} for each read that changes what is
     followed -- each read once for every stream a change woke, and also as time alone changes it (Running, Idle),
-    looked at every KEEPALIVE; a read the dashboard's database keeps locked past its wait skipped, the next taken."""
+    looked at every KEEPALIVE; a read the platform's database keeps locked past its wait skipped, the next taken."""
     topics = _topics(a)
     hub = getattr(c.host, "hub", None)
     every = _keepalive() if hub is not None else LOOK_EVERY
@@ -105,7 +105,7 @@ def watch(c: Any, a: dict) -> Streamed:
                 try:
                     got = _read(c, woken, True)
                 except (sqlite3.OperationalError, Refused) as exc:
-                    print(f"dashboard: home.watch's home not read now ({exc})", file=sys.stderr, flush=True)
+                    print(f"platform: home.watch's home not read now ({exc})", file=sys.stderr, flush=True)
                     got = None
                 if got is not None and got is not sent:
                     if sent is None:

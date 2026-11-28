@@ -1,6 +1,6 @@
 """AgentAPI through JSON (agent_layer/api/loopback.py): each call's arguments and answer go as JSON, as over the agent
 layer's socket -- values made again by their declared types, errors by their kind, a feed's items one by one -- and
-nothing of the agent side is reached through it. Then a dashboard served with GALAXIA_AGENT_API=loopback answers its
+nothing of the agent side is reached through it. Then a platform served with GALAXIA_AGENT_API=loopback answers its
 routes as it does in one process: the boundary holds nothing live."""
 
 import inspect
@@ -176,7 +176,7 @@ class LoopbackTest(unittest.TestCase):
 
 
 class LoopbackRoutesTest(test_local_api_organization.RoutesTest):
-    """api/home.py's routes, and a route of each other area, through a dashboard whose AgentAPI is the loopback."""
+    """api/home.py's routes, and a route of each other area, through a platform whose AgentAPI is the loopback."""
 
     def setUp(self):
         through_json = mock.patch.dict(os.environ, {loopback.ENV: loopback.LOOPBACK})

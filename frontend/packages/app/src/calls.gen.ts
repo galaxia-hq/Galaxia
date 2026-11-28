@@ -20,7 +20,7 @@ export const UNBOUND: readonly string[] = ["instances.list", "data.folder", "dat
 export interface HereAgents {
   /** the channels of the agents attached to the instance */
   attached(): Promise<unknown[]>;
-  /** the agents, as the dashboard lists them: {channel, name, avatar, folder, status} -- and (1.2) hue (its avatar's), said (the first line of its latest message from the user), last (when it last did something), harness, role ("coordinator" for a group's coordinator agent); all: the group's */
+  /** the agents, as the platform lists them: {channel, name, avatar, folder, status} -- and (1.2) hue (its avatar's), said (the first line of its latest message from the user), last (when it last did something), harness, role ("coordinator" for a group's coordinator agent); all: the group's */
   list(options?: { all?: boolean }): Promise<unknown[]>;
   /** the harnesses an agent can be started on here (agents.start's `harness`), the default first: [{name, label}]. 1.2 */
   harnesses(): Promise<unknown[]>;
@@ -231,13 +231,13 @@ export interface SystemAgents {
   ): Promise<JSONObject>;
   /** what any agent of the home asks answered, as the user (capability `chat`) */
   answer(channel: string, call: string, choice: JSONObject): Promise<void>;
-  /** any agent's turn stopped as Chat's Esc stops it: Esc typed into the terminal the dashboard runs for it, only while it works or asks, or a message opens its turn -- refused while it starts or is idle, where Esc would answer its harness's menu, or rewind (capability `chat`) */
+  /** any agent's turn stopped as Chat's Esc stops it: Esc typed into the terminal the platform runs for it, only while it works or asks, or a message opens its turn -- refused while it starts or is idle, where Esc would answer its harness's menu, or rewind (capability `chat`) */
   interrupt(channel: string): Promise<void>;
   /** {status, turn_over, asking, failing, stopped, name} of any agent of the home (capability `chat`) */
   state(channel: string): Promise<JSONObject>;
   /** what any agent of the home said and did after a row, or before one: {items: [{row_id, type, parts}]} (capability `chat`) */
   transcript(channel: string, options?: { after?: number; before?: number; group?: string }): Promise<JSONObject>;
-  /** what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening, its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; `chat` false: no {chat} (the Details view's: {detail} alone); and, `actor`, {actor} -- the agent as the home lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info, default, terminals}: the harnesses' facts, as the home has them, and whether the dashboard runs agents' terminals) at once and as the home changes (capability `chat`) */
+  /** what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening, its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; `chat` false: no {chat} (the Details view's: {detail} alone); and, `actor`, {actor} -- the agent as the home lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info, default, terminals}: the harnesses' facts, as the home has them, and whether the platform runs agents' terminals) at once and as the home changes (capability `chat`) */
   view(
     channel: string,
     options?: { group?: string; detail?: boolean; chat?: boolean; actor?: boolean },
@@ -451,7 +451,7 @@ export interface SystemHistory {
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `home.*`. */
 export interface SystemHome {
-  /** the home as the dashboard's list has it, read now (as /api/home): every group and its actors -- each its state, what it asks, its session -- its apps' open notifications; what the user keeps of them (hiding, titles, saved, folders, gatherer_folders, places, tasks, seen); the harnesses (harness_info, harnesses), where a new actor starts (cwd, home_dir, permission_modes), the group each open app is in (app_groups), the agents' requests to install an app (app_requests); `topics`, the home's fields wanted (none: all) -- those alone, and `now` (capability `home`) */
+  /** the home as the platform's list has it, read now (as /api/home): every group and its actors -- each its state, what it asks, its session -- its apps' open notifications; what the user keeps of them (hiding, titles, saved, folders, gatherer_folders, places, tasks, seen); the harnesses (harness_info, harnesses), where a new actor starts (cwd, home_dir, permission_modes), the group each open app is in (app_groups), the agents' requests to install an app (app_requests); `topics`, the home's fields wanted (none: all) -- those alone, and `now` (capability `home`) */
   read(options?: { topics?: unknown[] }): Promise<JSONObject>;
   /** the home as it changes (the page's stream's): items {home, v} -- the home whole, home.read's, first and again whenever its changes would not do -- then {v, base, changes}: the changes that make the item before's home (`base`, its `v`) this one, each {kind, id, set?, unset?, put?, delete?}: a record of the home by its kind (home, group, agent, app, notice, folders, folder, tasks, task, saved, seen, harness, app_group, app_request) and the keys on the way to it (sync/patch.py); `topics`, the home's fields followed (none: all) -- their records and changes alone, and `now`. A watcher whose home the changes don't fit closes the stream and opens it again: the home whole (capability `home`) */
   watch(options?: { topics?: unknown[] }, each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;

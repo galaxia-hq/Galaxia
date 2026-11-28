@@ -1,11 +1,11 @@
-"""The dashboard's page, built from frontend/compositor/ (Vite, application_layer/server/DESIGN.md) into static/, and the
+"""The platform's page, built from frontend/compositor/ (Vite, application_layer/server/DESIGN.md) into static/, and the
 panel kit it serves every app's panel at /_galaxia/, from frontend/packages/kit/ into panel_kit/ -- and the panels and
 TypeScript backends of the apps Galaxia ships: each apps/<name>/panel/ (a package of the workspace: Vite) into its
 dist/, the page its manifest's [panel] entry names (Chat's: every agent's pane; Settings'; the Monitor's), and each
 apps/<name>/backend/ (laid out as tests/apps/memo is) into its dist/backend.mjs, the one file its manifest's command
 runs on Node -- in a checkout of the repository only, as ag from PyPI comes with them built. Built by `galaxia`
 when it starts and the page, a panel or a backend is missing or older than its source (the first start, a pull), so
-only those who use the dashboard need Node; by a wheel built from a checkout (setup.py, before it copies apps/ into the
+only those who use the platform need Node; by a wheel built from a checkout (setup.py, before it copies apps/ into the
 package: the wheel carries each built);
 and by hand: `python -m application_layer.server.page_build`.
 
@@ -131,9 +131,9 @@ def wrong() -> Optional[str]:
     """What is wrong with the build -- the page's, the panel kit's, or a shipped app's panel's or backend's: None,
     nothing (or, outside a checkout, nothing to compare it with)."""
     if not os.path.exists(INDEX):
-        return "the dashboard's page is not built"
+        return "the platform's page is not built"
     if not os.path.exists(KIT_INDEX):
-        return "the dashboard's panel kit is not built"
+        return "the platform's panel kit is not built"
     for out in panels():
         if not os.path.exists(out):
             return f"a shipped app's panel, {_panel_of(out)}/, is not built"
@@ -142,7 +142,7 @@ def wrong() -> Optional[str]:
         if not os.path.exists(out):
             return f"a shipped app's backend, {os.path.relpath(os.path.dirname(os.path.dirname(out)), ROOT)}/, is not built"
     if checkout() and _newest() > min(os.path.getmtime(p) for p in (INDEX, KIT_INDEX, *built)):
-        return "the dashboard's page is older than its source in frontend/ or apps/"
+        return "the platform's page is older than its source in frontend/ or apps/"
     return None
 
 
@@ -159,7 +159,7 @@ def pnpm() -> List[str]:
     else npx fetching that version."""
     node = shutil.which("node")
     if not node:
-        raise NoTools(f"building the dashboard's page from source needs {NODE_SAID} (https://nodejs.org, or "
+        raise NoTools(f"building the platform's page from source needs {NODE_SAID} (https://nodejs.org, or "
                          "`brew install node`), and none is on PATH. (`pip install actor-gatherer` installs ag with "
                          "its page built, no Node needed.)")
     try:
@@ -167,7 +167,7 @@ def pnpm() -> List[str]:
     except (OSError, subprocess.SubprocessError):
         version = ""
     if not _node_ok(version):
-        raise NoTools(f"building the dashboard's page needs {NODE_SAID}; this one is {version.strip() or 'unknown'}")
+        raise NoTools(f"building the platform's page needs {NODE_SAID}; this one is {version.strip() or 'unknown'}")
     # Each by its full path: on Windows these are .cmd files, which subprocess can't start by a bare name
     if shutil.which("corepack"):
         return [shutil.which("corepack"), "pnpm"]
@@ -177,7 +177,7 @@ def pnpm() -> List[str]:
         with open(os.path.join(ROOT, "package.json"), encoding="utf-8") as fh:
             named = json.load(fh).get("packageManager") or "pnpm"
         return [shutil.which("npx"), "--yes", named.split("+")[0]]
-    raise NoTools("building the dashboard's page needs pnpm: Node's corepack, pnpm or npx, and none is on PATH")
+    raise NoTools("building the platform's page needs pnpm: Node's corepack, pnpm or npx, and none is on PATH")
 
 
 #: The build's steps, run at the workspace's root: its packages installed as its lockfile has them -- no package's own
@@ -206,7 +206,7 @@ def build(quiet: bool = False) -> None:
 
 
 class _one_at_a_time:
-    """A lock on this checkout's build, so two dashboards starting at once don't build into static/ together."""
+    """A lock on this checkout's build, so two platforms starting at once don't build into static/ together."""
 
     def __enter__(self):
         self.fh = None
@@ -242,14 +242,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     older than its source)."""
     args = sys.argv[1:] if argv is None else argv
     if "--if-needed" in args and not wrong():
-        print("the dashboard's page is built and up to date")
+        print("the platform's page is built and up to date")
         return 0
     try:
         build()
     except BuildError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    print(f"built the dashboard's page into {STATIC}, its panel kit into {KIT}"
+    print(f"built the platform's page into {STATIC}, its panel kit into {KIT}"
           + "".join(f", {os.path.relpath(out, ROOT)}" for out in [*panels(), *backends()]))
     return 0
 

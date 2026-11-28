@@ -1,4 +1,4 @@
-"""Driving a harness session through a dashboard as its page does (probe.py): its HTTP API, the session's terminal as
+"""Driving a harness session through a platform as its page does (probe.py): its HTTP API, the session's terminal as
 it streams (its text, escape sequences taken out), and what its gatherer then holds (read only)."""
 
 import base64
@@ -23,7 +23,7 @@ def plain(raw: str) -> str:
     return ESCAPES.sub("", FORWARD.sub(lambda m: " " * int(m.group(1) or 1), raw))
 
 
-class Dashboard:
+class Platform:
     def __init__(self, url: str, home: str, gatherer: str, log: Callable[[str], None] = print):
         self.url, self.home, self.gatherer, self.log = url, home, gatherer, log
 
@@ -160,14 +160,14 @@ class Dashboard:
 
 
 class Term:
-    """A session's terminal as the dashboard streams it (/api/terminal), kept as text: its output in chunks, each read
+    """A session's terminal as the platform streams it (/api/terminal), kept as text: its output in chunks, each read
     only where it is needed -- a full screen's UI prints a great deal (its spinner redrawn several times a second)."""
 
-    def __init__(self, dash: Dashboard, sid: str):
+    def __init__(self, dash: Platform, sid: str):
         self.dash, self.sid, self.lock = dash, sid, threading.Lock()
         self.raw: list = []            # its output, in the chunks it came in
         self.ends: list = []           # where each chunk ends, in characters of all of it
-        self.at = -1                   # the end of what was had, as the dashboard counts it (its `at`)
+        self.at = -1                   # the end of what was had, as the platform counts it (its `at`)
         self.scanned = self.allowed = 0
         self.closed = False
         threading.Thread(target=self._listen, daemon=True).start()

@@ -1,9 +1,9 @@
-"""AgentAPI in the dashboard's own process (DESIGN.md, stage 1): each call done with today's code -- the dashboard's
+"""AgentAPI in the platform's own process (DESIGN.md, stage 1): each call done with today's code -- the platform's
 Sessions, Coordination and hub, moved into the agent layer as they were (stage 3). What it and they still
 import of application_layer is listed in tests/test_layers.py, until stage 3's untangling.
 
     LocalAgentAPI(parts)    parts: what the agent side holds (parts.py)
-    build(...)              the agent side of the dashboard's process, made (side.py)
+    build(...)              the agent side of the platform's process, made (side.py)
     alone()                 one over none of a server's parts: the log's reads alone
 
 One module per area of AgentAPI, each a class LocalAgentAPI is made of, so areas move onto it side by side (DESIGN.md,
@@ -31,12 +31,12 @@ class LocalAgentAPI(AgentsCalls, TerminalCalls, OrganizationCalls, HistoryCalls,
 
     def _version(self) -> int:
         """The version the `changes` feed is at: the hub's count of changes rung (0 over parts with no hub: what runs
-        without the dashboard's server, its calls of the log alone)."""
+        without the platform's server, its calls of the log alone)."""
         return self.parts.hub.version if self.parts.hub is not None else 0
 
 
 def build(live_updates: bool, contributions=None, application=None) -> "LocalAgentAPI":
-    """The agent side of the dashboard's process, made (side.py): `contributions`, what it gives each agent at launch
+    """The agent side of the platform's process, made (side.py): `contributions`, what it gives each agent at launch
     (contributions.py); `application`, its side, which coordination reads and tells of changes of groups
     (application.py)."""
     from .side import build as made

@@ -46,7 +46,7 @@ export const askOf = (info: Actor | null | undefined): Ask | null =>
 export const askKey = (ask: Ask): string => ask.id || ask.call || "";
 
 /**
- * Where what an actor asks is answered: the dashboard's terminal, and nothing typed into it since it asked -- answered
+ * Where what an actor asks is answered: the platform's terminal, and nothing typed into it since it asked -- answered
  * from the page (`here`) -- not where its terminal was opened again since and its harness does not ask again
  * (`asks_shown_again`): no dialog there to type into. A dialog no hook reported: in its terminal only.
  */

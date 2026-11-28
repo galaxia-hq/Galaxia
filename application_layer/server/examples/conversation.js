@@ -1,10 +1,10 @@
 // A chat view of your own, as an example: the conversation alone -- the user's messages and the
 // assistant's answers, as bubbles, the answers' markdown rendered -- without tool calls, reasoning or
 // system messages. To use it, copy it to Chat's data folder, <home>/apps/chat/data/views/
-// (~/.galaxia/apps/chat/data/views/), and reload the dashboard: "Conversation" joins the switch in the
+// (~/.galaxia/apps/chat/data/views/), and reload the platform: "Conversation" joins the switch in the
 // Chat tab. See "chat views" in Chat's panel (apps/chat/panel/src/chat/views.ts).
 (() => {
-  const { el, markdown, clock } = agDashboard;
+  const { el, markdown, clock } = agPlatform;
   const style = document.createElement("style");
   style.textContent = `
     .bubbles { display: flex; flex-direction: column; gap: 10px; padding: 12px 4px; }
@@ -16,7 +16,7 @@
     .bubbles .t { font-size: 11px; color: var(--muted); margin-top: 2px; }
     .bubbles .b.user .t { text-align: right; }`;
   document.head.append(style);
-  agDashboard.chatView({
+  agPlatform.chatView({
     id: "conversation",
     name: "Conversation",
     description: "The user's messages and the assistant's answers alone, as bubbles.",

@@ -1,6 +1,6 @@
 """What the reader feels of a new tab's page (DESIGN.md, "The end", step 9: the Launcher -- the page's own new-tab page,
 then the Launcher's panel in the new_tab slot), measured in Chrome on two checkouts side by side -- each its own
-dashboard on the browser tests' home (tests/web_home.py --serve), its page as that checkout built it, a stand-in
+platform on the browser tests' home (tests/web_home.py --serve), its page as that checkout built it, a stand-in
 `claude` on its PATH so a new actor can be started (none of its process is waited for) -- a round of each in turn,
 from a fresh page load: a new tab opened ("+" to its box in focus, its line drawn: the first after the page loads, and
 one after it), an update arriving (a group's title changed by the server, to the "In" chip saying it), an app opened
@@ -26,8 +26,8 @@ W = os.path.dirname(os.path.dirname(HERE))
 
 
 def serve(checkout: str, port: int, path: str) -> subprocess.Popen:
-    """`checkout`'s dashboard on the browser tests' home at `port`, `path` first on its PATH, until stopped."""
-    env = {k: v for k, v in os.environ.items() if k not in ("AG_DASHBOARD", "AG_ACTOR")}
+    """`checkout`'s platform on the browser tests' home at `port`, `path` first on its PATH, until stopped."""
+    env = {k: v for k, v in os.environ.items() if k not in ("AG_PLATFORM", "AG_ACTOR")}
     env["PYTHONPATH"] = os.pathsep.join([checkout, os.path.join(checkout, "application_layer/interface"),
                                          os.path.join(checkout, "application_layer/sdk")])
     env["PATH"] = os.pathsep.join([path, env.get("PATH", "")])
@@ -43,7 +43,7 @@ def serve(checkout: str, port: int, path: str) -> subprocess.Popen:
         except OSError:
             time.sleep(0.5)
     proc.kill()
-    raise SystemExit(f"{checkout}: no dashboard at {port}")
+    raise SystemExit(f"{checkout}: no platform at {port}")
 
 
 def main() -> int:
@@ -67,7 +67,7 @@ def main() -> int:
                               cwd=os.path.join(W, "frontend/compositor"), env=env).returncode
     finally:
         for p in procs:
-            p.terminate()                   # serve.py stops its dashboard and daemon, and removes its home
+            p.terminate()                   # serve.py stops its platform and daemon, and removes its home
             try:
                 p.wait(60)
             except subprocess.TimeoutExpired:

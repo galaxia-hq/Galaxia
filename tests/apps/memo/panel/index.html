@@ -76,7 +76,7 @@
     const got = await galaxia.request("remind", { text: "from the memo" });
     $("asked").textContent = `in ${got.in} s`;
   });
-  $("export").href = galaxia.url("export", { dl: 1 });     // a file its backend writes, served by the dashboard
+  $("export").href = galaxia.url("export", { dl: 1 });     // a file its backend writes, served by the platform
   document.body.dataset.ready = "1";
 })();
 </script>

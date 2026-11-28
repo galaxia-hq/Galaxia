@@ -33,8 +33,8 @@ made = json.load(open(os.path.join(a.home, "long_session.json")))
 tmp = tempfile.mkdtemp(prefix="gx-long-")                  # (short: the daemon's socket is in the home)
 home = os.path.join(tmp, "home")                           # Galaxia's, ag's in its ag/
 subprocess.run(["cp", "-cR", a.home, home], check=True)    # a clone (APFS): HOME itself never written
-env = {k: v for k, v in os.environ.items() if k not in ("AG_DASHBOARD", "AG_ACTOR", "ANTHROPIC_BASE_URL")}
-env.update(GALAXIA_HOME=home, AG_HOME=os.path.join(home, "ag"), GALAXIA_DAEMON_STOPS_WITH_DASHBOARD="1",
+env = {k: v for k, v in os.environ.items() if k not in ("AG_PLATFORM", "AG_ACTOR", "ANTHROPIC_BASE_URL")}
+env.update(GALAXIA_HOME=home, AG_HOME=os.path.join(home, "ag"), GALAXIA_DAEMON_STOPS_WITH_PLATFORM="1",
            CLAUDE_CONFIG_DIR=os.path.join(tmp, "claude"),
            PYTHONPATH=os.pathsep.join([W, os.path.join(W, "application_layer/interface"),
                                        os.path.join(W, "application_layer/sdk")]))

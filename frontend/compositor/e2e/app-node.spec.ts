@@ -1,6 +1,6 @@
 // An app whose backend is written in TypeScript, on @galaxia/app (frontend/packages/app): Memo, Notepad's backend ported
 // (tests/apps/memo), built into one file its manifest's command runs on Node (tests/node_apps.py builds it as the test
-// home is served). Its panel, on its own origin, reaches it through the dashboard as any app's does: a note added and
+// home is served). Its panel, on its own origin, reaches it through the platform as any app's does: a note added and
 // counted, a stream of frames read, an agent's tool answered and told to the panel.
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { appOrigin, closePanel, expect, test } from "./test";

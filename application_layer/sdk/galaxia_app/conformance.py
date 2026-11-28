@@ -1,5 +1,5 @@
-"""An app checked against the protocol, whatever it is written in: its command started as the dashboard starts it,
-served by the fake dashboard (testing.py's FakeDashboard: every call answered in memory, checked against its manifest),
+"""An app checked against the protocol, whatever it is written in: its command started as the platform starts it,
+served by the fake platform (testing.py's FakePlatform: every call answered in memory, checked against its manifest),
 and put through each part of the protocol:
 
     python -m galaxia_app.conformance [--app FOLDER] [--timeout S] -- <the app's command...>
@@ -38,7 +38,7 @@ from galaxia_interface.errors import GalaxiaError
 from galaxia_interface.manifest import ManifestError, load
 from galaxia_interface.protocol import Stream
 
-from .testing import FakeDashboard
+from .testing import FakePlatform
 
 Result = Tuple[str, bool, str]
 
@@ -95,7 +95,7 @@ def check(command: Sequence[str], folder: Optional[str] = None, timeout: float =
                             stderr=subprocess.PIPE, env={**(os.environ if env is None else env), "GALAXIA_APP": name})
     log: List[bytes] = []
     threading.Thread(target=lambda: log.extend(proc.stderr), daemon=True).start()
-    dash = FakeDashboard(name, manifest, data)
+    dash = FakePlatform(name, manifest, data)
     try:
         box: dict = {}
 

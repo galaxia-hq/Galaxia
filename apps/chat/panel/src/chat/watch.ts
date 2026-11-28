@@ -7,7 +7,7 @@
 //
 // A stream is opened as Chat is drawn for an actor (`follow`, from the card: chat.ts) and let go of once no pane shows
 // the actor (`settle`, after the draw); none while the page is not live (paused: its streams closed, as the page's are;
-// or a snapshot, no server). One the dashboard ends (restarting: the connection gone) is opened again a second later, as
+// or a snapshot, no server). One the platform ends (restarting: the connection gone) is opened again a second later, as
 // the Terminal's is, from all of it: a new stream starts with the whole view.
 import type { GalaxiaStream } from "@galaxia/protocol";
 import { galaxia } from "../core/features";
@@ -100,7 +100,7 @@ function open(actor: string): void {
   void s.done.then((error) => {
     if (followed.get(actor) !== s) return; // let go of here
     followed.delete(actor);
-    // ended by the dashboard (gone: restarting), not refused: followed again, if it is still shown
+    // ended by the platform (gone: restarting), not refused: followed again, if it is still shown
     if (!error || (error as { kind?: string }).kind === "gone")
       setTimeout(() => {
         if (!followed.has(actor) && P().live() && P().shownActors().includes(actor)) open(actor);

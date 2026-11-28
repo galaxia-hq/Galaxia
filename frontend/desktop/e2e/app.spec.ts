@@ -1,5 +1,5 @@
-// The app end to end: its window shows this home's dashboard (a running one, or one it starts and leaves running), and
-// says so when the port is someone else's; links leave for the user's browser unless they are the dashboard's own.
+// The app end to end: its window shows this home's platform (a running one, or one it starts and leaves running), and
+// says so when the port is someone else's; links leave for the user's browser unless they are the platform's own.
 // Playwright drives Electron through a debugging port: in tests only, never in the app (frontend/desktop/DESIGN.md, "Rules").
 import { _electron as electron, expect, test, type ElectronApplication } from "@playwright/test";
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
@@ -13,7 +13,7 @@ import { appsEnv } from "./apps.ts";
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(DESKTOP, "..", ".."); // the repository: this folder is its frontend/desktop/
 const PYTHON = process.env.AG_PYTHON || "";
-test.skip(!PYTHON, "AG_PYTHON (a Python with ag's dashboard packages) is needed to run real dashboards");
+test.skip(!PYTHON, "AG_PYTHON (a Python with ag's platform packages) is needed to run real platforms");
 
 // A short home path: ag's notification socket in it must fit macOS's ~104-byte limit.
 let scratch = "";
@@ -42,12 +42,12 @@ function newHome(): string {
   return mkdtempSync(path.join(scratch, "h"));
 }
 
-/** The environment the app and its dashboards run in: this checkout's `galaxia` first on the PATH, no outer ag session's. */
+/** The environment the app and its platforms run in: this checkout's `galaxia` first on the PATH, no outer ag session's. */
 function env(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) out[k] = v;
-  for (const k of ["AG_ACTOR", "AG_DASHBOARD", "AG_COMMAND", "ANTHROPIC_BASE_URL"]) delete out[k];
-  out.GALAXIA_DAEMON_STOPS_WITH_DASHBOARD = "1"; // its agent daemon stopped with the test's dashboard
+  for (const k of ["AG_ACTOR", "AG_PLATFORM", "AG_COMMAND", "ANTHROPIC_BASE_URL"]) delete out[k];
+  out.GALAXIA_DAEMON_STOPS_WITH_PLATFORM = "1"; // its agent daemon stopped with the test's platform
   Object.assign(out, appsEnv()); // no index of apps (e2e/apps.ts)
   out.PATH = `${bin}${path.delimiter}${out.PATH}`;
   return out;
@@ -82,7 +82,7 @@ async function launch(home: string, port: number): Promise<ElectronApplication> 
   return electron.launch({ args: [DESKTOP, "--home", home, "--port", String(port)], env: env() });
 }
 
-test("shows the home's running dashboard", async () => {
+test("shows the home's running platform", async () => {
   const home = newHome();
   const port = await freePort();
   const server: ChildProcess = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], {
@@ -97,13 +97,13 @@ test("shows the home's running dashboard", async () => {
     await page.waitForURL(`http://127.0.0.1:${port}/`, { timeout: 30_000 });
     await expect(page.getByRole("button", { name: "+ New group" })).toBeVisible();
     await app.close();
-    expect(await answers(port)).toBe(home); // the dashboard the app found isn't the app's to stop
+    expect(await answers(port)).toBe(home); // the platform the app found isn't the app's to stop
   } finally {
     server.kill();
   }
 });
 
-test("starts the dashboard when none runs, and leaves it running when the app quits", async () => {
+test("starts the platform when none runs, and leaves it running when the app quits", async () => {
   const home = newHome();
   const port = await freePort();
   const app = await launch(home, port);
@@ -118,14 +118,14 @@ test("starts the dashboard when none runs, and leaves it running when the app qu
   }
 });
 
-test("says so when the port is another home's dashboard's", async () => {
+test("says so when the port is another home's platform's", async () => {
   const other = http.createServer((_q, s) => s.end(JSON.stringify({ home: "/somewhere/else" })));
   await new Promise<void>((r) => other.listen(0, "127.0.0.1", r));
   const port = (other.address() as AddressInfo).port;
   const app = await launch(newHome(), port);
   try {
     const page = await app.firstWindow();
-    await expect(page.getByText(`Port ${port} is taken by the dashboard of another home (/somewhere/else)`)).toBeVisible();
+    await expect(page.getByText(`Port ${port} is taken by the platform of another home (/somewhere/else)`)).toBeVisible();
     await expect(page.getByText("Try again")).toBeVisible();
   } finally {
     await app.close();
@@ -133,7 +133,7 @@ test("says so when the port is another home's dashboard's", async () => {
   }
 });
 
-test("links: the dashboard's own open in the app, others in the user's browser", async () => {
+test("links: the platform's own open in the app, others in the user's browser", async () => {
   const home = newHome();
   const port = await freePort();
   const app = await launch(home, port);

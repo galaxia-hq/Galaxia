@@ -8,6 +8,6 @@
     replay   `python -m agent_layer.state.replay`: the home's statuses now, and the reducer's snapshot against a replay
              from the start, read-only
 
-`live` moved here from the dashboard as it was (stage 3); the reducer ran in shadow mode beside data.py, then replaced
+`live` moved here from the platform as it was (stage 3); the reducer ran in shadow mode beside data.py, then replaced
 its status logic (stage 4): the home's statuses and Chat's are the reducer's.
 """

@@ -14,8 +14,8 @@ sys.path.insert(0, ROOT)
 from galaxia_interface.manifest import ManifestError, parse  # noqa: E402
 from application_layer.server import access, app_agents, app_host, task_links, tasks, tool_gateway  # noqa: E402
 from application_layer.server.app_backend import Instance  # noqa: E402
-from test_dashboard import HomeBase  # noqa: E402
-from test_dashboard_app_host import insert_here  # noqa: E402
+from test_platform import HomeBase  # noqa: E402
+from test_platform_app_host import insert_here  # noqa: E402
 
 APPS = os.path.join(ROOT, "tests", "apps")
 

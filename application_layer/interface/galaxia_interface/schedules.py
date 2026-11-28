@@ -5,7 +5,7 @@
     at = ["00:15"]                         # times of day, 24-hour HH:MM -- or `every`, below
     days = ["mon", "tue", "wed", "thu", "fri"]   # the days it runs (none: every day)
     timezone = "America/New_York"          # where those times are (none: this computer's)
-    catch_up = true                        # a run missed -- the dashboard not running, the computer asleep -- run once
+    catch_up = true                        # a run missed -- the platform not running, the computer asleep -- run once
                                            # as soon as it can (the default); false: skipped
 
 or `every = "30m"` ("Ns", "Nm", "Nh"; at least 1 minute) for a run that often, counted from midnight of each day it

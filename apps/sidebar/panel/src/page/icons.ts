@@ -101,7 +101,7 @@ export const ICONS: Readonly<Record<string, string>> = {
   move: "M8 2v12M2 8h12M6 4l2-2 2 2M6 12l2 2 2-2M4 6 2 8l2 2M12 6l2 2-2 2", // a pane moved, dragged by it: four ways
   takeOut: "M9 2.75h3.25v10.5H9M10.25 8H3m2.5-2.75L2.75 8l2.75 2.75", // out of its task: an arrow leaving a box
 };
-/** A circled cross: end the dashboard's own idle agent for a session, which then shows Closed. */
+/** A circled cross: end the platform's own idle agent for a session, which then shows Closed. */
 export function closeIcon(): SVGSVGElement {
   const svg = svgEl("svg", {
     viewBox: "0 0 16 16",

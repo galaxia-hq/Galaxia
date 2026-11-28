@@ -1,6 +1,6 @@
 // The harnesses as Chat reads them: their facts as its stream sent them (data.ts: agents.view's {harnesses}), or the
 // page's (a snapshot's, or before any stream sent them) -- a harness's name for a person, whether an actor can be
-// messaged here (a harness the dashboard runs, a directory to resume it in), the harnesses the dashboard runs.
+// messaged here (a harness the platform runs, a directory to resume it in), the harnesses the platform runs.
 import type { Home } from "../core/api/types";
 import { canChat, harnessLabel, runnableNames as runnableIn } from "../core/model/harness";
 import { harnessesOf } from "./data";
@@ -19,5 +19,5 @@ export const harnessName = (h: string | null | undefined): string => harnessLabe
 /** Whether actor `a` can be messaged here. */
 export const hasChat = (a: Actor | null | undefined): boolean => canChat(asHome(), a);
 
-/** The harnesses the dashboard runs, by their names for a person (`join`: "and", "or"). */
+/** The harnesses the platform runs, by their names for a person (`join`: "and", "or"). */
 export const runnableNames = (join: string): string => runnableIn(asHome(), join);

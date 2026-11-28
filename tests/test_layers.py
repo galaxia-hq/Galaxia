@@ -36,7 +36,7 @@ APPLICATION = ("application_layer",)                 # the server, the installer
 APPLICATION_PACKAGES = {"cli", "server", "installer", "interface", "sdk", "testing"}
 GALAXIA = AGENT_LAYER + HOME_KIT + APPLICATION
 
-# Imports still allowed, (the importing file, the package it imports): none since stage 8 (ag starts no dashboard; the
+# Imports still allowed, (the importing file, the package it imports): none since stage 8 (ag starts no platform; the
 # apps' pollers reach it through its entry points, `ag.pollers`).
 AG_STILL_IMPORTS = set()
 # What the agent layer still imports of the application, (the importing file, the module it imports): none since stage

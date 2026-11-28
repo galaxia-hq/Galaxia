@@ -1,4 +1,4 @@
-"""What the dashboard shows, read from the context manager's home -- every gatherer's
+"""What the platform shows, read from the context manager's home -- every gatherer's
 database, opened read-only, and ag's own logs -- as plain JSON-ready dicts.
 
     home()                        every gatherer and its agents (channels), with their
@@ -20,7 +20,7 @@ session, ...), some of them started from the page (sessions.py); which harness, 
 
 Its STATUS is agent_layer/state's: the reducer's state of it (step.py), read with the home (`_with_states`) -- with its
 session's row, and what is seen of its process (the one that made its newest call, `_reads.pid`, or holds it open,
-`_open`: `alive`, `since`, `holder`) and of the dashboard's terminal of it -- in the page's words (WORDS: CLOSED,
+`_open`: `alive`, `since`, `holder`) and of the platform's terminal of it -- in the page's words (WORDS: CLOSED,
 IDLE, RUNNING, BACKGROUND, ASKING, ERROR), with what it came of: `turn_over`, how its turn `stopped` (Esc, or its
 harness's error), its calls `failing`, what it is `asking` (the fact asked, read whole: `ask_view`; or a dialog its
 terminal shows, `shown_ask`), its `background` tasks, `taken_back` (the message Esc took back, `taken_back`), and
@@ -97,7 +97,7 @@ CHANNEL = "p_channel"          # the channel property's column (ag.ag_policies.t
 
 
 #: The events a harness's hook records of a session besides its conversation (ag's
-#: integrations/tools/ag_orchestrator/records.py) and the dashboard of what it did: read for what they say, never shown
+#: integrations/tools/ag_orchestrator/records.py) and the platform of what it did: read for what they say, never shown
 #: as the conversation.
 RECORDS = ("model_call", "reply_part", "reply_end", "call_failed", "recap", "name", "harness", "session_file", "asked",
            "ask_settled", "turn_stopped", "task_started", "task_ended", "task_activity", "message_queued", "message_sent",
@@ -121,7 +121,7 @@ GROUP_TITLES: Callable[[], Dict[str, str]] = dict   # the user's titles of group
 COORDINATOR_NAME = "Coordinator agent"   # a coordinator agent's name where its node's is not known (coordinators.py's `names`)
 #: The apps' records: the app host's own of their instances and agents -- an instance opened, closed, named or moved to
 #: another group, an agent attached or detached, told of what it may use, a tool call passed to an app, a notification
-#: sent and settled (the application's galaxia_app names the same, its HOST_RECORDS: tests/test_dashboard_views_home.py
+#: sent and settled (the application's galaxia_app names the same, its HOST_RECORDS: tests/test_platform_views_home.py
 #: checks they agree) -- and each app's own types, named `<app>.<what>`: records like the harness's, never the
 #: conversation.
 APP_RECORDS = ("app_opened", "app_closed", "app_attached", "app_detached", "app_call", "app_notified",
@@ -238,7 +238,7 @@ def _running_builds(conn) -> set:
 def _hook_servers() -> List[dict]:
     try:
         return paths.hook_servers()
-    except Exception:  # noqa: BLE001 - the dashboard shows what it can
+    except Exception:  # noqa: BLE001 - the platform shows what it can
         return []
 
 
@@ -420,7 +420,7 @@ def harness_info() -> Dict[str, dict]:
         mcp         whether a run of it can be given an MCP server's tools (`mcp_args`): a DocWriter's, a Browser's
         memory_folder  where it keeps its memory of a directory, a pattern of the folder's path (`memory_folder`)
         saves       what History can save where it reads it, by kind (`saves`)
-    Read once: what harness_kit says does not change while the dashboard runs."""
+    Read once: what harness_kit says does not change while the platform runs."""
     global _HARNESS_INFO
     if _HARNESS_INFO is None:
         _HARNESS_INFO = {n: {"label": h.label or n, "mark": h.mark(), "runs": h.runs_in_terminal,
@@ -560,7 +560,7 @@ def _with_started(gatherers: List[dict], started: List[dict], now: Optional[floa
             if s.get("over"):                    # the node it is over (coordinators.py); none: its group
                 a["over"] = s["over"]
             if s["role"] == sessions.COORDINATOR and (a.get("name") or {}).get("by") != "user":
-                a["name"] = {"text": crews.get(s["session_id"], COORDINATOR_NAME), "by": "dashboard"}
+                a["name"] = {"text": crews.get(s["session_id"], COORDINATOR_NAME), "by": "platform"}
         given = s.get("answer") or (stored[s["gatherer"]].get(a["channel"]) if stored and s["gatherer"] in stored
                                     else _answer_given(s["gatherer"], a["channel"]))   # kept, should it restart
         if given:                                # the last answer typed from the page: what the harness made of it
@@ -569,7 +569,7 @@ def _with_started(gatherers: List[dict], started: List[dict], now: Optional[floa
             a["answer"] = {**given, "result": _clip(result, ASK_CHARS) if result else None,
                            "recorded": answers.recorded(result, given.get("expect") or [])}
         if a.get("holder") and paths.runs_under(a["holder"]["pid"], s.get("pid")):
-            a["holder"]["dashboard"] = True          # the dashboard's own agent or terminal (or a process under it)
+            a["holder"]["platform"] = True          # the platform's own agent or terminal (or a process under it)
         a["created"] = min((x for x in (a["created"], _seconds(s["created_at"])) if x), default=None)
     _with_states(gatherers, now)
     for g in gatherers:                  # newest created first, as `_agents` has them
@@ -623,7 +623,7 @@ _SAID: Dict[str, float] = {}                         # a line said -> when: each
 def _say(line: str) -> None:
     if time.time() - _SAID.get(line, 0.0) >= 60.0:
         _SAID[line] = time.time()
-        print(f"dashboard: {line}", file=sys.stderr, flush=True)
+        print(f"platform: {line}", file=sys.stderr, flush=True)
 
 
 def _with_state(a: dict, state, now: float, database: Callable[[], Optional[sqlite3.Connection]]) -> None:
@@ -689,15 +689,15 @@ def _ask_of(ask: Optional[dict], harness: Optional[str],
 
 
 def chattable(a: dict) -> bool:
-    """Whether the page may message the agent: a session of a harness the dashboard runs (sessions.py's
+    """Whether the page may message the agent: a session of a harness the platform runs (sessions.py's
     HARNESSES), with a directory to resume it in, that no other process has open (its `holder`, else the
-    process its last call named) -- the dashboard's own agent or terminal aside, and any process under it
+    process its last call named) -- the platform's own agent or terminal aside, and any process under it
     (codex's real codex, under its wrapper)."""
     if a.get("harness") not in (*sessions.HARNESSES, None) or not (a.get("cwd") or a.get("session")):
         return False
     held = a.get("holder")
     if held:
-        return bool(held.get("dashboard"))
+        return bool(held.get("platform"))
     return a.get("alive") is not True or bool(a.get("session") and paths.runs_under(a.get("pid"), a["session"].get("pid")))
 
 
@@ -836,7 +836,7 @@ def _instances_of(conn, gatherer: str) -> set:
 
 
 def _names(conn, tables: set) -> Dict[str, dict]:
-    """Each channel's name, {text, by}: the reader's newest (`by` "user", given in the dashboard: naming.py), else the
+    """Each channel's name, {text, by}: the reader's newest (`by` "user", given in the platform: naming.py), else the
     newest another gave (codex's title for its thread, Claude Code's for its session) -- from the `name` records. A
     reader's "" takes theirs back."""
     given = []
@@ -996,13 +996,13 @@ def ask_view(f: Optional[dict], harness: Optional[str] = None) -> Optional[dict]
     return out
 
 
-#: How long a permission dialog the dashboard's terminal shows (sessions.py's `shown`) goes unrecorded before it counts:
+#: How long a permission dialog the platform's terminal shows (sessions.py's `shown`) goes unrecorded before it counts:
 #: its hook, where it calls one, records it sooner.
 SHOWN_SECONDS = sessions.SHOWN_SECONDS
 
 
 def shown_ask(shown: Optional[dict], harness: Optional[str], now: Optional[float] = None) -> Optional[dict]:
-    """A dialog the dashboard's terminal shows that no hook reported, shown SHOWN_SECONDS: a permission (some the
+    """A dialog the platform's terminal shows that no hook reported, shown SHOWN_SECONDS: a permission (some the
     harness asks of a person alone: Claude Code's auto mode, when its check gave no verdict), or a menu its harness
     shows as it starts, before its message box (`menu`: an update it offers, a folder to trust, a project's MCP
     server). What it asks, as its screen has it -- {id, kind "dialog", harness, at, title, said (its question), lines
@@ -1053,7 +1053,7 @@ def _newest_row(gatherer: str, channel: str) -> Optional[int]:
 def answer_result(gatherer: str, channel: str, call: Optional[str], newest: Optional[int] = None) -> Optional[str]:
     """What the harness recorded as the answer to `call` -- as its own record says (`Record.result`), else the words of
     the tool's result once a call has carried it -- None before either has. The record's, once there, is kept: the home
-    asks again on every read, for each session the dashboard answered, closed ones included, and the record's first
+    asks again on every read, for each session the platform answered, closed ones included, and the record's first
     result for a call is the one it keeps (`Record`). `newest`: the channel's newest row now, where the caller knows it
     (the home's index): what was found before -- a tool's result, or none -- is kept with the channel in the index
     (home_index.py's `look`, its snapshot too) as of the channel's newest row then, and looked for again only once the
@@ -1410,7 +1410,7 @@ def typed(conn, channel: str, now: Optional[float] = None) -> List[dict]:
     the last SENT_SECONDS (`sent`: when; ag may not have stored them yet), `joins` when sent as part of the turn it was
     written in (mid-turn, or held until it ended), not as the next turn's first; and the messages sent between turns
     in the last PROMPT_SECONDS, each the next turn's first (`sent` its `at`). Each in the user's words. And a message
-    sent from Chat (the dashboard's `chat_sent`) that the harness has not had yet -- no message of its words queued,
+    sent from Chat (the platform's `chat_sent`) that the harness has not had yet -- no message of its words queued,
     sent or stored since -- in the last CHAT_SECONDS (`chat`: True, `sent` None); not a "/" command of the harness's,
     which it runs itself and may never send on (the page shows none pending)."""
     now = time.time() if now is None else now
@@ -1452,7 +1452,7 @@ def _said(text: Optional[str]) -> str:
 
 
 def answer_of(conn, channel: str) -> Optional[dict]:
-    """The newest answer the dashboard gave what the harness asks (its `answer_given`): {call, summary, expect, at}."""
+    """The newest answer the platform gave what the harness asks (its `answer_given`): {call, summary, expect, at}."""
     got = _facts(conn, channel, ("answer_given",), 1)
     return {k: got[0][1].get(k) for k in ("call", "summary", "expect", "at")} if got else None
 
@@ -1461,7 +1461,7 @@ _ANSWERS_READ: Dict[Tuple[str, str], Optional[dict]] = {}   # (database, channel
 
 
 def _answer_given(gatherer: str, channel: str) -> Optional[dict]:
-    """The session's newest stored answer (`answer_of`), read once for each: only this dashboard stores one, and it
+    """The session's newest stored answer (`answer_of`), read once for each: only this platform stores one, and it
     keeps the answers it gives since it started (sessions.py's `answered`, the session row's `answer`, which the
     caller takes first) -- so the stored one is only what came before, and it does not change. The home reads
     every session started here on each change, closed ones included: one connection and query each, read again,
@@ -1521,7 +1521,7 @@ def answers_given(conn) -> Dict[str, dict]:
 
 
 def typed_at(gatherer: str, channel: str) -> Optional[float]:
-    """When keys were last typed into the session's terminal from a page, as the dashboard kept it (`terminal_input`)."""
+    """When keys were last typed into the session's terminal from a page, as the platform kept it (`terminal_input`)."""
     conn = store.gatherer(gatherer)
     if conn is None:
         return None
@@ -1574,7 +1574,7 @@ def _result_in(conn, channel: str, call: str, after: Optional[int] = None) -> Op
     if after is None:
         # by the channel's index (BY_CHANNEL), not the type's: by the type, every tool's result in the home was searched
         # for the call -- 55,000 in a 2.9 GB home, 0.4 s on every read of the home, for an answer no result ever carries
-        # (a permission's: its call is the dashboard's key, not a tool call's id)
+        # (a permission's: its call is the platform's key, not a tool call's id)
         r = conn.execute(f"SELECT e.text, e.payload_json FROM events e JOIN event_types t ON {BY_CHANNEL} "
                          f"WHERE t.name = 'tool_output' AND ifnull(e.{CHANNEL}, '') = ? AND instr(e.payload_json, ?) > 0 "
                          "ORDER BY e.row_id DESC LIMIT 1", (channel, json.dumps(call))).fetchone()

@@ -22,14 +22,14 @@ export type AppNotice = AppNotices["notices"][number];
 /** A gatherer, or group (data.py's), with its actors as the page has them. */
 export type PageGatherer = Omit<api.Gatherer, "agents"> & { agents: PageActor[] };
 
-/** A harness, as the dashboard describes it (data.py's harness_info, from harness_kit). */
+/** A harness, as the platform describes it (data.py's harness_info, from harness_kit). */
 export type PageHarness = api.HarnessInfo;
 
-/** What of the home only a running dashboard sends (server.py's `read_home`): a snapshot's home has none of it. */
+/** What of the home only a running platform sends (server.py's `read_home`): a snapshot's home has none of it. */
 type Served = "app_groups" | "cwd" | "permission_modes" | "terminals" | "harnesses" | "home_dir" | "app_requests";
 
 /** The home as the page has it: the server's (/api/home, the stream's `home`), its actors keyed by the page -- or a
- * snapshot's, without what only a running dashboard sends. */
+ * snapshot's, without what only a running platform sends. */
 export type PageHome = Omit<api.Home, Served | "gatherers"> &
   Partial<Pick<api.Home, Served>> & { gatherers: PageGatherer[] };
 

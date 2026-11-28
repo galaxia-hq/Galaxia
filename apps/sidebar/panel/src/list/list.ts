@@ -45,13 +45,13 @@ export const CTX: ListCtx = {
 const setOf = <T>(k: string) => new Set<T>((prefs.list(k) as T[] | null) || []);
 
 // ------------------------------------------------------------------ the reader's choices
-export const COLLAPSED_KEY = "ag-dashboard-collapsed-gatherers";
+export const COLLAPSED_KEY = "ag-platform-collapsed-gatherers";
 export const collapsed = setOf<string>(COLLAPSED_KEY); // gatherers the reader folded, kept in this browser
 // Closed actors (their process gone), and those saved for later, are each folded away under a line ("N closed",
 // "N saved"), unless the reader opened that gatherer's, kept in this browser. A selected one stays in view.
 const FOLD_KEYS = {
-  Closed: "ag-dashboard-closed-shown",
-  Saved: "ag-dashboard-saved-shown",
+  Closed: "ag-platform-closed-shown",
+  Saved: "ag-platform-saved-shown",
 } as const;
 type Fold = keyof typeof FOLD_KEYS;
 export const foldOpen = Object.fromEntries(
@@ -66,7 +66,7 @@ export function toggleFold(group: string, name: string): void {
 }
 // The coordinator agents the reader hid from the list, kept in this browser: a group's by the group's name, any other's
 // by its node (crewHideKey) -- its face on its group's or folder's row (CrewButton) shows it again, and opens it.
-const CREW_HIDDEN_KEY = "ag-dashboard-crew-hidden";
+const CREW_HIDDEN_KEY = "ag-platform-crew-hidden";
 export const crewHidden = setOf<string>(CREW_HIDDEN_KEY);
 export function setCrewHidden(name: string, hide: boolean): void {
   if (hide) crewHidden.add(name);
@@ -83,9 +83,9 @@ export function toggleGatherer(name: string): void {
   prefs.keep(COLLAPSED_KEY, [...collapsed]);
   renderAgents();
 }
-// Hidden gatherers, kept by the server (hiding.py, `home.hiding`) so every dashboard on this home hides the same ones:
+// Hidden gatherers, kept by the server (hiding.py, `home.hiding`) so every platform on this home hides the same ones:
 // groups.ts's isHidden.
-const HIDDEN_KEY = "ag-dashboard-hidden-gatherers"; // where this browser kept them before
+const HIDDEN_KEY = "ag-platform-hidden-gatherers"; // where this browser kept them before
 // The groups inactive by now: what the time changes in the list (page/data.js's listSignature)
 export const staleNames = (): string[] => LG.staleNames(CTX);
 export const isHidden = (g: Gatherer): boolean => LG.isHidden(CTX, g);
@@ -132,7 +132,7 @@ export async function setHidden(g: Gatherer, hide: boolean): Promise<void> {
   await kept;
   L.data.redrawList();
 }
-// Actors saved for later, kept by the server (saved.py, `home.saved`: {gatherer: {channel: when}}) so every dashboard
+// Actors saved for later, kept by the server (saved.py, `home.saved`: {gatherer: {channel: when}}) so every platform
 // on this home shows the same. One saved is listed in its folder's saved line once it is closed, not with the closed
 // ones; while open it is listed by its status (idle among the idle), its bookmark filled. It keeps its gatherer from
 // being hidden for having had nothing for a week (status.ts's savedAs).

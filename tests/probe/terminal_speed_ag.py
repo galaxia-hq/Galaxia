@@ -1,10 +1,10 @@
 # A stand-in harness for terminal_speed.py and chat_speed.py: in a terminal, echoes what is typed at once ("[got <it>]"),
 # and on "F<n>" prints n bytes of text in 64 KiB writes, then "[done <n>]"; with PROBE_BOX, its message box drawn after
-# each, as Claude Code's (the sessions' tests' fake's), so the dashboard types a message into it; with PROBE_GOT, each
+# each, as Claude Code's (the sessions' tests' fake's), so the platform types a message into it; with PROBE_GOT, each
 # read also written to that file, with when (epoch seconds), as a JSON line {"at", "got"}: when the harness had it.
 # Elsewhere (`ag home
 # ...`, `ag new ...`) as the sessions' tests' fake ag -- but `ag home insert` done by ag's own code with
-# PROBE_REAL_INSERT (what a dashboard that still runs the command for its writes pays: a Python and ag started).
+# PROBE_REAL_INSERT (what a platform that still runs the command for its writes pays: a Python and ag started).
 import json, os, sys, time
 if sys.argv[1:3] == ["home", "insert"]:
     if os.environ.get("PROBE_REAL_INSERT"):

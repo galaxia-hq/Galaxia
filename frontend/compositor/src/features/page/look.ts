@@ -18,7 +18,7 @@ const pressed = (attr: string, value: string, of: (b: HTMLElement) => string | u
     b.setAttribute("aria-pressed", of(b) === value ? "true" : "false");
 };
 
-/** The dashboard's panel opened or closed. */
+/** The platform's panel opened or closed. */
 export function setAbout(open: boolean): void {
   $("about").hidden = !open;
   $("about-btn").setAttribute("aria-expanded", open ? "true" : "false");
@@ -27,7 +27,7 @@ export function setAbout(open: boolean): void {
 // Light, dark, or the system's: kept in this browser, the page is dark until one is picked. "system": the system's look,
 // followed as it changes (startLook's listener). The page always says which it shows (data-theme), so its stylesheet
 // has the dark palette once (core/page/base.css).
-const THEME_KEY = "ag-dashboard-theme";
+const THEME_KEY = "ag-platform-theme";
 let themePick = "system";
 const systemDark = () => matchMedia("(prefers-color-scheme: dark)").matches;
 /** The theme picked (`keep`: kept in this browser). */
@@ -43,7 +43,7 @@ export function setTheme(pick: string | null | undefined, keep: boolean): void {
 
 // The actor at work in the Chat view: acting out what it does (the stage), or small with its one motion ("simple");
 // kept in this browser, acting until one is picked -- a part of the look Chat's panels are told (ui.theme's `avatar`).
-const AVATAR_KEY = "ag-dashboard-avatar";
+const AVATAR_KEY = "ag-platform-avatar";
 /** How an actor at work is drawn, picked (`keep`: kept in this browser; `tell`: the panels told). */
 export function setAvatarMode(pick: string | null | undefined, keep: boolean, tell = true): void {
   keepAvatarMode(pick === "simple" ? "simple" : "acting");
@@ -55,7 +55,7 @@ export function setAvatarMode(pick: string | null | undefined, keep: boolean, te
 // -- all but the latest two the agent answered, the one before them folded once a newer turn has its first answer; or
 // each whole, a click on its message folding it. Chat's own setting (apps/chat's [[settings]] earlier_turns: its panels
 // told as it changes), picked here as on the Apps page; the pick shown here as this browser last made it.
-const EARLIER_KEY = "ag-dashboard-chat-earlier";
+const EARLIER_KEY = "ag-platform-chat-earlier";
 /** Chat's earlier turns: "messages" or "whole". */
 export let earlierTurns = "messages";
 export function setEarlierTurns(pick: string | null | undefined, keep: boolean): void {

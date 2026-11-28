@@ -89,15 +89,15 @@ class PlatformNamedTest(HomeTest):
         point_at(self.home)                                                     # ag's paths too (merge's)
         url = "http://127.0.0.1:54111"
         with unittest.mock.patch.dict(os.environ, {"AG_HOME": where.ag_home()}):
-            os.environ.pop("AG_DASHBOARD", None)
+            os.environ.pop("AG_PLATFORM", None)
             self.assertEqual(galaxia_home.write_address(url + "/"), os.path.join(self.home, "address.json"))
-            self.assertEqual((actors.dashboard_url(), agapps.dashboard(), merge.busy()), (None, None, []))   # its own
+            self.assertEqual((actors.platform_url(), agapps.platform(), merge.busy()), (None, None, []))   # its own
             self.assertEqual(where.serving(url), os.path.join(self.home, "ag", "platform.json"))
             self.addCleanup(where.stopped, url)
-            self.assertEqual((actors.dashboard_url(), agapps.dashboard()), (url, url))
+            self.assertEqual((actors.platform_url(), agapps.platform()), (url, url))
             self.assertEqual(merge.busy(), [f"the platform at {url} (pid {os.getpid()})"])
-            os.environ["AG_DASHBOARD"] = "http://127.0.0.1:54112/"               # the one that runs the agent: first
-            self.assertEqual((actors.dashboard_url(), agapps.dashboard()), ("http://127.0.0.1:54112",) * 2)
+            os.environ["AG_PLATFORM"] = "http://127.0.0.1:54112/"               # the one that runs the agent: first
+            self.assertEqual((actors.platform_url(), agapps.platform()), ("http://127.0.0.1:54112",) * 2)
             where.stopped(url)
             self.assertFalse(os.path.exists(os.path.join(self.home, "ag", "platform.json")))
 

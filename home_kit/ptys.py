@@ -27,7 +27,7 @@ except ImportError:
     AVAILABLE = False
 
 READ_SIZE = 65536                       # the most read of what it printed at once
-#: The dashboard's own terminal's variables (where it was started), not those of the page's terminal: left out of what
+#: The platform's own terminal's variables (where it was started), not those of the page's terminal: left out of what
 #: runs in one.
 OUTER_TERMINAL = ("TMUX", "TMUX_PANE", "STY", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TERM_SESSION_ID", "WINDOWID",
                   "VTE_VERSION", "KITTY_WINDOW_ID", "WEZTERM_PANE", "ITERM_SESSION_ID")

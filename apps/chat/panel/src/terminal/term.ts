@@ -1,4 +1,4 @@
-// A session's terminal in the page: its interactive process, run by the dashboard in a pseudo-terminal (sessions.py's
+// A session's terminal in the page: its interactive process, run by the platform in a pseudo-terminal (sessions.py's
 // `terminal`), drawn by xterm.js (vendored: index.html's <!--VENDOR-->, `window.Terminal`) -- one for each session a pane
 // shows (each pane its own), its node kept across the page's draws (moved, never made again), so what it shows, its
 // scroll and its focus stay; let go of once no pane shows its session (termsKept). What the process prints comes on a
@@ -135,7 +135,7 @@ export interface TermItem {
   none?: boolean;
 }
 
-/** How long after its stream goes (the dashboard restarting) a terminal is listened to again, as a stream of the
+/** How long after its stream goes (the platform restarting) a terminal is listened to again, as a stream of the
  * page's was: a try fails at once while the page's connection is closed, and waits for it while it opens. */
 export const AGAIN_MS = 1000;
 
@@ -374,7 +374,7 @@ function termFollow(
       if (!mine() || ended) return;
       t.es = null;
       if (!error || (error as { kind?: string }).kind === "gone") {
-        // the page's connection went (the dashboard restarted), or the stream ended with no end of the process's:
+        // the page's connection went (the platform restarted), or the stream ended with no end of the process's:
         // listened to again, from all that is kept
         setTimeout(() => {
           if (terms.get(sid) === t && t.sid === sid && t.exited === null && !t.error) termListen(sid);

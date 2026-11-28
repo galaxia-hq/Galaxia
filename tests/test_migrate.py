@@ -1,6 +1,6 @@
 """An older gatherer's tables -- what ag kept before its hooks recorded it as events -- copied into records once
 (ag/integrations/tools/ag_orchestrator/migrate.py, through ag's server's `old_tables`, `insert` and `migrated`), and the
-dashboard then reading the records as it read the tables (agent_layer/runtime/migrating.py starts the copy)."""
+platform then reading the records as it read the tables (agent_layer/runtime/migrating.py starts the copy)."""
 import asyncio
 import io
 import json
@@ -22,7 +22,7 @@ from ag.integrations.tools.ag_orchestrator import migrate  # noqa: E402
 from agent_layer.log import data, files  # noqa: E402
 from agent_layer.runtime import migrating  # noqa: E402
 from home_kit import store  # noqa: E402
-from home_kit import home as dashboard_home  # noqa: E402
+from home_kit import home as platform_home  # noqa: E402
 
 CALL = {"type": "tool_use", "id": "toolu_1", "name": "Read", "input": {"file_path": "/w/rows.csv"}}
 RESULT = {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": "1\ta,b\n2\t1,2"}]}
@@ -45,8 +45,8 @@ class MigrateTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.saved = paths.TRACE_DIR, paths.AG_HOME, dashboard_home.point_at(self.tmp.name)
-        paths.AG_HOME = dashboard_home.HOME
+        self.saved = paths.TRACE_DIR, paths.AG_HOME, platform_home.point_at(self.tmp.name)
+        paths.AG_HOME = platform_home.HOME
         paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
         ag_home._HOMES.clear()
         self.addCleanup(self.restore)
@@ -76,7 +76,7 @@ class MigrateTest(unittest.TestCase):
 
     def restore(self):
         paths.TRACE_DIR, paths.AG_HOME = self.saved[:2]
-        dashboard_home.point_at(self.saved[2])
+        platform_home.point_at(self.saved[2])
         ag_home._HOMES.clear()
 
     def ask(self, *requests):
@@ -125,7 +125,7 @@ class MigrateTest(unittest.TestCase):
         finally:
             conn.close()
 
-    def test_the_dashboard_reads_them_as_it_read_the_tables(self):
+    def test_the_platform_reads_them_as_it_read_the_tables(self):
         self.migrate()
         s, x = self.agents()["s"], self.agents()["x"]
         self.assertEqual((s["harness"], x["harness"]), ("claude", "codex"))

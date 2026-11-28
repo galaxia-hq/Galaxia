@@ -251,7 +251,7 @@ test("in the home's one database, an actor dragged outside every group is on its
 
 // An actor on its own from its start (apps/sidebar/panel/src/list/group-moves.ts's aloneNew): the list head's "+" beside its folder button opens a
 // box -- the directory the latest active actor works in, each harness that runs here (Codex too: its session is kept
-// under the dashboard's id from its start) -- and starts one on its own, run under the shown actor's group,
+// under the platform's id from its start) -- and starts one on its own, run under the shown actor's group,
 // listed as its own row; with a database per gatherer there is none
 async function startingAlone(page: Page, merged: boolean, started: string) {
   const state = { started: false };

@@ -1,10 +1,10 @@
 """What the reader feels of Manage groups (DESIGN.md, "The end", step 10: Groups ported to the page's `galaxia`, then a
-first party app in the overlay slot), measured in Chrome on two checkouts side by side -- each its own dashboard on the
+first party app in the overlay slot), measured in Chrome on two checkouts side by side -- each its own platform on the
 browser tests' home made the home's one database (`ag home merge`: Manage groups is there only then), with a group
 `Lab` and a folder `Work` in `demo` made through its routes -- a round of each in turn, from a fresh page load: Manage
 groups opened (the press on its button to the first frame that shows its rows), an actor's row dragged onto another
 group's (the drop to the move's question drawn with the server's plan), a folder named in a row (Enter to its row
-drawn, the server's answer and the home it changed), and a folder renamed elsewhere (the rename sent to the dashboard
+drawn, the server's answer and the home it changed), and a folder renamed elsewhere (the rename sent to the platform
 to its new name drawn). Each timed in the page (or in its frame, where Manage groups draws in one), by the browser's
 one clock. Needs both pages built and Chrome; run by hand, not by the suite:
 
@@ -29,8 +29,8 @@ def merged_home() -> None:
 
 
 def serve(checkout: str, port: int) -> subprocess.Popen:
-    """`checkout`'s dashboard on a merged browser tests' home at `port`, until stopped."""
-    env = {k: v for k, v in os.environ.items() if k not in ("AG_DASHBOARD", "AG_ACTOR", "ANTHROPIC_BASE_URL")}
+    """`checkout`'s platform on a merged browser tests' home at `port`, until stopped."""
+    env = {k: v for k, v in os.environ.items() if k not in ("AG_PLATFORM", "AG_ACTOR", "ANTHROPIC_BASE_URL")}
     env["PYTHONPATH"] = os.pathsep.join([checkout, os.path.join(checkout, "application_layer/interface"),
                                          os.path.join(checkout, "application_layer/sdk"), HERE])
     code = ("import sys, groups_speed; sys.path.insert(0, sys.argv[1]); from application_layer.testing import serve; "
@@ -45,7 +45,7 @@ def serve(checkout: str, port: int) -> subprocess.Popen:
         except OSError:
             time.sleep(0.5)
     proc.kill()
-    raise SystemExit(f"{checkout}: no dashboard at {port}")
+    raise SystemExit(f"{checkout}: no platform at {port}")
 
 
 def main() -> int:
@@ -63,7 +63,7 @@ def main() -> int:
                               cwd=os.path.join(W, "frontend/compositor"), env=env).returncode
     finally:
         for p in procs:
-            p.terminate()                   # serve.py stops its dashboard and daemon, and removes its home
+            p.terminate()                   # serve.py stops its platform and daemon, and removes its home
             try:
                 p.wait(60)
             except subprocess.TimeoutExpired:

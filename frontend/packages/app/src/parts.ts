@@ -6,7 +6,7 @@ import type { GalaxiaEvent, Here } from "./types.ts";
 
 /** How long a follower waits before it subscribes again, its stream over (ms): the first, the most. */
 export const RESUBSCRIBE = [500, 15000] as const;
-/** How long a follower of an instance just opened keeps trying while the dashboard does not know it yet (ms). */
+/** How long a follower of an instance just opened keeps trying while the platform does not know it yet (ms). */
 export const NOT_YET = 20000;
 
 const SEGMENT = /<([A-Za-z_][A-Za-z0-9_]*)(\.\.\.)?>/g;

@@ -4,7 +4,7 @@ import { closable as closableIn } from "../model/session";
 import { SNAPSHOT, state } from "./state";
 import type { PageActor, PageGatherer } from "./types";
 
-/** Whether the dashboard runs a process for the session -- its agent, mid-turn or not, or its terminal -- or kept it,
+/** Whether the platform runs a process for the session -- its agent, mid-turn or not, or its terminal -- or kept it,
  * idle, from a restart, or it ran and is listed open with no process now (used since it ended: an app's note to it,
  * say), and no process outside has it: it can be closed from the list (core/model/session.ts). */
 export const closable = (a: Parameters<typeof closableIn>[0]): boolean => closableIn(a, !!SNAPSHOT);

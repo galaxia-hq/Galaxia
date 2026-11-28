@@ -1,4 +1,4 @@
-// What Groups reads of the home (home.watch's: the home as the dashboard's list has it, application_layer/server/
+// What Groups reads of the home (home.watch's: the home as the platform's list has it, application_layer/server/
 // data.py's), of the fields it follows -- each typed with what of it Groups reads, nothing more -- and what it reads
 // besides: an app's manifest (apps.list's), an open instance with it.
 
@@ -7,7 +7,7 @@ export interface Name {
   text: string;
   by?: string;
 }
-/** A session the dashboard started or keeps, as far as an actor's status reads it (sessions.py's). */
+/** A session the platform started or keeps, as far as an actor's status reads it (sessions.py's). */
 export interface Session {
   status?: string;
   queued?: unknown[] | null;

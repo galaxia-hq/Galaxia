@@ -1,5 +1,5 @@
 // AN ITEM'S STATUS, as the list says it: an actor's (statusOf), worked out by the server from what was recorded of it
-// (data.py's status_of), what the dashboard started (session.ts) and what the reader has seen of it; an app's from the
+// (data.py's status_of), what the platform started (session.ts) and what the reader has seen of it; an app's from the
 // notifications its app sent and the reader has not seen (appStatusOf). Each said as [its class, its word]; an actor's
 // then put in a GROUP of the list's rows (groupOf), as the counts, a task's lead and the Monitor's columns rank them.
 import { appItem, key } from "./keys";
@@ -20,7 +20,7 @@ export function unseen(ctx: Ctx, a: Actor, gname?: string): boolean {
   return !!k && !!a.last && a.last > seenOf(ctx, k);
 }
 
-/** What the dashboard started says first (starting, a message waiting, failed); then a turn a pane saw its harness
+/** What the platform started says first (starting, a message waiting, failed); then a turn a pane saw its harness
  * open before ag stored it; then what data.py decided: waiting for the reader, an error, a build, running, something
  * in the background, finished (not yet seen), closed, idle. `gname`: its group's name, for an actor its home gave no
  * key. */

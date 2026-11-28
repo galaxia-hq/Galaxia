@@ -4,7 +4,7 @@ the protocol's core it is built on (@galaxia/protocol: the definition's calls, m
 replies both ways, streams, bytes, frames, errors by kind) into one plain script (build.mjs).
 
 The panel is a page on the app's own origin -- http://127.0.0.1:<its port>, a port of the app's own, kept for it in the
-home (application_layer/server/app_ports.py) -- in an iframe of the dashboard's page. It loads this file and connects:
+home (application_layer/server/app_ports.py) -- in an iframe of the platform's page. It loads this file and connects:
 
     <script src="/_galaxia/galaxia.js"></script>
     const galaxia = await Galaxia.connect();      // bound to the instance the panel shows: galaxia.instance
@@ -40,7 +40,7 @@ CALLS).
     galaxia.links       onOpen(fn): fn(form, values, part), a link to something in this app (`ag://<app>/<path>#<part>`,
                         of a form its manifest's [[links]] lists) clicked: the panel shown first, then told
     galaxia.ui          the page in front of the user, the panel's alone: selection, theme, actors (the group's, as
-                        the dashboard's list shows them: capability actors), focus, show, onMessage (what the backend's
+                        the platform's list shows them: capability actors), focus, show, onMessage (what the backend's
                         panels.tell sends), intent, link, nativePlace, nativeRelease, nativeStills, nativeDrawn (a
                         native page over the panel, in the desktop app: where it goes, its still picture while something
                         covers it), spellingCheck, spellingLearn, close, requestFocus (the keyboard: the page focuses
@@ -89,9 +89,9 @@ THE KIT'S OWN, over the definition's calls (1.2):
     galaxia.url(path, query?)       the URL of its backend's /api/<path> for this instance, as galaxia.request asks it:
                         for what the page loads by itself -- an <img src>, a link to download, a video -- which no
                         request of the kit's can make (it names no panel: Request.panel is None)
-    galaxia.origin      the dashboard's own origin (its connection's hello says it): where what the page shows is
+    galaxia.origin      the platform's own origin (its connection's hello says it): where what the page shows is
                         served -- /avatars/<name>.svg, /apps/mark/<app>.svg -- for an <img> of the panel's own
-    galaxia.has(name)   whether this dashboard serves the call here: the panel's connection's (its hello), and the
+    galaxia.has(name)   whether this platform serves the call here: the panel's connection's (its hello), and the
                         page's `ui` calls (the page's hello: the desktop app's native views and spelling where it is);
                         `name` as the object has it, "ui.nativePlace", or as the definition does, "ui.native_place"
     galaxia.agents.tell(text, {channel, source, author, timestamp, id})   a context_stream to the agent `channel`, or
@@ -106,10 +106,10 @@ TWO WAYS OUT. The panel's own connection: one WebSocket to its own origin, /_gal
 stdin and stdout (protocol.py: JSON text frames, a message's bytes in the binary frame after it, ids both ways --
 the panel's odd -- streams, cancel). Every call whose `where` is "both", `ui.on_message`, and every handler's call
 (`panel_tool`, `intent`, `link`, `notice_opened`) go over it, checked and served as the backend's are. The rest of `ui`
-acts on the page in front of the user, so it goes to the page around the panel, by postMessage to the dashboard's
+acts on the page in front of the user, so it goes to the page around the panel, by postMessage to the platform's
 origin only (frontend/compositor/src/features/apps/host.ts) -- and so does the system tier's whose `where` is "panel"
 (an app of Galaxia's own's: `galaxia.system.layout.show`, `.layout.watch`, `.notify.system`, ...), its streams too,
-each checked by the page as the dashboard checks every call.
+each checked by the page as the platform checks every call.
 
 Esc, and keys with Ctrl or ⌘ the panel leaves unhandled, go on to the page, as they would outside the frame. A press in
 the panel is told to the page too, which closes what floats over it (a menu, Settings), as a press outside the frame
@@ -177,7 +177,7 @@ const localStream = (op) =>
     local[op].add(item);
     return () => local[op].delete(item);
   });
-/** The group's actors, from the dashboard's whole list as the page pushes it: ui.actors' items -- {agents, harnesses,
+/** The group's actors, from the platform's whole list as the page pushes it: ui.actors' items -- {agents, harnesses,
  * start_cwd, home_dir, cwd}. */
 function groupActors(all) {
   if (!all) return null;
@@ -208,7 +208,7 @@ const tellLocal = (op, v) => {
 
 // ---------------------------------------------------------------- the panel's own connection: a WebSocket
 
-let panelId = ""; // the panel's connection's id, as the dashboard names it (panels.on_open's `panel`)
+let panelId = ""; // the panel's connection's id, as the platform names it (panels.on_open's `panel`)
 let pageCalls = null; // the `ui` calls the page serves, as its hello says
 const sockOpened = new Set(); // each told once the connection opens (again): events.on's
 // the protocol over it (@galaxia/protocol's Connection: the hellos, a message's bytes in the binary frame after it,
@@ -219,7 +219,7 @@ const newLink = () =>
     socket: () => new WebSocket(`${location.origin.replace(/^http/, "ws")}/_galaxia/ws?${new URLSearchParams(BOUND)}`),
     library: "galaxia-panel-kit",
     what: "the panel's connection",
-    refused: "the panel's connection to the dashboard was refused",
+    refused: "the panel's connection to the platform was refused",
     serve: (name, args) => handle(name, args),
     opened: (conn) => onOpen_(conn),
     failed: (e) => console.warn(`${info ? info.label : "the panel"}: ${e.message}: tried again`),
@@ -274,7 +274,7 @@ function build() {
     get instance() {
       return info;
     },
-    /** The dashboard's own origin, as its connection's hello says it (else the page's, as the frame was given it):
+    /** The platform's own origin, as its connection's hello says it (else the page's, as the frame was given it):
      * where what the page shows is served -- an actor's avatar, an app's mark. */
     get origin() {
       return link.origin || HOST;
@@ -370,7 +370,7 @@ function startDrag(item, x, y) {
 // ---------------------------------------------------------------- the kit's own: requests, frames, url, has, tell, on
 
 /** Its backend's /api/<path>, for this panel's instance: its query, then the instance (`gatherer`, `instance`: the
- * dashboard's own keys) -- galaxia.url, and what galaxia.request and galaxia.stream ask (with the panel's connection
+ * platform's own keys) -- galaxia.url, and what galaxia.request and galaxia.stream ask (with the panel's connection
  * named in a header, X-Galaxia-Panel: its id, as panels.on_open gave it). */
 const apiUrl = (path, query) =>
   apiPath(path, query, (info && info.group) || BOUND.gatherer, (info && info.id) || BOUND.instance);
@@ -443,7 +443,7 @@ function frames(path, query) {
     return () => ctl.abort();
   });
 }
-/** Whether this dashboard serves `name` here -- named as the object has it (camelCase, "ui.nativePlace") or as the
+/** Whether this platform serves `name` here -- named as the object has it (camelCase, "ui.nativePlace") or as the
  * definition does ("ui.native_place") -- the panel's connection's calls (its hello), and the page's `ui` calls (the
  * page's hello) -- or, a page from before it said, each `ui` call but the desktop app's where it is not. A system
  * call, "system.<part>.<what>": its connection's hello lists it (the page's hello, one of the page's: layout.*), to an
@@ -564,14 +564,14 @@ let connecting = null;
 function connect() {
   if (connecting) return connecting;
   if (!HOST || window.parent === window)
-    return Promise.reject(new Error("not in the dashboard: an app's panel is opened there"));
+    return Promise.reject(new Error("not in the platform: an app's panel is opened there"));
   if (POPUP) return (connecting = connectPopup());
   const opening = link.start();
   connecting = call("_hello", { protocol: PROTOCOL })
     .then(async (got) => {
       if (!compatible(got.protocol, PROTOCOL)) {
         throw new Error(
-          `the dashboard speaks protocol ${got.protocol}, this panel's kit ${PROTOCOL}: reload the dashboard`,
+          `the platform speaks protocol ${got.protocol}, this panel's kit ${PROTOCOL}: reload the platform`,
         );
       }
       info = Object.freeze({ ...got.instance });
@@ -593,7 +593,7 @@ function connect() {
         now["ui.theme"] = got.theme;
         applyTheme(got.theme);
       }
-      // its own connection: once it is open, ready; refused (an instance the dashboard doesn't know, a server without
+      // its own connection: once it is open, ready; refused (an instance the platform doesn't know, a server without
       // WebSockets), the page's calls answered still, and the connection tried again till it opens
       await opening;
       return galaxia;
@@ -615,7 +615,7 @@ function connectPopup() {
     .then(async (got) => {
       if (!compatible(got.protocol, PROTOCOL)) {
         throw new Error(
-          `the dashboard speaks protocol ${got.protocol}, this panel's kit ${PROTOCOL}: reload the dashboard`,
+          `the platform speaks protocol ${got.protocol}, this panel's kit ${PROTOCOL}: reload the platform`,
         );
       }
       kit.spelling = !!got.spelling;

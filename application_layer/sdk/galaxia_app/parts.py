@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 F = TypeVar("F", bound=Callable[..., Any])
 #: How long a follower waits before it subscribes again, its stream over (seconds): the first, the most.
 RESUBSCRIBE = (0.5, 15.0)
-#: How long a follower of an instance just opened keeps trying while the dashboard does not know it yet (seconds).
+#: How long a follower of an instance just opened keeps trying while the platform does not know it yet (seconds).
 NOT_YET = 20.0
 
 
@@ -158,7 +158,7 @@ class GalaxiaRequestsOwn(Part):
     def handle(self, fn: Callable[[Optional["Here"], "Request"], Any]) -> Callable:
         """fn(here or None, request): its panel's /api/<path> that no route takes (`get`, `post`, `route`) -> a
         Response, or text, bytes, JSON (None: 404). Response.events / Response.chunks / Response.stream: streamed
-        to the panel as it comes; Response.file_at: a file the dashboard serves."""
+        to the panel as it comes; Response.file_at: a file the platform serves."""
         return self._on("request", fn)
 
     @overload

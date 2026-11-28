@@ -1,4 +1,4 @@
-"""The dashboard as the apps' host (DESIGN.md, "Apps: the platform"): it finds the apps, runs their backends, keeps their
+"""The platform as the apps' host (DESIGN.md, "Apps: the platform"): it finds the apps, runs their backends, keeps their
 instances and the agents attached to them, and puts their events into the gatherers -- ag's events, by AgentAPI's
 `insert` (ag's own code, in the agent layer's process), after the checks a host makes, and reads them back by its
 `app_events`. It names no
@@ -36,7 +36,7 @@ group's agents:
                   app_notices.py), open until
     app_notice_settled  {id or key, how, by}: the app cleared it, or the user dismissed it (`settle_notice`)
 
-A notification is the user's, never an agent's: what the dashboard shows of an instance's open ones -- in its list, a
+A notification is the user's, never an agent's: what the platform shows of an instance's open ones -- in its list, a
 pop-up -- it reads from these records (views/home.py's `open_notices`), as it reads an agent's status from its facts;
 the page told as each is written (`told`).
 
@@ -135,7 +135,7 @@ class _Sub:
 
 
 class AppHost:
-    """Every app found, their instances and attachments, and their events (module doc). `port` is the dashboard's:
+    """Every app found, their instances and attachments, and their events (module doc). `port` is the platform's:
     where an app in its own process reaches the host. `ports`: each app's panel's port, its origin (app_ports.py: the
     server's, which listens on each app's as it is found; none given, one that only names them). `agents`: AgentAPI, the
     server's -- what the host puts events in, reads them and their groups by; none given (a host made alone: tests), one
@@ -171,7 +171,7 @@ class AppHost:
         self.subs: List[_Sub] = []
         self.asked: Dict[str, dict] = {}                       # a call its panel answers, by its id: {done, result}
         self.page_wait, self.tool_wait = PAGE_WAIT, TOOL_WAIT
-        self.docs: Optional[Docs] = None              # the dashboard's shared files (app_docs.py), once set
+        self.docs: Optional[Docs] = None              # the platform's shared files (app_docs.py), once set
         self.told: Optional[Callable[[str], None]] = None      # the page told a gatherer's notifications or its
                                                                # instances' word changed, as written (the server's
                                                                # hub.ring): the home lists both
@@ -279,7 +279,7 @@ class AppHost:
 
     def origin(self, name: str) -> str:
         """Its panel's origin: an origin of its own -- a port of its own (app_ports.py) -- so its page can't read the
-        dashboard's or call its API."""
+        platform's or call its API."""
         return self.ports.origin(name)
 
     def named_at(self, port: int) -> Optional[Hosted]:
@@ -368,7 +368,7 @@ class AppHost:
                 else:
                     self._load(g)
             except Exception as exc:  # noqa: BLE001 - its apps read when the page asks for them, as before
-                print(f"dashboard: {g}'s apps not read now: {exc}", file=sys.stderr, flush=True)
+                print(f"platform: {g}'s apps not read now: {exc}", file=sys.stderr, flush=True)
                 one = False                                    # (the rest read each for itself)
         now = self.groups()
         brought = sorted({g for i, g in now.items() if before.get(i) != g})
@@ -562,7 +562,7 @@ class AppHost:
         try:
             self.backend(instance.app).folded(instance, was, title)
         except Exception as exc:  # noqa: BLE001 - one app's trouble is not the merge's
-            print(f"dashboard: {instance.app} kept nothing of {was} for {instance.gatherer}: {exc}",
+            print(f"platform: {instance.app} kept nothing of {was} for {instance.gatherer}: {exc}",
                   file=sys.stderr, flush=True)
 
     def sleep_instance(self, gatherer: str, instance_id: str) -> None:
@@ -640,7 +640,7 @@ class AppHost:
                     h.app.detached(i, channel)
             except Exception as exc:  # noqa: BLE001 - an app's failure is its own, never the attaching's
                 if not getattr(self, "_closed", False):            # (the host closing: its backends stopped)
-                    print(f"dashboard: {name} not told {channel} was {'attached to' if attached else 'detached from'} "
+                    print(f"platform: {name} not told {channel} was {'attached to' if attached else 'detached from'} "
                           f"{iid}: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
 
     def told_backends(self, timeout: float = 30.0) -> None:
@@ -727,7 +727,7 @@ class AppHost:
             try:
                 self.changed(gatherer)
             except Exception as exc:  # noqa: BLE001 - what agents are told is never the change's failure
-                print(f"dashboard: apps' access in {gatherer} not settled: {exc}", file=sys.stderr, flush=True)
+                print(f"platform: apps' access in {gatherer} not settled: {exc}", file=sys.stderr, flush=True)
 
     def tell_agent(self, gatherer: str, channel: str, text: str, record: dict) -> None:
         """An agent told of a change of the instances it may use (access.py's `settle`): `text`, a message in its
@@ -955,7 +955,7 @@ class AppHost:
             try:
                 self.backend(instance.app).panel_opened(instance, panel)
             except Exception as exc:  # noqa: BLE001 - what its backend makes of it is not the panel's trouble
-                print(f"dashboard: {instance.app} not told of its panel {panel}: {exc}", file=sys.stderr, flush=True)
+                print(f"platform: {instance.app} not told of its panel {panel}: {exc}", file=sys.stderr, flush=True)
             gone.wait()
             try:
                 self.backend(instance.app).panel_closed(instance, panel)
@@ -976,7 +976,7 @@ class AppHost:
             try:
                 app.settings_changed(dict(settings))
             except Exception as exc:  # noqa: BLE001 - its own trouble
-                print(f"dashboard: {name} not told of its settings: {exc}", file=sys.stderr, flush=True)
+                print(f"platform: {name} not told of its settings: {exc}", file=sys.stderr, flush=True)
         threading.Thread(target=tell, name=f"app-{name}-settings", daemon=True).start()
 
     def tell(self, instance: Instance, message: Any) -> None:
@@ -1090,7 +1090,7 @@ class AppHost:
                     self._write_run(run)
             if item is None:
                 for gatherer, held in self._held.items():
-                    print(f"dashboard: apps' {len(held)} record(s) not kept in {gatherer}: it has no database yet",
+                    print(f"platform: apps' {len(held)} record(s) not kept in {gatherer}: it has no database yet",
                           file=sys.stderr, flush=True)
                 return
             if isinstance(item, threading.Event):
@@ -1132,7 +1132,7 @@ class AppHost:
             if NO_DATABASE in str(exc):
                 self._hold(item)
                 return False
-            print(f"dashboard: apps' {', '.join(e['type'] for e in events)} not kept in {gatherer}: {exc}",
+            print(f"platform: apps' {', '.join(e['type'] for e in events)} not kept in {gatherer}: {exc}",
                   file=sys.stderr, flush=True)
         self._written(gatherer, events)
         return True
@@ -1178,7 +1178,7 @@ class AppHost:
             elif kind == "app_closed":
                 home_instances.forget(instance.id)
         except Exception as exc:  # noqa: BLE001 - the instance is what the host holds all the same
-            print(f"dashboard: the home's own {instance.app} not kept ({exc})", file=sys.stderr, flush=True)
+            print(f"platform: the home's own {instance.app} not kept ({exc})", file=sys.stderr, flush=True)
 
     def _loaded_with(self, gatherer: str) -> None:
         """The gatherer's records taken as read with another group's of the home's one database (`load_groups`): its
@@ -1206,7 +1206,7 @@ class AppHost:
             try:
                 kept = home_instances.stored()
             except Exception as exc:  # noqa: BLE001 - none read now: opened again as they are asked for
-                print(f"dashboard: the home's own instances not read ({exc})", file=sys.stderr, flush=True)
+                print(f"platform: the home's own instances not read ({exc})", file=sys.stderr, flush=True)
                 kept = []
             with self.lock:
                 for d in kept:
@@ -1299,7 +1299,7 @@ class AppHost:
 
 def _first_party(m: Manifest) -> bool:
     """Whether app `m` comes with Galaxia (the installer's first_party): the page checks the system tier's calls of its
-    own (`where` panel) by it, as the dashboard checks the rest."""
+    own (`where` panel) by it, as the platform checks the rest."""
     from application_layer.installer.finding import first_party
     return first_party(m)
 

@@ -1,6 +1,6 @@
 // THE APPS' PANELS (DESIGN.md, "Apps: the platform"): each in the top row (where it goes, the work area's arrangement: placeWork), above
 // the actors' panes at first, each panel's width its share (`size`, for a phone's width). Its frame is made by the apps'
-// host (features/apps/host.ts's AppPane); what its panel asks goes through it to the dashboard's /api/apps; the actor in
+// host (features/apps/host.ts's AppPane); what its panel asks goes through it to the platform's /api/apps; the actor in
 // focus (appsSelected) and the theme are told to it. The panels follow the layout's store's `apps` (model.ts): what opens
 // or closes one says so to the store (showAppPanel, closeAppPane, appClosed, the plans) and renderApps makes the panels
 // match -- each wanted one shown, its instance known (the page's apps, or the one given) at once, in the frame that asked

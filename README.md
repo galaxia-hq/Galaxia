@@ -1,14 +1,14 @@
 # Galaxia
 
 Galaxia runs coding agents (Claude Code, Codex, Antigravity, OpenCode, Pi) and the applications around them: the
-dashboard, its apps, and the tools agents call. It is built on [ag](https://github.com/szeighami/ag), the context
+platform, its apps, and the tools agents call. It is built on [ag](https://github.com/szeighami/ag), the context
 manager, and harness_kit, what is known of each harness: a repository of their own, which Galaxia depends on.
 
 It is organized in two layers, described in [DESIGN.md](DESIGN.md):
 
 - **The agent layer** (`agent_layer/`) runs agents, keeps what each one is doing, coordinates them, and reads ag's
   event log. Everything else reaches it through one interface, `agent_layer.api`.
-- **The application layer** (`application_layer/`, `frontend/`) is the dashboard, its apps' host and the tools agents
+- **The application layer** (`application_layer/`, `frontend/`) is the platform, its apps' host and the tools agents
   call. Galaxia comes with no app but its own, first party (apps/: parts of its screen, such as the Launcher, a new
   tab's page): its apps -- Files, Notes, the Browser, the LaTeX editor, DocWriter, Paper news, Slack
   -- are repositories of their own (github.com/szeighami/galaxia-<app>), installed from git by a new home's first run;
@@ -24,7 +24,7 @@ it.
 agent_layer/         the agent layer: runs agents, keeps what each is doing, coordinates them; agent_layer.api is
                      the one way in
 application_layer/   the application layer:
-  server/              the dashboard's server: its routes and views, the apps' host, the page it serves
+  server/              the platform's server: its routes and views, the apps' host, the page it serves
   installer/           installing apps, and Galaxia's index of apps (index.toml)
   interface/           galaxia_interface: the contract between Galaxia and its apps, as data (the definition, the
                        manifest's JSON Schema, the capabilities) and its test vectors; the wire's codecs, the checks
@@ -35,7 +35,7 @@ apps/                Galaxia's first party apps, shipped with it (apps/README.md
 home_kit/            the agent layer's kit for the home: where Galaxia's home is, ag's in it, the agent layer's database
 frontend/            the front end: one pnpm workspace, at the root (pnpm-workspace.yaml; its imports between packages
                      linted: eslint.config.mjs)
-  compositor/          the page the dashboard serves (React, TypeScript, Vite)
+  compositor/          the page the platform serves (React, TypeScript, Vite)
   desktop/             the desktop app: the page in a window of its own (Electron)
   packages/ui/         Markdown, highlighting, LaTeX, the avatar stage, icons, live times
   packages/tokens/     the theme as CSS variables, terminal colours too: one source for the page and kit.css
@@ -48,7 +48,7 @@ tests/               the Python tests (the front end's own are in its packages)
 ## Develop
 
 ```
-python3 -m venv .venv && .venv/bin/pip install -e ".[dashboard]"   # Galaxia, and ag at its tag (from git, over SSH)
+python3 -m venv .venv && .venv/bin/pip install -e ".[platform]"   # Galaxia, and ag at its tag (from git, over SSH)
 .venv/bin/python -m application_layer.server.page_build             # the workspace installed, the page built
 ```
 

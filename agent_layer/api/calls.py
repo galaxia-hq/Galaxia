@@ -89,7 +89,7 @@ class AgentAPI(Protocol):
         `send`'s, the group of an agent not started here, taken in to be opened."""
 
     def type(self, terminal: str, data: bytes) -> None:
-        """What was typed, as typed (sessions.py's `type`: a key that stops a turn held while the dashboard's own keys
+        """What was typed, as typed (sessions.py's `type`: a key that stops a turn held while the platform's own keys
         go in). `data` is UTF-8, the page's keys as it sends them."""
 
     def resize(self, terminal: str, cols: int, rows: int) -> None:
@@ -310,7 +310,7 @@ class Calls:
                                             "group": group})
 
     def type(self, terminal: str, data: bytes) -> None:
-        """What was typed, as typed (sessions.py's `type`: a key that stops a turn held while the dashboard's own keys
+        """What was typed, as typed (sessions.py's `type`: a key that stops a turn held while the platform's own keys
         go in). `data` is UTF-8, the page's keys as it sends them."""
         return self._call("type", {"terminal": terminal, "data": data})
 
@@ -469,7 +469,7 @@ class Calls:
         return self._call("home_records", {"group": group, "agents": agents})
 
     def put_away(self, agent: AgentId, unused_since: float) -> bool:
-        """The dashboard's own process for the agent ended as the dashboard's own end ends it, kept -- shown Idle, and
+        """The platform's own process for the agent ended as the platform's own end ends it, kept -- shown Idle, and
         resumed by its next message or terminal -- if nothing was done with it since `unused_since` (sessions.py's
         `put_away`): whether it was."""
         return self._call("put_away", {"agent": agent, "unused_since": unused_since})
@@ -479,7 +479,7 @@ class Calls:
         return self._call("session", {"agent": agent})
 
     def sessions(self) -> List[Dict[str, Any]]:
-        """Every session started from the dashboard, newest first, as its table has it (sessions.py's `list`)."""
+        """Every session started from the platform, newest first, as its table has it (sessions.py's `list`)."""
         return self._call("sessions", {})
 
     def output_after(self, terminal: str, since: int, wait: float = 0.0
@@ -598,7 +598,7 @@ class Calls:
         return self._call("runs_under", {"group": group})
 
     def set_role(self, agent: AgentId, role: Optional[str]) -> Version:
-        """The role of an agent the dashboard started (sessions.py's `set_role`): an app's own agent's, the app and
+        """The role of an agent the platform started (sessions.py's `set_role`): an app's own agent's, the app and
         instance it is of, once another app took the instance over."""
         return self._call("set_role", {"agent": agent, "role": role})
 
@@ -619,12 +619,12 @@ class Calls:
         made (groups.py's `settled`: one being made waited for, up to SETTLE_SECONDS): what the application folds its
         own records into, which a change of groups brings along once it has told the application. With each group read,
         the records of `app_record_types` the app host kept of its instances, oldest first (`app_records`). Then a name
-        held for an agent's terminal is typed there, once its turn is over (`_renames_due`). Refused: the dashboard's
+        held for an agent's terminal is typed there, once its turn is over (`_renames_due`). Refused: the platform's
         database stayed locked (sqlite's OperationalError), the home not read now."""
         return self._call("home_agents", {"app_record_types": app_record_types})
 
     def listening(self) -> str:
-        """How the home's changes are known, as the dashboard says when it starts"""
+        """How the home's changes are known, as the platform says when it starts"""
         return self._call("listening", {})
 
     def rings(self, since: Optional[Version] = None) -> Iterator[Ring]:
@@ -633,7 +633,7 @@ class Calls:
         return self._call("rings", {"since": since})
 
     def serve_at(self, url: str) -> None:
-        """Nothing: where agents' `ag actors` reach the dashboard (the daemon: the newest application's)"""
+        """Nothing: where agents' `ag actors` reach the platform (the daemon: the newest application's)"""
         return self._call("serve_at", {"url": url})
 
     def shutdown(self) -> None:
@@ -656,7 +656,7 @@ class Calls:
         return self._call("start_watching", {})
 
     def tree_text(self, actor: str, where: str) -> str:
-        """`dashboard_ls`: the dashboard as an agent walks it"""
+        """`platform_ls`: the platform as an agent walks it"""
         return self._call("tree_text", {"actor": actor, "where": where})
 
 

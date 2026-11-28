@@ -4,7 +4,7 @@ by "app:<its id>" (`app_item`); each is in one task at most, and one in none is 
 A task is a LEAF: it holds items, not folders; where it is in the list's tree is where its actors are filed
 (folders.py), each actor put in one joining it filed where the task is. Within a task every agent is attached to every
 app (task_links.py: joining one attaches, leaving it detaches). Kept in the application's own database
-(<home>/galaxia.db, store.py), so every dashboard on this home shows the same ones.
+(<home>/galaxia.db, store.py), so every platform on this home shows the same ones.
 
 Table `tasks`, one row per task:
 
@@ -15,7 +15,7 @@ Table `tasks`, one row per task:
 
 Table `tasked`, one row per item in a task:
 
-    gatherer, channel   the item: an actor by the channel it was put in as -- its own, or the id the dashboard started
+    gatherer, channel   the item: an actor by the channel it was put in as -- its own, or the id the platform started
                         it under (a Codex session's from before `ag --channel`, renamed to its thread's); the page finds
                         it by either, as it finds folders.py's `filed` -- or an app's instance, "app:<its id>"
     task                the task's id

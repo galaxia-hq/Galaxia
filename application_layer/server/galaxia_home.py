@@ -30,7 +30,7 @@ home is its own, apart from the user's own ag and anything else of theirs: GALAX
     desktop/              the desktop app's profile (frontend/desktop/src/profile.ts)
 
 What the application needs of the agent layer's side of the home -- ag's files, the agent layer's own folder -- comes
-through AgentAPI, never from its files. The agents Galaxia runs are told its address (AG_DASHBOARD)."""
+through AgentAPI, never from its files. The agents Galaxia runs are told its address (AG_PLATFORM)."""
 
 import base64
 import json
@@ -141,7 +141,7 @@ def forget_address(path: str, url: Optional[str]) -> None:
 
 def serves(url: str, timeout: float = 10) -> bool:
     """Whether the server at `url` (ending in "/") is the platform of this home: its /api/home says so, as the desktop
-    app tells its own (frontend/desktop/src/dashboard.ts)."""
+    app tells its own (frontend/desktop/src/platform.ts)."""
     import urllib.request
     try:
         with urllib.request.urlopen(url + "api/home", timeout=timeout) as answer:

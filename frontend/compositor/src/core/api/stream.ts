@@ -1,11 +1,11 @@
 // The page's streams, each as an EventSource would be, but all of a page's over one WebSocket (application_layer/server/api/ws.py
-// says why and how): a browser keeps at most six connections to the dashboard open, for all its tabs together, and an
+// says why and how): a browser keeps at most six connections to the platform open, for all its tabs together, and an
 // EventSource holds one for as long as it is open -- two tabs, or one with a terminal, an Editor and a Preview, held
 // them all, and every other request waited for one to close. A WebSocket is not one of the six.
 //
 // `stream(url)` is what `new EventSource(url)` was: the same events (`addEventListener(name)`, `onopen`, `onerror`,
 // `onmessage`), `readyState`, `close()`, and tried again as an EventSource is -- after a stream ends, and once the
-// socket is back after it went (the server restarted). A page whose socket never worked (a dashboard without WebSockets)
+// socket is back after it went (the server restarted). A page whose socket never worked (a platform without WebSockets)
 // opens each stream as an EventSource after all.
 
 const CONNECTING = 0,
@@ -215,7 +215,7 @@ export class Mux {
       const open = [...this.streams.values()];
       this.streams.clear();
       if (!this.worked) {
-        // never worked here (no WebSockets on this dashboard): each stream by itself, as before
+        // never worked here (no WebSockets on this platform): each stream by itself, as before
         this.alone = true;
         const all = [...this.waiting, ...open];
         this.waiting.clear();
@@ -239,7 +239,7 @@ export class Mux {
 
 let shared: Mux | null = null;
 
-/** A stream of the dashboard's at `url` (a path of it), on this page's socket: as `new EventSource(url)`. */
+/** A stream of the platform's at `url` (a path of it), on this page's socket: as `new EventSource(url)`. */
 export function stream(url: string): Stream {
   if (!shared) shared = new Mux(`${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/api/ws`);
   return new Stream(url, shared);

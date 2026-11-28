@@ -8,7 +8,7 @@ export interface Settings {
   version: string;
   /** why it doesn't parse ("": it does) */
   error: string;
-  /** what this dashboard's environment sets over the file (AG_LLM_MODEL, ...) */
+  /** what this platform's environment sets over the file (AG_LLM_MODEL, ...) */
   env: Record<string, string>;
   llm: { model: string; api_base: string; key_env: string };
   policies: { default: string; available: string[] };

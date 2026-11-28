@@ -1,4 +1,4 @@
-"""The agent side of the dashboard's process, made in one place (DESIGN.md, stages 2-3): what runs agents and follows
+"""The agent side of the platform's process, made in one place (DESIGN.md, stages 2-3): what runs agents and follows
 ag, built from today's code and handed to LocalAgentAPI. The application layer's Server calls `build` and holds only
 the LocalAgentAPI it answers; stage 7 moves this into the agent layer's own process.
 
@@ -44,7 +44,7 @@ class CallLog:
 def build(live_updates: bool, contributions: Optional[ContributionsProvider] = None,
           application: Optional[Application] = None):
     """The agent side, made: the hub every change is rung on, the call log, the agents kept between reads of the home
-    (when live), the sessions started from the dashboard -- each agent given at launch what the application contributes
+    (when live), the sessions started from the platform -- each agent given at launch what the application contributes
     (`contributions`: agent_layer/api/contributions.py; None, nothing) -- and coordination, which reads the
     application's records and tells it of changes of groups through `application`, its side
     (agent_layer/api/application.py; None: the agent layer alone). A LocalAgentAPI over them."""

@@ -123,7 +123,7 @@ async function showIn(
   return { loading };
 }
 /** Where this page's own pane's view is kept in this browser, as the page's choice. */
-export const CHAT_VIEW_KEY = "ag-dashboard-chat-view";
+export const CHAT_VIEW_KEY = "ag-platform-chat-view";
 /** This page's own pane's view, kept in this browser as the page's choice. */
 export function setViewHere(id: string): void {
   panes.here.view = id;

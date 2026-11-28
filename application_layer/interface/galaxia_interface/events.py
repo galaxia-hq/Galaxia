@@ -36,7 +36,7 @@ def environment_update(subject: str, what: str, source: str = "", timestamp: Opt
 
 def checked(event: Any) -> dict:
     """`event`, one of the two context types, in ag's shape: its payload's fields strings, its `timestamp` now where
-    none, its `text` (what the read log and the dashboard show of it) as ag's builders word it where none."""
+    none, its `text` (what the read log and the platform show of it) as ag's builders word it where none."""
     if not isinstance(event, dict) or event.get("type") not in CONTEXT_TYPES:
         raise ValueError(f"not one of {', '.join(CONTEXT_TYPES)}")
     t = event["type"]

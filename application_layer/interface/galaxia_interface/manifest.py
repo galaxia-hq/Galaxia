@@ -1,5 +1,5 @@
 """An app's manifest: its `app.toml`, read and checked (DESIGN.md, "Apps: the platform"), as plain data: what an app,
-the dashboard and the panel kit read alike.
+the platform and the panel kit read alike.
 
     load(folder)            the manifest of the app in `folder` (its app.toml), its files checked to be there
     parse(data, folder)     the same from the TOML's data, already read
@@ -11,7 +11,7 @@ the dashboard and the panel kit read alike.
     setting_value(s, v)     `v` as setting `s` takes it (a path's "~" left as it is); ValueError: not one it takes
     tool_name(app, tool)    a tool's name as agents see it: <app>_<tool>
     split_tool_name(name)   the reverse, given the apps there are
-    too_new(manifest)       why a dashboard speaking this protocol can't run it (its `galaxia` asks a newer one), or None
+    too_new(manifest)       why a platform speaking this protocol can't run it (its `galaxia` asks a newer one), or None
 
 (1.4) What it adds to the shared screen without a panel -- its CONTRIBUTIONS (contributions.py; README.md,
 "Contributions"): its [[commands]] (Command: run by its backend's `command` handler), [[menus]] (Menu: a command offered
@@ -29,7 +29,7 @@ user before it is granted, or a key in the wrong place, is a ManifestError namin
 here: data/manifest.schema.json (its keys at each place, its enums and patterns: what this module's tables are made
 of) and data/capabilities.json (CAPABILITIES); what no schema says is checked here too -- the rules README.md lists
 ("The manifest"), and vectors/manifest.json pins both. Standard library only: an app reads its own manifest with nothing
-of the dashboard's or ag's."""
+of the platform's or ag's."""
 
 import json
 import os
@@ -79,14 +79,14 @@ INSTANCES: Tuple[str, ...] = tuple(_TOP["instances"]["enum"])
 ACCESS: Tuple[str, ...] = tuple(_TOP["access"]["enum"])
 #: The older key `offer`, read as `access`: "always" -> "group", "attached" -> "task".
 OFFERS = {"always": "group", "attached": "task"}
-#: What the dashboard does with an app the user adds to an actor or a task ("+" on its row, an app's row dragged onto
+#: What the platform does with an app the user adds to an actor or a task ("+" on its row, an app's row dragged onto
 #: it, a link opened for an actor): "join", the app put in the task, its agents attached (a "task" app's default);
 #: "folder", the app opened at the actor's directory and shown with the task, not put in it (none attached); "no", it
 #: isn't added at all (a "group" app's default). A "group" app is in no task, so never "join". The user may choose
 #: otherwise, app by app, on the Apps page (application_layer/server/app_policy.py).
 ON_TASK: Tuple[str, ...] = tuple(_TOP["on_task"]["enum"])
 #: Names no app may take: the tools agents are given for the apps themselves are named <name>_<what> (`apps_list`,
-#: `dashboard_ls`: application_layer/server/tool_gateway.py's AG_TOOLS), as an app's are <app>_<tool>.
+#: `platform_ls`: application_layer/server/tool_gateway.py's AG_TOOLS), as an app's are <app>_<tool>.
 RESERVED: Tuple[str, ...] = tuple(_TOP["name"]["not"]["enum"])
 #: Who answers a tool's calls: the app's backend, or its open panel (the call waits for one to be open).
 HANDLED_BY: Tuple[str, ...] = tuple(_DEFS["tool"]["properties"]["handled_by"]["enum"])
@@ -106,15 +106,15 @@ CONTEXT_TYPES = ("context_stream", "environment_update")
 HOST_RECORDS = ("app_opened", "app_closed", "app_attached", "app_detached", "app_call", "app_notified",
                 "app_notice_settled", "app_named", "app_regrouped", "app_access")
 #: A NOTIFICATION an app sends the user, as an agent's `asked` is: open until settled, as `ask_settled` settles that.
-#:     app_notified        {id, key, title, text, show, where}: listed by the dashboard, and where it pops up too
-#:                         (SHOWS: "ag", a pop-up in the dashboard; "system", the computer's notification; none: only
+#:     app_notified        {id, key, title, text, show, where}: listed by the platform, and where it pops up too
+#:                         (SHOWS: "ag", a pop-up in the platform; "system", the computer's notification; none: only
 #:                         listed) and where in the app a click on it
 #:                         takes the user (`where`, the app's own JSON, handed back to its panel); a newer one of the
 #:                         same `key` takes an open one's place
 #:     app_notice_settled  {id or key, how}: it no longer asks for the user -- "cleared" by the app, "dismissed" by the
 #:                         user -- every open one of that key, with a key
 #: Its instance closed settles all of its. Whether the user has seen it is the reader's, as an agent's FINISHED is
-#: (the dashboard's seen.py, the item "app:<instance id>").
+#: (the platform's seen.py, the item "app:<instance id>").
 NOTICE_TYPES = ("app_notified", "app_notice_settled")
 SHOWS = ("ag", "system")
 NOTICE_TITLE_CHARS, NOTICE_TEXT_CHARS, NOTICE_KEY_CHARS = 120, 400, 120
@@ -248,7 +248,7 @@ class Capabilities:
     layout: bool = False                        # what the page shows, seen and changed
     config: bool = False                        # ag's settings (config.toml) and the page's look
     manage_apps: bool = False                   # the apps installed: the app manager
-    notifications: bool = False                 # the dashboard's notifications, said and settled
+    notifications: bool = False                 # the platform's notifications, said and settled
     contributions: bool = False                 # the system tier's: drawing other apps' contributions at its places,
                                                 # and running a command the user picks there
 
@@ -272,10 +272,10 @@ class Capabilities:
 @dataclass(frozen=True)
 class Setting:
     """One of the app's [[settings]] (protocol 1.2): what the user sets for the app on the Apps page, kept by the
-    dashboard per home (application_layer/server/app_settings.py) and read by the app with `settings.get()`, its
+    platform per home (application_layer/server/app_settings.py) and read by the app with `settings.get()`, its
     backend told of a change (`settings.on_change`). `type` one of SETTING_TYPES (a choice's `choices` its values);
     `default` its value until the user sets one -- or, `from_config` naming a key of the home's config.toml
-    ("dashboard.browser"), that key's value the first time, where it has one."""
+    ("platform.browser"), that key's value the first time, where it has one."""
     name: str
     label: str
     type: str = "string"
@@ -417,7 +417,7 @@ class Manifest:
     #: taken over by this one, as its backend says (App.takes_over), the app it was opened as no longer found.
     replaces: Tuple[str, ...] = ()
     #: The protocol version of Galaxia's it needs ("1.0"), its manifest's `galaxia`; "" says none (any of the major
-    #: the library it is written with speaks). `too_new` refuses one a dashboard can't run.
+    #: the library it is written with speaks). `too_new` refuses one a platform can't run.
     galaxia: str = ""
     #: What it does with what a group's instance keeps when that group is merged into another (its `folded` handler),
     #: as the merge asks first: one sentence, {from} and {to} the two groups' titles. "" says nothing of its own (the
@@ -553,7 +553,7 @@ def _and(xs: List[str]) -> str:
 
 
 def too_new(m: "Manifest", protocol: Tuple[int, int] = PROTOCOL) -> Optional[str]:
-    """Why a dashboard speaking `protocol` can't run the app: its manifest's `galaxia` names another major, or a
+    """Why a platform speaking `protocol` can't run the app: its manifest's `galaxia` names another major, or a
     newer minor -- in the words the user is shown, saying which; None: it can (or it names none)."""
     got = GALAXIA_VERSION.match(m.galaxia or "")
     if got is None:

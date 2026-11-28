@@ -6,7 +6,7 @@ import { appsNotified, byName, folderById, GF, treeOf } from "./tree";
 import { groupOf, isCoordinator, savedAs } from "./status";
 import type { Actor, ActorOf, Ctx, Group } from "./types";
 
-// HIDDEN gatherers, kept by the server (hiding.py, `home.hiding`) so every dashboard on this home hides the same ones:
+// HIDDEN gatherers, kept by the server (hiding.py, `home.hiding`) so every platform on this home hides the same ones:
 // those the reader hid ("hidden"), and those with nothing for a week (STALE_SECONDS) unless the reader kept them in view
 // ("shown") -- nothing: no actor's work (`last`), and no change made to what it holds (`changed`).
 export const STALE_SECONDS = 7 * 86400;

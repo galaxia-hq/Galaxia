@@ -5,7 +5,7 @@ import { sidebar } from "./sidebar";
 
 /** When the test home's sessions were stored (home.py's AT), in seconds. */
 export const AT = 1790874000;
-/** When the tests run, as the page's clock and the served dashboard's say (home.py's NOW). */
+/** When the tests run, as the page's clock and the served platform's say (home.py's NOW). */
 export const NOW = AT + 3600;
 export const GATHERER = "demo";
 /** The actors' rows in the list, by what each shows: the Claude Code actor's name, the Codex actor's last request. */

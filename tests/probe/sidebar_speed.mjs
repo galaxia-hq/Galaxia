@@ -1,4 +1,4 @@
-// sidebar_speed.py's driver: the list of actors on two dashboards in Chrome, a round of each in turn, from a fresh page
+// sidebar_speed.py's driver: the list of actors on two platforms in Chrome, a round of each in turn, from a fresh page
 // load -- drawn by the page itself (#agents, #rail, #actor-card) or by the Sidebar's panel in the side slot's frame (its
 // hover card a popup of its own), whichever the page has. Each measure taken where it draws, on a clock every document
 // shares (performance.timeOrigin + now: the same moment in each): the press noted where it is made (its pointerdown),
@@ -317,7 +317,7 @@ async function round(url, asks, long) {
 const urls = { before: BEFORE, after: AFTER };
 const asks = await latestAsks(BEFORE);
 const runs = { before: [], after: [] };
-await round(BEFORE, asks, 0); // (each warmed once: the first page load of a dashboard builds what it keeps)
+await round(BEFORE, asks, 0); // (each warmed once: the first page load of a platform builds what it keeps)
 await round(AFTER, asks, 0);
 for (let i = 0; i < ROUNDS; i++)
   for (const side of i % 2 ? ["after", "before"] : ["before", "after"])

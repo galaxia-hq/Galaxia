@@ -28,7 +28,7 @@ export const appActor = (g: string, c: string): Actor | null =>
 
 /** The actors as the list has them, for a panel that asks (galaxia.ui.actors): each one's name, avatar, hue, folder,
  * status -- what an app shows of an actor -- and what it asks the user, by gatherer; the harnesses a new one can start on
- * here; and the dashboard's own folder and the home folder. */
+ * here; and the platform's own folder and the home folder. */
 function appActors() {
   const h = state.home;
   if (!h) return { gatherers: [], home_dir: "", cwd: "", harnesses: [] };
@@ -96,7 +96,7 @@ function appFocusAgent(g: string, c: string): void {
   const a = appActor(g, c),
     p = a && allPanes().find((q) => isAt([q.g, q.c], g, a.channel));
   if (!p) return;
-  (window as { agApp?: { focusDashboard?: () => void } }).agApp?.focusDashboard?.();
+  (window as { agApp?: { focusPlatform?: () => void } }).agApp?.focusPlatform?.();
   if (!focusFramed(p)) L.paneView.paneBox(p)?.focus();
 }
 /** Every hook a panel is given but its own close (app-panels.ts's addAppPane adds that). */

@@ -1,4 +1,4 @@
-"""The apps' schedules, run (galaxia_interface's schedules.py; DESIGN.md, "Apps: the platform"): while the dashboard
+"""The apps' schedules, run (galaxia_interface's schedules.py; DESIGN.md, "Apps: the platform"): while the platform
 runs, each app's [[schedules]] are looked at every TICK seconds of the clock on the wall, and a run that is due calls
 its backend's `App.scheduled(name, due)` -- the backend started for it, if no one had used the app yet.
 
@@ -6,10 +6,10 @@ its backend's `App.scheduled(name, due)` -- the backend started for it, if no on
                         `tick(now)` one look (what the thread does, and what tests call)
 
 When a run happens:
-    - Looks start a minute after the dashboard does (FIRST_WAIT), not to add to the reads of its start.
+    - Looks start a minute after the platform does (FIRST_WAIT), not to add to the reads of its start.
     - A schedule seen for the first time runs at its next time, never at one before it: an app just found, or just
       given a schedule, doesn't run what it would have run in the past.
-    - A run is due once its time has passed and it hasn't run since -- the dashboard wasn't running, or the computer was
+    - A run is due once its time has passed and it hasn't run since -- the platform wasn't running, or the computer was
       asleep: the clock on the wall is read on every look, so a look after the computer wakes finds it due. A schedule
       that doesn't `catch_up` skips a run more than GRACE late instead.
     - Only for an app with an open instance in some gatherer (every gatherer's records read once, first): an app
@@ -20,7 +20,7 @@ When a run happens:
 
 What it keeps, per app and schedule ("<app>/<schedule>"), in <home>/app_schedules.json: when it last ran
 (`ran`, the due time of the last run done or skipped), the run waiting to be done (`pending`, its due time) and when it
-is tried again (`retry_at`), and how the last try went (`last`: {at, due, ok, retry, error}). A file of the dashboard's
+is tried again (`retry_at`), and how the last try went (`last`: {at, due, ok, retry, error}). A file of the platform's
 own, not events: a schedule is an app's, in no one gatherer, and the host's records are each a gatherer's."""
 
 import json
@@ -33,7 +33,7 @@ from typing import Callable, Dict, List, Optional, Set
 from . import galaxia_home
 
 TICK = 30.0                 # seconds between looks
-FIRST_WAIT = 60.0           # and before the first: the dashboard's own reads as it starts go first
+FIRST_WAIT = 60.0           # and before the first: the platform's own reads as it starts go first
 GRACE = 300.0               # how late a run of a schedule that doesn't catch up may still be
 RETRY_MIN = 30.0            # the soonest a run is tried again, whatever its backend says
 RETRY_ON_ERROR = 600.0      # a run that raised, tried again this much later

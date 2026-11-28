@@ -1,6 +1,6 @@
 """Instances of the home's own (app_host.py's HOME, home_instances.py): an app that comes with Galaxia opens one in no
 group -- its group "" -- through apps.open as the page does, on a home with no group too; it is listed in the home's
-`instances`, its panel connects and makes its calls as any panel does, it is kept across a restart of the dashboard
+`instances`, its panel connects and makes its calls as any panel does, it is kept across a restart of the platform
 and closed as any instance is. No agent is attached to it and no event of it kept; an app not first party never has
 one."""
 import os
@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from application_layer.testing import Dashboard, HomeBase, Panel, write_app  # noqa: E402
+from application_layer.testing import Platform, HomeBase, Panel, write_app  # noqa: E402
 from galaxia_interface import capabilities as rules  # noqa: E402
 
 TOML = """
@@ -33,7 +33,7 @@ def app(root: str, name: str) -> str:
 
 
 class HomeInstanceTest(HomeBase):
-    """A dashboard on a test home: `prefs` a first party app, `stranger` the same app not first party."""
+    """A platform on a test home: `prefs` a first party app, `stranger` the same app not first party."""
 
     def setUp(self):
         super().setUp()
@@ -42,7 +42,7 @@ class HomeInstanceTest(HomeBase):
         env.start()
         self.addCleanup(env.stop)
         self.folders = [app(first, "prefs"), app(os.path.join(self.tmp.name, "path"), "stranger")]
-        self.d = Dashboard(apps=self.folders).within(self)
+        self.d = Platform(apps=self.folders).within(self)
 
     def call(self, d, name, args):
         with Panel.page(d, timeout=60) as p:
@@ -68,12 +68,12 @@ class HomeInstanceTest(HomeBase):
             self.assertEqual(refused["error"], "refused")
             self.assertIn("no agent is attached to it", refused["message"])
         self.d.close()
-        d2 = Dashboard(apps=self.folders).within(self)                     # kept: a restart has it
+        d2 = Platform(apps=self.folders).within(self)                     # kept: a restart has it
         self.assertEqual(list(self.instances(d2)), [got["id"]])
         self.assertEqual(self.call(d2, "apps.close", {"group": "", "id": got["id"]}), {"value": None})
         self.assertEqual(self.instances(d2), {})
         d2.close()
-        d3 = Dashboard(apps=self.folders).within(self)                     # and closed for good
+        d3 = Platform(apps=self.folders).within(self)                     # and closed for good
         self.assertEqual(self.instances(d3), {})
 
     def test_never_an_app_s_not_first_party(self):
@@ -100,7 +100,7 @@ class NoGroupTest(unittest.TestCase):
             first = os.path.join(tmp, "first")
             env = {rules.FIRST_PARTY_ENV: first, "AG_HOME": home}
             with mock.patch.dict(os.environ, env):
-                d = Dashboard(apps=[app(first, "prefs")], home=home)
+                d = Platform(apps=[app(first, "prefs")], home=home)
                 try:
                     with Panel.page(d, timeout=60) as p:
                         groups = p.call("home.read", {"topics": ["gatherers"]})["value"]["gatherers"]

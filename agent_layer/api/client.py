@@ -1,8 +1,8 @@
 """AgentAPI over the agent layer's socket (DESIGN.md, "The socket"): the application as a client of the home's agent
-daemon (agent_layer/daemon.py), which runs the agents and outlives the dashboard.
+daemon (agent_layer/daemon.py), which runs the agents and outlives the platform.
 
-    mode(default)       how the dashboard reaches its agents: GALAXIA_AGENT_API if set -- "socket", "in-process"
-                        or "loopback" -- else `default` (the dashboard's own process passes "socket": __main__.py;
+    mode(default)       how the platform reaches its agents: GALAXIA_AGENT_API if set -- "socket", "in-process"
+                        or "loopback" -- else `default` (the platform's own process passes "socket": __main__.py;
                         a Server made otherwise, as the tests make them, "in-process")
     chosen(home, live_updates, contributions, application, default)
                         the AgentAPI of that mode: over the home's daemon's socket ("socket"), in this process
@@ -12,7 +12,7 @@ daemon (agent_layer/daemon.py), which runs the agents and outlives the dashboard
                         runs -- and again whenever the connection ends while it is open (the daemon restarted), its
                         services registered each time. Its `rings` go on across connections: one change of everything
                         first on each (the daemon may be another), then the daemon's. `shutdown()` ends its connection
-                        and feeds, not the daemon -- unless STOPS_WITH_DASHBOARD is set and no other connection is left
+                        and feeds, not the daemon -- unless STOPS_WITH_PLATFORM is set and no other connection is left
                         to it.
     start_daemon(home, live_updates)
                         `python -m agent_layer.daemon --home H`, detached: in a session of its own, its output in its
@@ -39,10 +39,10 @@ from .calls import Calls
 from .errors import AgentAPIError, Gone, Refused
 from .types import Ring, typed
 
-ENV = loopback.ENV                  # GALAXIA_AGENT_API: how the dashboard reaches its agents, over its default (`mode`)
+ENV = loopback.ENV                  # GALAXIA_AGENT_API: how the platform reaches its agents, over its default (`mode`)
 SOCKET, IN_PROCESS, LOOPBACK = "socket", "in-process", loopback.LOOPBACK
 MODES = (SOCKET, IN_PROCESS, LOOPBACK)
-STOPS_WITH_DASHBOARD = "GALAXIA_DAEMON_STOPS_WITH_DASHBOARD"   # "1": the daemon stops when its last dashboard does
+STOPS_WITH_PLATFORM = "GALAXIA_DAEMON_STOPS_WITH_PLATFORM"   # "1": the daemon stops when its last platform does
                                                                # (the tests' scratch homes)
 START_WAIT = 60.0           # how long a daemon started here has to listen
 CONNECT_WAIT = 30.0         # how long a call waits for the daemon to be connected again, before it is refused
@@ -50,19 +50,19 @@ READY_WAIT = 120.0          # how long the daemon may take to tell what it queue
 RETRY = 0.2                 # between tries to connect
 
 
-#: the clients not ended yet (`_OPEN`, below): ended as the process exits, where STOPS_WITH_DASHBOARD has their
+#: the clients not ended yet (`_OPEN`, below): ended as the process exits, where STOPS_WITH_PLATFORM has their
 #: daemons stopped then
 
 
 @atexit.register
 def _end_all() -> None:
-    if os.environ.get(STOPS_WITH_DASHBOARD, "") not in ("", "0"):
+    if os.environ.get(STOPS_WITH_PLATFORM, "") not in ("", "0"):
         for api in list(_OPEN):
             api._end()
 
 
 def mode(default: str = IN_PROCESS) -> str:
-    """How the dashboard reaches its agents: GALAXIA_AGENT_API, if set, else `default` (module doc). ValueError for a
+    """How the platform reaches its agents: GALAXIA_AGENT_API, if set, else `default` (module doc). ValueError for a
     value that is none of MODES."""
     said = os.environ.get(ENV, "").strip().lower()
     if said and said not in MODES:
@@ -71,7 +71,7 @@ def mode(default: str = IN_PROCESS) -> str:
 
 
 def chosen(home: str, live_updates: bool, contributions=None, application=None, default: str = IN_PROCESS):
-    """The AgentAPI the dashboard reaches its agents by (module doc): over the socket, the application's services
+    """The AgentAPI the platform reaches its agents by (module doc): over the socket, the application's services
     registered with the daemon -- what it contributes at launch, and its side."""
     if mode(default) == SOCKET:
         return SocketAgentAPI(home, {"contributions": contributions, "application": application},
@@ -192,7 +192,7 @@ class SocketAgentAPI(Calls):
         with self._changed:
             while self._link is None or self._link.closed.is_set():
                 if self._ended:
-                    raise Refused("this dashboard's connection to the agent layer is closed")
+                    raise Refused("this platform's connection to the agent layer is closed")
                 left = end - time.time()
                 if left <= 0:
                     raise Refused(f"the agent layer's daemon for {self._home} is not reachable ({self._why}); its "
@@ -263,7 +263,7 @@ class SocketAgentAPI(Calls):
             if self._reconnecting:
                 return
             self._reconnecting = True
-        print(f"dashboard: the agent layer's daemon went away ({link.why}): connecting again", file=sys.stderr,
+        print(f"platform: the agent layer's daemon went away ({link.why}): connecting again", file=sys.stderr,
               flush=True)
         threading.Thread(target=self._reconnect, name="agent-client-reconnect", daemon=True).start()
 
@@ -275,7 +275,7 @@ class SocketAgentAPI(Calls):
             except (AgentAPIError, OSError) as exc:
                 if str(exc) != said:
                     said = str(exc)
-                    print(f"dashboard: not connected to the agent layer's daemon yet: {exc}", file=sys.stderr,
+                    print(f"platform: not connected to the agent layer's daemon yet: {exc}", file=sys.stderr,
                           flush=True)
                 with self._changed:
                     self._why = str(exc)
@@ -289,12 +289,12 @@ class SocketAgentAPI(Calls):
             if ended:                                   # ended meanwhile: left as `_end` leaves it
                 self._leave(link)
                 return
-            print(f"dashboard: connected to the agent layer's daemon again (pid {link.hello.get('pid')})",
+            print(f"platform: connected to the agent layer's daemon again (pid {link.hello.get('pid')})",
                   file=sys.stderr, flush=True)
             return
 
     def _end(self) -> None:
-        """This connection ended, and its feeds; the daemon goes on -- but for STOPS_WITH_DASHBOARD, where it is stopped
+        """This connection ended, and its feeds; the daemon goes on -- but for STOPS_WITH_PLATFORM, where it is stopped
         once no other connection is left to it."""
         with self._changed:
             if self._ended:
@@ -306,15 +306,15 @@ class SocketAgentAPI(Calls):
             self._leave(link)
 
     def _leave(self, link: wire.Link) -> None:
-        """The connection `link` closed, as the client ends: the daemon stopped with it (STOPS_WITH_DASHBOARD) if it
+        """The connection `link` closed, as the client ends: the daemon stopped with it (STOPS_WITH_PLATFORM) if it
         leaves no other connection to it."""
         alone = False
-        if not link.closed.is_set() and os.environ.get(STOPS_WITH_DASHBOARD, "") not in ("", "0"):
+        if not link.closed.is_set() and os.environ.get(STOPS_WITH_PLATFORM, "") not in ("", "0"):
             try:
                 alone = link.call("daemon", "leave", {}, wait=10.0) == 0      # no other connection left
             except AgentAPIError:
                 alone = False
-        link.close("the dashboard closed its connection")
+        link.close("the platform closed its connection")
         if alone:
             wire.stop(self._home)
 

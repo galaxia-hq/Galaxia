@@ -1,4 +1,4 @@
-// settings_speed.py's driver: Settings and the app manager on two dashboards in Chrome, a round of each in turn. Run
+// settings_speed.py's driver: Settings and the app manager on two platforms in Chrome, a round of each in turn. Run
 // from frontend/compositor (its Playwright). A page whose Settings is its own (#about: the page's popover, the Apps page
 // in a tab) is driven there; one whose Settings is the first party app's, in that app's panel (its frame).
 import fs from "node:fs";

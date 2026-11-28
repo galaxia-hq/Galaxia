@@ -1,21 +1,21 @@
 """A home's first run (DESIGN.md, "Apps: plan" E): the apps of Galaxia's index marked `default` -- Galaxia comes with no
-app of its own -- installed from git in the background as the dashboard starts on a home that never had them, the
-dashboard usable at once; the Apps page shows each one installing, installed, or failed with why (no network, no access
+app of its own -- installed from git in the background as the platform starts on a home that never had them, the
+platform usable at once; the Apps page shows each one installing, installed, or failed with why (no network, no access
 to a private repository: installing.py's `git_failed`), with a retry.
 
 The home's mark, <home>/first_run.json -- {"done": <when>, "apps": {name: {state, error, at}}} -- is written once
 every default was tried, whatever came of each, so an app the user uninstalls after is never installed again, and one
 that failed stays so (on the Apps page, with its retry) until the user retries it. A default found already (installed by
-hand, or on AG_APPS_PATH) counts as installed. A dashboard stopped before every default was tried tries them again at its
+hand, or on AG_APPS_PATH) counts as installed. A platform stopped before every default was tried tries them again at its
 next start: those installed by then are found.
 
 Only `galaxia` runs it (the server's __main__.py: `serve(first_run=True)`, as `python -m application_layer.server`
-and a restart do); a dashboard a test makes with server.serve never does. Galaxia's test harness reads no index
+and a restart do); a platform a test makes with server.serve never does. Galaxia's test harness reads no index
 (GALAXIA_APPS_INDEX empty), nor do Galaxia's tests that start `python -m application_layer.server`, nor its browser
 tests: none reaches the apps' repositories.
 
     FirstRun(host, home, told)
-                            one dashboard's, of `home` (`told`: the page told of each change)
+                            one platform's, of `home` (`told`: the page told of each change)
       .start()              the defaults not tried yet installed, one after another, in a thread of its own -- unless
                             the home has its mark
       .retry(name)          an app of the index installed now as a default is, in the same thread (the Apps page's

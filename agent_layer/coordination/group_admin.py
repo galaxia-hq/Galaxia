@@ -1,4 +1,4 @@
-"""What `ag groups` asks of the dashboard (POST /api/groups/manage, ag/cli/groups.py): the home's groups read, and
+"""What `ag groups` asks of the platform (POST /api/groups/manage, ag/cli/groups.py): the home's groups read, and
 changed by name, with the rules of the list's own drags and switches (groups.py, the Notes design "Groups: folders,
 defaults and Manage groups"). A folder takes its parent's group or has its own; an actor has its folder's group or is
 on its own. Each change is said first, in words -- who starts and stops sharing context with whom -- then done, unless

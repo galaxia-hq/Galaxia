@@ -1,8 +1,8 @@
 // Which links clicked in an actor's pane the page opens itself, worked out apart from the page (pure; Vitest:
 // link-rules.test.ts).
 
-/** A link to a web page outside this dashboard (`href` read from the page at `base`): its whole address; "" for any other
- * (a link to this dashboard, mailto:, file:, one that is no address). */
+/** A link to a web page outside this platform (`href` read from the page at `base`): its whole address; "" for any other
+ * (a link to this platform, mailto:, file:, one that is no address). */
 export function webLink(href: string, base: string): string {
   try {
     const u = new URL(href, base);

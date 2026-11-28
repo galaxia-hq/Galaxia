@@ -1,5 +1,5 @@
 // THE APPS FOUND, as the Sidebar knows them (the page's apps' host was the list's): apps.list's manifests -- read as it
-// starts, again as the home's `apps_version` moves on -- each app's mark from the dashboard's origin.
+// starts, again as the home's `apps_version` moves on -- each app's mark from the platform's origin.
 import type { AppManifest } from "../list/types";
 import { galaxia } from "./features";
 
@@ -34,7 +34,7 @@ export function onApps(fn: () => void): () => void {
   told.add(fn);
   return () => told.delete(fn);
 }
-/** An app's mark, from the dashboard's own origin. */
+/** An app's mark, from the platform's own origin. */
 export function appMarkImg(app: AppManifest): HTMLImageElement {
   const img = document.createElement("img");
   img.className = "app-mark";

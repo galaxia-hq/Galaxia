@@ -158,7 +158,7 @@ describe("the terminal over the page's galaxia", () => {
     termListen("c1");
     await vi.advanceTimersByTimeAsync(0);
     fake.push("agents.terminal", { data: new TextEncoder().encode("one"), at: 3, reset: true });
-    fake.drop(); // the dashboard restarted
+    fake.drop(); // the platform restarted
     await vi.advanceTimersByTimeAsync(0);
     expect(t.es).toBeNull();
     fake.reopen();

@@ -1,6 +1,6 @@
-"""A new harness, the dashboard untouched (harness_kit/DESIGN.md): the dashboard's code names no harness -- what it knows
+"""A new harness, the platform untouched (harness_kit/DESIGN.md): the platform's code names no harness -- what it knows
 of one it reads through harness_kit -- and a harness registered from outside (a toy one, here) is listed, started and
-drawn by the dashboard as it is, with nothing of the dashboard changed for it."""
+drawn by the platform as it is, with nothing of the platform changed for it."""
 import io
 import json
 import os
@@ -17,8 +17,8 @@ sys.path.insert(0, ROOT)
 
 import harness_kit  # noqa: E402
 
-DASHBOARD = os.path.join(ROOT, "application_layer", "server")
-#: Where stage 3 moved part of the dashboard's code: the agent layer's packages, and the home's kit both layers use.
+PLATFORM = os.path.join(ROOT, "application_layer", "server")
+#: Where stage 3 moved part of the platform's code: the agent layer's packages, and the home's kit both layers use.
 MOVED_TO = ("agent_layer/log", "agent_layer/state", "agent_layer/runtime", "agent_layer/coordination", "home_kit")
 NAMES = set(harness_kit.HARNESSES) | {"agy"}                      # agy: Antigravity's command
 LONG = sorted(n for n in NAMES if len(n) >= 5)                    # named in any text; a short one ("pi") only whole
@@ -27,7 +27,7 @@ IN_TEXT = re.compile(r"(?i:%s)|\b(?:%s)\b" % ("|".join(LONG), "|".join(map(re.es
 IDENT = re.compile(r"(?i)(?:^|_)(?:%s)(?:_|$)" % "|".join(sorted(NAMES - {"pi"})))   # codex_rules, _claude_status, AGY_HEAD
 MODULE = re.compile(r"harness_kit\.(?:%s)\b|from harness_kit import [^\n#]*\b(?:%s)\b" % ("|".join(NAMES), "|".join(NAMES)))
 
-#: What the dashboard's code may still say that names a harness, and why it is not a harness's rule: (file, the words).
+#: What the platform's code may still say that names a harness, and why it is not a harness's rule: (file, the words).
 ALLOWED = {
     ("agent_layer/log/data.py", '"codex"'): "the Gatherer model's providers (codex/..., claude-code/...): a model, not a session's harness",
     ("agent_layer/log/data.py", '"claude-code"'): "the same",
@@ -49,7 +49,7 @@ def _said(text: str) -> bool:
 
 
 def python_names(path: str) -> list:
-    """Where a dashboard module's code names a harness: a string (not a docstring) that is one's name, or holds its
+    """Where a platform module's code names a harness: a string (not a docstring) that is one's name, or holds its
     label or a long name; an identifier with a harness's name for a part; an import of a harness's module. Comments
     and docstrings say what they like."""
     with open(path, encoding="utf-8") as fh:
@@ -91,11 +91,11 @@ def page_names(path: str, whole: bool = False) -> list:
     return out
 
 
-class DashboardNamesNoHarnessTest(unittest.TestCase):
-    def test_the_dashboard_s_code_names_no_harness(self):
+class PlatformNamesNoHarnessTest(unittest.TestCase):
+    def test_the_platform_s_code_names_no_harness(self):
         found = []
-        names = sorted("application_layer/server/" + n for n in os.listdir(DASHBOARD)) + \
-            sorted("application_layer/server/api/" + n for n in os.listdir(os.path.join(DASHBOARD, "api")))   # its server's routers
+        names = sorted("application_layer/server/" + n for n in os.listdir(PLATFORM)) + \
+            sorted("application_layer/server/api/" + n for n in os.listdir(os.path.join(PLATFORM, "api")))   # its server's routers
         for package in MOVED_TO:                                   # and the modules stage 3 moved out of it
             for folder, dirs, files in os.walk(os.path.join(ROOT, package)):
                 dirs[:] = sorted(d for d in dirs if d != "__pycache__")
@@ -116,11 +116,11 @@ class DashboardNamesNoHarnessTest(unittest.TestCase):
                 rel = os.path.relpath(path, ROOT)
                 found += [f"{rel}:{line}: {what}" for line, what in page_names(path, whole=True)
                           if not any(f == rel and what.startswith(words) for f, words in ALLOWED)]
-        self.assertEqual(found, [], "a harness's rule in the dashboard: put it in its harness_kit class, and read it "
+        self.assertEqual(found, [], "a harness's rule in the platform: put it in its harness_kit class, and read it "
                                     "through a generic field (harness_kit/DESIGN.md)")
 
     def test_it_would_be_found(self):
-        """The checks themselves: what the old dashboard had is found; what is only words about one is not."""
+        """The checks themselves: what the old platform had is found; what is only words about one is not."""
         with tempfile.TemporaryDirectory() as tmp:
             mod = os.path.join(tmp, "m.py")
             with open(mod, "w") as fh:
@@ -136,8 +136,8 @@ class DashboardNamesNoHarnessTest(unittest.TestCase):
             self.assertEqual([line for line, _ in page_names(page)], [3, 4, 5, 7])
 
 
-#: A harness of the test's own, registered before the dashboard loads -- as one in a package of its own would be --
-#: then listed, started headless (a fake ag stands in for it) and drawn, all by the dashboard as it is.
+#: A harness of the test's own, registered before the platform loads -- as one in a package of its own would be --
+#: then listed, started headless (a fake ag stands in for it) and drawn, all by the platform as it is.
 TOY = textwrap.dedent(r'''
     import json, os, sqlite3, sys, time
     sys.path.insert(0, sys.argv[1])
@@ -199,7 +199,7 @@ TOY = textwrap.dedent(r'''
     os.chmod(cli, 0o755)
     os.makedirs(home.HOME, exist_ok=True)
     with open(os.path.join(home.HOME, "config.toml"), "w") as fh:
-        fh.write(f'[dashboard]\nchat = "headless"\n\n[cli.harnesses.toy]\ncommand = ["{cli}"]\n')
+        fh.write(f'[platform]\nchat = "headless"\n\n[cli.harnesses.toy]\ncommand = ["{cli}"]\n')
     out = {"listed": {"runnable": "toy" in sessions.HARNESSES, "available": sessions.available(),
                       "info": {k: data.harness_info()["toy"][k] for k in ("label", "runs")}},
            "own": {"folder": os.path.join(tmp, ".toy") in files.HARNESS_FOLDERS, "env": "TOY_SESSION" in sessions.PARENT_SESSION,
@@ -262,7 +262,7 @@ class ToyHarnessTest(unittest.TestCase):
             for name, text in (("toy.py", TOY), ("fake_ag.py", FAKE_AG)):
                 with open(os.path.join(tmp, name), "w") as fh:
                     fh.write(text)
-            env = {k: v for k, v in os.environ.items() if k not in ("AG_ACTOR", "AG_DASHBOARD", "ANTHROPIC_BASE_URL")}
+            env = {k: v for k, v in os.environ.items() if k not in ("AG_ACTOR", "AG_PLATFORM", "ANTHROPIC_BASE_URL")}
             env.update({"TOY_TMP": tmp, "FAKE_AG_LOG": os.path.join(tmp, "fake.log"),
                         "AG_COMMAND": f"{sys.executable} {os.path.join(tmp, 'fake_ag.py')}"})
             got = subprocess.run([sys.executable, os.path.join(tmp, "toy.py"), ROOT], capture_output=True, text=True,

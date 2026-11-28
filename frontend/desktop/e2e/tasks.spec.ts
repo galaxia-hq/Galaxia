@@ -12,7 +12,7 @@ import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(DESKTOP, "..", ".."); // the repository: this folder is its frontend/desktop/
 const PYTHON = process.env.AG_PYTHON || "";
-test.skip(!PYTHON, "AG_PYTHON (a Python with ag's dashboard packages) is needed to run real dashboards");
+test.skip(!PYTHON, "AG_PYTHON (a Python with ag's platform packages) is needed to run real platforms");
 test.skip(!BROWSER_APP, NO_BROWSER_APP);
 
 let scratch = "";
@@ -22,7 +22,7 @@ let site = "";
 let agent = "";
 let otherAgent = "";
 const keys: string[] = [];
-let dashboard: ChildProcess | null = null;
+let platform: ChildProcess | null = null;
 let siteServer: http.Server | null = null;
 // a page of noise over the whole window: a PNG of it as big as one can be
 const HEAVY = `<!doctype html><title>Heavy</title><style>html,body{margin:0}canvas{display:block}</style><canvas></canvas><script>
@@ -37,8 +37,8 @@ x.putImageData(im, 0, 0);
 function env(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) out[k] = v;
-  for (const k of ["AG_ACTOR", "AG_DASHBOARD", "AG_COMMAND", "ANTHROPIC_BASE_URL"]) delete out[k];
-  out.GALAXIA_DAEMON_STOPS_WITH_DASHBOARD = "1"; // its agent daemon stopped with the test's dashboard
+  for (const k of ["AG_ACTOR", "AG_PLATFORM", "AG_COMMAND", "ANTHROPIC_BASE_URL"]) delete out[k];
+  out.GALAXIA_DAEMON_STOPS_WITH_PLATFORM = "1"; // its agent daemon stopped with the test's platform
   Object.assign(out, appsEnv(true)); // no index of apps; the Browser app (e2e/apps.ts)
   return out;
 }
@@ -49,7 +49,7 @@ const freePort = () =>
       s.close(() => resolve(p));
     });
   });
-/** Each app's panel's origin, as the dashboard lists it: a port of the app's own (application_layer/server/
+/** Each app's panel's origin, as the platform lists it: a port of the app's own (application_layer/server/
  * app_ports.py), kept in the home. */
 const origins: Record<string, string> = {};
 async function originOf(app: string): Promise<URL> {
@@ -60,7 +60,7 @@ async function originOf(app: string): Promise<URL> {
   if (!origins[app]) throw new Error(`${app}: no such app listed`);
   return new URL(origins[app]);
 }
-/** A request to the dashboard (`app`: to that app's own origin, as its panel makes one): its JSON answer. */
+/** A request to the platform (`app`: to that app's own origin, as its panel makes one): its JSON answer. */
 async function ask(route: string, body?: unknown, app?: string): Promise<Record<string, unknown>> {
   const at = app ? Number((await originOf(app)).port) : port;
   return new Promise((resolve, reject) => {
@@ -94,7 +94,7 @@ async function until(check: () => Promise<boolean>, ms = 60_000): Promise<void> 
   throw new Error("timed out");
 }
 /** The list's row of actor `c`: its task's, as the server keeps it (an actor and the Browsers it works with, one task:
- * the dashboard's task_links.py), else its own. */
+ * the platform's task_links.py), else its own. */
 async function rowOf(page: Page, c: string) {
   const tasks = ((await ask("/api/home")).tasks || {}) as Record<string, { tasked: Record<string, number> }>;
   const t = tasks.g?.tasked?.[c];
@@ -166,7 +166,7 @@ test.beforeAll(async () => {
     "from ag.ag_harness.home import home",
     "h = home(); h.ensure()",
     "p = os.path.join(h.root, 'config.toml'); s = open(p).read()",
-    "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1) + '\\n[dashboard]\\nchat = \"headless\"\\n')",
+    "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1) + '\\n[platform]\\nchat = \"headless\"\\n')",
     "home().manager('g').init('g')",
   ].join("\n")], { cwd: REPO, env: { ...env(), AG_HOME: path.join(home, "ag") } });
   writeFileSync(path.join(root, "one.html"), "<!doctype html><title>One</title><h1>One</h1>");
@@ -180,7 +180,7 @@ test.beforeAll(async () => {
   site = `http://127.0.0.1:${(siteServer.address() as AddressInfo).port}/`;
   port = await freePort();
   const withAg = { ...env(), AG_COMMAND: `${PYTHON} -m ag.cli` };
-  dashboard = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
+  platform = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
   await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
   // a Browser with an agent of its own, and a second Browser attached to that agent too
@@ -197,9 +197,9 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (dashboard && dashboard.exitCode === null) {
-    const gone = new Promise((r) => dashboard!.once("exit", r));
-    dashboard.kill();
+  if (platform && platform.exitCode === null) {
+    const gone = new Promise((r) => platform!.once("exit", r));
+    platform.kill();
     await gone;
   }
   siteServer?.close();
@@ -265,7 +265,7 @@ test("an actor with two Browsers opened beside another's Browser (⌘), then on 
   }
 });
 
-test("its pages shown again after the page is reloaded, and after the dashboard restarts under the open app", async () => {
+test("its pages shown again after the page is reloaded, and after the platform restarts under the open app", async () => {
   const app = await electron.launch({ args: [DESKTOP, "--home", home, "--port", String(port)], env: env() });
   if (process.env.AG_E2E_DEBUG) app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
   const shown = async () => (await pagesOf(app)).filter((p) => p.visible && p.bounds.width > 50 && p.bounds.height > 50).map((p) => p.url);
@@ -285,12 +285,12 @@ test("its pages shown again after the page is reloaded, and after the dashboard 
     await (await row(otherAgent)).click();
     await (await row(agent)).click();
     await until(both, 30_000).catch(async (e) => { console.log("after reload, switched:", JSON.stringify(await pagesOf(app))); throw e; });
-    // the dashboard restarted, the app left open (it links to the new one)
-    const gone = new Promise((r) => dashboard!.once("exit", r));
-    dashboard!.kill();
+    // the platform restarted, the app left open (it links to the new one)
+    const gone = new Promise((r) => platform!.once("exit", r));
+    platform!.kill();
     await gone;
     const withAg = { ...env(), AG_COMMAND: `${PYTHON} -m ag.cli` };
-    dashboard = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
+    platform = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
       stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
     await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
     await page.reload();
@@ -337,7 +337,7 @@ test("a Browser shown again at another size keeps up with its pane: the chat min
   }
 });
 
-// The same, with nothing but a card of the dashboard's over the pane as the Browser comes back at its new size, gone
+// The same, with nothing but a card of the platform's over the pane as the Browser comes back at its new size, gone
 // while the app is still picturing the page: the page then follows its pane's resizes.
 test("a Browser shown while its still picture is being taken keeps up with its pane: the chat minimized under it", async () => {
   const { app, page } = await launchInFront();
@@ -394,7 +394,7 @@ test("the hidden list slides out over a Browser's page, never under it: the page
     await expect(page.locator("html.list-hidden")).toHaveCount(1);
     await until(async () => (await pagesOf(app)).some((p) => p.visible && p.url === url && p.bounds.x < 40), 10_000);
     await new Promise((r) => setTimeout(r, 500)); // (its noise drawn)
-    // when each page is hidden (the app), and when the list starts out (the dashboard): one clock, the machine's
+    // when each page is hidden (the app), and when the list starts out (the platform): one clock, the machine's
     await app.evaluate(({ BrowserWindow }) => {
       const g = globalThis as unknown as { hid: { url: string; at: number }[] };
       g.hid = [];
@@ -423,13 +423,13 @@ test("the hidden list slides out over a Browser's page, never under it: the page
     expect(at, `the page under the list hidden: ${JSON.stringify(hid)}`).toBeDefined();
     expect(at!, "the page hidden before the list starts out").toBeLessThanOrEqual(out);
   } finally {
-    await page.evaluate(() => localStorage.removeItem("ag-dashboard-list-hidden")).catch(() => {});
+    await page.evaluate(() => localStorage.removeItem("ag-platform-list-hidden")).catch(() => {});
     await app.close();
   }
 });
 
 // The rail's hover cards over the Browsers shown above the panes: the pages covered while one shows -- each a still
-// picture in its place -- as for anything of the dashboard's over them: a task's card, which the pointer can go onto,
+// picture in its place -- as for anything of the platform's over them: a task's card, which the pointer can go onto,
 // and an actor's, which the pointer passes through (pointer-events: none), so that no look at what is at a point finds
 // it. (Last here: it takes the other actor out of its task.)
 test("a hover card in the rail over the Browsers: the pages under it covered while it shows, an actor's as a task's", async () => {
@@ -447,7 +447,7 @@ test("a hover card in the rail over the Browsers: the pages under it covered whi
     const hovered = async (tile: ReturnType<Page["locator"]>, what: string) => {
       await tile.hover();
       await expect(card).toBeVisible();
-      const c = (await card.boundingBox())!; // (the window's pixels: the dashboard at zoom 1)
+      const c = (await card.boundingBox())!; // (the window's pixels: the platform at zoom 1)
       const under = (b: Electron.Rectangle) => c.x < b.x + b.width && c.x + c.width > b.x && c.y < b.y + b.height && c.y + c.height > b.y;
       const pages = (await pagesOf(app)).filter((p) => /\/(one|two)$/.test(p.url) && under(p.bounds));
       expect(pages.length, `${what}: its card over a page`).toBeGreaterThan(0);

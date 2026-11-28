@@ -1,7 +1,7 @@
 // A fake Galaxia in JavaScript (`@galaxia/kit/testing`), for the unit tests of a panel and of a feature of the page
 // ported to the `galaxia` interface (DESIGN.md, "The end", step 3): an in-memory `galaxia` object, the same calls and
 // types a panel's has -- public and system tier, built from the definition's tables as the panel kit's is
-// (@galaxia/protocol) -- each call checked as the dashboard checks it (the protocol's capability check, which the
+// (@galaxia/protocol) -- each call checked as the platform checks it (the protocol's capability check, which the
 // interface's test vectors pin), answered by what the test gives or by defaults, its streams the test's to push into,
 // and every call recorded. The Python one is galaxia_app.testing's FakeGalaxia, for an app's backend. The kit's
 // README.md says how to use it.
@@ -45,13 +45,13 @@ export interface FakeOptions {
   instance?: Partial<GalaxiaInstance> | null;
   /** The channels of the agents attached to it. */
   attached?: string[];
-  /** The calls served, as the dashboard's hello lists them (definition names, "agents.view"): any other refused as
+  /** The calls served, as the platform's hello lists them (definition names, "agents.view"): any other refused as
    * none here (not_found). Default: every public call a panel makes, and the system tier's of the system
    * capabilities the app asks, if it is first party. */
   calls?: readonly string[];
   /** Each call's answer, by its definition name (FakeAnswer). */
   answers?: Record<string, FakeAnswer>;
-  /** The dashboard's own origin (`galaxia.origin`). Default: http://127.0.0.1:4200. */
+  /** The platform's own origin (`galaxia.origin`). Default: http://127.0.0.1:4200. */
   origin?: string;
 }
 
@@ -205,7 +205,7 @@ export class FakeGalaxia {
     return this.calls.filter((c) => c.call === call).map((c) => c.args);
   }
 
-  /** The connection gone, as when the dashboard restarts: each open stream ended "gone", and every call failing so
+  /** The connection gone, as when the platform restarts: each open stream ended "gone", and every call failing so
    * until `reopen`. */
   drop(): void {
     this.#open = false;

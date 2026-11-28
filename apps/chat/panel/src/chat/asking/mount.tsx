@@ -1,5 +1,5 @@
 // The cards for the old page's own drawing (features/chat/chat.js): under the other views' frames (chatCard), and for the
-// views of the reader's own (agDashboard.askingNote, .errorNote). Each a node of its own, by what it is for (`id`: the
+// views of the reader's own (agPlatform.askingNote, .errorNote). Each a node of its own, by what it is for (`id`: the
 // actor, and which cards), the same from draw to draw -- the page's patch() leaves it where it is, and React changes in
 // it only what changed, its focus and what is typed in it with it. The node is the card's box itself: its classes, role
 // and name set here, as the card shown says -- so the page's CSS finds it where it was (`.asking-note + .composer`). A

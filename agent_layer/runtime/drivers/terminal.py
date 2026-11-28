@@ -9,7 +9,7 @@ Its SCREEN, as what it printed draws it (harness_kit's Screen), is read for what
 (`box`: its message box, empty or holding something, or away -- a dialog, a menu, a question has the keys), and for a
 permission dialog or a menu it shows (`dialog`, watched as it draws: `watch_shown`). A message from a view is typed only
 into its message box, empty (`at_box`), pasted as one block then entered (`paste`); an answer's keys one at a time, as
-if picked there (`type_keys`); a key that stops a turn, typed while the dashboard's own keys go in, after them (`type`).
+if picked there (`type_keys`); a key that stops a turn, typed while the platform's own keys go in, after them (`type`).
 
     Terminal         one session's terminal: the process, what it printed, its screen, and what was typed in it
     drafted(n, keys) the characters typed into its input box and not sent, after `keys`
@@ -37,8 +37,8 @@ TERM_KEEP = 512 * 1024             # how much of a terminal's output is kept, fo
 PASTE_ENTER = 0.15                 # after a message is pasted into a terminal, how long before its Enter
 CLEAR_GAP = 0.2                    # after Claude Code's input box is emptied (Ctrl+C), how long before a message is pasted
 STOP_KEYS = ("\x1b", "\x03")       # keys that stop a turn: Esc, Ctrl+C
-KEYS_GAP = 0.1                     # around the dashboard's own keys (a paste, an answer): a stop key typed is kept this far off
-HOLD_MAX = 10.0                    # a stop key held while the dashboard's own keys go in, at most this long
+KEYS_GAP = 0.1                     # around the platform's own keys (a paste, an answer): a stop key typed is kept this far off
+HOLD_MAX = 10.0                    # a stop key held while the platform's own keys go in, at most this long
 ANSWER_GAP = 0.3                   # between the keys of an answer typed into a dialog: several at once are one input to it
 CLOSE_SECONDS = 3.0                # a permission's keys typed in: how long its terminal is watched for its dialog to close
 DENY_SECONDS = 1.5                 # a permission's No: how long its dialog is watched for the cursor to reach it (AT_DENY)
@@ -86,7 +86,7 @@ class Terminal(ptys.Pty):
         self.typed = 0.0                # when anything was last typed into it (epoch seconds): keys, a message
         self.stopped = 0.0              # when the last thing typed was a key that stops a turn alone (STOP_KEYS); 0: it was not
         self.answering = False          # an answer's keys being typed into it (`type_keys`)
-        self.keying = 0.0               # until when a message the dashboard pastes goes into it (`paste`)
+        self.keying = 0.0               # until when a message the platform pastes goes into it (`paste`)
         self.pasted = 0.0               # when it last pasted one: a stop key waits until the harness has taken it (`type`)
         self.prompted = 0.0             # when it was started with its first message on its command line: a stop key
         #                                 waits until the harness has begun that turn (`unsent`)
@@ -94,7 +94,7 @@ class Terminal(ptys.Pty):
         self.harness: Optional[str] = None
         self.gatherer: Optional[str] = None
         self.row: Callable[[], Optional[dict]] = lambda: None    # the session's row now, while this is its terminal
-        self.ahead: Callable[[], bool] = lambda: False   # whether the dashboard's own keys are handed to its runner and
+        self.ahead: Callable[[], bool] = lambda: False   # whether the platform's own keys are handed to its runner and
         #                                 not typed yet -- a message, an answer, keys: a stop key waits for them (`type`)
         self.on_change: Callable[[str, str], None] = lambda gatherer, session_id: None   # (gatherer, session id): what
         #                                 the page shows of it changed
@@ -119,7 +119,7 @@ class Terminal(ptys.Pty):
         self.on_change(self.gatherer or "", self.session_id)
 
     def note(self, line: str) -> None:
-        """A line of the dashboard's own in its log (sessions.py's `log_path`), as its start and end are written; none
+        """A line of the platform's own in its log (sessions.py's `log_path`), as its start and end are written; none
         once its reader has closed the log, at its end."""
         try:
             self.log.write(f"--- {sessions.timestamp()} {line}\n")
@@ -296,7 +296,7 @@ class Terminal(ptys.Pty):
         a menu, a question or a permission the harness asks, where its Enter would pick and the message be lost, nor
         onto what the reader typed in the box and has not sent. `s`: the session's row. The box may hold a message Claude
         Code put back there (sessions.py's `took_back`): True, the box to be emptied first (`paste`'s `clear`); False,
-        it is empty; None, its screen does not say. Raises NotAtBox where it does not. The dashboard's own keys going in
+        it is empty; None, its screen does not say. Raises NotAtBox where it does not. The platform's own keys going in
         (a message, an answer) are waited for first, while it runs; a screen caught mid-draw (a program hides its cursor
         while it draws) is watched for up to BOX_SETTLE."""
         end = time.time() + HOLD_MAX
@@ -324,7 +324,7 @@ class Terminal(ptys.Pty):
                        f"Finish it or press Esc there, then try again.", box)
 
     def box_is_free(self, s: dict) -> bool:
-        """Whether its input box is the harness's alone now, for a command the dashboard holds for it (a rename): no
+        """Whether its input box is the harness's alone now, for a command the platform holds for it (a rename): no
         answer being typed, nothing the reader typed and has not sent (`drafted`), no message Claude Code put back there
         (sessions.py's `took_back`), and its screen shows the box empty, with the keys (`box`). `s`: the session's row
         ({}: none)."""
@@ -349,7 +349,7 @@ class Terminal(ptys.Pty):
             pass
 
     def type(self, data: str) -> None:
-        """What was typed in the page, as typed. A key that stops a turn, typed while the dashboard's own keys go in --
+        """What was typed in the page, as typed. A key that stops a turn, typed while the platform's own keys go in --
         a message it pastes (`paste`), an answer (`type_keys`), or one still handed to its runner, waiting there (on its
         message box: `ahead`) -- after them: in the middle, it would cut the message off from its Enter or dismiss the
         question half answered, and before, the message would go on unstopped; and while the message it pasted is in
@@ -362,7 +362,7 @@ class Terminal(ptys.Pty):
         self.type_now(data)
 
     def unsent(self) -> bool:
-        """Whether the harness has yet to start on the message the dashboard gave it, up to HOLD_MAX after: one it pasted,
+        """Whether the harness has yet to start on the message the platform gave it, up to HOLD_MAX after: one it pasted,
         in the harness's message box still -- its Enter typed, the harness not on it yet -- as the screen shows (`box`:
         it holds something); one it started the terminal with, on its command line, while the harness starts up and
         before the turn's first call (`began`)."""

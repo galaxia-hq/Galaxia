@@ -1,8 +1,8 @@
 // THE CHAT CARD: the actor's history, as the pane's view draws it (views.ts), in a frame that follows its newest and takes
 // all the height there is; then what was sent and waits for the turn to end; then the box to write the next. A session
-// not started here is resumed by the dashboard on its first message (in the directory its calls named); while another
+// not started here is resumed by the platform on its first message (in the directory its calls named); while another
 // process has it open -- a terminal -- the box is off (`ctx.held`). An actor that cannot be messaged from here at all (a
-// harness the dashboard does not run, or no directory; or a snapshot) has its history and no box; so has every actor in a
+// harness the platform does not run, or no directory; or a snapshot) has its history and no box; so has every actor in a
 // view to read it by (`readOnly`: the ones in Details). What the card holds is worked out in card-model.ts and drawn by
 // React in card.tsx; here the pane's view makes its part of it, as the page draws the pane (features/page/main-view.js's
 // renderPane).
@@ -21,7 +21,7 @@ import { permissionVerb } from "./host";
 import { boxedFor, pageBox } from "./input";
 import { P, type Pane } from "./link";
 import { answeredNote, askingNote, askWhere, cardsOf, errorNote } from "./notes";
-import { agDashboard } from "./own-views";
+import { agPlatform } from "./own-views";
 import { send, type SendFrom } from "./send";
 import { TASK_KINDS } from "./side/marks";
 import { follow, readOnce } from "./watch";
@@ -90,14 +90,14 @@ export function patchKids(parent: Element, kids: readonly Node[]): void {
   for (const o of old.slice(final.length)) o.remove();
 }
 
-/** What a send from pane `p` needs of the page (send.ts): the actor and its session as now, the dashboard's own commands,
+/** What a send from pane `p` needs of the page (send.ts): the actor and its session as now, the platform's own commands,
  * how a terminal the message opens is opened, what follows the send (the pane drawn at its end -- what it changed comes
  * on the actor's stream; the page paused, the actor read once), the Terminal view, the boxes built outside React, and
  * the controls of a view's own that send (data-send), off while a message is on its way. */
 const sendFrom = (p: Pane, actor: string, info: Actor, held: string): SendFrom => ({
   info,
   held: !!held,
-  command: (t) => P().dashboardCommand(t, p),
+  command: (t) => P().platformCommand(t, p),
   opens: () => P().terminalOpens(info),
   sent: async () => {
     const page = P();
@@ -153,7 +153,7 @@ export function chatCard(p: Pane, given: Actor): HTMLElement {
       if (m) m.scrollTop = m.scrollHeight - from;
     },
     rerender: () => page.drawPane(p),
-    api: agDashboard,
+    api: agPlatform,
   };
   const safely = (what: () => Made, fallback = false): Node[] => {
     try {

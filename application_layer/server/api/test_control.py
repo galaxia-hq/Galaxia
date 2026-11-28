@@ -1,6 +1,6 @@
 """The test harness's control routes (application_layer/testing/README.md, "The control routes"): what a test needs of the
 server that no route of the page's, an app's or an agent's gives it -- on a server started with --test-control alone
-(app.py includes them then: the harness's server, never a dashboard of anyone's; elsewhere each is "not found"), asked
+(app.py includes them then: the harness's server, never a platform of anyone's; elsewhere each is "not found"), asked
 of this host as named, as every route is. They are the harness's contract with any server it tests: a server written
 in another language answers them the same.
 

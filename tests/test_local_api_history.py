@@ -16,12 +16,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import server  # noqa: E402
 from agent_layer.log import data, files, history  # noqa: E402
-from home_kit import home as dashboard_home  # noqa: E402
+from home_kit import home as platform_home  # noqa: E402
 from agent_layer.api import NotFound, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from test_dashboard import HomeBase  # noqa: E402
-from test_dashboard_files import asked, call, result, said  # noqa: E402
-from test_dashboard_history import HistoryBase  # noqa: E402
+from test_platform import HomeBase  # noqa: E402
+from test_platform_files import asked, call, result, said  # noqa: E402
+from test_platform_history import HistoryBase  # noqa: E402
 
 
 def local_api(calls=None) -> LocalAgentAPI:
@@ -135,17 +135,17 @@ class GroupHistoryTest(HistoryBase):
 
         with unittest.mock.patch.object(history.subprocess, "Popen", Answers), \
                 unittest.mock.patch.object(history.sessions, "ag_command", return_value=["ag"]):
-            job_id = self.agents.complete("g", [[2, 5]], "Sum it up.", request="Summarize it.", purpose="dashboard-summary")
+            job_id = self.agents.complete("g", [[2, 5]], "Sum it up.", request="Summarize it.", purpose="platform-summary")
             done = self.agents.job(job_id, wait=10)
         self.assertEqual({k: done[k] for k in ("id", "running", "model", "output", "error", "rows", "messages", "channels")},
                          {"id": job_id, "running": False, "model": "m/x", "output": "It deployed.", "error": "",
                           "rows": [[2, 5]], "messages": 4, "channels": ["c1"]})
         self.assertIsNotNone(done["finished"])
         self.assertEqual(seen["argv"][seen["argv"].index("--system") + 1], "Sum it up.")
-        self.assertEqual(seen["argv"][seen["argv"].index("--purpose") + 1], "dashboard-summary")
+        self.assertEqual(seen["argv"][seen["argv"].index("--purpose") + 1], "platform-summary")
         self.assertTrue(seen["prompt"].startswith("Summarize it.\n\n# The history\n\n# Session c1"))
         self.assertEqual(done["prompt_tokens"], len(seen["prompt"]) // 4)
-        self.assertEqual(seen["job"], {"gatherer": "g", "job": "dashboard-summary", "id": job_id,
+        self.assertEqual(seen["job"], {"gatherer": "g", "job": "platform-summary", "id": job_id,
                                        "properties": {"channel": "c1"}})               # one agent's events: put to it
         with self.assertRaises(NotFound):
             self.agents.job("0123456789ab")
@@ -193,10 +193,10 @@ class FilesCallsTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.saved = dashboard_home.point_at(self.tmp.name)   # Galaxia's home; ag's its ag/
-        self.addCleanup(setattr, dashboard_home, "HOME", self.saved)
-        os.makedirs(os.path.join(dashboard_home.HOME, "gatherers", "g"))
-        conn = sqlite3.connect(os.path.join(dashboard_home.HOME, "gatherers", "g", "context.db"))
+        self.saved = platform_home.point_at(self.tmp.name)   # Galaxia's home; ag's its ag/
+        self.addCleanup(setattr, platform_home, "HOME", self.saved)
+        os.makedirs(os.path.join(platform_home.HOME, "gatherers", "g"))
+        conn = sqlite3.connect(os.path.join(platform_home.HOME, "gatherers", "g", "context.db"))
         conn.executescript("""CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
             CREATE TABLE events (row_id INTEGER PRIMARY KEY, inserted_at TEXT NOT NULL, event_id TEXT, event_type_id INTEGER NOT NULL,
               payload_json TEXT NOT NULL, tokens INTEGER NOT NULL, text TEXT, counted INTEGER, p_channel);""")

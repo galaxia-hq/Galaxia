@@ -14,7 +14,7 @@ export interface MonCtx {
 /** The key the page keys an actor by: its group and its channel. */
 export const key = (group: string, id: string): string => `${group}\u0000${id}`;
 
-/** When the reader last looked at each actor, by its key: the home's `seen` -- before any dashboard kept a look
+/** When the reader last looked at each actor, by its key: the home's `seen` -- before any platform kept a look
  * (null), every actor taken as seen, as of its latest activity. */
 export function seenOf(home: Home): Record<string, number> {
   const at: Record<string, number> = {};
@@ -26,7 +26,7 @@ export function seenOf(home: Home): Record<string, number> {
   return at;
 }
 
-/** A session started from the dashboard says first what its agent is doing: starting, a message waiting, failed; null:
+/** A session started from the platform says first what its agent is doing: starting, a message waiting, failed; null:
  * none of those (or no session), what data.py decided then. */
 export const sessionStatus = (s: Session | null | undefined): Status | null =>
   !s
@@ -42,7 +42,7 @@ export const sessionStatus = (s: Session | null | undefined): Status | null =>
 /** An actor that has stopped with activity since the reader last looked at it: finished, not yet seen. */
 export const unseen = (ctx: MonCtx, a: Actor): boolean => !!a.key && !!a.last && a.last > (ctx.seenAt[a.key] || 0);
 
-/** What the dashboard started says first (starting, a message waiting, failed); then what data.py decided: waiting for
+/** What the platform started says first (starting, a message waiting, failed); then what data.py decided: waiting for
  * the reader, an error, a build, running, something in the background, finished (not yet seen), closed, idle. */
 export const statusOf = (ctx: MonCtx, a: Actor): Status =>
   sessionStatus(a.session) ||

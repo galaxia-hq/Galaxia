@@ -4,7 +4,7 @@
 // (Composer.tsx) -- typed there, put back after a send that failed, taken out as sent, put in by an Esc's take-back.
 import { create } from "zustand";
 
-const DRAFTS_KEY = "ag-dashboard-drafts";
+const DRAFTS_KEY = "ag-platform-drafts";
 /** This page's own, where sessionStorage cannot be read */
 const here: Record<string, string> = {};
 

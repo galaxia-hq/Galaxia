@@ -1,6 +1,6 @@
 // (1.4) WHAT APPS OFFER IN THE PANE'S MENU -- the contribution point `actor.pane`, which Chat draws (the interface's
 // README, "Contributions"): the system tier's contributions.watch over the panel's own connection, followed from its
-// start (again a second after the dashboard ends it: a restart); each app's [[menus]] entry `on` "actor.pane" whose
+// start (again a second after the platform ends it: a restart); each app's [[menus]] entry `on` "actor.pane" whose
 // `when` holds of the pane's actor -- its status, harness, whether it is a coordinator, whether it is in a task with
 // the app (`attached`), as actor.row's facts are -- offered as "⋯" in the pane's head (Controls.tsx) or its files bar
 // (PaneActs.tsx); one picked, run by its app (commands.run), given the actor alone: {point, channel, group}. Its
@@ -15,7 +15,7 @@ import { frameState } from "./ui";
 import { statusOf } from "./words";
 
 export const POINT = "actor.pane";
-/** How long after the dashboard ends the stream it is followed again (ms). */
+/** How long after the platform ends the stream it is followed again (ms). */
 const AGAIN_MS = 1000;
 
 interface Command {

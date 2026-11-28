@@ -1,4 +1,4 @@
-"""draw.py: writes the dashboard's actor avatars, application_layer/server/avatars/<kind>/<name>.svg, from the
+"""draw.py: writes the platform's actor avatars, application_layer/server/avatars/<kind>/<name>.svg, from the
 characters drawn here -- animals.py, food.py, charms.py and people.py (most in a hue of their own, a few in
 every hue), and roles.py's, the pictures of actors with a role -- and, with --preview, a page showing them all.
 

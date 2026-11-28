@@ -37,7 +37,7 @@ export interface GroupsHost {
   say(text: string): void;
   /** Manage groups closed (in a frame: ui.close) */
   close(): void;
-  /** an actor's avatar's picture (the dashboard's /avatars/<id>.svg), none: null */
+  /** an actor's avatar's picture (the platform's /avatars/<id>.svg), none: null */
   avatarSrc(id: string | null): string | null;
   /** what is kept in this browser (localStorage): a list by its key, read and kept */
   kept: { list(key: string): unknown[] | null; keep(key: string, value: unknown): void };

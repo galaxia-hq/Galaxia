@@ -121,7 +121,7 @@ type Own = Partial<Pick<ChatFeed, "mine" | "picked" | "interrupting" | "canInter
 
 /** The page around the turn list, drawing it as the old page does: from `feed`, into a pane's #main, its node kept there -- what
  * Chat keeps of the actor itself (what was sent from here, the turn picked, the Esc sent) put in its store as a page's
- * send, pick or Esc would. `canInterrupt`: the actor's session a terminal of the dashboard's, an Esc typed into it. */
+ * send, pick or Esc would. `canInterrupt`: the actor's session a terminal of the platform's, an Esc typed into it. */
 export function testPage(turns: Turn[], over: PageFeedOver = {}) {
   const main =
     document.getElementById("main") ??
@@ -186,7 +186,7 @@ export function testPage(turns: Turn[], over: PageFeedOver = {}) {
 /** What a test changes in the page's feed, and what it says Chat keeps of the actor. */
 type PageFeedOver = Partial<PageFeed> & Own;
 
-/** The actor at work in a terminal of the dashboard's: an Esc would interrupt it. */
+/** The actor at work in a terminal of the platform's: an Esc would interrupt it. */
 const terminalOf = (info: Actor): Actor => ({
   ...info,
   status: "running",

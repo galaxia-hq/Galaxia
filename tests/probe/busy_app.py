@@ -1,5 +1,5 @@
 """Whether a busy app's panel slows the page and Chat (DESIGN.md, "The end": every app's panel a frame on its own
-origin -- one renderer main thread for all of them, or a process each): on several checkouts, each its own dashboard on
+origin -- one renderer main thread for all of them, or a process each): on several checkouts, each its own platform on
 the browser tests' home, its page loaded with the Sidebar's frame (`?sidebar`) in each engine asked, with and without
 that frame made busy (its main thread spun 200 ms of every 300); a key and a press in the page and in Chat's frame, each
 timed from the input sent to the first frame showing its answer; and the renderer processes the page takes. With
@@ -29,7 +29,7 @@ def main() -> int:
     ap.add_argument("out")
     ap.add_argument("--side", action="append", required=True, metavar="NAME=CHECKOUT")
     ap.add_argument("--engine", action="append", choices=["chromium", "firefox", "webkit", "electron"],
-                    help="electron: the desktop app (frontend/desktop, built) showing each side's dashboard")
+                    help="electron: the desktop app (frontend/desktop, built) showing each side's platform")
     ap.add_argument("--samples", type=int, default=15)
     ap.add_argument("--port", type=int, default=35040, help="the first side's; each next one's 5 more")
     ap.add_argument("--memory", action="store_true", help="what every shipped panel open takes (chromium, electron)")

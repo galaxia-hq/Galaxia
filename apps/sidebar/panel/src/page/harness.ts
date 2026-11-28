@@ -60,12 +60,12 @@ export const harnessLogo = (h: string | null | undefined): SVGSVGElement => harn
 /** Harness `h`'s mark as a badge, at the corner of an avatar or on what starts one. */
 export const harnessBadge = (h: string | null | undefined): SVGSVGElement => harnessMark(h, "badge");
 
-// Whether an actor can be messaged here: a session the page started, or any session of a harness the dashboard runs
+// Whether an actor can be messaged here: a session the page started, or any session of a harness the platform runs
 // (harness_kit's, that says how to start it: `runs`) with a directory to resume it in. Its message box works while no
 // other process has it open (data.py's `chattable`).
-/** Whether the dashboard runs harness `h`. */
+/** Whether the platform runs harness `h`. */
 export const runsHere = (h: string | null | undefined): boolean => runsHereIn(home(), h);
 /** Whether actor `a` can be messaged here. */
 export const hasChat = (a: PageActor | null | undefined): boolean => canChat(home(), a);
-/** The harnesses the dashboard runs, by their names for a person: "Claude Code, Codex or Antigravity". */
+/** The harnesses the platform runs, by their names for a person: "Claude Code, Codex or Antigravity". */
 export const runnableNames = (join: string): string => runnableNamesIn(home(), join);

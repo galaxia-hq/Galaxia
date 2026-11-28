@@ -1,6 +1,6 @@
-// The cards under an actor's history, as nodes for the views of the reader's own (agDashboard.askingNote, .errorNote):
+// The cards under an actor's history, as nodes for the views of the reader's own (agPlatform.askingNote, .errorNote):
 // the model call its turn stopped on, or keeps failing on; what the agent waits on the user for (answered here where the
-// dashboard runs its terminal, unless `answerable` is false: a view to read by); an answer recorded otherwise than
+// platform runs its terminal, unless `answerable` is false: a view to read by); an answer recorded otherwise than
 // picked. React's (asking/), each a node of its own kept from draw to draw; null while there is none. A pane's card
 // draws them itself (card.tsx).
 import { askWhere as askWhereOf, type Ask, type CardKind } from "./asking/ask";

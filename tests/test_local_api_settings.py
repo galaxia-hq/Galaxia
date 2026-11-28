@@ -21,7 +21,7 @@ from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from agent_layer.runtime import config  # noqa: E402
 from agent_layer.state import live  # noqa: E402
-from test_dashboard_settings import SettingsBase  # noqa: E402
+from test_platform_settings import SettingsBase  # noqa: E402
 import socket_mode  # noqa: E402
 
 # An `ag` that will not set the model: says why, and exits 3.
@@ -29,7 +29,7 @@ REFUSING_AG = f"{sys.executable} -c \"import sys; sys.stderr.write('no such prov
 
 
 class CallsBase(SettingsBase):
-    """test_dashboard_settings.py's home of the test's own and the real ag, with LocalAgentAPI: its hub a real one, so a
+    """test_platform_settings.py's home of the test's own and the real ag, with LocalAgentAPI: its hub a real one, so a
     command's version is the count of what it rang."""
 
     def setUp(self):
@@ -128,7 +128,7 @@ class WriteTest(CallsBase):
 
 class CallsOverTheServerTest(SettingsBase):
     """The system tier's config.* (application_layer/server/apps/config.py, what Settings calls) over AgentAPI, as the
-    dashboard's server answers them -- the compositor's, through the one dispatcher: in place of the page's routes."""
+    platform's server answers them -- the compositor's, through the one dispatcher: in place of the page's routes."""
 
     def setUp(self):
         super().setUp()

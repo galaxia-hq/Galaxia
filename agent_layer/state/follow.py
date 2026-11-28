@@ -13,7 +13,7 @@ state stepped on, and kept (DESIGN.md, "Decisions": `state` keeps a snapshot and
       tracked(agent)         its state with what the reducer remembers (step.py's Tracked)
       changes(since)         the agents changed after version `since` (None: every one), each its state now, by version
       at_row(source)         the last row read of a database
-      say(line)              a line in the dashboard's log, the same one at most every ERROR_SECONDS
+      say(line)              a line in the platform's log, the same one at most every ERROR_SECONDS
 
     states(source, agents, now)   the states of some agents of a database (None: all), as a read of the home finds them:
                              the started follower's, caught up first, where one follows this home; else read for them
@@ -305,7 +305,7 @@ class Follower:
                 continue                                    # its home gone (a test's): nothing to read
             try:
                 self.catch_up()
-            except Exception as exc:  # noqa: BLE001 - the dashboard goes on without it
+            except Exception as exc:  # noqa: BLE001 - the platform goes on without it
                 self.say(f"state: the log not followed: {exc!r}")
                 continue
             for fn in list(self.after):
@@ -336,11 +336,11 @@ class Follower:
                 self.say(f"state: its snapshot not kept: {exc!r}")
 
     def say(self, line: str) -> None:
-        """`line` in the dashboard's log -- the same line at most every ERROR_SECONDS."""
+        """`line` in the platform's log -- the same line at most every ERROR_SECONDS."""
         now = time.time()
         if now - self.said.get(line, 0.0) >= ERROR_SECONDS:
             self.said[line] = now
-            print(f"dashboard: {line}", file=sys.stderr, flush=True)
+            print(f"platform: {line}", file=sys.stderr, flush=True)
 
 
 _started: Optional[Follower] = None     # the follower started (`start`), till it is closed

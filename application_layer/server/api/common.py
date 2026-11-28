@@ -20,7 +20,7 @@ from starlette.responses import Response
 from .. import livedocs, server
 
 LOCAL = ("127.0.0.1", "localhost", "::1")      # the names of this host a page on it is reached by
-REFUSED = "only the dashboard's own page may do that"
+REFUSED = "only the platform's own page may do that"
 KEEPALIVE_EVENT = b": keepalive\n\n"
 
 

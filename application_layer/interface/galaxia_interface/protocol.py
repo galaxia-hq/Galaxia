@@ -151,7 +151,7 @@ def refusal(mine: str, theirs: Any, who: str, me: str) -> Optional[str]:
     if major is not None and major == int(mine.split(".", 1)[0]):
         return None
     return (f"{who} speaks Galaxia's app protocol {theirs or '(none)'} and {me} speaks {mine}: a different major "
-            f"version, so they refuse each other. Update whichever is older (the dashboard, or the app's galaxia_app).")
+            f"version, so they refuse each other. Update whichever is older (the platform, or the app's galaxia_app).")
 
 
 # ---------------------------------------------------------------- streams

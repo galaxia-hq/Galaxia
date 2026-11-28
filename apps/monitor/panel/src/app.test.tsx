@@ -154,7 +154,7 @@ describe("the Monitor's panel", () => {
     const running = () => box.querySelector<HTMLElement>('.m-col[aria-label="Running"]')!;
     fireEvent.click(running().querySelector(".m-head")!);
     expect(running().classList.contains("folded")).toBe(true);
-    expect(JSON.parse(localStorage.getItem("ag-dashboard-monitor-folded")!)).toEqual(["Saved", "Closed", "Running"]);
+    expect(JSON.parse(localStorage.getItem("ag-platform-monitor-folded")!)).toEqual(["Saved", "Closed", "Running"]);
     fireEvent.click(running().querySelector(".m-head")!);
     expect(running().classList.contains("folded")).toBe(false);
   });

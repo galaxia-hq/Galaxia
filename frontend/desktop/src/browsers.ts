@@ -1,7 +1,7 @@
-// The native pages of the dashboard's apps that ask for them (the manifest's capability `native_view`;
+// The native pages of the platform's apps that ask for them (the manifest's capability `native_view`;
 // frontend/desktop/DESIGN.md, "The app link" and "A tab in its pane"). Each page an app opens is a WebContentsView in the
 // app's window, kept over the panel that shows it and hidden otherwise. The app drives them with the Chrome DevTools
-// Protocol, over one WebSocket this app opens to its dashboard (`Link`), each message tagged with the app it is of
+// Protocol, over one WebSocket this app opens to its platform (`Link`), each message tagged with the app it is of
 // ("app"): this app plays the browser's part for each -- its targets that app's pages, each session a page's own in-app
 // connection (webContents.debugger). Each app's pages are its own: in a profile of its own (`partitionOf`), seen and
 // driven by it alone, and shown only over its own panels; a browser's own keys on them are that app's to do. No app is
@@ -25,9 +25,9 @@ export function partitionOf(app: string, kept: { owner?: string } = {}): string 
   if (!kept.owner) kept.owner = app;
   return kept.owner === app ? SHARED_BEFORE : own;
 }
-const RECONNECT = [1000, 2000, 5000, 10_000]; // ms between tries to reach the dashboard again
+const RECONNECT = [1000, 2000, 5000, 10_000]; // ms between tries to reach the platform again
 const PICTURE_WAIT = 3000; // ms a hidden page has to give its still picture
-// ms the dashboard has to draw a page's still picture before the page is hidden anyway (no frames: the window hidden)
+// ms the platform has to draw a page's still picture before the page is hidden anyway (no frames: the window hidden)
 const STILL_WAIT = 500;
 // ms a page shown again keeps its still picture under it: the picture goes once the page is surely drawn over it
 const STILL_KEPT = 150;
@@ -40,13 +40,13 @@ export type Size = { width: number; height: number };
 type Log = (...parts: unknown[]) => void;
 /** A page, and what ag said of it: its user's input `held` off it while the agent acts (App.hold); their Esc ag's
  * (`esc`, App.esc: to stop the agent, or end a Pick); a still picture shown in its place while something of the
- * dashboard's covers its pane (`still`), or none to be had (`bare`: the page shown as it is); the dialog it waits on
+ * platform's covers its pane (`still`), or none to be had (`bare`: the page shown as it is); the dialog it waits on
  * (`asking`: page-preload.cts). Its `size`: its pane's when last placed (or, before any was, the one ag asked for),
  * which it is always laid out at (`Pages.emulate`: `sizedAt` the size last sent, `sizing` while Chrome has yet to
  * answer it). `pressed`: when the user last pressed on it (ms since the epoch), for `tookKeys`. */
 type Page = {
   view: WebContentsView;
-  app: string; // the dashboard's app it is of
+  app: string; // the platform's app it is of
   opener?: string;
   pressed?: number;
   held?: boolean;
@@ -135,29 +135,29 @@ export class Pages {
     download?: (app: string, begun: Record<string, string>) => void;
     downloaded?: (app: string, done: Record<string, string>) => void;
   } = {};
-  /** The user's press on a page (or on the shield over a held one), told to the dashboard: its page never hears it. */
+  /** The user's press on a page (or on the shield over a held one), told to the platform: its page never hears it. */
   onPress: (() => void) | null = null;
-  private dashboard: WebContents | null = null; // the dashboard's page (`keysHome`): the keys' place unless a page has them
-  private keys: WebContents | null = null; // where the user's keys are: the dashboard's page, or a page they pressed on
+  private platform: WebContents | null = null; // the platform's page (`keysHome`): the keys' place unless a page has them
+  private keys: WebContents | null = null; // where the user's keys are: the platform's page, or a page they pressed on
   private stray: WebContents | null = null; // a page that took the keys unasked while the window was not in front
   private shield: WebContentsView | null = null; // over a page whose input is held: takes the user's clicks, not ag's
   private lastSize: Size | null = null; // the last pane's a page was shown in: a new page's, if ag gives none
   private static current: Pages | null = null; // the pages the profiles' downloads and permission asks are for
   private static served = new Set<string>(); // the apps whose profile is set up (`serve`)
-  private drawing = new Map<string, () => void>(); // a pane's still picture sent, until the dashboard has drawn it
+  private drawing = new Map<string, () => void>(); // a pane's still picture sent, until the platform has drawn it
 
   constructor(
     private win: BaseWindow,
     private log: Log,
-    private still: (target: string, url: string | null) => void, // a page's still picture to the dashboard, or none
+    private still: (target: string, url: string | null) => void, // a page's still picture to the platform, or none
     private places: Places,
-    private zoom: () => number = () => 1, // the dashboard page's zoom (⌘+ / ⌘−): its pixels to the window's
+    private zoom: () => number = () => 1, // the platform page's zoom (⌘+ / ⌘−): its pixels to the window's
   ) {
     Pages.current = this;
   }
 
   /** An app's pages' profile's downloads, into the home's downloads folder, told to the app as Chrome tells them (so
-   * the dashboard lists them, as for its own Chrome); and sites' permission asks, put to the user. Once per app. */
+   * the platform lists them, as for its own Chrome); and sites' permission asks, put to the user. Once per app. */
   private static serve(app: string): void {
     if (Pages.served.has(app)) return;
     Pages.served.add(app);
@@ -397,7 +397,7 @@ export class Pages {
     wc.on("will-prevent-unload", (event) => event.preventDefault());
     // The user's keys (ag's own, sent over the link, never come here): Esc to ag when it is ag's; none while held.
     // A browser's own keys (`browserKey`: Cmd+T, Cmd+W, Cmd+L, the zoom keys...) are the page's app's, as a browser's
-    // are in Chrome, not the page's -- nor the app menu's, which would close or zoom the dashboard's window.
+    // are in Chrome, not the page's -- nor the app menu's, which would close or zoom the platform's window.
     wc.on("before-input-event", (event, input) => {
       const p = this.pages.get(id);
       if (!p) return;
@@ -413,7 +413,7 @@ export class Pages {
         else this.hooks.key?.(id, of, key);
       }
     });
-    // a press on it: the dashboard closes what floats over its page (a menu, Settings), as a press on the page would;
+    // a press on it: the platform closes what floats over its page (a menu, Settings), as a press on the page would;
     // and the keys it takes now are the user's to give it (`tookKeys`)
     wc.on("before-mouse-event", (_e, mouse) => {
       if (mouse.type !== "mouseDown") return;
@@ -464,9 +464,9 @@ export class Pages {
     }
   }
 
-  /** Each pane's page over it, the others hidden -- or, while something of the dashboard's covers the pane, a still
+  /** Each pane's page over it, the others hidden -- or, while something of the platform's covers the pane, a still
    * picture of the page in its place (the page hidden once the picture is there). `stages`: where the panes are now, in
-   * the dashboard page's pixels -- the window's are those times the page's zoom, as it is when they are placed. */
+   * the platform page's pixels -- the window's are those times the page's zoom, as it is when they are placed. */
   place(stages?: Stage[]): void {
     if (stages) this.stages = stages;
     const z = this.zoom();
@@ -538,7 +538,7 @@ export class Pages {
     } else this.shield?.setVisible(false);
   }
 
-  /** The dashboard told to draw `target`'s still picture: done once it says it is drawn (ag:still-drawn, drawn), or
+  /** The platform told to draw `target`'s still picture: done once it says it is drawn (ag:still-drawn, drawn), or
    * after STILL_WAIT, or a newer one sent, or the page shown again. */
   private stillDrawn(target: string, url: string): Promise<void> {
     this.drawing.get(target)?.();
@@ -554,7 +554,7 @@ export class Pages {
     });
   }
 
-  /** The dashboard's word that `target`'s still picture is drawn in its pane. */
+  /** The platform's word that `target`'s still picture is drawn in its pane. */
   drawn(target: string): void {
     this.drawing.get(target)?.();
   }
@@ -638,13 +638,13 @@ export class Pages {
     if (what === "held") this.place();
   }
 
-  /** The dashboard's page (main.ts): where the keys are given back to from a page that took them unasked, unless the
+  /** The platform's page (main.ts): where the keys are given back to from a page that took them unasked, unless the
    * user had them in a page of their own. A page that took them while the window was not in front (`stray`), decided on
    * once it is, after the event that brought it (which may be the user's press on that very page): still holding them,
    * as a page shown does; or, a page out of sight -- which the Mac lets hold no keys once the window is in front -- none
    * holding them, the window's keys going nowhere. */
   keysHome(wc: WebContents): void {
-    this.dashboard = this.keys = wc;
+    this.platform = this.keys = wc;
     wc.on("focus", () => (this.keys = wc));
     this.win.on("focus", () => {
       const s = this.stray;
@@ -653,7 +653,7 @@ export class Pages {
       setTimeout(() => {
         if (s.isDestroyed() || !this.win.isFocused()) return;
         if (s.isFocused()) this.decideKeys(this.idOf(s) ?? "", s);
-        else if (!this.dashboard?.isFocused() && ![...this.pages.values()].some((p) => p.view.webContents.isFocused()))
+        else if (!this.platform?.isFocused() && ![...this.pages.values()].some((p) => p.view.webContents.isFocused()))
           this.giveBack(s);
       }, STRAY_WAIT);
     });
@@ -688,12 +688,12 @@ export class Pages {
     this.giveBack(wc);
   }
 
-  /** The keys back from `from` to where the user had them: a page they pressed on, still shown, or the dashboard's. */
+  /** The keys back from `from` to where the user had them: a page they pressed on, still shown, or the platform's. */
   private giveBack(from: WebContents): void {
     const there = this.keys;
     const theirs = there && there !== from && !there.isDestroyed() &&
-      (there === this.dashboard || !!this.pages.get(this.idOf(there) ?? "")?.view.getVisible());
-    const to = theirs ? there : this.dashboard;
+      (there === this.platform || !!this.pages.get(this.idOf(there) ?? "")?.view.getVisible());
+    const to = theirs ? there : this.platform;
     if (to && !to.isDestroyed()) to.focus();
   }
 }
@@ -712,16 +712,16 @@ export function appToken(home: string): string {
   try {
     writeFileSync(file, randomBytes(32).toString("base64url"), { flag: "wx", mode: 0o600 });
   } catch {
-    // the dashboard made it meanwhile
+    // the platform made it meanwhile
   }
   return readFileSync(file, "utf8").trim();
 }
 
 type Message = { id?: number; method?: string; params?: Record<string, unknown>; sessionId?: string; app?: string };
 
-/** This app's link to its dashboard (application_layer/server/api/apps.py's /api/desktop): the token first, then the protocol both
+/** This app's link to its platform (application_layer/server/api/apps.py's /api/desktop): the token first, then the protocol both
  * ways, each message an app's (its "app"). While it is down the pages are closed (their apps paused) and it tries
- * again, as the dashboard may be restarting. */
+ * again, as the platform may be restarting. */
 export class Link {
   private ws: WebSocket | null = null;
   private tries = 0;
@@ -754,7 +754,7 @@ export class Link {
     // the apps told of their pages as they come and go, as Chrome does once asked (the Browser asks only some Chromes)
     const quiet = new Set<string>();
     const discover = (app: string) => !quiet.has(app);
-    // a message to `app` (its name on it: the dashboard hands it to that app)
+    // a message to `app` (its name on it: the platform hands it to that app)
     const send = (m: object, app: string) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ ...m, app }));
 
     ws.addEventListener("open", () => {
@@ -779,7 +779,7 @@ export class Link {
         download: (app, begun) => send({ method: "Browser.downloadWillBegin", params: begun }, app),
         downloaded: (app, done) => send({ method: "Browser.downloadProgress", params: done }, app),
       };
-      this.log("linked to the dashboard");
+      this.log("linked to the platform");
     });
 
     const wire = (wc: WebContents) => {
@@ -894,7 +894,7 @@ export class Link {
       }
       sessions.clear();
       this.pages.closeAll(); // paused: ag opens them again once the link is back
-      if (open) this.log("link to the dashboard closed");
+      if (open) this.log("link to the platform closed");
       if (this.stopped) return;
       const wait = RECONNECT[Math.min(this.tries++, RECONNECT.length - 1)];
       setTimeout(() => this.connect(), wait);

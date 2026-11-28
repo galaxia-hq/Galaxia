@@ -26,7 +26,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dashboard = [                     # the dashboard (`galaxia`): what the agent layer alone doesn't need
+platform = [                     # the platform (`galaxia`): what the agent layer alone doesn't need
     "pycrdt>=0.12",          # its Editor panel: a file edited by several at once (Yjs's CRDT, ag_dashboard/editor.py)
     "fastapi>=0.162",        # its server: a router per feature (application_layer/server/app.py, api/)
     "uvicorn>=0.54",         # what runs it (application_layer/server/server.py)
@@ -55,7 +55,7 @@ galaxia = "application_layer.installer.finding:ag_pollers"
 # application_layer/__init__.py, which puts both folders first on sys.path
 where = [".", "application_layer/interface", "application_layer/sdk"]
 include = ["agent_layer*", "home_kit*", "application_layer*", "galaxia_interface*", "galaxia_app*"]
-# not shipped: the scripts that draw the dashboard's avatars and icons (art/), the sources a bundled page is built from
+# not shipped: the scripts that draw the platform's avatars and icons (art/), the sources a bundled page is built from
 # (src/: the shared file editor's), and the interface's and the library's folders as packages of application_layer's
 # (they are `galaxia_interface` and `galaxia_app`). Galaxia comes with no app but its first party ones -- apps/, no
 # package: setup.py's build copies it into the wheel's application_layer/installer/apps/ (MANIFEST.in puts it in an
@@ -67,7 +67,7 @@ exclude = ["application_layer.server.art", "application_layer.server.art.*", "*.
 [tool.setuptools.package-data]
 # what runs from the installed package besides Python: what a coordinator agent is told
 # (agent_layer/coordination/gatherer_agent.md), and AgentAPI as data (agent_layer/api/data/: what calls.py is generated
-# from, read by the checks); and the dashboard's page and the panel kit it serves apps' panels (both built from frontend/: page_build.py), its actors' avatars and what they say, and its icons as an app
+# from, read by the checks); and the platform's page and the panel kit it serves apps' panels (both built from frontend/: page_build.py), its actors' avatars and what they say, and its icons as an app
 # the interface as data: the definition, the capabilities, the manifest's JSON Schema, and the test vectors
 galaxia_interface = ["data/*.json", "vectors/*.json"]
 agent_layer = ["coordination/gatherer_agent.md", "api/data/*.json"]

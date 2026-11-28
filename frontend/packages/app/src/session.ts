@@ -1,4 +1,4 @@
-// An app connected: its connection (the protocol's Peer over a Pipe), its handlers, and what serves the dashboard's
+// An app connected: its connection (the protocol's Peer over a Pipe), its handlers, and what serves the platform's
 // calls of them (the definition's handlers) -- as galaxia_app's Session is.
 import { definitionName, Peer, Streamed, type GalaxiaStream, type Incoming, type Message } from "@galaxia/protocol";
 import { callerOf, frameOf, instanceOf, Link, Request, Response, ToolResult, type Instance } from "./answers.ts";
@@ -8,7 +8,7 @@ import type { Pipe } from "./pipe.ts";
 import type { Galaxia, Here } from "./types.ts";
 
 type Fn = (...a: never[]) => unknown;
-/** What the dashboard puts in a request's query itself, left out of what a GET route is given. */
+/** What the platform puts in a request's query itself, left out of what a GET route is given. */
 export const HOST_QUERY = ["_here", "_panel", "gatherer", "instance"];
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
@@ -70,7 +70,7 @@ export class Session {
     return this.pipe.isOpen;
   }
 
-  /** A call to the dashboard: its answer; its failure a GalaxiaError of its kind. */
+  /** A call to the platform: its answer; its failure a GalaxiaError of its kind. */
   async call(name: string, args: Record<string, unknown>): Promise<unknown> {
     try {
       return await this.peer.ask(name, args).promise;
@@ -125,7 +125,7 @@ export class Session {
     }
   }
 
-  /** A handler of the definition's, called by the dashboard. */
+  /** A handler of the definition's, called by the platform. */
   async serve(call: string, args: Record<string, unknown>, inc: Incoming): Promise<unknown> {
     const h = this.handlers;
     const fn = h[call] as Fn | undefined;

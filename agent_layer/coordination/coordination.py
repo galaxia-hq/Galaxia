@@ -1,6 +1,6 @@
 """Actors talking to one another, and the COORDINATOR AGENTS that coordinate them for the user -- through the
-dashboard, which runs them. Every actor of a group is told (the guide, ag's policy) that the others exist and how to
-reach them: `ag actors` (ag/cli/actors.py), run in its shell, asks this dashboard (api/sessions.py's /api/actors/<op>):
+platform, which runs them. Every actor of a group is told (the guide, ag's policy) that the others exist and how to
+reach them: `ag actors` (ag/cli/actors.py), run in its shell, asks this platform (api/sessions.py's /api/actors/<op>):
 
     list      the actors of its group, those not closed (`all`: every one): each one's id, name, status, harness,
               directory, what it was last asked and its recap -- and the coordinator agents over it, the nearest first;
@@ -18,7 +18,7 @@ reach them: `ag actors` (ag/cli/actors.py), run in its shell, asks this dashboar
               starts an agent of its own: the application's side's `start_app_agent`): a new one of the app on the
               directory, its actor attached to it and named as asked -- a DocWriter's (`docwriter`), writing with the
               user there, its edits proposals the user accepts or rejects in DocWriter; a Browser's (`browser`), a
-              Chrome tab in the dashboard the actor and the user use together
+              Chrome tab in the platform the actor and the user use together
     when      the asker told, by an update in its conversation, once an actor's turn is over (WATCHES)
     watches   what the asker asked to be told and has not been yet; `unwatch`, one of them dropped
     save      an actor of its gatherer saved for later, as the bookmark in the list saves one (the application's: its
@@ -31,14 +31,14 @@ reach them: `ag actors` (ag/cli/actors.py), run in its shell, asks this dashboar
     move      actors put in a folder (made if new), or at the gatherer's top
 
 The asker is the actor whose command it is, by the id the command found (its harness's own session variable, else
-sessions.py's ACTOR_VAR, set in every session the dashboard starts): a session started here, by its id or the one it
+sessions.py's ACTOR_VAR, set in every session the platform starts): a session started here, by its id or the one it
 was started under, else any channel of the home's gatherers. Its gatherer is that channel's.
 
 A COORDINATOR AGENT is over a NODE of the list (coordinators.py: a folder in a group, a group, a folder of groups, or
 everything), and over every actor under it. There is none until the user starts one from the page (`ensure`), one a
 node at most. It is a session like any other -- one over a group, or a folder in one, is of that group, so its
 context holds what the user asked the group's actors; one above groups is in a group of its own (`self:<channel>`, as
-an actor on its own) and READS the groups under its node -- kept in the dashboard's table with the role COORDINATOR
+an actor on its own) and READS the groups under its node -- kept in the platform's table with the role COORDINATOR
 and its node `over` (sessions.py), and run with `instructions` added to its harness's own on every run: the file
 gatherer_agent.md beside this module, or the home's own copy of it (<home>/agent_layer/gatherer_agent.md),
 read anew for each run, its node filled in -- a change to it is what the agent is told next.
@@ -49,7 +49,7 @@ coordinator agents over it.
 
 Its channel is PRIVATE: no other actor's context shows what is said in it. The policy reads that from a `role` record
 in it ({role: "coordinator", private: true, over, reads}; ag's proactive_context_manager, `unseen`), which the
-dashboard puts there, and again whenever its node or the groups under it change (`_mark_roles`): the agent sees the
+platform puts there, and again whenever its node or the groups under it change (`_mark_roles`): the agent sees the
 requests of the actors it is shown, they see none of its.
 The messages it and the actors send one another are not shown to the others either (the policy's
 `unshared_openings`, which these envelopes open with).
@@ -214,7 +214,7 @@ def opened(text: str) -> Optional[dict]:
 def instructions(gatherer: str, over: Optional[str] = None, channel: Optional[str] = None) -> str:
     """What the coordinator agent of the session in `gatherer` over the node `over` (none: the group's) is told, on
     every run, besides its harness's own instructions: the INSTRUCTIONS file -- the home's own
-    (<home>/agent_layer/gatherer_agent.md: home_kit's own.py), else the dashboard's -- read anew for each run,
+    (<home>/agent_layer/gatherer_agent.md: home_kit's own.py), else the platform's -- read anew for each run,
     so a change to it is what the next run is told. In it, its node: `{over}` (as its messages name it), `{over_long}`,
     `{reads}` (whose requests it is shown), `{across}` (", across the groups in it" above groups), `{paths}` (how a
     folder's path starts there), `{id}` (its own, `channel`), and `{gatherer}` (the group it runs in)."""
@@ -245,7 +245,7 @@ def instructions(gatherer: str, over: Optional[str] = None, channel: Optional[st
 
 
 class Coordination:
-    """What actors ask the dashboard (module doc), and the watches: `started`, the dashboard's sessions, which run the
+    """What actors ask the platform (module doc), and the watches: `started`, the platform's sessions, which run the
     actors; `ring(gatherer)`, told when a gatherer's actors changed; `application`, the application's side (module
     doc). A new actor may be an app's (`starters`: the apps that start one). Thread-safe: the server's handlers share one, and its watches are looked at
     on a thread of its own, until `close`."""
@@ -320,7 +320,7 @@ class Coordination:
         raise CoordinationError(f"no actor {actor} in this platform's home ({sessions.home.GALAXIA})")
 
     def coordinators(self, rows: Optional[List[dict]] = None) -> Dict[str, dict]:
-        """{node: its coordinator agent's session}, as the dashboard's table has them (coordinators.py): one a node, the
+        """{node: its coordinator agent's session}, as the platform's table has them (coordinators.py): one a node, the
         first made."""
         rows = self.started.list() if rows is None else rows
         out: Dict[str, dict] = {}
@@ -329,7 +329,7 @@ class Coordination:
         return out
 
     def coordinator(self, gatherer: str) -> Optional[dict]:
-        """The coordinator agent over the group `gatherer`, as the dashboard's table has it; None while it has none."""
+        """The coordinator agent over the group `gatherer`, as the platform's table has it; None while it has none."""
         return self.coordinators().get(coordinators.group_node(gatherer))
 
     def ensure(self, node: str, cwd: Optional[str] = None, harness: Optional[str] = None,
@@ -338,7 +338,7 @@ class Coordination:
         `cwd` (else the user's home), on `harness` (else the first harness that can run here, in harness_kit's order)
         and `model`. One over a group, or a folder in one, is a session of that group; one above groups, a session in a
         group of its own run under a group under its node, its `group` record and its role record in before its first
-        call, as an actor started on its own (groups.py's `start_alone`). As the dashboard's table has it."""
+        call, as an actor started on its own (groups.py's `start_alone`). As the platform's table has it."""
         node = str(node or "").strip()
         if node.startswith(ALONE):
             raise CoordinationError("an actor on its own has no coordinator agent")
@@ -650,7 +650,7 @@ class Coordination:
         found = starters
         if len(asked) > 1:
             raise CoordinationError("an actor is one app's at most: " + " or ".join(f"--{n} alone" for n in asked))
-        if asked and asked[0] not in found:               # an app this dashboard's host has none of (or no host)
+        if asked and asked[0] not in found:               # an app this platform's host has none of (or no host)
             raise CoordinationError(f"no app named {asked[0]} here starts an agent of its own: `ag actors apps` lists "
                                     f"those that do")
         chosen = [found[n] for n in asked]
@@ -695,7 +695,7 @@ class Coordination:
     def _new_with_app(self, app: str, gatherer: str, cwd: str, harness: str, model: Optional[str],
                       name: Optional[str]) -> Tuple[dict, dict]:
         """A new instance of the app on `cwd` and its actor (the application's side's `start_app_agent`), named
-        `name`, else as the app names it: (its actor's session, as the dashboard's table has it; {key, root})."""
+        `name`, else as the app names it: (its actor's session, as the platform's table has it; {key, root})."""
         try:
             got = self.application.start_app_agent(app, gatherer, cwd, harness, model, name)
         except AgentAPIError as exc:
@@ -946,7 +946,7 @@ class Coordination:
         return top
 
     def tree_text(self, actor: str, where: str = "") -> str:
-        """dashboard_ls (tool_gateway.py's AG_TOOLS), `ag tasks`: what is in one place of the list, as text an agent
+        """platform_ls (tool_gateway.py's AG_TOOLS), `ag tasks`: what is in one place of the list, as text an agent
         reads -- a folder's folders, its tasks, and the actors and app instances in it that are in no task; a task's
         actors and apps. `where`: a folder's path, `task:<id>`, `/` (the group's top; above groups, the groups), or ""
         (the asker's own folder). Only what `ag actors` reaches (`_scope`). Its tasks and apps, the application's (its
@@ -1058,7 +1058,7 @@ class Coordination:
             out.append(f"  ({closed} closed actor(s) not listed)")
         if len(out) == 1:
             out.append("  (nothing here)")
-        out.append("A folder: dashboard_ls <its path>. A task: dashboard_ls task:<id>. The top: dashboard_ls /.")
+        out.append("A folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /.")
         return "\n".join(out)
 
     def folder(self, actor: str, do: str, name: str, to: str = "", group: Optional[str] = None) -> dict:
@@ -1137,7 +1137,7 @@ class Coordination:
 
     def _deliver(self, gatherer: str, to: dict, body: str) -> dict:
         """`body` typed into the actor `to`'s terminal, as Chat sends a message (sessions.py's `send`): its session
-        taken into the dashboard's table first, if it was not started here (`adopt`). Refused (NotAtBox), nothing typed,
+        taken into the platform's table first, if it was not started here (`adopt`). Refused (NotAtBox), nothing typed,
         while its message box cannot take it -- a dialog or a question open in its terminal, or something typed there
         and not sent: said to the sender as what it can do about it."""
         s = to.get("session")
@@ -1259,7 +1259,7 @@ class Coordination:
         return True
 
     def _watcher(self, w: sqlite3.Row, g: str) -> dict:
-        """The watch's watcher, as an actor of `g`, else as the dashboard's table has it."""
+        """The watch's watcher, as an actor of `g`, else as the platform's table has it."""
         rows = self.started.list()
         watcher = next((x for x in data.gatherer_actors(g, rows) if x["channel"] == w["watcher"]), None)
         if watcher is None:
@@ -1316,7 +1316,7 @@ class Coordination:
         `role` record in it, put in by ag (actions.py's `record`) once its gatherer has a database -- the channel the
         session's id, whatever its harness (`ag --channel`) -- and again whenever what it should say changed
         (a folder moved, a group put into or out of a folder of groups), never twice the same: what the channel holds is
-        read once a dashboard's run, then kept (`marked`). A coordinator agent over a node no longer there (its folder
+        read once a platform's run, then kept (`marked`). A coordinator agent over a node no longer there (its folder
         deleted) is closed, once."""
         rows = [r for r in self.started.list() if r.get("role") == COORDINATOR]
         if not rows:
@@ -1344,7 +1344,7 @@ class Coordination:
                 self.marked[ch] = want
 
     def _orphaned(self, row: dict) -> None:
-        """A coordinator agent whose node is gone (its folder deleted): closed, once a dashboard's run -- it is over
+        """A coordinator agent whose node is gone (its folder deleted): closed, once a platform's run -- it is over
         nothing now, and no message goes to it."""
         ch = row["session_id"]
         with self.lock:
@@ -1380,7 +1380,7 @@ class Scope(NamedTuple):
     node: Optional[str]             # a coordinator agent's node (coordinators.py); None for an actor
     place: List[str]                # the path of nodes down to it: its folder's; a coordinator agent's, its node's
     tree: "coordinators.Tree"
-    rows: List[dict]                # the dashboard's sessions
+    rows: List[dict]                # the platform's sessions
     by_node: Dict[str, dict]        # {node: its coordinator agent's session}
     over: List[dict]                # the coordinator agents over it, the nearest first
     inside: List[dict]              # a coordinator agent's: those under its node

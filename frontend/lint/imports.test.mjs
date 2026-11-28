@@ -34,7 +34,7 @@ describe("the boundaries between packages", () => {
       await rules(
         "frontend/compositor/src/features/x.ts",
         'import { plural } from "@galaxia/ui/format";\nimport { PROTOCOL } from "@galaxia/protocol";\n' +
-          'import { useDashboard } from "../core/store";\nimport fs from "node:fs";\nexport const x = [plural, PROTOCOL, useDashboard, fs];\n',
+          'import { usePlatform } from "../core/store";\nimport fs from "node:fs";\nexport const x = [plural, PROTOCOL, usePlatform, fs];\n',
       ),
       [],
     );
@@ -46,7 +46,7 @@ describe("the boundaries between packages", () => {
 
   it("fail a package that imports one its package.json does not name -- however it is imported", async () => {
     for (const code of [
-      'import { useDashboard } from "@galaxia/compositor";\nexport const x = useDashboard;\n',
+      'import { usePlatform } from "@galaxia/compositor";\nexport const x = usePlatform;\n',
       'export * from "left-pad";\n',
       'export const x = import("zustand");\n',
       'export type K = typeof import("left-pad");\n',

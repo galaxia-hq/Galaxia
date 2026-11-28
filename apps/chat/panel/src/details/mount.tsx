@@ -3,7 +3,7 @@
 // the same from draw to draw -- the page's patch() finds it where it is and leaves it there, so what is open, scrolled
 // or hovered in it stays. Drawn as the page draws, at once (flushSync), for the actor the page hands it; between the
 // page's draws, it draws itself as what it shows changes (the read picked, its context fetched, the types shown). And,
-// for code that builds nodes -- the reader's own views (agDashboard), the old page's views -- its parts, each a node of
+// for code that builds nodes -- the reader's own views (agPlatform), the old page's views -- its parts, each a node of
 // its own (core/ui/node.tsx).
 import { flushSync } from "react-dom";
 import { viewFrame } from "../core/ui/frame";
@@ -48,7 +48,7 @@ export const drawMessages = (f: MsgFrame, name: string): HTMLDivElement =>
 /** The actors the panes show now: the reads picked on their size charts kept, the others' let go of. */
 export const detailsShown = (keys: string[]): void => usePicked.getState().shown(keys);
 
-// The parts, as nodes (agDashboard's contextItem, columns, typeChips, contextCard and sizeCard).
+// The parts, as nodes (agPlatform's contextItem, columns, typeChips, contextCard and sizeCard).
 const attrs = (a: Record<string, string>) => {
   const { className, ...rest } = a;
   return className ? { class: className, ...rest } : rest;

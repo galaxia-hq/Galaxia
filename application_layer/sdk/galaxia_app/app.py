@@ -1,6 +1,6 @@
 """An app's backend, written with the `galaxia` object (the interface's definition): a plain program that connects,
 registers its handlers on the object, and runs -- over its stdin and stdout (galaxia_interface's protocol.py), as the
-dashboard starts it.
+platform starts it.
 
     from galaxia_app import connect
 
@@ -14,13 +14,13 @@ dashboard starts it.
     if __name__ == "__main__":
         galaxia = connect()                           # the hello; the same object for every later connect()
         setup(galaxia)
-        galaxia.run()                                 # served until the dashboard closes the connection
+        galaxia.run()                                 # served until the platform closes the connection
         ...                                           # (what follows: its cleanup)
 
-Its manifest's command runs it: `["python", "-m", "notepad.backend"]`. A process the dashboard starts is marked
+Its manifest's command runs it: `["python", "-m", "notepad.backend"]`. A process the platform starts is marked
 (NAME_ENV); importing galaxia_app in it takes the protocol's stdin and stdout at once (`take_stdio`), so a print -- even
 as a module is imported -- lands in the log; its children inherit neither the pipes nor the mark. `connect()` in a
-process the dashboard did not start raises, saying so (test it with galaxia_app.testing's FakeGalaxia).
+process the platform did not start raises, saying so (test it with galaxia_app.testing's FakeGalaxia).
 
 The object (`Galaxia`: `connect()`'s, or the one FakeGalaxia gives a setup function), each part a class of calls.py's
 -- generated from the definition, each call a typed method -- and of parts.py's (its registrations, and the library's
@@ -35,9 +35,9 @@ own calls):
     galaxia.data.folder()             its own folder: <home>/apps/<name>/data; data.home() the home's (1.2)
     galaxia.settings.get()            its [[settings]], as the user set them (1.2)
     galaxia.events.on(types, fn)      fn(here, event) for each event of each open instance, as it comes (1.2)
-    galaxia.has("agents.interrupt")   whether the dashboard serves that call (its hello's list)
-    galaxia.app, galaxia.label, galaxia.protocol     its name and label; the protocol version the dashboard speaks
-    galaxia.run()                     its handlers served until the dashboard closes the connection
+    galaxia.has("agents.interrupt")   whether the platform serves that call (its hello's list)
+    galaxia.app, galaxia.label, galaxia.protocol     its name and label; the protocol version the platform speaks
+    galaxia.run()                     its handlers served until the platform closes the connection
 
 A call blocks until it is answered; its failure raises `Refused`, `NotFound`, `Gone`, `Invalid` (the interface's
 errors.py), or a GalaxiaError of another kind. A call answered by a stream (definition's `stream`: agents.states,
@@ -65,7 +65,7 @@ registration also a decorator, giving back the function (`@galaxia.tools.handle(
     galaxia.requests.handle(fn)             fn(here or None, Request) -> a Response (or text, JSON,
                                             bytes), for what no route takes; Response.events / .chunks /
                                             .stream (frames): a stream; Response.file_at: a file the
-                                            dashboard serves, ranges too                              ("request")
+                                            platform serves, ranges too                              ("request")
     galaxia.panels.on_open(fn)              fn(here, panel): a panel of the instance connected        ("panel_opened")
     galaxia.panels.on_close(fn)             fn(here, panel): that panel gone                           ("panel_closed")
     galaxia.settings.on_change(fn)          fn(settings): the user changed its settings               ("settings_changed")
@@ -79,7 +79,7 @@ program registers first is all there. A handler that raises a GalaxiaError answe
 as an error result); any other exception too, as an error of kind "error", its traceback in the app's log (stderr).
 
 The app's clock is held behind the computer's when CLOCK_ENV says by how much (a test harness's fixed clock): as
-galaxia_app is imported in a process the dashboard started, before the app's own modules take time.time. The protocol's stdout is its own: once it has the real one, file descriptor 1 is the log (stderr), and `sys.stdout`
+galaxia_app is imported in a process the platform started, before the app's own modules take time.time. The protocol's stdout is its own: once it has the real one, file descriptor 1 is the log (stderr), and `sys.stdout`
 with it, so a stray print -- the app's, a library's, a child process's -- lands in the log rather than in the protocol.
 Its stdin is the protocol's alone too (fd 0 is then /dev/null). Standard library only."""
 
@@ -112,11 +112,11 @@ REGISTERED = {
 }
 #: A route's failure, by its kind, as the status the panel's request is answered with ({"error": kind, "message"}).
 STATUS = {"invalid": 400, "refused": 403, "not_found": 404, "busy": 409}
-#: What the dashboard puts in a request's query itself, left out of what a GET route is given.
+#: What the platform puts in a request's query itself, left out of what a GET route is given.
 HOST_QUERY = ("_here", "_panel", "gatherer", "instance")
-NAME_ENV = "GALAXIA_APP"          # the app's name, which the dashboard starts it with
+NAME_ENV = "GALAXIA_APP"          # the app's name, which the platform starts it with
 #: Seconds the app's clock is behind the computer's: a test harness's fixed clock (application_layer.testing.serve,
-#: whose dashboard runs at its test home's time), which an app's process started by that dashboard keeps too.
+#: whose platform runs at its test home's time), which an app's process started by that platform keeps too.
 CLOCK_ENV = "GALAXIA_CLOCK_BEHIND"
 
 
@@ -125,7 +125,7 @@ CLOCK_ENV = "GALAXIA_CLOCK_BEHIND"
 
 @dataclass(frozen=True)
 class Instance:
-    """One opened copy of the app: `id` the dashboard's, `gatherer` its group, `folder` what it works on (an app with
+    """One opened copy of the app: `id` the platform's, `gatherer` its group, `folder` what it works on (an app with
     one per folder); `title` and `data` the app's own (what `on_open` sets); `name` what the user called it."""
     id: str
     app: str = ""
@@ -216,8 +216,8 @@ class ToolResult:
 
 @dataclass
 class Request:
-    """A request its panel made of the backend (/api/<path> on the app's origin): `query` holds the dashboard's own
-    `_here` -- "1" when the page asking is on the dashboard's machine; `panel` (1.2), the panel that asked, its id as
+    """A request its panel made of the backend (/api/<path> on the app's origin): `query` holds the platform's own
+    `_here` -- "1" when the page asking is on the platform's machine; `panel` (1.2), the panel that asked, its id as
     panels.on_open gave it (None: a request that names none -- a URL in an <img>, a link)."""
     method: str
     path: str
@@ -278,7 +278,7 @@ class Response:
     """The answer to a panel's request: a status, a body, headers -- or a stream (`events`: server-sent events, each
     item (name, JSON value); `chunks`: a body sent as each piece of bytes comes, a screen's frames say; `stream`
     (1.2): frames, each {head, data}), relayed to the panel as it comes -- or a file on disk (`file_at`), which the
-    dashboard serves itself, in the ranges asked for."""
+    platform serves itself, in the ranges asked for."""
 
     stream = _StreamOrItems()
 
@@ -320,9 +320,9 @@ class Response:
     @classmethod
     def file_at(cls, path: str, media_type: str = "", filename: str = "", download: bool = False,
                 headers: Optional[Dict[str, str]] = None, root: Optional[str] = None) -> "Response":
-        """The file at `path` (absolute), served by the dashboard from disk -- in the ranges the page asks for (a video it
+        """The file at `path` (absolute), served by the platform from disk -- in the ranges the page asks for (a video it
         seeks in, a large PDF), never through the app's stdout -- as `media_type` (guessed from its name when not
-        given), inline, or (`download`) to be saved as `filename`. The dashboard serves only a regular file under the
+        given), inline, or (`download`) to be saved as `filename`. The platform serves only a regular file under the
         folders the app may serve: its data folder (`galaxia.data.folder()`), the instance's folder, the app's own
         folder; or, for an app asking `docs`, one under `root` (absolute), as the shared files reach it. Any other is
         refused (403); none there, 404. Protocol 1.1."""
@@ -420,7 +420,7 @@ class Galaxia(calls.GalaxiaParts):
         return Here(self._session, Instance.from_dict(instance))
 
     def has(self, call: str) -> bool:
-        """Whether the dashboard serves `call` (its hello's list): a newer call, on an older dashboard, it may not."""
+        """Whether the platform serves `call` (its hello's list): a newer call, on an older platform, it may not."""
         return call in self._calls
 
     def takes_over(self, fn: Callable[[Instance], int]) -> Callable:
@@ -431,7 +431,7 @@ class Galaxia(calls.GalaxiaParts):
 
     def run(self) -> None:
         """Its handlers served -- those it registered; a call that came before now, waiting for it, answered first --
-        until the dashboard closes the connection (or the dashboard goes): then it returns, and what follows it in the
+        until the platform closes the connection (or the platform goes): then it returns, and what follows it in the
         program is its cleanup."""
         s = self._session
         s.started.set()
@@ -443,7 +443,7 @@ class Galaxia(calls.GalaxiaParts):
             f.close()
 
 
-# ---------------------------------------------------------------- serving the dashboard
+# ---------------------------------------------------------------- serving the platform
 
 
 class Session:
@@ -477,7 +477,7 @@ class Session:
         return self.conn.request(name, args, self.timeout)
 
     def up(self) -> bool:
-        """Whether its connection to the dashboard is up."""
+        """Whether its connection to the platform is up."""
         return self.conn is not None and not self.conn.closed.is_set()
 
     def at(self, d: Any) -> Here:
@@ -503,7 +503,7 @@ class Session:
             e.gone(instance_id)
 
     def serve(self, call: str, args: dict, incoming: Incoming) -> Any:
-        """A handler of definition.HANDLERS, called by the dashboard (module doc)."""
+        """A handler of definition.HANDLERS, called by the platform (module doc)."""
         self.started.wait()
         if self.failed is not None:
             raise Gone(f"{self.name} failed to start: {self.failed}")
@@ -524,7 +524,7 @@ class Session:
                 inst = Instance(**{**inst.to_dict(), **{k: v for k, v in got.items() if k in ("title", "data")}})
             elif got is not None:
                 raise Invalid(f"open: answered {type(got).__name__}; an instance's {{title, data}}, or None")
-            if self.each:                                               # followed once the dashboard keeps it
+            if self.each:                                               # followed once the platform keeps it
                 later = threading.Timer(0.2, self._seen, args=(inst,))
                 later.daemon = True
                 later.start()
@@ -597,7 +597,7 @@ class Session:
         if r is None:
             fn = self.handlers.get("request")
             r = Response.of(fn(here, req)) if fn else Response(404, b"not found")
-        if r.file is not None:                    # the dashboard serves it from disk (Response.file_at)
+        if r.file is not None:                    # the platform serves it from disk (Response.file_at)
             return {"status": int(r.status), "headers": dict(r.headers), "file": dict(r.file)}
         if r.stream is None:
             return {"status": int(r.status), "headers": dict(r.headers), "body": bytes(r.body or b"")}
@@ -711,10 +711,10 @@ def connect(setup: Callable[["Galaxia"], Any], reader: Any, writer: Any, name: s
 
 def connect(setup: Optional[Callable[["Galaxia"], Any]] = None, reader: Any = None, writer: Any = None,
             name: Optional[str] = None) -> Any:
-    """`connect()`: this process's `galaxia` object -- the first call says hello to the dashboard over the process's
+    """`connect()`: this process's `galaxia` object -- the first call says hello to the platform over the process's
     stdin and stdout; every later one, from any module or thread, gives the same object. Its handlers are served once
-    the program says `galaxia.run()`. GalaxiaError (kind "not_started"): a process the dashboard did not start. The
-    dashboard refusing it (another major): said on stderr, and the process ends (exit status 3).
+    the program says `galaxia.run()`. GalaxiaError (kind "not_started"): a process the platform did not start. The
+    platform refusing it (another major): said on stderr, and the process ends (exit status 3).
 
     `connect(setup, reader, writer, name)` (a function given the object): the Session over those -- what FakeGalaxia
     connects an app with."""
@@ -726,7 +726,7 @@ def connect(setup: Optional[Callable[["Galaxia"], Any]] = None, reader: Any = No
             return _PROCESS
         label = _STARTED_AS or os.environ.get(NAME_ENV) or ""
         if not label:
-            raise GalaxiaError("not started by Galaxia: run it from the dashboard, or test it with galaxia_app.testing "
+            raise GalaxiaError("not started by Galaxia: run it from the platform, or test it with galaxia_app.testing "
                                "(FakeGalaxia)", "not_started")
         reader, writer = take_stdio()
         held_clock()
@@ -752,13 +752,13 @@ def app_label(default: str = "") -> str:
 
 _STDIO: Optional[tuple] = None
 _HELD = False
-_STARTED_AS: Optional[str] = None           # the name the dashboard started it with (NAME_ENV), taken with the pipes
+_STARTED_AS: Optional[str] = None           # the name the platform started it with (NAME_ENV), taken with the pipes
 
 
 def held_clock() -> None:
-    """time.time held behind the computer's clock by CLOCK_ENV's seconds, when it says some: a test harness's dashboard
+    """time.time held behind the computer's clock by CLOCK_ENV's seconds, when it says some: a test harness's platform
     on its fixed clock starts its apps' processes so, and each then reads the same time as it. Once; as galaxia_app is
-    imported in a process the dashboard started (before the app's own modules, which import it first), so a default
+    imported in a process the platform started (before the app's own modules, which import it first), so a default
     taken from time.time is the held one too."""
     global _HELD
     behind = os.environ.get(CLOCK_ENV)
@@ -772,9 +772,9 @@ def held_clock() -> None:
 
 def take_stdio() -> tuple:
     """The process's real stdin and stdout, the protocol's from now on -> (reader, writer); fd 1 (and `sys.stdout`) the
-    log, fd 0 /dev/null; the protocol's pipes held on descriptors its children do not inherit, and the dashboard's mark
+    log, fd 0 /dev/null; the protocol's pipes held on descriptors its children do not inherit, and the platform's mark
     (NAME_ENV) taken out of its environment, which they do -- a child that imports galaxia_app is no app. Once: taken
-    again, the same pair. Importing galaxia_app in a process the dashboard started takes them, so what is printed as a
+    again, the same pair. Importing galaxia_app in a process the platform started takes them, so what is printed as a
     module is imported is the log's too."""
     global _STDIO, _STARTED_AS
     if _STDIO is None:

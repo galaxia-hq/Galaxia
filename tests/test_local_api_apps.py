@@ -2,7 +2,7 @@
 `app_events`; an app's own agents are started, messaged (the app their sender) and named through it (app_agents.py);
 who may use an app's instance is asked of it (access.py, task_links.py, tool_gateway.py); the groups and the files'
 writers are its transitional calls; and the apps' MCP server reads the sessions in a thread, never holding up the
-dashboard's other requests while their lock is held."""
+platform's other requests while their lock is held."""
 import http.client
 import json
 import os
@@ -31,7 +31,7 @@ from agent_layer.runtime import sessions  # noqa: E402
 from application_layer.server.app_backend import AppError, Instance  # noqa: E402
 from application_layer.testing.home import HomeBase  # noqa: E402
 from home_kit.home import db_path  # noqa: E402
-from test_dashboard_app_host import GatewayBase, HostBase, insert_here  # noqa: E402
+from test_platform_app_host import GatewayBase, HostBase, insert_here  # noqa: E402
 from test_local_api_agents import AgentsBase  # noqa: E402
 import socket_mode  # noqa: E402
 
@@ -399,7 +399,7 @@ class ReachTest(unittest.TestCase):
 @socket_mode.in_process("the sessions' rows and their lock, faked (Sessions.list, .lock)")
 class McpServedTest(GatewayBase):
     """/mcp/<actor> reads the sessions in a thread: their lock held (a start holds it, at times for seconds), the
-    dashboard's other requests are answered meanwhile, and the call once it is let go."""
+    platform's other requests are answered meanwhile, and the call once it is let go."""
 
     def setUp(self):
         super().setUp()
@@ -449,7 +449,7 @@ class McpServedTest(GatewayBase):
         status, got = self.post("/api/apps/agent/call", {"actor": "c1", "tool": "notes_add", "args": {"text": "milk"}})
         self.assertEqual((status, got["content"][0]["text"]), (200, "kept"))
         status, got = self.post("/api/apps/agent", {"actor": "zzz"})
-        self.assertEqual((status, got["error"]), (404, "zzz: not an actor this dashboard runs"))
+        self.assertEqual((status, got["error"]), (404, "zzz: not an actor this platform runs"))
 
 
 if __name__ == "__main__":

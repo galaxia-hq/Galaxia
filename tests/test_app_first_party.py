@@ -139,7 +139,7 @@ class FirstPartyTest(unittest.TestCase):
                     rules.check(elsewhere, PROBE.name, args, (), way, first_party=False)
                 with self.assertRaisesRegex(Refused, r"capabilities\.chat"):
                     rules.check(asks_not, PROBE.name, args, (), way, first_party=True)
-            with mock.patch.object(finding, "SHIPPED", shipped):      # the dashboard's check: where it finds it
+            with mock.patch.object(finding, "SHIPPED", shipped):      # the platform's check: where it finds it
                 host = StubHost(first)
                 capabilities.check(host, "pane", host.inst, PROBE.name, args, "panel")
                 other = StubHost(elsewhere)

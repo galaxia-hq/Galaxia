@@ -1,5 +1,5 @@
 // Esc, as in the harness's own terminal: the agent's turn interrupted -- the key typed into the session's terminal, which
-// the dashboard runs: the system tier's agents.interrupt, through the page's `galaxia` (core/features/galaxia.ts), as
+// the platform runs: the system tier's agents.interrupt, through the page's `galaxia` (core/features/galaxia.ts), as
 // Chat's frame will send it. Only while it works or asks (an idle Claude Code takes Esc twice for its rewind; one
 // starting, for "No" to trusting its folder) -- which the call checks too -- and once a second. And the message the
 // harness took back on an Esc before any of its answer came (data.py's `taken_back`), put in Chat's message box as it
@@ -13,9 +13,9 @@ import type { Actor } from "./types";
 /** "Interrupting…" shown at most this long, if the turn goes on. */
 export const INTERRUPTING_MS = 10000;
 
-/** Whether an Esc would interrupt the actor: its session's terminal the dashboard's, not starting, and the actor at work
+/** Whether an Esc would interrupt the actor: its session's terminal the platform's, not starting, and the actor at work
  * or asking -- or its view says so (a turn opening, at work), or a message sent from here into its terminal is pending:
- * its turn under way before the dashboard has heard of it (the key waits for the message's Enter: sessions.py's `type`)
+ * its turn under way before the platform has heard of it (the key waits for the message's Enter: sessions.py's `type`)
  * -- not into a terminal the message opened, which may ask first whether to trust the folder, where Esc is "No". Not a
  * build of its context, idle. */
 export function canInterrupt(actor: string, info: Actor | null | undefined): boolean {
@@ -54,7 +54,7 @@ export const interruptOver = (actor: string): void => {
 };
 
 // The message the harness took back is in its input box untouched, as sessions.py's `took_back` reads it: what was last
-// typed into its terminal, the dashboard's, is the key that stopped the turn, after the call before (`since`).
+// typed into its terminal, the platform's, is the key that stopped the turn, after the call before (`since`).
 const takenBack = (actor: string, info: Actor | null | undefined) =>
   viewOf(actor)?.taken_back || info?.taken_back || null;
 
@@ -66,7 +66,7 @@ export function untouched(actor: string, info: Actor | null | undefined): boolea
 
 // What was put in the box, by the actor ({at, text}), kept in the tab as drafts are, so a reload does not put back what
 // was cleared.
-const REFILLED_KEY = "ag-dashboard-refilled";
+const REFILLED_KEY = "ag-platform-refilled";
 const refilledHere: Record<string, { at?: number | null; text: string }> = {};
 function refills(): Record<string, { at?: number | null; text: string }> {
   try {

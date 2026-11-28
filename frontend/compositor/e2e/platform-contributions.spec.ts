@@ -2,7 +2,7 @@
 // by the page at its own points -- the command palette, the top bar's status, a tab's menu, a panel frame's menu -- and,
 // until the Sidebar is an app, an actor row's menu and badges in the list; each command run in the app's own process,
 // given what it was picked on alone. The test app is Beacon (tests/platform_apps/beacon/), on the platform's own
-// dashboard (playwright.config.ts's "platform" projects).
+// platform (playwright.config.ts's "platform" projects).
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { CLAUDE, open } from "./home";
 import { openSettings, settings } from "./settings-app";
@@ -36,7 +36,7 @@ test("the command palette lists every command an app puts there, and runs the on
   await open(page);
   await expect(page.locator("#top-status .top-palette")).toBeVisible(); // (an app lists a command there)
   const item = page.locator("#top-status .top-item[data-app=beacon]");
-  // (none set, none shown; Beacon's count is its backend's, kept across this dashboard's tests)
+  // (none set, none shown; Beacon's count is its backend's, kept across this platform's tests)
   await side(page)
     .locator("#agents")
     .click({ position: { x: 4, y: 4 } }); // (the keys the page's)

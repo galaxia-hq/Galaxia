@@ -1,4 +1,4 @@
-// A panel and the page around it: the messages between a panel's frame and the dashboard's page, by postMessage to the
+// A panel and the page around it: the messages between a panel's frame and the platform's page, by postMessage to the
 // page's origin alone -- the `ui` calls that act on the page in front of the user, and the kit's own ("_..."); the page's
 // answers; and what the page tells the panel on its own. The page's side is frontend/compositor's features/apps/host.ts.
 //
@@ -82,7 +82,7 @@ export class PageCalls {
     const id = ++this.#seq;
     const promise = new Promise<unknown>((resolve, reject) => {
       const timer = setTimeout(() => {
-        if (this.#waiting.delete(id)) reject(new Error(`${op}: the dashboard did not answer in ${PAGE_WAIT / 1000} s`));
+        if (this.#waiting.delete(id)) reject(new Error(`${op}: the platform did not answer in ${PAGE_WAIT / 1000} s`));
       }, PAGE_WAIT);
       const settle =
         <T>(fn: (v: T) => void) =>

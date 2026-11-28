@@ -13,7 +13,7 @@ import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(DESKTOP, "..", ".."); // the repository: this folder is its frontend/desktop/
 const PYTHON = process.env.AG_PYTHON || "";
-test.skip(!PYTHON, "AG_PYTHON (a Python with ag's dashboard packages) is needed to run real dashboards");
+test.skip(!PYTHON, "AG_PYTHON (a Python with ag's platform packages) is needed to run real platforms");
 test.skip(!BROWSER_APP, NO_BROWSER_APP);
 
 let scratch = "";
@@ -21,14 +21,14 @@ let home = "";
 let port = 0;
 let site = "";
 let agent = "";
-let dashboard: ChildProcess | null = null;
+let platform: ChildProcess | null = null;
 let siteServer: http.Server | null = null;
 
 function env(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) out[k] = v;
-  for (const k of ["AG_ACTOR", "AG_DASHBOARD", "AG_COMMAND", "ANTHROPIC_BASE_URL"]) delete out[k];
-  out.GALAXIA_DAEMON_STOPS_WITH_DASHBOARD = "1"; // its agent daemon stopped with the test's dashboard
+  for (const k of ["AG_ACTOR", "AG_PLATFORM", "AG_COMMAND", "ANTHROPIC_BASE_URL"]) delete out[k];
+  out.GALAXIA_DAEMON_STOPS_WITH_PLATFORM = "1"; // its agent daemon stopped with the test's platform
   Object.assign(out, appsEnv(true)); // no index of apps; the Browser app (e2e/apps.ts)
   return out;
 }
@@ -39,7 +39,7 @@ const freePort = () =>
       s.close(() => resolve(p));
     });
   });
-/** A request to the dashboard, as its page makes one: its JSON answer. */
+/** A request to the platform, as its page makes one: its JSON answer. */
 function ask(route: string, body?: unknown): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     const data = body === undefined ? undefined : JSON.stringify(body);
@@ -106,7 +106,7 @@ test.beforeAll(async () => {
     "from ag.ag_harness.home import home",
     "h = home(); h.ensure()",
     "p = os.path.join(h.root, 'config.toml'); s = open(p).read()",
-    "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1) + '\\n[dashboard]\\nchat = \"headless\"\\n')",
+    "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1) + '\\n[platform]\\nchat = \"headless\"\\n')",
     "home().manager('g').init('g')",
   ].join("\n")], { cwd: REPO, env: { ...env(), AG_HOME: path.join(home, "ag") } });
   siteServer = http.createServer((req, res) => {
@@ -118,7 +118,7 @@ test.beforeAll(async () => {
   site = `http://127.0.0.1:${(siteServer.address() as AddressInfo).port}/`;
   port = await freePort();
   const withAg = { ...env(), AG_COMMAND: `${PYTHON} -m ag.cli` };
-  dashboard = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
+  platform = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
   await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
   // an actor with no Browser (its agent not started: the home's chat is headless)
@@ -126,9 +126,9 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (dashboard && dashboard.exitCode === null) {
-    const gone = new Promise((r) => dashboard!.once("exit", r));
-    dashboard.kill();
+  if (platform && platform.exitCode === null) {
+    const gone = new Promise((r) => platform!.once("exit", r));
+    platform.kill();
     await gone;
   }
   siteServer?.close();

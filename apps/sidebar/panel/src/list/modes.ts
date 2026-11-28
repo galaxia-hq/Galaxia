@@ -52,7 +52,7 @@ export function renderFolded(): void {
 // The rail drilled into a gatherer or a folder: only the tree from there, under "Up" and "Root". `railAt`: {g, f} (a
 // gatherer's name, a folder's id; f null: the gatherer's top), or null: every gatherer. Kept across reloads; gone (a
 // folder deleted, a gatherer hidden): its gatherer's top, or every gatherer.
-const RAIL_AT_KEY = "ag-dashboard-rail-at";
+const RAIL_AT_KEY = "ag-platform-rail-at";
 export let railAt: RailAt | null = (() => {
   const v = prefs.json(RAIL_AT_KEY) as { at?: RailAt } | null;
   return v && v.at && typeof v.at.g === "string" ? v.at : null;
@@ -77,7 +77,7 @@ export const drawTotals = (t: Totals): void => void t; // (the top bar's: the pa
 // The rail shows only what the reader checks at its foot, over every gatherer and drilled in alike, kept in this
 // browser, each unchecked at first: "folders" -- unchecked, only the folders with an actor not closed in them, at any
 // depth; "saved", "closed" -- their lines (unchecked, none: only those of them open in a pane, in view).
-const RAIL_SHOW_KEY = "ag-dashboard-rail-show";
+const RAIL_SHOW_KEY = "ag-platform-rail-show";
 const railShow = (() => {
   const v = { folders: false, saved: false, closed: false };
   const k = (prefs.json(RAIL_SHOW_KEY) || {}) as Record<string, unknown>;
@@ -92,7 +92,7 @@ function setRailShow(what: keyof typeof railShow, on: boolean) {
 // A busy folder (an actor not closed in it) is open in the rail unless the reader folded it there (busyFolded, kept in
 // this browser) -- forgotten once it is busy no more, so it opens again the next time; any other folder open or not as
 // the list has it.
-const BUSY_FOLDED_KEY = "ag-dashboard-rail-busy-folded";
+const BUSY_FOLDED_KEY = "ag-platform-rail-busy-folded";
 const busyFolded = new Set((prefs.list(BUSY_FOLDED_KEY) as string[] | null) || []);
 const keepBusyFolded = () => prefs.keep(BUSY_FOLDED_KEY, [...busyFolded]);
 const railOpen = (gname: string, id: number, busy: boolean) =>

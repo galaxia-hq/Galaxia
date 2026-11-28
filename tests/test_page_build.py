@@ -1,4 +1,4 @@
-"""application_layer/server/page_build.py: when the dashboard's page -- and a shipped app's backend (apps/<name>/backend)
+"""application_layer/server/page_build.py: when the platform's page -- and a shipped app's backend (apps/<name>/backend)
 -- counts as built, how pnpm is found, the build's two steps and what a failed one tells, and that it needs nothing but
 the standard library (setup.py loads it before anything is installed). Node, corepack, pnpm and npx are stand-ins on a
 PATH of the test's own."""
@@ -74,11 +74,11 @@ class Base(unittest.TestCase):
 
 class WrongTest(Base):
     def test_not_built(self):
-        self.assertEqual(page_build.wrong(), "the dashboard's page is not built")
+        self.assertEqual(page_build.wrong(), "the platform's page is not built")
 
     def test_the_panel_kit_not_built(self):
         self.built_at(time.time() + 60, kit=False)
-        self.assertEqual(page_build.wrong(), "the dashboard's panel kit is not built")
+        self.assertEqual(page_build.wrong(), "the platform's panel kit is not built")
 
     def test_built_after_its_source_is_right(self):
         self.built_at(time.time() + 60)
@@ -86,7 +86,7 @@ class WrongTest(Base):
 
     def test_a_source_changed_since_the_build(self):
         self.built_at(time.time() - 60)
-        self.assertEqual(page_build.wrong(), "the dashboard's page is older than its source in frontend/ or apps/")
+        self.assertEqual(page_build.wrong(), "the platform's page is older than its source in frontend/ or apps/")
 
     def test_a_lockfile_changed_since_the_build(self):
         self.built_at(time.time() + 60)
@@ -261,7 +261,7 @@ class BuildTest(Base):
         self.corepack(self.builds())
         said = []
         page_build.ensure(said.append)
-        self.assertEqual(said, ["the dashboard's page is not built: building it (the first time: the front end's "
+        self.assertEqual(said, ["the platform's page is not built: building it (the first time: the front end's "
                                 "packages are installed first)"])
         self.assertIsNone(page_build.wrong())
         page_build.ensure(said.append)                     # up to date: nothing done, nothing said
@@ -272,7 +272,7 @@ class BuildTest(Base):
         self.built_at(time.time() - 60)                    # built again (after a pull): quiet, its output told
         said = []
         page_build.ensure(said.append)
-        self.assertEqual(said[0], "the dashboard's page is older than its source in frontend/ or apps/: building it")
+        self.assertEqual(said[0], "the platform's page is older than its source in frontend/ or apps/: building it")
         self.assertIn("boom", said[1])
 
     def test_ensure_leaves_a_package_without_its_source(self):

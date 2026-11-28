@@ -1,5 +1,5 @@
 // The Terminal view over its panel's connection (Chat's panel's `galaxia`: apps/chat's terminal/term.ts): an actor whose terminal
-// the dashboard runs, its view listening through agents.terminal -- what it printed drawn -- and each key typed in it
+// the platform runs, its view listening through agents.terminal -- what it printed drawn -- and each key typed in it
 // going out as agents.type, its bytes after it, as typed. Those two calls are played by the test (no terminal runs on
 // the test home): the stream's item with its bytes, each call recorded.
 import type { Page } from "@playwright/test";

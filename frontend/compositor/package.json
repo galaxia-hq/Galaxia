@@ -1,7 +1,7 @@
 {
   "name": "@galaxia/compositor",
   "private": true,
-  "description": "The page (DESIGN.md, \"The end\": the compositor): the dashboard's front end, built into application_layer/server/static/, tested by Vitest and Playwright",
+  "description": "The page (DESIGN.md, \"The end\": the compositor): the platform's front end, built into application_layer/server/static/, tested by Vitest and Playwright",
   "type": "module",
   "scripts": {
     "dev": "vite",

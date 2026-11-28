@@ -1,5 +1,5 @@
 """The folders the reader keeps a gatherer's actors in: the list's tree, the gatherer its top. Kept in the agent
-layer's own database (home_kit's store: <home>/agent_layer/agent.db), so every Galaxia dashboard on this home
+layer's own database (home_kit's store: <home>/agent_layer/agent.db), so every Galaxia platform on this home
 shows the same ones. Folders only organise the list: what a gatherer's actors share of one another's context is the gatherer's,
 whatever folder each is in, and an actor never leaves its gatherer.
 
@@ -15,7 +15,7 @@ Table `folders`, one row per folder, kept until it is deleted, empty or not:
 
 Table `filed`, one row per actor in a folder (none: at its gatherer's top level):
 
-    gatherer, channel   the actor, by the channel it was filed as: its own, or the id the dashboard started it under
+    gatherer, channel   the actor, by the channel it was filed as: its own, or the id the platform started it under
                         (a Codex session's from before `ag --channel`, renamed to its thread's) -- the page and
                         `ag actors` find it by either, as they find saved.py's bookmark
     folder              the folder's id
@@ -277,14 +277,14 @@ def _write() -> sqlite3.Connection:
 
 
 def ensure() -> None:
-    """The tables made, if not yet: at the dashboard's start -- and, in the home's one database, the agent layer's
+    """The tables made, if not yet: at the platform's start -- and, in the home's one database, the agent layer's
     copied there (`_copy_in`)."""
     _write().close()
     if _in_home():
         try:
             _copy_in()
         except (FolderError, sqlite3.Error) as exc:     # tried again at the first read
-            print(f"dashboard: folders not copied into the home's database yet: {exc}", file=sys.stderr, flush=True)
+            print(f"platform: folders not copied into the home's database yet: {exc}", file=sys.stderr, flush=True)
 
 
 def stored() -> Dict[str, dict]:
@@ -294,7 +294,7 @@ def stored() -> Dict[str, dict]:
         try:
             return _stored_in_home()
         except (FolderError, sqlite3.Error) as exc:
-            print(f"dashboard: folders not read: {exc}", file=sys.stderr, flush=True)
+            print(f"platform: folders not read: {exc}", file=sys.stderr, flush=True)
             return {}
     if not os.path.exists(store.path()):
         return {}
@@ -487,7 +487,7 @@ def reopen(gatherer: str, fid: int) -> None:
 
 def _within(tree: dict, ids: set, a: dict) -> Optional[str]:
     """The channel the actor `a` (data.home()'s) is filed as, if in one of the folders `ids` (its own, or the id the
-    dashboard started it under, as the page finds it); None: in none of them."""
+    platform started it under, as the page finds it); None: in none of them."""
     filed, s = tree.get("filed") or {}, a.get("session") or {}
     at = a["channel"] if a["channel"] in filed else s.get("started_as") if s.get("started_as") in filed else None
     return at if at is not None and filed[at] in ids else None
@@ -497,7 +497,7 @@ def close(gatherer: str, fid: int, started: "sessions.Sessions", home: dict, app
     """The folder CLOSED (module doc): every actor in it, at any depth -- as `home` (data.home()'s, read now) has them --
     closed, its bookmark taken off (the application's: `application`, its side); then it, and every folder in it,
     marked closed.
-    -> the actors in it left open, each {channel, why}: one no process of the dashboard's runs for (a terminal outside
+    -> the actors in it left open, each {channel, why}: one no process of the platform's runs for (a terminal outside
     it has it, say), or one whose end failed. FolderError for no such folder."""
     from agent_layer.log import data                    # here: data.py imports this module
     tree = of(gatherer)
@@ -532,7 +532,7 @@ def close(gatherer: str, fid: int, started: "sessions.Sessions", home: dict, app
             elif sid and not a.get("events") and not a.get("reads"):
                 started.discard(sid)                    # never started: nothing of it kept, as the list's x does
             else:
-                left.append({"channel": a["channel"], "why": "the dashboard isn't running it"})
+                left.append({"channel": a["channel"], "why": "the platform isn't running it"})
         except sessions.SessionError as err:
             left.append({"channel": a["channel"], "why": str(err)})
     for key in [c for c, f in (tree.get("filed") or {}).items() if f in ids and c in kept]:

@@ -1,6 +1,6 @@
 """instances.close (protocol 1.3): an app ends an instance of its own -- a Terminal's shell that exited -- as the user
 closes one: its `close` handler told, its agents detached, out of its task; only its own, as every instance call is
-checked. Through FakeGalaxia, and through a real dashboard on a test home: from the app's backend (a tool's handler
+checked. Through FakeGalaxia, and through a real platform on a test home: from the app's backend (a tool's handler
 closing its instance) and from its panel."""
 import os
 import sys
@@ -11,7 +11,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from application_layer.testing import Dashboard, HomeBase, Panel, installed, insert_here, until, write_app  # noqa: E402
+from application_layer.testing import Platform, HomeBase, Panel, installed, insert_here, until, write_app  # noqa: E402
 from galaxia_interface import definition  # noqa: E402
 from galaxia_interface.errors import NotFound  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
@@ -106,12 +106,12 @@ class FakeTest(unittest.TestCase):
         self.assertIn(inst.id, self.fake.instances)
 
 
-class DashboardTest(HomeBase):
+class PlatformTest(HomeBase):
     def setUp(self):
         super().setUp()
         self.apps = tempfile.mkdtemp(dir=self.tmp.name)
         write_app(self.apps, "shellish", TOML, BACKEND)
-        self.d = Dashboard(apps=[os.path.join(self.apps, "shellish")]).within(self)
+        self.d = Platform(apps=[os.path.join(self.apps, "shellish")]).within(self)
         self.work = tempfile.mkdtemp(dir=self.tmp.name)
 
     def open_ids(self):

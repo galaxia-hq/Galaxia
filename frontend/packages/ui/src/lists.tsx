@@ -1,4 +1,4 @@
-// What the dashboard's long lists share -- Chat's turns (features/chat/Turns.tsx) and History's rows
+// What the platform's long lists share -- Chat's turns (features/chat/Turns.tsx) and History's rows
 // (features/history/HistoryView.tsx), each laid out by react-virtuoso: how much of a list is on the page, its box held
 // at its height for Safari (holdHeight), and, for jsdom's tests, which lay nothing out, the sizes it takes in place of
 // measuring them.

@@ -2,7 +2,7 @@
 that harness version's fixtures, with what the rules now read of them (expected.json) for a person to look over before
 committing. The fixtures are ag's (its repository's tests/fixtures/harnesses/<harness>/<version>/, which its
 test_harness_fixtures.py checks), and so is what reads them (its tests/probe/reading.py): AG_CHECKOUT names a clone of
-ag, whose ag and harness_kit the run uses too; the session runs on this checkout's dashboard.
+ag, whose ag and harness_kit the run uses too; the session runs on this checkout's platform.
 
     AG_CHECKOUT=<ag clone> <Galaxia's venv python> tests/probe/probe.py claude [--model sonnet] [--out DIR] [--force] [--keep] [--only STEP,...]
     AG_CHECKOUT=<ag clone> <Galaxia's venv python> tests/probe/probe.py codex  [--model gpt-6-luna] ...
@@ -10,17 +10,17 @@ ag, whose ag and harness_kit the run uses too; the session runs on this checkout
 (PROBE_SCREEN=1: the terminal's last text logged after each step.)
 
 It runs on this checkout, apart from everything of the user's: a throwaway ag home (BASE/f7*, short for macOS's socket
-paths) with ~/.ag/config.toml copied whole, a gatherer of its own, a dashboard on a free port
+paths) with ~/.ag/config.toml copied whole, a gatherer of its own, a platform on a free port
 (4750-4759), a scratch folder to work in. The harness's command is wrap.py, which puts a tap (tap.py) between the
 harness and ag's hook server: every call as the harness sent it, headers and all, and its answer. The session is
-driven through the dashboard's API as the page drives it (drive.py): its first message, questions answered from the
+driven through the platform's API as the page drives it (drive.py): its first message, questions answered from the
 page and dismissed with Esc, a plan sent back and approved, background tasks, a message written mid-turn and one taken
 back, Esc mid-command, skills loaded (a bundled one, one on disk, a /name typed), an API error (the tap refuses one
 message's calls), a compaction. Then its calls, its longest conversation
 and its own record of the session are written as fixtures, and it says which features the run did not trigger and how
 the version's features differ from the newest older version's.
 
-Everything it started is stopped and removed after: the dashboard, the hook servers (`ag stop`), the taps, the scratch
+Everything it started is stopped and removed after: the platform, the hook servers (`ag stop`), the taps, the scratch
 home and folder, Claude Code's record of the session (~/.claude/projects/<folder>) and the plan files it wrote. Codex's
 threads stay in ~/.codex/sessions: codex also lists them in its own database. It costs a few dozen model calls, and
 takes about five minutes: on macOS it keeps the machine awake while it runs (`caffeinate`)."""
@@ -51,7 +51,7 @@ from harness_kit import CallKind  # noqa: E402
 from harness_kit.claude import PLAN_FILE  # noqa: E402
 
 import fixtures  # noqa: E402
-from drive import Dashboard, Term  # noqa: E402
+from drive import Platform, Term  # noqa: E402
 from reading import features  # noqa: E402
 
 PORTS = range(4750, 4760)
@@ -92,7 +92,7 @@ def version_of(harness: str) -> str:
 
 
 def child_env(scratch: str, home: str) -> dict:
-    """The environment for ag and the dashboard: this checkout's, the scratch home's -- nothing of a session this runs
+    """The environment for ag and the platform: this checkout's, the scratch home's -- nothing of a session this runs
     under (its hook server's address, its Claude Code's variables, its ag's)."""
     env = {k: v for k, v in os.environ.items()
            if not (k.startswith(("CLAUDE_CODE_", "AG_")) or k in ("CLAUDECODE", "CLAUDE_PID", "ANTHROPIC_BASE_URL"))}
@@ -129,7 +129,7 @@ def listener(port: int):
 
 
 class Run:
-    """One probe run: its scratch home and folder, its dashboard, the session it drives, what it did."""
+    """One probe run: its scratch home and folder, its platform, the session it drives, what it did."""
 
     def __init__(self, harness: str, model, only):
         self.harness, self.model, self.only = harness, model, only
@@ -161,9 +161,9 @@ class Run:
                 break
             time.sleep(0.5)
         if listener(port) != self.proc.pid:
-            raise SystemExit(f"port {port} is not this probe's dashboard (pid {listener(port)}, not {self.proc.pid})")
-        self.dash = Dashboard(f"http://127.0.0.1:{port}", self.home, "probe", log)
-        log(f"dashboard {self.dash.url}, home {self.home}, folder {self.cwd}")
+            raise SystemExit(f"port {port} is not this probe's platform (pid {listener(port)}, not {self.proc.pid})")
+        self.dash = Platform(f"http://127.0.0.1:{port}", self.home, "probe", log)
+        log(f"platform {self.dash.url}, home {self.home}, folder {self.cwd}")
 
     def stop(self) -> None:
         if self.term is not None:

@@ -7,7 +7,7 @@ import path from "node:path";
 export const ROOT = path.resolve(import.meta.dirname, "../../../..");
 
 /** Each harness as harness_kit describes it (the home's harness_info), as harness-info.json has it -- the words of its
- * reply blocks and of a turn stopped short, which test_dashboard_esc.py and test_dashboard_plan.py check are
+ * reply blocks and of a turn stopped short, which test_platform_esc.py and test_platform_plan.py check are
  * harness_kit's. For the tests of what draws them, here and in the page. */
 export const HARNESS_INFO = JSON.parse(
   fs.readFileSync(path.join(import.meta.dirname, "harness-info.json"), "utf8"),

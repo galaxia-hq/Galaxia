@@ -14,7 +14,7 @@ The sessions kept from before facts were kept are given theirs once (`keep_all_o
 its `session_state` as its row now says, so `state` knows every session the runtime has.
 
 Each carries `at`, when it happened, and `seq`, its place among this process's facts. They are written by one thread,
-in the order they happened, so ag's rows keep that order for a channel; a write that fails is a line in the dashboard's
+in the order they happened, so ag's rows keep that order for a channel; a write that fails is a line in the platform's
 log, never in the way of what the runtime does. Only a runtime that serves a page writes them (`actions.ENABLED`).
 """
 
@@ -81,7 +81,7 @@ def _write_all() -> None:
 def keep_all_once(rows: Iterable[dict]) -> int:
     """The sessions `rows` (the runtime's table) given their facts, once for a home: each one's `session_made` and
     `session_state` as its row now says, put in by ag in one call per group. -> how many sessions were given them (0
-    once done before). A group ag will not take them for is said in the dashboard's log and left; the rest are kept."""
+    once done before). A group ag will not take them for is said in the platform's log and left; the rest are kept."""
     conn = store.write(KEPT_ALL)
     try:
         if conn.execute(f"SELECT 1 FROM {KEPT_ALL}").fetchone():
@@ -101,7 +101,7 @@ def keep_all_once(rows: Iterable[dict]) -> int:
         try:
             actions.insert(group, events)
         except Exception as exc:  # noqa: BLE001 - never in the way: what `state` lacks, it logs as a disagreement
-            print(f"dashboard: the runtime's facts of {group}'s sessions not kept: {exc}", file=sys.stderr, flush=True)
+            print(f"platform: the runtime's facts of {group}'s sessions not kept: {exc}", file=sys.stderr, flush=True)
     return sum(len(events) // 2 for events in by_group.values())
 
 

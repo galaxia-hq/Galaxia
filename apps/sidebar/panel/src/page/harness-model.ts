@@ -11,18 +11,18 @@ export const harnessOf = (home: Home | null | undefined, h: string | null | unde
 export const harnessLabel = (home: Home | null | undefined, h: string | null | undefined): string =>
   harnessOf(home, h)?.label || "Unknown harness";
 
-/** Whether the dashboard runs it (harness_kit's, that says how to start it: `runs`). */
+/** Whether the platform runs it (harness_kit's, that says how to start it: `runs`). */
 export const runsHere = (home: Home | null | undefined, h: string | null | undefined): boolean =>
   !!harnessOf(home, h)?.runs;
 
-/** Whether an actor can be messaged here: a session the page started, or any session of a harness the dashboard runs
+/** Whether an actor can be messaged here: a session the page started, or any session of a harness the platform runs
  * with a directory to resume it in. Its message box works while no other process has it open (data.py's `chattable`). */
 export const canChat = (
   home: Home | null | undefined,
   a: { session?: unknown; harness?: string | null; cwd?: string | null } | null | undefined,
 ): boolean => !!a && (!!a.session || (runsHere(home, a.harness) && !!a.cwd));
 
-/** The harnesses the dashboard runs, by their names for a person: "Claude Code, Codex or Antigravity". */
+/** The harnesses the platform runs, by their names for a person: "Claude Code, Codex or Antigravity". */
 export function runnableNames(home: Home | null | undefined, join: string): string {
   const names = Object.keys(home?.harness_info ?? {})
     .filter((h) => runsHere(home, h))

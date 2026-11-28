@@ -1,5 +1,5 @@
 """Where each thing of the home is now, in its one database (ag's `paths.merged`): read from ag's records once per change
-of them, and kept, so every part of the dashboard that asks reads the same answer.
+of them, and kept, so every part of the platform that asks reads the same answer.
 
     groups    {channel: its group}, as its latest `group` record names it
     folders   {id: {id, group, parent, name, at, closed}}, the folders there are (`folder` records; a gone one, none)

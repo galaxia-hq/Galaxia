@@ -1,4 +1,4 @@
-"""The agent side's life in the dashboard's process, and what the Server's home read and streams still take of it
+"""The agent side's life in the platform's process, and what the Server's home read and streams still take of it
 whole (DESIGN.md, "Transitional calls"): all transitional, gone once the agent layer has its own process (stage 7) and
 pages are sent patches (stage 6). Each answers what JSON holds: nothing live -- the hub, a lock -- crosses.
 
@@ -6,15 +6,15 @@ pages are sent patches (stage 6). Each answers what JSON holds: nothing live -- 
                              application's own hub, which its streams and apps wait on, is rung with (rings.py)
     start_watching()         ag followed: its notifications, the fallback check, an older gatherer's tables, `state`
                              (agent_layer/state/follow.py: what the home's statuses are read from), the first read
-    serve_at(url)            where agents' `ag actors` reach the dashboard
-    listening()              how the home's changes are known, as the dashboard says when it starts
+    serve_at(url)            where agents' `ag actors` reach the platform
+    listening()              how the home's changes are known, as the platform says when it starts
     shutdown()               everything of the agent side stopped, its feeds ended
     home_agents(app_record_types)
                              every group and its agents, as the home lists them, read with no change of groups half
                              made; the app records of those types of each group's instances; then names queued for
                              agents' terminals typed where a turn is over
     start_options()          what a new agent can start with: permission modes, terminals, harnesses
-    tree_text(actor, where)  dashboard_ls: the dashboard as an agent walks it
+    tree_text(actor, where)  platform_ls: the platform as an agent walks it
     chat_view(agent, group, turns_from, turns_to)  what Chat shows of an agent (of its turns, those)
     snapshot(app_record_types)
                              the agents' part of the home as a page shows it without a server
@@ -69,12 +69,12 @@ class LifecycleCalls:
         from agent_layer.state.follow import Follower
         try:
             self.state_follower = Follower(keep=True, version=lambda: self.parts.hub.version).start(self.parts.hub)
-        except Exception as exc:  # noqa: BLE001 - never in the dashboard's way
+        except Exception as exc:  # noqa: BLE001 - never in the platform's way
             self.state_follower = None
-            print(f"dashboard: state not followed: {exc!r}", file=sys.stderr, flush=True)
+            print(f"platform: state not followed: {exc!r}", file=sys.stderr, flush=True)
 
     def serve_at(self, url: str) -> None:
-        launch.DASHBOARD = url
+        launch.PLATFORM = url
 
     def listening(self) -> str:
         listener = self.parts.listener
@@ -103,7 +103,7 @@ class LifecycleCalls:
         own records into, which a change of groups brings along once it has told the application. With each group
         read, the records of `app_record_types` the app host kept of its instances, oldest first (`app_records`). Then
         a name held for an agent's terminal is typed there, once its turn is over (`_renames_due`). Refused: the
-        dashboard's database stayed locked (sqlite's OperationalError), the home not read now."""
+        platform's database stayed locked (sqlite's OperationalError), the home not read now."""
         started = self.parts.sessions
         try:
             with groups.settled():

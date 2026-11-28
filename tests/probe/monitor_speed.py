@@ -1,5 +1,5 @@
 """What the reader feels of the Monitor (DESIGN.md, "The end", step 8: the Monitor ported to the page's `galaxia`, then
-a first party app in the overlay slot), measured in Chrome on two checkouts side by side -- each its own dashboard on
+a first party app in the overlay slot), measured in Chrome on two checkouts side by side -- each its own platform on
 the browser tests' home (tests/web_home.py --serve: the Claude Code and Codex actors of recorded sessions), its page as
 that checkout built it -- a round of each in turn, from a fresh page load: the Monitor opened from the top bar (its
 cards drawn; each card's turn read and drawn), an update arriving (the group hidden from the list, its cards gone, and
@@ -23,8 +23,8 @@ W = os.path.dirname(os.path.dirname(HERE))
 
 
 def serve(checkout: str, port: int) -> subprocess.Popen:
-    """`checkout`'s dashboard on the browser tests' home at `port`, until stopped."""
-    env = {k: v for k, v in os.environ.items() if k not in ("AG_DASHBOARD", "AG_ACTOR")}
+    """`checkout`'s platform on the browser tests' home at `port`, until stopped."""
+    env = {k: v for k, v in os.environ.items() if k not in ("AG_PLATFORM", "AG_ACTOR")}
     env["PYTHONPATH"] = os.pathsep.join([checkout, os.path.join(checkout, "application_layer/interface"),
                                          os.path.join(checkout, "application_layer/sdk")])
     proc = subprocess.Popen([sys.executable, os.path.join(checkout, "tests/web_home.py"), "--serve", str(port)],
@@ -38,7 +38,7 @@ def serve(checkout: str, port: int) -> subprocess.Popen:
         except OSError:
             time.sleep(0.5)
     proc.kill()
-    raise SystemExit(f"{checkout}: no dashboard at {port}")
+    raise SystemExit(f"{checkout}: no platform at {port}")
 
 
 def main() -> int:
@@ -57,7 +57,7 @@ def main() -> int:
                               env=env).returncode
     finally:
         for p in procs:
-            p.terminate()                   # serve.py stops its dashboard and daemon, and removes its home
+            p.terminate()                   # serve.py stops its platform and daemon, and removes its home
             try:
                 p.wait(60)
             except subprocess.TimeoutExpired:

@@ -154,7 +154,7 @@ def cwd_of(pid: int) -> Optional[str]:
 def environ() -> Dict[str, str]:
     """The new platform's environment: the caller's, less what ties it to an actor -- its harness's session variables
     and an API pointed at ag's hook server (the agent layer's `without_agent`, which also names the homes), and ag's
-    AG_ACTOR and AG_DASHBOARD, which the platform gives each actor it runs."""
+    AG_ACTOR and AG_PLATFORM, which the platform gives each actor it runs."""
     return environment.without_agent()
 
 

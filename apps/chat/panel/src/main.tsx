@@ -63,7 +63,7 @@ declare global {
 }
 
 async function boot(): Promise<void> {
-  setAvatarOrigin(HOST); // (the avatars and the apps' marks are the dashboard's)
+  setAvatarOrigin(HOST); // (the avatars and the apps' marks are the platform's)
   setMarkOrigin(HOST);
   window.agChat = agChat;
   const root = createRoot(document.getElementById("app")!);

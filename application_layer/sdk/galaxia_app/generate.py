@@ -58,7 +58,7 @@ whatever its manifest asks.
     pane.agents.view(channel)       # a call as the public ones are made: its parameters in order, a Stream for a stream
 
 A system call named as a public one (agents.send) is the system tier's when such an app makes it: its own parameters,
-its reach. `galaxia.has(name)` says whether this dashboard serves one to the app."""
+its reach. `galaxia.has(name)` says whether this platform serves one to the app."""
 
 from typing import Any, Dict, List, Optional
 

@@ -234,7 +234,7 @@ describe("a connection's peer", () => {
     assert.deepEqual(got, [4, 5]);
     const t = peer.stream("agents.states");
     peer.take({ reply: 3, stream: true });
-    peer.take({ stream: 3, error: "gone", message: "the dashboard stopped" });
+    peer.take({ stream: 3, error: "gone", message: "the platform stopped" });
     assert.equal(((await t.done) as Error & { kind: string }).kind, "gone");
   });
 
@@ -257,7 +257,7 @@ describe("a connection's peer", () => {
     const a = peer.ask("agents.list");
     const s = peer.stream("events.subscribe", { types: [] });
     peer.take({ reply: 3, stream: true });
-    peer.gone("the panel's connection to the dashboard closed");
+    peer.gone("the panel's connection to the platform closed");
     await assert.rejects(a.promise, (e: Error & { kind: string }) => e.kind === "gone");
     assert.equal(((await s.done) as Error & { kind: string }).kind, "gone");
     close();

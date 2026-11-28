@@ -1,5 +1,5 @@
 // The page's streams on one WebSocket (src/core/api/stream.ts, application_layer/server/api/ws.py): none of them holds one of the
-// six connections a browser keeps open to the dashboard, so a second tab, or a page with many streams open, still
+// six connections a browser keeps open to the platform, so a second tab, or a page with many streams open, still
 // gets its requests answered -- where streams of their own would have held every connection.
 import { expect, test } from "./test";
 import { CLAUDE, open, openActor } from "./home";

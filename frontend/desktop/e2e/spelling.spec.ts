@@ -1,4 +1,4 @@
-// Typos in the app: the dashboard's page asks the system's spellchecker (the one underlining words) through the preload
+// Typos in the app: the platform's page asks the system's spellchecker (the one underlining words) through the preload
 // (the panel kit's ui.spelling_check), so a click in a misspelled word of a Notes line offers its fixes; and a right-click in one,
 // even in an app's panel (another site's frame), has them first in the window's menu. "Add to Dictionary" is never
 // clicked here: it writes to the user's own dictionary, the system's.
@@ -14,19 +14,19 @@ import { appsEnv } from "./apps.ts";
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(DESKTOP, "..", ".."); // the repository: this folder is its frontend/desktop/
 const PYTHON = process.env.AG_PYTHON || "";
-test.skip(!PYTHON, "AG_PYTHON (a Python with ag's dashboard packages) is needed to run real dashboards");
+test.skip(!PYTHON, "AG_PYTHON (a Python with ag's platform packages) is needed to run real platforms");
 test.skip(process.platform !== "darwin", "the words misspelled and their fixes are macOS's spellchecker's");
 
 let scratch = "";
 let home = "";
 let port = 0;
-let dashboard: ChildProcess | null = null;
+let platform: ChildProcess | null = null;
 
 function env(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) out[k] = v;
-  for (const k of ["AG_ACTOR", "AG_DASHBOARD", "AG_COMMAND", "ANTHROPIC_BASE_URL"]) delete out[k];
-  out.GALAXIA_DAEMON_STOPS_WITH_DASHBOARD = "1"; // its agent daemon stopped with the test's dashboard
+  for (const k of ["AG_ACTOR", "AG_PLATFORM", "AG_COMMAND", "ANTHROPIC_BASE_URL"]) delete out[k];
+  out.GALAXIA_DAEMON_STOPS_WITH_PLATFORM = "1"; // its agent daemon stopped with the test's platform
   Object.assign(out, appsEnv()); // no index of apps (e2e/apps.ts)
   return out;
 }
@@ -69,7 +69,7 @@ test.beforeAll(async () => {
     "home().manager('g').init('g')",
   ].join("\n")], { cwd: REPO, env: { ...env(), AG_HOME: path.join(home, "ag") } });
   port = await freePort();
-  dashboard = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], {
+  platform = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], {
     cwd: REPO, env: { ...env(), PYTHONPATH: REPO, AG_COMMAND: `${PYTHON} -m ag.cli` },
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore",
   });
@@ -77,9 +77,9 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (dashboard && dashboard.exitCode === null) {
-    const gone = new Promise((r) => dashboard!.once("exit", r));
-    dashboard.kill();
+  if (platform && platform.exitCode === null) {
+    const gone = new Promise((r) => platform!.once("exit", r));
+    platform.kill();
     await gone;
   }
   rmSync(scratch, { recursive: true, force: true });

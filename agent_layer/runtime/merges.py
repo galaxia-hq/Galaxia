@@ -1,7 +1,7 @@
-"""Groups merged into another (groups.py's `merge`): each is gone from the dashboard -- its actors, folders and apps are
+"""Groups merged into another (groups.py's `merge`): each is gone from the platform -- its actors, folders and apps are
 the other group's now -- while ag's own directory for it is kept (its config, the database it had before `ag home
 merge`), as an actor of it may still run under it until it restarts. Kept in the agent layer's own database
-(home_kit's store: agent.db), so every Galaxia dashboard on this home leaves it out (data.py's `gatherer_names`). Table
+(home_kit's store: agent.db), so every Galaxia platform on this home leaves it out (data.py's `gatherer_names`). Table
 `merged_groups`, one row per group merged:
 
     gatherer    its name
@@ -31,7 +31,7 @@ def stored() -> Dict[str, str]:
 
 
 def add(conn: sqlite3.Connection, gatherer: str, into: str) -> None:
-    """`gatherer` kept as merged into `into`, on `conn` (the dashboard's database, in the caller's transaction, which
+    """`gatherer` kept as merged into `into`, on `conn` (the platform's database, in the caller's transaction, which
     made the table: store.transaction("merged_groups", ...))."""
     conn.execute("INSERT INTO merged_groups (gatherer, into_group, at) VALUES (?, ?, ?) "
                  "ON CONFLICT (gatherer) DO UPDATE SET into_group = excluded.into_group, at = excluded.at",

@@ -2,7 +2,7 @@
 one way anything writes to the log): what `ag home insert` does, without running ag as a command -- a quarter of a
 second a batch before, most of it a Python starting, seconds on a busy machine. What the application gives the agent
 layer to write (AgentAPI's `insert`) and what the agent layer writes of its own (an agent's name: naming.py; what the
-dashboard did -- a message sent from Chat, an answer, keys typed: actions.py; the runtime's facts, its groups' and
+platform did -- a message sent from Chat, an answer, keys typed: actions.py; the runtime's facts, its groups' and
 folders' records) alike.
 
     insert(group, events, properties, types)   the events put in `group`'s log, each with `properties` and its own

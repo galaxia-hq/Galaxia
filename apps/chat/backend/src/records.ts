@@ -4,11 +4,11 @@
 // its memories checked, and saved where a harness reads it, through the system tier: history.complete, job, stop,
 // save) and keeps it here, through its host's `records` (features/history/host.ts): list, get, delete, save (`put`).
 //
-//   list(gatherer)    the group's records, newest first; one left running by a dashboard that is gone, or running
+//   list(gatherer)    the group's records, newest first; one left running by a platform that is gone, or running
 //                     longer than its model may take, shown failed: no one will finish it
 //   get(id)           one, as kept; null: none (deleted, never made, not an id of ours)
 //   put(rec)          one written whole, as the view made or finished it -- checked; one running marked this
-//                     dashboard's (`server`: its process), so that `list` shows it failed once that dashboard is gone
+//                     platform's (`server`: its process), so that `list` shows it failed once that platform is gone
 //                     (its model's job went with it) -> it, as kept
 //   delete(id)        one removed (its job the view's to stop: history.stop) -> {id}
 //
@@ -25,17 +25,17 @@ export const STATUSES = ["running", "done", "failed"] as const;
  * (LATE), is shown failed. */
 export const TIMEOUT = 900;
 export const LATE = 120;
-/** What a record left running by a dashboard that is gone says, shown failed. */
-export const GONE = "the dashboard stopped before the model answered";
+/** What a record left running by a platform that is gone says, shown failed. */
+export const GONE = "the platform stopped before the model answered";
 const ID = /^[0-9a-f]{12}$/;
 
 /** A record, as the view writes it (its Extract): {id, gatherer, kind, status, created, finished, rows, channels, ask,
  * messages, turns, dirs, tokens, prompt_tokens, model, output, error, memories?, saved?} -- and `server`, the process of
- * the dashboard whose job makes one running. */
+ * the platform whose job makes one running. */
 export type Rec = Record<string, unknown> & { id: string; gatherer: string; kind: string; status: string };
 
 export interface RecordsOptions {
-  /** The process of the dashboard this backend runs under -- whose jobs the records it is given running are -- the one
+  /** The process of the platform this backend runs under -- whose jobs the records it is given running are -- the one
    * that started it (process.ppid). */
   owner?: number;
   /** Whether a process runs (`alive`, below). */

@@ -1,4 +1,4 @@
-// chat_long_speed.py's driver: the dashboard's page in Chrome, the long session's pane drawn by Chat's panel in a frame
+// chat_long_speed.py's driver: the platform's page in Chrome, the long session's pane drawn by Chat's panel in a frame
 // of its own. Each moment taken on a clock every frame shares (performance.timeOrigin + now): an init script, run in
 // every frame, notes each moment a frame's conversation is drawn for an actor (its #chat-list's data-sig, its latest
 // turn there, nothing loading), the turns on its page (#fl-turn-N, a stub's "Loading…" apart), and the size of each

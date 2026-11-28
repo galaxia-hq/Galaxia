@@ -80,7 +80,7 @@ def name(agents: Agents, body: Body) -> Response:
     terminal}.
 
     A `name` event in its gatherer, put in by ag (naming.py), given to its harness's own store too (`store`: what was
-    done there, `error`: why not), and -- where the dashboard runs its terminal -- typed there as the harness's own
+    done there, `error`: why not), and -- where the platform runs its terminal -- typed there as the harness's own
     command once its turn is over (sessions.py's `rename`; `terminal`: held for it)."""
     renamed = agents.rename(str(body.get("channel") or ""), str(body.get("name") or ""),
                             group=str(body.get("gatherer") or ""), harness=str(body.get("harness") or "") or None,

@@ -58,7 +58,7 @@ describe("followHome", () => {
     expect(w.opened[0].closed).toBe(true);
     await vi.advanceTimersByTimeAsync(0);
     expect(w.opened).toHaveLength(2);
-    w.last().end(); // the dashboard ended it
+    w.last().end(); // the platform ended it
     await vi.advanceTimersByTimeAsync(AGAIN_MS - 1);
     expect(w.opened).toHaveLength(2);
     await vi.advanceTimersByTimeAsync(1);
