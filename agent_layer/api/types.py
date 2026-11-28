@@ -30,6 +30,7 @@ import base64
 import collections.abc
 import dataclasses
 import enum
+import functools
 import typing
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
@@ -444,10 +445,16 @@ def _plain(value):
     return value
 
 
+@functools.lru_cache(maxsize=None)
+def _record(kind) -> Tuple[Dict[str, Any], frozenset]:
+    """A dataclass's fields' types and names, worked out once: a call's answer may hold thousands of its records."""
+    return typing.get_type_hints(kind), frozenset(f.name for f in dataclasses.fields(kind))
+
+
 def _typed(kind, value):
     """`value`, as JSON gave it, made `kind` again."""
-    if value is None:
-        return None
+    if value is None or kind is Any:
+        return value
     origin, args = typing.get_origin(kind), typing.get_args(kind)
     if origin is typing.Union:                                  # Optional[X]; one of several, by its tag
         inner = [a for a in args if a is not type(None)]
@@ -464,14 +471,15 @@ def _typed(kind, value):
             return tuple(_typed(args[0], v) for v in value)
         return tuple(_typed(a, v) for a, v in zip(args, value)) if args else tuple(value)
     if origin in (dict, Dict, collections.abc.Mapping):
-        return {k: _typed(args[1], v) for k, v in value.items()} if len(args) == 2 else dict(value)
+        if len(args) != 2 or args[1] is Any:
+            return dict(value)
+        return {k: _typed(args[1], v) for k, v in value.items()}
     if kind is bytes:
         return base64.b64decode(value)
     if isinstance(kind, type) and issubclass(kind, enum.Enum):
         return kind(value)
     if isinstance(kind, type) and dataclasses.is_dataclass(kind):
-        hints = typing.get_type_hints(kind)
-        names = {f.name for f in dataclasses.fields(kind)}
+        hints, names = _record(kind)
         return kind(**{k: _typed(hints[k], v) for k, v in value.items() if k in names})
     return value
 
