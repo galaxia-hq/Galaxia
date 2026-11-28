@@ -46,10 +46,14 @@ export async function sidebarHomeAs(page: Page, change: (home: LooseHome) => Loo
         const id = typeof got?.stream === "number" ? got.stream : null;
         if (id === null || !watches.has(id) || !got?.item || typeof got.item !== "object") return ws.send(m);
         const v = got.item.v;
-        sent = sent.then(async () => {
-          const home = await (await page.request.get("/api/home")).json();
-          ws.send(JSON.stringify({ stream: id, item: { home: change(home), v } }));
-        });
+        sent = sent
+          .then(async () => {
+            const home = await (await page.request.get("/api/home")).json();
+            ws.send(JSON.stringify({ stream: id, item: { home: change(home), v } }));
+          })
+          .catch(() => {
+            /* the test ended, or its page went, while the home was asked: no one left to send it to */
+          });
       });
     },
   );
