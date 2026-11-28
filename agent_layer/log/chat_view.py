@@ -322,13 +322,14 @@ def replayed(conn, channel: str) -> Optional[reducer.Tracked]:
         if len(events) < follow.BATCH and (rows is None or at >= len(rows)):
             break
     if path:
+        kept = copy.deepcopy(memory)                 # (never changed: a read steps on a copy of its own)
         with _REPLAYS_LOCK:
-            _REPLAYS[key] = (after, copy.deepcopy(memory), heard)
+            _REPLAYS[key] = (after, kept, heard)
             _REPLAYS.move_to_end(key)
             while len(_REPLAYS) > KEPT_REPLAYS:
                 _REPLAYS.popitem(last=False)
         if after - _SAVED.get(key, -SAVE_ROWS) >= SAVE_ROWS:    # on disk too, every SAVE_ROWS rows of it
-            files.disk_keep(conn, "replay", key, after, (memory, heard))
+            files.disk_keep(conn, "replay", key, after, (kept, heard))
             _SAVED[key] = after
     return reducer.worked_out(None, channel, memory) if heard else None
 

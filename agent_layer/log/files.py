@@ -965,16 +965,62 @@ def _disk_path(kind: str, key: tuple) -> str:
     return os.path.join(own.folder(), DISK_FOLDER, f"{db}-{rest}.pickle")
 
 
-def disk_keep(conn, kind: str, key: tuple, row: int, value) -> None:
+_WRITES: "collections.OrderedDict[str, tuple]" = collections.OrderedDict()   # a file to keep -> what, the latest
+_WRITES_LOCK = threading.Condition()
+_WRITER: List[threading.Thread] = []
+
+
+def disk_keep(conn, kind: str, key: tuple, row: int, value, wait: bool = False) -> None:
     """`value`, what is kept of `kind` ("files": a session's earlier turns; chat_view.py's reducer memory) for `key`
-    (the database's file first), up to row `row` of the database (`conn`), kept on disk (DISK_FOLDER). Not kept where
-    the folder can't be written: only a cache."""
+    (the database's file first), up to row `row` of the database (`conn`), kept on disk (DISK_FOLDER) -- by a thread of
+    its own, the latest of each kept (what is kept is never changed once made), so that a read does not wait on it;
+    `wait`: before this returns. Not kept where the folder can't be written: only a cache."""
     path = _disk_path(kind, key)
+    item = {"format": disk_format(), "kind": kind, "key": key, "row": row, "mark": git_found.mark(conn, row),
+            "value": value}
+    with _WRITES_LOCK:
+        _WRITES.pop(path, None)
+        _WRITES[path] = item
+        if not _WRITER or not _WRITER[0].is_alive():
+            _WRITER[:] = [threading.Thread(target=_write_kept, name="chat-kept", daemon=True)]
+            _WRITER[0].start()
+        _WRITES_LOCK.notify_all()
+        while wait and path in _WRITES:
+            _WRITES_LOCK.wait(1.0)
+
+
+def disk_kept_written() -> None:
+    """Every `disk_keep` asked for so far written (a test's, before it looks)."""
+    with _WRITES_LOCK:
+        while _WRITES or _BUSY:
+            _WRITES_LOCK.wait(1.0)
+
+
+_BUSY: List[str] = []
+
+
+def _write_kept() -> None:
+    while True:
+        with _WRITES_LOCK:
+            while not _WRITES:
+                if not _WRITES_LOCK.wait(30.0):
+                    _WRITER.clear()
+                    return
+            path, item = _WRITES.popitem(last=False)
+            _BUSY.append(path)
+        try:
+            _write_one(path, item)
+        finally:
+            with _WRITES_LOCK:
+                _BUSY.remove(path)
+                _WRITES_LOCK.notify_all()
+
+
+def _write_one(path: str, item: dict) -> None:
     folder = os.path.dirname(path)
     try:
         os.makedirs(folder, exist_ok=True)
-        blob = pickle.dumps({"format": disk_format(), "kind": kind, "key": key, "row": row,
-                             "mark": git_found.mark(conn, row), "value": value}, protocol=pickle.HIGHEST_PROTOCOL)
+        blob = pickle.dumps(item, protocol=pickle.HIGHEST_PROTOCOL)
         fd, tmp = tempfile.mkstemp(dir=folder, suffix=".tmp")
         with os.fdopen(fd, "wb") as f:
             f.write(blob)
@@ -991,9 +1037,12 @@ def disk_keep(conn, kind: str, key: tuple, row: int, value) -> None:
 def disk_kept(conn, kind: str, key: tuple):
     """What `disk_keep` kept of `kind` for `key`, as (its row, it) -- None: nothing, or of other code (`disk_format`),
     or of a database made again since (row `row` not the same, `git_found.mark`)."""
+    with _WRITES_LOCK:
+        got = _WRITES.get(_disk_path(kind, key))     # (asked to be kept, not written yet: as it will be)
     try:
-        with open(_disk_path(kind, key), "rb") as f:
-            got = _Unpickler(f).load()
+        if got is None:
+            with open(_disk_path(kind, key), "rb") as f:
+                got = _Unpickler(f).load()
     except FileNotFoundError:
         return None
     except (OSError, pickle.UnpicklingError, EOFError, AttributeError, ValueError, TypeError, IndexError):
@@ -1008,6 +1057,11 @@ def disk_kept(conn, kind: str, key: tuple):
 
 def disk_forget(kind: Optional[str] = None, key: Optional[tuple] = None, path: Optional[str] = None) -> None:
     """What is kept on disk let go of: of `kind` for `key`; else of the database `path`; else all."""
+    with _WRITES_LOCK:                               # (and what waits to be written)
+        for p in [p for p in _WRITES if (kind is None or p == _disk_path(kind, key or ())) and
+                  (path is None or os.path.basename(p).startswith(hashlib.sha1(str(path).encode()).hexdigest()[:16]))]:
+            del _WRITES[p]
+    disk_kept_written()
     if kind is not None and key is not None:
         found = [_disk_path(kind, key)]
     else:
