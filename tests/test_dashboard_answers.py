@@ -317,6 +317,14 @@ class RecordedTest(GathererBase):
                 got = actor(sent)["answer"]
                 self.assertEqual((got["result"], got["recorded"]), (result, True))
             self.assertEqual(len(looked), 3)                       # found once; kept as its agent wrote nothing since
+            from agent_layer.log import home_index
+            with unittest.mock.patch.object(home_index, "KEEP", True):
+                home_index.save_all()                              # kept with the index's snapshot: a restart's
+                home_index._indexes.clear()
+                data._RECORDED.clear()
+                kept = data.Kept()
+                self.assertEqual(actor(sent)["answer"]["result"], result)
+            self.assertEqual(len(looked), 3)                       # not looked for again
 
     def test_the_stored_answers_are_read_for_every_session_at_once_from_the_newest_read_on(self):
         """Each read of the home reads its database's stored answers once, for every session (`answers_given`: by the

@@ -975,9 +975,6 @@ def asking_of(gatherer: str, channel: str, cwd: Optional[str] = None) -> Optiona
 _RECORDED: Dict[Tuple[str, str, str], str] = {}   # (database, channel, call) -> the record's result for it: kept once read
 _RECORDED_LOCK = threading.Lock()                  # (home reads run in threads of their own)
 RECORDED_KEPT = 4096                               # the most kept (the oldest let go first)
-#: (database, channel, call) -> (the channel's newest row then, the tool's result found then, or None): what an answer not
-#: in the record yet came to, as of that row -- looked for again only once the channel has a newer one (`answer_result`)
-_LOOKED: Dict[Tuple[str, str, str], Tuple[int, Optional[str]]] = {}
 
 
 def _newest_row(gatherer: str, channel: str) -> Optional[int]:
@@ -991,17 +988,19 @@ def answer_result(gatherer: str, channel: str, call: Optional[str], newest: Opti
     the tool's result once a call has carried it -- None before either has. The record's, once there, is kept: the home
     asks again on every read, for each session the dashboard answered, closed ones included, and the record's first
     result for a call is the one it keeps (`Record`). `newest`: the channel's newest row now, where the caller knows it
-    (the home's index): what was found before -- a tool's result, or none -- is kept as of the channel's newest row
-    then, and looked for again only once the channel has a newer one (both come as rows of the channel), and then
-    among the tools' results stored since alone: a permission's answer, which no result ever carries, searched every
-    tool's result of its channel on each read of the home."""
+    (the home's index): what was found before -- a tool's result, or none -- is kept with the channel in the index
+    (home_index.py's `look`, its snapshot too) as of the channel's newest row then, and looked for again only once the
+    channel has a newer one (both come as rows of the channel), and then among the tools' results stored since alone:
+    a permission's answer, which no result ever carries, searched every tool's result of its channel on each read of
+    the home."""
+    from agent_layer.log import home_index
     if not call:
         return None
     key = (paths.db_path(gatherer), channel, call)
     with _RECORDED_LOCK:
         if key in _RECORDED:
             return _RECORDED[key]
-        looked = _LOOKED.get(key) if newest is not None else None
+    looked = home_index.looked(key[0], channel, call) if newest is not None else None
     if looked is not None and looked[0] >= newest:
         return looked[1]
     conn = store.gatherer(gatherer)
@@ -1014,7 +1013,6 @@ def answer_result(gatherer: str, channel: str, call: Optional[str], newest: Opti
         if got is not None:
             with _RECORDED_LOCK:
                 _RECORDED[key] = got
-                _LOOKED.pop(key, None)
                 while len(_RECORDED) > RECORDED_KEPT:
                     del _RECORDED[next(iter(_RECORDED))]
             return got
@@ -1023,10 +1021,7 @@ def answer_result(gatherer: str, channel: str, call: Optional[str], newest: Opti
     finally:
         conn.close()
     if newest is not None:
-        with _RECORDED_LOCK:
-            _LOOKED[key] = (newest, found)
-            while len(_LOOKED) > RECORDED_KEPT:
-                del _LOOKED[next(iter(_LOOKED))]
+        home_index.look(key[0], channel, call, newest, found)
     return found
 
 

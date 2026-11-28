@@ -12,6 +12,9 @@ changed, not with the database (DESIGN.md, "The agent layer": the home's reads).
                               channel's, or -- neither named -- the newest reads' sizes read again at the next read
     newest(file, channel)     the channel's newest row, as the index of the database `file` has it as of its last
                               catch-up (None: no index of it caught up yet)
+    looked(file, channel, call), look(file, channel, call, row, found)
+                              what an answer of the channel's came to (data.py's `answer_result`), as of its newest row
+                              then: kept with the channel, in the snapshot too
     KEEP                      whether each index keeps its snapshot in agent.db (the daemon's, a live dashboard's: set
                               by `start_watching`); else it is in memory alone, for this process's reads
     save_all()                every index's snapshot kept now (as the agent layer shuts down)
@@ -118,14 +121,49 @@ def newest(file: str, channel: str) -> Optional[int]:
     """The channel's newest row in the database `file`, as its index has it as of its last catch-up -- a read of the
     home's, which catches it up as it begins (module doc); None where no index of it was caught up yet, or it has no
     row of the channel."""
-    key = _key(file)
-    with _lock:
-        index = _indexes.get(key) if key else None
+    index = _of_file(file)
     if index is None:
         return None
     with index.lock:
         c = index.channels.get(channel) if index.caught_now is not None else None
         return c.get("row") or None if c else None
+
+
+LOOKS_KEPT = 4               # a channel's answers whose lookups are kept (the newest is the one the home asks)
+
+
+def looked(file: str, channel: str, call: str) -> Optional[list]:
+    """[the channel's newest row then, what was found then or None] of the last `look` of `call` in the channel, where
+    the index of `file` keeps one; else None."""
+    index = _of_file(file)
+    if index is None:
+        return None
+    with index.lock:
+        c = index.channels.get(channel)
+        got = (c.get("looked") or {}).get(call) if c else None
+        return list(got) if got else None
+
+
+def look(file: str, channel: str, call: str, row: int, found: Optional[str]) -> None:
+    """What `call`'s answer came to in the channel as of its newest row `row`, kept with it (`looked`)."""
+    index = _of_file(file)
+    if index is None:
+        return
+    with index.lock:
+        c = index.channels.get(channel)
+        if c is None:
+            return
+        kept = dict(c.get("looked") or {})
+        kept.pop(call, None)
+        kept[call] = [row, found]
+        c["looked"] = dict(list(kept.items())[-LOOKS_KEPT:])
+        index.dirty.add(channel)
+
+
+def _of_file(file: str) -> Optional["Index"]:
+    key = _key(file)
+    with _lock:
+        return _indexes.get(key) if key else None
 
 
 def save_all() -> None:
