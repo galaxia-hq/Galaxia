@@ -13,6 +13,7 @@ import tempfile
 import tokenize
 import time
 import unittest
+import unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -235,6 +236,33 @@ class ListedTest(unittest.TestCase):
         self.assertIsNotNone(mcp.listed("listedbatch/0123456789abcdef"))
         self.call("tools/list", None)                         # a server that names no endpoint: none kept
         self.assertNotIn(None, mcp._listed)
+
+
+class OldToolNameTest(unittest.TestCase):
+    """dashboard_ls, platform_ls's name before: called by an agent started then (its tools listed as its session
+    started) and by an older ag's `ag tasks`, it is platform_ls (to remove after the next restart)."""
+
+    def test_an_agent_s_call_by_the_old_name_is_the_new_one_s(self):
+        from application_layer.server import tool_gateway
+        called = []
+        tools = [{"name": "platform_ls", "inputSchema": {"type": "object"}, "description": ""}]
+        body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                           "params": {"name": "dashboard_ls", "arguments": {"path": "/"}}}).encode()
+        status, got = mcp.handle(body, tools, lambda n, a: called.append((n, a)) or mcp.result("top"),
+                                 unknown=lambda n: f"{n}: no such tool", aliases=tool_gateway.OLD_NAMES)
+        self.assertEqual((status, got["result"]["content"][0]["text"]), (200, "top"))
+        self.assertEqual(called, [("platform_ls", {"path": "/"})])
+        status, got = mcp.handle(body, tools, lambda n, a: mcp.result("top"), unknown=lambda n: f"{n}: no such tool")
+        self.assertEqual(got["result"]["content"][0]["text"], "dashboard_ls: no such tool")     # none given: unknown
+
+    def test_ag_s_call_by_the_old_name_is_the_new_one_s(self):
+        from application_layer.server import tool_gateway
+        asked = []
+        with unittest.mock.patch.object(tool_gateway, "row_of", lambda rows, actor: {"gatherer": "g"}), \
+                unittest.mock.patch.object(tool_gateway, "_ag_tool", lambda row, name, args: asked.append(name) or {}):
+            tool_gateway.call([], "c1", "dashboard_ls", {"path": "/"})
+            tool_gateway.call([], "c1", "platform_ls", {})
+        self.assertEqual(asked, ["platform_ls", "platform_ls"])
 
 
 if __name__ == "__main__":

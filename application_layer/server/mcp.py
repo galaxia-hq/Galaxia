@@ -49,26 +49,30 @@ def result(text: str, error: bool = False) -> dict:
 
 def handle(body: bytes, tools: List[dict], call: Callable[[str, dict], dict],
            name: str = NAME, at: Optional[str] = None, instructions: str = "",
-           unknown: Optional[Callable[[str], str]] = None) -> Tuple[int, Optional[dict]]:
+           unknown: Optional[Callable[[str], str]] = None,
+           aliases: Optional[Dict[str, str]] = None) -> Tuple[int, Optional[dict]]:
     """One POST to the server: (status, JSON to answer with, or None for none). `tools`: [{name, description,
     inputSchema}]; `call(name, arguments)`: a tool's result (`result`). A batch -- a list of messages -- is answered
     with the list of their answers. `at`: the server's endpoint (`endpoint`), its `tools/list` answered kept (`listed`).
     `instructions`: what `initialize` tells the client of the server's tools. `unknown(name)`: what a call of a tool
-    not listed (now) is answered, as its result, for the model to read -- none: an error of the protocol's."""
+    not listed (now) is answered, as its result, for the model to read -- none: an error of the protocol's.
+    `aliases`: {a name a listed tool had before: its name now}, called by either."""
     try:
         message = json.loads(body or b"null")
     except ValueError:
         return 400, _error(None, -32700, "not JSON")
     if isinstance(message, list):
-        answers = [a for a in (_one(m, tools, call, name, at, instructions, unknown) for m in message) if a is not None]
+        answers = [a for a in (_one(m, tools, call, name, at, instructions, unknown, aliases) for m in message)
+                   if a is not None]
         return (200, answers) if answers else (202, None)
-    answer = _one(message, tools, call, name, at, instructions, unknown)
+    answer = _one(message, tools, call, name, at, instructions, unknown, aliases)
     return (200, answer) if answer is not None else (202, None)
 
 
 def _one(message, tools: List[dict], call: Callable[[str, dict], dict], server: str = NAME,
          at: Optional[str] = None, instructions: str = "",
-         unknown: Optional[Callable[[str], str]] = None) -> Optional[dict]:
+         unknown: Optional[Callable[[str], str]] = None,
+         aliases: Optional[Dict[str, str]] = None) -> Optional[dict]:
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
         return _error(None, -32600, "not a JSON-RPC 2.0 message")
     if "id" not in message:                     # a notification, or a client's answer: nothing to say
@@ -92,6 +96,7 @@ def _one(message, tools: List[dict], call: Callable[[str, dict], dict], server: 
         return _ok(mid, {"tools": tools})
     if method == "tools/call":
         name, arguments = params.get("name"), params.get("arguments") or {}
+        name = (aliases or {}).get(name, name) if isinstance(name, str) else name
         if not any(t["name"] == name for t in tools):
             if unknown is not None:
                 return _ok(mid, result(unknown(str(name)), error=True))

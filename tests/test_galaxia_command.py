@@ -31,14 +31,14 @@ def free_port() -> int:
 
 
 class HelpTest(unittest.TestCase):
-    def test_it_says_its_commands_and_the_platform_never_the_platform(self):
+    def test_it_says_its_commands_and_names_itself_the_platform(self):
         got = galaxia("--help")
         self.assertEqual(got.returncode, 0, got.stderr)
         for command in ("galaxia [start]", "galaxia stop", "galaxia restart", "galaxia status", "galaxia apps",
                         "galaxia actors | tasks | groups", "galaxia home"):
             self.assertIn(command, got.stdout)
         self.assertIn("platform", got.stdout)
-        self.assertNotIn("dashboard", got.stdout.replace("AG_DASHBOARD", "").lower())   # (ag's variable: its name)
+        self.assertNotIn("dashboard", got.stdout.lower())                 # its name before, never
         self.assertIn("the platform", galaxia("stop", "--help").stdout)
         self.assertIn("platform", galaxia("restart", "--help").stdout)
         got = galaxia("nonesuch")
