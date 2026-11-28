@@ -30,6 +30,7 @@ it -- or, a message taken back (Esc) and sent again, the send after the take-bac
 time. Its id is the send's (`send_id`) until sends carry one of their own (CHAT_VIEW.md, step 3).
 """
 
+import array
 import collections
 import copy
 import functools
@@ -269,6 +270,9 @@ def _status(conn, channel: str, session: Optional[dict], now: float) -> Tuple[re
     return reducer.as_read(state, channel, now, session, _outside(session, process, now))
 
 
+#: A stretch of rows read by their own order (not the channel's index: every one of its rows) where it holds no more
+#: than this many rows for each of the channel's (`replayed`, files.py's `_chunked`).
+DENSE = 4
 #: How many channels' reducer memories are kept (`replayed`), the latest read last.
 KEPT_REPLAYS = 32
 #: Rows of the database after the row a memory was kept at, of every channel, few enough to read them by their own
@@ -300,14 +304,22 @@ def replayed(conn, channel: str) -> Optional[reducer.Tracked]:
     if held is not None and held[0] <= top:          # (more rows than there are: made again)
         after, memory = held[0], copy.deepcopy(held[1])
     heard = held is not None and held[0] <= top and held[2]
-    while True:
-        events = tail.events_after(conn, after, follow.BATCH, [channel], near=bool(after) and top - after <= NEAR_ROWS)
+    near = bool(after) and top - after <= NEAR_ROWS
+    rows = None if near else array.array("q", (r[0] for r in conn.execute(     # (the channel's index alone)
+        f"SELECT row_id FROM events WHERE ifnull({data.CHANNEL}, '') = ? AND row_id > ? ORDER BY row_id",
+        (channel, after))))
+    at = 0
+    while True:                                      # far behind: a batch at a time, each by its own stretch of rows
+        upto = rows[min(at + follow.BATCH, len(rows)) - 1] if rows else None   # -- the rows' own order where it
+        dense = upto is not None and upto - after <= DENSE * follow.BATCH      # is dense with the channel's
+        events = tail.events_after(conn, after, follow.BATCH, [channel], near=near or dense, upto=upto)
         for e in events:
             reducer.remember(memory, e)
             heard = True
         if events:
             after = events[-1]["row"]
-        if len(events) < follow.BATCH:
+        at += follow.BATCH
+        if len(events) < follow.BATCH and (rows is None or at >= len(rows)):
             break
     if path:
         with _REPLAYS_LOCK:

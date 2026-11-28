@@ -203,11 +203,14 @@ def place(known: Sheet, old: str, new: str):
 AGENTS_OWN = ("agent_message", "agent_reasoning", "tool_call", "tool_output")
 
 
-def _of(channel: str, after: int, before: Optional[int] = None) -> tuple:
+def _of(channel: str, after: int, before: Optional[int] = None, dense: bool = False) -> tuple:
     """SQL: the channel's events (`e`) from row `after` (0: all) to row `before` (None: the newest) -- (the condition,
     its arguments): from that row on by the rows' own order, the channel's index read whole being every one of its
     events; all of them, or a stretch of them (`before`), by that index -- its rows alone read, not every channel's
-    between."""
+    between -- `dense`: a stretch the channel's rows are most of, by the rows' own order (the channel's index read whole
+    at each stretch is every one of its events)."""
+    if before is not None and dense:
+        return f"e.row_id >= ? AND e.row_id < ? AND ifnull(+e.{data.CHANNEL}, '') = ?", (after, before, channel)
     if before is not None:
         return f"ifnull(e.{data.CHANNEL}, '') = ? AND e.row_id >= ? AND e.row_id < ?", (channel, after, before)
     if after:
@@ -238,7 +241,7 @@ def _left_out(conn, channel: str, kept: str, before: int) -> frozenset:
 
 
 def _events(conn, channel: str, stops: List[dict] = (), after: int = 0, pending: bool = True, kept: Optional[str] = None,
-            before: Optional[int] = None):
+            before: Optional[int] = None, dense: bool = False):
     """The channel's events, oldest first, then what it has pending: (row_id, type, at, parts, said) -- parts unclipped,
     the lines of a long read all there; `said`, a user message's (kind, words) as its harness's rules read them when
     it was stored (its `kind` and `words` properties), else None: read here, from its parts. Not the user's message the
@@ -255,7 +258,7 @@ def _events(conn, channel: str, stops: List[dict] = (), after: int = 0, pending:
     if kept is None:
         kept = _kept(conn, channel, stops, data._tables(conn))
     # after a row: by the rows from there (the channel's index read whole would be every one of its events)
-    where = _of(channel, after, before)
+    where = _of(channel, after, before, dense)
     rows = conn.execute(
         f"SELECT e.row_id, t.name AS type, e.text, e.payload_json, e.inserted_at, {said} FROM events e "
         f"LEFT JOIN event_types t ON t.event_type_id = e.event_type_id WHERE {where[0]} "
@@ -273,11 +276,11 @@ def _events(conn, channel: str, stops: List[dict] = (), after: int = 0, pending:
         yield None, r["type"], data._seconds(r["received_at"]), data.parts(r["type"], r["payload_json"], r["text"], None, harness), None
 
 
-def _sent(conn, channel: str, after: int = 0, before: Optional[int] = None) -> List[tuple]:
+def _sent(conn, channel: str, after: int = 0, before: Optional[int] = None, dense: bool = False) -> List[tuple]:
     """The messages the session sent other actors of its gatherer (`ag actors send`, `new`), as the dashboard kept them
     (coordination.py's `actor_message`), oldest first: [(row_id, {kind, to, to_name, text, at})]."""
     out = []
-    where = _of(channel, after, before)
+    where = _of(channel, after, before, dense)
     for row_id, raw in conn.execute(f"SELECT e.row_id, e.payload_json FROM events e JOIN event_types t ON {data.BY_CHANNEL} "
                                     f"WHERE {where[0]} AND t.name = 'actor_message' ORDER BY e.row_id", where[1]):
         m = data._json(raw) or {}
@@ -1148,6 +1151,7 @@ def forget(path: Optional[str] = None) -> None:
     disk_forget(path=path)
 
 
+DENSE = 4                    # a stretch read by the rows' own order where they are this many for each of the channel's
 #: How many of a session's rows (of its events and records) one read of them holds at most, about, where what is kept
 #: moves on through them (`_chunked`): a session read from its start, or from what was kept long before, a stretch at a
 #: time -- never all its events at once. A stretch with too few turns to move on by is read longer, twice as long.
@@ -1187,20 +1191,21 @@ def _older(conn, ctx: dict, kept: str, carry: _Carry, turn: int, mine) -> dict:
     return _pass(dict(c, sent=sent, mine=mine), evs, base, turn, False)[0]
 
 
-def _span(conn, ctx: dict, kept: str, carry: Optional[_Carry], before: Optional[int] = None) -> tuple:
+def _span(conn, ctx: dict, kept: str, carry: Optional[_Carry], before: Optional[int] = None,
+          dense: bool = False) -> tuple:
     """The session's events from `carry` on (None: from its start) -- to row `before` (None: to its end, what it has
     pending with them) --, the files its calls touched and the messages it sent: (events, touches, sent, `ctx` with
     them). _Stale where a file touched is of an earlier turn's call."""
     channel = ctx["channel"]
     after = carry.row if carry is not None else 0
-    evs = list(_events(conn, channel, ctx["stops"], after, pending=before is None, kept=kept, before=before))
-    rows = _touch_rows(conn, channel, after, before)
+    evs = list(_events(conn, channel, ctx["stops"], after, pending=before is None, kept=kept, before=before, dense=dense))
+    rows = _touch_rows(conn, channel, after, before, dense)
     if carry is not None and any(call in carry.ids for _, call, _ in rows):
         raise _Stale("a file touched by an earlier turn's call")
     touched: Dict[str, List[dict]] = {}
     for _, call, t in rows:
         touched.setdefault(call, []).append(t)
-    sent = _sent(conn, channel, after, before)
+    sent = _sent(conn, channel, after, before, dense)
     return evs, rows, sent, dict(ctx, touched=touched, git=_lazy_git(conn, bool(touched)))
 
 
@@ -1243,7 +1248,8 @@ def _chunked(conn, ctx: dict, kept: str, carry: Optional[_Carry], turn: Optional
         (ctx["channel"], after))))
     at, size = 0, chunk
     while at + size < len(rows):
-        evs, touched, sent, c = _span(conn, ctx, kept, carry, rows[at + size])
+        dense = rows[at + size] - rows[at] <= DENSE * size        # (chat_view.py's DENSE)
+        evs, touched, sent, c = _span(conn, ctx, kept, carry, rows[at + size], dense)
         got = _moved(conn, c, kept, carry, evs, touched, sent, turn, top, key)
         del evs, touched, sent, c
         if got is None:
@@ -1287,13 +1293,13 @@ def _marked(carry: Optional[_Carry], run: dict, row: int, heads: tuple, calls: D
                           used=(carry.used if carry is not None else frozenset()) | run["used"]),)
 
 
-def _touch_rows(conn, channel: str, after: int = 0, before: Optional[int] = None) -> List[tuple]:
+def _touch_rows(conn, channel: str, after: int = 0, before: Optional[int] = None, dense: bool = False) -> List[tuple]:
     """What the hook server found each of the session's calls did to files (from row `after` on): [(its row, the call's
     id, {path (None: it touched none), how, checked, named, detail})], oldest first -- as it recorded them (`file_touched`;
     an older gatherer's `_touches` copied there once). A call not checked has none."""
     out = []
     flag = lambda v: None if v is None else int(bool(v))          # noqa: E731 - 1, 0 or None, as the page reads them
-    where = _of(channel, after, before)
+    where = _of(channel, after, before, dense)
     for row, raw in conn.execute(f"SELECT e.row_id, e.payload_json FROM events e JOIN event_types t ON {data.BY_CHANNEL} "
                                  f"WHERE {where[0]} AND t.name = 'file_touched' ORDER BY e.row_id", where[1]):
         t = data._json(raw) or {}

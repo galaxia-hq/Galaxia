@@ -51,10 +51,12 @@ def newest_row(conn: sqlite3.Connection) -> int:
 
 
 def events_after(conn: sqlite3.Connection, after: int, limit: int,
-                 channels: Optional[Sequence[str]] = None, near: bool = False) -> List[Dict[str, Any]]:
+                 channels: Optional[Sequence[str]] = None, near: bool = False,
+                 upto: Optional[int] = None) -> List[Dict[str, Any]]:
     """The events after row `after`, oldest first, `limit` at most; `channels`: theirs alone, by the channel's index
     (module doc) -- or, `near` (few rows after `after`, of every channel), by the rows' own order from there: the
-    channel's index is read whole, every one of its events, whatever `after` is. [] for a database with no channels."""
+    channel's index is read whole, every one of its events, whatever `after` is. To row `upto` at most (None: the
+    newest). [] for a database with no channels."""
     if "events" not in data._tables(conn):
         return []
     cols = data._columns(conn, "events")
@@ -78,7 +80,8 @@ def events_after(conn: sqlite3.Connection, after: int, limit: int,
         f"CASE WHEN t.name = 'user_message' THEN ifnull(e.text, '') LIKE ? END, "
         f"{column('p_read_id')}, {column('p_answer_id')} "
         f"FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
-        f"WHERE e.row_id > ?{mine} ORDER BY e.row_id LIMIT ?", (HAND_BACK, after, *theirs, limit)).fetchall()
+        f"WHERE e.row_id > ?{' AND e.row_id <= ?' if upto is not None else ''}{mine} ORDER BY e.row_id LIMIT ?",
+        (HAND_BACK, after, *([upto] if upto is not None else []), *theirs, limit)).fetchall()
     return [{"row": r[0], "type": r[1], "at": data._seconds(r[2]), "agent": r[3], "payload": _payload(r[4]),
              "text": r[5], "hand_back": bool(r[6]), "read_id": r[7], "answer_id": r[8]} for r in rows]
 
