@@ -5,6 +5,7 @@
 import type { Page } from "@playwright/test";
 import { NOW } from "./home";
 import { sideCard } from "./sidebar";
+import { panelRouted } from "./panel-as";
 import { appOrigin, expect, test } from "./test";
 
 const KEPT = "ag-dashboard-side-app";
@@ -83,6 +84,29 @@ test("a frame kept that is not the Sidebar's as the apps found have it is taken 
   await expect
     .poll(() => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).app.origin, KEPT))
     .toBe(appOrigin("sidebar"));
+});
+
+test("a home that comes before the Sidebar's script has run is drawn, as its script runs", async ({ page }) => {
+  // the panel's head asks the home as its script loads (index.html): its script held till the home has come to the
+  // frame, as on a loaded machine, where the home can come first -- taken before the list had what it reads, it drew
+  // nothing till the home next changed
+  const sidebar = await panelRouted(page, "sidebar");
+  sidebar.change.push((home) => home); // (each home handed the frame kept: sidebar.homes)
+  sidebar.still = true; // (and none after the first: no later change draws the list in its place)
+  const script = new RegExp(`^${appOrigin("sidebar")}/assets/index-[^/]*\\.js$`);
+  let held = false;
+  await page.route(script, async (route) => {
+    if (!held) {
+      held = true;
+      await expect.poll(() => sidebar.homes.length, { timeout: 15_000 }).toBeGreaterThan(0);
+      await new Promise((r) => setTimeout(r, 300)); // (handed on to the frame: in its head's hands)
+    }
+    await route.continue().catch(() => {});
+  });
+  await page.clock.setFixedTime(new Date(NOW * 1000));
+  await page.goto("/");
+  await expect(rows(page).first()).toBeVisible();
+  expect(held).toBe(true);
 });
 
 test("a frame kept bound to another instance is put anew bound to the one opened now", async ({ page }) => {
