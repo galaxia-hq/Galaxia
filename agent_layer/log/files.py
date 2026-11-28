@@ -36,10 +36,14 @@ import binascii
 import collections
 import dataclasses
 import difflib
+import glob
+import hashlib
 import json
 import os
+import pickle
 import re
 import sqlite3
+import sys
 import tempfile
 import threading
 import time
@@ -49,7 +53,7 @@ import harness_kit
 from harness_kit import Kind, Shape, ToolCall
 
 from agent_layer.log import data, git_found, work
-from home_kit import store
+from home_kit import own, store
 from home_kit import home as paths
 from harness_kit.shell import (  # noqa: F401 - python_changes: tested here
     GLOB, GREP_PATH_LINE, READ_LINE, _patch_files, _resolve, python_changes, runs_git, shell_changes, shell_reads,
@@ -886,6 +890,104 @@ class _Carry:
 _KEPT: "collections.OrderedDict[tuple, _Carry]" = collections.OrderedDict()   # (database, channel, cwd) -> its carry
 _KEPT_LOCK = threading.Lock()
 
+#: What is kept of sessions is kept on disk too (`disk_keep`), in the agent layer's own folder of the home (home_kit's
+#: own.py): <it>/DISK_FOLDER/<the database's digest>-<the session's>.pickle -- a read after the agent layer starts again
+#: reads on from there, not from the session's start. Dropped as in memory (a late result or file touched of an earlier
+#: call, an earlier event withdrawn, a message held by the harness: `_Stale`; the database made again: its row kept up
+#: to not the same, `git_found.mark`), and on any change of what made it (`disk_format`: the code that reads a session).
+DISK_FOLDER = "chat_kept"
+#: The most sessions kept on disk, the least lately written let go first.
+DISK_KEPT = 64
+#: Raised when what is kept changes in a way its code's digest would not tell.
+DISK_FORMAT = 1
+_FORMAT: List[str] = []
+#: What is read back of a file kept: nothing else (a file there that is not one of these is not read).
+_KEPT_TYPES = {("builtins", n) for n in ("dict", "list", "tuple", "set", "frozenset", "str", "int", "float", "bool",
+                                         "bytes", "complex")}
+
+
+def disk_format() -> str:
+    """The digest of what makes what is kept: DISK_FORMAT, Python's version, and the code that reads a session --
+    this package's modules and harness_kit's (its rules): any change to them, and what is kept is read again."""
+    if not _FORMAT:
+        h = hashlib.sha1(f"{DISK_FORMAT}|{sys.version_info[:2]}".encode())
+        here = os.path.dirname(os.path.abspath(__file__))
+        state = os.path.join(os.path.dirname(here), "state")
+        for f in sorted(glob.glob(os.path.join(here, "*.py")) + glob.glob(os.path.join(state, "*.py"))
+                        + glob.glob(os.path.join(os.path.dirname(harness_kit.__file__), "**", "*.py"), recursive=True)):
+            with open(f, "rb") as fh:
+                h.update(fh.read())
+        _FORMAT.append(h.hexdigest())
+    return _FORMAT[0]
+
+
+class _Unpickler(pickle.Unpickler):
+    def find_class(self, module, name):
+        if (module, name) in _KEPT_TYPES or (module == __name__ and name in ("_Carry", "Sheet")):
+            return super().find_class(module, name)
+        raise pickle.UnpicklingError(f"not kept: {module}.{name}")
+
+
+def _disk_path(kind: str, key: tuple) -> str:
+    db = hashlib.sha1(str(key[0]).encode()).hexdigest()[:16]
+    rest = hashlib.sha1(repr((kind,) + tuple(key[1:])).encode()).hexdigest()[:16]
+    return os.path.join(own.folder(), DISK_FOLDER, f"{db}-{rest}.pickle")
+
+
+def disk_keep(conn, kind: str, key: tuple, row: int, value) -> None:
+    """`value`, what is kept of `kind` ("files": a session's earlier turns; chat_view.py's reducer memory) for `key`
+    (the database's file first), up to row `row` of the database (`conn`), kept on disk (DISK_FOLDER). Not kept where
+    the folder can't be written: only a cache."""
+    path = _disk_path(kind, key)
+    folder = os.path.dirname(path)
+    try:
+        os.makedirs(folder, exist_ok=True)
+        blob = pickle.dumps({"format": disk_format(), "kind": kind, "key": key, "row": row,
+                             "mark": git_found.mark(conn, row), "value": value}, protocol=pickle.HIGHEST_PROTOCOL)
+        fd, tmp = tempfile.mkstemp(dir=folder, suffix=".tmp")
+        with os.fdopen(fd, "wb") as f:
+            f.write(blob)
+        new = not os.path.exists(path)
+        os.replace(tmp, path)
+        kept = glob.glob(os.path.join(folder, "*.pickle")) if new else ()   # (a session's first: the least lately
+        if len(kept) > DISK_KEPT:                                            # written let go of)
+            for old in sorted(kept, key=lambda k: os.stat(k).st_mtime)[:len(kept) - DISK_KEPT]:
+                os.remove(old)
+    except OSError:
+        pass
+
+
+def disk_kept(conn, kind: str, key: tuple):
+    """What `disk_keep` kept of `kind` for `key`, as (its row, it) -- None: nothing, or of other code (`disk_format`),
+    or of a database made again since (row `row` not the same, `git_found.mark`)."""
+    try:
+        with open(_disk_path(kind, key), "rb") as f:
+            got = _Unpickler(f).load()
+    except FileNotFoundError:
+        return None
+    except (OSError, pickle.UnpicklingError, EOFError, AttributeError, ValueError, TypeError, IndexError):
+        return None
+    if not isinstance(got, dict) or got.get("format") != disk_format() or got.get("kind") != kind \
+            or got.get("key") != key or not isinstance(got.get("row"), int):
+        return None
+    if git_found.mark(conn, got["row"]) != got.get("mark"):
+        return None
+    return got["row"], got["value"]
+
+
+def disk_forget(kind: Optional[str] = None, key: Optional[tuple] = None, path: Optional[str] = None) -> None:
+    """What is kept on disk let go of: of `kind` for `key`; else of the database `path`; else all."""
+    if kind is not None and key is not None:
+        found = [_disk_path(kind, key)]
+    else:
+        db = hashlib.sha1(str(path).encode()).hexdigest()[:16] if path is not None else "*"
+        found = glob.glob(os.path.join(own.folder(), DISK_FOLDER, f"{db}-*.pickle"))
+    for f in found:
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+
 
 def _held_key(q: dict) -> tuple:
     return (q.get("text"), q.get("sent"), q.get("joins_after"), q.get("written"))
@@ -971,6 +1073,12 @@ def files_of(conn, channel: str, turn: Optional[int] = None, cwd: str = "", keep
     if path:
         with _KEPT_LOCK:
             carry = _KEPT.get(key)
+        if carry is None:                            # not read in this process: as kept on disk
+            got = disk_kept(conn, "files", key)
+            carry = got[1] if got is not None and isinstance(got[1], _Carry) else None
+            if carry is not None:
+                with _KEPT_LOCK:
+                    _KEPT[key] = carry
         if carry is not None and (top < carry.top or _left_out(conn, channel, kept, carry.row) != carry.left_out):
             carry = None                             # made again, or an earlier event withdrawn (or no longer)
             _forget(key)
@@ -991,6 +1099,7 @@ def files_of(conn, channel: str, turn: Optional[int] = None, cwd: str = "", keep
 def _forget(key: tuple) -> None:
     with _KEPT_LOCK:
         _KEPT.pop(key, None)
+    disk_forget("files", key)
 
 
 def forget(path: Optional[str] = None) -> None:
@@ -999,6 +1108,7 @@ def forget(path: Optional[str] = None) -> None:
     with _KEPT_LOCK:
         for key in [k for k in _KEPT if path is None or k[0] == path]:
             del _KEPT[key]
+    disk_forget(path=path)
 
 
 #: How many of a session's rows (of its events and records) one read of them holds at most, about, where what is kept
@@ -1011,6 +1121,7 @@ def _read(conn, ctx: dict, kept: str, carry: Optional[_Carry], turn: Optional[in
           top: int, chunk: Optional[int] = CHUNK_ROWS) -> dict:
     """`files_of`'s read, from `carry` on (None: from the start); what is kept moved on, with `key`, where it may -- in
     stretches of `chunk` rows (None: in one) while more than that are after it."""
+    was = carry
     if key is not None and chunk:
         carry = _chunked(conn, ctx, kept, carry, turn, key, top, chunk)
     evs, rows, sent, ctx = _span(conn, ctx, kept, carry)
@@ -1018,7 +1129,10 @@ def _read(conn, ctx: dict, kept: str, carry: Optional[_Carry], turn: Optional[in
         got = _moved(conn, ctx, kept, carry, evs, rows, sent, turn, top, key)
         if got is not None:
             carry, evs, sent = got
-    return _pass(dict(ctx, sent=sent), evs, carry, turn, True)[0]
+    out = _pass(dict(ctx, sent=sent), evs, carry, turn, True)[0]
+    if key is not None and carry is not was:         # kept on disk as it moved on, the read having held
+        disk_keep(conn, "files", key, carry.top, carry)
+    return out
 
 
 def _span(conn, ctx: dict, kept: str, carry: Optional[_Carry], before: Optional[int] = None) -> tuple:

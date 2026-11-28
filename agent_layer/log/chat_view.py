@@ -275,6 +275,9 @@ KEPT_REPLAYS = 32
 #: order (tail.events_after's `near`): more, by the channel's index.
 NEAR_ROWS = 200_000
 _REPLAYS: "collections.OrderedDict[tuple, tuple]" = collections.OrderedDict()   # (database, channel) -> (row, memory)
+#: The reducer's memory is kept on disk too (files.py's `disk_keep`), as it moves on this many rows since last kept.
+SAVE_ROWS = 2000
+_SAVED: Dict[tuple, int] = {}                        # (database, channel) -> the row its memory was last kept on disk at
 _REPLAYS_LOCK = threading.Lock()
 
 
@@ -287,6 +290,12 @@ def replayed(conn, channel: str) -> Optional[reducer.Tracked]:
     key = (path, channel)
     with _REPLAYS_LOCK:
         held = _REPLAYS.get(key) if path else None
+    if held is None and path:                        # not read in this process: as kept on disk (files.py's)
+        got = files.disk_kept(conn, "replay", key)
+        if got is not None and isinstance(got[1], tuple) and len(got[1]) == 2 and isinstance(got[1][0], dict) \
+                and reducer.of_this_reducer(got[1][0]):
+            held = (got[0], got[1][0], got[1][1])
+            _SAVED[key] = got[0]
     after, memory = 0, reducer.memory_of(None)
     if held is not None and held[0] <= top:          # (more rows than there are: made again)
         after, memory = held[0], copy.deepcopy(held[1])
@@ -306,6 +315,9 @@ def replayed(conn, channel: str) -> Optional[reducer.Tracked]:
             _REPLAYS.move_to_end(key)
             while len(_REPLAYS) > KEPT_REPLAYS:
                 _REPLAYS.popitem(last=False)
+        if after - _SAVED.get(key, -SAVE_ROWS) >= SAVE_ROWS:    # on disk too, every SAVE_ROWS rows of it
+            files.disk_keep(conn, "replay", key, after, (memory, heard))
+            _SAVED[key] = after
     return reducer.worked_out(None, channel, memory) if heard else None
 
 
@@ -315,6 +327,9 @@ def forget(path: Optional[str] = None) -> None:
     with _REPLAYS_LOCK:
         for key in [k for k in _REPLAYS if path is None or k[0] == path]:
             del _REPLAYS[key]
+        for key in [k for k in _SAVED if path is None or k[0] == path]:
+            del _SAVED[key]
+    files.disk_forget(path=path)
     with _FAILED_LOCK:
         for key in [k for k in _FAILED if path is None or k[0] == path]:
             del _FAILED[key]

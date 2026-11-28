@@ -90,6 +90,7 @@ class LongSession(unittest.TestCase):
     def tearDown(self):
         self.conn.close()
         files.forget()
+        files.disk_forget()
         chat_view.forget()
         data.forget_newest()
 
@@ -167,6 +168,65 @@ class LongSession(unittest.TestCase):
         self.conn.commit()
         self.check()
         self.assertNotEqual(files._KEPT[self.key].left_out, carry.left_out)
+
+    @staticmethod
+    def restart():
+        """The agent layer started again: nothing it kept in memory, what it kept on disk there."""
+        files._KEPT.clear()
+        files._GIT.clear()
+        chat_view._REPLAYS.clear()
+        chat_view._SAVED.clear()
+        chat_view._FAILED.clear()
+        data.forget_newest()
+
+    def read_rows(self, fn):
+        """What `fn` returns, and the rows of the events it read."""
+        rows, real = [], files._events
+
+        def counted(*a, **k):
+            for e in real(*a, **k):
+                rows.append(e[0])
+                yield e
+        files._events = counted
+        try:
+            return fn(), [r for r in rows if r is not None]
+        finally:
+            files._events = real
+
+    def test_what_is_kept_holds_across_a_restart_with_the_session_grown_meanwhile(self):
+        self.grow(self.top // 3 + (self.top - self.top // 3) // 2)
+        self.check()
+        chat_view.view(self.conn, self.channel)
+        carry = files._KEPT[self.key]
+        self.restart()
+        self.grow(self.top)                                    # the session went on while the agent layer was down
+        kept, rows = self.read_rows(lambda: files.files_of(self.conn, self.channel, None, self.cwd))
+        self.assertGreaterEqual(min(rows), carry.row)          # read on from what was kept
+        self.assertTrue(same(kept, files.files_of(self.conn, self.channel, None, self.cwd, keep=False)))
+        self.assertGreaterEqual(files._KEPT[self.key].ids, carry.ids)
+        self.restart()
+        view = chat_view.view(self.conn, self.channel)
+        conn = fresh_copy(self.conn, self.tmp)                 # the view made from the start: the same
+        try:
+            self.assertTrue(same(chat_view.view(conn, self.channel), view))
+        finally:
+            chat_replay.forget(conn)
+            conn.close()
+        self.restart()
+        was = list(files._FORMAT)
+        files._FORMAT[:] = ["other code"]                      # kept by other code: read from the start
+        try:
+            _, rows = self.read_rows(lambda: files.files_of(self.conn, self.channel, None, self.cwd))
+        finally:
+            files._FORMAT[:] = was
+        self.assertLess(min(rows), carry.row)
+        self.restart()
+        files.files_of(self.conn, self.channel, None, self.cwd)  # kept again, by this code
+        self.restart()
+        row = files.disk_kept(self.conn, "files", self.key)[0]
+        self.conn.execute("UPDATE events SET inserted_at = '2026-10-25 09:00:00' WHERE row_id = ?", (row,))
+        self.conn.commit()                                     # the database made again: its row kept up to another
+        self.assertIsNone(files.disk_kept(self.conn, "files", self.key))
 
     def test_the_view_and_the_files_give_the_latest_turns_and_the_earlier_by_their_numbers(self):
         self.grow(self.top)
