@@ -1,12 +1,12 @@
 // The Sidebar's panel: the list of actors, or the rail, in the side slot (apps/sidebar; DESIGN.md, "The end", step 11).
 // Connected first (the panel kit's `galaxia`, /_galaxia/galaxia.js: the side slot's instance, the home's own -- asked by
 // the panel's head, index.html, with the home, as this script loads), the list's modules handed what they take of what
-// is around them (frame/page.ts), then the home (the head's stream adopted), what the page shows, the apps found and what
-// they add to rows followed, the list drawn as each comes; the page's theme and shape followed.
+// is around them (frame/page.ts), what the page shows, the apps found and what they add to rows followed, then the home
+// (the head's stream adopted), the list drawn as each comes; the page's theme and shape followed.
 import "./styles";
 import type { GalaxiaGlobal } from "@galaxia/kit/galaxia";
 import type { GalaxiaFirstParty } from "@galaxia/kit/galaxia-system";
-import type { EarlyWatch } from "@galaxia/kit/home";
+import type { EarlyWatch, HomeFollow } from "@galaxia/kit/home";
 import { startClocks } from "@galaxia/ui/clocks";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -16,7 +16,7 @@ import { contributions, followContributions, setGalaxia } from "./frame/features
 import { followTheHome } from "./frame/home";
 import { framePage } from "./frame/page";
 import { followedFolders, followShown, shown } from "./frame/shown";
-import { setListPage } from "./list/link";
+import { setListPage, type PageHome } from "./list/link";
 import { renderAgents, start as startList } from "./list/list";
 import { start as startCarry } from "./list/carry";
 import { start as startDrag } from "./list/drag";
@@ -56,21 +56,8 @@ async function boot(): Promise<void> {
   const draw = () => {
     if (state.home) renderAgents();
   };
-  let drawn = false;
-  const home = followTheHome((h) => {
-    try {
-      takeHome(h);
-      followedFolders(openFollowed);
-      renderAgents();
-    } catch (e) {
-      console.error("the Sidebar's list:", e); // (what follows the home goes on: the next home draws it again)
-    }
-    if (!drawn) {
-      drawn = true;
-      setTimeout(() => void loadRail().catch(() => {}), 50); // (the first draw done)
-    }
-  }, early?.home);
-  setListPage(framePage(draw, () => home.again()));
+  let home: HomeFollow<PageHome> | null = null;
+  setListPage(framePage(draw, () => home?.again()));
   startSeen();
   startList();
   startDrag();
@@ -88,6 +75,23 @@ async function boot(): Promise<void> {
   void readApps();
   followContributions();
   contributions.onChange(draw);
+  // the home last: the head's may have come already, while this script loaded (on a loaded machine, often), and is
+  // then taken at once, here -- by a list that has what it reads (its page above) and has started, as one that comes
+  // later is. (Taken before, it threw on the page not yet set, and drew nothing till the home next changed.)
+  let drawn = false;
+  home = followTheHome((h) => {
+    try {
+      takeHome(h);
+      followedFolders(openFollowed);
+      renderAgents();
+    } catch (e) {
+      console.error("the Sidebar's list:", e); // (what follows the home goes on: the next home draws it again)
+    }
+    if (!drawn) {
+      drawn = true;
+      setTimeout(() => void loadRail().catch(() => {}), 50); // (the first draw done)
+    }
+  }, early?.home);
 }
 
 void (

@@ -1704,6 +1704,12 @@ every file that asks it (made anew in each, Playwright kept the next such file f
 tests find the list where Galaxia draws it -- the Sidebar's frame, its menus the Sidebar's popups -- or, a Galaxia
 from before it, the page; a file whose pointer goes from the page into the Sidebar's frame calls `oneProcess` where
 Galaxia ships it (DocWriter's, the Browser's, the LaTeX editor's).
+**The home that came first**: the home the panel's head asked, come before the panel's script ran (on a loaded
+machine, often: the tests' open() then waited on an empty `#agents`), is handed to the follower at once as it adopts
+that stream -- which main.tsx did before it gave the list its page, so takeHome threw (caught, logged as "the
+Sidebar's list") and nothing drew the list till the home next changed, for as long as it stayed the same. The home is
+now followed last, once the list has its page and has started, as a home that comes later finds it
+(e2e/sidebar-start.spec.ts holds the panel's script till its home has come, the homes after it held back).
 
 ### Apps: the contract (protocol 1.3)
 
