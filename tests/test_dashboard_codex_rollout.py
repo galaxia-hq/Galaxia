@@ -302,8 +302,8 @@ class StatusBase(RolloutBase):
     def setUp(self):
         self.tmp_home = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp_home.cleanup)
-        self.saved, dashboard_home.HOME = dashboard_home.HOME, os.path.join(self.tmp_home.name, "ag")
-        self.addCleanup(setattr, dashboard_home, "HOME", self.saved)
+        self.saved = dashboard_home.point_at(self.tmp_home.name)
+        self.addCleanup(dashboard_home.point_at, self.saved)
         os.makedirs(os.path.join(dashboard_home.HOME, "gatherers", "g"))
         self.conn = self.db = gatherer_db(os.path.join(dashboard_home.HOME, "gatherers", "g", "context.db"))
         self.addCleanup(self.conn.close)

@@ -23,7 +23,7 @@ test.beforeAll(() => {
   bin = path.join(scratch, "bin");
   mkdirSync(bin);
   // `galaxia`, as this checkout's (the server's main), and `ag`, as installed beside it, on this Python
-  for (const [name, module] of [["galaxia", "application_layer.server"], ["ag", "ag.cli"]]) {
+  for (const [name, module] of [["galaxia", "application_layer.cli"], ["ag", "ag.cli"]]) {
     writeFileSync(path.join(bin, name), `#!/bin/sh\nPYTHONPATH="${REPO}" exec "${PYTHON}" -m ${module} "$@"\n`);
     chmodSync(path.join(bin, name), 0o755);
   }

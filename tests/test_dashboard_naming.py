@@ -154,7 +154,7 @@ class InsertTest(HomeBase):
 
     def test_what_it_refuses(self):
         self.assertEqual(self.insert("nosuch", "--events", "[]")[0], 1)                  # no gatherer made for a typo
-        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "ag", "gatherers", "nosuch")))
+        self.assertFalse(os.path.exists(os.path.join(self.ag_home, "gatherers", "nosuch")))
         self.assertEqual(self.insert("g", "--events", '[{"payload": 1}]'), (1, {"error": "not an event: {'payload': 1}"}))
         self.assertEqual(self.insert("g", "--events", "{}")[0], 1)
 
@@ -197,7 +197,7 @@ class InsertTest(HomeBase):
                                 "--events", json.dumps([{"type": "notes.added", "id": "n1", "payload": {"t": "x"},
                                                          "properties": {"note": "a"}}]))
         self.assertEqual((code, len(got["rows"])), (0, 1))
-        conn = sqlite3.connect(os.path.join(self.tmp.name, "ag", "gatherers", "g", "context.db"))
+        conn = sqlite3.connect(os.path.join(self.ag_home, "gatherers", "g", "context.db"))
         flags = dict(((n, (r, i)) for n, r, i in conn.execute(
             "SELECT p.name, p.required, p.identifies FROM event_type_properties p JOIN event_types t "
             "USING (event_type_id) WHERE t.name = 'notes.added'")))

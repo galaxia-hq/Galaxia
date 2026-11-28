@@ -32,7 +32,7 @@ application_layer/   the application layer:
   sdk/                 galaxia_app: the library a Python app is written with (sdk/README.md: writing an app)
   testing/             what an app's own repository tests itself with
 apps/                Galaxia's first party apps, shipped with it (apps/README.md): none yet
-home_kit/            the home's data (~/.ag), shared by both layers until each has its own database
+home_kit/            the agent layer's kit for the home: where Galaxia's home is, ag's in it, the agent layer's database
 frontend/            the front end: one pnpm workspace, at the root (pnpm-workspace.yaml; its imports between packages
                      linted: eslint.config.mjs)
   compositor/          the page the dashboard serves (React, TypeScript, Vite)
@@ -52,8 +52,19 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dashboard]"   # Galaxia, an
 .venv/bin/python -m application_layer.server.page_build             # the workspace installed, the page built
 ```
 
-`galaxia` starts the platform (as `python -m application_layer.server` does); `ag`, from ag's package, runs a harness
-with the context manager.
+`galaxia` is the platform's command, on Galaxia's home -- `GALAXIA_HOME`, else `~/.galaxia`, or `--home DIR`; ag's home
+is its `ag/`, never your own `~/.ag` (the layout: `application_layer/server/galaxia_home.py`):
+
+```
+galaxia [start] [--port N] [--open]     # the platform, until stopped (python -m application_layer.server --help)
+galaxia stop | restart | status         # the platform this home's address.json names; its agents run on in the
+                                        # home's agent daemon
+galaxia apps list | install <folder | git URL | name> | uninstall <name> | update <name>
+galaxia actors | tasks | groups ...     # ag's own commands, on this home and its running platform
+galaxia home                            # Galaxia's home, and ag's in it
+```
+
+`ag`, from ag's package, runs a harness with the context manager.
 
 To work on ag too, an editable install of a clone of it in the same environment, after Galaxia's -- it takes the tag's
 place; installing Galaxia again puts the tag back unless `--no-deps`:
@@ -72,15 +83,16 @@ corepack pnpm -r typecheck && corepack pnpm lint && corepack pnpm -r test   # th
 cd frontend/compositor && corepack pnpm e2e                                  # the page's browser tests
 ```
 
-The Python suite runs on a home of its own unless AG_HOME names one in the temporary folder: never your `~/.ag`,
-whatever your shell's AG_HOME says (tests/_suite_home).
+The Python suite runs on homes of its own unless GALAXIA_HOME and AG_HOME name ones in the temporary folder: never your
+`~/.galaxia` nor your `~/.ag`, whatever your shell says (tests/_suite_home).
 
-A dashboard on a scratch home, never your own `~/.ag`. Its agents run in the home's agent daemon, which it starts and
-which outlives it (`GALAXIA_AGENT_API=in-process` keeps them in the dashboard's process; `python -m agent_layer.daemon
+The platform on a scratch home, never your own `~/.galaxia`. Its agents run in the home's agent daemon, which it starts
+and which outlives it (`GALAXIA_AGENT_API=in-process` keeps them in the platform's process; `python -m agent_layer.daemon
 --home H --stop` stops the daemon and its agents):
 
 ```
-.venv/bin/python -m application_layer.server --home /tmp/scratch-home --port 4700
+.venv/bin/galaxia --home /tmp/scratch-home start --port 4700
+.venv/bin/galaxia --home /tmp/scratch-home stop
 ```
 
 ## CI

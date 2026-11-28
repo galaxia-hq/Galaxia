@@ -9,9 +9,9 @@ app: what it knows of one is its manifest.
                     against the app's manifest
     Bound           the Host (app_backend.py's) an app's backend is given: the same operations, for its own instances only
 
-Where apps are found is the installer's `finding` (AG_APPS_PATH, <home>/galaxia/apps/), as ag finds their pollers. An app
+Where apps are found is the installer's `finding` (AG_APPS_PATH, <home>/apps/), as ag finds their pollers. An app
 whose manifest can't be read is `broken`, with why, and nothing else. What the host keeps of an app is in its folder of
-the home, <home>/galaxia/apps/<name>/ (finding's `apps_dir`): its data folder (data/: installing.py's `data_folder`,
+the home, <home>/apps/<name>/ (finding's `apps_dir`): its data folder (data/: installing.py's `data_folder`,
 taking over what it kept in <home>/apps/<name>/data before), its process's log (apps/process.py), its agent's folder.
 
 A backend is a process of its own when its manifest says `[backend] command` -- written with galaxia_app, over its
@@ -99,7 +99,7 @@ def stream_of(stream: str, instance: Instance) -> str:
 
 
 def home_apps() -> str:
-    """Where the home's apps are, and what the host keeps of each: <home>/galaxia/apps (finding's `apps_dir`)."""
+    """Where the home's apps are, and what the host keeps of each: <home>/apps (finding's `apps_dir`)."""
     return finding.apps_dir(galaxia_home.home())
 
 
@@ -285,8 +285,7 @@ class AppHost:
         return self.apps.get(name) if name is not None else None
 
     def data_folder(self, name: str) -> str:
-        """App `name`'s data folder, <home>/galaxia/apps/<name>/data: made, and the first time, what it kept before
-        copied in (the installer's installing.py: `data_folder`)."""
+        """App `name`'s data folder, <home>/apps/<name>/data: made (the installer's installing.py: `data_folder`)."""
         return installing.data_folder(galaxia_home.home(), name)
 
     def close(self) -> None:

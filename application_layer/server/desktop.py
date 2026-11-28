@@ -4,7 +4,7 @@
 `native_link`).
 
     app_token()   what the desktop app proves itself with when it connects: a secret in the home, readable by its user
-                  alone, made on first use -- which no web page can read (<home>/galaxia/desktop-token, where the
+                  alone, made on first use -- which no web page can read (<home>/desktop-token, where the
                   desktop app reads it: frontend/desktop/src/browsers.ts's appToken)
 """
 

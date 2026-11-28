@@ -35,12 +35,12 @@ class TicketPoller(Poller):
 class AppPollerTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.root = os.path.join(self.tmp.name, "ag")
+        self.root = os.path.join(self.tmp.name, "ag")          # ag's home: a Galaxia home's ag/
         self.saved = paths.TRACE_DIR, paths.AG_HOME
         paths.AG_HOME, paths.TRACE_DIR = self.root, os.path.join(self.root, "gatherers")
         ag_home._HOMES.clear()
         self.h = Home(self.root)
-        self.folder = os.path.join(self.root, "galaxia", "apps", "tickets_app")
+        self.folder = os.path.join(self.tmp.name, "apps", "tickets_app")   # installed in that Galaxia home
         os.makedirs(self.folder)
         with open(os.path.join(self.folder, "app.toml"), "w") as fh:
             fh.write(textwrap.dedent('''
@@ -75,6 +75,12 @@ class AppPollerTest(unittest.TestCase):
         self.assertEqual((spec.cls, spec.args, spec.file), ("TicketPoller", {"ticket": "77"},
                                                             os.path.join(self.folder, "inbox.py")))
         self.assertEqual(self.h.problems(), [])
+
+    def test_an_ag_home_that_is_not_a_galaxia_home_s_has_none_of_its_apps(self):
+        """ag's home named otherwise -- the user's own ag's, ~/.ag -- is no Galaxia home's ag/: none of the apps of the
+        folder it is in."""
+        self.assertEqual(finding.ag_pollers(os.path.join(self.tmp.name, ".ag")), {})
+        self.assertEqual(finding.ag_pollers(self.tmp.name), {})
 
     def test_every_gatherer_runs_an_installed_app_s_pollers_until_it_is_gone(self):
         self.h.ensure()

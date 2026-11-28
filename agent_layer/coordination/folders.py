@@ -1,5 +1,5 @@
 """The folders the reader keeps a gatherer's actors in: the list's tree, the gatherer its top. Kept in the agent
-layer's own database (home_kit's store: <home>/galaxia/agent_layer/agent.db), so every Galaxia dashboard on this home
+layer's own database (home_kit's store: <home>/agent_layer/agent.db), so every Galaxia dashboard on this home
 shows the same ones. Folders only organise the list: what a gatherer's actors share of one another's context is the gatherer's,
 whatever folder each is in, and an actor never leaves its gatherer.
 
@@ -32,12 +32,6 @@ line, with its actors, for as long as nothing in it is open again (an actor in i
 in it are open again, its actors as they are. Putting an actor or a folder in a closed folder, or making one there,
 reopens it, and the closed folders it is in.
 
-THE FOLDERS OF SAVED ACTORS that saved.py kept before this module (table `saved_folders`, column `saved.folder`) are
-copied here once, when this module first makes its tables: each one a folder at its gatherer's top level, each saved
-actor in one filed in it (and still saved). saved.py's are left as they were, no longer read. A step of this module's
-own tables being made, it reads those tables of an older layout as they are in its database (a copy of the
-dashboard's, store.py's `copy_in`, while it is made), nothing of the application's code: the saved marks themselves are the application's, asked through its side (`close`).
-
 IN THE HOME'S ONE DATABASE (home.py's `merged`: `ag home merge`'s), where a gatherer is a GROUP of its channels, the
 tree is kept there instead, as records ag reads and never shows an agent (the Notes design "Groups: design", section 3):
 
@@ -55,9 +49,7 @@ tree is kept there instead, as records ag reads and never shows an agent (the No
 A change is made as in the agent layer's database -- on a copy of the tree in memory, by the same code -- and what it
 changed put in by ag at once (actions.py's `insert`): a FolderError, and nothing kept, if ag did not take it. The
 database's folders are copied in once, at the first read or change there (`_copy_in`); its tables are left as they
-were, no longer read. Actor-gatherer's dashboard, which may share the home, copies its own in too, by the same rule:
-the folders made here after the agent layer's copy of the dashboard's database are numbered APART from its
-(`_numbered_apart`), so that no folder of one is taken for the other's."""
+were, no longer read."""
 
 import json
 import os
@@ -115,50 +107,17 @@ def _now() -> str:
     return datetime.fromtimestamp(time.time(), timezone.utc).isoformat()
 
 
-def _from_saved(conn: sqlite3.Connection) -> None:
-    """saved.py's folders of saved actors copied in (module doc): each at its gatherer's top, its actors filed in it."""
-    if not store.has(conn, "saved_folders"):
-        return
-    made: Dict[tuple, int] = {}
-    for g, name, at in conn.execute("SELECT gatherer, name, at FROM saved_folders ORDER BY gatherer, at").fetchall():
-        clean = " ".join(str(name).replace("/", "-").split())[:FOLDER_CHARS] or "Folder"
-        if (g, clean.lower()) in made:
-            continue
-        cur = conn.execute("INSERT INTO folders (gatherer, parent, name, at) VALUES (?, NULL, ?, ?)", (g, clean, at))
-        made[(g, clean.lower())] = made[(g, str(name).lower())] = cur.lastrowid
-    if made and store.has(conn, "saved") and "folder" in [r[1] for r in conn.execute("PRAGMA table_info(saved)")]:
-        conn.execute(SCHEMA[2])                          # `filed`, where it is not made yet (a copy's: store.copy_in)
-        for g, c, f, at in conn.execute("SELECT gatherer, channel, folder, at FROM saved WHERE folder IS NOT NULL").fetchall():
-            fid = made.get((g, str(f).lower()))
-            if fid is not None:
-                conn.execute("INSERT OR IGNORE INTO filed (gatherer, channel, folder, at) VALUES (?, ?, ?, ?)", (g, c, fid, at))
-
-
 FOLDER, GROUP, FILED = "folder", "group", "filed"
 APP = "app:"                    # an app's instance in a folder (the list's item), kept by a FILED record
 PLACED = "group:"               # a group placed in another group's folder, kept by a FILED record (`places`)
 COPIED = "folders_in_home"      # the database's: when its folders were copied into the home's one database
-APART = 1_000_000               # how far past the dashboard's the folders made here after its copy are numbered
 _copied: set = set()            # the database paths whose folders are copied in, as seen by this process
 # A home's folders that can move or merge with their groups are its records (`_records`, in the home's one database);
 # these tables are a home's from before, copied there once (`_copy_in`), and do not follow a merge.
 TABLES = ("filed", "folders")
 store.table("filed", SCHEMA[2], merged=store.STAY)
-store.table("folders", *SCHEMA[:2], added=[("closed", "TEXT")], made=lambda conn: _from_saved(conn), merged=store.STAY,
-            copied=lambda conn: _numbered_apart(conn))
+store.table("folders", *SCHEMA[:2], added=[("closed", "TEXT")], merged=store.STAY)
 store.table(COPIED, f"CREATE TABLE IF NOT EXISTS {COPIED} (at TEXT NOT NULL)")
-
-
-def _numbered_apart(conn: sqlite3.Connection) -> None:
-    """In the copy of the dashboard's database (store.py's `copy_in`), once: the folders made here from then on numbered
-    APART past the last one made there. Actor-gatherer's dashboard, which goes on with the database copied, numbers its
-    own on from the same place: apart, a folder of each never has the other's number, by which the home's records key a
-    folder once `ag home merge` makes its one database and each dashboard copies its own in (`_copy_in`) -- one of a
-    number the other's records have already is taken for the same folder, and is not copied."""
-    seq = conn.execute("SELECT seq FROM sqlite_sequence WHERE name = 'folders'").fetchone()
-    top = max(seq[0] if seq else 0, conn.execute("SELECT ifnull(max(id), 0) FROM folders").fetchone()[0])
-    conn.execute("DELETE FROM sqlite_sequence WHERE name = 'folders'")
-    conn.execute("INSERT INTO sqlite_sequence (name, seq) VALUES ('folders', ?)", (top + APART,))
 
 
 def _in_home() -> bool:
@@ -313,14 +272,13 @@ def _copy_in() -> None:
 
 
 def _write() -> sqlite3.Connection:
-    """The agent layer's database, for a change: this module's tables made the first time (saved.py's folders copied
-    in)."""
+    """The agent layer's database, for a change: this module's tables made the first time."""
     return store.write(*TABLES)
 
 
 def ensure() -> None:
-    """The tables made, and saved.py's folders copied in, if not yet: at the dashboard's start -- and, in the home's one
-    database, the agent layer's copied there (`_copy_in`)."""
+    """The tables made, if not yet: at the dashboard's start -- and, in the home's one database, the agent layer's
+    copied there (`_copy_in`)."""
     _write().close()
     if _in_home():
         try:

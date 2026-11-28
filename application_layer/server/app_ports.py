@@ -3,7 +3,7 @@ http://127.0.0.1:<port> -- another port, another origin, so its page can't read 
 the dashboard listens there too, answering only that app's panel files and its backend's routes (api/apps.py's
 `Origins`, which knows a request's app by the port it came in on).
 
-A port is chosen once per home, the first time the app is found, and kept in <home>/galaxia/app_ports.json
+A port is chosen once per home, the first time the app is found, and kept in <home>/app_ports.json
 ({name: port}): the panel's origin, and so what the browser keeps for it (its localStorage, its IndexedDB), is the same
 after a restart. The system chooses it (a free port of its own range, which no browser refuses to load), unless the one
 kept is taken as the dashboard starts (another program has it now): then another is chosen, and kept instead. An app

@@ -58,7 +58,8 @@ def ag_command() -> List[str]:
 def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     """The environment an agent runs in: the dashboard's, less what says the dashboard runs inside
     a Claude Code session -- that session's own variables, and its API pointed at a hook server ag
-    started, which ag refuses to hook again -- and with the dashboard's home as ag's."""
+    started, which ag refuses to hook again -- and with ag's home Galaxia's (<galaxia home>/ag: AG_HOME), and Galaxia's
+    named (GALAXIA_HOME), so that `ag` and `galaxia` run in it are on the platform's home."""
     env = {k: v for k, v in (os.environ if environ is None else environ).items() if k not in PARENT_SESSION}
     url = env.get("ANTHROPIC_BASE_URL")
     if url:
@@ -67,6 +68,7 @@ def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
         if parts.hostname in ("127.0.0.1", "localhost") and (parts.port in ports or "/h/" in parts.path):
             env.pop("ANTHROPIC_BASE_URL")
     env["AG_HOME"] = home.HOME
+    env["GALAXIA_HOME"] = home.GALAXIA
     return env
 
 

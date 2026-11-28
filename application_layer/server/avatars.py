@@ -4,7 +4,7 @@ application_layer/server/art/avatars/draw.py, or put there by hand: the README t
 names (`data-hue`), as it does how the character moves while its actor works (`data-motion`: the
 Chat view's, the page's `.buddy`). What each can say before its actor's first message is in a file beside
 them, hello.toml (`LINES`), read again whenever it changes. Which actor has which is kept in the application's own database
-(<home>/galaxia/galaxia.db, store.py: next to hiding.py's tables), so every dashboard on this home shows the same. Table
+(<home>/galaxia.db, store.py: next to hiding.py's tables), so every dashboard on this home shows the same. Table
 `avatars`, one row per actor given one:
 
     gatherer, channel   the actor
@@ -175,7 +175,7 @@ def stored() -> Dict[Tuple[str, str], str]:
 
 def _rows(conn: sqlite3.Connection) -> List[Tuple[str, str, str, Optional[int]]]:
     """Every row kept, (gatherer, channel, avatar, said), oldest given first: said None for one given before there were
-    lines (copied in from the dashboard's own database: store.py's `copy_in`)."""
+    lines."""
     return list(conn.execute("SELECT gatherer, channel, avatar, said FROM avatars ORDER BY at"))
 
 

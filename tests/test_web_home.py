@@ -16,16 +16,17 @@ from home_kit import home as dashboard_home  # noqa: E402
 
 class WebHomeTest(unittest.TestCase):
     def setUp(self):
-        self.saved = paths.TRACE_DIR, paths.AG_HOME, dashboard_home.HOME
+        self.saved = paths.TRACE_DIR, paths.AG_HOME, dashboard_home.GALAXIA
         self.tmp = tempfile.TemporaryDirectory()
 
     def tearDown(self):
-        paths.TRACE_DIR, paths.AG_HOME, dashboard_home.HOME = self.saved
+        paths.TRACE_DIR, paths.AG_HOME = self.saved[:2]
+        dashboard_home.point_at(self.saved[2])
         ag_home._HOMES.clear()
         self.tmp.cleanup()
 
     def test_each_actor_is_stored_at_the_fixed_time_its_turn_over(self):
-        web_home.build(os.path.join(self.tmp.name, "ag"))
+        web_home.build(os.path.join(self.tmp.name, "home"))
         g, = data.home([])["gatherers"]
         self.assertEqual(g["name"], web_home.GATHERER)
         agents = {a["channel"]: a for a in g["agents"]}

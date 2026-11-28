@@ -60,17 +60,18 @@ class DaemonBase(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="ag-daemon-")
-        self.home = os.path.join(self.tmp.name, "ag")
+        self.home = os.path.join(self.tmp.name, "home")              # Galaxia's, ag's in its ag/
         self.work = os.path.join(self.tmp.name, "work")
-        os.makedirs(self.home)
+        os.makedirs(os.path.join(self.home, "ag"))
         os.makedirs(self.work)
         fake = os.path.join(self.tmp.name, "fake_ag.py")
         with open(fake, "w") as fh:
             fh.write(FAKE_AG)
         self.log = os.path.join(self.tmp.name, "fake.log")
-        with open(os.path.join(self.home, "config.toml"), "w") as fh:
+        with open(os.path.join(self.home, "ag", "config.toml"), "w") as fh:
             fh.write('[dashboard]\nchat = "headless"\n')        # a message runs the agent headless: its process stays
-        self.env = {**os.environ, "AG_HOME": self.home, "AG_COMMAND": f"{PYTHON} {fake}", "FAKE_AG_LOG": self.log,
+        self.env = {**os.environ, "GALAXIA_HOME": self.home, "AG_HOME": os.path.join(self.home, "ag"),
+                    "AG_COMMAND": f"{PYTHON} {fake}", "FAKE_AG_LOG": self.log,
                     "GALAXIA_APPS_INDEX": "",                       # its dashboards' first run: nothing to install
                     "FAKE_AG_DELAY": "0", "CLAUDE_CONFIG_DIR": os.path.join(self.tmp.name, "claude"),
                     "AG_APPS_PATH": os.path.join(self.tmp.name, "no-apps"), client.ENV: client.SOCKET,
@@ -205,7 +206,7 @@ class RestartTest(DaemonBase):
         self.assertFalse(os.path.exists(wire.paths(self.home)["socket"]))
 
     def test_the_dashboard_connects_again_when_the_daemon_restarts(self):
-        env = mock.patch.dict(os.environ, {"AG_HOME": self.home, "AG_COMMAND": self.env["AG_COMMAND"]})
+        env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "AG_COMMAND": self.env["AG_COMMAND"]})
         env.start()
         self.addCleanup(env.stop)
         api = client.SocketAgentAPI(self.home, {}, live_updates=False)
@@ -223,7 +224,7 @@ class RestartTest(DaemonBase):
 
 
     def test_a_dashboard_whose_home_was_removed_starts_no_daemon_for_it(self):
-        env = mock.patch.dict(os.environ, {"AG_HOME": self.home, "AG_COMMAND": self.env["AG_COMMAND"]})
+        env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "AG_COMMAND": self.env["AG_COMMAND"]})
         env.start()
         self.addCleanup(env.stop)
         api = client.SocketAgentAPI(self.home, {}, live_updates=False)
@@ -254,7 +255,7 @@ class OneDaemonTest(DaemonBase):
         self.assertEqual(kept[0].wait(30), 0)
 
     def test_two_dashboards_starting_at_once_share_one_daemon(self):
-        env = mock.patch.dict(os.environ, {"AG_HOME": self.home, "AG_COMMAND": self.env["AG_COMMAND"]})
+        env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "AG_COMMAND": self.env["AG_COMMAND"]})
         env.start()
         self.addCleanup(env.stop)
         made, failed = [], []

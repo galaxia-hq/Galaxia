@@ -168,7 +168,7 @@ test.beforeAll(async () => {
     "p = os.path.join(h.root, 'config.toml'); s = open(p).read()",
     "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1) + '\\n[dashboard]\\nchat = \"headless\"\\n')",
     "home().manager('g').init('g')",
-  ].join("\n")], { cwd: REPO, env: { ...env(), AG_HOME: home } });
+  ].join("\n")], { cwd: REPO, env: { ...env(), AG_HOME: path.join(home, "ag") } });
   writeFileSync(path.join(root, "one.html"), "<!doctype html><title>One</title><h1>One</h1>");
   writeFileSync(path.join(root, "two.html"), "<!doctype html><title>Two</title><h1>Two</h1>");
   siteServer = http.createServer((req, res) => {

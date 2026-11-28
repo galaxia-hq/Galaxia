@@ -138,10 +138,10 @@ class FilesTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.saved, dashboard_home.HOME = dashboard_home.HOME, self.tmp.name
-        self.addCleanup(setattr, dashboard_home, "HOME", self.saved)
-        os.makedirs(os.path.join(self.tmp.name, "gatherers", "g"))
-        self.db = os.path.join(self.tmp.name, "gatherers", "g", "context.db")
+        self.saved = dashboard_home.point_at(self.tmp.name)   # Galaxia's home; ag's its ag/
+        self.addCleanup(dashboard_home.point_at, self.saved)
+        os.makedirs(os.path.join(dashboard_home.HOME, "gatherers", "g"))
+        self.db = os.path.join(dashboard_home.HOME, "gatherers", "g", "context.db")
         conn = sqlite3.connect(self.db)
         conn.executescript("""CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
             CREATE TABLE events (row_id INTEGER PRIMARY KEY, inserted_at TEXT NOT NULL, event_id TEXT, event_type_id INTEGER NOT NULL,
@@ -358,7 +358,7 @@ class FilesTest(unittest.TestCase):
         self.assertIn(("Run the tests", []), [(c["text"], c["files"]) for c in got["commands"]])
 
     def test_a_change_found_in_ag_s_home_is_left_out_unless_the_call_says_it_writes_it(self):
-        db, notes = os.path.join(self.tmp.name, "gatherers", "g", "context.db"), os.path.join(self.tmp.name, "notes.txt")
+        db, notes = os.path.join(dashboard_home.HOME, "gatherers", "g", "context.db"), os.path.join(self.tmp.name, "notes.txt")
         self.add(asked("look it up"), call("q1", "Bash", {"command": f"sqlite3 {db} 'SELECT 1'", "description": "Query"}),
                  result("q1", "1"), call("n1", "Bash", {"command": f"echo hi > {notes}", "description": "Note"}), result("n1", ""))
         self.add(*[("file_touched", {"call": call_id, "path": path, "how": "modified", "checked": None, "named": True,

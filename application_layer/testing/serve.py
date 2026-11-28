@@ -63,7 +63,7 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
     os.environ.setdefault(INDEX_ENV, "")                         # no index: the first run installs nothing
     from agent_layer.api import client as agent_client, wire
     daemon = dashboard = None
-    where = home or os.path.join(tmp, "ag")
+    where = home or os.path.join(tmp, "home")
     stopping = {}
     for name in ("SIGTERM", "SIGHUP"):                           # stopped as Ctrl-C stops it: the dashboard with it
         sig = getattr(signal, name, None)
@@ -75,7 +75,8 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
             os.environ.pop("AG_LLM_MODEL", None)                 # (no model set: nor for this dashboard)
         else:
             homes.build(where)
-        os.environ["AG_HOME"] = where
+        os.environ["GALAXIA_HOME"] = where              # the platform's home, and ag's in it: the test's alone
+        os.environ["AG_HOME"] = os.path.join(where, "ag")
         if before is not None:
             before()
         shift = time.time() - homes.NOW                 # the dashboard's clock starts at NOW, as the page's is held,

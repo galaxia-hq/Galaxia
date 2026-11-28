@@ -1,7 +1,7 @@
 // The system tier's agent's pane (`chat`), as the fake Galaxia answers it (galaxia_app.testing's): agents.view tells
 // each channel's view (setView tells it again) and, asked, its detail; agents.terminal plays a channel's terminal
 // (setTerminal, printTo, exitTerminal), what is typed and resized kept; agents.upload keeps the file in data.home's
-// dashboard/uploads. And the changes the fake's streams wait on.
+// uploads/ (the platform's layout of its home). And the changes the fake's streams wait on.
 import { Streamed, type Incoming } from "@galaxia/protocol";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
@@ -76,7 +76,7 @@ export class FakePane {
         this.resized.push([channel, Number(args.cols), Number(args.rows)]);
         return null;
       case "upload": {
-        const folder = path.join(this.#home(), "dashboard", "uploads");
+        const folder = path.join(this.#home(), "uploads");
         fs.mkdirSync(folder, { recursive: true });
         const file = path.join(folder, randomBytes(8).toString("hex") + path.extname(String(args.name || "")));
         fs.writeFileSync(file, args.data as Uint8Array);

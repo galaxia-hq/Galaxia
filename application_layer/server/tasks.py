@@ -4,7 +4,7 @@ by "app:<its id>" (`app_item`); each is in one task at most, and one in none is 
 A task is a LEAF: it holds items, not folders; where it is in the list's tree is where its actors are filed
 (folders.py), each actor put in one joining it filed where the task is. Within a task every agent is attached to every
 app (task_links.py: joining one attaches, leaving it detaches). Kept in the application's own database
-(<home>/galaxia/galaxia.db, store.py), so every dashboard on this home shows the same ones.
+(<home>/galaxia.db, store.py), so every dashboard on this home shows the same ones.
 
 Table `tasks`, one row per task:
 

@@ -44,13 +44,14 @@ class RecordsTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.saved = paths.TRACE_DIR, paths.AG_HOME, dashboard_home.HOME
-        paths.AG_HOME = dashboard_home.HOME = os.path.join(self.tmp.name, "ag")
+        self.saved = paths.TRACE_DIR, paths.AG_HOME, dashboard_home.point_at(self.tmp.name)
+        paths.AG_HOME = dashboard_home.HOME
         paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
         ag_home._HOMES.clear()
 
     def tearDown(self):
-        paths.TRACE_DIR, paths.AG_HOME, dashboard_home.HOME = self.saved
+        paths.TRACE_DIR, paths.AG_HOME = self.saved[:2]
+        dashboard_home.point_at(self.saved[2])
         ag_home._HOMES.clear()
 
     def ask(self, *requests):

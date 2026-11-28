@@ -1,11 +1,9 @@
 """application_layer/installer/installing.py: an app staged from a folder or a git URL (or by its name in Galaxia's index),
-installed into the home's own folder of Galaxia's, <home>/galaxia/apps -- never <home>/apps, actor-gatherer's --
-updated, uninstalled (its data/ kept unless asked): what `finding` then finds; an app's data folder, taking over once
-what it kept in <home>/apps/<name>/data before; Galaxia's index; why git couldn't clone, in the user's words."""
+installed into Galaxia's home, <home>/apps, updated, uninstalled (its data/ kept unless asked): what `finding` then
+finds; an app's data folder; Galaxia's index; why git couldn't clone, in the user's words."""
 
 import os
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
@@ -69,7 +67,7 @@ class InstallingBase(unittest.TestCase):
         return set(finding.find(self.home)[0])
 
     def apps(self, *rest: str) -> str:
-        return os.path.join(self.home, "galaxia", "apps", *rest)
+        return os.path.join(self.home, "apps", *rest)
 
 
 class FromAFolderTest(InstallingBase):
@@ -82,7 +80,6 @@ class FromAFolderTest(InstallingBase):
         self.assertNotIn("pager", self.found())                                # staged is not installed
         m = installing.install(self.home, st.id)
         self.assertEqual(m.folder, self.apps("pager"))                         # Galaxia's own folder of the home
-        self.assertFalse(os.path.exists(os.path.join(self.home, "apps")))      # actor-gatherer's: untouched
         self.assertIn("pager", self.found())
         self.assertEqual(installing.source(m.folder)["source"], os.path.realpath(src))
         self.assertFalse(os.path.exists(st.folder))                            # out of staging
@@ -116,10 +113,6 @@ class FromAFolderTest(InstallingBase):
         self.assertEqual(installing.install(self.home, again.id, update=True).version, "2")
         self.assertTrue(os.path.isfile(os.path.join(m.folder, "data", "kept.txt")))
         self.assertFalse(os.path.exists(os.path.join(m.folder, "old.txt")))
-
-    def test_an_app_in_actor_gatherer_s_folder_of_the_home_is_not_found(self):
-        write_app(os.path.join(self.home, "apps", "pager"))                    # actor-gatherer's: not Galaxia's
-        self.assertEqual(self.found(), set(finding.shipped()))                  # (Galaxia's own alone: shipped)
 
     def test_discarded_it_is_gone_and_can_no_longer_be_installed(self):
         st = installing.stage(self.home, write_app(os.path.join(self.tmp, "src")))
@@ -204,32 +197,7 @@ class UninstallTest(InstallingBase):
 
 
 class DataFolderTest(InstallingBase):
-    def test_made_in_galaxia_s_folder_of_the_home_taking_over_what_it_kept_before_once(self):
-        before = os.path.join(self.home, "apps", "pager", "data")               # where the app kept it before
-        os.makedirs(os.path.join(before, "profile"))
-        with open(os.path.join(before, "profile", "Cookies"), "w") as fh:
-            fh.write("logins")
-        os.symlink("host-123", os.path.join(before, "profile", "SingletonLock"))   # a Chrome's lock: left out
-        sock = socket.socket(socket.AF_UNIX)                                     # not a file: left out
-        try:
-            sock.bind(os.path.join(before, "s"))
-        except OSError:                                                          # (a path too long for a socket)
-            pass
-        got = installing.data_folder(self.home, "pager")
-        sock.close()
-        self.assertEqual(got, self.apps("pager", "data"))
-        with open(os.path.join(got, "profile", "Cookies")) as fh:
-            self.assertEqual(fh.read(), "logins")
-        self.assertFalse(os.path.lexists(os.path.join(got, "profile", "SingletonLock")))
-        self.assertFalse(os.path.lexists(os.path.join(got, "s")))
-        self.assertTrue(os.path.lexists(os.path.join(before, "profile", "SingletonLock")))   # copied, never moved
-        with open(os.path.join(before, "profile", "Cookies"), "w") as fh:                  # what actor-gatherer
-            fh.write("changed there")                                                      # does there after
-        installing.data_folder(self.home, "pager")
-        with open(os.path.join(got, "profile", "Cookies")) as fh:
-            self.assertEqual(fh.read(), "logins")                                          # once: not again
-
-    def test_one_with_nothing_from_before_is_made_empty(self):
+    def test_made_in_galaxia_s_folder_of_the_home_empty(self):
         self.assertEqual(os.listdir(installing.data_folder(self.home, "pager")), [])
         self.assertEqual(installing.data_path(self.home, "pager"), self.apps("pager", "data"))
 

@@ -163,7 +163,7 @@ class FallbackTest(HomeBase):
         self.m._conn("g").commit()
         fallback.check()
         self.assertEqual(w.take()[:2], (True, True))
-        os.makedirs(os.path.join(self.tmp.name, "ag", "logs", "llm"), exist_ok=True)   # the call log
+        os.makedirs(os.path.join(self.ag_home, "logs", "llm"), exist_ok=True)   # the call log
         fallback.check()
         self.assertEqual(w.take()[:2], (True, True))
 
@@ -554,11 +554,11 @@ class StreamTest(HomeBase):
     def test_a_dashboard_killed_or_hung_up_on_removes_its_socket(self):
         import signal
         import subprocess
-        folder = os.path.join(self.tmp.name, "ag", "listeners")
+        folder = os.path.join(self.ag_home, "listeners")
         repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         for sig in (signal.SIGTERM, signal.SIGHUP):
-            proc = subprocess.Popen([sys.executable, "-m", "application_layer.server", "--home", os.path.join(self.tmp.name, "ag"),
-                                     "--port", "0"], cwd=repo, stderr=subprocess.PIPE, text=True,
+            proc = subprocess.Popen([sys.executable, "-m", "application_layer.server", "--home", self.tmp.name, "--port", "0"],
+                                    cwd=repo, stderr=subprocess.PIPE, text=True,
                                     env={**os.environ, "GALAXIA_AGENT_API": "in-process",   # its own socket only;
                                          "GALAXIA_APPS_INDEX": ""})                     # no first run's installs
             self.assertIn("live from ag's notifications", proc.stderr.readline())    # up, its socket bound

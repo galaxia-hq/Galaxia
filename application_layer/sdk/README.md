@@ -144,7 +144,7 @@ thread. What the app keeps, `setup` keeps (Notepad's open panels, its settings),
 
 Its stdout belongs to the protocol. Import `galaxia_app` before anything that prints: in a process the dashboard
 started, the import takes stdin and stdout for the protocol, so any later `print` (yours, a library's, a child
-process's) goes to its log, `<home>/galaxia/apps/notepad/log`. Its child processes inherit neither the connection nor the
+process's) goes to its log, `<home>/apps/notepad/log`. Its child processes inherit neither the connection nor the
 dashboard's mark: a child that imports `galaxia_app` is not an app. `connect()` in a process the dashboard did not
 start raises `GalaxiaError` (kind `not_started`): test it with `FakeGalaxia` instead.
 
@@ -164,7 +164,7 @@ definition, so an editor shows each call's parameters, types and doc:
 | `settings` | `get` |
 
 The unbound `galaxia` has what belongs to the app as a whole: `instances.list()`, `data.folder()` (its own folder,
-`<home>/galaxia/apps/<name>/data`), `data.home()` (the home's folder: a home copied elsewhere is another), `settings.get()`,
+`<home>/apps/<name>/data`), `data.home()` (the home's folder: a home copied elsewhere is another), `settings.get()`,
 `events.on(...)`, `galaxia.app` and `galaxia.label`, and `galaxia.has("<call>")` (whether this dashboard serves a
 call). An instance's call asked of it raises `Invalid`, saying to use `galaxia.at(instance)` first.
 
@@ -585,11 +585,10 @@ records each version, which the schema test holds the definition to.
 ## Installing
 
 - While developing, add the folder that contains the app to `AG_APPS_PATH` and restart the dashboard.
-- To install it, run `ag apps install <folder | git URL>`, or use Settings' Apps. Either one shows what the app may do
-  and asks first, then copies it to `<home>/galaxia/apps/<name>` (Galaxia's own folder of the home: `<home>/apps/` is
-  actor-gatherer's).
+- To install it, run `galaxia apps install <folder | git URL>`, or use Settings' Apps. Either one shows what the app may
+  do and asks first, then copies it to `<home>/apps/<name>` (`<home>` Galaxia's home, `~/.galaxia`).
 - Galaxia comes with its own apps alone (`apps/`: Settings, the Launcher, ...). Its index
-  (`application_layer/installer/index.toml`) lists the apps Settings' Apps offers -- `ag apps install <name>` takes one
+  (`application_layer/installer/index.toml`) lists the apps Settings' Apps offers -- `galaxia apps install <name>` takes one
   of them by its name -- and a new home installs those marked `default` from git on its first run. An app of the index
   is a repository of its own (github.com/szeighami/galaxia-<app>), set up as `application_layer/testing/README.md` says:
   its tests, its CI against Galaxia, and its panel's lint.

@@ -106,7 +106,7 @@ class CatalogTest(HostBase):
         self.assertIn("reading these events of the gatherer: user_message", notes["can"])
         self.assertEqual(got["slate"]["origin"], "home")
         self.assertEqual(got["slate"]["data"]["path"].replace("~", os.path.expanduser("~"), 1),
-                         os.path.join(self.own, "slate", "data"))                # Galaxia's folder of the home
+                         os.path.join(self.own, "slate", "data"))                # in Galaxia's home
         self.assertEqual(self.api("GET", "/api/apps/catalog")[1]["available"], [])
         self.assertTrue(i.id)
 
@@ -272,7 +272,6 @@ class CatalogTest(HostBase):
         self.assertIsNone(settled())                                            # installed: no longer to install
         self.assertEqual((self.installed()["pager"]["origin"], self.installed()["pager"]["kind"]), ("home", "git"))
         self.assertIn("pager", self.on())
-        self.assertFalse(os.path.exists(os.path.join(self.h_home(), "apps")))  # actor-gatherer's folder: untouched
         status, got = self.system("apps.retry", {"name": "nope"})
         self.assertEqual((status, got["error"]), (400, "nope isn't in Galaxia's index"))
 
@@ -368,7 +367,7 @@ class CatalogTest(HostBase):
 
     def h_home(self):
         from home_kit import home
-        return home.HOME
+        return home.GALAXIA
 
 
 if __name__ == "__main__":

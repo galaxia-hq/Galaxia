@@ -158,12 +158,12 @@ def _replayed_to(conn, last_row: int) -> Dict[str, reducer.Tracked]:
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m agent_layer.state.replay", description=__doc__.split("\n\n")[0])
-    parser.add_argument("--home", help="the home to read (default: AG_HOME, else ~/.ag)")
+    parser.add_argument("--home", help="Galaxia's home to read, ag's in it (default: GALAXIA_HOME, else ~/.galaxia)")
     parser.add_argument("--group", help="one group's agents only")
     parser.add_argument("--show", type=int, default=50, help="the most disagreements printed (default 50)")
     args = parser.parse_args(argv)
     if args.home:
-        home.HOME = os.path.abspath(os.path.expanduser(args.home))
+        home.point_at(args.home)
     with read_only(home.HOME):
         listed = now_listed(args.group)
         print(f"now: {listed['agents']} agents, read in {listed['seconds']:.1f}s")

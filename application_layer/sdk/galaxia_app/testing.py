@@ -555,7 +555,7 @@ class FakeDashboard:
     def _agents_upload(self, inst, args, _):
         import mimetypes
         kind = str(args.get("type") or "") or mimetypes.guess_type(str(args.get("name") or ""))[0] or ""
-        folder = os.path.join(self._data_home(None, {}, None), "galaxia", "uploads")
+        folder = os.path.join(self._data_home(None, {}, None), "uploads")   # the platform's layout of its home
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, secrets.token_hex(8) + (mimetypes.guess_extension(kind) or ""))
         with open(path, "wb") as fh:

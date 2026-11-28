@@ -16,11 +16,10 @@ from agent_layer.coordination.folders import FolderError  # noqa: E402
 class GathererFoldersTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.was = dashboard_home.HOME
-        dashboard_home.HOME = os.path.join(self.tmp.name, "ag")
+        self.was = dashboard_home.point_at(self.tmp.name)
 
     def tearDown(self):
-        dashboard_home.HOME = self.was
+        dashboard_home.point_at(self.was)
         self.tmp.cleanup()
 
     def tree(self):

@@ -34,11 +34,11 @@ class GalaxiaData(parts.Part):
     _part = "data"
 
     def folder(self) -> str:
-        """its own folder: <home>/galaxia/apps/<name>/data"""
+        """its own folder: <home>/apps/<name>/data"""
         return self._call("data.folder", {})
 
     def home(self) -> str:
-        """the home the dashboard runs on: its folder (a home copied elsewhere is another). 1.2"""
+        """Galaxia's home the platform runs on: its folder (a home copied elsewhere is another). 1.2"""
         return self._call("data.home", {})
 
 
@@ -192,11 +192,11 @@ class HereData(parts.Part):
     _part = "data"
 
     def folder(self) -> str:
-        """its own folder: <home>/galaxia/apps/<name>/data"""
+        """its own folder: <home>/apps/<name>/data"""
         return self._call("data.folder", {})
 
     def home(self) -> str:
-        """the home the dashboard runs on: its folder (a home copied elsewhere is another). 1.2"""
+        """Galaxia's home the platform runs on: its folder (a home copied elsewhere is another). 1.2"""
         return self._call("data.home", {})
 
 

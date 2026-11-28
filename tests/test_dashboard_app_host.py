@@ -38,6 +38,7 @@ from agent_layer.runtime import sessions  # noqa: E402
 from galaxia_interface.events import context_stream  # noqa: E402
 from application_layer.server.app_backend import AppError, Caller  # noqa: E402
 from home_kit import home  # noqa: E402
+from agent_layer.api import where  # noqa: E402
 from channels import ch  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 import socket_mode  # noqa: E402
@@ -224,9 +225,9 @@ class FindTest(HostBase):
         self.assertRegex(got["monitor"]["origin"], r"^http://127\.0\.0\.1:\d+$")    # its panel served
         self.assertIn("monitor", self.host.apps)
         self.assertNotIn("monitor", self.host.offered())
-        self.assertEqual(finding.origin(self.host.apps["monitor"].manifest.folder, paths.AG_HOME), "galaxia")
+        self.assertEqual(finding.origin(self.host.apps["monitor"].manifest.folder, where.home()), "galaxia")
         with self.assertRaisesRegex(installing.InstallError, "comes with Galaxia"):
-            installing.uninstall(paths.AG_HOME, "monitor", self.host.apps["monitor"].manifest.folder)
+            installing.uninstall(where.home(), "monitor", self.host.apps["monitor"].manifest.folder)
 
     def test_the_launcher_in_the_new_tab_slot_too(self):
         """The Launcher (shipped: the new_tab slot's, a new tab's page) likewise: listed with its slot, first party, not
@@ -237,7 +238,7 @@ class FindTest(HostBase):
         self.assertNotIn("launcher", self.host.offered())
         self.assertIn("notes", self.host.offered())
         with self.assertRaisesRegex(installing.InstallError, "comes with Galaxia"):
-            installing.uninstall(paths.AG_HOME, "launcher", self.host.apps["launcher"].manifest.folder)
+            installing.uninstall(where.home(), "launcher", self.host.apps["launcher"].manifest.folder)
 
 
 class InstancesTest(HostBase):
@@ -690,7 +691,7 @@ class GatewayBase(HostBase):
                      {"session_id": "c3", "gatherer": "g", "cwd": self.folder, "harness": "antigravity"}]
 
     def gatherer_toml(self, text):
-        with open(os.path.join(self.tmp.name, "ag", "gatherers", "g", "gatherer.toml"), "w") as fh:
+        with open(os.path.join(self.ag_home, "gatherers", "g", "gatherer.toml"), "w") as fh:
             fh.write('policy = "proactive_context_manager"\n' + text)
 
 
@@ -1272,7 +1273,7 @@ class ServedTest(HostBase):
         status, _, raw = self.ask("GET", f"/api/secret?gatherer=g&instance={inst['id']}", port=port)
         self.assertEqual(status, 403)                                       # refused it by its capabilities
         self.assertIn(b"message_actors", raw)
-        log = os.path.join(home.HOME, "galaxia", "apps", "far_notes", "log")
+        log = os.path.join(home.GALAXIA, "apps", "far_notes", "log")
         with open(log) as fh:
             said = fh.read()
         self.assertIn("a stray print: the log's, never the protocol's", said)
@@ -1294,7 +1295,7 @@ class ServedTest(HostBase):
         self.assertIsNone(proc.pid)
         with self.assertRaises(ProcessLookupError):
             os.kill(second, 0)
-        with open(os.path.join(home.HOME, "galaxia", "apps", "far_notes", "log")) as fh:
+        with open(os.path.join(home.GALAXIA, "apps", "far_notes", "log")) as fh:
             said = fh.read()
         self.assertIn("ended: exit status 9", said)
         self.assertIn("restarting in 1 s", said)

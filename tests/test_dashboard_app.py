@@ -385,12 +385,12 @@ class WebHomeModelsTest(Described, unittest.TestCase):
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
-        saved = paths.AG_HOME, paths.TRACE_DIR, dashboard_home.HOME
+        saved = paths.AG_HOME, paths.TRACE_DIR, dashboard_home.GALAXIA
         self.addCleanup(tmp.cleanup)
         self.addCleanup(lambda: (setattr(paths, "AG_HOME", saved[0]), setattr(paths, "TRACE_DIR", saved[1]),
-                                 setattr(dashboard_home, "HOME", saved[2])))
+                                 dashboard_home.point_at(saved[2])))
         with redirect_stdout(io.StringIO()):
-            web_home.build(os.path.join(tmp.name, "ag"))
+            web_home.build(os.path.join(tmp.name, "home"))
         with_apps(self)
         self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()

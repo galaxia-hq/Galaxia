@@ -45,11 +45,10 @@ def old_branch_rows(table, **row):
 class StoreBase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.was = dashboard_home.HOME
-        dashboard_home.HOME = os.path.join(self.tmp.name, "ag")
+        self.was = dashboard_home.point_at(self.tmp.name)
 
     def tearDown(self):
-        dashboard_home.HOME = self.was
+        dashboard_home.point_at(self.was)
         self.tmp.cleanup()
 
     def rows(self, table, *columns):

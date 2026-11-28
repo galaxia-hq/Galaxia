@@ -217,7 +217,7 @@ test.beforeAll(async () => {
     "p = os.path.join(h.root, 'config.toml'); s = open(p).read()",
     "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1) + '\\n[dashboard]\\nchat = \"headless\"\\n')",
     "home().manager('g').init('g')",
-  ].join("\n")], { cwd: REPO, env: { ...env(), AG_HOME: home } });
+  ].join("\n")], { cwd: REPO, env: { ...env(), AG_HOME: path.join(home, "ag") } });
   for (const [name, text] of [["index.html", SHOP], ["login.html", LOGIN], ["popup.html", POPUP], ["dialogs.html", DIALOGS],
     ["red.html", RED], ["notes.txt", "the notes\n"]])
     writeFileSync(path.join(root, name), text);
@@ -590,7 +590,7 @@ test("a page's dialogs, find, downloads and permission asks", async () => {
     const [lx, ly] = await middleOf(app, url, "#d");
     await native(app, url, click(lx, ly));
     await until(async () => ((await stateOf()).downloads as { name: string }[]).some((d) => d.name === "notes.txt"));
-    expect(readFileSync(path.join(home, "galaxia", "apps", "browser", "data", "downloads", "notes.txt"), "utf8")).toBe("the notes\n");
+    expect(readFileSync(path.join(home, "apps", "browser", "data", "downloads", "notes.txt"), "utf8")).toBe("the notes\n");
 
     // a site's permission ask: put to the user by the app, their answer kept for the site
     await app.evaluate(({ dialog }) => {
@@ -605,7 +605,7 @@ test("a page's dialogs, find, downloads and permission asks", async () => {
     await native(app, url, click(nx, ny));
     await until(async () => (await pageText(app, url, "#out")) === "notifications granted");
     expect(await app.evaluate(() => (globalThis as { asked?: string[] }).asked)).toEqual([`${new URL(site).host} wants to show notifications`]);
-    expect(JSON.parse(readFileSync(path.join(home, "galaxia", "desktop", "permissions.json"), "utf8"))).toEqual({
+    expect(JSON.parse(readFileSync(path.join(home, "desktop", "permissions.json"), "utf8"))).toEqual({
       [`${new URL(site).origin} notifications`]: true,
     });
   } finally {

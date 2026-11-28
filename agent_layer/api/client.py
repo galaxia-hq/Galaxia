@@ -86,7 +86,7 @@ def start_daemon(home: str, live_updates: bool = True) -> subprocess.Popen:
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join([root] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p])
-    env["AG_HOME"] = home
+    env["GALAXIA_HOME"] = home                        # as its --home: Galaxia's, ag's in it
     log = wire.paths(home)["log"]
     os.makedirs(os.path.dirname(log), exist_ok=True)
     with open(log, "ab") as out:

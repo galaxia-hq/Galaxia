@@ -177,9 +177,9 @@ class ReaderTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.addCleanup(where.point_at, where.point_at(tmp.name))
-        path = where.reading()
-        self.assertEqual(path, os.path.join(tmp.name, migrate.READERS, str(os.getpid())))
-        self.assertTrue(migrate._a_reader(os.getpid(), migrate._process(os.getpid())[0], tmp.name))
+        path = where.reading()                                  # in ag's home, the Galaxia home's ag/
+        self.assertEqual(path, os.path.join(tmp.name, "ag", migrate.READERS, str(os.getpid())))
+        self.assertTrue(migrate._a_reader(os.getpid(), migrate._process(os.getpid())[0], where.ag_home()))
 
 
 if __name__ == "__main__":

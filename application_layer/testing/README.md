@@ -54,8 +54,9 @@ Three levels, from the fastest:
 - **Conformance.** The app's own process, checked against the protocol:
   `python -m galaxia_app.conformance --app . -- python -m notepad.backend`.
 
-- **Against a real dashboard.** `HomeBase` gives each test a home of its own, removed after: group `g`, a Codex actor
-  `c1` and a Claude Code actor `c2`, its model's CLIs a name on no PATH (home.py's `NO_MODEL_CLI`: what the Gatherer's
+- **Against a real dashboard.** `HomeBase` gives each test a home of its own, removed after -- a Galaxia home,
+  `self.home`, with ag's in it, `self.ag_home` (its `ag/`), GALAXIA_HOME and AG_HOME the test's while it runs -- with
+  group `g`, a Codex actor `c1` and a Claude Code actor `c2`, its model's CLIs a name on no PATH (home.py's `NO_MODEL_CLI`: what the Gatherer's
   model would do -- History's task builds, records -- fails at once, as on a machine with neither CLI; never the
   user's own `claude` or `codex`). `Dashboard(apps=[...])` starts a dashboard on it, a process of its own, with the
   app folders given installed and no other but Galaxia's own (`apps/`: Settings, Chat, the Launcher; its index is read as
@@ -103,7 +104,7 @@ Three levels, from the fastest:
   | `d.events(app, inst, types, channel)` | its events, as it may read them, its records written first |
   | `d.guard(group, channel, path)` | what its edit guard says to an agent about to change `path` with its own tools (None: nothing) |
   | `d.backend_pid(app)` | its backend's process id, the backend started if it was not |
-  | `d.data_folder(app)` | its data folder, made, as `galaxia.data.folder()` answers it: `<home>/galaxia/apps/<app>/data`, the first time a copy of what it kept in `<home>/apps/<app>/data` before. `self.data_folder(app)` (HomeBase's) is where it is, for a test that puts files there before a dashboard starts |
+  | `d.data_folder(app)` | its data folder, made, as `galaxia.data.folder()` answers it: `<home>/apps/<app>/data`. `self.data_folder(app)` (HomeBase's) is where it is, for a test that puts files there before a dashboard starts |
   | `s = d.schedules()` | its `[[schedules]]`, as the dashboard runs them, at the test home's clock: `s.tick(at)` runs each one due at `at` -> their names (`"<app>/<schedule>"`), `s.state[name]["last"]` what came of one (`ok`, ...). Its first tick only notes the time; each runs from its next time on |
   | `d.adopt_actors(rows)` | actors an older version of the app started -- sessions as the agent layer lists them, `{session_id, gatherer, cwd, role}`, the role `{"<app>": "<instance id>"}` -- attached to that instance, as the dashboard does as it starts |
   | `d.desktop_token()` | what the desktop app connects to its link (`/api/desktop`) with, for a test that plays it |
@@ -133,12 +134,13 @@ Three levels, from the fastest:
 The harness starts the server under test as `GALAXIA_TEST_SERVER` says (shell words; none set: this Python's `python
 -m application_layer.server --agents in-process`, its agents in its own process), followed by its flags:
 
-    --home <the test's home> --host 127.0.0.1 --port 0 --no-open --no-build --no-first-run
+    --home <the test's home (Galaxia's)> --host 127.0.0.1 --port 0 --no-open --no-build --no-first-run
     --no-live-updates (or --live-updates) --ready-file <a file> --watch-stdin --test-control [--clock-behind S]
 
 It waits for the server to write its address (`http://127.0.0.1:<port>`) to the ready file, and stops it by closing its
 standard input (it stops as a SIGTERM stops it: its apps' processes stopped, then it ends), killing it after 30 s. Its
-environment is the test's: `AG_HOME`, `AG_APPS_PATH` (the apps installed), `GALAXIA_APPS_INDEX` (empty: no index).
+environment is the test's: `GALAXIA_HOME` and `AG_HOME` (the test's homes), `AG_APPS_PATH` (the apps installed),
+`GALAXIA_APPS_INDEX` (empty: no index).
 The browser tests' `serve` starts it the same way, with `--port N --clock-behind S --watch-stdin`.
 
 What no route of the page's, an app's or an agent's gives, the server answers on its control routes -- only when
@@ -157,7 +159,7 @@ machine by name, as every route. They are the harness's contract with any server
 | `GET /_test/schedules` | `{state}`: what it keeps of each schedule |
 
 The rest a test reads from the home, whose layout is the server's contract too: an app's data folder
-(`<home>/galaxia/apps/<app>/data`) and the desktop app's token (`<home>/galaxia/desktop-token`).
+(`<home>/apps/<app>/data`) and the desktop app's token (`<home>/desktop-token`).
 
 ## Panel lint
 

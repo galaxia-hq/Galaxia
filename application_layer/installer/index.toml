@@ -1,6 +1,6 @@
 # Galaxia's index of apps (installing.py's `index`): what the Apps page lists under "Available to install", and -- those
-# with `default = true` -- what a new home installs on its first run, from git, in the background (first_run.py). Galaxia comes with no app of its own: each is a repository of its own. An entry, as `ag apps install`
-# takes it (or by its name: `ag apps install notes`):
+# with `default = true` -- what a new home installs on its first run, from git, in the background (first_run.py). Galaxia comes with no app of its own: each is a repository of its own. An entry, as `galaxia apps install`
+# takes it (or by its name: `galaxia apps install notes`):
 #
 #   [[apps]]
 #   name = "pager"                                  # its app.toml's name

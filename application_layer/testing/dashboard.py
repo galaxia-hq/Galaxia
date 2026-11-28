@@ -110,18 +110,18 @@ def server_env() -> dict:
 class Dashboard:
     """(module doc) `apps`: app folders installed (AG_APPS_PATH); `live_updates`: its streams woken by the home's
     changes, not by their keep-alive alone, and what the server does as it starts with them (apps' actors adopted, their
-    schedules run as they come due); `home`: the home it serves (none given: AG_HOME, a HomeBase test's -- never one
-    outside the computer's temporary folder: a test's server never serves the user's own home); `clock_behind`: its
-    clock, and its apps', held that many seconds behind the computer's (none: the computer's). Galaxia's index is read as
-    none, unless the test names one (GALAXIA_APPS_INDEX set already)."""
+    schedules run as they come due); `home`: Galaxia's home it serves (none given: GALAXIA_HOME, a HomeBase test's --
+    never one outside the computer's temporary folder: a test's server never serves the user's own home);
+    `clock_behind`: its clock, and its apps', held that many seconds behind the computer's (none: the computer's).
+    Galaxia's index is read as none, unless the test names one (GALAXIA_APPS_INDEX set already)."""
 
     def __init__(self, apps: Iterable[str] = (), live_updates: bool = False, home: Optional[str] = None,
                  clock_behind: Optional[float] = None):
-        self.home = home or os.environ.get("AG_HOME") or ""
+        self.home = home or os.environ.get("GALAXIA_HOME") or ""
         if not self.home:
-            raise ValueError("Dashboard: no home -- a HomeBase test's (AG_HOME), or `home`")
+            raise ValueError("Dashboard: no home -- a HomeBase test's (GALAXIA_HOME), or `home`")
         if home is None and not os.path.realpath(self.home).startswith(os.path.realpath(tempfile.gettempdir()) + os.sep):
-            raise ValueError(f"Dashboard: AG_HOME ({self.home}) is not a test's home (one in a temporary folder: "
+            raise ValueError(f"Dashboard: GALAXIA_HOME ({self.home}) is not a test's home (one in a temporary folder: "
                              "HomeBase's); give `home` to serve another")
         self._closed = True
         self._origins: dict = {}
@@ -372,9 +372,8 @@ class Dashboard:
         return self.post("/_test/backend", {"app": app})["pid"]
 
     def data_folder(self, app: str) -> str:
-        """Its data folder in the home, made, as galaxia.data.folder() answers it: <home>/galaxia/apps/<app>/data --
-        the first time, a copy of what it kept in <home>/apps/<app>/data before (the home's layout: the installer's
-        `data_folder`)."""
+        """Its data folder in the home, made, as galaxia.data.folder() answers it: <home>/apps/<app>/data (the
+        home's layout: the installer's `data_folder`)."""
         from application_layer.installer import installing
         return installing.data_folder(self.home, app)
 
@@ -396,9 +395,9 @@ class Dashboard:
 
     def desktop_token(self) -> str:
         """What the desktop app proves itself with as it connects to the dashboard's /api/desktop: the home's token,
-        <home>/galaxia/desktop-token, which it reads from the home (made, as the server makes it, if there is none
+        <home>/desktop-token, which it reads from the home (made, as the server makes it, if there is none
         yet) -- for a test playing the desktop app's link to an app asking `native_view`."""
-        path = os.path.join(self.home, "galaxia", "desktop-token")          # the server's layout of the home (README)
+        path = os.path.join(self.home, "desktop-token")                     # the server's layout of the home (README)
         try:
             with open(path, encoding="utf-8") as fh:
                 token = fh.read().strip()

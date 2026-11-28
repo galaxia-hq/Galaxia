@@ -1,4 +1,4 @@
-"""`python -m application_layer.server.restart` (application_layer/server/restart.py): the home's dashboard, a real process on a scratch home, stopped and
+"""`galaxia restart` (application_layer/server/restart.py): the home's platform, a real process on a scratch home, stopped and
 started again where it was -- by a process of its own, which finishes even when the command's terminal closes under it --
 or started when none runs; a pid the address file names but no dashboard of the home answers for is never stopped."""
 import json
@@ -40,7 +40,7 @@ class RestartTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         base = os.path.realpath(self.tmp.name)
-        self.home, self.work = os.path.join(base, "ag"), os.path.join(base, "work")
+        self.home, self.work = os.path.join(base, "home"), os.path.join(base, "work")   # Galaxia's home, ag's its ag/
         os.makedirs(self.work)
         self.addCleanup(where.point_at, where.point_at(self.home))
         self.children = []                     # the dashboards the test started itself
@@ -99,7 +99,7 @@ class RestartTest(unittest.TestCase):
     def test_the_restart_finishes_when_its_caller_is_killed_with_the_old_dashboard(self):
         port = free_port()
         old = self.dashboard(port)
-        caller = subprocess.Popen([sys.executable, "-m", "application_layer.server.restart", "--home", self.home],
+        caller = subprocess.Popen([sys.executable, "-m", "application_layer.cli", "restart", "--home", self.home],
                                   cwd=REPO, env={**os.environ, "PYTHONPATH": REPO, "GALAXIA_AGENT_API": "in-process",
                                                  "GALAXIA_APPS_INDEX": ""},   # as restart() has it: no first run's apps
                                   stdin=subprocess.DEVNULL,
@@ -152,7 +152,8 @@ class RestartTest(unittest.TestCase):
             env = restart.environ()
         for name in ("ANTHROPIC_BASE_URL", "AG_ACTOR", "CLAUDECODE", "AG_DASHBOARD"):
             self.assertNotIn(name, env)
-        self.assertEqual((env["AG_COMMAND"], env["AG_HOME"]), ("ag-here", self.home))
+        self.assertEqual((env["AG_COMMAND"], env["GALAXIA_HOME"], env["AG_HOME"]),
+                         ("ag-here", self.home, os.path.join(self.home, "ag")))
         self.assertEqual(env["PATH"], os.environ["PATH"])
 
     def test_what_ties_a_process_to_an_actor_is_what_the_agent_layer_sets(self):

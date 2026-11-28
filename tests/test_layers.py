@@ -4,14 +4,14 @@ inside a function counts as much as one at the top.
     ag, harness_kit       import nothing of Galaxia: agent_layer, home_kit, application_layer -- a dependency now (its
                           own repository, github.com/szeighami/ag), checked where it is installed
     home_kit              imports nothing of either layer (agent_layer, application_layer): the agent layer's kit
-                          for the home, which the application layer never imports (step 13a: its data its own, in
-                          <home>/galaxia/; where the home is, AgentAPI's agent_layer.api.where); nor does it name the
-                          agent layer's own folder there, <home>/galaxia/agent_layer/, nor its database (step 13)
+                          for the home, which the application layer never imports (step 13a: its data its own, at
+                          the top of Galaxia's home; where the home is, AgentAPI's agent_layer.api.where); nor does it
+                          name the agent layer's own folder there, <home>/agent_layer/, nor its database (step 13)
     agent_layer           imports nothing of the application layer: application_layer
     the application layer imports of agent_layer only agent_layer.api, and of it never the tests' way to the agent
                           side behind it (agent_layer.api.local.testing), nor reaches its parts (`.parts`); and nothing
                           of ag or harness_kit, which lie beneath the agent layer -- in every one of its packages
-                          (server, installer, interface, sdk, testing), at any depth
+                          (cli, server, installer, interface, sdk, testing), at any depth
     the top level         holds no Python package of Galaxia's but agent_layer, application_layer, home_kit and
                           tests: what is added goes into one of them (Galaxia comes with no app: each is
                           a repository of its own)
@@ -33,7 +33,7 @@ HOME_KIT = ("home_kit",)
 AGENT_LAYER = ("agent_layer",)
 APPLICATION = ("application_layer",)                 # the server, the installer, galaxia_app's folder, the harness
 # The application layer's packages: each folder of application_layer that holds Python.
-APPLICATION_PACKAGES = {"server", "installer", "interface", "sdk", "testing"}
+APPLICATION_PACKAGES = {"cli", "server", "installer", "interface", "sdk", "testing"}
 GALAXIA = AGENT_LAYER + HOME_KIT + APPLICATION
 
 # Imports still allowed, (the importing file, the package it imports): none since stage 8 (ag starts no dashboard; the
@@ -159,7 +159,7 @@ class LayersTest(unittest.TestCase):
         self.assertOnly(_crossings(APPLICATION, HOME_KIT, precise=True), set())
 
     def test_the_application_never_opens_the_agent_layer_s_own_folder(self):
-        """The agent layer's data is its own (step 13): its folder of the home, <home>/galaxia/agent_layer/ -- its
+        """The agent layer's data is its own (step 13): its folder of Galaxia's home, <home>/agent_layer/ -- its
         database, its files -- is known to home_kit alone (own.py), which the application never imports (above); and
         no module of the application names it, nor its database, to reach it by a path of its own (its words: a
         docstring may say where it is)."""
@@ -176,7 +176,7 @@ class LayersTest(unittest.TestCase):
                 for node in ast.walk(tree):
                     if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docs and (
                             node.value == own.FOLDER or own.DATABASE in node.value
-                            or f"{own.GALAXIA}/{own.FOLDER}" in node.value):
+                            or f"/{own.FOLDER}/" in node.value):
                         found.add((rel, node.value))
         self.assertEqual(found, set())
 

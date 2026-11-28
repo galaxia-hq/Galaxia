@@ -117,12 +117,12 @@ class InstructionsTest(unittest.TestCase):
     def test_its_instructions_are_a_file_the_homes_own_copy_first(self):
         import tempfile
         from home_kit import home
-        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(home, "HOME", tmp):
+        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(home, "GALAXIA", tmp):
             with open(coordination.INSTRUCTIONS) as fh:
                 self.assertIn("{over}", fh.read())
             self.assertIn('You are a coordinator agent, over "g"', coordination.instructions("g"))
-            os.makedirs(os.path.join(tmp, "galaxia", "agent_layer"))                  # the agent layer's own folder
-            with open(os.path.join(tmp, "galaxia", "agent_layer", "gatherer_agent.md"), "w") as fh:
+            os.makedirs(os.path.join(tmp, "agent_layer"))                             # the agent layer's own folder
+            with open(os.path.join(tmp, "agent_layer", "gatherer_agent.md"), "w") as fh:
                 fh.write("Coordinate {gatherer}.")
             self.assertEqual(coordination.instructions("t1"), "Coordinate t1.")       # read anew: no restart
 
@@ -910,7 +910,7 @@ class AvatarTest(unittest.TestCase):
         from application_layer.server import avatars
         from home_kit import home
         self.assertNotIn("roles/manager", avatars.pictures())                    # never given out at random
-        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(home, "HOME", tmp):
+        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(home, "GALAXIA", tmp):
             got = avatars.assign({"gatherers": [{"name": "g", "agents": [
                 {"channel": f"c{i}", "status": "idle", "created": i} for i in range(40)] + [
                 {"channel": "boss", "status": "idle", "created": 99, "role": sessions.COORDINATOR}]}]})

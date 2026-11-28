@@ -1,6 +1,6 @@
 """The home's own instances: an instance of an app that comes with Galaxia (first party: Settings, the slots' apps) in no
 group -- its group "" (app_host.py's HOME) -- opened, kept and closed as a group's are, but kept here, in the
-application's own database (<home>/galaxia/galaxia.db, store.py), not in a group's records: a group's merge, move or
+application's own database (<home>/galaxia.db, store.py), not in a group's records: a group's merge, move or
 discard never reaches it, and a home with no group has it. Table `home_instances`, one row per instance open:
 
     id        its id, as every instance has one

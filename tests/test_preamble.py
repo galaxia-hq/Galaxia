@@ -43,12 +43,12 @@ class HomeBase(unittest.TestCase):
         self.saved = paths.TRACE_DIR, paths.AG_HOME
         paths.AG_HOME = os.path.join(self.tmp.name, "ag")
         paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
-        self.saved_home, dashboard_home.HOME = dashboard_home.HOME, paths.AG_HOME   # the dashboard reads the same home
+        self.saved_home = dashboard_home.point_at(os.path.dirname(paths.AG_HOME))   # the dashboard reads the same home
         ag_home._HOMES.clear()
 
     def tearDown(self):
         paths.TRACE_DIR, paths.AG_HOME = self.saved
-        dashboard_home.HOME = self.saved_home
+        dashboard_home.point_at(self.saved_home)
         ag_home._HOMES.clear()
         self.tmp.cleanup()
 

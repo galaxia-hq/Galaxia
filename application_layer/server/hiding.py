@@ -1,4 +1,4 @@
-"""Which gatherers the reader hid, kept in the application's own database (<home>/galaxia/galaxia.db,
+"""Which gatherers the reader hid, kept in the application's own database (<home>/galaxia.db,
 store.py), so every dashboard on this home -- another port, a restart, another
 browser -- hides the same ones. Table `hiding`, one row per gatherer the reader chose for:
 

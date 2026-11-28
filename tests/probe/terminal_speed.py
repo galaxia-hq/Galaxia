@@ -18,14 +18,15 @@ W, OUT = os.path.dirname(os.path.dirname(HERE)), sys.argv[1]
 sys.path[:0] = [W, os.path.join(W, "application_layer/interface"), os.path.join(W, "application_layer/sdk")]
 os.environ.pop("AG_DASHBOARD", None); os.environ.pop("AG_ACTOR", None)
 tmp = tempfile.mkdtemp(prefix="galaxia-measure-")
-os.environ["AG_HOME"] = os.path.join(tmp, "ag")
+os.environ["GALAXIA_HOME"] = os.path.join(tmp, "home")     # Galaxia's home, ag's in its ag/
+os.environ["AG_HOME"] = os.path.join(tmp, "home", "ag")
 os.environ["AG_COMMAND"] = f"{sys.executable} {os.path.join(HERE, 'terminal_speed_ag.py')}"
 os.environ["CLAUDE_CONFIG_DIR"] = os.path.join(tmp, "claude")
 import contextlib, io
 from application_layer.testing.home import build
 from application_layer.testing import Dashboard
 with contextlib.redirect_stderr(io.StringIO()):
-    build(os.environ["AG_HOME"], "g", cwd=tmp)
+    build(os.environ["GALAXIA_HOME"], "g", cwd=tmp)
 work = os.path.join(tmp, "work"); os.makedirs(work)
 with open(os.path.join(os.environ["AG_HOME"], "config.toml"), "w") as fh:
     fh.write('[dashboard]\nchat = "terminal"\n')
