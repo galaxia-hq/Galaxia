@@ -27,8 +27,10 @@ deletes one, so every row a later read finds is after it -- a database made agai
 (`remade`).
 """
 
+import collections
 import json
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+import threading
+from typing import Any, List, Optional, Sequence, Tuple
 
 import harness_kit
 from harness_kit import Kind
@@ -159,7 +161,7 @@ def _rows(conn, cols: _Columns, channel: str, first: int, upper: int, ids: Optio
     if upper - first < NEAR:                         # few rows of every channel: by their own order
         where = f"e.row_id >= ? AND e.row_id <= ? AND ifnull(+e.{data.CHANNEL}, '') = ?"
         head = [first, upper, channel]
-    elif ids is not None and _by_type(conn, channel, ids):   # a few types of a long channel: by the types' index
+    elif ids is not None and _by_type(conn, channel, ids):   # a few types of a channel: by the types' index
         where = (f"e.event_type_id IN ({marks(ids)}) AND e.row_id >= ? AND e.row_id <= ? "
                  f"AND ifnull(+e.{data.CHANNEL}, '') = ?")
         head = [*ids, first, upper, channel]
@@ -170,23 +172,76 @@ def _rows(conn, cols: _Columns, channel: str, first: int, upper: int, ids: Optio
 
 
 def _by_type(conn, channel: str, ids: Sequence[int]) -> bool:
-    """data.py's `_by_type`, of the types by their ids."""
-    names = [n for n, in conn.execute(f"SELECT name FROM event_types WHERE event_type_id IN "
-                                       f"({', '.join('?' * len(ids))})", list(ids))]
-    return bool(names) and data._by_type(conn, channel, names)
+    """Whether the channel's events of the types `ids` are fewer to read by the types' index -- every channel's of them
+    -- than by the channel's (every one of its rows, each looked at for its type): those of the types, every channel's,
+    fewer than half the channel's rows. Each count by an index alone. (data.py's `_by_type`, but for a channel of any
+    length: a page's first read of a short one too.)"""
+    if not ids:
+        return False
+    mine = conn.execute(f"SELECT count(*) FROM events WHERE ifnull({data.CHANNEL}, '') = ?", (channel,)).fetchone()[0]
+    theirs = conn.execute(f"SELECT count(*) FROM events WHERE event_type_id IN ({', '.join('?' * len(ids))})",
+                          list(ids)).fetchone()[0]
+    return theirs * 2 < mine
+
+
+_HARNESSES: "collections.OrderedDict[tuple, str]" = collections.OrderedDict()   # (database, channel) -> its harness
+_HARNESSES_LOCK = threading.Lock()
+KEPT_HARNESSES = 1024
+
+
+def harness_of(conn, channel: str, rows: Sequence[Any] = (), cols: Optional[_Columns] = None) -> Optional[str]:
+    """The harness the channel runs on, as its hook recorded it with its newest model call (data.py's `_harness`): of
+    the newest such record among `rows` (a page's, `_Columns.select`'s), else as last found for the channel (kept, by
+    the database's file), else data.py's read of it -- by the channel's index, every one of its rows: a long session's
+    first page finds it among its own rows instead. None: nothing says."""
+    path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
+    key = (path, channel)
+    found = None
+    if cols is not None:
+        for r in reversed(rows):
+            if cols.names.get(r[1]) in ("model_call", "harness"):
+                try:
+                    found = (json.loads(r[4]) or {}).get("harness")
+                except (ValueError, AttributeError):
+                    found = None
+                if found:
+                    break
+    with _HARNESSES_LOCK:
+        if found:
+            _HARNESSES[key] = found
+            _HARNESSES.move_to_end(key)
+            while len(_HARNESSES) > KEPT_HARNESSES:
+                _HARNESSES.popitem(last=False)
+            return found
+        if key in _HARNESSES:
+            return _HARNESSES[key]
+    return data._harness(conn, channel)
 
 
 def openings(conn, channel: str) -> List[int]:
     """The rows of the messages that open the agent's turns, oldest first: its user messages of the kinds OPENS, as
     stored (their `kind`) or as its harness's rules read their text -- not one written as a turn ran (MID_TURN), an
-    answer to what it asked (ASK_REPLY), nor a subagent's report handed back. Read on from the last read (data.py's
-    `_rows_of`)."""
-    harness = data._harness(conn, channel)
+    answer to what it asked (ASK_REPLY), nor a subagent's report handed back. By the type's index where that reads
+    fewer rows than the channel's (`_by_type`): a long session's every row is not read for its few messages."""
+    tid = next(iter(r for r, in conn.execute("SELECT event_type_id FROM event_types WHERE name = 'user_message'")), None)
+    if tid is None:
+        return []
+    cols = data._columns(conn, "events")
+    kind = "e.p_kind" if "p_kind" in cols else "NULL"
+    if _by_type(conn, channel, [tid]):
+        where = f"e.event_type_id = ? AND ifnull(+e.{data.CHANNEL}, '') = ?"
+        args: tuple = (tid, channel)
+    else:
+        where = f"ifnull(e.{data.CHANNEL}, '') = ? AND +e.event_type_id = ?"
+        args = (channel, tid)
+    harness = None
     out = []
-    for m in data._rows_of(conn, channel, "user_message"):
-        kind = m[data.ROW_KIND] or harness_kit.words(m[data.ROW_TEXT] or "", harness)[0]
-        if kind in OPENS:
-            out.append(m[data.ROW_ID])
+    for row, stored, text in conn.execute(f"SELECT e.row_id, {kind}, e.text FROM events e WHERE {where} "
+                                          f"ORDER BY e.row_id", args):
+        if not stored:
+            harness = harness or harness_of(conn, channel) or ""
+        if (stored or harness_kit.words(text or "", harness or None)[0]) in OPENS:
+            out.append(row)
     return out
 
 
@@ -249,7 +304,7 @@ def page(conn, channel: str, after: int = 0, before: Optional[int] = None, types
     rows = _rows(conn, cols, channel, first, upper, ids, skipped, limit + 1)
     more = len(rows) > limit
     rows = rows[:limit]
-    harness = data._harness(conn, channel)
+    harness = harness_of(conn, channel, rows, cols)
     out.update(events=[_event(r, cols, channel, harness, preview, stored) for r in rows], first=first, more=more,
                next=rows[-1][0] if more else max(after, upper), withdrawn=withdrawn(conn, channel))
     if reads_after is not None:
@@ -271,7 +326,7 @@ def body(conn, channel: str, row: int, path: Sequence[Any]) -> Any:
                      (int(row), channel)).fetchone()
     if r is None:
         raise NoSuch(f"no event {row} of {channel}")
-    value: Any = _event(r, cols, channel, data._harness(conn, channel), None, True)
+    value: Any = _event(r, cols, channel, harness_of(conn, channel), None, True)
     for step in path:
         if isinstance(value, dict) and isinstance(step, str) and step in value:
             value = value[step]
