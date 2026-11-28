@@ -299,6 +299,12 @@ describe("one of Galaxia's own apps", () => {
       });
       assert.ok(!fake.galaxia.has("home.watch")); // (the shell's: not asked)
       await assert.rejects(system.at(here).home.read(), Refused);
+      // bound to no instance (its panels bound to none: Chat's), the agent's group named
+      fake.platform.answers["agents.events"] = (a: Record<string, unknown>) => ({ asked: a });
+      assert.deepEqual(await system.of(fake.galaxia).agents.events("c1", { group: "g", turns: 2 }), {
+        asked: { channel: "c1", group: "g", turns: 2 },
+      });
+      assert.equal(fake.platform.calls.at(-1)?.args.instance, undefined);
       await fake.close();
     } finally {
       delete process.env.GALAXIA_FIRST_PARTY_APPS;

@@ -509,8 +509,10 @@ versioned with Galaxia itself and changes without notice, in any commit: its onl
 it, in the same repository. It is not part of the protocol: none of it is in a version's schema, in `calls.py`, or in
 `galaxia.d.ts`. Any other app is refused each system call, whatever its manifest asks, and installing an app whose
 manifest asks a system capability is refused, saying why. Galaxia's own apps reach it through `galaxia_app.system`
-(`system.at(here)`) and the panel's `galaxia.system`, declared in `galaxia-system.d.ts` beside `galaxia.d.ts`; a test
-makes its app first party by putting its folder in one that `GALAXIA_FIRST_PARTY_APPS` names.
+(`system.at(here)`; a backend's own, bound to no instance, `system.of(galaxia)`, each call naming its agent's `group`,
+as an app whose panels are bound to none makes them: Chat's) and the panel's `galaxia.system`, declared in
+`galaxia-system.d.ts` beside `galaxia.d.ts`; a test makes its app first party by putting its folder in one that
+`GALAXIA_FIRST_PARTY_APPS` names.
 
 ## An editor of the shared files
 

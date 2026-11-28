@@ -56,6 +56,7 @@ whatever its manifest asks.
 
     pane = system.at(here)          # here: galaxia.at(instance); the calls of that instance
     pane.agents.view(channel)       # a call as the public ones are made: its parameters in order, a Stream for a stream
+    system.of(galaxia).agents.now(channel, group=group)     # bound to no instance: the backend's own
 
 A system call named as a public one (agents.send) is the system tier's when such an app makes it: its own parameters,
 its reach. `galaxia.has(name)` says whether this platform serves one to the app."""
@@ -154,7 +155,11 @@ def system_text() -> str:
     lines += [f"        self.{p} = System{_class(p)}(session, instance)" for p in sorted(by)]
     lines += ["", "", "def at(here: Any) -> System:",
               '    """The system tier\'s calls of `here`\'s instance (here: galaxia.at(instance))."""',
-              "    return System(here._session, here.instance)", ""]
+              "    return System(here._session, here.instance)", "", "",
+              "def of(galaxia: Any) -> System:",
+              '    """The system tier\'s calls bound to no instance -- the backend\'s own, as an app whose panels are bound to',
+              "    none makes them (Chat's: every agent's pane), each naming its agent's group (`group`).\"\"\"",
+              "    return System(galaxia._session, None)", ""]
     return "\n".join(lines)
 
 

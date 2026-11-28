@@ -222,4 +222,6 @@ const pane = system.at(here);
 for await (const item of pane.agents.view(channel)) draw(item);
 ```
 
-Any other app is refused each call, as the Python guide says.
+Its backend makes them bound to no instance too -- `system.of(galaxia)`, each call naming its agent's `group` -- as
+an app whose panels are bound to none (Chat's: every agent's pane) must. Any other app is refused each call, as the
+Python guide says.

@@ -133,8 +133,9 @@ def serve(host: Any, app: Union[str, capabilities.Principal], call: str, args: D
     bound = args.get("instance")
     if not who.instanced:                                   # the compositor's: none unless the call names one
         inst = instance_named(host, bound) if bound else None
-    else:
-        inst = None if call in definition.UNBOUND and not bound else instance_of(host, who.name, bound)  # (none: 400)
+    else:                                                   # an app's own call, or a first party app's of the system
+        free = call in definition.UNBOUND or (who.first_party and call in definition.SYSTEM)   # tier (each naming its
+        inst = None if free and not bound else instance_of(host, who.name, bound)  # agent's group): none; else 400
     capabilities.check(host, who, inst, call, args, side)
     given = {k: v for k, v in args.items() if k != "instance"}
     try:

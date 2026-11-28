@@ -7,11 +7,12 @@
 //   import { system } from "@galaxia/app/system";
 //   const pane = system.at(here);           // here: galaxia.at(instance); the calls of that instance
 //   pane.agents.view(channel);              // a call as the public ones are made
+//   system.of(galaxia).agents.now(channel, { group });   // bound to no instance: the backend's own
 import { TYPED } from "@galaxia/protocol";
 import type { SystemCalls } from "./calls.gen.ts";
 import { backendCalls, bound } from "./object.ts";
 import { sessionOf } from "./sessions.ts";
-import type { Here } from "./types.ts";
+import type { Galaxia, Here } from "./types.ts";
 
 const SYSTEM = backendCalls(TYPED.system);
 
@@ -20,10 +21,20 @@ export type * from "./calls.gen.ts";
 export const system = {
   /** The system tier's calls, bound to `here`'s instance. */
   at(here: Here): SystemCalls {
-    const parts = bound(sessionOf(here.galaxia), SYSTEM, "system", {
-      instance: { id: here.instance.id, gatherer: here.instance.gatherer },
-    });
-    for (const p of Object.values(parts)) Object.freeze(p);
-    return Object.freeze(parts) as unknown as SystemCalls;
+    return frozen(
+      bound(sessionOf(here.galaxia), SYSTEM, "system", {
+        instance: { id: here.instance.id, gatherer: here.instance.gatherer },
+      }),
+    );
+  },
+  /** The system tier's calls bound to no instance -- the backend's own, as an app whose panels are bound to none makes
+   * them (Chat's: every agent's pane), each naming its agent's group (`group`). */
+  of(galaxia: Galaxia): SystemCalls {
+    return frozen(bound(sessionOf(galaxia), SYSTEM, "system", {}));
   },
 };
+
+function frozen(parts: Record<string, Record<string, unknown>>): SystemCalls {
+  for (const p of Object.values(parts)) Object.freeze(p);
+  return Object.freeze(parts) as unknown as SystemCalls;
+}

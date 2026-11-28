@@ -53,6 +53,10 @@ entry = "panel/index.html"
 name = "detail"
 description = "An agent's detail, read by the backend."
 input_schema = {{ type = "object", properties = {{ channel = {{ type = "string" }} }}, required = ["channel"] }}
+[[tools]]
+name = "events"
+description = "An agent's newest user message, read by the backend bound to no instance."
+input_schema = {{ type = "object", properties = {{ channel = {{ type = "string" }} }}, required = ["channel"] }}
 [capabilities]
 {caps}
 """
@@ -65,6 +69,10 @@ def setup(galaxia):
     @galaxia.tools.handle("detail")
     def detail(here, args, caller):
         return system.at(here).agents.detail(args["channel"])
+
+    @galaxia.tools.handle("events")
+    def events(here, args, caller):
+        return system.of(galaxia).agents.events(args["channel"], group="g", types=["user_message"], turns=1)
 
 
 if __name__ == "__main__":
@@ -669,6 +677,16 @@ class PlatformTest(HomeBase):
         self.assertFalse(got.get("isError"), got)
         self.assertEqual(json.loads(got["content"][0]["text"])["reads"],
                          self.d.get("/api/agent?gatherer=g&channel=c2")["reads"])
+
+    def test_its_backend_makes_them_bound_to_no_instance(self):
+        """As Chat's does: its panels are bound to none (every agent's pane), each call naming the agent's group."""
+        got = self.d.tool("pane", self.inst, "events", {"channel": "c2"}, caller=None)
+        self.assertFalse(got.get("isError"), got)
+        self.assertEqual({e["type"] for e in json.loads(got["content"][0]["text"])["events"]}, {"user_message"})
+        inst = self.d.open("notpane", "g", self.work)               # not first party: bound to none, no call of its
+        got = self.d.tool("notpane", inst, "events", {"channel": "c2"}, caller=None)          # own (nor this one)
+        self.assertTrue(got["isError"])
+        self.assertIn("which instance", got["content"][0]["text"])
 
     def test_refused_to_an_app_not_first_party_or_not_asking_chat(self):
         for name, said in (("notpane", "only an app that comes with Galaxia"), ("plainpane", "capabilities.chat")):
