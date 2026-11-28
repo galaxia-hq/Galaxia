@@ -321,10 +321,12 @@ def home(started: Optional[List[dict]] = None, kept: Optional["Kept"] = None,
 
 class _Reading:
     """What one read of the home opens and works out once, not once a group: each database it reads, opened once (in
-    the home's one database every group's is the one file) in a read transaction of its own -- every group read as of
-    one moment -- its placement (placement.py's: each group's members, its app instances, the groups of one), each
-    channel's name (`_names`, for the sessions with no message yet), its sessions' stored answers (`answers_given`),
-    and its app records (`app_records`), read once and handed each group its own."""
+    the home's one database every group's is the one file), its placement (placement.py's: each group's members, its
+    app instances, the groups of one), each channel's name (`_names`, for the sessions with no message yet), its
+    sessions' stored answers (`answers_given`) and its app records (`app_records`), read once and handed each group its
+    own. In no transaction of its own: the index begins each read's under its lock (home_index.py's `agents`) -- one
+    begun before it may be older than what another read caught the index up to, which the index's check takes for a
+    database made again, and reads from its start."""
 
     def __init__(self):
         self.opened: Dict[str, Optional[sqlite3.Connection]] = {}
@@ -340,14 +342,9 @@ class _Reading:
         if path in self.failed:
             raise self.failed[path]
         if path not in self.opened:
-            conn = None
             try:
                 conn = store.gatherer(gatherer)
-                if conn is not None:
-                    conn.execute("BEGIN")
             except sqlite3.Error as exc:
-                if conn is not None:
-                    conn.close()
                 self.failed[path] = exc
                 raise
             self.opened[path] = conn
@@ -397,10 +394,7 @@ class _Reading:
     def close(self) -> None:
         for conn in self.opened.values():
             if conn is not None:
-                try:
-                    conn.rollback()
-                finally:
-                    conn.close()
+                conn.close()
         self.opened.clear()
 
 
