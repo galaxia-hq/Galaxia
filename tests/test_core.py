@@ -1371,10 +1371,13 @@ class BoundaryTest(Base):
         self.assertIn("treated as a continuation", self.verdict(self.last_row())[1])
         self.assertIsNone(tables.get_own_latest_build(self.m._conn("s"), "c1"))
 
-    def factory(self, new_task=True):
+    def factory(self, new_task=True, gate=None):
         """A module the worker imports: a manager on this temp directory with
-        the scripted model."""
+        the scripted model. `gate`: a path the worker waits for before it makes its manager (up to 30 s), so a
+        build is slow until the test says so."""
         mod = os.path.join(self.tmp.name, "factory_mod.py")
+        wait = ("    import os, time\n"
+                f"    for _ in range(600):\n        if os.path.exists({gate!r}): break\n        time.sleep(0.05)\n") if gate else ""
         with open(mod, "w") as fh:
             fh.write(f"""
 import sys; sys.path.insert(0, {os.path.dirname(os.path.abspath(__file__))!r})
@@ -1386,7 +1389,7 @@ from ag.ag_policies.proactive_context_manager import ProactiveContextManager, Pr
 from test_core import ScriptedLLM
 from ag.ag_harness import Manager
 def make():
-    return Manager(ProactiveContextManager(codex.FORMAT, ScriptedLLM(new_task={new_task!r}),
+{wait}    return Manager(ProactiveContextManager(codex.FORMAT, ScriptedLLM(new_task={new_task!r}),
                         ProactiveContextManagerConfig(min_context_tokens=0, build_every_request=True, require_smaller=False,
                                                       gatherer_guide="")))
 """)
@@ -1433,11 +1436,13 @@ def make():
             self.assertLess(time.monotonic() - t0, 0.2)
 
     def test_past_the_deadline_the_worker_finishes_in_the_background(self):
-        self.factory(new_task=True)
+        gate = os.path.join(self.tmp.name, "build-may-go")
+        self.factory(new_task=True, gate=gate)       # the build held until the read is past its deadline
         self.cfg.sync_seconds = 0.01
         self.put(PREAMBLE + conversation(8) + [user("fresh start", 50)])
         texts = self.texts(self.read())
         self.assertFalse(any(t.startswith("# ") for t in texts))    # too slow: the old context
+        open(gate, "w").close()
         conn = self.m._conn("s")
         for _ in range(300):
             build = tables.get_own_latest_build(conn, "c1")
