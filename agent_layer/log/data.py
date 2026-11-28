@@ -642,7 +642,9 @@ def _with_state(a: dict, state, now: float, database: Callable[[], Optional[sqli
     `taken_back`'s), `wake` (when the clock alone changes it); and `state`, the state's own words of what the status
     came of (AgentAPI's AgentNow: Chat's view takes them from here, not a reducer of its own) -- {code (its StatusCode),
     cut_off (how its turn was cut off: "esc", "closed"), cut (when its newest call was hung up on, as its turn ran),
-    stop (how its record says the turn stopped, where that ended it)}."""
+    stop (how its record says the turn stopped, where that ended it), takes_back (its harness puts a message Esc stopped
+    before any of its answer back in its box: `esc_takes_back`), queue_ends (the messages its harness holds go with
+    its process: `queue_ends_with_process`)} -- of the harness its calls named, None where none did."""
     from agent_layer.state import step as reducer
     s = a.get("session")
     outside = reducer.Outside(alive=a.get("alive"), since=a.get("since"),
@@ -650,8 +652,11 @@ def _with_state(a: dict, state, now: float, database: Callable[[], Optional[sqli
                               queued=bool(s and s.get("queued")))
     got, why = reducer.as_read(state, a["channel"], now, s, outside)
     a["status"] = WORDS[got.status.value]
+    runs_on = harness_kit.get(a.get("harness") or "")             # (its harness's, where its calls named one)
     a["state"] = {"code": got.status.value, "cut_off": got.stopped, "cut": why.cut,
-                  "stop": dict(why.stop) if why.stop else None}
+                  "stop": dict(why.stop) if why.stop else None,
+                  "takes_back": bool(runs_on and runs_on.esc_takes_back),
+                  "queue_ends": bool(runs_on and runs_on.queue_ends_with_process)}
     a["turn_over"] = why.turn_over
     stop = why.stop
     a["stopped"] = {"kind": stop["how"], "at": stop["at"], "text": stop["error"], "status": stop["status"]} \

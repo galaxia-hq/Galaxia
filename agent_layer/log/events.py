@@ -13,7 +13,12 @@ An event, as a dict of AgentAPI's Event: {row, type, at (seconds), agent, text, 
 p_<name> columns it has, but the channel), parts, cut}. `parts`: a conversation's event (not a record of the hook's,
 the harness's record's, the platform's, the runtime's or an app's) as its harness's rules read it (data.py's `parts`,
 whole) -- the one place harness_kit's reading of a harness's own format is done -- its text and payload, the same
-again in the harness's own format, sent only where asked (`stored`); a record's parts are none, its payload says it.
+again in the harness's own format, sent only where asked (`stored`); a record's parts are none, its payload says it --
+but an answer's piece recorded as it came (`reply_part`), whose parts are that piece's. With them what the harness's
+rules and the agent layer say of them besides (`_read`), so that a reader of the events reads neither a harness's
+format nor its rules: a call's line (`label`) and the kind of work it does (`doing`), the subagent a result says its
+call started (`spawned`), and a user's message stored before ag kept its kind and words, those (its `kind` and
+`words` properties) as its harness's rules read its text.
 A body is any string longer than the preview, or a list whose strings come to more (a file's lines, a long detail):
 cut to it -- but the user's and the model's words and the model's thinking (a part of kind "text" in the role "user"
 or "assistant", or "thinking"; the text of a user's or the model's message), which are never cut. Each cut is told
@@ -119,9 +124,92 @@ class _Columns:
                        + "".join(f", e.{c}" for c in self.props) + " FROM events e")
 
 
-def _event(r, cols: _Columns, channel: str, harness: Optional[str], preview: Optional[int], stored: bool) -> dict:
+class _Calls:
+    """The channel's calls a page's results may name, by id -- for what a call's result says it started (`_read`): the
+    page's own, those read lately (kept, by the database's file and the channel: a follow-up page's results name the
+    calls of the page before), else the newest earlier row of the channel whose payload names the id (a first page that
+    begins after a call it holds the result of)."""
+
+    def __init__(self, conn, channel: str, harness: Optional[str], cols: "_Columns"):
+        self.conn, self.channel, self.harness, self.cols = conn, channel, harness, cols
+        path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
+        self.key = (path, channel)
+
+    def take(self, part: dict) -> None:
+        if not part.get("id"):
+            return
+        with _CALLS_LOCK:
+            kept = _CALLS.get(self.key)
+            if kept is None:
+                kept = _CALLS[self.key] = collections.OrderedDict()
+            _CALLS.move_to_end(self.key)
+            kept[part["id"]] = (part.get("name") or "", part.get("input"))
+            kept.move_to_end(part["id"])
+            while len(kept) > KEPT_CALLS:
+                kept.popitem(last=False)
+            while len(_CALLS) > KEPT_CHANNELS:
+                _CALLS.popitem(last=False)
+
+    def find(self, cid: str, row: int) -> Optional[tuple]:
+        """(name, input) of the call `cid`, made before row `row`; None: none found."""
+        with _CALLS_LOCK:
+            got = (_CALLS.get(self.key) or {}).get(cid)
+        if got is not None:
+            return got
+        kind = "e.p_kind" if "p_kind" in self.cols.props else "NULL"
+        for typ, raw, text, k in self.conn.execute(
+                f"SELECT t.name, e.payload_json, e.text, {kind} FROM events e JOIN event_types t ON t.event_type_id = "
+                f"+e.event_type_id WHERE ifnull(e.{data.CHANNEL}, '') = ? AND e.row_id < ? AND e.row_id >= ? AND "
+                f"instr(e.payload_json, ?) > 0 ORDER BY e.row_id DESC LIMIT 4",
+                (self.channel, row, row - CALL_SPAN, json.dumps(cid))):
+            if is_record(typ or "?"):
+                continue
+            for p in data.parts(typ or "?", raw, text, None, self.harness, k):
+                if p.get("kind") == "call" and p.get("id") == cid:
+                    self.take(p)
+                    return p.get("name") or "", p.get("input")
+        return None
+
+
+_CALLS: "collections.OrderedDict[tuple, collections.OrderedDict]" = collections.OrderedDict()
+_CALLS_LOCK = threading.Lock()
+#: Calls kept for each channel (`_Calls`), the latest read last; channels kept; and how many rows (of every channel)
+#: before a result its call is looked for, where it is kept nowhere.
+KEPT_CALLS, KEPT_CHANNELS, CALL_SPAN = 512, 64, 200_000
+
+
+def _read(typ: str, parts: List[dict], properties: dict, text: Optional[str], harness: Optional[str],
+          calls: Optional[_Calls], row: int) -> None:
+    """What the harness's rules (and the agent layer's reading of a call) say of an event beside its parts, put in them,
+    so that a reader of the events (Chat's backend) reads neither a harness's format nor its rules: each call's line
+    (`label`, files.py's, from no directory) and the kind of work it does (`doing`, work.py's); a result, the subagent
+    its call started (`spawned` {id, name, later}: the harness's `spawned`); a user's message stored before ag kept
+    its kind and words, those as its harness's rules read its text (its `kind` and `words` properties, as if stored)."""
+    from agent_layer.log import files, work      # (files imports this module's neighbours: not at import)
+    rules = harness_kit.get(harness or harness_kit.DEFAULT)
+    for p in parts:
+        if p.get("kind") == "call":
+            p["label"] = files._label(p, "")
+            p["doing"] = work.doing(p.get("action"), files._view(p))
+            if calls is not None:
+                calls.take(p)
+        elif p.get("kind") == "result" and p.get("id") and rules is not None and calls is not None:
+            started = calls.find(p["id"], row)
+            made = rules.spawned(harness_kit.ToolCall(p["id"], started[0], started[1]), p.get("text") or "") \
+                if started is not None else None
+            if made and made.get("id"):
+                p["spawned"] = {"id": made["id"], "name": made.get("name") or "", "later": bool(made.get("later"))}
+    if typ == "user_message" and not (properties.get("kind") and properties.get("words") is not None):
+        kind, words = harness_kit.words(text or "", harness)
+        properties["kind"], properties["words"] = kind, words
+
+
+def _event(r, cols: _Columns, channel: str, harness: Optional[str], preview: Optional[int], stored: bool,
+           calls: Optional[_Calls] = None) -> dict:
     """One row (`_Columns.select`'s) as an event (module doc), its bodies cut to `preview` (None: none); a
-    conversation's event with its text and payload as stored (`stored`), else its parts alone."""
+    conversation's event with its text and payload as stored (`stored`), else its parts alone. A record's parts are
+    none -- but an answer's piece recorded as it came (`reply_part`): that piece's, as the conversation's event of its
+    type would have them (data.py's `replies`). Each with what `_read` puts in."""
     typ = cols.names.get(r[1]) or "?"
     raw, text = r[4], r[3]
     properties = {c[2:]: r[5 + i] for i, c in enumerate(cols.props) if r[5 + i] is not None}
@@ -133,6 +221,10 @@ def _event(r, cols: _Columns, channel: str, harness: Optional[str], preview: Opt
         except ValueError:
             payload = raw
     parts = [] if record else data.parts(typ, raw, text, None, harness, properties.get("kind"))
+    if typ == "reply_part" and isinstance(payload, dict):
+        parts = data.parts(str(payload.get("type") or "?"), json.dumps(payload.get("payload")), payload.get("text"),
+                           None, harness)
+    _read(typ, parts, properties, text, harness, calls, r[0])
     if not (record or stored):
         text = None
     cuts: List[dict] = []
@@ -307,7 +399,8 @@ def page(conn, channel: str, after: int = 0, before: Optional[int] = None, types
     more = len(rows) > limit
     rows = rows[:limit]
     harness = harness_of(conn, channel, rows, cols)
-    out.update(events=[_event(r, cols, channel, harness, preview, stored) for r in rows], first=first, more=more,
+    calls = _Calls(conn, channel, harness, cols)
+    out.update(events=[_event(r, cols, channel, harness, preview, stored, calls) for r in rows], first=first, more=more,
                next=rows[-1][0] if more else max(after, upper), withdrawn=withdrawn(conn, channel))
     if reads_after is not None:
         out["reads"], out["reads_next"], out["reads_more"] = reads(conn, channel, int(reads_after), first, limit)
@@ -328,7 +421,8 @@ def body(conn, channel: str, row: int, path: Sequence[Any]) -> Any:
                      (int(row), channel)).fetchone()
     if r is None:
         raise NoSuch(f"no event {row} of {channel}")
-    value: Any = _event(r, cols, channel, harness_of(conn, channel), None, True)
+    harness = harness_of(conn, channel)
+    value: Any = _event(r, cols, channel, harness, None, True, _Calls(conn, channel, harness, cols))
     for step in path:
         if isinstance(value, dict) and isinstance(step, str) and step in value:
             value = value[step]

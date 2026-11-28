@@ -578,6 +578,26 @@
       "stopped_at": null,
       "typed": null
      }
+    },
+    {
+     "name": "harness",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "doc": "the harness it runs on, as its calls named it (None: none named)"
+    },
+    {
+     "name": "esc_takes_back",
+     "type": "boolean",
+     "default": false,
+     "doc": "its harness puts a message Esc stopped before any of its answer back in its box (harness_kit's esc_takes_back)"
+    },
+    {
+     "name": "queue_ends_with_process",
+     "type": "boolean",
+     "default": false,
+     "doc": "the messages its harness holds for its turn's end go with its process (harness_kit's queue_ends_with_process)"
     }
    ]
   },

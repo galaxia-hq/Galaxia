@@ -163,7 +163,8 @@ class SystemAgents(parts.Part):
         row `before`, of `types` alone and none of `skip`, `limit` at most (2000), or from its `turns`-th newest
         message that opens a turn: {events, first, next, more, newest, remade, withdrawn, reads, reads_next,
         reads_more}; each event {row, type, at, agent, text, payload, properties, parts, cut}, a conversation's as
-        its harness's rules read it (`parts`; its text and payload as stored too with `stored`), every body longer
+        its harness's rules read it (`parts`, an answer's piece as it came too: `reply_part`'s; a call's `label`
+        and `doing`, a result's `spawned`; its text and payload as stored too with `stored`), every body longer
         than `preview` characters (4000; 0: none cut) cut to it -- the user's and the model's words and its
         thinking never -- where, its `cut`; `next` the cursor to read on from; `withdrawn`, the agent's events
         withdrawn now; `reads`, its model calls after read `reads_after` (-1: from the one before the page's first
@@ -223,8 +224,8 @@ class SystemAgents(parts.Part):
         Sidebar, as AgentAPI's AgentNow: items {now} at once and each time it changes -- {agent, group, status
         (the page's word), code (the state's own), turn_over, running, stopped, cut_off, cut, stop, failing,
         asking, background, taken_back, queued (the runtime's queue for its terminal), sent (the messages sent
-        from Chat, as each came), ended, terminal: {open, shown, box, stopped_at, typed}} -- null: the home lists
-        no such agent (capability `chat`)"""
+        from Chat, as each came), ended, terminal: {open, shown, box, stopped_at, typed}, harness, esc_takes_back,
+        queue_ends_with_process} -- null: the home lists no such agent (capability `chat`)"""
         return self._call("agents.now", {"channel": channel, "group": group})
 
     def turns(self, channel: str, start: int, stop: int, group: Optional[str] = None) -> Dict[str, Any]:

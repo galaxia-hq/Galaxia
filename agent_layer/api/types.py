@@ -205,6 +205,9 @@ class AgentNow(Base):
     sent: List[Dict[str, Any]] = field(default_factory=list)  # the messages sent from Chat, as the runtime had each
     ended: float = 0.0                         # when the runtime's process for it last ended (0: never)
     terminal: AgentTerminal = field(default_factory=AgentTerminal)
+    harness: Optional[str] = None              # the harness it runs on, as its calls named it (None: none named)
+    esc_takes_back: bool = False               # its harness puts a message Esc stopped before any answer back in its box
+    queue_ends_with_process: bool = False      # the messages its harness holds for its turn's end go with its process
 
     @classmethod
     def from_record(cls, group: str, record: Dict[str, Any]) -> "AgentNow":
@@ -222,7 +225,9 @@ class AgentNow(Base):
                    queued=[str(q) for q in s.get("queued") or []], sent=list(s.get("sent") or []),
                    ended=float(s.get("ended") or 0.0),
                    terminal=AgentTerminal(open=bool(s.get("terminal")), shown=s.get("shown"), box=s.get("box"),
-                                          stopped_at=s.get("stopped_at"), typed=s.get("typed")))
+                                          stopped_at=s.get("stopped_at"), typed=s.get("typed")),
+                   harness=record.get("harness") or None, esc_takes_back=bool(state.get("takes_back")),
+                   queue_ends_with_process=bool(state.get("queue_ends")))
 
 
 @dataclass

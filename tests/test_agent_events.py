@@ -172,7 +172,13 @@ class LongSession(unittest.TestCase):
         told = 0
         for c, w, s in zip(cut["events"], whole["events"], stored["events"]):
             self.assertEqual(w["cut"], [])
-            if events.is_record(c["type"]):
+            if c["type"] == "reply_part":                       # an answer's piece as it came: that piece's parts
+                piece = s["payload"]
+                bare = [{k: v for k, v in p.items() if k not in ("label", "doing")} for p in w["parts"]]
+                self.assertEqual(bare, data.parts(piece["type"], json.dumps(piece["payload"]), piece["text"], None,
+                                                  "claude"))
+                self.assertTrue(w["parts"])
+            elif events.is_record(c["type"]):
                 self.assertEqual(c["parts"], [])
             else:
                 self.assertTrue(w["parts"], c["type"])           # a conversation's: its parts, and only them
