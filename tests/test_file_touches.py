@@ -332,7 +332,7 @@ class WatchTest(unittest.TestCase):
                 self.skipTest("too few file descriptors allowed")
             resource.setrlimit(resource.RLIMIT_NOFILE, (want, hard))
             self.addCleanup(resource.setrlimit, resource.RLIMIT_NOFILE, (soft, hard))
-        held = []                                                   # a process holding many: a dashboard's sockets
+        held = []                                                   # a process holding many: a platform's sockets
         self.addCleanup(lambda: [os.close(fd) for fd in held])
         while not held or held[-1] < 1100:
             held.append(os.open(os.devnull, os.O_RDONLY))

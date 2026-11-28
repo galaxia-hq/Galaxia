@@ -2,10 +2,10 @@
 session is told when its group changes.
 
 Not every channel is shown to the others. A channel shares only with those of its GROUP: the latest `group` record
-in it (GROUP: the dashboard's, from the folder the actor is in) names it, and a channel with none is in the gatherer's
+in it (GROUP: the platform's, from the folder the actor is in) names it, and a channel with none is in the gatherer's
 own group, "" -- so in a gatherer where no channel has one, every channel shares with every other, as before groups.
 One in another group is seen neither by its requests, as parallel messages or in the index, nor by its tasks, ranked
-into the sections, nor counts for a join (`get_hidden_sessions`). One whose latest `role` record (ROLE: the dashboard's, for a
+into the sections, nor counts for a join (`get_hidden_sessions`). One whose latest `role` record (ROLE: the platform's, for a
 coordinator agent) says `private` is seen by no other channel, though it sees theirs -- and one whose record lists
 groups it `reads` (a coordinator agent over several groups, in a group of its own) sees theirs too, as its own. Nor is a message the
 actors send one another (`ag actors`, typed into the receiver's conversation as its user's), known by its opening
@@ -46,11 +46,11 @@ from ..db import tables
 from ..db.tables import GROUP_CHANGE, PARALLEL_BEFORE, PARALLEL_REQUEST
 from . import sections
 
-ROLE = "role"                   # a channel's role, as the dashboard records it: {role, private} (`get_hidden_sessions`)
-GROUP = "group"                 # a channel's group, as the dashboard records it: {group, ...} (`get_hidden_sessions`); each
+ROLE = "role"                   # a channel's role, as the platform records it: {role, private} (`get_hidden_sessions`)
+GROUP = "group"                 # a channel's group, as the platform records it: {group, ...} (`get_hidden_sessions`); each
                                 # record an id of its own, naming its channel: a read returns an id once, where it
                                 # was first stored, whatever its channel
-ALONE = "self:"                 # a group of one: an actor on its own (the dashboard's `self:<channel>`)
+ALONE = "self:"                 # a group of one: an actor on its own (the platform's `self:<channel>`)
 OPENING_CHARS = 600             # how far into a message its opening is looked for, past a harness's wrapper (`is_user_request`)
 
 
@@ -111,7 +111,7 @@ class ParallelSessions:
             payload = row.payload if isinstance(row.payload, dict) else {}
             if row.type.id in role_ids:
                 if channel_of(row) == channel_id and "reads" in payload:
-                    return True                       # the groups it reads changed (the dashboard writes them so)
+                    return True                       # the groups it reads changed (the platform writes them so)
             elif "was" in payload and str(payload.get("group") or "") != str(payload.get("was") or ""):
                 group_moves.append((channel_of(row), str(payload.get("group") or ""), str(payload.get("was") or "")))
         if not group_moves:

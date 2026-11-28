@@ -98,8 +98,8 @@ class ProxyHook:
     def channel_of(self, request, session: str) -> str:
         """The channel the harness's own session `session` is kept in: the one the run's starter chose for it (the
         URL's /a/<channel>/, `request.actor`) where it is the run's own -- the first session of its own the run calls
-        the model in: the one it opened or resumed -- so a session the dashboard started on a harness that picks its id
-        only at its first call (codex's thread, agy's conversation) is kept under the dashboard's id from that call on,
+        the model in: the one it opened or resumed -- so a session the platform started on a harness that picks its id
+        only at its first call (codex's thread, agy's conversation) is kept under the platform's id from that call on,
         and never renamed; any other session (one the run opened later: codex's /new) and a run with no /a/, the
         session's own id."""
         actor = getattr(request, "actor", None)
@@ -131,10 +131,10 @@ class ProxyHook:
 
     async def calling(self, request, gatherer: str, channel: str, call: Call) -> None:
         """A turn's call recorded as it comes in (`model_call`), before ag reads for it -- which can take seconds, as it
-        waits for a build -- with the run it came from (`request.run`, the URL's /r/: the process a dashboard's terminal
+        waits for a build -- with the run it came from (`request.run`, the URL's /r/: the process a platform's terminal
         started), where known: what tells a reader the harness has begun its turn (a key that stops it now stops it),
         and which session a new process works in (a codex thread, an agy conversation) -- `session`, the harness's own
-        id for it, where that is not the channel (`channel_of`: the dashboard's, `request.actor`). Awaited, in the session's own
+        id for it, where that is not the channel (`channel_of`: the platform's, `request.actor`). Awaited, in the session's own
         lane at ag's server: so it is stored before the read begins, and a new gatherer's database is made by one lane,
         not two at once."""
         await self.recorded(gatherer, channel, [model_call(call.kind, self.harness.name, call.version, None,

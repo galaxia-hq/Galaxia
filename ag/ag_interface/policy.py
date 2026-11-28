@@ -262,7 +262,7 @@ class Policy(ABC):
         brought up to date. `why` says which:
 
         - COMPACTION: the harness compacted its own history; what it sends next starts from a summary.
-        - READER: someone reading the gatherer from outside any call (the dashboard's History view) wants the
+        - READER: someone reading the gatherer from outside any call (the platform's History view) wants the
           policy's analysis brought up to date, once `read.properties` names at least `min_messages` user
           messages it has not analysed.
 

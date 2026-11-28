@@ -151,7 +151,7 @@ class HookTest(unittest.TestCase):
 
     def test_a_turn_s_call_is_recorded_as_it_comes_in_before_ag_reads(self):
         """Its `model_call`, with the run it came from (the URL's /r/: the process a terminal started), stored before
-        the read begins: what a dashboard finds a new terminal's thread by, while ag still reads."""
+        the read begins: what a platform finds a new terminal's thread by, while ag still reads."""
         hook = self.hook()
         client = hook.ag_clients.client("t1")
         order = []
@@ -170,8 +170,8 @@ class HookTest(unittest.TestCase):
         self.assertEqual((call["payload"]["kind"], call["payload"]["run"], call["channel"]), ("turn", "4242", "t1"))
 
     def test_a_run_started_for_a_channel_keeps_its_own_thread_there(self):
-        """A run a dashboard started for its actor (the URL's /a/<channel>/): the run's own thread kept in that channel
-        from its first call, never under the thread's id -- its id named in the call's record, for the dashboard to
+        """A run a platform started for its actor (the URL's /a/<channel>/): the run's own thread kept in that channel
+        from its first call, never under the thread's id -- its id named in the call's record, for the platform to
         resume it by -- and another thread the run opens later (codex's /new) under its own id, as before."""
         hook = self.hook()
         for thread in ("t1", "t1", "t2"):

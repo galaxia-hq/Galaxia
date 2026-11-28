@@ -1,7 +1,7 @@
-"""`ag apps`: the apps of the dashboard an actor works in -- every one installed, an app's instructions and tools, the
-instances the actor may use, and a call of one -- asked of the dashboard (AG_DASHBOARD's, as for `ag actors`), over its local
-API (POST /api/apps/agent...), as `ag actors` asks it. For an agent whose harness the dashboard gives no MCP server; one
-it gives one (Claude Code, codex) has the same tools there (apps_list, apps_help, apps_mine, apps_call, dashboard_ls).
+"""`ag apps`: the apps of the platform an actor works in -- every one installed, an app's instructions and tools, the
+instances the actor may use, and a call of one -- asked of the platform (AG_PLATFORM's, as for `ag actors`), over its local
+API (POST /api/apps/agent...), as `ag actors` asks it. For an agent whose harness the platform gives no MCP server; one
+it gives one (Claude Code, codex) has the same tools there (apps_list, apps_help, apps_mine, apps_call, platform_ls).
 
     ag apps [list]                              the apps you are given: what each says of itself, its tools (with what
                                                 each takes) and the instances of it you may use -- and every app
@@ -10,10 +10,10 @@ it gives one (Claude Code, codex) has the same tools there (apps_list, apps_help
     ag apps mine                                the instances you may use now, and why (your task, your group)
     ag apps call <app>_<tool> [ARGS]            a tool called: ARGS its arguments, a JSON object (- reads it from
                                                 stdin; none: {}); --instance I, which one, when you may use several
-    ag tasks [PATH]                             the dashboard's folders, tasks, actors and apps, walked like a
-                                                directory (dashboard_ls): a folder's path, task:<id>, or / for the top
+    ag tasks [PATH]                             the platform's folders, tasks, actors and apps, walked like a
+                                                directory (platform_ls): a folder's path, task:<id>, or / for the top
 
-Installing (the dashboard's Apps page does the same; an app installed is on in every group, its tools given to an
+Installing (the platform's Apps page does the same; an app installed is on in every group, its tools given to an
 agent when its terminal next starts):
 
     ag apps list --all                          every app installed, those that couldn't load, those to install
@@ -23,7 +23,7 @@ agent when its terminal next starts):
     ag apps update <name>                       its git source fetched again, what changes printed, then asked
 
 Run by an agent (its shell says which: ag/cli/actors.py's `actor_id`), install, uninstall and update only ask the user:
-the dashboard shows what the app may do, and the command waits for their answer (up to WAIT seconds; past that, the agent
+the platform shows what the app may do, and the command waits for their answer (up to WAIT seconds; past that, the agent
 is told in its conversation when they answer). `--yes` skips only the question asked here. Run in the user's own
 terminal, they go ahead once asked here, as the Apps page's do.
 
@@ -43,6 +43,7 @@ from . import actors, config
 CATALOG_OPS = ("install", "uninstall", "update")
 WAIT = 600.0                    # seconds an agent's install waits for the user's answer (then told it in its conversation)
 POLL = 2.0
+OLD_LS = "dashboard_ls"          # platform_ls, as a platform started before ag 0.3.0 names it (`tasks_main`)
 
 
 def parser() -> argparse.ArgumentParser:
@@ -78,7 +79,7 @@ def main(argv: List[str]) -> int:
     opts = parser().parse_args(argv)
     op = opts.op or "list"
     try:
-        url = actors.dashboard_url()
+        url = actors.platform_url()
         if not url:
             raise actors.ActorsError(actors.NO_PLATFORM.format(home=config.home()) + ": the apps are the platform's")
         if op in CATALOG_OPS or (op == "list" and getattr(opts, "all", False)):
@@ -115,22 +116,26 @@ def main(argv: List[str]) -> int:
 
 
 def tasks_main(argv: List[str]) -> int:
-    """`ag tasks [PATH]`: the dashboard's folders, tasks, actors and apps (dashboard_ls), for the actor it runs in."""
-    ap = argparse.ArgumentParser(prog="ag tasks", description="The dashboard's folders, tasks, actors and app "
+    """`ag tasks [PATH]`: the platform's folders, tasks, actors and apps (platform_ls), for the actor it runs in."""
+    ap = argparse.ArgumentParser(prog="ag tasks", description="The platform's folders, tasks, actors and app "
                                  "instances, walked like a directory: what is in a folder or a task. Read only.")
     ap.add_argument("path", nargs="?", default="", help="a folder's path (Figures/Plots), task:<id>, or / for the top; "
                                                         "none: where you are")
     ap.add_argument("--as", dest="who", help="ask as this actor (its id), not the session the command runs in")
     opts = ap.parse_args(argv)
     try:
-        url = actors.dashboard_url()
+        url = actors.platform_url()
         if not url:
             raise actors.ActorsError(actors.NO_PLATFORM.format(home=config.home()))
         actor = actors.actor_id(given=opts.who)
         if not actor:
             raise actors.ActorsError("not run by an actor: say which with --as <id>")
-        got = actors.ask(url, "agent/call", {"actor": actor, "tool": "dashboard_ls", "args": {"path": opts.path}},
+        got = actors.ask(url, "agent/call", {"actor": actor, "tool": "platform_ls", "args": {"path": opts.path}},
                          api="apps")
+        if got.get("isError"):          # a platform started before the tool's rename knows it as dashboard_ls (to
+            old = actors.ask(url, "agent/call", {"actor": actor, "tool": OLD_LS, "args": {"path": opts.path}},
+                             api="apps")                        # remove after the platform's next restart)
+            got = got if old.get("isError") else old
     except actors.ActorsError as exc:
         print(f"ag tasks: {exc}", file=sys.stderr)
         return 1
@@ -173,9 +178,9 @@ def _get(url: str, path: str) -> dict:
         with urllib.request.urlopen(f"{url}{path}", timeout=actors.TIMEOUT) as r:
             return json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as exc:
-        raise actors.ActorsError(f"the dashboard answered {exc.code}") from None
+        raise actors.ActorsError(f"the platform answered {exc.code}") from None
     except (urllib.error.URLError, OSError) as exc:
-        raise actors.ActorsError(f"the dashboard didn't answer: {exc}") from None
+        raise actors.ActorsError(f"the platform didn't answer: {exc}") from None
 
 
 def _confirm(question: str, yes: bool, ask: Callable[[str], str] = input) -> bool:
@@ -201,7 +206,7 @@ def _staged_ok(ask: Callable[[], bool], post: Callable[[str, dict], dict], st: d
 def _answered(url: str, got: dict) -> int:
     """An agent's request, waited on: the user's answer said -> 0 approved (and done), 1 not."""
     r = got["waiting"]
-    print(f"Asked the user to approve this in the dashboard (request {r['id']}). Waiting for their answer...",
+    print(f"Asked the user to approve this in the platform (request {r['id']}). Waiting for their answer...",
           flush=True)
     end = time.time() + WAIT
     while time.time() < end:

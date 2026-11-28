@@ -121,7 +121,7 @@ class HookTest(unittest.TestCase):
 
     def test_a_hang_up_withdraws_before_it_is_recorded(self):
         """What the call stored is withdrawn before the hang-up is recorded: a reader that finds the hang-up finds what
-        it took back with it (the dashboard tells a message taken back from a turn stopped by the two together)."""
+        it took back with it (the platform tells a message taken back from a turn stopped by the two together)."""
         _, req = self.call([user(*REMINDERS, "Write a 900-word story.")])
         order, recorded = [], []
 

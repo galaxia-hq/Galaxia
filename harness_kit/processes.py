@@ -1,5 +1,5 @@
 """Processes, on every OS. Here so that ag's integrations (the hook servers' records, Antigravity's `told` files) and
-the dashboard share one copy without either importing the other.
+the platform share one copy without either importing the other.
 
     running(pid)            whether any process has that pid now: True or False (False for a pid that is no number)
     end_group(pid, force)   a process started in a group of its own, and all it started, ended

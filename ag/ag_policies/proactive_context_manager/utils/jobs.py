@@ -22,7 +22,7 @@ class BackgroundJobs(Tokens):
         - COMPACTION: the harness compacted its own history (Claude Code's /compact, or its own at its limit) --
           a `compaction` build, which closes the running task as one over the limit does, and is adopted at the
           next read whatever its size (`start_compaction_build`).
-        - READER: a reader outside any call (the dashboard's History view) -- an ordinary build, once the channel
+        - READER: a reader outside any call (the platform's History view) -- an ordinary build, once the channel
           has at least `min_messages` user messages its builds have not gone through (`start_reader_build`).
 
         With `wait`, until the build settles, up to build_timeout. What came of it: {"started": build_id, ...},

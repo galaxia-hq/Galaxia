@@ -1,6 +1,6 @@
 """What each tool call of a session did to files, found on disk as the calls run -- not told from
 what the calls say alone -- and recorded in the gatherer as events of the session (`file_touched`,
-records.py), for the dashboard's Files view. Run by the proxy hooks (the Claude Code and codex hooks), which see each answer end
+records.py), for the platform's Files view. Run by the proxy hooks (the Claude Code and codex hooks), which see each answer end
 before the harness runs its calls, and the results come back in the next call:
 
     an answer of the session's ends,            `Files.started`: the files its calls name, looked at

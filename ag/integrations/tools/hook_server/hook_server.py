@@ -26,7 +26,7 @@ instances are that. A hook with a `close()` has it called when the server
 stops. A URL's `/h/<label>/` may be followed by `/r/<run>/`: the hook's `request.run` is then
 `run` -- the one run of the harness (its process) the call came from, as its launcher named it,
 whichever thread or session the call is in -- then by `/a/<channel>/`: the hook's `request.actor` is then the channel
-the run's own session is kept in, as the run's starter chose it (the dashboard, for a harness that picks its session's
+the run's own session is kept in, as the run's starter chose it (the platform, for a harness that picks its session's
 id only at its first call: codex, agy) -- then by `/c/<folder>/`: the hook's `request.config` is
 then the harness's own folder for the run (its config folder, where it keeps its records of sessions),
 `folder` the path base64url-encoded, unpadded (the launchers' `config_part`) -- and then by `/l/<n>/`: the hook's

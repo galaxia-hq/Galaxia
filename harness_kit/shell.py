@@ -11,7 +11,7 @@ Read, not run: what a command reads or writes is told from its words, the way a 
 would. Words the command fills in itself are filled in (`S=/tmp/x; cat $S/a`), as is `cd`; a
 path that still holds a variable is not a path known, and is left out. The hook server reads calls
 this way as each call's result arrives, before it checks what was found against the disk
-(ag/integrations/tools/ag_orchestrator/file_touches/check.py); the dashboard's Chat view reads
+(ag/integrations/tools/ag_orchestrator/file_touches/check.py); the platform's Chat view reads
 those it did not check the same way. One copy, for both: harness_kit imports nothing of ag."""
 import ast
 import fnmatch

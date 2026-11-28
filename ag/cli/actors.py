@@ -1,5 +1,5 @@
 """`ag actors`: the other actors of this session's group, and the coordinator agents over them -- asked of the
-dashboard that runs them (the platform AG_DASHBOARD names), over its local API (POST /api/actors/<op>).
+platform that runs them (the platform AG_PLATFORM names), over its local API (POST /api/actors/<op>).
 
     ag actors [--all]                   the actors of the group that are not closed (--all: every one): each one's
                                         id, name, status, harness, directory, what it was last asked and its recap; and
@@ -16,19 +16,19 @@ dashboard that runs them (the platform AG_DASHBOARD names), over its local API (
                                         this actor and those given --with <actor> (any group's); none: nothing sent
     ag actors new [--like A] [--cwd D] [--harness H] [--model M] [--name N] [--folder F] [--group G] [--<app>] <message>
                                         a new actor in the group, started with the message: in D, on H and M, as given,
-                                        else as actor A has them, else as this one; in the dashboard's list, in folder F
+                                        else as actor A has them, else as this one; in the platform's list, in folder F
                                         (a path, made if new). --<app> (or --app <app>): the agent of a new instance of
                                         an app that starts one of its own, working with the user in that app, in the
-                                        dashboard, on D.
+                                        platform, on D.
     ag actors apps                      the apps that start an agent of their own (`new --<app>`): each one's name and
                                         what it is
     ag actors when <actor> [--note T]   an update in this actor's conversation once the actor is done (with T, said back)
     ag actors watches | unwatch <n>     what this actor asked to be told and has not been; one of them dropped
     ag actors save <actor> [--folder F | --no-folder]
-                                        the actor saved for later, as the bookmark in the dashboard's list saves one;
+                                        the actor saved for later, as the bookmark in the platform's list saves one;
                                         put in folder F too (made if new), or at the group's top (--no-folder)
     ag actors unsave <actor>            no longer saved (it stays in its folder)
-    ag actors folders                   the group's folders, as the dashboard's list has them: the actors in each,
+    ag actors folders                   the group's folders, as the platform's list has them: the actors in each,
                                         the folders in each, and the actors at the group's top
     ag actors folder new <F> | rename <F> <name> | move <F> <G|top> | delete <F>
                                         a folder made (empty), renamed, put in folder G (or at the top), or deleted
@@ -37,12 +37,12 @@ dashboard that runs them (the platform AG_DASHBOARD names), over its local API (
 
 A folder is named by its path: its name after those of the folders it is in, joined by "/" (`Harnesses/Codex`) -- a
 coordinator agent's, from its folder down (above groups, starting with the group's name). Folders only organise the
-dashboard's list: an actor shares the group's context whatever folder it is in.
+platform's list: an actor shares the group's context whatever folder it is in.
 
 An actor is named by its id (or its first characters), its name, or `coordinator` for the nearest coordinator agent
 over this one. Who asks is the
 session the command runs in, as its harness says (CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID), else AG_ACTOR (which the
-dashboard sets in the sessions it starts), else `--as <id>`. The dashboard is AG_DASHBOARD's (which it sets too), else
+platform sets in the sessions it starts), else `--as <id>`. The platform is AG_PLATFORM's (which it sets too), else
 the platform serving the home names itself there (<home>/platform.json: ag/ag_harness/platform.py). `--json` prints its
 answer as JSON. Standard library only."""
 
@@ -61,11 +61,11 @@ import harness_kit
 
 from . import config
 
-ACTOR_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "AG_ACTOR")   # the asker's id: its harness's, else the dashboard's
-DASHBOARD_VAR = "AG_DASHBOARD"
+ACTOR_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "AG_ACTOR")   # the asker's id: its harness's, else the platform's
+PLATFORM_VAR = "AG_PLATFORM"
 NO_PLATFORM = "no platform serves this home ({home}: none named in its platform.json)"
 TIMEOUT = 120               # a message may open the actor's terminal first
-#: A connection refused by the sandbox the command runs in, not by the dashboard -- macOS's seatbelt and Linux's seccomp,
+#: A connection refused by the sandbox the command runs in, not by the platform -- macOS's seatbelt and Linux's seccomp,
 #: as Codex runs its commands: no network, even to this machine.
 SANDBOXED = (errno.EPERM, errno.EACCES)
 
@@ -79,12 +79,12 @@ def actor_id(env=None, given: Optional[str] = None) -> Optional[str]:
     return given or next((env[v] for v in ACTOR_VARS if env.get(v)), None)
 
 
-def dashboard_url(env=None) -> Optional[str]:
-    """AG_DASHBOARD's address, else the one the platform serving the home names there (config.py's `platform_file`:
+def platform_url(env=None) -> Optional[str]:
+    """AG_PLATFORM's address, else the one the platform serving the home names there (config.py's `platform_file`:
     ag_harness/platform.py's file, read here as the command imports nothing of the harness's side)."""
     env = os.environ if env is None else env
-    if env.get(DASHBOARD_VAR):
-        return env[DASHBOARD_VAR].rstrip("/")
+    if env.get(PLATFORM_VAR):
+        return env[PLATFORM_VAR].rstrip("/")
     try:
         with open(config.platform_file(), encoding="utf-8") as fh:
             return str(json.load(fh)["url"]).rstrip("/")
@@ -93,7 +93,7 @@ def dashboard_url(env=None) -> Optional[str]:
 
 
 def ask(url: str, op: str, body: dict, api: str = "actors") -> dict:
-    """The dashboard's answer to `op` (of /api/<api>/: `ag actors`'s, or `ag apps`'s); ActorsError with its error's
+    """The platform's answer to `op` (of /api/<api>/: `ag actors`'s, or `ag apps`'s); ActorsError with its error's
     text."""
     req = urllib.request.Request(f"{url}/api/{api}/{op}", data=json.dumps(body).encode("utf-8"), method="POST",
                                  headers={"Content-Type": "application/json"})
@@ -102,16 +102,16 @@ def ask(url: str, op: str, body: dict, api: str = "actors") -> dict:
             return json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as exc:
         try:
-            raise ActorsError(json.loads(exc.read()).get("error") or f"the dashboard answered {exc.code}") from None
+            raise ActorsError(json.loads(exc.read()).get("error") or f"the platform answered {exc.code}") from None
         except ValueError:
-            raise ActorsError(f"the dashboard answered {exc.code}") from None
+            raise ActorsError(f"the platform answered {exc.code}") from None
     except (urllib.error.URLError, OSError) as exc:
         reason = getattr(exc, "reason", exc)
         if getattr(reason, "errno", None) in SANDBOXED:
-            raise ActorsError(f"a sandbox keeps this command from reaching the dashboard at {url} ({reason}): run the "
+            raise ActorsError(f"a sandbox keeps this command from reaching the platform at {url} ({reason}): run the "
                               "same command again outside the sandbox -- in Codex, with sandbox_permissions "
-                              '"require_escalated" -- as it only talks to the dashboard on this machine') from None
-        raise ActorsError(f"no dashboard answers at {url} ({reason}): actors reach one another "
+                              '"require_escalated" -- as it only talks to the platform on this machine') from None
+        raise ActorsError(f"no platform answers at {url} ({reason}): actors reach one another "
                           f"through the platform that runs them") from None
 
 
@@ -140,12 +140,12 @@ def parser() -> argparse.ArgumentParser:
     new.add_argument("--cwd", help="the directory it works in")
     new.add_argument("--harness", choices=harness_kit.runnable(), help="the harness it runs on (default: the --like actor's, else yours)")
     new.add_argument("--model")
-    new.add_argument("--name", help="its name in the dashboard")
-    new.add_argument("--folder", help="in this folder of the dashboard's list (a path, made if new)")
+    new.add_argument("--name", help="its name in the platform")
+    new.add_argument("--folder", help="in this folder of the platform's list (a path, made if new)")
     new.add_argument("--group", help="a coordinator agent's over several groups: the group it starts in")
     new.add_argument("--app", metavar="APP",
                      help="the agent of a new instance of this app, which starts one of its own: it works with the "
-                          "user in the app, in the dashboard, on the directory (`ag actors apps` lists such apps; "
+                          "user in the app, in the platform, on the directory (`ag actors apps` lists such apps; "
                           "--<app> is the same)")
     new.add_argument("message", nargs="+", help="its first message (- reads it from stdin)")
     when = sub.add_parser("when", help="an update in your conversation once an actor is done")
@@ -188,7 +188,7 @@ def _words(parts: List[str]) -> str:
 
 
 def app_flag(argv: List[str]) -> tuple:
-    """`ag actors new`'s --<app> (an app that starts an agent of its own, by its name: which apps do, the dashboard
+    """`ag actors new`'s --<app> (an app that starts an agent of its own, by its name: which apps do, the platform
     knows, so any name is passed on and it says if none is one) taken out of `argv` -> (the rest, the app's name or
     None). An app's name: lower case letters, digits and _."""
     valued = {"--like", "--cwd", "--harness", "--model", "--name", "--folder", "--group", "--app", "--as"}
@@ -224,7 +224,7 @@ def main(argv: List[str]) -> int:
         if not me:
             raise ActorsError("which actor asks? Run it in an actor's shell, where its harness says which session it is "
                               "(or give --as <id>)")
-        url = dashboard_url()
+        url = platform_url()
         if not url:
             raise ActorsError(NO_PLATFORM.format(home=config.home()) + ": actors reach one another through the "
                               "platform that runs them")
@@ -380,7 +380,7 @@ def shown(op: str, got: dict) -> str:
         if app:
             label = app.get("label") or app.get("name")
             return (f"Started actor {a['id']} ({a.get('harness')},{_place(a.get('cwd'))}), {label}'s agent, with your "
-                    f"message. It works with the user in {label}, in the dashboard, whose panel shows beside its "
+                    f"message. It works with the user in {label}, in the platform, whose panel shows beside its "
                     f"conversation.")
         return f"Started actor {a['id']} ({a.get('harness')},{_place(a.get('cwd'))}) with your message" \
             + (f', in the folder "{a["folder"]}".' if a.get("folder") else ".")

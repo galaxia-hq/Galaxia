@@ -55,10 +55,10 @@ ENVIRONMENT = (
     ("AG_ADAPTOR", "", "set by ag", "The adaptor the Pi extension or OpenCode plugin loads, as "
                                     "`\"path.ts:Export\"`."),
     ("AG_JOB", "", "set by the worker", "The job a worker runs (gatherer, job, id, properties), as JSON: each "
-                                        "of its model calls' logs names it, for a dashboard to show."),
-    ("AG_ACTOR", "", "set by the dashboard", "The actor `ag actors` asks as, where its harness does not say "
+                                        "of its model calls' logs names it, for a platform to show."),
+    ("AG_ACTOR", "", "set by the platform", "The actor `ag actors` asks as, where its harness does not say "
                                              "(CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID)."),
-    ("AG_DASHBOARD", "", "set by the platform", "The platform `ag actors`, `ag apps`, `ag tasks` and `ag groups` "
+    ("AG_PLATFORM", "", "set by the platform", "The platform `ag actors`, `ag apps`, `ag tasks` and `ag groups` "
                                                 "ask: the one that runs the actor, else the one serving the home "
                                                 "(<home>/platform.json: ag/ag_harness/platform.py)."),
 )

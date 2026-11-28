@@ -1,6 +1,6 @@
 """harness_kit: what each agent harness is, apart from ag -- how it shapes its model calls, which of the text
 it sends is its own, what its tools do, what its own records of a session hold. Standard library only; it
-imports nothing of ag (tests/test_harness_kit.py), so ag's integrations and the dashboard both read
+imports nothing of ag (tests/test_harness_kit.py), so ag's integrations and the platform both read
 harnesses through it.
 
     harness_kit.get("claude")        a harness's rules (ClaudeCode, Codex): `call`, `items`, `read`; a session's
@@ -11,7 +11,7 @@ harnesses through it.
     harness_kit.DEFAULT              the harness of a session that names none
 
 A new harness is a module here with its Harness subclass, its mark in marks/<name>.svg, and its line in HARNESSES:
-what reads harnesses (ag's integrations, the dashboard) reads it through this package, naming none of them.
+what reads harnesses (ag's integrations, the platform) reads it through this package, naming none of them.
 
     base.py      the Harness class, and what reading gives: Call, Part (of a Kind), ToolCall, ToolResult; and what
                  reading its own record of a session gives: a Follower's Facts (`follow`)
@@ -21,7 +21,7 @@ what reads harnesses (ag's integrations, the dashboard) reads it through this pa
     pi.py, opencode.py  Pi and OpenCode, by name and look alone (Named): their rules are in their TypeScript adaptors
     marks/       each harness's mark, an SVG: <name>.svg
     shell.py     what a shell command reads and writes, read from its words: shared by every harness
-    processes.py whether a process runs, on every OS (`running`): for ag's integrations and the dashboard alike
+    processes.py whether a process runs, on every OS (`running`): for ag's integrations and the platform alike
     screen.py    a terminal's screen read back from what was printed to it (Screen): what each harness's `box` reads
                  to tell whether its message box, empty, has the keys
 """
@@ -46,7 +46,7 @@ DEFAULT = "claude"
 
 def register(harness: Harness) -> Harness:
     """`harness` added to HARNESSES (or put in place of the one of its name): a harness whose class lives outside this
-    package, known to everything that reads harnesses through it -- ag, and the dashboard, once registered before they
+    package, known to everything that reads harnesses through it -- ag, and the platform, once registered before they
     load. Returns it."""
     if not isinstance(harness, Harness) or not harness.name:
         raise ValueError("a Harness with a name")

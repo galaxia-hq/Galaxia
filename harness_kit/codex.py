@@ -131,7 +131,7 @@ DOWN, OPEN_ASYNC = "\x1b[B", "\x1b[1;2D"            # Down; Shift+Left, which op
 PERMISSIONS = {"auto": ["--approve-for-me"], "bypassPermissions": ["--dangerously-bypass-approvals-and-sandbox"]}
 COMPOSER_ROWS = 12                  # its composer's rows at most
 FOOT_ROWS = 3                       # the rows under it at most: its status line, its hints
-#: The item types the dashboard reads as codex's, by shape.
+#: The item types the platform reads as codex's, by shape.
 SHAPES = {"message", "function_call", "function_call_output", "custom_tool_call", "custom_tool_call_output",
           "reasoning", "local_shell_call", "web_search_call", "compaction", "compaction_summary"}
 SPAWN = "spawn_agent"                 # its tool that starts a subagent

@@ -84,7 +84,7 @@ TEMPLATE = '''# This home's settings, by who reads them:
 #                           the policies call
 #   [cli]                   ag, the command line: how it launches each harness
 #                           (added by ag the first time it runs)
-#   [dashboard]             a dashboard that runs on this home, if any: its own
+#   [platform]             a platform that runs on this home, if any: its own
 #                           settings, as its documentation says (ag reads none)
 #
 # The policies and pollers below are a CATALOG -- what is AVAILABLE, not what

@@ -978,7 +978,7 @@ class ParallelTest(Base):
 
 
 class PrivateTest(Base):
-    """A channel its `role` record makes private (the dashboard's gatherer agent) is shown to no other channel; nor is a
+    """A channel its `role` record makes private (the platform's gatherer agent) is shown to no other channel; nor is a
     message the actors sent one another (`unshared_openings`)."""
 
     def private(self, channel):
@@ -1017,7 +1017,7 @@ class PrivateTest(Base):
 
 
 def grouped(manager, gatherer, channel, group):
-    """A `group` record in `channel`, as the dashboard writes one: the channel is in `group` from then on."""
+    """A `group` record in `channel`, as the platform writes one: the channel is in `group` from then on."""
     from replies import insert
     insert(manager, gatherer, ch(channel), [{"type": "group", "id": f"group:{channel}:{group}", "payload": {"group": group}}])
 
@@ -1131,7 +1131,7 @@ def make():
 
 
 class RequestedTest(Base):
-    """A build a reader asks for from outside any call (the dashboard's History view)."""
+    """A build a reader asks for from outside any call (the platform's History view)."""
 
     def setUp(self):
         super().setUp()

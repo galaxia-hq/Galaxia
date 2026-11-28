@@ -18,7 +18,7 @@ A conversation is a combination of values of the gatherer's identifying properti
 module names none of them. The file is written beside the home as `context.db.part` and moved into place last,
 checked, so the home is merged whole or not at all. Nothing of the gatherers' own files is changed: going back is
 removing `<home>/context.db`, losing what was done after. It runs with nothing using the home (`busy`): no hook server,
-no dashboard, no session's process -- what they wrote meanwhile would be in the old files only.
+no platform, no session's process -- what they wrote meanwhile would be in the old files only.
 """
 
 import json
@@ -160,7 +160,7 @@ def merge(append: Callable[[str, sqlite3.Connection, str, int], None] = lambda g
     p = plan()
     using = busy()
     if using:
-        raise MergeError("the home is in use; stop these first (`ag stop`, and the dashboard): " + "; ".join(using))
+        raise MergeError("the home is in use; stop these first (`ag stop`, and the platform): " + "; ".join(using))
     part = home + ".part"
     _remove(part)
     target = p["target"]

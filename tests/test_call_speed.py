@@ -68,7 +68,7 @@ class Calls(Home):
         super().setUp()
         self.events = codex.to_events(PREAMBLE + conversation(6))
         self.ask({"op": "rewrite", "gatherer": "g", "properties": self.C, "events": self.events})
-        for channel in (self.C, self.D):                 # each in a group, and its role: the dashboard's records
+        for channel in (self.C, self.D):                 # each in a group, and its role: the platform's records
             self.ask({"op": "insert", "gatherer": "g", "properties": channel, "events": [
                 {"type": "group", "id": f"group:{channel['channel']}:team", "payload": {"group": "team"}},
                 {"type": "role", "id": f"role:{channel['channel']}", "payload": {"role": "worker", "private": False}}]})

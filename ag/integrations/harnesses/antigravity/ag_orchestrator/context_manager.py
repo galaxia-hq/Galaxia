@@ -124,7 +124,7 @@ class AntigravityContextManager(ProxyHook):
                 print(f"agy's own {call.kind} call, for no conversation known: as it is", file=sys.stderr, flush=True)
             return None
         session = call.session
-        channel = self.channel_of(request, session)            # the dashboard's id for its own conversation (/a/)
+        channel = self.channel_of(request, session)            # the platform's id for its own conversation (/a/)
         gatherer = request.label if request.label else session
         if run:
             self.runs[(request.label, run)] = (gatherer, channel)

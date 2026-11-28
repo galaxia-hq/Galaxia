@@ -1,5 +1,5 @@
 """Telling whoever watches a gatherer that its database changed: a doorbell,
-rung after each write commits, so a reader (the dashboard) can show the change
+rung after each write commits, so a reader (the platform) can show the change
 as it happens instead of polling the file.
 
 A listener binds a Unix datagram socket in the home's `listeners/` folder

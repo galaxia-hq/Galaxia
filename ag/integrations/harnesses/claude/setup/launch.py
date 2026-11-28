@@ -34,14 +34,14 @@ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, which `/context` does not show, lowers it furth
 switched to inside the session is not followed.
 
 The run's session is known to ag (`Launch.session`), which claims it, so no other process -- a
-terminal, the dashboard's chat -- runs it at once: `--session-id <id>`, `--resume <id>`, and
+terminal, the platform's chat -- runs it at once: `--session-id <id>`, `--resume <id>`, and
 `--continue`, which ag turns into `--resume` with the newest session of the directory, as Claude
 Code would pick it (`session_args`). `--resume` with no id (Claude Code's picker) is refused: ag
 could not tell which session it opens. `--fork-session` opens a new one, claimed on its first call.
 
 Claude Code's PermissionRequest hook is added for the run (`--settings`, beside the user's own hooks;
 the `permission_hook` setting, on by default): each permission it asks in its terminal is POSTed to
-the hook server as it is asked, which records it for the dashboard (proxy_hook.py's `reported`). A
+the hook server as it is asked, which records it for the platform (proxy_hook.py's `reported`). A
 `--settings` given already, as JSON or a file, gets the hook in it (`with_settings`).
 """
 
@@ -152,7 +152,7 @@ def session_args(args: List[str], env: Dict[str, str], cwd: str) -> Tuple[List[s
                 value, i = args[i + 1], i + 1
             if not value or not SESSION_ID.fullmatch(value):
                 raise LaunchError("--resume needs the session's id (`ag claude --resume <id>`): ag makes sure no "
-                                  "other process -- another terminal, the dashboard's chat -- has the session open, "
+                                  "other process -- another terminal, the platform's chat -- has the session open, "
                                   "and Claude Code's picker does not say which session it opens")
             session = value
             out += ["--resume", value]

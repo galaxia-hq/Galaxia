@@ -260,7 +260,7 @@ class Options(WithPlugins):
         self.assertIn("no LLM model set", quiet[2])                         # a warning is not a note
 
     def test_a_channel_is_handed_to_the_launcher(self):
-        """`--channel`: the channel its session is kept in, chosen by its starter (the dashboard's id for an actor whose
+        """`--channel`: the channel its session is kept in, chosen by its starter (the platform's id for an actor whose
         harness picks its own id at its first call): the launcher names it in the hook's URL."""
         self.add_harness("echo")
         launched = lambda: sys.modules["echo_launch"].EchoLauncher.launched[-1].channel     # noqa: E731
@@ -268,7 +268,7 @@ class Options(WithPlugins):
         self.assertEqual((code, launched()), (0, "dash-1"), err)
         self.assertEqual((self.run_ag("--dry-run", "echo", "hi")[0], launched()), (0, None))
 
-    def test_a_resumed_session_s_channel_found_where_a_dashboard_kept_it(self):
+    def test_a_resumed_session_s_channel_found_where_a_platform_kept_it(self):
         """Its turns' `model_call`s name the harness's own session where it is kept under another id (`--channel`):
         resumed by hand, `ag codex resume <thread>`, it is kept there still."""
         import sqlite3

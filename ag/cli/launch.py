@@ -109,7 +109,7 @@ class Launcher(ABC):
     #: The environment variables this harness's side reads: (name, default, what it does).
     environment: ClassVar[Tuple[Tuple[str, str, str], ...]] = ()
     #: Whether it names the run's channel (`Run.channel`) in the hook's URL: a harness that picks its session's id only
-    #: at its first call, whose session a dashboard keeps under an id of its own.
+    #: at its first call, whose session a platform keeps under an id of its own.
     names_channel: ClassVar[bool] = False
 
     def __init__(self, settings: Dict[str, Any], home: str):

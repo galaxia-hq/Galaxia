@@ -240,7 +240,7 @@ class _Inotify:
 
     def _read(self) -> None:
         # poll, not select: select takes no descriptor numbered FD_SETSIZE (1024) or more, and a process holding
-        # that many (a dashboard's sockets and files) gave this one past it -- its reader stopped at once, nothing
+        # that many (a platform's sockets and files) gave this one past it -- its reader stopped at once, nothing
         # it watched ever reported
         poller = select.poll()
         poller.register(self.fd, select.POLLIN)

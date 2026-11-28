@@ -222,7 +222,7 @@ def launch(harness: str, args: List[str], opts, settings) -> int:
     try:
         out = the_launcher.launch(run)
         if not run.channel and out.session and gatherer and the_launcher.names_channel:
-            kept = paired_channel(gatherer, out.session)          # a session a dashboard kept under its own id,
+            kept = paired_channel(gatherer, out.session)          # a session a platform kept under its own id,
             if kept and kept != out.session:                      # resumed here: kept there still
                 run.channel = kept
                 out = the_launcher.launch(run)
@@ -267,8 +267,8 @@ def run_child(argv: List[str], env: Dict[str, str]) -> int:
 
 
 def paired_channel(gatherer: str, session: str) -> Optional[str]:
-    """The channel the harness's own session `session` is kept in where that is not its own id -- a run a dashboard
-    started kept it under the dashboard's (`--channel`), its turns' `model_call` events naming the session -- as the
+    """The channel the harness's own session `session` is kept in where that is not its own id -- a run a platform
+    started kept it under the platform's (`--channel`), its turns' `model_call` events naming the session -- as the
     gatherer's database says; None: none such (it is kept under its own id), or no database to read."""
     root = config.home()
     path = next((p for p in (os.path.join(root, "context.db"), os.path.join(root, "gatherers", gatherer, "context.db"))
@@ -291,8 +291,8 @@ def paired_channel(gatherer: str, session: str) -> Optional[str]:
 
 def claim(gatherer: str, session: str, quiet: bool = False) -> None:
     """This process -- the harness, once exec'd: the same pid -- opens `session`, unless another
-    process that still runs has it open (another terminal, the dashboard's chat mid-turn): then refused.
-    The dashboard's chat agent between its turns yields: it is stopped, and the session taken over
+    process that still runs has it open (another terminal, the platform's chat mid-turn): then refused.
+    The platform's chat agent between its turns yields: it is stopped, and the session taken over
     (`quiet`: without saying so)."""
     got = home_cli(["claim", gatherer, session, "--pid", str(os.getpid()), "--by", "launcher"], capture=True)
     try:
@@ -303,9 +303,9 @@ def claim(gatherer: str, session: str, quiet: bool = False) -> None:
         held = answer.get("holder") or {}
         raise AgError(f"session {session} is open in another process, {held.get('pid')}"
                       f"{shown_process(held.get('pid'))}, since {held.get('opened_at')}: close it there first "
-                      f"(the dashboard's chat gives it up once its turn is over)")
+                      f"(the platform's chat gives it up once its turn is over)")
     if answer.get("took_over") and not quiet:
-        say(f"session {session}: took it over from the dashboard's idle agent ({answer['took_over'].get('pid')})")
+        say(f"session {session}: took it over from the platform's idle agent ({answer['took_over'].get('pid')})")
 
 
 def shown_process(pid) -> str:

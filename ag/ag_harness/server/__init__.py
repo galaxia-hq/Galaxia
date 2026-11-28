@@ -146,7 +146,7 @@ none: {}. `cwd` is the working directory the gatherer's pollers look at.
                                                 has it and does not yield: then `holder`, that one
                                                 ({"pid", "started", "opened_at", "opened_by"}), and
                                                 nothing changes. One that yields (idle: the
-                                                dashboard's agent between turns) is stopped, and
+                                                platform's agent between turns) is stopped, and
                                                 named `took_over`. A harness's call is refused when
                                                 it is not claimed
     {"op": "locate", "gatherer", "properties", "event_id"} -> {"row"}      (`id` is the request's own)
@@ -458,7 +458,7 @@ class Server:
         manager = manager or self.manager(gatherer)
         if not any(isinstance(e, dict) and e.get("type") == GROUP for e in events):   # one it is given: its first, if
             self.grouped(manager, gatherer, properties)                             # it has none (an actor started
-        stored = self.events_of(manager, gatherer, events, properties)              # on its own: the dashboard's)
+        stored = self.events_of(manager, gatherer, events, properties)              # on its own: the platform's)
         times = [e.get("at") if isinstance(e, dict) and isinstance(e.get("at"), str) else None for e in events]
         if any(times):
             manager.insert_at(gatherer, stored, times)
@@ -473,7 +473,7 @@ class Server:
     def grouped(self, manager, gatherer: str, properties: Dict[str, Any]) -> None:
         """In the home's one database (`paths.merged`), before a conversation's first event: a `group` record in it --
         {group: the gatherer its request names, the one it was started under} -- so that every conversation there is
-        in a group, none by default. Never over a record it has (the dashboard's, moving it); once per process for
+        in a group, none by default. Never over a record it has (the platform's, moving it); once per process for
         each conversation (its values of the gatherer's identifying properties)."""
         if not paths.merged():
             return

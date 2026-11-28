@@ -3,7 +3,7 @@
 ag is the Actor-Gatherer context manager: `ag <harness>` runs a coding agent's harness (Claude Code, Codex,
 Antigravity, OpenCode, Pi) with a **Gatherer** that decides, before every model call, what the agent's context holds.
 It keeps each group's events in a database in its home (`~/.ag`, or `AG_HOME`), which the harness's hooks write and a
-dashboard may read.
+platform may read.
 
 It holds two packages:
 
@@ -14,20 +14,21 @@ It holds two packages:
   what each tool does (`harness_kit/DESIGN.md`).
 
 `ag actors`, `ag apps`, `ag tasks` and `ag groups` are clients of a platform that runs the agents: the one
-`AG_DASHBOARD` names (it sets it in the sessions it starts), else the one serving the home, as it names itself there
-(`<home>/platform.json`). ag itself starts none.
+`AG_PLATFORM` names (it sets it in the sessions it starts), else the one serving the home, as it names itself there
+(`<home>/platform.json`). ag itself starts none. A platform that does not know `platform_ls` -- one started before
+0.3.0, until it is restarted -- is asked for `dashboard_ls`, its name before then, by `ag tasks` and agapps.
 
 ## Where it came from
 
 ag and harness_kit were part of [actor-gatherer](https://github.com/ucbepic/actor-gatherer), which also holds a
-dashboard and its apps. This repository is those two packages alone, with their history and their tests, as Galaxia
+platform and its apps. This repository is those two packages alone, with their history and their tests, as Galaxia
 (a platform for running agents and the applications around them) depends on them, and with the changes Galaxia made to
 its copy of them since.
 
 ## Install
 
 ```
-pip install "ag @ git+ssh://git@github.com/szeighami/ag.git@v0.2.2"
+pip install "ag @ git+ssh://git@github.com/szeighami/ag.git@v0.3.0"
 ```
 
 For development, an editable install of a clone:
