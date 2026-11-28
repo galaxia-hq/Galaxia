@@ -592,7 +592,7 @@ class PageTest(HomeBase):
         self.serving(httpd)                               # stopped before the home goes
         url = f"http://127.0.0.1:{httpd.server_port}"
         get = lambda path: urllib.request.urlopen(url + path, timeout=10)  # noqa: E731
-        self.assertIn("<title>AGUI</title>", get("/").read().decode())     # the page, built or saying how to build it
+        self.assertIn("<title>Galaxia</title>", get("/").read().decode())     # the page, built or saying how to build it
         self.assertIn(b"marked v15", get("/vendor/marked.min.js").read(300))   # a vendored script, on its own
         self.assertEqual(json.load(get("/api/home"))["gatherers"][0]["name"], "g")
         self.assertEqual(len(json.load(get("/api/agent?gatherer=g&channel=c1"))["reads"]), 3)
@@ -639,7 +639,7 @@ class PageTest(HomeBase):
         r = get("/manifest.webmanifest")
         self.assertEqual(r.headers["content-type"], "application/manifest+json")
         app = json.load(r)
-        self.assertEqual((app["name"], app["start_url"], app["display"]), ("AGUI", "/", "standalone"))
+        self.assertEqual((app["name"], app["start_url"], app["display"]), ("Galaxia", "/", "standalone"))
         for icon in app["icons"]:                         # each there, a PNG of the size it says
             r = get(icon["src"])
             png = r.read()

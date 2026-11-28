@@ -138,7 +138,7 @@ def page(snapshot: Optional[dict] = None) -> str:
     """The page; with `snapshot`, its data inside it, and all it needs in it -- the Sidebar's panel among it, to draw its
     list (side_snapshot). Not built: a page saying how."""
     if not os.path.exists(INDEX):
-        return ("<!doctype html><meta charset=utf-8><title>AGUI</title><p style=\"font: 14px system-ui; margin: 40px\">"
+        return ("<!doctype html><meta charset=utf-8><title>Galaxia</title><p style=\"font: 14px system-ui; margin: 40px\">"
                 f"Galaxia's page is not built here. In the repository, run <code>{BUILD}</code>, then reload. "
                 "(ag from PyPI comes with it built.)</p>")
     with open(INDEX, encoding="utf-8") as fh:

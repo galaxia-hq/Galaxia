@@ -16,8 +16,8 @@ ICONS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # the app's icons (icons/, drawn by application_layer/server/art/logo.py): (file, size, purpose) -- "any", the mark on a white rounded
 # square, shown as it is; "maskable", on white to its edges, which the browser cuts to its own shape (Chrome on macOS:
 # the Dock's rounded square)
-APP_ICONS = [("agui-192.png", 192, "any"), ("agui-512.png", 512, "any"),
-             ("agui-maskable-192.png", 192, "maskable"), ("agui-maskable-512.png", 512, "maskable")]
+APP_ICONS = [("galaxia-192.png", 192, "any"), ("galaxia-512.png", 512, "any"),
+             ("galaxia-maskable-192.png", 192, "maskable"), ("galaxia-maskable-512.png", 512, "maskable")]
 TOUCH_ICON = "apple-touch-icon.png"  # Safari's: on white to its edges, which Safari rounds itself
 
 
@@ -26,7 +26,7 @@ def manifest() -> Response:
     """The page as an app (its web app manifest, which index.html links): its name and the icons a browser installs it
     with -- Chrome's "Install", Safari's "Add to Dock" -- and shows in the Dock or the task bar; opened in a window of
     its own at this platform's page."""
-    body = {"id": "/", "name": "AGUI", "short_name": "AGUI", "start_url": "/", "scope": "/", "display": "standalone",
+    body = {"id": "/", "name": "Galaxia", "short_name": "Galaxia", "start_url": "/", "scope": "/", "display": "standalone",
             "background_color": "#ffffff",
             "icons": [{"src": f"/icons/{name}", "sizes": f"{px}x{px}", "type": "image/png", "purpose": purpose}
                       for name, px, purpose in APP_ICONS]}

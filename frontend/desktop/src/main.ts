@@ -27,10 +27,10 @@ function option(name: string): string | undefined {
 const home = homeOf(process.env, option("--home"));
 const port = Number(option("--port")) || DEFAULT_PORT;
 const RETRY = "ag-retry:";
-// The app's icon, the AGUI mark as a macOS app's (drawn by application_layer/server/art/logo.py): the Dock's, and the window's elsewhere.
+// The app's icon, the Galaxia mark as a macOS app's (drawn by application_layer/server/art/logo.py): the Dock's, and the window's elsewhere.
 const ICON = path.join(HERE, "..", "icon.png");
 
-app.setName("AGUI"); // the name it shows: its menu's About, Hide and Quit (the Dock's is its bundle's)
+app.setName("Galaxia"); // the name it shows: its menu's About, Hide and Quit (the Dock's is its bundle's)
 // The app's own files go in Galaxia's home, as the platform's do (profile.ts).
 app.setPath("userData", profileOf(home));
 
@@ -119,7 +119,7 @@ function wire(w: BrowserWindow): void {
 function note(w: BrowserWindow, text: string, retry = false): void {
   const dark = nativeTheme.shouldUseDarkColors;
   const esc = text.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] as string);
-  const html = `<!doctype html><meta charset="utf-8"><title>AGUI</title><style>
+  const html = `<!doctype html><meta charset="utf-8"><title>Galaxia</title><style>
     body{margin:0;height:100vh;display:grid;place-items:center;font:14px -apple-system,system-ui,sans-serif;
       background:${dark ? "#1b1b1d" : "#fafafa"};color:${dark ? "#d4d4d8" : "#3f3f46"}}
     main{max-width:640px;padding:24px} pre{white-space:pre-wrap;font:12px ui-monospace,monospace;opacity:.8}
@@ -148,7 +148,7 @@ async function show(w: BrowserWindow): Promise<void> {
 function open(): void {
   const w = (win = new BrowserWindow({
     ...savedPlace(),
-    title: "AGUI",
+    title: "Galaxia",
     icon: ICON,
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#1b1b1d" : "#fafafa",
     webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(HERE, "preload.cjs") },

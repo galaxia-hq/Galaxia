@@ -227,15 +227,18 @@ Electron's app, this package's postinstall -- which the page's build, installing
 The app's own files (its window's place, the sites' permissions, the Browsers' profiles) are in Galaxia's home,
 `<home>/desktop/` (`src/profile.ts`). A platform it starts writes to `<home>/logs/desktop.log`.
 
-On a Mac, `pnpm start` runs the app as **AGUI** (`scripts/bundle.mjs`). macOS takes an app's name in the Dock, Cmd+Tab
+On a Mac, `pnpm start` runs the app as **Galaxia** (`scripts/bundle.mjs`). macOS takes an app's name in the Dock, Cmd+Tab
 and the menu bar, and its icon, from the bundle it runs from, which for `electron .` is Electron's own. So the script
-makes `out/AGUI.app` the first time and again after Electron, the icon or the script changes:
-- Electron's app, cloned so it takes almost no disk, with AGUI's name, its own bundle id (`io.github.ucbepic.agui`) and
+makes `out/Galaxia.app` the first time and again after Electron, the icon or the script changes:
+- Electron's app, cloned so it takes almost no disk, with Galaxia's name, its own bundle id (`io.github.szeighami.galaxia`) and
   `icon.icns`;
 - its code a link to this folder, so it always runs this checkout's `dist/`;
 - signed ad hoc, for this Mac only.
 
-You can keep `out/AGUI.app` in the Dock. Opened from there, it runs `dist/` as last built. The icons are drawn by
+You can keep `out/Galaxia.app` in the Dock. Opened from there, it runs `dist/` as last built. (Until 2026-11-28 it was
+`out/AGUI.app`, `io.github.ucbepic.agui` -- actor-gatherer's app's name and id too: macOS took them for one app. A
+checkout from before keeps that bundle in `out/`, unused: taken out of the Dock and deleted, the new one kept there
+instead. Its profile is the same, `<home>/desktop/`.) The icons are drawn by
 `application_layer/server/art/logo.py`. This is not the shipped app (step 5).
 
 ## Steps
