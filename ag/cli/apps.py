@@ -43,7 +43,6 @@ from . import actors, config
 CATALOG_OPS = ("install", "uninstall", "update")
 WAIT = 600.0                    # seconds an agent's install waits for the user's answer (then told it in its conversation)
 POLL = 2.0
-OLD_LS = "dashboard_ls"          # platform_ls, as a platform started before ag 0.3.0 names it (`tasks_main`)
 
 
 def parser() -> argparse.ArgumentParser:
@@ -132,10 +131,6 @@ def tasks_main(argv: List[str]) -> int:
             raise actors.ActorsError("not run by an actor: say which with --as <id>")
         got = actors.ask(url, "agent/call", {"actor": actor, "tool": "platform_ls", "args": {"path": opts.path}},
                          api="apps")
-        if got.get("isError"):          # a platform started before the tool's rename knows it as dashboard_ls (to
-            old = actors.ask(url, "agent/call", {"actor": actor, "tool": OLD_LS, "args": {"path": opts.path}},
-                             api="apps")                        # remove after the platform's next restart)
-            got = got if old.get("isError") else old
     except actors.ActorsError as exc:
         print(f"ag tasks: {exc}", file=sys.stderr)
         return 1

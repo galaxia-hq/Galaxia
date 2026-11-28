@@ -80,9 +80,6 @@ class PlatformTest(unittest.TestCase):
         self.addCleanup(platform.stopped, URL)
         self.assertEqual(actors.platform_url(), URL)
         self.assertEqual(agapps.platform(), URL)
-        os.environ["AG_DASHBOARD"] = "http://127.0.0.1:54113"               # its name before 0.3.0: not read
-        self.assertEqual(actors.platform_url(), URL)
-        self.assertEqual(agapps.platform(), URL)
         os.environ["AG_PLATFORM"] = "http://127.0.0.1:54112/"              # the one that runs the agent: first
         self.assertEqual(actors.platform_url(), "http://127.0.0.1:54112")
         self.assertEqual(agapps.platform(), "http://127.0.0.1:54112")
@@ -97,19 +94,14 @@ class PlatformTest(unittest.TestCase):
         self.assertIn(f"no platform serves this home ({self.home}: none named in its platform.json)", got.stderr)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
-class OldToolNameTest(unittest.TestCase):
-    """`ag tasks` and agapps.tasks() ask for platform_ls; a platform started before its rename knows it only as
-    dashboard_ls, and is asked that (to remove after the platform's next restart)."""
+class TasksTest(unittest.TestCase):
+    """`ag tasks` and agapps.tasks() ask the platform for platform_ls."""
 
     def setUp(self):
         import http.server
         import threading
         self.asked = []
-        knows = self.knows = {"dashboard_ls"}
+        knows = self.knows = {"platform_ls"}
         asked = self.asked
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -143,22 +135,20 @@ class OldToolNameTest(unittest.TestCase):
         return subprocess.run([sys.executable, "-m", "ag.cli", "tasks"], cwd=ROOT, capture_output=True, text=True,
                               timeout=60, env={**os.environ, "PYTHONPATH": ROOT})
 
-    def test_a_platform_started_before_the_rename_is_asked_its_old_name(self):
+    def test_asked_by_its_name(self):
         self.assertEqual(agapps.tasks(), "Work/\n  c1 (idle)")
         got = self.tasks()
         self.assertEqual((got.returncode, got.stdout.strip()), (0, "Work/\n  c1 (idle)"), got.stderr)
-        self.assertEqual(self.asked, ["platform_ls", "dashboard_ls"] * 2)
-
-    def test_one_that_knows_the_new_name_is_asked_it_alone(self):
-        self.knows.add("platform_ls")
-        self.assertEqual(agapps.tasks(), "Work/\n  c1 (idle)")
-        self.assertEqual(self.tasks().returncode, 0)
         self.assertEqual(self.asked, ["platform_ls"] * 2)
 
-    def test_a_refusal_by_both_names_is_the_new_name_s(self):
+    def test_a_refusal_is_said(self):
         self.knows.clear()
         with self.assertRaises(agapps.AppError) as said:
             agapps.tasks()
         self.assertEqual(str(said.exception), "platform_ls: no such tool")
         got = self.tasks()
         self.assertEqual((got.returncode, got.stdout.strip()), (1, "platform_ls: no such tool"))
+
+
+if __name__ == "__main__":
+    unittest.main()
