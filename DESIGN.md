@@ -252,7 +252,9 @@ three ways, which the agents' branches shared, is the live documents' own again:
 ## The socket
 
 `agent_layer/api/wire.py`: JSON lines over the Unix socket `<home>/agent.sock` (mode 0600), both ways on one
-connection. Either side asks the other:
+connection -- but for a home whose real path is too long for a socket's (AF_UNIX's 104 bytes on macOS, 108 on Linux),
+whose socket is `galaxia-<hash of that path>.sock` in the temporary folder (`wire.paths`, which the daemon and every
+application of the home find it by, however each spells the home's path). Either side asks the other:
 
 | Message | What it is |
 |---|---|
@@ -308,7 +310,7 @@ on `<home>/agent.sock`. It holds the agents' processes and their terminals, so t
 - **Logs** to `<home>/logs/agent-daemon.log`: what it does (connections, refusals, calls back with no application) and
   its output and errors.
 - **Stops** on SIGTERM (SIGINT, SIGHUP), or `python -m agent_layer.daemon --home H --stop`, which sends it and waits;
-  also when its socket is gone (its home removed, or another daemon in its place). Stopping, it closes its connections
+  also when its socket or its lock is gone (its home removed, or another daemon in its place). Stopping, it closes its connections
   and shuts the agent side down -- every agent's process ended, as the dashboard's end did before -- and removes its
   socket and pid file. The dashboard's end does not stop it: the client's `shutdown` ends only its connection.
 - **Answers itself**, of AgentAPI's transitional calls: `start_watching` (it follows ag from its start), `serve_at`

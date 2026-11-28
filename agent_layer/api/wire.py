@@ -7,7 +7,8 @@ calls back what the application registered (callbacks.py): its contributions and
     Lost                        the connection ended before an answer came (a Refused)
     Mismatch                    the two sides speak different protocols (PROTOCOL_VERSION): they refuse each other
                                 (`refusal` says why, the same on both sides)
-    paths(home)                 where a home's daemon is: its socket, lock, pid file and log
+    paths(home)                 where a home's daemon is: its socket, lock, pid file and log (the socket of a home
+                                whose path is too long for one in the temporary folder: SOCKET_MAX)
     running(home)               the pid of the home's daemon, if one runs (it holds the lock)
     stop(home)                  the home's daemon stopped (SIGTERM, then SIGKILL), waited for
 
@@ -41,12 +42,14 @@ Standard library only, but for AgentAPI's errors and types.
 
 import collections.abc
 import fcntl
+import hashlib
 import itertools
 import json
 import os
 import queue
 import signal
 import socket
+import tempfile
 import threading
 import time
 from typing import Any, Callable, Dict, Iterator, Optional
@@ -60,6 +63,7 @@ HELLO_WAIT = 30.0           # how long a side waits for the other's hello (the d
 STOP_WAIT = 30.0            # how long `stop` gives the daemon to end its agents and itself, before SIGKILL
 KILL_WAIT = 5.0
 ALREADY_RUNS = 3            # a daemon's exit code when another holds its home's lock
+SOCKET_MAX = 104            # sun_path's size on macOS (Linux: 108), its NUL among them: a path this long won't bind
 
 
 class Lost(Refused):
@@ -74,8 +78,16 @@ class Mismatch(Refused):
 
 
 def paths(home: str) -> Dict[str, str]:
-    """Where a home's daemon is: {socket, lock, pid, log}, each a file in the home."""
-    return {"socket": os.path.join(home, SOCKET), "lock": os.path.join(home, LOCK), "pid": os.path.join(home, PID),
+    """Where a home's daemon is: {socket, lock, pid, log}, each a file in the home -- but the socket of a home whose
+    real path is too long for one (SOCKET_MAX) in the system's temporary folder, named by a hash of that path, so the
+    daemon and every application of the home find the same one, however each spells the home's path."""
+    sock, real = os.path.join(home, SOCKET), os.path.realpath(home)
+    if len(os.fsencode(os.path.join(real, SOCKET))) >= SOCKET_MAX:
+        key = hashlib.sha256(os.fsencode(real)).hexdigest()[:16]
+        sock = os.path.join(tempfile.gettempdir(), f"galaxia-{key}.sock")
+    elif len(os.fsencode(sock)) >= SOCKET_MAX:     # a long spelling of a short path: the same file, by the short one
+        sock = os.path.join(real, SOCKET)
+    return {"socket": sock, "lock": os.path.join(home, LOCK), "pid": os.path.join(home, PID),
             "log": os.path.join(home, LOG)}
 
 

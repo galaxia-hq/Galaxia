@@ -236,6 +236,50 @@ class RestartTest(DaemonBase):
         self.assertFalse(os.path.exists(wire.paths(self.home)["socket"]), "no daemon started again for it")
 
 
+class LongHomeTest(DaemonBase):
+    """A home whose path is too long for a socket's (AF_UNIX: 104 bytes on macOS): its daemon's socket in the temporary
+    folder, named by the home's real path (wire.py's `paths`), where the daemon listens and its applications reach it --
+    and the daemon still stops once its home is removed (its lock gone with it)."""
+
+    def setUp(self):
+        super().setUp()
+        self.folder = os.path.join(self.tmp.name, "f" * 120)
+        os.makedirs(self.folder)
+        home = os.path.join(self.folder, "home")
+        shutil.move(self.home, home)
+        self.home = home
+        self.env.update(GALAXIA_HOME=home, AG_HOME=os.path.join(home, "ag"))
+
+    def test_a_home_at_a_long_path_starts_its_daemon_and_its_applications_reach_it(self):
+        where = wire.paths(self.home)
+        self.assertEqual(os.path.dirname(where["socket"]), tempfile.gettempdir())
+        self.assertLess(len(os.fsencode(where["socket"])), wire.SOCKET_MAX)
+        self.assertEqual((where["lock"], where["pid"]), (f"{self.home}/agent-daemon.lock", f"{self.home}/agent-daemon.pid"))
+        short = os.path.join(self.tmp.name, "short")
+        os.symlink(self.folder, short)                      # another spelling of the home: the same socket
+        self.assertEqual(wire.paths(os.path.join(short, "home"))["socket"], where["socket"])
+
+        proc, url = self.dashboard()                        # an application: it starts the daemon, and reaches it
+        daemon = wire.running(self.home)
+        self.assertIsNotNone(daemon)
+        self.assertTrue(os.path.exists(where["socket"]))
+        self.assertFalse(os.path.exists(os.path.join(self.home, wire.SOCKET)))
+        code, made = self.post(url, "/api/sessions", {"gatherer": "g", "cwd": self.work})    # through the daemon
+        self.assertEqual(code, 200, made)
+        self.assertIn(made["session_id"], [s["session_id"] for s in self.get(url, "/api/sessions")])
+        with mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "AG_COMMAND": self.env["AG_COMMAND"]}):
+            api = client.SocketAgentAPI(os.path.join(short, "home"), {}, live_updates=False, start=False)
+            try:                                            # another, by the other spelling: the same daemon
+                self.assertEqual(api._link.hello["pid"], daemon)
+                self.assertIn(made["session_id"], [s["session_id"] for s in api.sessions()])
+            finally:
+                api.shutdown()
+
+        shutil.rmtree(self.home)                            # its home removed: the daemon stops, its socket gone
+        self.until(lambda: not _alive(daemon), what="the daemon to stop")
+        self.assertFalse(os.path.exists(where["socket"]))
+
+
 class OneDaemonTest(DaemonBase):
     def test_two_daemons_never_run_for_one_home(self):
         runs = [subprocess.Popen([PYTHON, "-m", "agent_layer.daemon", "--home", self.home, "--no-live-updates"],
