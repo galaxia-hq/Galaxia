@@ -147,12 +147,11 @@ class RestartTest(unittest.TestCase):
 
     def test_the_new_one_s_environment_is_not_an_actor_s(self):
         hooked = {"ANTHROPIC_BASE_URL": "http://127.0.0.1:4113/h/g/l/1", "AG_ACTOR": "a1", "CLAUDECODE": "1",
-                  "AG_PLATFORM": "http://127.0.0.1:4200", "AG_DASHBOARD": "http://127.0.0.1:4200",
-                  "AG_COMMAND": "ag-here"}
+                  "AG_PLATFORM": "http://127.0.0.1:4200", "AG_COMMAND": "ag-here"}
         with unittest.mock.patch.dict(os.environ, hooked):
             env = restart.environ()
-        for name in ("ANTHROPIC_BASE_URL", "AG_ACTOR", "CLAUDECODE", "AG_PLATFORM", "AG_DASHBOARD"):   # (the last: an
-            self.assertNotIn(name, env)                 # agent's started before the platform was named so)
+        for name in ("ANTHROPIC_BASE_URL", "AG_ACTOR", "CLAUDECODE", "AG_PLATFORM"):
+            self.assertNotIn(name, env)
         self.assertEqual((env["AG_COMMAND"], env["GALAXIA_HOME"], env["AG_HOME"]),
                          ("ag-here", self.home, os.path.join(self.home, "ag")))
         self.assertEqual(env["PATH"], os.environ["PATH"])
