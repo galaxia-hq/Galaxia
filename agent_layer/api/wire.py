@@ -56,7 +56,7 @@ from typing import Any, Callable, Dict, Iterator, Optional
 
 from .errors import AgentAPIError, Refused
 from .protocol import PROTOCOL_VERSION
-from .types import plain
+from .types import PLAIN_TYPES, plain
 
 SOCKET, LOCK, PID, LOG = "agent.sock", "agent-daemon.lock", "agent-daemon.pid", os.path.join("logs", "agent-daemon.log")
 HELLO_WAIT = 30.0           # how long a side waits for the other's hello (the daemon accepts once built)
@@ -164,10 +164,12 @@ def _text_keys(value: Any, where: str) -> None:
         for key, item in value.items():
             if not isinstance(key, str):
                 raise TypeError(f"{where}: a dict's key {key!r} is not text, as JSON's must be")
-            _text_keys(item, where)
+            if type(item) not in PLAIN_TYPES:              # (a value JSON holds as it is: nothing in it to look at)
+                _text_keys(item, where)
     elif isinstance(value, list):
         for item in value:
-            _text_keys(item, where)
+            if type(item) not in PLAIN_TYPES:
+                _text_keys(item, where)
 
 
 def made_plain(value: Any, where: str) -> Any:

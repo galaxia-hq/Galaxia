@@ -302,7 +302,18 @@ class Node(Base):
     coordinator: Optional[AgentId] = None
 
 
+#: The values JSON holds as they are, by their exact type: most of what a large answer holds (the home's read).
+PLAIN_TYPES = frozenset((str, int, float, bool, type(None)))
+
+
 def _plain(value):
+    kind = type(value)                                     # the commonest first, by their exact type: the same answer
+    if kind in PLAIN_TYPES:
+        return value
+    if kind is dict:
+        return {k: _plain(v) for k, v in value.items()}
+    if kind is list:
+        return [_plain(v) for v in value]
     if isinstance(value, (bytes, bytearray)):
         return base64.b64encode(value).decode("ascii")
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
