@@ -285,15 +285,65 @@ class RecordedTest(GathererBase):
                   event("tool_output", {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t2", "content": result}]}, result)])
         self.assertTrue(self.actor(sent2)["answer"]["recorded"])
 
-    def test_the_stored_answer_is_read_once_for_each_session(self):
+    def test_a_kept_home_looks_for_what_an_answer_became_only_in_what_its_agent_wrote_since(self):
+        """On each read of a home that keeps its agents (`Kept`: the daemon's), what an answer became is looked for again
+        only once its agent has a newer row, and then among the rows since (`answer_result`'s `newest`): a permission's,
+        which no tool's result carries, searched every tool's result of its session on every read."""
+        kept, looked = data.Kept(), []
+        real = data._result_in
+
+        def actor(answer):
+            session = {"session_id": "s1", "gatherer": "g", "cwd": "/", "harness": "claude", "permission_mode": "auto",
+                       "created_at": "2026-01-01T00:00:00+00:00", "turns": 0, "status": "terminal", "last_error": None,
+                       "kept": 0, "queued": [], "terminal": True, "fullscreen": False, "pid": None, "since": None,
+                       "answer": answer, "typed": None}
+            return next(a for g in data.home([session], kept)["gatherers"] for a in g["agents"] if a["channel"] == "s1")
+        sent = {"call": "t9", "summary": "Which color? → Blue", "expect": ['"Which color?"="Blue"'], "at": time.time()}
+        self.add([call("t9", "AskUserQuestion", {"questions": ask(COLOR)["questions"]})])
+        with unittest.mock.patch.object(data, "_result_in",
+                                        lambda conn, ch, c, after=None: looked.append(after) or real(conn, ch, c, after)):
+            for _ in range(3):
+                self.assertIsNone(actor(sent)["answer"]["result"])
+            self.assertEqual(looked, [None])                       # once, its every row: nothing written since
+            self.add([event("agent_message", {"role": "assistant", "content": []}, "on it")])
+            self.assertIsNone(actor(sent)["answer"]["result"])
+            self.assertEqual(len(looked), 2)
+            self.assertIsInstance(looked[1], int)                  # among its rows after the newest looked at before
+            result = 'Your questions have been answered: "Which color?"="Blue". You can now continue.'
+            self.add([event("tool_output", {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t9",
+                                                                        "content": result}]}, result)])
+            self.add([event("agent_message", {"role": "assistant", "content": []}, "elsewhere")], channel="s2")
+            for _ in range(2):
+                got = actor(sent)["answer"]
+                self.assertEqual((got["result"], got["recorded"]), (result, True))
+            self.assertEqual(len(looked), 3)                       # found once; kept as its agent wrote nothing since
+            from agent_layer.log import home_index
+            with unittest.mock.patch.object(home_index, "KEEP", True):
+                home_index.save_all()                              # kept with the index's snapshot: a restart's
+                home_index._indexes.clear()
+                data._RECORDED.clear()
+                kept = data.Kept()
+                self.assertEqual(actor(sent)["answer"]["result"], result)
+            self.assertEqual(len(looked), 3)                       # not looked for again
+
+    def test_the_stored_answers_are_read_for_every_session_at_once_from_the_newest_read_on(self):
+        """Each read of the home reads its database's stored answers once, for every session (`answers_given`: by the
+        type's index), and only those stored since the read before -- not each session's newest facts by its channel's
+        index (`answer_of`), a long session's every event."""
         sent = {"call": "t1", "summary": "Which color? → Blue", "expect": ['"Which color?"="Blue"'], "at": time.time()}
         self.add([("answer_given", {"at": sent["at"], **{k: sent[k] for k in ("call", "summary", "expect")}}, None)])
-        reads = []
-        real = data.answer_of
-        with unittest.mock.patch.object(data, "answer_of", lambda *a: reads.append(a) or real(*a)):
+        asked, read = [], []
+        real = data.answers_given
+        with unittest.mock.patch.object(data, "answer_of", lambda *a: asked.append(a)), \
+                unittest.mock.patch.object(data, "answers_given", lambda conn: read.append(1) or real(conn)):
             for _ in range(3):                                       # each read of the home
                 self.assertEqual(self.actor(None)["answer"]["call"], "t1")
-        self.assertEqual(len(reads), 1)
+            self.add([("answer_given", {"at": time.time(), "call": "t2", "summary": "Yes", "expect": []}, None)])
+            self.assertEqual(self.actor(None)["answer"]["call"], "t2")   # the newest, stored since
+        self.assertEqual((asked, len(read)), ([], 4))
+        conn = sqlite3.connect(self.path)
+        self.addCleanup(conn.close)
+        self.assertEqual(data.answers_given(conn)["s1"]["call"], "t2")
 
     def test_the_record_s_result_is_read_once_for_each_answer(self):
         """The home asks what became of each session's answer on every read, closed sessions too: the record's result,

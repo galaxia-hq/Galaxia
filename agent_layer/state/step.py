@@ -264,8 +264,12 @@ def _conversation(m: Dict[str, Any], kind: str, e: Dict[str, Any], at: Optional[
                     "calls": 0}
         m["said_at"], m["said_row"] = at, row if isinstance(row, int) else m["said_row"]
     m["conversation"], m["answers"], m["turned"] = kind, {}, 0
-    if any(_open(c) for c in m["calls"][:-1]):        # stored by the newest call: those before it are through
-        m["calls"] = _kept_calls([dict(c, done=True) if _open(c) else c for c in m["calls"][:-1]] + m["calls"][-1:])
+    calls = m["calls"]
+    for i in range(len(calls) - 1):                   # stored by the newest call: those before it are through
+        c = calls[i]                                  # (`_open`, written out: for each event, every call kept -- most
+        if c["id"] is None and not c["failed"] and not c["ended"] and not c.get("done"):   # of a log's replay)
+            m["calls"] = _kept_calls([dict(c, done=True) if _open(c) else c for c in calls[:-1]] + calls[-1:])
+            break
     if turn is not None:
         turn["last"] = row if isinstance(row, int) else turn.get("last")
         turn["ended"] = at if kind == "agent_message" else None

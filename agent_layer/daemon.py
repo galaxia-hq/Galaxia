@@ -11,7 +11,8 @@ terminals.
     one per home      it holds `<home>/agent-daemon.lock` (flock) while it runs, and writes its pid in
                       `<home>/agent-daemon.pid`; a second one for the home exits at once, saying which runs
     its log           `<home>/logs/agent-daemon.log`: what it says, and its output and errors
-    its end           SIGTERM (or SIGINT, SIGHUP), `--stop`, or its socket gone (its home removed, or replaced): its
+    its end           SIGTERM (or SIGINT, SIGHUP), `--stop`, or its socket or its lock gone (its home removed -- the
+                      socket of a home at a long path is in the temporary folder: wire.py's `paths` -- or replaced): its
                       connections closed, the agent side shut down -- every agent's process ended, as the dashboard's
                       end did before -- its socket and pid file removed. The dashboard's going does not end it.
 
@@ -94,6 +95,7 @@ class Daemon:
         self.local = None
         self.listener: Optional[socket.socket] = None
         self.inode: Optional[int] = None
+        self.lock_inode: Optional[int] = None       # its lock's, in the home: gone with the home, wherever its socket is
         self.started = time.time()
 
     # -- its life
@@ -129,15 +131,21 @@ class Daemon:
         os.chmod(path, 0o600)
         listener.listen(64)
         self.listener, self.inode = listener, os.stat(path).st_ino
+        try:
+            self.lock_inode = os.stat(self.where["lock"]).st_ino
+        except OSError:
+            self.lock_inode = None                  # (none taken: a daemon made by a test)
 
     def _watch_socket(self) -> None:
         while not self.stopping.wait(SOCKET_CHECK):
             try:
                 ours = os.stat(self.where["socket"]).st_ino == self.inode
+                if ours and self.lock_inode is not None:
+                    ours = os.stat(self.where["lock"]).st_ino == self.lock_inode
             except OSError:
                 ours = False
             if not ours:
-                say("its socket is gone (its home removed, or another took its place): stopping")
+                say("its socket or its lock is gone (its home removed, or another took its place): stopping")
                 self.stopping.set()
 
     def _stop(self) -> None:

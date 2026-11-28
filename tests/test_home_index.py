@@ -108,6 +108,28 @@ class BigHomeTest(unittest.TestCase):
         self.assertEqual(mine, theirs)
         self.assertEqual({a["channel"] for a in mine}, some)
 
+    def test_a_read_of_the_home_written_to_and_read_by_another_meanwhile_reads_on(self):
+        """A read of the home that opened its database, then waited while rows were written and another read caught
+        the index up past them, reads on from there: never from the start, as from a snapshot older than the index,
+        which its check takes for a database made again (a read transaction begun before the index's lock)."""
+        kept = data.Kept()
+        data.home([], kept)
+        real, rnd, once = data._Reading.placement, random.Random(3), []
+
+        def meanwhile(reading):                            # as the read has its database open
+            got = real(reading)
+            if not once:
+                once.append(1)
+                self.write(rnd, 5)
+                data.home([], kept)                        # another read: the index caught up past them
+            return got
+        with unittest.mock.patch.object(data._Reading, "placement", meanwhile), \
+                unittest.mock.patch.object(home_index.Index, "_reset", autospec=True,
+                                           side_effect=home_index.Index._reset) as reset:
+            data.home([], kept)
+        self.assertEqual((once, reset.call_count), ([1], 0))
+        self.assertEqual(self.read()[2], 0)                # and nothing left to fold in
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -25,7 +25,8 @@ home is its own, apart from the user's own ag and anything else of theirs: GALAX
     agent_layer/          the agent layer's own: agent.db, gatherer_agent.md, its sessions' logs (home_kit/own.py) --
                           which the application never opens
     agent.sock, agent-daemon.lock, agent-daemon.pid
-                          the home's agent daemon (agent_layer/api/wire.py's `paths`)
+                          the home's agent daemon (agent_layer/api/wire.py's `paths`: the socket of a home at a
+                          path too long for one is in the temporary folder)
     desktop/              the desktop app's profile (frontend/desktop/src/profile.ts)
 
 What the application needs of the agent layer's side of the home -- ag's files, the agent layer's own folder -- comes

@@ -10,12 +10,17 @@ changed, not with the database (DESIGN.md, "The agent layer": the home's reads).
     counted(file, channel, row)
                               ag's "counts" (a read's sizes counted after its call, in place): that read's, or that
                               channel's, or -- neither named -- the newest reads' sizes read again at the next read
+    newest(file, channel)     the channel's newest row, as the index of the database `file` has it as of its last
+                              catch-up (None: no index of it caught up yet)
+    looked(file, channel, call), look(file, channel, call, row, found)
+                              what an answer of the channel's came to (data.py's `answer_result`), as of its newest row
+                              then: kept with the channel, in the snapshot too
     KEEP                      whether each index keeps its snapshot in agent.db (the daemon's, a live dashboard's: set
                               by `start_watching`); else it is in memory alone, for this process's reads
     save_all()                every index's snapshot kept now (as the agent layer shuts down)
 
-What is kept of each channel, folded in from each new row of `events` and `_reads`: how many events of the conversation
-it has (not a record: data.py's NOT_RECORD) and when the first and the newest were stored; when its newest answer's
+What is kept of each channel, folded in from each new row of `events` and `_reads`: its newest row, how many events of
+the conversation it has (not a record: data.py's NOT_RECORD) and when the first and the newest were stored; when its newest answer's
 part or end came (`reply_part`, `reply_end`); its newest user messages (not a background agent's report), of which the
 newest not withdrawn is its last; its newest recap, its harness (its newest `model_call` or `harness` record), its
 names (the reader's newest and another's); its reads, the newest read's sizes, where it ran and what it sent (`_sent`),
@@ -50,7 +55,7 @@ store.table(STATE, "CREATE TABLE IF NOT EXISTS home_index (file TEXT PRIMARY KEY
 store.table(CHANNELS, "CREATE TABLE IF NOT EXISTS home_index_channels (file TEXT NOT NULL, channel TEXT NOT NULL, "
                       "kept TEXT NOT NULL, PRIMARY KEY (file, channel))")
 
-VERSION = 1                  # what a snapshot was kept by: another's is read again from the start
+VERSION = 2                  # what a snapshot was kept by: another's is read again from the start
 BATCH = 20000                # rows read at once
 USERS_KEPT = 8               # a channel's newest user messages kept: one withdrawn, the one before is there
 NEWEST_COUNTED = 20          # "counts" naming nothing: the sizes of the channels of this many newest reads read again
@@ -112,6 +117,55 @@ def counted(file: Optional[str], channel: Optional[str], row: Optional[int]) -> 
                 told["newest"] = True
 
 
+def newest(file: str, channel: str) -> Optional[int]:
+    """The channel's newest row in the database `file`, as its index has it as of its last catch-up -- a read of the
+    home's, which catches it up as it begins (module doc); None where no index of it was caught up yet, or it has no
+    row of the channel."""
+    index = _of_file(file)
+    if index is None:
+        return None
+    with index.lock:
+        c = index.channels.get(channel) if index.caught_now is not None else None
+        return c.get("row") or None if c else None
+
+
+LOOKS_KEPT = 4               # a channel's answers whose lookups are kept (the newest is the one the home asks)
+
+
+def looked(file: str, channel: str, call: str) -> Optional[list]:
+    """[the channel's newest row then, what was found then or None] of the last `look` of `call` in the channel, where
+    the index of `file` keeps one; else None."""
+    index = _of_file(file)
+    if index is None:
+        return None
+    with index.lock:
+        c = index.channels.get(channel)
+        got = (c.get("looked") or {}).get(call) if c else None
+        return list(got) if got else None
+
+
+def look(file: str, channel: str, call: str, row: int, found: Optional[str]) -> None:
+    """What `call`'s answer came to in the channel as of its newest row `row`, kept with it (`looked`)."""
+    index = _of_file(file)
+    if index is None:
+        return
+    with index.lock:
+        c = index.channels.get(channel)
+        if c is None:
+            return
+        kept = dict(c.get("looked") or {})
+        kept.pop(call, None)
+        kept[call] = [row, found]
+        c["looked"] = dict(list(kept.items())[-LOOKS_KEPT:])
+        index.dirty.add(channel)
+
+
+def _of_file(file: str) -> Optional["Index"]:
+    key = _key(file)
+    with _lock:
+        return _indexes.get(key) if key else None
+
+
 def save_all() -> None:
     with _lock:
         indexes = list(_indexes.values())
@@ -123,7 +177,7 @@ def save_all() -> None:
 
 
 def _new() -> dict:
-    return {"n": 0, "first": None, "last": None, "ans": None, "users": [], "recap": None, "harness": None,
+    return {"row": 0, "n": 0, "first": None, "last": None, "ans": None, "users": [], "recap": None, "harness": None,
             "uname": None, "oname": None, "reads": 0, "read_at": None, "read": 0, "sizes": {}, "cwd": None,
             "sent": None, "prow": 0, "pid": None, "pstart": None, "firsts": [], "msg": None}
 
@@ -253,6 +307,8 @@ class Index:
         if c is None:
             c = self.channels[ch] = _new()
         self.dirty.add(ch)
+        if row > c["row"]:
+            c["row"] = row
         if name not in data.RECORDS and name not in data.APP_RECORDS and "." not in name:
             c["n"] += 1
             c["first"], c["last"] = _min(c["first"], at), _max(c["last"], at)

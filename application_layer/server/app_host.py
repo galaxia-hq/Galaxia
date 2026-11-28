@@ -79,6 +79,9 @@ from .contributions import Contributions
 PATH_ENV = finding.PATH_ENV
 HELD_RETRY = 2.0                # a new gatherer has no database until its first call: its writes, held, tried this often
 HELD_MAX = 1000                 # the most writes held for one such gatherer: the oldest dropped past it
+#: The host's records an instance's being open and its agents are read from (`_load`): opened, named, moved, closed,
+#: an agent attached or detached.
+LOADED = ("app_opened", "app_named", "app_regrouped", "app_closed", "app_attached", "app_detached")
 WRITES_TOGETHER = 50            # the most writes queued together written in one insert (`_writing`)
 PAGE_WAIT = 30.0                # seconds a tool its panel answers waits for a panel of the instance to be open
 TOOL_WAIT = 120.0               # and for the panel's answer
@@ -347,13 +350,26 @@ class AppHost:
         """Each group's records read (`_load`, once a group: as the page's first list of its apps reads them), then
         the home's streams told (`told`) of each group whose open instances that read brought, so the home lists
         every group's (home.read and home.watch, following them: apps/home.py). One group's trouble is not the
-        others'."""
+        others'. In the home's one database, its records read once for them all: each group's read is every group's
+        (`_load`), which a home of many groups -- an actor on its own is one -- read again for each."""
         before = self.groups()
-        for g in gatherers:
+        with self.lock:
+            left = [g for g in gatherers if g not in self.loaded]
+        one = False
+        if len(left) > 1:
             try:
-                self._load(g)
+                one = bool(self.agent_api.merged())
+            except Exception:  # noqa: BLE001 - each read for itself, as before
+                one = False
+        for n, g in enumerate(left):
+            try:
+                if one and n:
+                    self._loaded_with(g)
+                else:
+                    self._load(g)
             except Exception as exc:  # noqa: BLE001 - its apps read when the page asks for them, as before
                 print(f"dashboard: {g}'s apps not read now: {exc}", file=sys.stderr, flush=True)
+                one = False                                    # (the rest read each for itself)
         now = self.groups()
         brought = sorted({g for i, g in now.items() if before.get(i) != g})
         for g in brought if self.told is not None else ():
@@ -1164,6 +1180,19 @@ class AppHost:
         except Exception as exc:  # noqa: BLE001 - the instance is what the host holds all the same
             print(f"dashboard: the home's own {instance.app} not kept ({exc})", file=sys.stderr, flush=True)
 
+    def _loaded_with(self, gatherer: str) -> None:
+        """The gatherer's records taken as read with another group's of the home's one database (`load_groups`): its
+        instances among them, it counted as read, and what follows a group's read told (`loaded_then`)."""
+        with self.lock:
+            if gatherer in self.loaded:
+                return
+            self.loaded.add(gatherer)
+        if self.loaded_then is not None:
+            try:
+                self.loaded_then(gatherer)
+            except Exception:  # noqa: BLE001 - what is told of it is not what reads it
+                pass
+
     def _load(self, gatherer: str) -> None:
         """The gatherer's apps' records read, once: its open instances and their agents. What the host handed its writer
         is written first: in the home's one database every group's records are read (_host_records), and what is read
@@ -1251,9 +1280,10 @@ class AppHost:
         return made
 
     def _host_records(self, gatherer: str) -> List[Tuple[str, str, Optional[str], dict]]:
-        """(kind, instance, channel, payload) of the gatherer's app records, in order (AgentAPI's `app_events`): each
-        the instance's its properties name."""
-        kinds = [k for k in HOST_RECORDS if k != "app_call"]
+        """(kind, instance, channel, payload) of the gatherer's app records that say which instances are open and who is
+        attached (LOADED: `_load` reads no other -- no tool call, no notification, of which a home keeps thousands),
+        in order (AgentAPI's `app_events`): each the instance's its properties name."""
+        kinds = [k for k in HOST_RECORDS if k in LOADED]
         return [(e.type, e.properties["instance"], e.properties.get("channel"), e.payload)
                 for e in self.agent_api.app_events(gatherer, kinds)
                 if isinstance(e.payload, dict) and e.properties.get("instance")]

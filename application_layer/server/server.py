@@ -33,7 +33,7 @@ from application_layer.installer.first_run import FirstRun
 from agent_layer.api import AgentAPIError, client as agent_client, where
 
 from .app_backend import AppError
-from . import (access, app_agents, app_docs, app_host, app_ports, app_requests, app_schedules,
+from . import (access, app_agents, app_docs, app_host, app_notices, app_ports, app_requests, app_schedules,
                application_side, galaxia_home, livedocs, page_build, saved, sync, task_links, tool_gateway)
 from .hub import AgentChanges, Hub
 from .views import home as views_home
@@ -203,6 +203,7 @@ class Server:
         self.socket = self.app = self._uvicorn = self._done = self._failed = self.schedules = None
         self._lock = threading.Lock()
         self._shared, self._sharing = {"version": None, "at": 0.0, "value": None}, threading.Lock()
+        self.notices = app_notices.Kept()       # the apps' open notifications, kept between reads of the home
         try:
             self.socket = _bind(address)
             self.server_address = self.socket.getsockname()[:2]
@@ -288,8 +289,8 @@ class Server:
 
     def read_home(self) -> dict:
         """The home as the page gets it: the agent layer's, with the application's own folded in (views/home.py:
-        what the reader keeps of its groups and actors, the apps' notifications, the avatars); with the sessions'
-        state, and what a new session starts from -- the harnesses it can run on here (sessions.py's `available`); and
+        what the reader keeps of its groups and actors, the apps' notifications -- kept between reads, `notices`:
+        app_notices.py's `Kept` -- the avatars); with the sessions' state, and what a new session starts from -- the harnesses it can run on here (sessions.py's `available`); and
         the user's home directory, which the page shows their directories under as ~. A name held for a session's
         terminal is typed there once its turn is over (the agent layer's, as it reads its part). Its agents as read
         before (data.py's `Kept`), where kept. With the group each open app is in (`app_groups`: app_host.py's
@@ -301,7 +302,7 @@ class Server:
         agents = self.agent_api
         for _ in range(READ_TRIES):
             told = self.application.changes_told
-            got = views_home.home(agents)
+            got = views_home.home(agents, self.notices)
             got["app_groups"] = self.app_host.groups() if self.app_host is not None else {}
             got["instances"] = self.app_host.open_instances() if self.app_host is not None else {}
             if self.application.changes_told == told:

@@ -123,6 +123,129 @@ class StillOpenTest(unittest.TestCase):
         self.assertEqual(notices.newest([]), None)
 
 
+class KeptTest(unittest.TestCase):
+    """The open notifications the server keeps between reads of the home (app_notices.py's `Kept`): each group's the
+    same as its records read whole (`open_notices` of the group's instances', as the agent layer places them), from what
+    was written since -- one call a read of the home's one database, from the newest row read -- and read again from
+    the start once the database was made again."""
+
+    class Agents:
+        """AgentAPI's `app_events` over records in memory, each read asked counted."""
+
+        def __init__(self):
+            self.rows, self.asked, self.stored = [], [], 0
+
+        def add(self, kind, inst, payload, app="bell"):
+            from agent_layer.api.types import Event
+            self.stored += 1                                # (when it was stored: later than any before, as ag's)
+            self.rows.append(Event(row=len(self.rows) + 1, type=kind, at=f"2026-11-27T00:{self.stored:05d}",
+                                   agent=None, text=None, payload=payload, properties={"app": app, "instance": inst}))
+
+        def app_events(self, group, types, after=0, **_):
+            self.asked.append((group, after))
+            return [e for e in self.rows if e.row > after and e.type in types]
+
+    def notice(self, id_, key=None):
+        return {"id": id_, "key": key, "title": f"t{id_}", "text": "", "show": ["ag"], "where": None, "at": float(len(id_))}
+
+    def opened(self, inst, group):
+        return {"instance": {"id": inst, "app": "bell", "gatherer": group}, "by": "user"}
+
+    def expected(self, rows, group):
+        """Each group's apps' open notifications, as its records read whole say (views/home.py's `open_notices` of the
+        records of its instances, placed as placement.py places them)."""
+        where = {}
+        for e in rows:
+            inst = e.properties["instance"]
+            if e.type == "app_opened":
+                where[inst] = e.payload["instance"]["gatherer"]
+            elif e.type == "app_regrouped" and inst in where:
+                where[inst] = e.payload["group"]
+        mine = [{"type": e.type, "app": e.properties["app"], "instance": e.properties["instance"], "payload": e.payload}
+                for e in rows if e.type in views_home.NOTICE_RECORDS and where.get(e.properties["instance"]) == group]
+        return views_home.open_notices(mine)
+
+    def home(self, merged=True):
+        return {"home": "/h", "merged": merged, "gatherers": [{"name": "g", "app_records": []},
+                                                            {"name": "h", "app_records": []}, {"name": "new"}]}
+
+    def test_the_same_as_every_record_read_whole_from_what_was_written_since(self):
+        agents, kept = self.Agents(), notices.Kept()
+        steps = [
+            [("app_opened", "i1", self.opened("i1", "g")), ("app_opened", "i2", self.opened("i2", "h")),
+             ("app_notified", "i1", self.notice("a")), ("app_notified", "i2", self.notice("b", "k"))],
+            [("app_notified", "i1", self.notice("cc", "k")), ("app_notice_settled", "i1", {"id": "a"})],
+            [],                                                # nothing written: nothing read but the newest row
+            [("app_notified", "i2", self.notice("dd", "k")), ("app_regrouped", "i1", {"group": "h", "was": "g"})],
+            [("app_notified", "i1", self.notice("eee")), ("app_closed", "i2", {}), ("app_named", "i1", {"name": "x"})],
+            [("app_notified", "i3", self.notice("f"))],        # an instance never opened: in no group
+        ]
+        for n, step in enumerate(steps):
+            read = max((e.row for e in agents.rows if e.type in notices.KEPT_TYPES), default=0)
+            for kind, inst, payload in step:
+                agents.add(kind, inst, payload)
+            agents.asked.clear()
+            kept.read(agents, self.home())
+            for group in ("g", "h", "new"):
+                with self.subTest(step=n, group=group):
+                    self.assertEqual(kept.of(group), self.expected(agents.rows, group))
+            self.assertEqual(agents.asked, [("g", read - 1 if read else 0)])   # one call: from the newest row read on
+        self.assertEqual(list(kept.of("h")), ["i1"])
+        self.assertEqual([x["id"] for x in kept.of("h")["i1"]["notices"]], ["cc", "eee"])
+
+    def test_a_database_made_again_is_read_from_its_start(self):
+        agents, kept = self.Agents(), notices.Kept()
+        agents.add("app_opened", "i1", self.opened("i1", "g"))
+        agents.add("app_notified", "i1", self.notice("a"))
+        kept.read(agents, self.home())
+        self.assertEqual(list(kept.of("g")), ["i1"])
+        agents.rows = []                                       # made again: another first row
+        agents.add("app_opened", "i9", self.opened("i9", "g"))
+        agents.add("app_notified", "i9", self.notice("z"))
+        agents.add("app_notified", "i9", self.notice("y"))
+        kept.read(agents, self.home())
+        self.assertEqual(kept.of("g"), self.expected(agents.rows, "g"))
+        self.assertEqual(list(kept.of("g")), ["i9"])
+
+    def test_another_home_is_read_from_its_start_and_a_failed_read_keeps_what_was_read(self):
+        agents, kept = self.Agents(), notices.Kept()
+        agents.add("app_opened", "i1", self.opened("i1", "g"))
+        agents.add("app_notified", "i1", self.notice("a"))
+        kept.read(agents, self.home())
+        agents.asked.clear()
+        kept.read(agents, dict(self.home(), home="/another"))
+        self.assertEqual(agents.asked, [("g", 0)])
+        self.assertEqual(list(kept.of("g")), ["i1"])
+
+        home = dict(self.home(), home="/another", now=0)
+
+        class Away:
+            def home_agents(self):
+                return home
+
+            def app_events(self, *a, **k):
+                raise RuntimeError("the daemon went away")
+        with unittest.mock.patch.object(views_home.avatars, "assign", side_effect=lambda h: h):
+            listed = views_home.home(Away(), kept)                 # listed all the same, as last read
+        self.assertEqual(list(next(g for g in listed["gatherers"] if g["name"] == "g")["apps"]), ["i1"])
+
+    def test_a_home_of_a_database_for_each_group_reads_each_group_s(self):
+        agents, kept = self.Agents(), notices.Kept()
+        agents.add("app_notified", "i1", self.notice("a"))       # in g's own database: g's, opened there or not
+
+        def app_events(group, types, after=0, **_):
+            agents.asked.append((group, after))
+            return [e for e in agents.rows if e.row > after] if group == "g" else []
+        agents.app_events = app_events
+        kept.read(agents, self.home(merged=False))
+        self.assertEqual(sorted(agents.asked), [("g", 0), ("h", 0)])   # each group with a log read
+        self.assertEqual([x["id"] for x in kept.of("g")["i1"]["notices"]], ["a"])
+        self.assertEqual(kept.of("h"), {})
+        kept.open["i2"], kept.where["i2"], kept.read_to["h"] = [{"id": "x", "at": 1.0}], "h", (5, "app_notified", "t")
+        kept.read(agents, self.home(merged=False))               # h's database made again: h's forgotten, not g's
+        self.assertEqual((kept.of("h"), [x["id"] for x in kept.of("g")["i1"]["notices"]]), ({}, ["a"]))
+
+
 class HostTest(HostBase):
     """The host's checks, its records, what the home reads of them, and the page told."""
 
@@ -218,9 +341,14 @@ class ServedTest(HostBase):
         return r.status, got
 
     def notices_of(self, inst):
+        """The instance's open notifications as the page's home has them (the server's, kept between reads: app_notices.py's
+        `Kept`) -- the same as its group's records read whole."""
         self.httpd.app_host.flush()
-        g = next(x for x in listed_groups() if x["name"] == "g")
-        return [n["title"] for n in (g.get("apps") or {}).get(inst, {}).get("notices", [])]
+        _, home = self.api("GET", "/api/home")
+        served = next(x for x in home["gatherers"] if x["name"] == "g")
+        whole = next(x for x in listed_groups() if x["name"] == "g")
+        self.assertEqual(served.get("apps"), whole.get("apps"))
+        return [n["title"] for n in (served.get("apps") or {}).get(inst, {}).get("notices", [])]
 
     def test_a_panel_sends_clears_and_the_reader_dismisses(self):
         _, inst = self.api("POST", "/api/apps/open", {"app": "bell", "gatherer": "g", "folder": self.folder})
