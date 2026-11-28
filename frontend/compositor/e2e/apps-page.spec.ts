@@ -34,7 +34,7 @@ const BROWSER: App = {
   can: ["a native web view over its panel, in the desktop app"],
   schedules: [],
   open: { demo: 3, other: 1 },
-  data: { path: "~/.ag/galaxia/apps/browser/data", bytes: 393216, there: true },
+  data: { path: "~/.galaxia/apps/browser/data", bytes: 393216, there: true },
 };
 const STANDUP: App = {
   name: "standup",
@@ -54,7 +54,7 @@ const STANDUP: App = {
   can: [],
   schedules: ["at 18:00"],
   open: {},
-  data: { path: "~/.ag/galaxia/apps/standup/data", bytes: 0, there: false },
+  data: { path: "~/.galaxia/apps/standup/data", bytes: 0, there: false },
 };
 // one of Galaxia's index, a new home's: being installed by its first run (state), or failed there (error)
 const NEWS: App = {
@@ -68,7 +68,7 @@ const NEWS: App = {
   default: true,
   state: "installing",
   error: "",
-  data: { path: "~/.ag/galaxia/apps/paper_news/data", bytes: 7340032, there: true },
+  data: { path: "~/.galaxia/apps/paper_news/data", bytes: 7340032, there: true },
 };
 const PAGER = {
   name: "pager",
