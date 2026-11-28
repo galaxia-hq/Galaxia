@@ -33,6 +33,20 @@ test("System follows the system's look, and as it changes", async ({ page }) => 
   await expect(settings(page).locator("html")).toHaveAttribute("data-theme", "dark"); // its own frame too
 });
 
+test("a look this browser kept under the platform's old name is the page's, kept under its new one", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("ag-platform-theme") === null) localStorage.setItem("ag-dashboard-theme", "light");
+  });
+  await open(page);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  const kept = await page.evaluate(() =>
+    ["ag-dashboard-theme", "ag-platform-theme"].map((k) => localStorage.getItem(k)),
+  );
+  expect(kept).toEqual([null, "light"]); // moved, once (frontend/packages/ui's old-keys.ts)
+});
+
 test("switches to the light theme", async ({ page }) => {
   await open(page);
   await openSettings(page);

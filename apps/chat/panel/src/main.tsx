@@ -3,6 +3,7 @@
 // parts filled (core/features/: what each does for the others) and its hosts linked (frame/link.ts: what Chat and its
 // views take of what is around them), each part started as the page started them, its one React root drawn, and what
 // the page tells it followed (frame/ui.ts: ui.pane -- the agent it shows -- the theme, its mode, the actors).
+import "@galaxia/ui/old-keys"; // first: the keys this browser kept under the old name moved, before any is read
 import "./styles";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
