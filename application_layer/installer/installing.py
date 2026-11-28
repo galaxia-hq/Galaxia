@@ -1,12 +1,13 @@
-"""Installing and uninstalling apps (DESIGN.md, "Apps from outside"): what the dashboard's Apps page, a new home's first
-run and `ag apps install` do, apart from any host. An app found is installed and on in every group (finding.py); these
-change what is found. A home's apps are in Galaxia's own folder of it, <home>/galaxia/apps/ (finding's `apps_dir`).
+"""Installing and uninstalling apps (DESIGN.md, "Apps from outside"): what the platform's Apps page, a new home's first
+run and `galaxia apps install` (an agent's `ag apps install`) do, apart from any host. An app found is installed and on
+in every group (finding.py); these change what is found. A home's apps are in its <home>/apps/ (finding's `apps_dir`),
+the home Galaxia's.
 
     stage(home, source)        a folder or a git URL -- or the name of an app of Galaxia's index, its source -- copied
-                               aside, into <home>/galaxia/apps/.incoming/<id>, and its app.toml read with every check
+                               aside, into <home>/apps/.incoming/<id>, and its app.toml read with every check
                                `load` makes -> Staged; a bad one is removed again: InstallError
     staged(home, id)           a staged app, read again
-    install(home, id)          a staged app moved to <home>/galaxia/apps/<name>/ (beside the data/ it may have there
+    install(home, id)          a staged app moved to <home>/apps/<name>/ (beside the data/ it may have there
                                from before), with where it came from (SOURCE), and -- one with dependencies -- its own
                                Python environment made there (venvs.py) -> its Manifest; `update`: in place of the one
                                there, its data/ kept
@@ -14,8 +15,7 @@ change what is found. A home's apps are in Galaxia's own folder of it, <home>/ga
     uninstall(home, name, folder, data=False)   an app found in `folder` uninstalled: one installed in the home, its
                                folder removed but its data/ (`data`: that too); one of AG_APPS_PATH's: InstallError, it
                                is removed there
-    data_folder(home, name)    an app's data folder, <home>/galaxia/apps/<name>/data, made -- the first time, a copy of
-                               what it kept in <home>/apps/<name>/data before (`took_over`)
+    data_folder(home, name)    an app's data folder, <home>/apps/<name>/data, made
     source(folder)             where an installed app came from: {kind: "git"|"folder", source, commit, at}
     latest(url)                a git source's newest commit (its HEAD), or None
     index()                    Galaxia's index of apps to install (index.toml beside this file; GALAXIA_APPS_INDEX
@@ -31,7 +31,6 @@ import json
 import os
 import re
 import shutil
-import stat
 import subprocess
 import time
 import tomllib
@@ -46,7 +45,7 @@ from galaxia_interface.manifest import FILE, Manifest, ManifestError, load, too_
 from . import finding, venvs
 from .finding import SHIPPED
 
-INCOMING = ".incoming"                 # <home>/galaxia/apps/.incoming/<id>: staged apps, waiting to be installed
+INCOMING = ".incoming"                 # <home>/apps/.incoming/<id>: staged apps, waiting to be installed
 SOURCE = ".ag-installed.json"          # in an installed app's folder: where it came from, and when
 KEEP = "data"                          # an app's own files, in its folder: kept when it is uninstalled or updated
 #: What a folder installed from is copied without: its data (the app's own, kept), what git and Python keep, and its
@@ -60,8 +59,6 @@ HOST_PATH = re.compile(r"^(?:github\.com|gitlab\.com|bitbucket\.org|codeberg\.or
 INDEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.toml")   # Galaxia's index of apps
 INDEX_ENV = "GALAXIA_APPS_INDEX"       # set: the index read from this file instead ("" none: no app to install, and so
                                        # none on a first run -- what Galaxia's tests and its test harness set)
-BEFORE = "apps"                        # <home>/apps/<name>/data: where an app's data was before Galaxia had a folder of
-                                       # its own in the home (and where actor-gatherer keeps its apps' still)
 #: what git says when it can't reach the host, and when the repository is private (or gone) -- so the user is told which
 NO_NETWORK = re.compile(r"could not resolve host|couldn't connect|failed to connect|connection timed out|"
                         r"network is unreachable|unable to access", re.I)
@@ -118,7 +115,7 @@ def stage(home: str, source: str) -> Staged:
         raise InstallError("say where the app is: a folder, or a git URL")
     named = next((e for e in index() if e["name"] == source.strip()), None)
     if named is not None and not os.path.isdir(os.path.expanduser(source.strip())):
-        source = named["source"]                         # `ag apps install notes`: the index's Notes
+        source = named["source"]                         # `galaxia apps install notes`: the index's Notes
     _sweep(home)
     staged_id = uuid.uuid4().hex
     dest = _incoming(home, staged_id)
@@ -170,7 +167,7 @@ def discard(home: str, staged_id: str) -> None:
 
 
 def install(home: str, staged_id: str, update: bool = False) -> Manifest:
-    """The staged app moved into <home>/galaxia/apps/<name>/ (module doc). Refused, unless `update`: one installed there
+    """The staged app moved into <home>/apps/<name>/ (module doc). Refused, unless `update`: one installed there
     already."""
     st = staged(home, staged_id)
     name = st.manifest.name
@@ -212,51 +209,15 @@ def uninstall(home: str, name: str, folder: str, data: bool = False) -> str:
 
 
 def data_path(home: str, name: str) -> str:
-    """App `name`'s data folder: <home>/galaxia/apps/<name>/data, whether or not it is there yet."""
+    """App `name`'s data folder: <home>/apps/<name>/data, whether or not it is there yet."""
     return os.path.join(_apps(home), name, KEEP)
 
 
 def data_folder(home: str, name: str) -> str:
-    """App `name`'s data folder (`data_path`), made: the first time -- none there yet -- what the app kept in
-    <home>/apps/<name>/data before, copied in (`took_over`)."""
+    """App `name`'s data folder (`data_path`), made."""
     path = data_path(home, name)
-    if not os.path.isdir(path):
-        took_over(os.path.join(home, BEFORE, name, KEEP), path)
     os.makedirs(path, exist_ok=True)
     return path
-
-
-def took_over(was: str, now: str) -> bool:
-    """What an app kept at `was` copied to `now` -- never moved: actor-gatherer's dashboard, on the same home, goes on
-    using its own copy there, and a Chrome of its may hold a profile open -- whole or not at all (a copy cut off is
-    started again the next time), leaving out Chrome's locks (Singleton*: a copy that kept them would name that Chrome
-    as the profile's owner) and whatever is not a file, a folder or a link (a socket). Once: `now` there already, or
-    nothing at `was`, nothing is done -> whether it was copied."""
-    if os.path.lexists(now) or not os.path.isdir(was):
-        return False
-
-    def left_out(folder: str, names: List[str]) -> List[str]:
-        out = []
-        for n in names:
-            try:
-                mode = os.lstat(os.path.join(folder, n)).st_mode
-            except OSError:
-                out.append(n)
-                continue
-            if n.startswith("Singleton") or not (stat.S_ISREG(mode) or stat.S_ISDIR(mode) or stat.S_ISLNK(mode)):
-                out.append(n)
-        return out
-
-    part = now + ".copying"
-    try:
-        os.makedirs(os.path.dirname(now), exist_ok=True)
-        shutil.rmtree(part, ignore_errors=True)
-        shutil.copytree(was, part, symlinks=True, ignore=left_out)
-        os.replace(part, now)
-        return True
-    except OSError:
-        shutil.rmtree(part, ignore_errors=True)        # (tried again next time)
-        return False
 
 
 def source(folder: str) -> Dict[str, str]:

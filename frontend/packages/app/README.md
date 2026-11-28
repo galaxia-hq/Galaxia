@@ -71,7 +71,7 @@ interval: `unref()` a timer that should not) so it ends; the dashboard ends it 5
 
 Its stdout belongs to the protocol. Importing `@galaxia/app` in a process the dashboard started takes stdin and stdout
 for the protocol at once: from then on `console.log` -- yours, a library's, a child process's given the process's
-stdout -- goes to its log (`<home>/galaxia/apps/memo/log`). Its child processes inherit neither the connection nor
+stdout -- goes to its log (`<home>/apps/memo/log`). Its child processes inherit neither the connection nor
 the dashboard's mark (`GALAXIA_APP`): a child that imports `@galaxia/app` is not an app. `connect()` in a process the
 dashboard did not start rejects with a `GalaxiaError` of kind `not_started`: test it with `FakeGalaxia` instead. A
 test harness's fixed clock reaches it as a Python app's (`GALAXIA_CLOCK_BEHIND`: `Date.now()` and `new Date()` held

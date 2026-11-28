@@ -1,5 +1,5 @@
 """When the reader last looked at each actor, kept in the application's own database
-(<home>/galaxia/galaxia.db, store.py: next to hiding.py's and saved.py's tables), so every dashboard on this home shows the same
+(<home>/galaxia.db, store.py: next to hiding.py's and saved.py's tables), so every dashboard on this home shows the same
 actors FINISHED (the page: done since the reader last looked) -- at either address the page is opened at
 (localhost, 127.0.0.1: each a browser storage of its own), in any browser, after a restart. Table `seen`,
 one row per actor looked at:

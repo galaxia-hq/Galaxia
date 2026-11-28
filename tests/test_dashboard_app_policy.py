@@ -17,13 +17,12 @@ from home_kit import home as dashboard_home  # noqa: E402
 class AppPolicyTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.was = dashboard_home.HOME
-        dashboard_home.HOME = self.tmp.name
+        self.was = dashboard_home.point_at(self.tmp.name)
         self.browser = parse({"name": "browser", "label": "Browser"})                     # a task app: join
         self.files = parse({"name": "files", "label": "Files", "access": "group", "on_task": "folder"})
 
     def tearDown(self):
-        dashboard_home.HOME = self.was
+        dashboard_home.point_at(self.was)
         self.tmp.cleanup()
 
     def kept(self, got=None):

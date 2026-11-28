@@ -1,10 +1,9 @@
 """Chat's backend (apps/chat/backend: TypeScript, on @galaxia/app), built as such an app's is -- one file,
 backend/dist/backend.mjs, its manifest's command `node backend/dist/backend.mjs` -- passes the conformance check, and
-runs in a dashboard from the repository's apps/ (a source checkout's): its panel's routes answered for History's
-records and the reader's own chat views, kept in its data folder, what the home kept of them before copied in -- from
-actor-gatherer's dashboard's folder into Galaxia's by the server (galaxia_home.py), then into Chat's by its backend --
-and a record running marked the dashboard's (the process that started the backend), one left by a dashboard that is gone
-shown failed. The cases of the server's routes these replace (test_dashboard_history.py's RecordRoutesTest)."""
+runs in a dashboard from the repository's apps/ (a source checkout's): its panel's routes answered for History's records
+and the reader's own chat views, kept in its data folder -- and a record running marked the dashboard's (the process
+that started the backend), one left by a dashboard that is gone shown failed. The cases of the server's routes these
+replace (test_dashboard_history.py's RecordRoutesTest)."""
 import json
 import os
 import sys
@@ -43,9 +42,9 @@ class InADashboardTest(HomeBase):
     def setUp(self):
         super().setUp()
         built(CHAT_BACKEND)
-        old = os.path.join(self.home, "dashboard")             # what actor-gatherer's dashboard kept, before Galaxia's
-        _write(os.path.join(old, "extracts", "00000000abcd.json"), json.dumps({**REC, "id": "00000000abcd", "created": 1}))
-        _write(os.path.join(old, "views", "mine.js"), "window.mine = 1;")
+        data = self.data_folder("chat")                       # what Chat keeps in its data folder: a record, a view
+        _write(os.path.join(data, "records", "00000000abcd.json"), json.dumps({**REC, "id": "00000000abcd", "created": 1}))
+        _write(os.path.join(data, "views", "mine.js"), "window.mine = 1;")
         self.d = Dashboard(apps=[CHAT]).within(self)
         self.inst = self.d.open("chat", "g", self.tmp.name)
 
@@ -62,7 +61,7 @@ class InADashboardTest(HomeBase):
         self.assertEqual(self.d.app_ask("chat", None, "DELETE", f"records/{REC['id']}")[:2], (200, {"id": REC["id"]}))
 
     def test_history_s_records(self):
-        self.assertEqual(self.ask("GET", "records?group=g"), (200, [{**REC, "id": "00000000abcd", "created": 1}]))  # copied
+        self.assertEqual(self.ask("GET", "records?group=g"), (200, [{**REC, "id": "00000000abcd", "created": 1}]))
         self.assertEqual(self.ask("POST", "records", {"record": REC}), (200, REC))
         self.assertEqual(self.ask("GET", f"records/{REC['id']}"), (200, REC))
         self.assertEqual([r["id"] for r in self.ask("GET", "records?group=g")[1]], ["0123456789ab", "00000000abcd"])
@@ -73,7 +72,6 @@ class InADashboardTest(HomeBase):
         self.assertEqual((status, got["error"]), (400, "invalid"))
         data = self.d.data_folder("chat")
         self.assertEqual(sorted(os.listdir(os.path.join(data, "records"))), ["00000000abcd.json"])
-        self.assertTrue(os.path.isfile(os.path.join(self.home, "galaxia", "extracts", "00000000abcd.json")))   # its own
 
     def test_a_running_record_is_the_dashboard_s(self):
         status, kept = self.ask("POST", "records", {"record": {**REC, "status": "running", "created": time.time()}})

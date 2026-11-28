@@ -90,7 +90,7 @@ frontend/                  the dashboard's front end: Vite, TypeScript, React
       transcript/  terminal/  history/  settings/
       editor/              CodeMirror and Yjs, Tree, Changes, Conflicts, Preview
     apps/                  index.ts (APPS), docwriter/, browser/
-    compat/                agDashboard.chatView, for <home>/galaxia/apps/chat/data/views/*.js
+    compat/                agDashboard.chatView, for <home>/apps/chat/data/views/*.js
     styles.ts              the page's own styles, in page.html's order
   tests/                   Vitest
   e2e/                     Playwright: a spec per view, screenshots (tests/web_home.py builds and serves its home)
@@ -108,7 +108,7 @@ application_layer/server/
 **Snapshots** (`ag-dashboard --out FILE`) stay one file: the built `index.html` with its script, styles and the data
 inlined, as `page()` inlines the vendored scripts today.
 
-**Your own chat views** in `<home>/galaxia/apps/chat/data/views/*.js` (Chat's data folder: its backend serves them) keep
+**Your own chat views** in `<home>/apps/chat/data/views/*.js` (Chat's data folder: its backend serves them) keep
 working: `compat/` keeps `agDashboard.chatView`, and a component mounts what a view's `render()` returns.
 
 ## Rules

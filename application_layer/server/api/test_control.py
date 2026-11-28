@@ -23,8 +23,8 @@ in another language answers them the same.
     GET  /_test/schedules        -> {state: {"<app>/<schedule>": {ran, pending, retry_at, last: {at, due, ok, ...}}}}
 
 What else a test needs it reads from the home, whose layout is the server's contract too: an app's data folder
-(<home>/galaxia/apps/<app>/data, the installer's `data_path`) and the desktop app's token
-(<home>/galaxia/desktop-token, desktop.py)."""
+(<home>/apps/<app>/data, the installer's `data_path`) and the desktop app's token
+(<home>/desktop-token, desktop.py)."""
 
 import os
 import threading

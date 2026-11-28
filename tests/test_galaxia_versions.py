@@ -131,7 +131,7 @@ class ManifestVersionTest(unittest.TestCase):
             installing.stage(home, self.folder(f"{major}.{minor + 1}"))
         self.assertIn(f"{major}.{minor + 1}", str(ctx.exception))
         self.assertIn(f"{major}.{minor}", str(ctx.exception))
-        self.assertEqual(os.listdir(os.path.join(home, "galaxia", "apps", installing.INCOMING)), [])   # none staged
+        self.assertEqual(os.listdir(os.path.join(home, "apps", installing.INCOMING)), [])   # none staged
         st = installing.stage(home, self.folder(f"{major}.{minor}"))
         self.assertEqual(installing.install(home, st.id).galaxia, f"{major}.{minor}")
 

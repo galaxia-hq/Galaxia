@@ -87,9 +87,9 @@ the ag app (Electron)                                     the dashboard server (
 
 - Electron, a pinned version, in `frontend/desktop/` (TypeScript: the main process and a preload), built with the repo's pnpm.
 - **Starting:** it finds the home's running dashboard the way `galaxia --open` does (`_serves_this_home`: its
-  `/api/home`), and if none is running, starts `galaxia --no-open` detached, so actors outlive the app as they outlive a
+  `/api/home`), and if none is running, starts `galaxia start --no-open` detached, so actors outlive the app as they outlive a
   browser tab today. It needs Galaxia installed (`galaxia` on the PATH); bundling Python comes later, if at all. So
-  relaunching the app never restarts the dashboard: `python -m application_layer.server.restart` does
+  relaunching the app never restarts the dashboard: `galaxia restart` does
   (application_layer/server/restart.py), and the app's link reconnects by itself.
 - **The window** loads the page the server serves, not a copy of it, so a dashboard update needs no app update.
 - **In the app, a Browser is always a native page** (decided 2026-11-04). There is no setting for it, and the app
@@ -104,7 +104,7 @@ the ag app (Electron)                                     the dashboard server (
 ### Which Browsers live in the app
 
 - **A home's Browsers live in the app once the app has run on that home.** The app's link marks the home when it first
-  connects (the file `desktop-browsers` in the Browser's data folder, `<home>/galaxia/apps/browser/data/`). Deleting it undoes that; a switch for it in Settings is not
+  connects (the file `desktop-browsers` in the Browser's data folder, `<home>/apps/browser/data/`). Deleting it undoes that; a switch for it in Settings is not
   built yet. Homes that never use the app keep today's Browser: ag's own
   Chrome, streamed (or your own Chrome: the Browser's setting `profile`, "mine").
 - **While the app is open,** the same Browser opened in an ordinary browser (another tab, another computer) streams
@@ -117,7 +117,7 @@ the ag app (Electron)                                     the dashboard server (
 The prototype's relay, made permanent and turned around: the app opens no port of its own.
 
 - The app opens one WebSocket to the server, `/api/desktop` (in `api/browser.py`: only the Browser's own code names
-  it, the dashboard's rule 3), its first message a token in the home (`<home>/galaxia/desktop-token`, mode 0600,
+  it, the dashboard's rule 3), its first message a token in the home (`<home>/desktop-token`, mode 0600,
   made by whichever side needs it first). A web page can't read it, and its socket would say where it is (Origin),
   which the app's never does: either is refused.
 - The app tells ag of its pages as they come, change and go, unasked: ag asks a Chrome for that only in some modes, and
@@ -197,8 +197,8 @@ A native view is drawn above the page's HTML, so anything the dashboard draws ov
 |---|---|
 | Right-click menu | Back, Forward, Reload, cut/copy/paste, copy link, Find in Page… |
 | Find (Cmd+F) | A Cmd+F the page doesn't take itself (`CUES_JS`; Google Docs has its own) opens the dashboard's find bar, which finds with Chrome's own find in the page (`App.find`: `findInPage`), "n of m" as today |
-| Downloads | Into the app's downloads folder, in its data folder (`<home>/galaxia/apps/<app>/data/downloads`, named as Chrome names a second one), told to ag as Chrome tells it (`Browser.downloadWillBegin`, `downloadProgress`), so the dashboard lists them as today. Its notice sits over the page's still picture, and goes after 8 s |
-| Site permissions (camera, notifications, …) | Asked by the app's own dialog over the window, once per site, kept (`<home>/galaxia/desktop/permissions.json`); what Chrome grants unasked, granted; anything else refused. Full screen is refused for now |
+| Downloads | Into the app's downloads folder, in its data folder (`<home>/apps/<app>/data/downloads`, named as Chrome names a second one), told to ag as Chrome tells it (`Browser.downloadWillBegin`, `downloadProgress`), so the dashboard lists them as today. Its notice sits over the page's still picture, and goes after 8 s |
+| Site permissions (camera, notifications, …) | Asked by the app's own dialog over the window, once per site, kept (`<home>/desktop/permissions.json`); what Chrome grants unasked, granted; anything else refused. Full screen is refused for now |
 | Page dialogs (alert, confirm, prompt) | Electron's own can't be closed when ag answers them, and it has no prompt. So `page-preload.cts` hands the page's to the app, which tells ag as Chrome would (`Page.javascriptDialogOpening`); the dashboard's dialog card (over the page's still picture) or the agent's `dialog` tool answers. The page is held still meanwhile, so whatever else ag asks of it is refused at once. "Leave site?": left, unasked (the agent's navigations would wait on no one) |
 | File choosers | Native, nothing to build |
 | Passkeys, Touch ID | Step 5: `app.configureWebAuthn` (Electron 44–45), in a signed app only |
@@ -209,8 +209,8 @@ was lost): it is shielded as the pane's other panels are, in a browser tab too.
 
 ### Logins
 
-The app keeps its own profile, in Galaxia's folder of the home (`<home>/galaxia/desktop/`), separate from your
-Chrome, from ag's own Chrome and from actor-gatherer's desktop app's (`<home>/desktop/`). You sign in once per site,
+The app keeps its own profile, in Galaxia's home (`<home>/desktop/`), separate from your Chrome, from ag's own
+Chrome and from actor-gatherer's desktop app's. You sign in once per site,
 and it's kept. The Settings import from your Chrome can copy logins into it, but not Google's: Google drops copied
 sign-ins (tested 2026-11-03).
 
@@ -219,16 +219,13 @@ sign-ins (tested 2026-11-03).
 From `frontend/desktop/`, after `pnpm install` at the repository's root (the front end's workspace: it also downloads
 Electron's app, this package's postinstall -- which the page's build, installing with `--ignore-scripts`, does not):
 
-    pnpm start                          # the app, on AG_HOME (else ~/.ag), its dashboard on port 4200
+    pnpm start                          # the app, on Galaxia's home (GALAXIA_HOME, else ~/.galaxia), its platform on port 4200
     pnpm start -- --home DIR --port N   # another home, or port
     pnpm test                           # unit tests (CI runs these, with the types)
     AG_PYTHON=<a Python with ag's dashboard packages> pnpm e2e   # the app end to end, with real dashboards
 
-The app's own files (its window's place, the sites' permissions, the Browsers' profiles) are in Galaxia's folder of the
-home, `<home>/galaxia/desktop/` (`src/profile.ts`): actor-gatherer's app, which may share the home, keeps its own in
-`<home>/desktop/`, which the app's first start copies in, once (never moved nor changed; its caches and Electron's hold
-on it left out), marked done in `<home>/galaxia/desktop-copied.json`. A dashboard it starts writes to
-`<home>/galaxia/logs/desktop.log`.
+The app's own files (its window's place, the sites' permissions, the Browsers' profiles) are in Galaxia's home,
+`<home>/desktop/` (`src/profile.ts`). A platform it starts writes to `<home>/logs/desktop.log`.
 
 On a Mac, `pnpm start` runs the app as **AGUI** (`scripts/bundle.mjs`). macOS takes an app's name in the Dock, Cmd+Tab
 and the menu bar, and its icon, from the bundle it runs from, which for `electron .` is Electron's own. So the script

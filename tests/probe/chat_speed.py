@@ -42,7 +42,8 @@ os.environ["PYTHONPATH"] = os.pathsep.join(PATHS)          # the server's, its d
 os.environ.pop("AG_DASHBOARD", None)
 os.environ.pop("AG_ACTOR", None)
 tmp = tempfile.mkdtemp(prefix="gx-chat-")                  # (short: the daemon's socket is in the home)
-os.environ["AG_HOME"] = os.path.join(tmp, "ag")
+os.environ["GALAXIA_HOME"] = os.path.join(tmp, "home")     # Galaxia's home, ag's in its ag/
+os.environ["AG_HOME"] = os.path.join(tmp, "home", "ag")
 os.environ["AG_COMMAND"] = f"{sys.executable} {os.path.join(HERE, 'terminal_speed_ag.py')}"
 os.environ["CLAUDE_CONFIG_DIR"] = os.path.join(tmp, "claude")
 os.environ["PROBE_GOT"] = os.path.join(tmp, "got.jsonl")
@@ -56,7 +57,7 @@ from application_layer.testing.home import build  # noqa: E402
 from application_layer.testing import Dashboard  # noqa: E402
 
 with contextlib.redirect_stderr(io.StringIO()):
-    build(os.environ["AG_HOME"], "g", cwd=tmp)
+    build(os.environ["GALAXIA_HOME"], "g", cwd=tmp)
 work = os.path.join(tmp, "work")
 os.makedirs(work)
 d = Dashboard(live_updates=True)

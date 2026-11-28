@@ -9,7 +9,7 @@ import { appToken, Link, Pages, type Dialog, type Stage } from "./browsers.ts";
 import { connect, DEFAULT_PORT, homeOf, loginEnv } from "./dashboard.ts";
 import { appMenu } from "./keys.ts";
 import { editItems, spellingItems, tidy } from "./menu.ts";
-import { profile } from "./profile.ts";
+import { profileOf } from "./profile.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const log = (...parts: unknown[]) => console.log(new Date().toISOString(), ...parts);
@@ -31,9 +31,8 @@ const RETRY = "ag-retry:";
 const ICON = path.join(HERE, "..", "icon.png");
 
 app.setName("AGUI"); // the name it shows: its menu's About, Hide and Quit (the Dock's is its bundle's)
-// The app's own files go in Galaxia's folder of the home, as the dashboard's do: what it kept before in the home's
-// desktop/ (actor-gatherer's app's, which may share the home) copied in first, once (profile.ts).
-app.setPath("userData", profile(home, (text) => log(text)));
+// The app's own files go in Galaxia's home, as the platform's do (profile.ts).
+app.setPath("userData", profileOf(home));
 
 let win: BrowserWindow | null = null;
 let dashboard: URL | null = null;
@@ -158,7 +157,7 @@ function open(): void {
   wire(w);
   pages = new Pages(w, log, (target, url) => !w.isDestroyed() && w.webContents.send("ag:still", { target, url }), {
     pagePreload: path.join(HERE, "page-preload.cjs"),
-    downloads: (name: string) => path.join(home, "galaxia", "apps", name, "data", "downloads"), // its data folder's: it may serve them
+    downloads: (name: string) => path.join(home, "apps", name, "data", "downloads"), // its data folder's: it may serve them
     permissions: path.join(app.getPath("userData"), "permissions.json"),
     profiles: path.join(app.getPath("userData"), "profiles.json"),
   }, () => (w.isDestroyed() ? 1 : w.webContents.getZoomFactor()));

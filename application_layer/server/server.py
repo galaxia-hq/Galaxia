@@ -30,7 +30,7 @@ from typing import Optional
 
 from application_layer.installer.first_run import FirstRun
 
-from agent_layer.api import AgentAPIError, client as agent_client
+from agent_layer.api import AgentAPIError, client as agent_client, where
 
 from .app_backend import AppError
 from . import (access, app_agents, app_docs, app_host, app_ports, app_requests, app_schedules,
@@ -184,8 +184,6 @@ class Server:
 
     def __init__(self, address, live_updates: bool = True, agents: str = agent_client.IN_PROCESS,
                  first_run: bool = False, test_control: bool = False):
-        galaxia_home.copy_once()                                       # what Galaxia kept before in the home's
-        #                                                                dashboard places, copied into its own, once
         self.test_control = test_control                               # the test harness's routes (api/test_control.py)
         self.test_schedules = None                                     # the schedules a test looks at (the same)
         self.docs = livedocs.LiveDocs()                                # the files shared live (apps: app_docs.py)
@@ -200,7 +198,7 @@ class Server:
         self.agent_api = agent_client.chosen(galaxia_home.home(), live_updates, contributions=tool_gateway.PROVIDER,
                                              application=self.application, default=agents)
         self.agent_changes = AgentChanges(self.hub, self.agent_api)
-        self.rest = self.address_file = None                           # for server_close,
+        self.rest = self.address_file = self.platform_file = None      # for server_close,
         self.app_host = self.app_ports = self._rows = None
         self.socket = self.app = self._uvicorn = self._done = self._failed = self.schedules = None
         self._lock = threading.Lock()
@@ -251,6 +249,7 @@ class Server:
             self.url = f"http://{'127.0.0.1' if host in ('', '0.0.0.0', '::') else host}:{self.server_port}"
             self.agent_api.serve_at(self.url)
             self.address_file = galaxia_home.write_address(self.url, host)
+            self.platform_file = where.serving(self.url)               # and as ag finds it (<home>/ag/platform.json)
 
     # -- what the routes share (api/)
 
@@ -380,6 +379,8 @@ class Server:
             access.ROWS = None
         if self.address_file:
             galaxia_home.forget_address(self.address_file, self.url)
+        if self.platform_file:
+            where.stopped(self.url)
         if self.socket is not None:
             self.socket.close()
             self.socket = None

@@ -4,7 +4,7 @@
 // the next (for an actor that can be messaged here).
 //
 // A view is added with agDashboard.chatView({...}) (own-views.ts): here, or from a file of its own in Chat's data folder,
-// <home>/galaxia/apps/chat/data/views/*.js, which its panel loads when it starts (its backend's `views`):
+// <home>/apps/chat/data/views/*.js, which its panel loads when it starts (its backend's `views`):
 //
 //   agDashboard.chatView({
 //     id: "bubbles",                    // unique; the reader's choice is kept by it

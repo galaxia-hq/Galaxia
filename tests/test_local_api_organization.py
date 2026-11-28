@@ -39,9 +39,9 @@ class FoldersCallsTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        top = os.path.join(tmp.name, "ag")
-        for module, name, value in ((dashboard_home, "HOME", top), (paths, "AG_HOME", top),
-                                    (paths, "TRACE_DIR", os.path.join(top, "gatherers"))):
+        self.addCleanup(dashboard_home.point_at, dashboard_home.point_at(tmp.name))   # Galaxia's home; ag's its ag/
+        top = dashboard_home.HOME
+        for module, name, value in ((paths, "AG_HOME", top), (paths, "TRACE_DIR", os.path.join(top, "gatherers"))):
             self.addCleanup(setattr, module, name, getattr(module, name))
             setattr(module, name, value)
         self.hub = live.Hub()

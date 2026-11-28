@@ -1,11 +1,12 @@
 """`python -m agent_layer.daemon [--home H] [--no-live-updates] [--stop]`: the agent layer in its own process (DESIGN.md,
 "The daemon"), so that restarting the dashboard leaves its agents running.
 
-It builds the agent side (agent_layer/api/local/side.py's `build`) with the application's callbacks made over the
-socket (Remote: each call made of the application connected, or as callbacks.py's rule says while none is), follows ag
-(`start_watching`), and serves AgentAPI on `<home>/agent.sock` (mode 0600) in the socket's protocol (agent_layer/api/
-wire.py) to the applications that connect -- the dashboard, through agent_layer/api/client.py, which starts it,
-detached, when none runs. It holds the agents' processes and their terminals.
+It builds the agent side (agent_layer/api/local/side.py's `build`) with the application's callbacks made over the socket
+(Remote: each call made of the application connected, or as callbacks.py's rule says while none is), follows ag
+(`start_watching`), and serves AgentAPI on `<home>/agent.sock` (mode 0600; `<home>` Galaxia's: ag's is <home>/ag) in the
+socket's protocol (agent_layer/api/ wire.py) to the applications that connect -- the dashboard, through
+agent_layer/api/client.py, which starts it, detached, when none runs. It holds the agents' processes and their
+terminals.
 
     one per home      it holds `<home>/agent-daemon.lock` (flock) while it runs, and writes its pid in
                       `<home>/agent-daemon.pid`; a second one for the home exits at once, saying which runs
@@ -427,7 +428,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m agent_layer.daemon",
                                  description="The agent layer in its own process: it runs the agents, and serves "
                                              "AgentAPI to the dashboard on <home>/agent.sock.")
-    ap.add_argument("--home", help="the context manager's home (default: AG_HOME, or ~/.ag)")
+    ap.add_argument("--home", help="Galaxia's home (default: GALAXIA_HOME, or ~/.galaxia); ag's is its ag/")
     ap.add_argument("--live-updates", action=argparse.BooleanOptionalAction, default=True,
                     help="follow ag's notifications (--no-live-updates: not, as a dashboard served without them)")
     ap.add_argument("--stop", action="store_true", help="stop the home's daemon (its agents end), and wait for it")
@@ -438,8 +439,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.clock_behind:
         real = time.time
         time.time = lambda: real() - args.clock_behind
-    home = os.path.abspath(os.path.expanduser(args.home or os.environ.get("AG_HOME") or "~/.ag"))
-    os.environ["AG_HOME"] = home                    # before ag's modules read it, and in all it starts
+    home = os.path.abspath(os.path.expanduser(args.home or os.environ.get("GALAXIA_HOME") or "~/.galaxia"))
+    os.environ["GALAXIA_HOME"] = home               # before the agent layer's and ag's modules read them, and in all
+    os.environ["AG_HOME"] = os.path.join(home, "ag")    # it starts: ag's home is Galaxia's (home_kit's home.py)
     from agent_layer.api import wire
     if args.stop:
         pid = wire.stop(home)
@@ -457,9 +459,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             json.dump({"pid": os.getpid(), "started": time.time(), "protocol": wire.hello()["protocol"],
                        "socket": where["socket"], "home": home}, fh)
         _log_to(where["log"])
-        from home_kit import home as ag_home
-        ag_home.HOME = home
-        from agent_layer.api.where import reading
+        from agent_layer.api.where import point_at, reading
+        point_at(home)
         reading()                                   # ag's migrations wait for no reader of its databases (where.py)
         daemon = Daemon(home, args.live_updates)
         for name in ("SIGTERM", "SIGINT", "SIGHUP"):

@@ -8,7 +8,7 @@ An app installed is on in every group (there is no turning one off in a group): 
 agent gets its tools when its terminal next starts (tool_gateway.py).
 
     catalog(host)              {installed, broken, available, found}: the folders read again first (`found`: the
-                               names added, gone and changed since -- an app put in <home>/galaxia/apps by hand, or
+                               names added, gone and changed since -- an app put in <home>/apps by hand, or
                                edited)
     stage(host, source)        a folder or git URL staged and checked -> what it is (as `catalog` lists an app), its
                                staging `id`, and -- an app installed of that name -- what changes (`changes`)
@@ -188,7 +188,7 @@ def uninstall(host, name: str, data_too: bool = False) -> dict:
         h = host.apps.get(name)
         folder = h.manifest.folder if h is not None else next(
             (f for f in host.broken if os.path.basename(f) == name and finding.origin(f, galaxia_home.home()) == "home"), None)
-    if folder is None:                                  # (one that couldn't load: its folder, in <home>/galaxia/apps)
+    if folder is None:                                  # (one that couldn't load: its folder, in <home>/apps)
         raise InstallError(f"{name} isn't installed")
     how = installing.uninstall(galaxia_home.home(), name, folder, data=data_too)
     host.find()

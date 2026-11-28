@@ -116,18 +116,8 @@ class FirstRunTest(FirstRunBase):
         self.ghost = os.path.join(repos, "galaxia-ghost")                     # not there: its clone fails
         self.write_index([("notepad", self.notepad, True), ("shelf", self.shelf, True),
                           ("ghost", "file://" + self.ghost, True), ("extra", self.shelf, False)])
-        # a home where Notepad was an app before (its data where it kept it then), and actor-gatherer's app of its own
-        self.before = os.path.join(self.home, "apps")
-        os.makedirs(os.path.join(self.before, "notepad", "data"))
-        with open(os.path.join(self.before, "notepad", "data", "notes.txt"), "w") as fh:
-            fh.write("- milk\n")
-        write_app(self.before, "theirs", 'name = "theirs"\nlabel = "Theirs"\nversion = "1"\ndescription = "x"\n')
-
-    def listing(self, folder):
-        return sorted(os.path.relpath(os.path.join(d, f), folder) for d, _, fs in os.walk(folder) for f in fs)
 
     def test_the_defaults_installed_in_the_background_failures_said_and_retried_and_never_again(self):
-        was = self.listing(self.before)
         t = time.time()
         self.start()
         self.assertEqual(self.api("GET", "/api/home")[0], 200)                  # usable at once
@@ -142,8 +132,8 @@ class FirstRunTest(FirstRunBase):
         installed = {a["name"]: a for a in self.catalog()["installed"]}
         self.assertEqual({k: installed["notepad"][k] for k in ("origin", "kind", "source")},
                          {"origin": "home", "kind": "git", "source": self.notepad})
-        self.assertEqual(sorted(set(installed) - set(finding.shipped())), ["notepad", "shelf"])   # actor-gatherer's own:
-        #                                                                       not found (Galaxia's own apart: shipped)
+        self.assertEqual(sorted(set(installed) - set(finding.shipped())), ["notepad", "shelf"])   # (Galaxia's own apart:
+        #                                                                                              shipped)
         self.assertEqual({installed[n]["origin"] for n in set(finding.shipped()) - SLOTTED}, {"galaxia"})  # (Chat, the
         #                                                     Monitor: the screen's own places', the page's -- not listed)
         # the mark: every default tried, written once
@@ -154,12 +144,9 @@ class FirstRunTest(FirstRunBase):
             time.sleep(0.1)
         self.assertEqual({n: s["state"] for n, s in mark["apps"].items()},
                          {"notepad": "installed", "shelf": "installed", "ghost": "failed"})
-        # what Notepad kept before: copied into its data folder as it first asks for it; actor-gatherer's left as it was
+        # its data folder, made as it first asks for it
         data = self.httpd.app_host.data_folder("notepad")
-        self.assertEqual(data, os.path.join(self.home, "galaxia", "apps", "notepad", "data"))
-        with open(os.path.join(data, "notes.txt")) as fh:
-            self.assertEqual(fh.read(), "- milk\n")
-        self.assertEqual(self.listing(self.before), was)
+        self.assertEqual((data, os.listdir(data)), (os.path.join(self.home, "apps", "notepad", "data"), []))
         # the failed one: its repository there now, retried from Settings
         write_app(os.path.dirname(self.ghost), "galaxia-ghost",
                   'name = "ghost"\nlabel = "Ghost"\nversion = "1"\ndescription = "boo"\n')
@@ -177,7 +164,6 @@ class FirstRunTest(FirstRunBase):
         got = self.catalog()
         self.assertNotIn("shelf", [a["name"] for a in got["installed"]])
         self.assertEqual({a["name"]: a["state"] for a in got["available"]}, {"shelf": "", "extra": ""})
-        self.assertEqual(self.listing(self.before), was)
 
     def test_a_home_whose_first_run_was_cut_short_tries_again_and_finds_what_is_there(self):
         self.write_index([("notepad", self.notepad, True), ("shelf", self.shelf, True)])
@@ -197,7 +183,7 @@ class FirstRunTest(FirstRunBase):
         self.start()
         self.assertEqual(self.catalog()["available"], [])
         self.assertEqual(first_run.read_mark(self.home), {})
-        self.assertFalse(os.path.exists(os.path.join(self.home, "galaxia", "apps")))
+        self.assertFalse(os.path.exists(os.path.join(self.home, "apps")))
 
 
 @unittest.skipUnless(os.environ.get(CLONES_ENV), f"{CLONES_ENV}: a folder of clones of the apps' repositories")

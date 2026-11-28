@@ -3,7 +3,6 @@ kept, the open actors of a gatherer in different hues, how each moves at work, a
 import io
 import os
 import re
-import sqlite3
 import sys
 import tempfile
 import threading
@@ -15,7 +14,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from application_layer.server import avatars, galaxia_home, server  # noqa: E402
+from application_layer.server import avatars, server  # noqa: E402
 import page_source  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 
@@ -31,12 +30,12 @@ class AvatarsBase(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = dashboard_home.HOME, avatars.DIR
-        dashboard_home.HOME = os.path.join(self.tmp.name, "ag")
+        self.saved = dashboard_home.point_at(self.tmp.name), avatars.DIR
         avatars.DIR = os.path.join(self.tmp.name, "avatars")
 
     def tearDown(self):
-        dashboard_home.HOME, avatars.DIR = self.saved
+        dashboard_home.point_at(self.saved[0])
+        avatars.DIR = self.saved[1]
         self.tmp.cleanup()
 
     def pictures(self, named):
@@ -159,25 +158,6 @@ class AvatarsTest(AvatarsBase):
         self.assertTrue(all(x != y for x, y in zip(said, said[1:])))         # the next says another
         for r in range(0, len(said), avatars.STYLES):                        # each round, every style once
             self.assertEqual(sorted(said[r:r + avatars.STYLES]), said_lines)
-
-    def test_an_actor_given_its_picture_before_there_were_lines_says_one_fixed_by_it(self):
-        self.pictures({"robot/a": "red"})
-        self.said('a = ["one", "two", "three", "four"]\n')
-        os.makedirs(dashboard_home.HOME)
-        conn = sqlite3.connect(os.path.join(dashboard_home.HOME, "dashboard.db"))
-        conn.execute("CREATE TABLE avatars (gatherer TEXT NOT NULL, channel TEXT NOT NULL, avatar TEXT NOT NULL, at TEXT NOT NULL, "
-                     "PRIMARY KEY (gatherer, channel))")                    # as it was
-        conn.execute("INSERT INTO avatars VALUES ('g', 'old', 'robot/a', '2026-10-01T00:00:00+00:00')")
-        conn.commit()
-        conn.close()
-        galaxia_home.copy_once()                          # a dashboard starting: copied into the application's own
-        home = lambda: {"gatherers": [{"name": "g", "agents": [actor("old", 1), actor("new", 2)]}]}
-        first = {a["channel"]: a["avatar_hello"] for a in avatars.assign(home())["gatherers"][0]["agents"]}
-        self.assertEqual(first["old"], avatars.says("old", ["one", "two", "three", "four"], None))
-        self.assertIn(first["new"], ["one", "two", "three", "four"])
-        has, said = avatars.kept()                                           # read again: as kept
-        self.assertEqual({a["channel"]: a["avatar_hello"] for a in avatars.attach(home(), has, avatars.pictures(), said)["gatherers"][0]["agents"]},
-                         first)
 
     def test_a_bare_picture_is_its_character_without_its_circle(self):
         drawn = b'<svg data-hue="red"><circle cx="32" cy="32" r="32" fill="#fdd"/><circle cx="32" cy="32" r="32" fill="#f00"/></svg>'

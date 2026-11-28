@@ -1,7 +1,7 @@
 """Sessions started from the page: a headless agent per session, run through ag, that the page
 sends messages to. Each is an ordinary ag session -- a channel of its gatherer, shown like any
 other actor -- and the agent layer's own table, `sessions` in its database (home_kit's store:
-<home>/galaxia/agent_layer/agent.db), keeps which ones it started:
+<home>/agent_layer/agent.db), keeps which ones it started:
 
     session_id       the session's id, chosen here, which ag makes the gatherer's channel: Claude Code's own
                      (--session-id); for a harness that picks its session's id only at its first call (codex's
@@ -51,7 +51,7 @@ launcher's claim, and each call's), and refuses a second one; the dashboard asks
 it starts one (`holder`), and its own agent, run through ag, is refused like any other. The
 dashboard never takes a session from another live process, idle or not: only once it has ended. What the agent said is not kept here:
 the page reads it from the gatherer, like every actor's history. Its stderr, and every line it
-printed, go to its log in the agent layer's own folder, <home>/galaxia/agent_layer/logs/<session_id>.log.
+printed, go to its log in the agent layer's own folder, <home>/agent_layer/logs/<session_id>.log.
 
 A session can be opened in a TERMINAL instead (`terminal`): Claude Code's own interactive UI,
 `ag --quiet --gatherer G claude ...` with no `-p`, in a pseudo-terminal the page draws (xterm.js) --

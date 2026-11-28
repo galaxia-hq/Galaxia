@@ -1,12 +1,16 @@
-"""A home of a test's own: ag's paths and the dashboard's pointed at a folder that is removed after, with a group holding
-two actors -- a Claude Code one and a Codex one, each the longest conversation of a recorded session of its harness
+"""A home of a test's own: a Galaxia home -- the platform's paths pointed at a folder that is removed after, and ag's at
+its ag/, as the platform lays its home out (application_layer/server/galaxia_home.py) -- with a group holding two
+actors -- a Claude Code one and a Codex one, each the longest conversation of a recorded session of its harness
 (fixtures/harnesses/), stored through the calls ag's hooks make, at a fixed clock -- so a test of an app has agents to
-attach, message and read, as the dashboard's own tests have.
+attach, message and read, as the platform's own tests have. Never the user's own: GALAXIA_HOME and AG_HOME are the
+test's while it runs.
 
-    build(home, group, actors, cwd)   that home, made at `home` (a folder that does not exist yet) -> home
+    build(home, group, actors, cwd)   that home, made at `home` (a folder that does not exist yet), ag's in its ag/ ->
+                                      home
     HomeBase                          unittest.TestCase: setUp makes one in a temporary folder (group "g", actors "c1",
-                                      "c2"), tearDown stops what serves on it -- dashboards (`serving`), app hosts
-                                      (`hosts`), anything (`before_home_goes`) -- before removing it
+                                      "c2"; `self.home` Galaxia's home, `self.ag_home` ag's in it), tearDown stops what
+                                      serves on it -- platforms (`serving`), app hosts (`hosts`), anything
+                                      (`before_home_goes`) -- before removing it
     conn(group)                       ag's database of a group, open (sqlite3), for what a test reads of its events
 
 What builds it is ag's own code (its hooks' server calls), the same a dashboard reads; the clock held at AT while it
@@ -62,20 +66,20 @@ def _answered(history: list) -> list:
 
 
 def point_at(home: str) -> None:
-    """ag's paths and the agent layer's at `home` (made if new) -- and so the application's, under the agent layer's
-    home: what every read and write of a home in this process uses."""
+    """The agent layer's paths and the application's at Galaxia's home `home`, and ag's at its ag/ (each made if new):
+    what every read and write of a home in this process uses."""
     from ag.ag_harness import home as ag_home
     from ag.ag_harness.store import paths
     from agent_layer.api import where
-    os.makedirs(home, exist_ok=True)
-    paths.AG_HOME = home
-    paths.TRACE_DIR = os.path.join(home, "gatherers")
-    ag_home._HOMES.clear()
     where.point_at(home)
+    os.makedirs(where.ag_home(), exist_ok=True)
+    paths.AG_HOME = where.ag_home()
+    paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
+    ag_home._HOMES.clear()
 
 
 def build(home: str, group: str = GATHERER, actors: Sequence[Actor] = ACTORS, cwd: str = CWD) -> str:
-    """The home (module doc), made at `home`, ag's paths and the dashboard's pointed at it."""
+    """The home (module doc), made at `home`, the platform's paths pointed at it and ag's at its ag/."""
     from ag.ag_harness.server import serve
     from ag.ag_harness.server.__main__ import server_for
     from ag.ag_harness.store import paths
@@ -120,7 +124,7 @@ def build(home: str, group: str = GATHERER, actors: Sequence[Actor] = ACTORS, cw
                 said.append(records.name(name, "user"))
             ask({"op": "insert", "gatherer": group, "properties": props, "events": said})
     from ag.ag_harness.home import set_keys             # a model set, as `ag model` sets it: else the page opens
-    cfg = os.path.join(home, "config.toml")             # its settings by itself, to ask for one -- its CLIs never
+    cfg = os.path.join(paths.AG_HOME, "config.toml")    # its settings by itself, to ask for one -- its CLIs never
     with open(cfg, encoding="utf-8") as fh:             # found (NO_MODEL_CLI), so no test reaches a real model
         lines = fh.read().splitlines()
     with open(cfg, "w", encoding="utf-8") as fh:
@@ -141,7 +145,8 @@ def conn(group: str) -> sqlite3.Connection:
 
 class HomeBase(unittest.TestCase):
     """A test with a home of its own (module doc): group `g`, actors c1 (Codex) and c2 (Claude Code). `self.home` its
-    folder; `self.hosts` the app hosts it made (closed in tearDown); `serving(httpd)` a dashboard it serves on it."""
+    folder, Galaxia's home; `self.ag_home` ag's in it; `self.hosts` the app hosts it made (closed in tearDown);
+    `serving(httpd)` a platform it serves on it."""
 
     GROUP = "g"
     ACTORS: Sequence[Actor] = TEST_ACTORS
@@ -151,12 +156,14 @@ class HomeBase(unittest.TestCase):
         from agent_layer.api import where
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = paths.TRACE_DIR, paths.AG_HOME, where.home()
-        self.env = unittest.mock.patch.dict(os.environ, {"AG_HOME": os.path.join(self.tmp.name, "ag")})
+        home = os.path.join(self.tmp.name, "home")
+        self.env = unittest.mock.patch.dict(os.environ, {"GALAXIA_HOME": home, "AG_HOME": os.path.join(home, "ag")})
         self.env.start()
         for name in ("AG_ACTOR", "AG_DASHBOARD"):      # never the session's own the tests run in
             os.environ.pop(name, None)
         with contextlib.redirect_stderr(io.StringIO()):  # (ag's word on each event it stores)
-            self.home = build(os.path.join(self.tmp.name, "ag"), self.GROUP, self.ACTORS, cwd=self.tmp.name)
+            self.home = build(home, self.GROUP, self.ACTORS, cwd=self.tmp.name)
+        self.ag_home = os.path.join(self.home, "ag")
         self.hosts = []                                  # apps' hosts a test makes: closed in tearDown
         self.stops = []                                  # what a test serves on the home: stopped in tearDown
 
@@ -187,13 +194,13 @@ class HomeBase(unittest.TestCase):
         self.addCleanup(once)
 
     def data_folder(self, app: str) -> str:
-        """Where app `app`'s data folder is in the test's home: <home>/galaxia/apps/<app>/data (the dashboard makes it as
+        """Where app `app`'s data folder is in the test's home: <home>/apps/<app>/data (the platform makes it as
         the app first asks for it: Dashboard.data_folder)."""
         from application_layer.installer import installing
         return installing.data_path(self.home, app)
 
     def serving(self, httpd) -> None:
-        """A dashboard the test serves on its home (server.serve, its serve_forever started): shut down and closed
+        """A platform the test serves on its home (server.serve, its serve_forever started): shut down and closed
         before the home goes."""
         self.before_home_goes(lambda: (httpd.shutdown(), httpd.server_close()))
 

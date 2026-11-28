@@ -16,7 +16,7 @@ its panel's over postMessage. ONE function for both:
 
     served_file(host, app, instance, named)
         the real path of the file an app's answer to its panel's request names (galaxia_app's Response.file_at), if it
-        may serve it: under its data folder (<home>/galaxia/apps/<name>/data), the instance's folder, the app's own folder --
+        may serve it: under its data folder (<home>/apps/<name>/data), the instance's folder, the app's own folder --
         or, for an app asking `docs`, under the root it names -- which the server then serves from disk, ranges and
         all (api/apps.py). AppError 403 / 404 otherwise.
 """

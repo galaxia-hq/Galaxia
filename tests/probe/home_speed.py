@@ -4,11 +4,11 @@ by the suite:
     python tests/probe/home_speed.py reads HOME [--group G] [--out FILE]
     python tests/probe/home_speed.py server HOME --port P [--group G] [--idle 60] [--out FILE]
 
-`reads`: the agent layer's read functions alone, in this process, on HOME -- nothing written there, nothing started on it
-but a follower of its log, kept in memory (so a copy of a real home can be read): the log followed from its start (what
-a daemon does once), one whole read of the group (`gatherer_actors`), the home's first read kept between reads and the
-one after (nothing changed), each told of one channel changed (its longest one, and a short one), and the home's agents
-read whole as the background refresh did (`Kept._refresh`, where there is one).
+`reads`: the agent layer's read functions alone, in this process, on HOME (Galaxia's home, ag's in its ag/) -- nothing
+written there, nothing started on it but a follower of its log, kept in memory (so a copy of a real home can be read):
+the log followed from its start (what a daemon does once), one whole read of the group (`gatherer_actors`), the home's
+first read kept between reads and the one after (nothing changed), each told of one channel changed (its longest one,
+and a short one), and the home's agents read whole as the background refresh did (`Kept._refresh`, where there is one).
 
 `server`: a dashboard on HOME at port P (its agent daemon started by it, ended with it): its first /api/home from its
 start, and again once warm; the page's `home.watch`, its first item; the server's and the daemon's CPU over `--idle`
@@ -60,7 +60,8 @@ def _timed(fn, *args):
 
 
 def reads(home: str, group: str = "", write: bool = False) -> dict:
-    os.environ["AG_HOME"] = home
+    os.environ["GALAXIA_HOME"] = home                  # Galaxia's home, ag's in its ag/
+    os.environ["AG_HOME"] = os.path.join(home, "ag")
     sys.path[:0] = PATHS
     from agent_layer.log import data
     from agent_layer.state import follow
@@ -124,10 +125,11 @@ def _cpu(pid: int) -> float:
 
 
 def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
-    os.environ["AG_HOME"] = home
+    os.environ["GALAXIA_HOME"] = home
+    os.environ["AG_HOME"] = os.path.join(home, "ag")
     sys.path[:0] = PATHS
     env = {k: v for k, v in os.environ.items() if k not in ("AG_DASHBOARD", "AG_ACTOR", "ANTHROPIC_BASE_URL")}
-    env.update(AG_HOME=home, GALAXIA_DAEMON_STOPS_WITH_DASHBOARD="1", PYTHONPATH=os.pathsep.join(PATHS))
+    env.update(GALAXIA_DAEMON_STOPS_WITH_DASHBOARD="1", PYTHONPATH=os.pathsep.join(PATHS))
     log = open(os.path.join(os.path.dirname(home), f"dashboard-{port}.log"), "a")
     out = {}
     began = time.time()
@@ -175,7 +177,7 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
         out["idle_cpu_daemon_pct"] = round(100 * (_cpu(daemon) - cpu[1]) / idle, 1)
         with lock:
             out["idle_watch_items"] = len(items)
-        conn = sqlite3.connect(os.path.join(home, "context.db"))
+        conn = sqlite3.connect(os.path.join(home, "ag", "context.db"))
         from agent_layer.log import data
         from home_kit import store
         g = store.gatherer("x")

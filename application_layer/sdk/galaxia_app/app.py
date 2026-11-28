@@ -32,7 +32,7 @@ own calls):
                                       and here.agents.tell(text, channel?) (a context_stream to its agents), and
                                       here.events.on(types, fn) (fn(here, event) for each as it comes)
     galaxia.instances.list()          the app's open instances, in every group
-    galaxia.data.folder()             its own folder: <home>/galaxia/apps/<name>/data; data.home() the home's (1.2)
+    galaxia.data.folder()             its own folder: <home>/apps/<name>/data; data.home() the home's (1.2)
     galaxia.settings.get()            its [[settings]], as the user set them (1.2)
     galaxia.events.on(types, fn)      fn(here, event) for each event of each open instance, as it comes (1.2)
     galaxia.has("agents.interrupt")   whether the dashboard serves that call (its hello's list)

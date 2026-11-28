@@ -55,9 +55,9 @@ export interface HereBadges {
 
 /** The calls bound to one instance (`galaxia.at(instance)`): `data.*`. */
 export interface HereData {
-  /** its own folder: <home>/galaxia/apps/<name>/data */
+  /** its own folder: <home>/apps/<name>/data */
   folder(): Promise<string>;
-  /** the home the dashboard runs on: its folder (a home copied elsewhere is another). 1.2 */
+  /** Galaxia's home the platform runs on: its folder (a home copied elsewhere is another). 1.2 */
   home(): Promise<string>;
 }
 
@@ -189,9 +189,9 @@ export interface HereCalls {
 
 /** The app's own calls, bound to no instance (`galaxia`): `data.*`. */
 export interface GalaxiaData {
-  /** its own folder: <home>/galaxia/apps/<name>/data */
+  /** its own folder: <home>/apps/<name>/data */
   folder(): Promise<string>;
-  /** the home the dashboard runs on: its folder (a home copied elsewhere is another). 1.2 */
+  /** Galaxia's home the platform runs on: its folder (a home copied elsewhere is another). 1.2 */
   home(): Promise<string>;
 }
 

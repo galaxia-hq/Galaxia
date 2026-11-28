@@ -1,4 +1,4 @@
-"""The application's own database (application_layer/server/store.py, <home>/galaxia/galaxia.db): every table declared
+"""The application's own database (application_layer/server/store.py, <home>/galaxia.db): every table declared
 once, made at its first write, its schema's version kept and stepped up; what each does when an actor moves group, a
 group is merged or an actor is discarded, as the agent layer tells it (application_side.py); and a locked database never
 read as nothing kept."""
@@ -21,7 +21,7 @@ SERVER = os.path.join(ROOT, "application_layer", "server")
 class StoreBase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.was = where.point_at(os.path.join(self.tmp.name, "ag"))
+        self.was = where.point_at(self.tmp.name)
 
     def tearDown(self):
         where.point_at(self.was)
@@ -59,7 +59,7 @@ class MadeTest(StoreBase):
         self.assertEqual((saved.stored(), seen.stored(), hiding.stored(), tasks.stored()), ({}, None, {}, {}))
         self.assertFalse(os.path.exists(store.path()))
         saved.choose("g", "c1", True)
-        self.assertEqual(store.path(), os.path.join(self.tmp.name, "ag", "galaxia", "galaxia.db"))
+        self.assertEqual(store.path(), os.path.join(self.tmp.name, "galaxia.db"))     # at the top of Galaxia's home
         self.assertEqual(seen.stored(), None)             # its table not made yet: "never kept", not "nothing seen"
         self.assertEqual(saved.stored(), {"g": {"c1": saved.stored()["g"]["c1"]}})
 

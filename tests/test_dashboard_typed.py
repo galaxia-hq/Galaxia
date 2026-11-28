@@ -277,10 +277,10 @@ class TurnTest(RecordBase):
 
     def setUp(self):
         super().setUp()
-        self.saved, dashboard_home.HOME = dashboard_home.HOME, self.tmp.name
+        self.saved = dashboard_home.point_at(self.tmp.name)   # Galaxia's home; ag's its ag/
         self.addCleanup(setattr, dashboard_home, "HOME", self.saved)
-        os.makedirs(os.path.join(self.tmp.name, "gatherers", "g"))
-        conn = sqlite3.connect(os.path.join(self.tmp.name, "gatherers", "g", "context.db"))
+        os.makedirs(os.path.join(dashboard_home.HOME, "gatherers", "g"))
+        conn = sqlite3.connect(os.path.join(dashboard_home.HOME, "gatherers", "g", "context.db"))
         conn.executescript("""CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
             CREATE TABLE events (row_id INTEGER PRIMARY KEY, inserted_at TEXT NOT NULL, event_id TEXT, event_type_id INTEGER NOT NULL,
               payload_json TEXT NOT NULL, tokens INTEGER NOT NULL, text TEXT, counted INTEGER, p_channel);""")
@@ -296,7 +296,7 @@ class TurnTest(RecordBase):
         conn.close()
 
     def turns(self):
-        conn = sqlite3.connect(os.path.join(self.tmp.name, "gatherers", "g", "context.db"))
+        conn = sqlite3.connect(os.path.join(dashboard_home.HOME, "gatherers", "g", "context.db"))
         try:
             self.follow(conn)
         finally:
@@ -325,10 +325,10 @@ class StoppedTest(RecordBase):
 
     def setUp(self):
         super().setUp()
-        self.saved, dashboard_home.HOME = dashboard_home.HOME, self.tmp.name
+        self.saved = dashboard_home.point_at(self.tmp.name)   # Galaxia's home; ag's its ag/
         self.addCleanup(setattr, dashboard_home, "HOME", self.saved)
-        os.makedirs(os.path.join(self.tmp.name, "gatherers", "g"))
-        self.path = os.path.join(self.tmp.name, "gatherers", "g", "context.db")
+        os.makedirs(os.path.join(dashboard_home.HOME, "gatherers", "g"))
+        self.path = os.path.join(dashboard_home.HOME, "gatherers", "g", "context.db")
         conn = sqlite3.connect(self.path)
         conn.executescript("""CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
             CREATE TABLE events (row_id INTEGER PRIMARY KEY, inserted_at TEXT NOT NULL, event_id TEXT, event_type_id INTEGER NOT NULL,
@@ -381,10 +381,10 @@ class StoppedWithOneQueuedTest(RecordBase):
 
     def setUp(self):
         super().setUp()
-        self.saved, dashboard_home.HOME = dashboard_home.HOME, self.tmp.name
+        self.saved = dashboard_home.point_at(self.tmp.name)   # Galaxia's home; ag's its ag/
         self.addCleanup(setattr, dashboard_home, "HOME", self.saved)
-        os.makedirs(os.path.join(self.tmp.name, "gatherers", "g"))
-        self.path = os.path.join(self.tmp.name, "gatherers", "g", "context.db")
+        os.makedirs(os.path.join(dashboard_home.HOME, "gatherers", "g"))
+        self.path = os.path.join(dashboard_home.HOME, "gatherers", "g", "context.db")
         conn = sqlite3.connect(self.path)
         conn.executescript("""CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
             CREATE TABLE events (row_id INTEGER PRIMARY KEY, inserted_at TEXT NOT NULL, event_id TEXT, event_type_id INTEGER NOT NULL,

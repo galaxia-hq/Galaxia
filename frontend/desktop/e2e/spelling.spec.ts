@@ -67,7 +67,7 @@ test.beforeAll(async () => {
     "p = os.path.join(h.root, 'config.toml'); s = open(p).read()",
     "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1))",
     "home().manager('g').init('g')",
-  ].join("\n")], { cwd: REPO, env: { ...env(), AG_HOME: home } });
+  ].join("\n")], { cwd: REPO, env: { ...env(), AG_HOME: path.join(home, "ag") } });
   port = await freePort();
   dashboard = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], {
     cwd: REPO, env: { ...env(), PYTHONPATH: REPO, AG_COMMAND: `${PYTHON} -m ag.cli` },

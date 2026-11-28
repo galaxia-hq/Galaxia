@@ -101,11 +101,11 @@ class NotepadTest(HomeBase):
         for bad in ({"remind_after": "7"}, {"tell_agents": "yes"}, {"colour": "red"}):
             status, got, _ = self.d.ask("POST", "/api/apps/settings", {"app": "notepad", "settings": bad})
             self.assertEqual(status, 400, (bad, got))
-        with open(os.path.join(os.environ["AG_HOME"], "galaxia", "app_settings.json")) as fh:
+        with open(os.path.join(self.home, "app_settings.json")) as fh:
             self.assertEqual(json.load(fh)["notepad"]["settings"], {"remind_after": "30"})
 
     def test_the_home_and_a_subscription_by_channel(self):
-        self.assertEqual(self.told()["home"], os.environ["AG_HOME"])                 # data.home, as its backend asks it
+        self.assertEqual(self.told()["home"], self.home)                             # data.home, as its backend asks it
         self.assertTrue(self.d.in_task(self.inst, "c1"))
         self.assertTrue(self.d.in_task(self.inst, "c2"))
         with Panel(self.d, "notepad", self.inst) as p:                               # as its panel subscribes
@@ -166,10 +166,10 @@ class ServerModulesTest(HomeBase):
         m = parse({"name": "carried", "settings": [{"name": "browser", "type": "choice", "choices": ["chrome", "edge"],
                                                    "from_config": "dashboard.browser"},
                                                   {"name": "wake", "type": "boolean", "from_config": "dashboard.wake"}]})
-        with open(os.path.join(os.environ["AG_HOME"], "config.toml"), "a") as fh:
+        with open(os.path.join(self.ag_home, "config.toml"), "a") as fh:
             fh.write('\n[dashboard]\nbrowser = "edge"\nwake = "often"\n')
         self.assertEqual(app_settings.values_of(m, config), {"browser": "edge", "wake": False})   # one it can't take: its default
-        with open(os.path.join(os.environ["AG_HOME"], "config.toml"), "a") as fh:
+        with open(os.path.join(self.ag_home, "config.toml"), "a") as fh:
             fh.write('\n[other]\nx = 1\n')
         self.assertEqual(app_settings.set_values(m, {"wake": True}, config), {"browser": "edge", "wake": True})
         self.assertEqual(app_settings._read()["carried"]["settings"], {"browser": "edge", "wake": True})
