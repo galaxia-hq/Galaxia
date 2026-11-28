@@ -79,6 +79,9 @@ from .contributions import Contributions
 PATH_ENV = finding.PATH_ENV
 HELD_RETRY = 2.0                # a new gatherer has no database until its first call: its writes, held, tried this often
 HELD_MAX = 1000                 # the most writes held for one such gatherer: the oldest dropped past it
+#: The host's records an instance's being open and its agents are read from (`_load`): opened, named, moved, closed,
+#: an agent attached or detached.
+LOADED = ("app_opened", "app_named", "app_regrouped", "app_closed", "app_attached", "app_detached")
 WRITES_TOGETHER = 50            # the most writes queued together written in one insert (`_writing`)
 PAGE_WAIT = 30.0                # seconds a tool its panel answers waits for a panel of the instance to be open
 TOOL_WAIT = 120.0               # and for the panel's answer
@@ -1277,9 +1280,10 @@ class AppHost:
         return made
 
     def _host_records(self, gatherer: str) -> List[Tuple[str, str, Optional[str], dict]]:
-        """(kind, instance, channel, payload) of the gatherer's app records, in order (AgentAPI's `app_events`): each
-        the instance's its properties name."""
-        kinds = [k for k in HOST_RECORDS if k != "app_call"]
+        """(kind, instance, channel, payload) of the gatherer's app records that say which instances are open and who is
+        attached (LOADED: `_load` reads no other -- no tool call, no notification, of which a home keeps thousands),
+        in order (AgentAPI's `app_events`): each the instance's its properties name."""
+        kinds = [k for k in HOST_RECORDS if k in LOADED]
         return [(e.type, e.properties["instance"], e.properties.get("channel"), e.payload)
                 for e in self.agent_api.app_events(gatherer, kinds)
                 if isinstance(e.payload, dict) and e.properties.get("instance")]
