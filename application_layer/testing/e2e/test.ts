@@ -159,18 +159,19 @@ export function fixmeIn(engines: Engine[], why: string) {
  * hears no pointerleave, a drag's capture is not kept, the frame left is not told (a plain cross-site frame the same) --
  * nor does the clock it holds reach such a frame as it does one in the page's process. Called at the file's top. */
 export function oneProcess(): void {
-  test.use({
-    launchOptions: [
-      async ({ browserName }, use) =>
-        use(
-          browserName === "chromium"
-            ? { args: ["--disable-features=OriginIsolationHeader"] }
-            : {},
-        ),
-      { scope: "worker" },
-    ],
-  });
+  test.use({ launchOptions: ONE_PROCESS });
 }
+// (one fixture for every file that asks it: Playwright tells a worker's fixtures apart by their functions, and a file's
+// own made anew would keep the next such file from the worker the last one ran in -- "inconsistent test.use() options")
+const ONE_PROCESS: Parameters<typeof test.use>[0]["launchOptions"] = [
+  async ({ browserName }, use) =>
+    use(
+      browserName === "chromium"
+        ? { args: ["--disable-features=OriginIsolationHeader"] }
+        : {},
+    ),
+  { scope: "worker" },
+];
 /** Why a test's own paste or copy -- a ClipboardEvent it dispatches, with a DataTransfer it filled -- can't be made in
  * Firefox: Firefox gives such an event (an untrusted one) a clipboard of its own, empty, whatever it was made with. */
 export const SYNTHETIC_PASTE =
