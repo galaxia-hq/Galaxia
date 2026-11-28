@@ -77,6 +77,11 @@ function widthGrip(
 }
 // its buttons: hidden (or kept open), over the frame's top right corner (its fold the Sidebar's own); and every actor
 // over the whole page (or back), in the top bar
+/** What the hide button covers of the Sidebar's frame's top right, the list whole: 16px in from its right edge, 28px wide
+ * (slots.css: where the page's own list had it, at the end of its head's row of buttons) -- the frame told it as its
+ * corner (the kit's --ag-corner), so the head's buttons end right before it. Folded, the rail: it sits from the column's
+ * middle, the frame's fold up to there (slots.css, apps/sidebar's frame.css), told no corner. */
+export const HIDE_CORNER = 44;
 function drawButtons() {
   const box = document.getElementById("list-btns");
   if (box) drawHideButton(box, listHidden, setListHidden);

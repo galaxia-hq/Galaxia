@@ -25,6 +25,9 @@ export interface SnapshotPopupEvents {
 export interface SnapshotHost {
   /** The snapshot's data: its home, the avatars' pictures. */
   readonly snapshot: { home: unknown; avatars?: Record<string, string> } & Record<string, unknown>;
+  /** What the page's own buttons cover at its panels' top right, in px (their --ag-corner); none said: a panel's × alone
+   * (40px). */
+  readonly corner?: number;
   /** This frame a popup's (kept loaded and waiting, then opened): once the page opens it, its name and its end of the
    * port to the panel that opened it; null, a panel's frame. */
   popupOf(w: Window): Promise<{ name: string; port: MessagePort }> | null;
@@ -143,7 +146,7 @@ export function snapshotConnect(
   });
   const opened = host.popupOf(window);
   // what the page's buttons cover at a panel's top right, as the kit says it (page.js's --ag-corner)
-  document.documentElement.style.setProperty("--ag-corner", opened ? "0px" : "40px");
+  document.documentElement.style.setProperty("--ag-corner", `${opened ? 0 : (host.corner ?? 40)}px`);
   // what a frame's kit tells the page by itself: a press in it, Esc and the page's keys, a popup's page's height
   addEventListener("pointerdown", (ev) => host.pressed(window, ev.clientX, ev.clientY), true);
   addEventListener("keydown", (ev) => {

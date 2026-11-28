@@ -1,6 +1,6 @@
 // The list of actors (page.html: "the agent list", "the list folded, or over the whole page") -- every actor full screen
 // the Monitor's now (apps/monitor: the overlay slot's frame), opened from the top bar.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, homeRouted, oneProcess, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, NOW, masks, open, streamHome } from "./home";
 import { listCalls, Refused } from "./list-calls";
@@ -44,6 +44,82 @@ test("folds to a rail of avatars, and opens again", async ({ page }) => {
   await expect(page).toHaveScreenshot("list-folded.png", { mask: masks(page) });
   await side(page).locator("#list-btns .lb-fold").click();
   await expect(side(page).locator("#agents")).toBeVisible();
+});
+
+// The head's buttons together, as the page's own list had them: the Sidebar's (a new folder, fold: in its frame) and the
+// column's hide button (the page's, over the frame's corner: features/layout/side.ts) right after its fold -- 16px in
+// from the column's right, the head's 8px between a new folder and fold, its buttons' 2px between fold and hide; over the
+// rail, fold and hide side by side in its middle. The list at its narrowest and its widest; the rail too.
+test("the head's buttons sit together: the column's hide right after the Sidebar's fold, in the list and over the rail, narrow or wide", async ({
+  page,
+}) => {
+  const column = page.locator(".layout > .side");
+  const edges = async (l: Locator) => {
+    const b = (await l.boundingBox())!;
+    return { left: Math.round(b.x), right: Math.round(b.x + b.width), top: Math.round(b.y), w: Math.round(b.width) };
+  };
+  // each button's width, the gaps between them, how far the hide's top is from the fold's, and how far they are from
+  // the column's left and right (inside its rule)
+  const head = async () => {
+    const c = await edges(column);
+    const inner = c.left + (await column.evaluate((el) => el.clientWidth));
+    const hide = await edges(page.locator(".lb-hide:visible"));
+    const fold = await edges(side(page).locator(".lb-fold:visible"));
+    const newFolder = side(page).locator("#agents .gf-new:visible");
+    const folder = (await newFolder.count()) ? await edges(newFolder) : null;
+    return {
+      widths: [fold.w, hide.w],
+      gaps: [folder ? fold.left - folder.right : null, hide.left - fold.right],
+      tops: hide.top - fold.top,
+      ends: [fold.left - c.left, inner - hide.right],
+    };
+  };
+  // the list's width and the rail's, kept in this browser as their edges dragged keep them (null: as at first)
+  const widths = async (listW: number | null, railW: number | null) => {
+    await page.evaluate(
+      ([l, r]) => {
+        for (const [k, v] of [
+          ["ag-dashboard-side-width", l],
+          ["ag-dashboard-rail-width", r],
+        ] as const)
+          if (v) localStorage.setItem(k, String(v));
+          else localStorage.removeItem(k);
+      },
+      [listW, railW],
+    );
+    await page.reload();
+    await expect(side(page).locator(":is(#agents .agent, #rail .r-actor):visible").first()).toBeVisible();
+  };
+  await open(page);
+  for (const w of [null, 200, 5000]) {
+    // the list: 320px, its narrowest, its widest (the page's width less 260px)
+    if (w) await widths(w, null);
+    await expect
+      .poll(
+        async () => {
+          const h = await head();
+          return { ...h, ends: h.ends[1] };
+        },
+        { message: `the list at ${w ?? 320}px` },
+      )
+      .toEqual({ widths: [28, 28], gaps: [8, 2], tops: 0, ends: 16 });
+  }
+  await widths(null, null);
+  await side(page).locator("#agents .lb-fold").click();
+  await expect(page.locator("html.list-folded")).toHaveCount(1);
+  for (const w of [null, 360]) {
+    // the rail: 76px, its widest -- the two in its middle, as far from its left as from its right
+    if (w) await widths(null, w);
+    await expect
+      .poll(
+        async () => {
+          const h = await head();
+          return { ...h, ends: Math.abs(h.ends[0] - h.ends[1]) <= 1 };
+        },
+        { message: `the rail at ${w ?? 76}px` },
+      )
+      .toEqual({ widths: [28, 28], gaps: [null, 0], tops: 0, ends: true });
+  }
 });
 
 test("the rail groups the actors by gatherer, names each, says who it is hovered, and shows one clicked", async ({

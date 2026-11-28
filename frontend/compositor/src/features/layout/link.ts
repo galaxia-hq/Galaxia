@@ -51,6 +51,9 @@ export interface AppFrameHooks {
   menu?: (button: HTMLElement, head: string, items: Offered[], key: string) => void;
   /** (1.4) A slot's panel (slots.ts): the corner's height, as its app asks it (ui.compact_height) -> the one given. */
   slotHeight?: (px: number) => number;
+  /** A slot's panel the page draws no × or minimize button over (the side's): what its own buttons there cover of its
+   * top right corner, told it in their place (side.ts's HIDE_CORNER). */
+  corner?: number;
   /** (1.4) What its panel dragged, let go on the page itself -> whether the page took it. */
   dropOnPage?: (item: Record<string, unknown> & { kind: string }, from: { instance: Instance }) => Promise<boolean>;
   /** (step 11) What its panel drags carried over the page as a drag of the page's own: a row of the Sidebar's. */
@@ -170,9 +173,9 @@ export interface LayoutPage {
   appHost: AppHostPart;
   /** an app's panel made (host.ts's AppPane), for an app the host found */
   newPanel(app: AppManifest, instance: Instance, hooks: AppFrameHooks): AppFrame;
-  /** the Sidebar's frame in a snapshot that carries its panel (apps/snapshot-side.ts), its shape asked by `setMin`;
-   * null, none carried */
-  snapshotPanel(hooks: { setMin(on: boolean): boolean }):
+  /** the Sidebar's frame in a snapshot that carries its panel (apps/snapshot-side.ts), its shape asked by `setMin`, its
+   * corner what the page's buttons cover of it (as AppFrameHooks's); null, none carried */
+  snapshotPanel(hooks: { setMin(on: boolean): boolean; corner: number }):
     | (Pick<AppFrame, "node" | "frame" | "destroy"> & {
         minimized(on: boolean, can: boolean): void;
       })

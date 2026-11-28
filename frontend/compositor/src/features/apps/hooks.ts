@@ -52,6 +52,10 @@ export interface PaneHooks {
   menu?: (button: HTMLElement, head: string, items: Offered[], key: string) => void;
   /** (1.4) A slot's panel (the layout's slots.ts): the corner's height, as its app asks it -> the height given. */
   slotHeight?: (px: number) => number;
+  /** A slot's panel whose ×, minimize button and menu the page leaves out (the side's: slots.css): what the page's own
+   * buttons over its top right cover in their place, in px from its right edge (the list's column's hide button:
+   * features/layout/side.ts's HIDE_CORNER) -- told it as its corner while it is whole (minimized: none). */
+  corner?: number;
   /** (1.4) What its panel dragged (ui.drag) let go on the page itself: an actor shown, a link or a file opened, as a
    * click on it would -> whether the page took it. */
   dropOnPage?: (item: DragItem, from: AppPane) => Promise<boolean> | boolean;

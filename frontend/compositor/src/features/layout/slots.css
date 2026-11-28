@@ -143,14 +143,22 @@
   flex: 1 1 auto;
   height: auto;
 }
+/* the hide button where the page's own list had it, last of its head's row of buttons: 16px in, 2px down (the
+   frame's head keeps that much clear: side.ts's HIDE_CORNER, told it as its corner, then the buttons' 2px gap); the
+   rail's head its fold and it side by side in its middle -- the fold up to the middle (the frame's), it from there */
 :root[data-side-framed] .side > .list-top,
 :root[data-side-framed].list-folded .side > .list-top {
   display: flex;
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 2px;
+  right: 16px;
   z-index: 2;
   padding: 0;
+}
+:root[data-side-framed].list-folded .side > .list-top {
+  top: 6px;
+  right: auto;
+  left: 50%;
 }
 :root[data-side-framed] .side > .list-top .lb-fold {
   display: none;

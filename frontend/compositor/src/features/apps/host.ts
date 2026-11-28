@@ -280,7 +280,7 @@ export class AppPane {
     const corner =
       this.mini || this.agentPane
         ? 0
-        : (this.canMin ? CORNER.both : CORNER.x) + (this.moreBtn.hidden ? 0 : CORNER.more);
+        : (this.hooks.corner ?? (this.canMin ? CORNER.both : CORNER.x) + (this.moreBtn.hidden ? 0 : CORNER.more));
     if (corner !== this.told.corner) this.push("corner", { value: corner });
     this.told = { ...this.told, corner };
   }

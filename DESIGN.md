@@ -1645,7 +1645,9 @@ used (features/layout's starts.ts, StartBoxes.tsx, new-form.ts, crew.ts, and Pop
 Sidebar start things, the page's drop-downs are menus alone) and the page's state's fields for it (adding, renaming,
 folderEdit, starting). What the page still does around the list is the layout's: **the list's column** (side.ts,
 SideButtons.tsx: its shape, the Sidebar's mode, kept in this browser; its width and the rail's, dragged at its edge;
-hidden and sliding out; the hide button over the frame's corner, the Monitor's button in the top bar); **the page's own
+hidden and sliding out; the hide button over the frame's corner -- where the page's own list had it, last of the head's
+buttons, the frame told what it covers as its corner (HIDE_CORNER: the head's buttons end right before it), over the rail
+from the column's middle, the frame's fold up to there -- the Monitor's button in the top bar); **the page's own
 home** taken and what the reader has seen (seen.ts: each home's actors keyed, its tasks the newest answer's, the looks
 kept by the server, the hiding this browser kept before handed to it -- the core part `home`, core/features/home.ts,
 which the shell, Notifications and Settings call); Manage groups' button (manage.ts); the page's menus' look

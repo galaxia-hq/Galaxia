@@ -22,9 +22,11 @@ interface Side {
   html: string;
   script: string;
 }
-/** What the layout's slot hands the Sidebar's frame: its shape asked (ui.set_mode) -> whether it is folded now. */
+/** What the layout's slot hands the Sidebar's frame: its shape asked (ui.set_mode) -> whether it is folded now; what the
+ * page's buttons cover of its top right (its corner: the list's column's hide button, the layout's side.ts). */
 export interface SnapshotHooks {
   setMin(on: boolean): boolean;
+  corner: number;
 }
 
 const sideOf = (): Side | null => {
@@ -224,6 +226,7 @@ export function snapshotPanel(hooks: SnapshotHooks): {
   const own = (w: Window) => w.frameElement === frame;
   const host: SnapshotHost = {
     snapshot: data(),
+    corner: hooks.corner,
     popupOf: (w) => frameOf(w)?.opened || null,
     follow: (call, args, w, fn) => {
       if (call === "ui.theme") {

@@ -22,7 +22,7 @@ import { galaxia } from "../../core/features";
 import { frameHooks } from "./app-hooks";
 import { L, snap } from "./link";
 import { placeNewTab } from "./new-tab";
-import { listShape, setListShape } from "./side";
+import { HIDE_CORNER, listShape, setListShape } from "./side";
 import type { AppFrame, AppManifest, Instance } from "./types";
 
 export const SLOTS = ["side", "overlay", "corner", "new_tab"] as const;
@@ -197,8 +197,10 @@ function put(slot: Slot, app: AppManifest, instance: Instance, vouched?: Promise
     ...frameHooks(),
     close: () => (slot === "overlay" ? closeOverlay() : undefined), // (the others are always there)
     slotHeight: (px) => cornerHeight(px),
-    // the Sidebar's shape: "compact", the rail
-    ...(framed ? { setMin: (on: boolean) => setListShape(on ? "folded" : "list") === "folded" } : {}),
+    // the Sidebar's shape: "compact", the rail; its corner, the hide button's alone (its ×, minimize, menu: none)
+    ...(framed
+      ? { setMin: (on: boolean) => setListShape(on ? "folded" : "list") === "folded", corner: HIDE_CORNER }
+      : {}),
     ...(vouched ? { vouched } : {}),
   });
   pane.node.classList.add("slot-pane");
@@ -295,7 +297,10 @@ export function placeSideAtStart(): void {
 // shape the list's (ui.set_mode: folded to the rail, ui.mode told it).
 function placeSnapshotSide(): void {
   if (!sideFramed() || placed.size) return;
-  const pane = L.snapshotPanel({ setMin: (on) => setListShape(on ? "folded" : "list") === "folded" });
+  const pane = L.snapshotPanel({
+    setMin: (on) => setListShape(on ? "folded" : "list") === "folded",
+    corner: HIDE_CORNER,
+  });
   if (!pane) return;
   const box = boxOf("side");
   pane.node.classList.add("slot-pane");

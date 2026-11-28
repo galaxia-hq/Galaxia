@@ -1,6 +1,8 @@
 /* THE SIDEBAR'S FRAME: the list's column is the whole frame -- the page's column around it (its width, its edge, hiding
-   and sliding out) -- the list or the rail as its mode says; the page's hide button over its top right corner, which
-   the list's head keeps clear (--ag-corner, as the kit says it) */
+   and sliding out) -- the list or the rail as its mode says. The page's hide button is over its top right corner, the
+   last of the head's buttons: the list's head ends right before it, its buttons' own gap (2px) before what it covers
+   (--ag-corner, as the kit says it); over the rail it sits from the middle on (the page's slots.css), the fold up to
+   there, the two side by side in the middle as the list's buttons are over the rail */
 html,
 body {
   height: 100%;
@@ -17,11 +19,11 @@ body > .side {
 }
 :root.list-folded .side > .list-top {
   display: flex;
-  justify-content: flex-start;
-  padding: 6px 8px 0;
+  justify-content: flex-end;
+  padding: 6px 50% 0 0;
 }
 .aside-head {
-  padding-right: calc(var(--ag-corner, 0px) + 4px);
+  padding-right: calc(var(--ag-corner, 0px) + 2px);
 }
 
 /* A POPUP'S PAGE (?popup=1: popup/boot.ts): as tall as what it draws -- the page sizes its frame to it -- in the popup's
