@@ -223,7 +223,8 @@ def openings(conn, channel: str) -> List[int]:
     stored (their `kind`) or as its harness's rules read their text -- not one written as a turn ran (MID_TURN), an
     answer to what it asked (ASK_REPLY), nor a subagent's report handed back. By the type's index where that reads
     fewer rows than the channel's (`_by_type`): a long session's every row is not read for its few messages."""
-    tid = next(iter(r for r, in conn.execute("SELECT event_type_id FROM event_types WHERE name = 'user_message'")), None)
+    tid = next(iter(r for r, in conn.execute("SELECT event_type_id FROM event_types WHERE name = 'user_message'")),
+               None)
     if tid is None:
         return []
     cols = data._columns(conn, "events")
@@ -285,6 +286,7 @@ def page(conn, channel: str, after: int = 0, before: Optional[int] = None, types
     (`reads`; None: none read)."""
     after = max(0, int(after or 0))
     limit = max(1, min(int(limit), MOST))
+    preview = None if preview is not None and preview <= 0 else preview      # (0: none cut, as with None)
     top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
     out = {"events": [], "first": after + 1, "next": after, "more": False, "newest": top, "remade": after > top,
            "withdrawn": [], "reads": [], "reads_next": max(reads_after or 0, 0), "reads_more": False}
@@ -330,7 +332,7 @@ def body(conn, channel: str, row: int, path: Sequence[Any]) -> Any:
     for step in path:
         if isinstance(value, dict) and isinstance(step, str) and step in value:
             value = value[step]
-        elif isinstance(value, list) and isinstance(step, int) and not isinstance(step, bool) and 0 <= step < len(value):
+        elif isinstance(value, list) and type(step) is int and 0 <= step < len(value):
             value = value[step]
         else:
             raise NoSuch(f"event {row}: nothing at {list(path)}")

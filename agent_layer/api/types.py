@@ -11,7 +11,8 @@ the same values go over the agent layer's socket once it runs as its own process
     Change         one change in the `changes` feed
     Event          one event of ag's log; Cut, where `events` cut one of its bodies
     EventPage      a page of an agent's events, from a cursor; Withdrawn, Read: what ag keeps beside them
-    AgentNow       what is the agent's now and not an event, as the home lists it; AgentTerminal, what its terminal shows
+    AgentNow       what is the agent's now and not an event, as the home lists it; AgentTerminal, what its terminal
+                   shows
     EventTypeSpec  an event type `insert` declares to ag before its events, with its PropertySpecs
     Node           one node of the organization tree
     Started, Sent, Renamed, ModelSet   what `start`, `send`, `rename` and `set_model` answer; every other command
@@ -191,7 +192,8 @@ class AgentNow(Base):
     code: StatusCode                           # the state's own
     turn_over: bool = True
     running: bool = False                      # at work, or a build running for it
-    stopped: Optional[Dict[str, Any]] = None   # how its turn stopped short: {kind (interrupted, error), at, text, status}
+    stopped: Optional[Dict[str, Any]] = None   # how its turn stopped short: {kind (interrupted, error), at, text,
+    #                                            status}
     cut_off: Optional[str] = None              # how its turn was cut off: "esc", "closed" (the state's `stopped`)
     cut: Optional[float] = None                # when its newest call was hung up on (Esc), as its turn ran
     stop: Optional[Dict[str, Any]] = None      # how its harness's record says the turn stopped, where that ended it

@@ -330,7 +330,7 @@ def _events_page(c: Any, a: dict, channel: str, group: str, after: int, turns: O
                            types=[str(t) for t in a["types"]] if a.get("types") is not None else None,
                            skip=[str(t) for t in a["skip"]] if a.get("skip") is not None else None,
                            turns=turns, limit=int(a.get("limit") or EVENTS_LIMIT),
-                           preview=PREVIEW if preview is None else (int(preview) or None),
+                           preview=PREVIEW if preview is None else (max(0, int(preview)) or None),
                            stored=bool(a.get("stored")), reads_after=reads_after)
     return page.to_dict()
 

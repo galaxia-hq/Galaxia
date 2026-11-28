@@ -194,6 +194,7 @@ class LongSession(unittest.TestCase):
                     if not any(x["path"][:len(k["path"]) + 1] == k["path"] + [i] for x in c["cut"]):
                         self.assertEqual(item, whole_value[i])      # (an item cut too is told on its own)
         self.assertGreater(told, 100)
+        self.assertEqual(self.page(preview=0, **span), whole)                  # 0: none cut, as None
         with self.assertRaises(events.NoSuch):
             events.body(self.conn, self.channel, rows[200], ["parts", 99, "text"])
         with self.assertRaises(events.NoSuch):
