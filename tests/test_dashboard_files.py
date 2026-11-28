@@ -145,7 +145,8 @@ class FilesTest(unittest.TestCase):
         conn = sqlite3.connect(self.db)
         conn.executescript("""CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
             CREATE TABLE events (row_id INTEGER PRIMARY KEY, inserted_at TEXT NOT NULL, event_id TEXT, event_type_id INTEGER NOT NULL,
-              payload_json TEXT NOT NULL, tokens INTEGER NOT NULL, text TEXT, counted INTEGER, p_channel);""")
+              payload_json TEXT NOT NULL, tokens INTEGER NOT NULL, text TEXT, counted INTEGER, p_channel);
+            CREATE UNIQUE INDEX events_id ON events (ifnull(p_channel, ''), event_id);""")
         conn.close()
         self.add(("model_call", {"kind": "turn", "harness": "claude"}))       # its hook recorded its call, and the harness
         self.add(
@@ -174,8 +175,10 @@ class FilesTest(unittest.TestCase):
         for typ, payload in events:
             got = conn.execute("SELECT event_type_id FROM event_types WHERE name = ?", (typ,)).fetchone()
             tid = got[0] if got else conn.execute("INSERT INTO event_types (name, created_at) VALUES (?, '')", (typ,)).lastrowid
-            conn.execute("INSERT INTO events (inserted_at, event_type_id, payload_json, tokens, p_channel) VALUES "
-                         "(?, ?, ?, 1, ?)", (at, tid, json.dumps(payload), channel))
+            eid = f"file_touched:{payload['call']}:{payload.get('how') or '-'}:{payload.get('path') or '-'}" \
+                if typ == "file_touched" else None             # (a touch's id, as ag's hook makes it)
+            conn.execute("INSERT INTO events (inserted_at, event_id, event_type_id, payload_json, tokens, p_channel) VALUES "
+                         "(?, ?, ?, ?, 1, ?)", (at, eid, tid, json.dumps(payload), channel))
         conn.commit()
         conn.close()
 
@@ -676,6 +679,45 @@ class FilesTest(unittest.TestCase):
         cmds = files.files("g", "c1", 2, cwd="/w")["commands"]
         self.assertEqual([(c["text"], c["output"]) for c in cmds], [("Load calc · add", "Loaded mcp__calc__add"), ("calc · add", "5"),
                                                                     ("Write memory/food.md", "ok"), ("Read ~/notes/todo.md", "1\tx")])
+
+
+
+class FarGitTest(FilesTest):
+    """FilesTest's, what git did read by the touches' ids (files.py's `_git_far`), as a database read first is: the
+    same."""
+
+    def setUp(self):
+        super().setUp()
+        far, was = files._git_far, files.GIT_FAR
+        self.far = []
+
+        def counted(*a):
+            got = far(*a)
+            self.far.append(got is not None)
+            return got
+        files._git_far, files.GIT_FAR = counted, -1
+        self.addCleanup(setattr, files, "_git_far", far)
+        self.addCleanup(setattr, files, "GIT_FAR", was)
+        files._GIT.clear()
+        self.addCleanup(files._GIT.clear)
+
+    def test_by_the_touches_ids_what_the_records_read_finds(self):
+        self.test_what_git_changes_as_another_session_s_calls_run_is_git_s()
+        self.assertTrue(self.far and all(self.far))            # read by the ids
+        conn = store.gatherer("g")
+        self.addCleanup(conn.close)
+        types = dict(conn.execute("SELECT name, event_type_id FROM event_types"))
+        top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0]
+        calls = {f[2]: f[0] for f in files._git_calls(conn, types["tool_call"], 0, top)}
+        self.assertEqual(files._git_far(conn, types["file_touched"], 0, top, calls),
+                         files._git_near(conn, types["file_touched"], 0, top, calls))
+        w = sqlite3.connect(self.db)                           # a touch stored by another than ag's hook: no such id
+        w.execute("INSERT INTO events (inserted_at, event_type_id, payload_json, tokens, p_channel) SELECT inserted_at, "
+                  "event_type_id, payload_json, 1, p_channel FROM events WHERE event_type_id = ? ORDER BY row_id LIMIT 1",
+                  (types["file_touched"],))
+        w.commit()
+        w.close()
+        self.assertIsNone(files._git_far(conn, types["file_touched"], 0, top + 1, calls))   # by the records, then
 
 
 if __name__ == "__main__":

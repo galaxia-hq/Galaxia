@@ -30,6 +30,8 @@ interface ChatData {
   records: ReadonlyMap<string, Listed>;
   /** the harnesses' facts, as the home has them; null till a stream sent them */
   harnesses: Harnesses | null;
+  /** how many times a stream sent them: what changes when they do (a pane drawn again) */
+  harnessesSeq: number;
   /** the actor's view, as the stream sent it: put last, as the actor shown latest */
   take: (actor: string, view: ChatView | null) => void;
   /** the actor as the home lists it, as the stream sent it */
@@ -54,6 +56,7 @@ export const useChatData = create<ChatData>()((set) => ({
   views: new Map(),
   records: new Map(),
   harnesses: null,
+  harnessesSeq: 0,
   take: (actor, view) => set((st) => ({ views: keptWith(st.views, actor, { view, seq: ++taken }) })),
   list: (actor, record) => set((st) => ({ records: keptWith(st.records, actor, { actor: record, seq: ++taken }) })),
 }));

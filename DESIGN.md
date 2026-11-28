@@ -1169,6 +1169,22 @@ give the latest files.WINDOW turns (`turns_from`, `turns_count`); Chat fetches t
 not fetched yet drawn loading). The first read after the agent layer starts still passes over the whole session (kept
 on disk: not yet). Measured: tests/probe/chat_long_speed.py (in Chrome), the report of the branch chat-long.
 
+As built (a long session's pane, cold): **what a pane reads of a session is kept on disk too, and read a stretch at
+a time.** After the agent layer started -- every time the platform starts -- the first read of a session passed over all
+of it again, holding every event and file touched at once (a session of 700k events: past 4 GB), and an earlier turn's
+files were read from the session's start every time. Now files.py's carry and chat_view.py's reducer memory are kept
+on disk in the agent layer's own folder (`own.folder()`/chat_kept/, `disk_keep`, `disk_kept`), read back where nothing
+is kept in memory and read on from as before; dropped by chat-long's rules (`_Stale`, the database made again: its row
+kept up to no longer the same) and on any change of the code that made them (`disk_format`, a digest of the log and
+state modules and harness_kit). A read with nothing kept moves what is kept on through the session CHUNK_ROWS rows at a
+time (`_chunked`, each stretch read between its own rows: by their order where dense, `DENSE`), and the reducer's
+replay from the start a batch at a time the same way (tail.events_after's `upto`). What is kept moves on MARK_TURNS
+turns at most at a time, leaving a mark (`_Mark`), and an earlier turn's files are read from the mark before it to the
+mark after it (`_older`). Chat's view asks for the turns alone (NO_TURN) and so never reads `_git`, which a database's
+first read reads by ag's hook's touch ids, from the index alone (`_git_far`); data.py's newest conversation event, failed
+calls and user's messages of a channel are read on by rows (`_conversation_since`, `_rows_of`). Measured on a read-only
+snapshot of a real home and tests/probe/long_session.py's sessions: the report of the branch chat-cold.
+
 As built (step 5a, the server and the page): **each call answered**, but Settings' (`config.*`, `manage_apps`'s
 `apps.*`: the Settings piece's). The server's, a module of `apps/` for each capability, each what answers the page's
 route: `home.py`, `organize.py` (the routes' bodies moved there, api/home.py, sessions.py and apps.py handing it

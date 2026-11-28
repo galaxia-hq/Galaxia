@@ -81,6 +81,10 @@ export function ChatMain({ frame }: { frame: HTMLElement }) {
   // the stream's view as it comes, and what Chat keeps of the actor (what was sent from here, the turn picked, the Esc
   // sent), as they change -- not only as the page last drew them
   const taken = useChatData((s) => s.views.get(drawn.key));
+  // and drawn again as the actor's record and the harnesses' facts come, which may be after its view (whether it can be
+  // messaged here is theirs to say)
+  useChatData((s) => s.harnessesSeq);
+  useChatData((s) => s.records.get(drawn.key)?.seq ?? 0);
   const own = useActorChat(drawn.key);
   const view = taken && taken.view !== drawn.view ? taken.view : drawn.view;
   const feed = feedOf({ ...drawn, view }, own, useInterrupting(drawn.key, own.interrupting));

@@ -9,7 +9,7 @@ import * as files from "./files-view";
 import type { Pane } from "./link";
 import * as ownViews from "./own-views";
 import { key } from "../core/model/keys";
-import { recordSeq, viewCame } from "./data";
+import { recordSeq, useChatData, viewCame } from "./data";
 import * as chatStore from "./store";
 import type { Actor } from "./types";
 import * as views from "./views";
@@ -17,10 +17,15 @@ import * as views from "./views";
 const asChat = (p: PagePane) => p as unknown as Pane;
 const actorOf = (a: PageActor | Record<string, never> | null) => a as unknown as Actor;
 
-/** A feed, what it draws from with the actor as Chat's stream lists it last: the pane drawn again when that changes. */
-const withRecord = (feed: views.FeedDef): views.FeedDef => ({
+/** A feed, what it draws from with the actor as Chat's stream lists it last, and the harnesses' facts as a stream sent
+ * them last (whether it can be messaged here: those may come after its view): the pane drawn again when either changes. */
+export const withRecord = (feed: views.FeedDef): views.FeedDef => ({
   ...feed,
-  signature: (p) => [feed.signature ? feed.signature(p) : null, p.g && p.c ? recordSeq(key(p.g, p.c)) : 0],
+  signature: (p) => [
+    feed.signature ? feed.signature(p) : null,
+    p.g && p.c ? recordSeq(key(p.g, p.c)) : 0,
+    useChatData.getState().harnessesSeq,
+  ],
 });
 
 export function provideChat(): void {

@@ -30,6 +30,7 @@ it -- or, a message taken back (Esc) and sent again, the send after the take-bac
 time. Its id is the send's (`send_id`) until sends carry one of their own (CHAT_VIEW.md, step 3).
 """
 
+import array
 import collections
 import copy
 import functools
@@ -269,12 +270,18 @@ def _status(conn, channel: str, session: Optional[dict], now: float) -> Tuple[re
     return reducer.as_read(state, channel, now, session, _outside(session, process, now))
 
 
+#: A stretch of rows read by their own order (not the channel's index: every one of its rows) where it holds no more
+#: than this many rows for each of the channel's (`replayed`, files.py's `_chunked`).
+DENSE = 4
 #: How many channels' reducer memories are kept (`replayed`), the latest read last.
 KEPT_REPLAYS = 32
 #: Rows of the database after the row a memory was kept at, of every channel, few enough to read them by their own
 #: order (tail.events_after's `near`): more, by the channel's index.
 NEAR_ROWS = 200_000
 _REPLAYS: "collections.OrderedDict[tuple, tuple]" = collections.OrderedDict()   # (database, channel) -> (row, memory)
+#: The reducer's memory is kept on disk too (files.py's `disk_keep`), as it moves on this many rows since last kept.
+SAVE_ROWS = 2000
+_SAVED: Dict[tuple, int] = {}                        # (database, channel) -> the row its memory was last kept on disk at
 _REPLAYS_LOCK = threading.Lock()
 
 
@@ -287,25 +294,43 @@ def replayed(conn, channel: str) -> Optional[reducer.Tracked]:
     key = (path, channel)
     with _REPLAYS_LOCK:
         held = _REPLAYS.get(key) if path else None
+    if held is None and path:                        # not read in this process: as kept on disk (files.py's)
+        got = files.disk_kept(conn, "replay", key)
+        if got is not None and isinstance(got[1], tuple) and len(got[1]) == 2 and isinstance(got[1][0], dict) \
+                and reducer.of_this_reducer(got[1][0]):
+            held = (got[0], got[1][0], got[1][1])
+            _SAVED[key] = got[0]
     after, memory = 0, reducer.memory_of(None)
     if held is not None and held[0] <= top:          # (more rows than there are: made again)
         after, memory = held[0], copy.deepcopy(held[1])
     heard = held is not None and held[0] <= top and held[2]
-    while True:
-        events = tail.events_after(conn, after, follow.BATCH, [channel], near=bool(after) and top - after <= NEAR_ROWS)
+    near = bool(after) and top - after <= NEAR_ROWS
+    rows = None if near else array.array("q", (r[0] for r in conn.execute(     # (the channel's index alone)
+        f"SELECT row_id FROM events WHERE ifnull({data.CHANNEL}, '') = ? AND row_id > ? ORDER BY row_id",
+        (channel, after))))
+    at = 0
+    while True:                                      # far behind: a batch at a time, each by its own stretch of rows
+        upto = rows[min(at + follow.BATCH, len(rows)) - 1] if rows else None   # -- the rows' own order where it
+        dense = upto is not None and upto - after <= DENSE * follow.BATCH      # is dense with the channel's
+        events = tail.events_after(conn, after, follow.BATCH, [channel], near=near or dense, upto=upto)
         for e in events:
             reducer.remember(memory, e)
             heard = True
         if events:
             after = events[-1]["row"]
-        if len(events) < follow.BATCH:
+        at += follow.BATCH
+        if len(events) < follow.BATCH and (rows is None or at >= len(rows)):
             break
     if path:
+        kept = copy.deepcopy(memory)                 # (never changed: a read steps on a copy of its own)
         with _REPLAYS_LOCK:
-            _REPLAYS[key] = (after, copy.deepcopy(memory), heard)
+            _REPLAYS[key] = (after, kept, heard)
             _REPLAYS.move_to_end(key)
             while len(_REPLAYS) > KEPT_REPLAYS:
                 _REPLAYS.popitem(last=False)
+        if after - _SAVED.get(key, -SAVE_ROWS) >= SAVE_ROWS:    # on disk too, every SAVE_ROWS rows of it
+            files.disk_keep(conn, "replay", key, after, (kept, heard))
+            _SAVED[key] = after
     return reducer.worked_out(None, channel, memory) if heard else None
 
 
@@ -315,6 +340,9 @@ def forget(path: Optional[str] = None) -> None:
     with _REPLAYS_LOCK:
         for key in [k for k in _REPLAYS if path is None or k[0] == path]:
             del _REPLAYS[key]
+        for key in [k for k in _SAVED if path is None or k[0] == path]:
+            del _SAVED[key]
+    files.disk_forget(path=path)
     with _FAILED_LOCK:
         for key in [k for k in _FAILED if path is None or k[0] == path]:
             del _FAILED[key]
@@ -405,7 +433,7 @@ def view(conn, channel: str, session: Optional[dict] = None, now: Optional[float
     `turns_count` how many there are); each made of them all, its state of the latest."""
     now = time.time() if now is None else now
     tables = data._tables(conn)
-    got = files.files_of(conn, channel)
+    got = files.files_of(conn, channel, files.NO_TURN)
     turns = [dict(t) for t in got.get("turns") or []]
     sends = _sends(conn, channel, session)
     prompts, held = _record(conn, channel)
