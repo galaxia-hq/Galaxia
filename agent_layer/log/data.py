@@ -535,8 +535,8 @@ def _with_started(gatherers: List[dict], started: List[dict], now: Optional[floa
                   stored: Optional[Dict[str, Dict[str, dict]]] = None) -> None:
     """Each session started here on its agent (`session`); one with no message yet listed all the same, with the name
     the reader gave it (`named`: {gatherer: _names}), if any. Then every agent's status (`_with_states`). `newest`: the
-    home's index was caught up for this read (at `now`: home()'s, with a `Kept`), so what an answer became is looked
-    for again only in an agent written to since it was last looked for (`answer_result`'s `newest`). `stored`: each
+    home's index was caught up by this read (home()'s, with a `Kept`), so what an answer became is looked for again
+    only in an agent written to since it was last looked for (`answer_result`'s `newest`). `stored`: each
     gatherer's stored answers, read for all its sessions at once ({gatherer: answers_given}); else each session's
     read for it (`_answer_given`)."""
     now = time.time() if now is None else now
@@ -569,7 +569,7 @@ def _with_started(gatherers: List[dict], started: List[dict], now: Optional[floa
         given = s.get("answer") or (stored[s["gatherer"]].get(a["channel"]) if stored and s["gatherer"] in stored
                                     else _answer_given(s["gatherer"], a["channel"]))   # kept, should it restart
         if given:                                # the last answer typed from the page: what the harness made of it
-            row = _newest_row(s["gatherer"], a["channel"], now) if newest else None
+            row = _newest_row(s["gatherer"], a["channel"]) if newest else None
             result = answer_result(s["gatherer"], a["channel"], given["call"], newest=row)
             a["answer"] = {**given, "result": _clip(result, ASK_CHARS) if result else None,
                            "recorded": answers.recorded(result, given.get("expect") or [])}
@@ -980,10 +980,10 @@ RECORDED_KEPT = 4096                               # the most kept (the oldest l
 _LOOKED: Dict[Tuple[str, str, str], Tuple[int, Optional[str]]] = {}
 
 
-def _newest_row(gatherer: str, channel: str, now: float) -> Optional[int]:
-    """The channel's newest row, as the home's index caught up for the read at `now` has it (home_index.py's `newest`)."""
+def _newest_row(gatherer: str, channel: str) -> Optional[int]:
+    """The channel's newest row, as the home's index has it (home_index.py's `newest`): caught up by the read asking."""
     from agent_layer.log import home_index
-    return home_index.newest(paths.db_path(gatherer), channel, now)
+    return home_index.newest(paths.db_path(gatherer), channel)
 
 
 def answer_result(gatherer: str, channel: str, call: Optional[str], newest: Optional[int] = None) -> Optional[str]:

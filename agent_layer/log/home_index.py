@@ -10,9 +10,8 @@ changed, not with the database (DESIGN.md, "The agent layer": the home's reads).
     counted(file, channel, row)
                               ag's "counts" (a read's sizes counted after its call, in place): that read's, or that
                               channel's, or -- neither named -- the newest reads' sizes read again at the next read
-    newest(file, channel, now)
-                              the channel's newest row, as the index of the database `file` has it, caught up for the
-                              read of the home at `now` (None: it was not: no index, or one of another read)
+    newest(file, channel)     the channel's newest row, as the index of the database `file` has it as of its last
+                              catch-up (None: no index of it caught up yet)
     KEEP                      whether each index keeps its snapshot in agent.db (the daemon's, a live dashboard's: set
                               by `start_watching`); else it is in memory alone, for this process's reads
     save_all()                every index's snapshot kept now (as the agent layer shuts down)
@@ -115,16 +114,17 @@ def counted(file: Optional[str], channel: Optional[str], row: Optional[int]) -> 
                 told["newest"] = True
 
 
-def newest(file: str, channel: str, now: float) -> Optional[int]:
-    """The channel's newest row in the database `file`, as its index caught up for the read of the home at `now` has it
-    (module doc); None where no index of it was caught up for that read, or it has no row of the channel."""
+def newest(file: str, channel: str) -> Optional[int]:
+    """The channel's newest row in the database `file`, as its index has it as of its last catch-up -- a read of the
+    home's, which catches it up as it begins (module doc); None where no index of it was caught up yet, or it has no
+    row of the channel."""
     key = _key(file)
     with _lock:
         index = _indexes.get(key) if key else None
     if index is None:
         return None
     with index.lock:
-        c = index.channels.get(channel) if index.caught_now == now else None
+        c = index.channels.get(channel) if index.caught_now is not None else None
         return c.get("row") or None if c else None
 
 
