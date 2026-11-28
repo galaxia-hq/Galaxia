@@ -1250,7 +1250,8 @@ def _older(conn, ctx: dict, kept: str, carry: _Carry, turn: int, mine) -> dict:
         carry, row=m.row, heads=carry.heads[:m.first], went_on=carry.went_on[:m.first], ats=carry.ats[:m.first],
         known=m.known, calls=m.calls, ids=frozenset(), pending=frozenset(), agents=m.agents, spawned=m.spawned,
         mine=frozenset(), used=m.used, asked=carry.asked[:m.first], marks=())
-    evs, _, sent, c = _span(conn, ctx, kept, base, end)
+    # (a stretch of few rows by their own order: not the channel's index read whole for it)
+    evs, _, sent, c = _span(conn, ctx, kept, base, end, end - (m.row if m is not None else 0) <= DENSE * CHUNK_ROWS)
     return _pass(dict(c, sent=sent, mine=mine), evs, base, turn, False)[0]
 
 
