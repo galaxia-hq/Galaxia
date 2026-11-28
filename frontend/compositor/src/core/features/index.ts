@@ -1,7 +1,7 @@
 // WHAT EACH FEATURE DOES FOR THE OTHERS: the calls one feature makes of another, typed here in the page's own terms
 // (core/page/types.ts), since a feature imports only core/ (application_layer/server/DESIGN.md's Rules). Each part is filled whole
 // by the feature it is named after (its provide.ts), as the page starts and before any feature starts (app/start.ts); a
-// feature calls another's as `list.renderAgents()`, reading the part when it calls, never before. A test fills what it
+// feature calls another's as `home.renderAgents()`, reading the part when it calls, never before. A test fills what it
 // needs of a part itself (Object.assign).
 //
 // What a feature takes of the others that is not a call -- a module's namespace read as it changes, a view made of two
@@ -13,7 +13,7 @@ export function provide<T extends object>(part: T, given: T): void {
 }
 
 export { shell, type Shell } from "./shell";
-export { list, type GroupsChange, type Keys, type List, type ListApp } from "./list";
+export { home, type GroupsChange, type GroupApp, type Home, type Keys } from "./home";
 export { layout, type Layout, type NewTabShown, type Shown, type StartPlace } from "./layout";
 export { notify, type Notify } from "./notify";
 export { apps, type Apps } from "./apps";

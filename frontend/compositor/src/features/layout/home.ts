@@ -3,7 +3,6 @@
 // home (state.home), each read when asked, a group's open apps as group-apps.ts last read them, what the reader has seen
 // as the page keeps it. What a task holds and leads with, what an item is called and its state, a group's folders and
 // coordinator agents, what is hidden -- by the names the layout's modules call them by.
-import { list } from "../../core/features";
 import * as HG from "@galaxia/ui/home/groups";
 import { APP, appItem, isApp } from "@galaxia/ui/home/keys";
 import * as HS from "@galaxia/ui/home/status";
@@ -11,6 +10,7 @@ import * as HT from "@galaxia/ui/home/tasks";
 import * as HR from "@galaxia/ui/home/tree";
 import type { Ctx } from "@galaxia/ui/home/types";
 import { openedActor } from "./chat-frames";
+import { seen } from "./seen";
 import { appInfo, gathererApps } from "./group-apps";
 import { L, snap, state } from "./link";
 import type { Actor, AppItem, Folder, Gatherer, Status } from "./types";
@@ -28,7 +28,7 @@ export const CTX = {
   },
   now: () => Date.now() / 1000,
   get seenAt() {
-    return list.seenAt();
+    return seen.at;
   },
   opened: (a: Actor) => !!a.key && openedActor(a.key),
   apps: (gname: string) => gathererApps(gname),
@@ -73,10 +73,10 @@ export const firstAgent = (g: Gatherer): Actor | undefined =>
 export const folderById = (gname: string, id: number | null | undefined): Folder | null =>
   HR.folderById(ctx, gname, id) as Folder | null;
 export const shownClosed = (g: Gatherer, f: Folder): boolean => HR.shownClosed(ctx, g as never, f as never);
-/** Every actor of every group: those an actor on its own may start beside (its box's folders). */
-export const everyActor = (): { agents: Actor[] } => ({
-  agents: (state.home?.gatherers || []).flatMap((g) => g.agents),
-});
+/** A coordinator agent's name, where it is over everything (one over a node is named after it: crewPlace). */
+export const CREW_GROUP = "Coordinator agent";
+/** The harnesses a new actor can run on here. */
+export const startable = (): string[] => (state.home?.harnesses || []).filter((h) => L.helpers.runsHere(h));
 /** The group an actor on its own runs under (ag runs every session in one): the shown actor's, else the latest active. */
 export function aloneUnder(): Gatherer | null {
   const real = (state.home?.gatherers || []).filter((g) => !g.alone);

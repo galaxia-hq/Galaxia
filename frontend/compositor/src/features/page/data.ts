@@ -22,10 +22,10 @@ export async function loadHome(): Promise<void> {
     if (!r.ok) throw new Error(`/api/home: ${r.status}`);
     home = (await r.json()) as PageHome;
   }
-  link.list.takeHome(home);
+  link.home.takeHome(home);
   if (!hidingMoved) {
     hidingMoved = true;
-    await link.list.moveHidingToServer();
+    await link.home.moveHidingToServer();
   }
 }
 /** What was last drawn, so an update that brings nothing new draws nothing: no flash, and an open table, a scrolled list
@@ -51,13 +51,13 @@ export const listSignature = (): string => {
     h.seen,
     h.harnesses,
     link.layout.paneSig(),
-    link.list.staleNames(),
+    link.home.staleNames(),
   ]);
 };
 /** The list drawn again only if what it draws from changed since: after an action's answer, which mostly says what the
  * page guessed and drew already -- a list drawn anew for nothing, as a drag begins, loses its row. */
 export const redrawList = (): void => {
-  if (listSignature() !== drawn.agents) link.list.renderAgents();
+  if (listSignature() !== drawn.agents) link.home.renderAgents();
 };
 /** The home and the page's own pane's actor loaded again, and drawn (`userAction`: dimmed while it loads, and drawn
  * whole). */
@@ -70,10 +70,10 @@ export async function refresh(userAction = false): Promise<void> {
     if (!panes.checked) link.layout.restorePanes();
     if (!state.selected) {
       const first =
-        home.gatherers.find((g) => g.agents.length && !link.list.isHidden(g)) ||
+        home.gatherers.find((g) => g.agents.length && !link.home.isHidden(g)) ||
         home.gatherers.find((g) => g.agents.length);
       if (first) {
-        state.selected = [first.name, link.list.firstAgent(first)!.channel];
+        state.selected = [first.name, link.home.firstAgent(first)!.channel];
         link.layout.setAutoShown(link.layout.taskKey(...state.selected)); // shown by itself: the tab's as if empty (features/layout/panes.js's viaTabs)
       }
     }
@@ -105,9 +105,7 @@ export function render(userAction = false): void {
       );
     return;
   }
-  // not while a form in the list is open, which a redraw would empty
-  if ((userAction || listSignature() !== drawn.agents) && !((state.adding || state.renaming) && !userAction))
-    link.list.renderAgents();
+  if (userAction || listSignature() !== drawn.agents) link.home.renderAgents();
   for (const p of allPanes()) {
     // each pane, drawn again if what it shows changed
     if (userAction || mainSignature(p) !== p.drawn.main) drawPane(p);

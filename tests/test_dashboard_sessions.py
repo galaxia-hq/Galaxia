@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from home_kit import store  # noqa: E402
 from application_layer.server import application_side, avatars, hiding, saved, seen, server, tasks, titles  # noqa: E402
 from application_layer.server import store as application_store  # noqa: E402
+from application_layer.server.apps import organize  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.coordination import folders  # noqa: E402
@@ -31,6 +32,7 @@ from agent_layer.runtime import actions, runner, sessions  # noqa: E402
 from agent_layer.runtime.drivers import terminal  # noqa: E402
 from agent_layer.state import step as reducer  # noqa: E402
 from agent_layer.state.live import Hub  # noqa: E402
+from agent_layer.api import Invalid, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.api.types import Contributions, ToolServer  # noqa: E402
 import harness_kit  # noqa: E402
@@ -1535,10 +1537,9 @@ class EndpointTest(SessionsBase):
         code, got = self.post("/api/groups/manage", {"op": "list"})                  # `ag groups`
         self.assertEqual((code, got["said"][0], got["done"]), (200, "Groups: each shares context within itself only.", False))
         for body in ({"gatherer": "g", "to": "h", "do": "place"}, {"gatherer": "g", "folder": 1, "do": "own"},
-                     {"gatherer": "g", "do": "above"}):
-            code, got = self.post("/api/groups", body)                               # a database per gatherer
-            self.assertEqual(code, 400, body)
-            self.assertIn("error", got)
+                     {"gatherer": "g", "do": "above"}):                             # a database per gatherer: refused
+            with self.subTest(body), self.assertRaises((ValueError, Invalid, Refused)):  # (groups.*'s calls')
+                organize.group_change(self.httpd.agent_api, body)
         code, got = self.post("/api/groups/manage", {"op": "nope"})
         self.assertEqual((code, got["error"]), (400, "no command 'nope': one of list, show, folder, actor, merge, rename"))
 

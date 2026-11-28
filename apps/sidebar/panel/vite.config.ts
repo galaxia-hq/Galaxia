@@ -29,6 +29,6 @@ export default defineConfig(({ mode }) => ({
   test: {
     include: ["src/**/*.test.{ts,tsx}"],
     environment: "jsdom",
-    passWithNoTests: true,
+    setupFiles: ["src/vitest.setup.tsx"], // what the list's mounts draw, rendered without the panel's root
   },
 }));

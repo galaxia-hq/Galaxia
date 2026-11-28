@@ -1,9 +1,8 @@
-// The page's drop-downs and boxes hung from a button (Pops.tsx): a menu's choices, its first in focus, a choice run with
-// the button it hung from; a box -- a form, React's -- put in, its first box in focus, told the pop-up it is in; Esc
-// closing either, the page told how; one at a time.
+// The page's drop-downs hung from a button (Pops.tsx): a menu's choices, its first in focus, a choice run with the button
+// it hung from; Esc closing it, the page told how.
 import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { popShown, showPop, startPops, usePop, type Pop } from "./Pops";
+import { popShown, showPop, startPops, type Pop } from "./Pops";
 
 const closed: [string, string][] = [];
 let button: HTMLButtonElement;
@@ -70,37 +69,5 @@ describe("a menu hung from a button", () => {
     act(() => fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" }));
     expect(screen.queryByRole("menu")).toBeNull();
     expect(closed).toEqual([["start:g", "esc"]]);
-  });
-});
-
-describe("a box hung from a button", () => {
-  it("holds its form, its first box in focus at its end, told the pop-up it is in; Esc closes it", () => {
-    let inPop: Pop | null = null;
-    function Form() {
-      inPop = usePop();
-      return (
-        <div className="start-box" role="dialog" aria-label="New actor on its own">
-          <input defaultValue="~/work" />
-        </div>
-      );
-    }
-    const pop: Pop = { key: "start:g", anchor: button, box: <Form /> };
-    act(() => showPop(pop));
-    const box = screen.getByRole("dialog", { name: "New actor on its own" });
-    const input = box.querySelector("input")!;
-    expect(inPop).toBe(pop);
-    expect(document.activeElement).toBe(input);
-    expect(input.selectionStart).toBe(6);
-    act(() => fireEvent.keyDown(input, { key: "Escape" }));
-    expect(box.isConnected).toBe(false);
-    expect(closed).toEqual([["start:g", "esc"]]);
-  });
-
-  it("is one at a time: another shown in its place", () => {
-    act(() => showPop({ key: "a", anchor: button, box: <p>one</p> }));
-    act(() => showPop({ key: "b", anchor: button, box: <p>two</p> }));
-    expect(screen.queryByText("one")).toBeNull();
-    expect(screen.getByText("two")).not.toBeNull();
-    expect(popShown()!.key).toBe("b");
   });
 });

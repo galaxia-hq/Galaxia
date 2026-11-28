@@ -34,7 +34,7 @@ export function start(): void {
       .then(() => void layout.placeSlots()) // (1.4: the screen's own places' apps, not waited for)
       .then(() => {
         if (state.selected) layout.showActorsApp(...state.selected); // an app's actor selected before the apps were known
-        if (state.home) link.list.renderAgents();
+        if (state.home) link.home.renderAgents();
         layout.topChanged(); // the panes' buttons for the apps now known, the row as restored
       });
   }

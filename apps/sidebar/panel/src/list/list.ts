@@ -292,7 +292,7 @@ export {
   within,
 } from "./folders";
 export { endRename } from "./naming";
-export { APP_ITEM, appItem, isAppItem, openTask, retask, selectApp, showItemsTask } from "./task-acts";
+export { APP_ITEM, appItem, isAppItem, openTask, selectApp, showItemsTask } from "./task-acts";
 export { actorTitle, actorOf, appShown, appTitle } from "./tasks";
 export { appKey, isCoordinator } from "./status";
 export { groupCrew, crewHideKey } from "./groups";

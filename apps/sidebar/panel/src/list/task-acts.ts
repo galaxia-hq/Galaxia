@@ -77,7 +77,6 @@ export async function closeTask(gname: string, id: number): Promise<void> {
   await L.panes.closedInTabs(k);
   if (L.panes.tasksLaidOut.has(k) && L.panes.selectedTask() === k) L.panes.rememberTask(k); // shown: opened again as it is now
   L.panes.tasksLaidOut.delete(k); // its row clicked next, even while shown: laid out again, its apps back
-  for (const p of [...L.page.panes.apps]) if (apps.some((o) => o.id === p.instance.id)) L.panes.closeAppPane(p);
   await Promise.all(
     LK.taskMembers(CTX, g, id)
       .filter((a) => closable(a, snap()))
@@ -203,14 +202,6 @@ export async function showItemsTask(g: Gatherer, k: string): Promise<void> {
     if (o) await selectApp(g.name, o, {});
   }
 }
-// The task shown, its key changed by a change of the tasks (a lone item made one with others, or one joined): laid out
-// still, and still the one entered, under its new key
-export function retask(was: string | null): void {
-  const now = L.panes.selectedTask();
-  if (!was || !now || was === now) return;
-  if (L.panes.tasksLaidOut.has(was)) L.panes.tasksLaidOut.add(now);
-  L.panes.rekeyTask(was, now);
-}
 const itemOf = (gname: string, k: string) => {
   const g = named(gname);
   const a = g && !isAppItem(k) ? LK.actorOf(g, k) : null,
@@ -225,7 +216,6 @@ async function addToTask(gname: string, k: string, harness: string): Promise<voi
   const fid = a ? folderOf(gname, a) : appFolder(CTX, gname, o!.id),
     to = LK.keptAs(CTX, g, k);
   await showItemsTask(g, k);
-  const was = L.panes.selectedTask();
   try {
     // started as any actor is (startSession): listed, shown in Chat -- beside the one it is added to -- its task joined
     // and its folder taken first
@@ -235,7 +225,6 @@ async function addToTask(gname: string, k: string, harness: string): Promise<voi
         await folderPost(gname, { do: "file", channels: [s.session_id], folder: fid }, (tree) => {
           tree.filed[s.session_id] = fid;
         });
-      retask(was);
       void readApps(gname, true);
     });
   } catch (e) {
@@ -251,12 +240,10 @@ async function addAppToTask(gname: string, k: string, name: string): Promise<voi
   const app = a || o ? L.appHost.named(name) : null;
   if (!g || !app) return;
   await showItemsTask(g, k);
-  const was = L.panes.selectedTask();
   try {
     const inst = await L.appHost.open(name, gname, (a ? L.panes.cwdOf(a) : o!.folder) || null);
     if (!o || inst.id !== o.id) takeTasks(await sys().tasks.add(gname, LK.keptAs(CTX, g, k), [appItem(inst.id)]));
     await readApps(gname, true);
-    retask(was);
     await showIt(gname, appItem(inst.id), null); // added: its panel shown above them and selected (layout.show)
   } catch (e) {
     L.panes.paneNote(`${app.label}: ${(e as Error).message}`);
@@ -302,8 +289,7 @@ export async function takeOut(gname: string, k: string): Promise<void> {
 export async function joinTask(gname: string, k: string, items: string[]): Promise<void> {
   const g = named(gname);
   if (!g) return;
-  const was = L.panes.selectedTask(),
-    a = isAppItem(k) ? null : LK.actorOf(g, k);
+  const a = isAppItem(k) ? null : LK.actorOf(g, k);
   const fid = a ? folderOf(gname, a) : appFolder(CTX, gname, k.slice(APP_ITEM.length));
   try {
     takeTasks(
@@ -324,7 +310,6 @@ export async function joinTask(gname: string, k: string, items: string[]): Promi
         : ((m) => (m ? folderOf(gname, m) : fid))(LK.actorOf(g, c))) !== fid,
   );
   if (away.length) await fileItems(gname, away, fid);
-  retask(was);
   void readApps(gname, true);
   renderAgents();
 }

@@ -53,13 +53,6 @@ def folder(agents: Agents, body: Body) -> Response:
     return answer(organize.folder_change(agents, body))
 
 
-@router.post("/api/groups")
-def group(agents: Agents, body: Body) -> Response:
-    """{gatherer, to, do, channels?, folder?, into?}: actors, or a folder with every actor in it, moved from one group
-    to another (groups.py), and groups made, merged, split, placed (apps/organize.py's `group_change` says each)."""
-    return answer(organize.group_change(agents, body))
-
-
 @router.post("/api/groups/manage")
 def manage_groups(agents: Agents, body: Body) -> Response:
     """`ag groups` (ag/cli/groups.py): the home's groups read, or changed by name, each change said first -- and only

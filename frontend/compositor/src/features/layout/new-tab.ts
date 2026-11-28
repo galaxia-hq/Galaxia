@@ -18,10 +18,9 @@
 // a word, and ⌃T is a harness's own key. A Browser panel's page keeps the app's ⌘T and ⌘W for its own tabs, as in
 // Chrome. From the Launcher's frame they come as the panel kit hands a frame's keys to the page (its `_key`).
 import * as prefs from "../../core/prefs";
-import { L, snap, state } from "./link";
+import { snap, state } from "./link";
 import { drawSettingsPage, keepIn, SETTINGS } from "./settings-page";
 import { newTabNow, newTabSlot } from "./slots";
-import { startable } from "./starts";
 import type { Gatherer } from "./types";
 import { workPlacer } from "./work-area";
 import * as H from "./home";
@@ -36,7 +35,7 @@ const keepValue = (k: string, v: unknown) => {
   prefs.keep(k, v);
 };
 export const realGroups = (): Gatherer[] => (state.home ? state.home.gatherers.filter((g) => !g.alone) : []);
-const canAlone = (): boolean => !!(state.home?.merged && startable().length && H.aloneUnder());
+const canAlone = (): boolean => !!(state.home?.merged && H.startable().length && H.aloneUnder());
 /** A place as it is now: its group still there, its folder still in it and not closed (else the group's top); on its
  * own, while an actor can be started so. null: none. */
 function placeNow(p: unknown): Place | null {
@@ -57,19 +56,6 @@ export function startPlace(): Place | null {
   const g = shown || [...gs].sort((x, y) => (y.last || 0) - (x.last || 0))[0];
   return g ? { g: g.name, folder: null } : null;
 }
-/** Something started in group `gname` -- in the folder aimed at (the list's startIn), or `folder` -- or on its own: kept,
- * where the page starts things next. */
-export function keptStart(gname: string, alone = false, folder: number | null | undefined = undefined): void {
-  const startIn = L.list.startIn;
-  const fid =
-    folder !== undefined ? folder : startIn.g === gname && H.folderById(gname, startIn.folder) ? startIn.folder : null;
-  keepValue(START_PLACE_KEY, alone ? { alone: true } : { g: gname, folder: fid });
-  tell();
-}
-export const keptHarness = (h: string): void => {
-  keepValue(START_HARNESS_KEY, h);
-  tell();
-};
 /** The start pick as kept (a place of either shape, a harness's name; null: none), whether still there or not: the
  * Launcher's to weigh against the home (layout.new_tab's `start`). */
 export function startPick(): { place: Place | null; harness: string | null } {

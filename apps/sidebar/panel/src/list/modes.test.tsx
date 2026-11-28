@@ -1,9 +1,12 @@
 // The list's other shapes in React, drawn by their mount from their view-models with a host standing in for the page:
-// the rail's tiles (the same elements from one draw to the next), the top bar's counts. (The Monitor's: apps/monitor.)
+// the rail's tiles (the same elements from one draw to the next), the top bar's counts, the hover card (as its popup's
+// page draws it). (The Monitor's: apps/monitor.)
 import { fireEvent } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CardHost } from "./Card";
-import { drawCard, drawRail, drawTotals, forget } from "./modes-mount";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { flushSync } from "react-dom";
+import { mountIn } from "../page/mounts";
+import { Card, type CardHost, type CardModel } from "./Card";
+import { drawRail, drawTotals, forget, loadRail } from "./modes-mount";
 import { buildRail } from "./rail-model";
 import type { RailHost } from "./Rail";
 import { actor, ctxOf, gatherer, viewOf } from "./testing";
@@ -45,7 +48,16 @@ const boxOf = () => {
   return box;
 };
 
+// the card, as its popup's page draws it (popup/card.tsx): in a box of its own, drawn again in place
+const cards = new Map<HTMLElement, ReturnType<typeof mountIn>>();
+function drawCard(into: HTMLElement, m: CardModel, host: CardHost): void {
+  let r = cards.get(into);
+  if (!r) cards.set(into, (r = mountIn(into)));
+  flushSync(() => r.render(<Card m={m} host={host} />));
+}
+
 describe("the rail", () => {
+  beforeAll(() => loadRail()); // (its own chunk: loaded once the list is first drawn)
   const a1 = actor("g", "a1", { name: { text: "Parser", by: "user" } }),
     a2 = actor("g", "a2", { last_user_message: "fix it", status: "running" });
   const home = { gatherers: [gatherer("g", [a1, a2])] };
@@ -138,28 +150,5 @@ describe("the hover card", () => {
     expect(calls(host).closeCancel).toHaveBeenCalled();
     fireEvent.click(box.querySelector(".c-acts .act.new")!);
     expect(calls(host).editIn).toHaveBeenCalledWith({ g: "g", id: null, parent: 1 });
-  });
-
-  it("a task's: its + a menu of Radix's, what it adds; an item chosen runs, and the card is told it closed", () => {
-    const run = vi.fn();
-    const t = { id: 3, name: "Work" };
-    const tasked = { gatherers: [g], tasks: { g: { tasks: [t], tasked: { a1: 3 } } } };
-    const host = hostOf<CardHost>({
-      ctx: ctxOf(tasked),
-      ...parts,
-      adds: () => ({ key: "card-task-add:g/a1", title: "Add an agent to this task" }),
-      addMenu: () => ({ where: "Work", items: [{ mark: span("badge"), text: "Codex", run }] }),
-    });
-    drawCard(boxOf(), { what: { kind: "task", g, t }, edit: null }, host);
-    const add = box.querySelector<HTMLButtonElement>(".c-acts button.task-add")!;
-    expect(add.getAttribute("data-pop")).toBe("card-task-add:g/a1");
-    expect(add.getAttribute("aria-label")).toBe("Add to this task");
-    fireEvent.keyDown(add, { key: "Enter" });
-    const menu = document.querySelector(".row-menu[role=menu]")!;
-    expect(menu.getAttribute("aria-label")).toBe("Add to Work");
-    expect(add.getAttribute("aria-expanded")).toBe("true"); // (the card kept while it is: hover-card.ts's cardLetGo)
-    fireEvent.click(menu.querySelector("[role=menuitem]")!);
-    expect(run).toHaveBeenCalled();
-    expect(calls(host).addClosed).toHaveBeenCalled();
   });
 });

@@ -17,7 +17,7 @@ import { savePanes } from "./render";
 import { placeWork, workPlacer } from "./work-area";
 import type { AppPanel, At, OtherPane, Pane } from "./types";
 import * as H from "./home";
-import { list } from "../../core/features";
+import { markSeen } from "./seen";
 
 export { isAt };
 /** Every pane, this page's own first; every pane beside it (each an actor's: the apps' panels are apart). */
@@ -167,7 +167,7 @@ export function putAway(sel: At | null, closed = false): void {
 /** This page's own pane in sight again: its actor looked at now (the list's seen), the list and the tabs' marks drawn so. */
 export function backInSight(): void {
   shadow.update(model.setAway, null);
-  list.markSeen();
+  markSeen();
   if (state.home) renderAgents();
 }
 export const isAway = (): boolean => {

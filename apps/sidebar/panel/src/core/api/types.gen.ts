@@ -274,27 +274,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/groups": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Group
-     * @description {gatherer, to, do, channels?, folder?, into?}: actors, or a folder with every actor in it, moved from one group
-     *     to another (groups.py), and groups made, merged, split, placed (apps/organize.py's `group_change` says each).
-     */
-    post: operations["group_api_groups_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/groups/manage": {
     parameters: {
       query?: never;
@@ -1015,27 +994,6 @@ export interface paths {
      * @description The instance named by the user (app_host.py's `rename`; "" takes the name back) -> the instance.
      */
     post: operations["apps_rename_api_apps_rename_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/apps/sleep": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Apps Sleep
-     * @description The instance put to sleep, its task closed (app_host.py's `sleep_instance`): what runs for it let go of, the
-     *     instance kept open, in its task.
-     */
-    post: operations["apps_sleep_api_apps_sleep_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -3468,26 +3426,6 @@ export interface operations {
       };
     };
   };
-  group_api_groups_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
   manage_groups_api_groups_manage_post: {
     parameters: {
       query?: never;
@@ -4228,26 +4166,6 @@ export interface operations {
     };
   };
   apps_rename_api_apps_rename_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  apps_sleep_api_apps_sleep_post: {
     parameters: {
       query?: never;
       header?: never;

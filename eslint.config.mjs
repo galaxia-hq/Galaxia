@@ -9,7 +9,7 @@
 // And the page's (frontend/compositor/) import rules between its folders (application_layer/server/DESIGN.md,
 // "Rules"): core/ imports no feature; a feature imports core/ and itself, not another feature -- what it calls of
 // another is that feature's part of core/features/ -- and the app's own files (main.tsx, styles.ts, app/: the App, its
-// one root, what starts the page, and app/links/, what it hands down to the list, Chat and the layout) put them together.
+// one root, what starts the page, and app/links/, what it hands down to the layout) put them together.
 import js from "@eslint/js";
 import boundaries from "eslint-plugin-boundaries";
 import reactHooks from "eslint-plugin-react-hooks";

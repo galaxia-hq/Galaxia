@@ -1,6 +1,6 @@
 // A home and the page's facts about it, for the list's tests: what each derivation reads (ListCtx), and the reader's
 // choices with nothing shown (ListView).
-import { actorOf, appListedOf, gathererOf, homeOf } from "../../core/api/testing";
+import { actorOf, appListedOf, gathererOf, homeOf } from "../core/api/testing";
 import type { ListView } from "./rows";
 import type { Actor, AppItem, Gatherer, ListCtx, ListHome } from "./types";
 

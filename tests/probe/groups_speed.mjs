@@ -28,7 +28,7 @@ async function ready(url) {
   const home = await (await fetch(url + "api/home")).json();
   if (!home.merged) throw new Error(`${url}: the home is not merged`);
   if (!home.gatherers.some((g) => (home.titles || {})[g.name] === "Lab" || g.name === "Lab"))
-    await post(url, "api/groups", { do: "new", name: "Lab" });
+    await post(url, "api/gatherers", { name: "Lab" }); // (a group of its own: groups.create's, as the page has no route of it)
   const demo = home.gatherers.find((g) => g.name === "demo");
   const claude = demo.agents.find((a) => a.harness === "claude");
   let work = ((home.folders || {}).demo || { folders: [] }).folders.find((f) => f.name.startsWith("Work"));

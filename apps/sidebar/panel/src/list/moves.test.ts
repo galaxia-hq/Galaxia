@@ -1,8 +1,7 @@
 // What the list works out apart from the page for its presses and drags: what a drag may do and what its drop does, what
-// a change of the folders does to a tree, the looks and tasks a home brings, and where the hover card goes (the words a
-// move between groups says first: Groups', features/groups/).
+// a change of the folders does to a tree, the looks and tasks a home brings (the words a move between groups says first:
+// Groups', features/groups/).
 import { describe, expect, it } from "vitest";
-import { cardPlace } from "./card-place";
 import * as DR from "./drag-rules";
 import * as FE from "./folder-edits";
 import { everySeen, newerTasks } from "./seen-model";
@@ -10,14 +9,6 @@ import { actor, app, ctxOf, gatherer } from "./testing";
 import type { Tree } from "./types";
 
 const drag = (more: Partial<DR.Drag>): DR.Drag => ({ g: "g", cs: null, gs: null, folder: null, ...more });
-const rect = (left: number, top: number, width: number, height: number) => ({
-  left,
-  top,
-  width,
-  height,
-  right: left + width,
-  bottom: top + height,
-});
 
 describe("a drag of the list's rows", () => {
   const a1 = actor("g", "a1"),
@@ -148,19 +139,5 @@ describe("the looks and tasks a home brings", () => {
     expect(had.g.tasks[0].id).toBe(1);
     had = newerTasks(read, had, {}, 20); // none now: gone
     expect(had).toEqual({});
-  });
-});
-
-describe("where the hover card goes", () => {
-  const win = { width: 1300, height: 900 };
-  it("beside the list, level with its row, inside the window", () => {
-    expect(cardPlace(rect(10, 100, 280, 38), rect(0, 50, 320, 800), 300, 120, win, false)).toEqual({
-      left: 328,
-      top: 59,
-    });
-    expect(cardPlace(rect(10, 850, 280, 38), rect(0, 50, 320, 800), 300, 120, win, false).top).toBe(772);
-  });
-  it("under it where there is no room beside: the rail across the top, under the whole rail", () => {
-    expect(cardPlace(rect(100, 10, 40, 40), rect(0, 0, 1300, 60), 300, 120, win, true)).toEqual({ left: 8, top: 66 });
   });
 });

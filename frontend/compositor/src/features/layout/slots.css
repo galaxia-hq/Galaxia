@@ -126,9 +126,6 @@
    the column's width, folding to the rail, hiding and sliding out, as before; its shape (the rail: its mode
    "compact") its panel's to draw, never the page's minimized form; the page's hide button over its top right corner
    (the panel keeps that corner clear), its fold its own */
-:root[data-side-framed] .side > :is(#agents, .rail) {
-  display: none !important;
-}
 :root[data-side-framed] .side > .slot-pane,
 :root[data-side-framed] .side > .slot-pane.mini {
   flex: 1 1 auto;

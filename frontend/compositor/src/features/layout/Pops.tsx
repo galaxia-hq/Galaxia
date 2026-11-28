@@ -1,13 +1,10 @@
-// The page's drop-downs and boxes hung from a button (or a point), one at a time: a menu -- a panel's moves, what can
-// start in a place, the new-tab page's "In" and "On", the list's moves -- as Radix's DropdownMenu (arrow keys, Home/End,
-// typing a letter, Esc giving the focus back to the button), and a box to fill in -- a new actor's directory and harness,
-// an app's folder -- as Radix's Popover, its form React's (StartBoxes.tsx). Each placed by Radix under its button (from the
-// rail, beside it), flipped above where there is no room, and closed by its button pressed again, a press elsewhere, Esc,
-// the page resizing, or the page or a box holding its button scrolling. The page says what each holds and what a choice
-// does (pops.ts's openPop, popMenu); the look is the page's (.br-menu.row-menu, .start-box).
+// The page's drop-downs hung from a button, one at a time -- a panel's moves, what apps offer on a tab or a panel's
+// frame -- as Radix's DropdownMenu (arrow keys, Home/End, typing a letter, Esc giving the focus back to the button).
+// Each placed by Radix under its button, flipped above where there is no room, and closed by its button pressed again,
+// a press elsewhere, Esc, the page resizing, or the page or a box holding its button scrolling. The page says what each
+// holds and what a choice does (popups.ts's openPop, popMenu); the look is the page's (.br-menu.row-menu).
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import * as Popover from "@radix-ui/react-popover";
-import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { mountIn, type Mount } from "../../core/ui/mounts";
 import { Html } from "../../core/ui/PageNode";
@@ -30,12 +27,11 @@ export interface PopMenu {
   items: PopItem[];
   cls?: string;
 }
-/** What is open: hung from `anchor` (a button, found again by its data-pop, `key`), a menu or a box (a form, React's). */
+/** What is open: hung from `anchor` (a button, found again by its data-pop, `key`), a menu. */
 export interface Pop {
   key: string;
   anchor: HTMLElement;
-  menu?: PopMenu;
-  box?: ReactNode;
+  menu: PopMenu;
 }
 /** What the pop-ups ask of the page: an icon's node (by its name or its SVG path); that one closed (its button told). */
 export interface PopsHost {
@@ -61,14 +57,10 @@ export function startPops(h: PopsHost): void {
 export function showPop(pop: Pop | null): void {
   shown = pop;
   if (!root) return;
-  flushSync(() => root!.render(pop ? <Shown key={pop.key + "\u0000" + (pop.menu ? "m" : "b")} pop={pop} /> : null));
+  flushSync(() => root!.render(pop ? <Shown key={pop.key} pop={pop} /> : null));
 }
 /** The pop-up shown, if one is. */
 export const popShown = (): Pop | null => shown;
-// the box a form is in: the pop-up it is shown in (usePop), so it closes that one alone once it is done
-const InPop = createContext<Pop | null>(null);
-/** The pop-up a box's form is shown in. */
-export const usePop = (): Pop | null => useContext(InPop);
 
 // the one shown closed, as `how` says
 const close = (pop: Pop, how: "esc" | "chosen" | "away") => {
@@ -87,7 +79,7 @@ function Shown({ pop }: { pop: Pop }): ReactNode {
     const away = () => close(pop, "away");
     const scrolled = (ev: Event) => {
       const t = ev.target;
-      if (t instanceof Node && !(t instanceof Element && t.closest(".pop-box, .br-menu")) && t.contains(pop.anchor))
+      if (t instanceof Node && !(t instanceof Element && t.closest(".br-menu")) && t.contains(pop.anchor))
         close(pop, "away");
     };
     window.addEventListener("resize", away);
@@ -97,11 +89,7 @@ function Shown({ pop }: { pop: Pop }): ReactNode {
       window.removeEventListener("scroll", scrolled, true);
     };
   }, [pop]);
-  // from the rail down the page's side: beside it, level with its button; else under it
-  const rail = pop.anchor.closest("#rail"),
-    r = rail?.getBoundingClientRect();
-  const side = r && r.height > r.width ? "right" : "bottom";
-  return pop.menu ? <MenuPop pop={pop} menu={pop.menu} side={side} /> : <BoxPop pop={pop} side={side} />;
+  return <MenuPop pop={pop} menu={pop.menu} />;
 }
 
 // the anchor's place, for a trigger of Radix's laid over it (it never takes a press: the page's button does)
@@ -118,7 +106,7 @@ function overStyle(anchor: HTMLElement) {
   };
 }
 
-function MenuPop({ pop, menu, side }: { pop: Pop; menu: PopMenu; side: "right" | "bottom" }) {
+function MenuPop({ pop, menu }: { pop: Pop; menu: PopMenu }) {
   const how = useRef<"esc" | "chosen" | "away">("away");
   const content = useRef<HTMLDivElement>(null),
     first = useRef(false);
@@ -133,9 +121,9 @@ function MenuPop({ pop, menu, side }: { pop: Pop; menu: PopMenu; side: "right" |
           className={"br-menu row-menu" + (menu.cls ? ` ${menu.cls}` : "")}
           aria-label={menu.head}
           aria-labelledby={undefined} // (named by its heading, not by the trigger laid over its button)
-          side={side}
+          side="bottom"
           align="start"
-          sideOffset={side === "right" ? 6 : 4}
+          sideOffset={4}
           collisionPadding={8}
           style={{ position: "relative" }}
           // the first choice in focus as it opens (Radix gives the menu the focus), as the page's drop-downs had it
@@ -184,49 +172,5 @@ function MenuPop({ pop, menu, side }: { pop: Pop; menu: PopMenu; side: "right" |
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>
-  );
-}
-
-function BoxPop({ pop, side }: { pop: Pop; side: "right" | "bottom" }) {
-  const how = useRef<"esc" | "away">("away");
-  const content = useRef<HTMLDivElement>(null);
-  return (
-    <Popover.Root open onOpenChange={(open) => (open ? undefined : close(pop, how.current))}>
-      <Popover.Anchor virtualRef={{ current: pop.anchor }} />
-      <Popover.Portal>
-        <Popover.Content
-          ref={content}
-          className="pop-box"
-          role="presentation"
-          side={side}
-          align="start"
-          sideOffset={side === "right" ? 6 : 4}
-          collisionPadding={8}
-          style={{ zIndex: "var(--z-menu)", outline: "none" }}
-          // its first box in focus, the caret at its end (a folder's end in sight)
-          onOpenAutoFocus={(ev) => {
-            ev.preventDefault();
-            const first = content.current?.querySelector<HTMLElement>("input, [role=menuitem], button");
-            if (!first) return;
-            first.focus({ preventScroll: true });
-            if (first instanceof HTMLInputElement) {
-              first.setSelectionRange(first.value.length, first.value.length);
-              first.scrollLeft = first.scrollWidth;
-            }
-          }}
-          onCloseAutoFocus={(ev) => ev.preventDefault()}
-          onEscapeKeyDown={(ev) => {
-            ev.stopPropagation();
-            how.current = "esc";
-          }}
-          onPointerDownOutside={(ev) => {
-            if (onItsButton(pop, ev.target)) ev.preventDefault();
-          }}
-          onFocusOutside={(ev) => ev.preventDefault()}
-        >
-          <InPop.Provider value={pop}>{pop.box}</InPop.Provider>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
   );
 }

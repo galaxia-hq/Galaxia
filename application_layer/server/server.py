@@ -76,12 +76,21 @@ def asset(name: str) -> Optional[bytes]:
         return fh.read()
 
 
+def _in_script(code: str) -> str:
+    """JavaScript to go inside a <script> of a page: nothing in it ends that script early -- a "</script" -- nor keeps
+    the parser from ending it where it ends -- a "<!--", then a "<script", read as a script's own markup, make the next
+    "</script>" not its end (the HTML parser's script data escapes) -- each written as JavaScript reads the same
+    characters (they are in its strings, templates and patterns: a minifier writes them nowhere else)."""
+    code = code.replace("</script", "<\\/script")
+    return re.sub(r"<(?=!--|script)", r"\\x3C", code, flags=re.I)
+
+
 def _inlined(text: str) -> str:
     """The page with its build's script and styles in it, not fetched: a snapshot is one file, opened with no server."""
     def script(m):
         code = (asset(m.group(1)) or b"").decode("utf-8")
         code = re.sub(r"\n//# sourceMappingURL=\S+\s*$", "\n", code)
-        return '<script type="module">' + code.replace("</script", "<\\/script") + "</script>"
+        return '<script type="module">' + _in_script(code) + "</script>"
 
     def style(m):
         return "<style>" + (asset(m.group(1)) or b"").decode("utf-8").replace("</style", "<\\/style") + "</style>"
@@ -113,7 +122,7 @@ def side_snapshot() -> Optional[dict]:
     scripts = []
 
     def script(m):
-        scripts.append(re.sub(r"\n//# sourceMappingURL=\S+\s*$", "\n", read(m.group(1))).replace("</script", "<\\/script"))
+        scripts.append(_in_script(re.sub(r"\n//# sourceMappingURL=\S+\s*$", "\n", read(m.group(1)))))
         return ""
 
     def style(m):
@@ -140,14 +149,14 @@ def page(snapshot: Optional[dict] = None) -> str:
             if path.endswith(".css"):
                 scripts.append("<style>" + fh.read().replace("</style", "<\\/style") + "</style>")
             else:
-                scripts.append("<script>" + fh.read().replace("</script", "<\\/script") + "</script>")
+                scripts.append("<script>" + _in_script(fh.read()) + "</script>")
     text = text.replace("<!--VENDOR-->", "\n".join(scripts), 1)
     if snapshot is None:
         return text
     side = side_snapshot()
     if side is not None:
         snapshot = {**snapshot, "side": side}
-    embedded = json.dumps(snapshot).replace("</", "<\\/")      # never closes the script it sits in
+    embedded = json.dumps(snapshot).replace("<", "\\u003c")    # never ends the script it sits in, nor keeps it from ending
     return _inlined(text.replace("/*SNAPSHOT*/null", embedded, 1))
 
 

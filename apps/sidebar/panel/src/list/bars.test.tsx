@@ -106,20 +106,4 @@ describe("the bar for the actors selected", () => {
     fireEvent.click(clear);
     expect(h.clear).toHaveBeenCalled();
   });
-  it("moves them from a menu of Radix's: the top, each folder set in by its depth; an item chosen runs", () => {
-    const h = host();
-    const { container } = render(<PickBar m={{ n: 2, allSaved: false, group: "g" }} host={h} />);
-    const move = container.querySelector<HTMLButtonElement>('.pb[data-pop="picks:move"]')!;
-    expect(move.title).toBe("Move to a folder in g");
-    expect(move.getAttribute("aria-haspopup")).toBe("menu");
-    fireEvent.keyDown(move, { key: "Enter" });
-    const menu = document.querySelector(".row-menu[role=menu]")!;
-    expect(menu.getAttribute("aria-label")).toBe("Move 2 actors to");
-    const items = [...menu.querySelectorAll<HTMLElement>("[role=menuitem]")];
-    expect(items.map((i) => i.querySelector(".nm")!.textContent)).toEqual(["Top of g", "Work"]);
-    expect(items[1].style.paddingLeft).toBe("24px");
-    fireEvent.click(items[1]);
-    expect(h.run).toHaveBeenCalledWith(move);
-    expect(document.querySelector(".row-menu[role=menu]")).toBeNull();
-  });
 });

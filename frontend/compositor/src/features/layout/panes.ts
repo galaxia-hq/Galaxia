@@ -1,6 +1,5 @@
 // THE PANES AND THE TASKS SHOWN, as the page's other modules reach them: what each of the layout's modules gives them,
-// under the names they import (the old page's modules import this module; the list reads it through its link,
-// features/list/link.ts's PanesPart), and what the layout does as the page starts. Where each part is:
+// under the names they import, and what the layout does as the page starts. Where each part is:
 // - open.ts: what is open -- the panes' actors, focus, the app selected, each panel's task, the page's own pane out of
 //   sight; remember.ts, facts.ts: what each task was left with, and what the page knows of a task;
 // - show.ts: an actor shown, in the pane in focus or beside it, through the screen tabs; enter.ts: a task entered, opened
@@ -10,9 +9,10 @@
 //   heads.ts: the panes' heads;
 // - app-panels.ts: the apps' panels; app-hooks.ts, app-said.ts: what a panel is given, an app opened; pane-links.ts,
 //   link-rules.ts: links clicked in a pane;
-// - starts.ts, crew.ts (and @galaxia/ui/start-rules): what starts where; popups.ts, Pops.tsx: the drop-downs and boxes; StartBoxes.tsx:
-//   the boxes' forms; new-form.ts: the list's form;
-// - top.ts: a pane minimized; new-tab.ts, NewTab.tsx: a new tab's page;
+// - popups.ts, Pops.tsx: the drop-downs;
+// - top.ts: a pane minimized; new-tab.ts: a new tab's page (the Launcher's), where this browser starts things next;
+// - side.ts, SideButtons.tsx: the list's column (the Sidebar's frame in it), its shape, width and hiding; seen.ts,
+//   home.ts, home-drawn.ts: the page's own home, taken and read, what the reader has seen, what reads it drawn again;
 // - link.ts, types.ts: what the layout takes from the page around it, filled by src/app/links/layout.ts.
 import { CHAT_VIEW_KEY } from "./show";
 import * as prefs from "../../core/prefs";
@@ -71,21 +71,7 @@ export {
 export { openAppTab, showActorsApp } from "./app-hooks";
 export { linkClicked } from "./pane-links";
 export { openedActor } from "./chat-frames";
-export {
-  cardStart,
-  cardStartPress,
-  cwdOf,
-  noHarness,
-  startCwd,
-  startMenu,
-  startSession,
-  startWithApp,
-  startable,
-} from "./starts";
-export { openCoordinator } from "./crew";
 export { closePop, closePops, openPop, popButton, rowPop } from "./popups";
-export { railNewBox } from "./StartBoxes";
-export { newForm } from "./new-form";
 export { moveEnd };
 export { shownGone } from "./gone";
 

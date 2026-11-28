@@ -8,7 +8,7 @@ import { allPanes } from "./open";
 import type { Pane } from "./types";
 import { placeIfShown, placeWork, workPlacer } from "./work-area";
 import { framedMin } from "./chat-frames";
-import { list } from "../../core/features";
+import { markSeen } from "./seen";
 
 /** Whether the top row shows any app's panel. */
 export const topShown = (): boolean => !!panes.apps && panes.apps.some((p) => !p.held);
@@ -21,7 +21,7 @@ export function topMount(): void {
 export function topChanged(): void {
   if (snap()) return;
   placeWork();
-  list.markSeen(); // an app's panel shown: its notifications seen
+  markSeen(); // an app's panel shown: its notifications seen
   for (const p of allPanes()) L.mainView.drawPane(p);
 }
 export const chatMin = (p: Pane | null | undefined): boolean =>

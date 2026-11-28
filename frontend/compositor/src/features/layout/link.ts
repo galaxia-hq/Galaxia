@@ -4,24 +4,20 @@
 // from app/start.ts, before any module starts), each a module's namespace, so a value one of them changes later (the
 // list's mode, the row being dragged) is read as it is then; what the layout reads of each is typed here, and nothing
 // else.
-import { layout } from "../../core/features";
 import { statusOf as homeStatusOf } from "./home";
 import { homeDrawn } from "./home-drawn";
 import type { Offered } from "../../core/features/contributions";
 import type { PaneParts } from "./pane";
 import type {
   Actor,
-  Actors,
   AppFrame,
-  AppItem,
   AppManifest,
   At,
-  Folder,
-  FolderTree,
   Gatherer,
   Instance,
   Pane,
   Panes,
+  PageHome,
   PageState,
   Status,
 } from "./types";
@@ -176,8 +172,13 @@ export interface LayoutPage {
     appAskedOf(text: string): unknown;
     appRole(a: Actor | undefined): { app: string; key: string } | null;
   };
-  /** features/apps/settings-app.ts: Settings (apps/settings) opened at a place in it */
-  settingsApp: { openSettings(where?: string): Promise<void> };
+  /** features/apps/settings-app.ts: Settings (apps/settings) opened at a place in it; a home's requests to install an
+   * app handed to it; the apps installed read again */
+  settingsApp: {
+    openSettings(where?: string): Promise<void>;
+    homeCame(requests: readonly { id: string }[]): void;
+    appsChanged(): Promise<void>;
+  };
   appHost: AppHostPart;
   /** an app's panel made (host.ts's AppPane), for an app the host found */
   newPanel(app: AppManifest, instance: Instance, hooks: AppFrameHooks): AppFrame;
@@ -189,78 +190,11 @@ export interface LayoutPage {
       })
     | null;
   appLinks: AppLinksPart;
-  /** features/list: what is shown and how, its tasks and apps, folders, coordinator agents */
-  list: {
-    readonly APP_ITEM: string;
-    readonly MANAGER: string;
-    readonly listDrag: { g: string; cs: string[] | null; offered?: boolean } | null;
-    readonly appsKnown: ReadonlyMap<string, { instances: { id: string }[] }>;
-    readonly collapsed: { delete(name: string): unknown };
-    readonly crewHidden: { has(k: string): boolean };
-    readonly startIn: { g: string | null; folder: number | null };
-    actorOf(g: Gatherer, c: string): Actor | null | undefined;
-    actorTitle(a: Actor): string;
-    actorsWithin(g: Gatherer, folder: number): Actor[];
-    aimStart(gname: string, folder: number | null): void;
-    appInfo(gname: string, id: string): AppItem | null;
-    appItem(id: string): string;
-    appMarkOf(o: AppItem): HTMLElement;
-    appShown(o: AppItem): string;
-    appStatusOf(gname: string, id: string): Status | null;
-    appTaskOf(gname: string, id: string): number | null;
-    byName(a: string, b: string): number;
-    crewAt(node: string, g?: Gatherer | null): [Gatherer, Actor] | [null, null];
-    crewFace(a: Actor | null | undefined, fallback?: string | null): HTMLElement;
-    crewHideKey(node: string): string;
-    crewPlace(node: string, g?: Gatherer | null): string;
-    fileStarted(gname: string, channel: string): Promise<unknown>;
-    folderById(gname: string, id: number | null | undefined): Folder | null;
-    folderPost(gname: string, body: Record<string, unknown>, local: (tree: FolderTree) => void): Promise<unknown>;
-    gathererApps(gname: string): AppItem[];
-    groupCrew(g: Gatherer): Actor | null;
-    isAppItem(k: string | null | undefined): boolean;
-    isCoordinator(a: Actor | null | undefined): boolean;
-    kidFolders(gname: string, parent: number | null): Folder[];
-    openUp(tree: FolderTree, id: number | null): void;
-    readApps(gname: string, now?: boolean): Promise<void>;
-    renderAgents(): void;
-    retask(was: string | null): void;
-    savedAs(gname: string, a: Actor): string | null;
-    selectApp(gname: string, o: AppItem, ev?: Record<string, never> | null): Promise<unknown>;
-    setCrewHidden(name: string, hide: boolean): void;
-    showItemsTask(g: Gatherer, c: string): Promise<unknown>;
-    shownClosed(g: Gatherer, f: Folder): boolean;
-    taskActors(g: Gatherer, t: number): Actor[];
-    taskApps(g: Gatherer, t: number): AppItem[];
-    taskById(gname: string, t: number): { id: number } | null | undefined;
-    taskLead(g: Gatherer, t: number): Actor | null | undefined;
-    taskMembers(g: Gatherer, t: number): Actor[];
-    taskName(g: Gatherer, t: { id: number }): string;
-    taskOf(gname: string, a: Actor): number | null;
-    titleOf(g: Gatherer): string;
-    within(tree: unknown, folder: number | null, id: number): boolean;
-    /** the list's shape, and it set (the Sidebar's frame asks it) -> the shape now */
-    listShape(): string;
-    setListShape(to: string): string;
-  };
-  /** the list's task `id` of `gname` opened, as a click on its row (`ev`: the click's keys -- ⌘ beside -- and whether the
-   * screen tabs routed it already) opens it */
-  openTask(
-    gname: string,
-    id: number,
-    item: string | null,
-    ev: { metaKey?: boolean; inTabs?: boolean },
-  ): Promise<unknown>;
-  seen: { markSeen(): void; statusOf(a: Actor): Status };
-  gathererFolders: { readonly GF: unknown; gfOf(name: string): number | null };
-  groupMoves: { readonly ALONE_NEW: string; everyActor(): Actors; aloneUnder(): Gatherer | null };
-  modes: {
-    readonly listMode: string;
-    cardRelease(): void;
-    select(g: string, c: string): Promise<void>;
-    setListMode(to: string): void;
-  };
-  menus: { readonly PRESSED_AWAY: string };
+  /** features/notify/page.ts: a home's notifications without those the reader dismissed here */
+  notify: { dropGone(home: PageHome | null): void };
+  /** features/apps/native.ts: `then` once the ag app's native pages under `node` are out of sight (`wait` at the most)
+   * -> what cancels it */
+  native: { onceUncovered(node: Element, wait: number, then: () => void): () => void };
 }
 
 /** The page's parts, once setLayoutPage has handed them over (before any module of the page starts). */
@@ -279,8 +213,8 @@ export function setLayoutPage(link: LayoutPage): void {
 export const snap = (): boolean => !!L.page.SNAPSHOT;
 export const maxPanes = (): number => L.page.MAX_PANES;
 /** The page's parts that read the home drawn again (home-drawn.ts): the top bar's counts, the work area's blocks, the
- * screen tabs' marks -- and, while the page draws a list of its own (not the Sidebar's), that list. */
-export const renderAgents = (): void => (layout.sideFramed() ? homeDrawn() : L.list.renderAgents());
+ * screen tabs' marks. */
+export const renderAgents = (): void => homeDrawn();
 /** A gatherer of the home now, by its name. */
 export const gathererNamed = (name: string): Gatherer | null =>
   state.home?.gatherers.find((x) => x.name === name) ?? null;

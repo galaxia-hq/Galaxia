@@ -4,7 +4,7 @@ import "@galaxia/tokens/theme.css";
 import "./core/page/base.css";
 import "./features/page/layout.css";
 import "./features/layout/panes.css";
-import "./features/list/list.css";
+import "./features/layout/menus.css";
 import "./features/layout/top.css";
 import "./features/apps/app-panes.css";
 import "./features/notify/notify.css";

@@ -1,16 +1,16 @@
 """The system tier's `organize` calls (definition.SYSTEM; DESIGN.md, "The end", step 5): the home arranged as the
 user arranges it in the dashboard's list -- actors started and saved, groups, folders and tasks, apps opened, named and
-closed -- for Galaxia's own apps (the Sidebar, Groups, the Launcher) and the compositor. Each is what the page's route
-does, the one implementation of both: the route (api/home.py, api/sessions.py, api/apps.py) hands its body here, as
-the call hands its arguments.
+closed -- for Galaxia's own apps (the Sidebar, Groups, the Launcher) and the compositor. Where the dashboard also has a
+route for it (api/home.py, api/sessions.py, api/apps.py: its local HTTP API, `ag` and the tests'), it is the one
+implementation of both: the route hands its body here, as the call hands its arguments.
 
     agents.create, coordinator     POST /api/sessions (coordinator: the system call's alone): AgentAPI's start
     agents.save                    POST /api/saved: saved.py's `choose`
-    groups.*                       POST /api/groups (`group_change`), /api/title, /api/hiding
+    groups.*                       `group_change` (no route: the page's list's, gone with it), /api/title, /api/hiding
     folders.*                      POST /api/folders (`folder_change`), /api/gatherer-folders (`groups_folder_change`)
     tasks.*                        POST /api/tasks (`task_change`)
-    apps.open, start, close,       POST /api/apps/open, /start, /close, /rename, /sleep (`open_app`, ...)
-    rename, sleep
+    apps.open, start, close,       POST /api/apps/open, /start, /close, /rename (`open_app`, ...); sleep the call's
+    rename, sleep                  alone (`sleep_app`)
 
 What the routes share is the body they are given ({gatherer, do, ...}: each function's doc); a call's arguments are
 made one (`_body`). A ValueError is the caller's mistake (the route answers 400; a call, invalid); an AppError the

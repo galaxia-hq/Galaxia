@@ -100,32 +100,6 @@ describe("the list in React", () => {
     expect(aside.querySelectorAll("button button, [role=button]")).toHaveLength(0);
   });
 
-  it("a gatherer's " + " opens its menu, Radix's: an item chosen runs with the button it hangs from", () => {
-    const run = vi.fn();
-    const host = hostOf({
-      startMenu: () => ({
-        key: "start:g",
-        busy: false,
-        off: false,
-        title: "New in g",
-        label: "New in g",
-        head: "New in g",
-        sub: "~/w",
-        items: [{ text: "Codex", run }],
-      }),
-    });
-    const aside = draw(home, host);
-    const plus = aside.querySelector<HTMLButtonElement>(".g-acts .new-actor")!;
-    expect(plus.getAttribute("data-pop")).toBe("start:g");
-    fireEvent.keyDown(plus, { key: "Enter" });
-    const menu = document.querySelector(".row-menu[role=menu]")!;
-    expect(menu.querySelector(".hd")?.textContent).toBe("New in g~/w");
-    expect(calls(host).startOpening).toHaveBeenCalled();
-    fireEvent.click(menu.querySelector("[role=menuitem]")!);
-    expect(run).toHaveBeenCalledWith(plus);
-    expect(document.querySelector(".row-menu[role=menu]")).toBeNull();
-  });
-
   it("calls the page for a press: a row shows its actor, its bookmark saves it, its caret folds its gatherer", () => {
     const host = hostOf();
     const aside = draw(home, host);

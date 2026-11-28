@@ -13,7 +13,7 @@ export type PageSession = api.Session;
 export type Work = api.Work;
 
 /** An actor of a gatherer (data.py's), as the home has it -- and the page's key for it, its gatherer and channel
- * (features/list/seen.ts's takeHome sets it). */
+ * (features/layout/seen.ts's takeHome sets it). */
 export type PageActor = api.Actor & { key?: string };
 
 /** An app instance's notifications, as a gatherer has them (data.py's `app_notices`), and one of them. */
@@ -99,23 +99,6 @@ export interface Panes {
   top: number | null;
 }
 
-/** The name being typed in the list: an actor's, a task's or an app's (`kind`), a gatherer's (c null). */
-export interface Renaming {
-  g: string;
-  c: string | null;
-  value: string;
-  was: string;
-  kind?: string;
-  auto?: string;
-}
-
-/** What the page started, and is starting: its gatherer, harness, and (a coordinator agent) its node. */
-export interface Starting {
-  gatherer?: string;
-  harness?: string;
-  node?: string;
-}
-
 /** The page's stream (core/api/stream.ts's, as an EventSource is). */
 export interface PageStream {
   readonly readyState: number;
@@ -130,13 +113,6 @@ export interface PageFields {
   /** live updates paused */
   paused: boolean;
   stream: PageStream | null;
-  /** the form open in the agent list: {gatherer: ""} a new gatherer's, {gatherer: G} a new session's in G */
-  adding: { gatherer: string } | null;
-  /** the actor, task, app or gatherer being named in the list */
-  renaming: Renaming | null;
-  /** a folder named in its line (features/list/folders.ts's startFolderEdit) */
-  folderEdit: { g: string; id: number | null; parent: number | null; value: string; group: boolean } | null;
-  starting: Starting | null;
 }
 
 /** The page's state as its modules read and write it: its own fields, and its own pane's actor's calls. */

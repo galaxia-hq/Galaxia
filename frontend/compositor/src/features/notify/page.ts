@@ -11,12 +11,12 @@
 //     this browser last made it (HEED_KEY) -- and, in a browser that has not given its leave for the computer's, a
 //     button asking for it (Leave.tsx: the page's own leave, which notify.leave tells Notifications).
 //
-// An app's notification is listed until the reader looks at the app (features/list/seen.ts: its panel shown, the page
-// in front), the app clears it, or the reader dismisses it. What it asks of the list, the panes, the apps' host and the
-// page's shell: their parts of the page's core (core/features/).
+// An app's notification is listed until the reader looks at the app (features/layout/seen.ts: its panel shown, the page
+// in front), the app clears it, or the reader dismisses it. What it asks of the page's home, the panes, the apps' host and
+// the page's shell: their parts of the page's core (core/features/).
 import { failure } from "@galaxia/protocol";
 import { post } from "../../core/api/client";
-import { apps, galaxia, layout, list, shell } from "../../core/features";
+import { apps, galaxia, home, layout, shell } from "../../core/features";
 import * as prefs from "../../core/prefs";
 import { SNAPSHOT, panes, state } from "../../core/page/state";
 import type { AppNotice, PageHome } from "../../core/page/types";
@@ -98,7 +98,7 @@ export const dropGone = (home: PageHome | null): void => dropGoneIn(home, goneNo
 export async function dismissNotice(gname: string, id: string, n: AppNotice): Promise<void> {
   goneNotices.add(n.id);
   dropGone(state.home);
-  list.changed();
+  home.renderAgents();
   try {
     await galaxia.system.notify.settle(gname, id, n.id);
   } catch (err) {
@@ -151,6 +151,6 @@ export function start(): void {
       .then(giveHeed)
       .then((done) => done && prefs.setText(CARRIED_KEY, "1"));
   window.addEventListener("focus", () => {
-    if (state.home) list.markSeen(); // the page in front: what its panels show, seen
+    if (state.home) home.markSeen(); // the page in front: what its panels show, seen
   });
 }

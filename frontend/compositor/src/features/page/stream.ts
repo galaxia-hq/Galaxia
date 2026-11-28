@@ -59,13 +59,13 @@ export function streamTake(
         return;
       }
       const home = made as PageHome;
-      link.list.takeHome(home);
+      link.home.takeHome(home);
       if (!panes.checked) link.layout.restorePanes(); // (come before refresh's answer: what the page kept, first)
       if (!state.selected) {
         // the first agent to appear: shown
         const first = home.gatherers.find((g) => g.agents.length);
         if (first) {
-          state.selected = [first.name, link.list.firstAgent(first)!.channel];
+          state.selected = [first.name, link.home.firstAgent(first)!.channel];
           link.layout.setAutoShown(link.layout.taskKey(...state.selected)); // shown by itself: the tab's as if empty (features/layout/panes.js's viaTabs)
           link.layout.showActorsApp(...state.selected); // an app's actor: its panel above (features/apps/app-actors.ts)
           render(true);

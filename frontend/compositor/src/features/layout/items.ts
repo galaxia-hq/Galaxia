@@ -4,7 +4,8 @@
 // a link to an app, a tab of a task shown). An item as the page keys it: an actor by its channel, an app's instance
 // "app:<id>", a task of several "t<n>".
 import { failure } from "@galaxia/protocol";
-import { list, type GroupsChange, type Keys } from "../../core/features";
+import type { GroupsChange, Keys } from "../../core/features";
+import { markSeen } from "./seen";
 import { key, parse as parseKey, taskNumber } from "../../core/model/keys";
 import { appInfo, appItem, appTaskOf, isAppItem, readApps, taskActors, taskLead, APP_ITEM } from "./home";
 import { itemTaskOf } from "@galaxia/ui/home/tasks";
@@ -38,7 +39,7 @@ export async function select(g: string, c: string): Promise<void> {
   s.context = null;
   s.agent = null;
   s.agentVersion = (s.agentVersion || 0) + 1;
-  list.markSeen();
+  markSeen();
   P.savePanes();
   P.appsSelected();
   P.showActorsApp(g, c); // an app's actor: its app's panel above it (features/apps/app-actors.ts)

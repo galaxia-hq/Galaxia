@@ -4,9 +4,9 @@
 // (core/page/state.ts) is the one module that runs as it loads. App.tsx imports this module first, and main.tsx imports
 // App first, so they load in this order still. Then, once the App is drawn (startPage, from its effect): each feature's
 // part of the page's core filled -- what it does for the others (core/features/, each feature's provide.ts) -- and what
-// the list, Chat and the layout take of the others besides handed down (./links/); then each module started (its
-// start(): its listeners, what it sets up and draws at once) in the order the script ran, once every module is there to
-// be called.
+// the layout takes of the others besides handed down (./links/); then each module started (its start(): its listeners,
+// what it sets up and draws at once) in the order the script ran, once every module is there to be called. (The list of
+// actors is the Sidebar's, apps/sidebar: the side slot's app, in its frame.)
 import "../features/apps/host";
 import "../features/layout/work";
 import { pageGalaxia } from "../core/api/galaxia";
@@ -19,25 +19,20 @@ import "../core/page/helpers";
 import { start as startPageCode } from "../core/page/code";
 import { start as startLostPress } from "../core/page/lost-press";
 import { start as startPageData } from "../features/page/data";
-import { start as startListSeen } from "../features/list/seen";
-import { start as startListList } from "../features/list/list";
-import { start as startListDrag } from "../features/list/drag";
-import { start as startListGathererFolders } from "../features/list/gatherer-folders";
-import { start as startListManage } from "../features/list/manage";
-import { start as startListModes } from "../features/list/modes";
+import { start as startLayoutSeen } from "../features/layout/seen";
+import { start as startLayoutManage } from "../features/layout/manage";
+import { start as startLayoutSide } from "../features/layout/side";
 import { start as startLayoutPanes } from "../features/layout/panes";
 import { start as startLayoutNewTab } from "../features/layout/new-tab";
 import { start as startAppsSettings } from "../features/apps/settings-app";
 import { start as startNotifyNotify } from "../features/notify/page";
 import { start as startPageStart } from "../features/page/start";
 import { provideShell } from "../features/page/provide";
-import { provideList } from "../features/list/provide";
-import { provideLayout } from "../features/layout/provide";
+import { provideHome, provideLayout } from "../features/layout/provide";
 import { provideApps } from "../features/apps/provide";
 import { provideNotify } from "../features/notify/provide";
 import { provideContributions } from "../features/contributions/provide";
 import { start as startContributions } from "../features/contributions/contributions";
-import { linkList } from "./links/list";
 import { linkLayout } from "./links/layout";
 
 /** What the page's tests, and a reader at the console, reach: its stream (e2e/streams.spec.ts), its `galaxia` and its
@@ -63,7 +58,7 @@ let started = false;
 export function provideParts(): void {
   provide(galaxia, { ...pageGalaxia() });
   provideShell();
-  provideList();
+  provideHome();
   provideLayout();
   provideApps();
   provideNotify();
@@ -77,16 +72,12 @@ export function startPage(): void {
   started = true;
   window.agPage = agPage;
   provideParts();
-  linkList(); // the list handed the modules of the page's core and of the features it reads as they change
   linkLayout(); // the layout handed the page around it
   startLostPress(); // (first: its pointerdown, made for a press Safari lost after a drag, before anything hears the press)
   startPageData();
-  startListSeen();
-  startListList();
-  startListDrag();
-  startListGathererFolders();
-  startListManage();
-  startListModes();
+  startLayoutSeen();
+  startLayoutManage();
+  startLayoutSide(); // (the list's column: its shape before the Sidebar's frame is made in it, startLayoutPanes)
   startLayoutPanes();
   startLayoutNewTab();
   startAppsSettings();

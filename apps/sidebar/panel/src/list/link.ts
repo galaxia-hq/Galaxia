@@ -82,7 +82,6 @@ export interface PanesPart {
   cardStart(which: "new" | "more", g: Gatherer, f: Folder | null): CardStart | null;
   /** a card's start button pressed: what it opens hung from `at` (its button; the card's place, from its page) */
   cardStartPress(which: "new" | "more", g: Gatherer, f: Folder | null, at: HungFrom): void;
-  closeAppPane(p: AppPane): void;
   closePane(p: ActorPane): void;
   closePop(): void;
   closePops(): void;
@@ -108,8 +107,6 @@ export interface PanesPart {
   openPop(key: string, at: HungFrom, what: object): void;
   openTaskBeside(gname: string, k: string, first: string): Promise<void>;
   paneNote(text: string): void;
-  /** pane `p` drawn for the actor it is given now: its calls and view loaded */
-  paneGiven(p: ActorPane): Promise<void>;
   /** task `k` shown as it was left, in place of what is shown (`focus`: the actor it opens first), as one plan */
   openTaskHere(k: string, focus: string | null, wait: boolean): Promise<void>;
   pick(gname: string, c: string, ev?: AnyEvent | Record<string, never>): Promise<void>;
@@ -117,12 +114,9 @@ export interface PanesPart {
   placeIfShown(): void;
   popButton(): HTMLElement | null;
   railNewBox(g: Gatherer | null, hs: string[], harness: string, cwd: string, error: string, alone: boolean): object;
-  rekeyTask(was: string, now: string): void;
   rememberTask(k: string): void;
-  retarget(p: ActorPane, g: string, c: string): void;
   /** what is open: its button's key, and what it is (nothing: none) */
   readonly rowPop: { key: string; el: unknown };
-  savePanes(): void;
   selectedTask(): string | null;
   show(gname: string, c: string, view?: string | null, wait?: boolean, shut?: boolean): Promise<void>;
   showActorsApp(g: string, c: string): void;
@@ -136,7 +130,6 @@ export interface PanesPart {
     join: (s: { session_id: string }) => Promise<void>,
   ): Promise<unknown>;
   startable(): string[];
-  swapAppPane(p: AppPane, inst: unknown): void;
   readonly taskAppsOpening: Promise<unknown> | null;
   taskKey(gname: string, c: string): string | null;
   taskLayout(k: string): TaskLeft | null;
@@ -208,8 +201,6 @@ export interface ListPage {
   panes: PanesPart;
   /** features/layout/new-tab.ts */
   newTab: { refreshNewTab(): void };
-  /** features/page/panel.ts: the page's stream opened again */
-  panel: { connect(): void };
   /** features/notify/page.ts */
   notify: {
     openNotice(gname: string, id: string, n: unknown): void;

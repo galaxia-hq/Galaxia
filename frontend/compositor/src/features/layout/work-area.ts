@@ -10,7 +10,6 @@ import { plural } from "@galaxia/ui/format";
 import { contributions } from "../../core/features";
 import { parse as parseKey, taskNumber } from "../../core/model/keys";
 import { appMinimized, sweepKept } from "./app-panels";
-import { CREW_GROUP } from "./crew";
 import { clearWork, closeTaskHere, enterTasks, openTaskBeside, openTaskHereBeside, showTaskItems } from "./enter";
 import { NARROW } from "./heads";
 import { gathererNamed, L, renderAgents, snap, state, statusOf } from "./link";
@@ -98,10 +97,10 @@ export function startPlacing(): void {
   });
   workPlacer.tabs.menu = tabMenu; // (1.4: a tab's menu, what apps offer there)
   NARROW.addEventListener("change", placeWork);
-  // a task's row dragged from the list over the work area (the list's listDrag): one open in no tab, opened beside the
-  // tasks shown, on the side of the one it is dropped on
+  // a task's row dragged from the list over the work area (the Sidebar's, carried over the page: moves.ts's carriedRow):
+  // one open in no tab, opened beside the tasks shown, on the side of the one it is dropped on
   work.addEventListener("dragenter", () => {
-    const drag = carriedRow() || L.list.listDrag;
+    const drag = carriedRow();
     const k = drag && !drag.offered ? draggedTask() : null;
     if (k && drag && workPlacer!.offer(k)) drag.offered = true;
   });
@@ -181,7 +180,7 @@ function blockName(k: string): string {
   }
   const a = gg.agents.find((x) => x.channel === id);
   if (!a) return id;
-  if (H.isCoordinator(a) && !a.name?.text) return a.over ? `${H.crewPlace(a.over, gg)} coordinator` : CREW_GROUP;
+  if (H.isCoordinator(a) && !a.name?.text) return a.over ? `${H.crewPlace(a.over, gg)} coordinator` : H.CREW_GROUP;
   return H.actorTitle(a);
 }
 /** A block's faces, on its card's head: its task's actors' (three at most) and its apps' marks -- an actor's, an app's,
@@ -288,7 +287,7 @@ function taskLeadOf(k: string): string | null {
 // the task whose row (or a row of it) is dragged from the list: one task's items only; one not shown with an actor to
 // open beside (a task of apps alone opens alone)
 function draggedTask(): string | null {
-  const drag = carriedRow() || L.list.listDrag; // (a row of the Sidebar's, carried over the page: moves.ts)
+  const drag = carriedRow(); // (a row of the Sidebar's, carried over the page: moves.ts)
   if (!drag) return null;
   const cs = drag.cs || [],
     keys = [...new Set(cs.map((c) => taskKey(drag.g, c)))];

@@ -3,9 +3,9 @@
 // to install an app come in -- at a place in it, a link to it (`ag://settings/<where>`: its manifest's [[links]]): in
 // its tab, the layout's (features/layout/settings-page.ts: the home's own instance, in no group, so a home with no group
 // has it too). Its instance opened ahead as the logo's menu opens (no frame made). And what the page does as the apps
-// installed change (appsChanged: the panels of those gone closed, the list drawn again), Settings installing or
-// uninstalling one or not.
-import { galaxia, layout, list, shell } from "../../core/features";
+// installed change (appsChanged: the panels of those gone closed, the page's parts that read the home drawn again),
+// Settings installing or uninstalling one or not.
+import { galaxia, home, layout, shell } from "../../core/features";
 import { SNAPSHOT, panes } from "../../core/page/state";
 import * as appHost from "./host";
 
@@ -20,18 +20,18 @@ export async function openSettings(where = "general"): Promise<void> {
   await layout.showSettings(`ag://${SETTINGS}/${where}`).catch((e: Error) => layout.paneNote(e.message));
 }
 
-/** The apps installed read again: the panels of those gone closed (even held), the panes' buttons and the list drawn
- * again. */
+/** The apps installed read again: the panels of those gone closed (even held), the panes' buttons and the page's parts
+ * that read the home drawn again. */
 export async function appsChanged(): Promise<void> {
   await appHost.load();
   for (const p of panes.apps.filter((q) => !appHost.named(q.app.name))) layout.appClosed(p.instance.id);
   layout.topChanged();
-  list.renderAgents();
+  home.renderAgents();
 }
 
 // An agent's request to install, update or uninstall an app (the home's app_requests): Settings opened at it, once
 const asked = new Set<string>();
-/** A home taken (the list's, features/list/seen.ts), its requests waiting: Settings opened at the first not handed to it
+/** A home taken (the page's, features/layout/seen.ts), its requests waiting: Settings opened at the first not handed to it
  * yet. */
 export function homeCame(requests: readonly { id: string }[]): void {
   if (SNAPSHOT) return;

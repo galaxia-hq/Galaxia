@@ -1,7 +1,7 @@
 // The panes, their tasks and the work area (features/layout/): what the other features ask of them -- the panes and
 // the actors open in them, the apps' panels and tabs above them, a minimized pane, where a new actor starts.
 import type { At, Pane, PageGatherer } from "../page/types";
-import type { GroupsChange, Keys, ListApp } from "./list";
+import type { GroupApp, GroupsChange, Keys } from "./home";
 
 /** What the page shows (features/layout/shown.ts), as the system tier's layout.watch tells it: the screen's tabs, the
  * actors' panes and apps' panels in sight, whether the page is in front. Each item as the page keys it. */
@@ -62,7 +62,7 @@ export interface Layout {
   /** an app's actor: its app's panel above; the apps' panels kept in this browser opened again */
   showActorsApp(g: string, c: string): unknown;
   restoreAppPanes(): unknown;
-  /** an app's instance closed; an app opened in a tab of its own; one started with an agent of its own */
+  /** an app's instance closed; an app opened in a tab of its own */
   appClosed(id: string): void;
   openAppTab(gname: string, app: string, cwd: string | null): Promise<void>;
   /** a link to a place in an app (`ag://<app>/<path>`) opened in group `gname`: its panel shown, handed the link */
@@ -71,7 +71,6 @@ export interface Layout {
    * made (settings-page.ts) */
   showSettings(href: string): Promise<void>;
   settingsAhead(): Promise<unknown>;
-  startWithApp(gname: string, cwd: string | null, app: string, harness: string): Promise<void>;
   /** the work area's tabs: a tab opened on a page of its own (work-area.ts) */
   workPlacer(): { tabs: { openPage(page: string): unknown } } | null;
   /** (1.4) each slot's app placed, as the apps found say; the overlay's apps, and one opened over the screen (none
@@ -100,9 +99,6 @@ export interface Layout {
   framed(): boolean;
   agentApp(): string | null;
   canMinimize(p: Pane): boolean;
-  /** the harnesses that can be started here; where a group's actors work */
-  startable(): string[];
-  startCwd(g: PageGatherer): string;
   /** where a new tab starts things, its group, the real groups, the harness last started with (new-tab.ts) */
   startPlace(): StartPlace | null;
   ntGroup(p: StartPlace): PageGatherer | null;
@@ -113,10 +109,6 @@ export interface Layout {
   onShown(fn: () => void): () => void;
   /** what the page shows told again to whoever follows it, where it changed (the list drawn, a pane's turn seen open) */
   shownChanged(): void;
-  /** whether the list is the Sidebar's (the side slot's app, in its frame) and not the page's own; its shape changed
-   * (the rail: folded), its panel told */
-  sideFramed(): boolean;
-  sideShaped(folded: boolean): void;
   /** the new tab the Launcher draws (layout.new_tab's items: new-tab.ts); fn() each time it may have changed -> what stops
    * it; what is typed on it, kept with its tab as its draft (layout.set_draft); where this browser starts things next,
    * kept (layout.set_start: either left out, kept as it was); `run` done as the new tab's page opening something: what
@@ -142,12 +134,9 @@ export interface Layout {
   follow(f: GroupsChange): Promise<void>;
   /** a group's open app, by its instance's id, as the page last read them (null: none); a group's read again (`now`:
    * whatever the time since); one shown, as a click on its row (group-apps.ts, items.ts) */
-  appInfo(gname: string, id: string): ListApp | null;
+  appInfo(gname: string, id: string): GroupApp | null;
   readApps(gname: string, now?: boolean): Promise<void>;
-  selectApp(gname: string, o: ListApp): Promise<void>;
-  /** the page's parts that read the home drawn again: the top bar's counts, the work area's blocks, the tabs' marks
-   * (home-drawn.ts) */
-  homeDrawn(): void;
+  selectApp(gname: string, o: GroupApp): Promise<void>;
 }
 
 /** The new tab the Launcher's frame draws for (the system tier's layout.new_tab: new-tab.ts's): its id (null: none in sight),

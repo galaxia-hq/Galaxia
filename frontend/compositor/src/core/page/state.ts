@@ -26,16 +26,7 @@ const field = <K extends keyof PageFields>(k: K) => ({
   set: (v: PageFields[K]) => usePage.setState({ [k]: v } as Pick<PageFields, K>),
   enumerable: true,
 });
-const fields: (keyof PageFields)[] = [
-  "home",
-  "selected",
-  "paused",
-  "stream",
-  "adding",
-  "renaming",
-  "folderEdit",
-  "starting",
-];
+const fields: (keyof PageFields)[] = ["home", "selected", "paused", "stream"];
 
 /** The page's state: each of its own fields the store's (core/store/page.ts); `agent`, the calls of its own pane's
  * actor, as the list's select() lets them go for another actor -- each pane keeps its own (pane-view.ts's makePane). */

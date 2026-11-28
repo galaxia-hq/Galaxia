@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ag.ag_harness.store import paths  # noqa: E402
 from application_layer.server import application_side, saved, server, task_links, tasks, titles  # noqa: E402
+from application_layer.server.apps import organize  # noqa: E402
 from agent_layer.coordination import folders, gatherer_folders, group_admin, groups  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
@@ -317,43 +318,57 @@ class RoutesTest(unittest.TestCase):
             self.assertEqual(self.httpd.hub.version - before, rings if got[0] == 200 else 0, (path, body))
         return got
 
+    def change(self, body, rings=1):
+        """(status, answer) of a change of groups as the system tier's groups.* calls make it (apps/organize.py's
+        `group_change`: its route went with the page's list), a mistake answered as a route answers one (400, {error})
+        -- checked to have rung every page's list `rings` times, as post's are."""
+        self.assertTrue(self.httpd.agent_changes.caught_up(agent_version(self.httpd.agent_api)))
+        before = self.httpd.hub.version
+        try:
+            got = 200, json.loads(json.dumps(organize.group_change(self.httpd.agent_api, body)))
+        except (ValueError, Invalid, Refused) as exc:
+            got = 400, {"error": str(exc)}
+        if rings is not None:
+            self.assertTrue(self.httpd.agent_changes.caught_up(agent_version(self.httpd.agent_api)))
+            self.assertEqual(self.httpd.hub.version - before, rings if got[0] == 200 else 0, body)
+        return got
+
     @socket_mode.in_process("actions.insert, faked to run in this process (GroupsTest's)")
     def test_groups_moved_placed_split_and_merged(self):
         work, inbox = folders.make("a", "Work"), folders.make("b", "Inbox")
         folders.file("a", ["c3"], work)
-        code, plan = self.post("/api/groups", {"gatherer": "a", "to": "b", "channels": ["c1"], "do": "plan"}, rings=0)
+        code, plan = self.change({"gatherer": "a", "to": "b", "channels": ["c1"], "do": "plan"}, rings=0)
         self.assertEqual((code, plan), (200, self.groups.plan("a", "b", ["c1"])))
-        code, got = self.post("/api/groups", {"gatherer": "a", "to": "b", "channels": ["c1"], "into": inbox,
-                                              "do": "move"})
+        code, got = self.change({"gatherer": "a", "to": "b", "channels": ["c1"], "into": inbox, "do": "move"})
         self.assertEqual((code, got), (200, {"moved": {"actors": ["c1"], "apps": [], "joined": {}, "from": "a", "to": "b"},
                                              "folders": folders.stored(), "tasks": tasks.stored()}))
         self.assertEqual(got["folders"]["b"]["filed"], {"c1": inbox})
-        code, got = self.post("/api/groups", {"gatherer": "b", "channel": "c1", "here": True, "do": "alone"})
+        code, got = self.change({"gatherer": "b", "channel": "c1", "here": True, "do": "alone"})
         self.assertEqual((code, list(got), got["alone"]["group"], got["alone"]["folder"]),
                          (200, ["alone", "folders", "tasks", "places"], "self:c1", inbox))
         self.assertEqual(got["places"], {"self:c1": {"in": "b", "folder": inbox}})
-        code, got = self.post("/api/groups", {"gatherer": "b", "to": "a", "into": work, "do": "place"})
+        code, got = self.change({"gatherer": "b", "to": "a", "into": work, "do": "place"})
         self.assertEqual((code, got), (200, {"placed": {"group": "b", "in": "a", "folder": work},
                                              "places": groups.places(), "gatherer_folders": gatherer_folders.stored()}))
-        code, got = self.post("/api/groups", {"gatherer": "b", "do": "above"})
+        code, got = self.change({"gatherer": "b", "do": "above"})
         self.assertEqual((code, list(got), got["merged"]["group"]), (200, ["merged", "folders", "tasks", "places"], "a"))
         self.assertEqual(got["places"], groups.places())
         with mock.patch.object(sessions, "new_gatherer", side_effect=self.made):
-            code, got = self.post("/api/groups", {"gatherer": "a", "folder": work, "do": "own"})
+            code, got = self.change({"gatherer": "a", "folder": work, "do": "own"})
             self.assertEqual((code, list(got), got["own"]["group"], got["own"]["in"]),
                              (200, ["own", "folders", "tasks", "titles", "places"], "Work", "a"))
             figures = folders.make("Work", "Figures")
-            code, got = self.post("/api/groups", {"gatherer": "Work", "folder": figures, "do": "split"})
+            code, got = self.change({"gatherer": "Work", "folder": figures, "do": "split"})
             self.assertEqual((code, got["split"], list(got)), (200, {"group": "Figures", "actors": [], "apps": [],
                                                                      "from": "Work"},
                                                                ["split", "folders", "tasks", "titles"]))
             shelf = gatherer_folders.make("Shelf")
-            code, got = self.post("/api/groups", {"name": " Lab work ", "folder": shelf, "do": "new"})
+            code, got = self.change({"name": " Lab work ", "folder": shelf, "do": "new"})
             self.assertEqual((code, got), (200, {"made": {"group": "Lab_work", "title": "Lab work"},
                                                  "titles": titles.stored(), "gatherer_folders": gatherer_folders.stored()}))
-        code, plan = self.post("/api/groups", {"gatherer": "Figures", "to": "a", "do": "merge_plan"}, rings=0)
+        code, plan = self.change({"gatherer": "Figures", "to": "a", "do": "merge_plan"}, rings=0)
         self.assertEqual((code, plan), (200, self.groups.merge_plan("Figures", "a")))
-        code, got = self.post("/api/groups", {"gatherer": "Figures", "to": "a", "do": "merge"})
+        code, got = self.change({"gatherer": "Figures", "to": "a", "do": "merge"})
         self.assertEqual((code, got["merged"]["name"], got["folders"], got["tasks"]),
                          (200, "Figures", folders.stored(), tasks.stored()))
 
@@ -366,8 +381,8 @@ class RoutesTest(unittest.TestCase):
                             ({"gatherer": "a", "do": "frob"},
                              "do what? plan, move, split, alone, new, merge_plan, merge, place, own or above")):
             with self.subTest(body):
-                self.assertEqual(self.post("/api/groups", body), (400, {"error": error}))
-        self.assertEqual(self.post("/api/groups", {"gatherer": "a", "channels": "c1", "do": "move"}),
+                self.assertEqual(self.change(body), (400, {"error": error}))
+        self.assertEqual(self.change({"gatherer": "a", "channels": "c1", "do": "move"}),
                          (400, {"error": "which actors? `channels`, a list"}))
 
     @socket_mode.in_process("actions.insert, faked to run in this process (GroupsTest's)")
@@ -395,7 +410,7 @@ class RoutesTest(unittest.TestCase):
         code, got = self.post("/api/gatherer-folders", {"do": "new", "name": "Shelf"})
         shelf = got["made"]
         self.assertEqual((code, got), (200, {"gatherer_folders": gatherer_folders.stored(), "made": shelf}))
-        self.post("/api/groups", {"gatherer": "b", "to": "a", "do": "place"})
+        self.change({"gatherer": "b", "to": "a", "do": "place"})
         self.assertEqual(groups.places(), {"b": {"in": "a", "folder": None}})
         code, got = self.post("/api/gatherer-folders", {"do": "file", "gatherers": ["b"], "folder": shelf})
         self.assertEqual((code, got["gatherer_folders"]["filed"], groups.places()), (200, {"b": shelf}, {}))

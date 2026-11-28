@@ -110,7 +110,6 @@ const panes: PanesPart = {
   appsSelected: () => {},
   cardStart: ST.cardStart,
   cardStartPress: ST.cardStartPress,
-  closeAppPane: () => {},
   closePane: () => {},
   closePop: ST.closePop,
   closePops: ST.closePop,
@@ -134,7 +133,6 @@ const panes: PanesPart = {
     return showItem(gname, id, { metaKey: true } as never);
   },
   paneNote: say,
-  paneGiven: () => Promise.resolve(),
   openTaskHere: () => Promise.resolve(),
   pick: (gname, c, ev) => {
     S.pressed(gname, c); // (marked the one shown at once: the page's word follows)
@@ -148,11 +146,8 @@ const panes: PanesPart = {
   placeIfShown: () => {},
   popButton: ST.popButton,
   railNewBox: ST.railNewBox,
-  rekeyTask: () => {},
   rememberTask: () => {},
-  retarget: () => {},
   rowPop: ST.rowPop,
-  savePanes: () => {},
   selectedTask: S.selectedTask,
   show: (gname, c, view) => showItem(gname, c, null, view),
   showActorsApp: () => {},
@@ -161,7 +156,6 @@ const panes: PanesPart = {
   startMenu: ST.startMenu,
   startSession: (gname, cwd, harness, join) => ST.startSession(gname, cwd, harness, join),
   startable: ST.startable,
-  swapAppPane: () => {},
   taskAppsOpening: null,
   taskKey: (gname, c) => taskKeyOf(gname, c),
   taskLayout: () => null,
@@ -237,7 +231,6 @@ export function framePage(redraw: () => void, again: () => void): ListPage {
     },
     panes,
     newTab: { refreshNewTab: () => {} },
-    panel: { connect: () => {} },
     notify: {
       openNotice: (gname, id, n) =>
         void galaxia.system.notify

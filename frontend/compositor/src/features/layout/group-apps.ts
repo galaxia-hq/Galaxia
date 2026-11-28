@@ -46,6 +46,25 @@ export function readApps(gname: string, now = false): Promise<void> {
     });
 }
 
+// The instances a home's `app_groups` has (the host's open ones), as the last home had them: one there then and not now
+// was closed -- by its app itself (galaxia's instances.close), another page, a group's merge -- and its group's apps
+// read again at once (its panel, where one shows it, closed by its own stream's word: apps/host.ts's `closed`). Only
+// what went from one home to the next: a home read as the host starts does not have every group's yet.
+let groupsBefore: Record<string, string> | null = null;
+export function appsGone(home: PageHome): void {
+  const where = home && home.app_groups;
+  if (!where) return;
+  const before = groupsBefore;
+  groupsBefore = { ...where };
+  if (!before) return;
+  const groups = new Set(
+    Object.keys(before)
+      .filter((id) => where[id] === undefined)
+      .map((id) => before[id]),
+  );
+  for (const g of groups) if (appsKnown.has(g)) void readApps(g, true);
+}
+
 /** Each app where the home says it is (its `app_groups`, the server's app host's: read with the actors): one read under
  * another group -- moved since with its task or folder -- taken over to that one, its agents with it. */
 export function appsFollowHome(home: PageHome): void {

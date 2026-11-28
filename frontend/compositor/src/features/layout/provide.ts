@@ -1,9 +1,12 @@
-// What the panes, their tasks and the work area do for the other features (core/features/layout.ts): filled as the page
-// starts (app/start.ts), before any feature starts. Each read through its module's namespace when called.
-import { layout, provide } from "../../core/features";
+// What the panes, their tasks and the work area do for the other features (core/features/layout.ts), and what the page's
+// own home does for them (core/features/home.ts): filled as the page starts (app/start.ts), before any feature starts.
+// Each read through its module's namespace when called.
+import { home, layout, provide } from "../../core/features";
+import type { PageActor, PageGatherer } from "../../core/page/types";
 import * as chatFrames from "./chat-frames";
 import { focusBoxOf } from "./chat-frames";
 import * as groupApps from "./group-apps";
+import * as H from "./home";
 import { homeDrawn } from "./home-drawn";
 import * as items from "./items";
 import { panelMenuAt } from "./moves";
@@ -11,6 +14,7 @@ import * as newTab from "./new-tab";
 import { openAppLink } from "./pane-links";
 import { settingsAhead, showSettings } from "./settings-page";
 import * as panes from "./panes";
+import * as seen from "./seen";
 import * as shown from "./shown";
 import * as slots from "./slots";
 import * as top from "./top";
@@ -44,7 +48,6 @@ export function provideLayout(): void {
     openAppLink: (gname, href) => openAppLink(gname, null, href),
     showSettings: (href) => showSettings(href),
     settingsAhead: () => settingsAhead(),
-    startWithApp: (gname, cwd, app, harness) => panes.startWithApp(gname, cwd, app, harness),
     workPlacer: () => panes.workPlacer,
     placeSlots: () => slots.placeSlots(),
     overlayApps: () => slots.overlayApps(),
@@ -60,8 +63,6 @@ export function provideLayout(): void {
     framedPane: (p) => chatFrames.framedPane(p),
     framed: () => chatFrames.framed(),
     agentApp: () => chatFrames.agentApp()?.name ?? null,
-    startable: () => panes.startable(),
-    startCwd: (g) => panes.startCwd(g),
     startPlace: () => newTab.startPlace(),
     ntGroup: (p) => newTab.ntGroup(p),
     realGroups: () => newTab.realGroups(),
@@ -69,8 +70,6 @@ export function provideLayout(): void {
     shown: () => shown.shown(),
     onShown: (fn) => shown.onShown(fn),
     shownChanged: () => shown.shownChanged(),
-    sideFramed: () => slots.sideFramed(),
-    sideShaped: (folded) => slots.sideShaped(folded),
     newTab: () => newTab.newTabShown(),
     onNewTab: (fn) => newTab.onNewTab(fn),
     setNewTabDraft: (text) => newTab.setNewTabDraft(text),
@@ -83,7 +82,6 @@ export function provideLayout(): void {
     appInfo: (gname, id) => groupApps.appInfo(gname, id),
     readApps: (gname, now) => groupApps.readApps(gname, now),
     selectApp: (gname, o) => items.selectApp(gname, o as Parameters<typeof items.selectApp>[1]),
-    homeDrawn: () => homeDrawn(),
     filling: async (run) => {
       const tabs = panes.workPlacer?.tabs;
       tabs?.filling(true);
@@ -93,5 +91,20 @@ export function provideLayout(): void {
         tabs?.filling(false);
       }
     },
+  });
+}
+
+/** The page's own home's part (core/features/home.ts): its takes, its reads, what the reader has seen. */
+export function provideHome(): void {
+  const asGroup = (g: PageGatherer) => g as unknown as Parameters<typeof H.firstAgent>[0];
+  provide(home, {
+    takeHome: (h) => seen.takeHome(h as unknown as Parameters<typeof seen.takeHome>[0]),
+    seenAt: () => seen.seen.at,
+    markSeen: () => seen.markSeen(),
+    firstAgent: (g) => H.firstAgent(asGroup(g)) as PageActor | undefined,
+    isHidden: (g) => H.isHidden(asGroup(g)),
+    staleNames: () => H.staleNames(),
+    moveHidingToServer: () => seen.moveHidingToServer(),
+    renderAgents: () => homeDrawn(),
   });
 }

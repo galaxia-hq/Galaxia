@@ -2,7 +2,7 @@
 // shown and the start boxes read it, the page's state, and the records the page keeps of its panes and the apps' panels.
 // Declared here, not imported, as a feature's TypeScript may import only core/ and its own folder (application_layer/server/
 // DESIGN.md's Rules); what fills them is handed over through link.ts.
-import type { AppListed, Folders, Instance } from "../../core/api/types";
+import type { AppListed, Instance } from "../../core/api/types";
 import type { PageActor, PageGatherer, PageHome as Home, Pane as PagePane } from "../../core/page/types";
 
 /** An actor's place: its gatherer and channel. */
@@ -14,8 +14,6 @@ export type Status = readonly [cls: string, label: string];
 // (core/page/types.ts): a session, what an actor asks, a gatherer, folders, tasks.
 export type { Ask as Asking, Folder, Tasks } from "../../core/api/types";
 export type { PageSession as Session } from "../../core/page/types";
-/** A gatherer's folders, and where each item is filed (folders.py's tree). */
-export type FolderTree = Folders;
 
 /** An actor of a gatherer, as the home has it (core/page/types.ts) -- and, read by app-hooks.ts, fields the server does
  * not send (always absent): kept so it reads them as it did. */
@@ -27,31 +25,10 @@ export type Gatherer = Omit<PageGatherer, "agents"> & { agents: Actor[] };
 /** The home as the page has it (core/page/types.ts), its gatherers' actors as the layout reads them. */
 export type PageHome = Omit<Home, "gatherers"> & { gatherers: Gatherer[] };
 
-/** Actors to pick a folder from: a gatherer, or every actor of every group (the list's everyActor). */
-export interface Actors {
-  agents: Actor[];
-}
-
-/** What the page is starting: its gatherer, harness, and (a coordinator agent) its node. */
-export interface Starting {
-  gatherer: string;
-  harness: string;
-  node?: string;
-}
-/** The list's form for a new actor (newForm): its gatherer, directory, harness, and why it did not start. */
-export interface Adding {
-  gatherer: string;
-  cwd?: string;
-  harness?: string | null;
-  error?: string;
-}
-
 /** The page's state (core/page/state.js), as far as the layout reads and writes it. */
 export interface PageState {
   home: PageHome | null;
   selected: At | null;
-  starting: Starting | null;
-  adding: Adding | null;
 }
 
 /** What a pane's message box sends (Chat's), and whose draft it is. */

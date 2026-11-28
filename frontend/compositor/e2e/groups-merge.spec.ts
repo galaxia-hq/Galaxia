@@ -1,5 +1,5 @@
 // A folder made outside every group is a group of its own, and a group dropped into another is a folder of it
-// (features/list/gatherer-folders.ts's nameGroup; features/list/group-moves.ts's askMerge, Groups' features/groups/ask.ts's;
+// (apps/sidebar/panel/src/list/gatherer-folders.ts's nameGroup; apps/sidebar/panel/src/list/group-moves.ts's askMerge, Groups' features/groups/ask.ts's;
 // groups.py's `make` and `merge`): the list head's folder button names a new group in place -- a folder at the list's
 // top is a group, by the default rule -- and a group's row dragged onto another group is merged into it, at once in the
 // list, asked first in Manage groups.

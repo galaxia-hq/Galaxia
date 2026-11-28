@@ -16,7 +16,6 @@ import { offeredMenu, pressedAway } from "./popups";
 import { taskLayout } from "./remember";
 import { show } from "./show";
 import { cwdOf, startCwd } from "@galaxia/ui/start-rules";
-import { startable } from "./starts";
 import type { AppFrameHooks } from "./link";
 import type { Actor, AppManifest, AppPanel, Gatherer, Instance } from "./types";
 import * as H from "./home";
@@ -36,7 +35,7 @@ function appActors() {
   return {
     home_dir: h.home_dir || "",
     cwd: h.cwd || "",
-    harnesses: startable().map((x) => ({ name: x, label: L.helpers.harnessName(x) })),
+    harnesses: H.startable().map((x) => ({ name: x, label: L.helpers.harnessName(x) })),
     gatherers: h.gatherers.map((g) => ({
       name: g.name,
       start_cwd: startCwd(g) || null,
@@ -224,7 +223,7 @@ async function appIntent(kind: string, data: Record<string, unknown> | null, g: 
   // any will do; for a file, the server's open picks the instance by its folder)
   if (kind === "open-url") {
     await H.readApps(into, true);
-    const free = L.list.gathererApps(into).find((o) => o.app.name === app.name && H.appTaskOf(into, o.id) === null);
+    const free = H.gathererApps(into).find((o) => o.app.name === app.name && H.appTaskOf(into, o.id) === null);
     const inst = instOf(free),
       p = inst && showAppPanel(app, inst);
     if (p) {

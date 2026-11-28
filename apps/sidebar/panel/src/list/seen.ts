@@ -140,10 +140,7 @@ export function takeHome(home: PageHome): void {
     const g = home.gatherers.find((x) => x.name === sg);
     const moved =
       g && !g.agents.some((a) => a.channel === sc) && g.agents.find((a) => a.session && a.session.started_as === sc);
-    if (moved) {
-      state.selected = [g.name, moved.channel]; // (its pane's panel told: it follows its terminal there)
-      setTimeout(() => L.panel.connect());
-    }
+    if (moved) state.selected = [g.name, moved.channel];
   }
   takeSeen(home);
   L.notify.dropGone(home); // apps' notifications dismissed here, not yet by the server
