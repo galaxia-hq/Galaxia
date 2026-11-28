@@ -27,7 +27,7 @@ dependencies = [
 
 [project.optional-dependencies]
 platform = [                     # the platform (`galaxia`): what the agent layer alone doesn't need
-    "pycrdt>=0.12",          # its Editor panel: a file edited by several at once (Yjs's CRDT, ag_dashboard/editor.py)
+    "pycrdt>=0.12",          # its Editor panel: a file edited by several at once (Yjs's CRDT, application_layer/server/livedocs.py)
     "fastapi>=0.162",        # its server: a router per feature (application_layer/server/app.py, api/)
     "uvicorn>=0.54",         # what runs it (application_layer/server/server.py)
     "sse-starlette>=3.6",    # its streams, the page's server-sent events (application_layer/server/api/common.py's `Events`)

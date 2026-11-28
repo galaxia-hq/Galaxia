@@ -784,7 +784,7 @@ class HookServer(Model):
 
 class Home(Model):
     """The home (/api/home, and the stream's `home`): every gatherer and its actors, what the reader keeps of them, what
-    each harness is; and what a new session starts from here (`Server.read_home`). A snapshot's home (`ag dashboard
+    each harness is; and what a new session starts from here (`Server.read_home`). A snapshot's home (`galaxia
     --out`: data.snapshot) is data.home()'s alone: none of read_home's fields (`app_groups` on)."""
 
     home: str

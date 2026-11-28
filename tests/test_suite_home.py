@@ -39,7 +39,7 @@ def contents(folder: str) -> dict:
 
 
 def stand_in(folder: str) -> str:
-    """A home laid out as a user's ag's is -- its config, a group, a platform's database with a row of its own -- at
+    """A home laid out as a user's ag's is -- its config, a group, actor-gatherer's database (its dashboard.db) with a row of its own -- at
     `folder`."""
     os.makedirs(os.path.join(folder, "gatherers", "g"))
     with open(os.path.join(folder, "config.toml"), "w") as fh:

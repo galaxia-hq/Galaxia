@@ -51,9 +51,9 @@ def old_server_source(rev):
 def old_server(source):
     """The old server module, beside the package's own (its relative imports the package's). What it calls of the
     package that has changed since is given to it as it calls it (`_as_before`)."""
-    from application_layer import platform
+    from application_layer import server as package
     mod = types.ModuleType("application_layer.server.server_before_fastapi")
-    mod.__file__ = os.path.join(os.path.dirname(platform.__file__), "server.py")   # its static/ and vendor/
+    mod.__file__ = os.path.join(os.path.dirname(package.__file__), "server.py")   # its static/ and vendor/
     mod.__package__ = "application_layer.server"
     sys.modules[mod.__name__] = mod
     exec(compile(source, mod.__file__, "exec"), mod.__dict__)   # noqa: S102 - our own file, from git

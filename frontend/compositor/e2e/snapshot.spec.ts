@@ -1,4 +1,4 @@
-// A snapshot (`ag-platform --out FILE`): the page with a home's data inside it, opened as a file, with no server -- its
+// A snapshot (`galaxia --out FILE`): the page with a home's data inside it, opened as a file, with no server -- its
 // list the Sidebar's, its panel's snapshot build inside it too (features/apps/snapshot-side.ts), in a frame made of it,
 // drawing the snapshot's home as a snapshot's: its rows, their cards, folded to the rail, a row pressed shown.
 import { expect, test } from "./test";

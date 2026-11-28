@@ -1,4 +1,4 @@
-// A PANEL IN A SNAPSHOT (`@galaxia/kit/snapshot`): a page that stands alone, its data inside it (`ag dashboard --out`),
+// A PANEL IN A SNAPSHOT (`@galaxia/kit/snapshot`): a page that stands alone, its data inside it (`galaxia --out`),
 // has no server -- no app's origin to load a panel from, no panel kit served, no connection. A first party app's panel
 // built for one (the Sidebar's snapshot build) runs in a frame the snapshot's page makes of it (srcdoc: the page's own
 // origin) and connects to the kit's fake galaxia (testing.ts's FakeGalaxia: the same calls, checked as the platform

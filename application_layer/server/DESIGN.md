@@ -54,7 +54,7 @@ platform to the tools most web front ends and Python APIs are built with now, in
 - **Node for development.** Each worktree runs `pnpm install` (one shared store, so it's quick) and either the Vite
   dev server or a build.
 - **A build after a pull.** The built front end goes to `application_layer/server/static/`, which is not in git. `publish.yml`
-  builds it before `python -m build`, so the PyPI package carries it. From a checkout, `ag dashboard` builds it
+  builds it before `python -m build`, so the PyPI package carries it. From a checkout, `galaxia` builds it
   when it starts and the build is missing or older than `frontend/` (`application_layer/server/page_build.py`), so a pull
   needs nothing more than a restart.
 - **The platform stops being standard-library only:** it adds fastapi, uvicorn, pydantic and sse-starlette.
@@ -179,7 +179,7 @@ moved into `state`. A3's script checks the same at its finer cuts, where a secti
 - **The server** serves the build (`application_layer/server/static/`: `index.html` and `/assets/`, the assets cached for good
   since their names change with their content), and the vendored scripts each on its own too, for `vite` in
   development. A snapshot inlines the build's script and styles, so it is still one file. With no build, the page
-  and `ag dashboard`'s start say how to build; `ag dashboard` also says when the build is older than `frontend/`.
+  and `galaxia`'s start say how to build; `galaxia` also says when the build is older than `frontend/`.
 - **Porting a branch begun before the split:** since the lines are unchanged, `split.mjs --port` rewrote a diff of
   `page.html` as a diff of the new files (the script went with A3b; a branch from before the split is ported by
   hand now):
@@ -193,9 +193,9 @@ moved into `state`. A3's script checks the same at its finer cuts, where a secti
 - **Tests** that read the page (`test_platform_code`, `_plan`, `_esc`, `_coordination`, `_avatars`,
   `test_harness_untouched`) read it through `tests/page_source.py`, which puts `page.html`'s text back together.
   `split.test.ts` checks the split and the port.
-- **Installing and pulling.** The platform is an extra, `actor-gatherer[dashboard]` (its Python packages), so
-  ag alone needs neither them nor Node. `application_layer/server/page_build.py` builds the page (pnpm through Node's
-  corepack, a pnpm of one's own, or npx), and `ag dashboard` runs it when it starts and the build is missing or
+- **Installing and pulling.** The platform is an extra, `galaxia[platform]` (its Python packages), so
+  the agent layer alone needs neither them nor Node. `application_layer/server/page_build.py` builds the page (pnpm through Node's
+  corepack, a pnpm of one's own, or npx), and `galaxia` runs it when it starts and the build is missing or
   older than `frontend/`: the first start in an editable install, and the first after a pull. So only those who
   use the platform need Node, and after a pull a restart is enough. A wheel built from a checkout builds it too
   (`setup.py`'s one build step; with no Node, the wheel goes without it), and `publish.yml` builds it before
@@ -986,7 +986,7 @@ when it is stale.
 What went another way, and why:
 - **The models name what the page reads, not all there is.** A field the page doesn't read may be typed `Any` (an
   app's tools' input schemas, a call's view), and a field not named is kept, as before.
-- **A snapshot's home is not the route's.** `ag dashboard --out` inlines data.home()'s home, without `read_home`'s
+- **A snapshot's home is not the route's.** `galaxia --out` inlines data.home()'s home, without `read_home`'s
   fields (`app_groups` on) and with its sessions' rows alone: `Home` describes /api/home; the list's own home makes
   those fields optional.
 - **POST bodies are still dicts**, and most POST answers (folders, tasks, groups, names) have no model: the page reads
@@ -1083,7 +1083,7 @@ Not built now. Each becomes a change in one place, given the steps above:
 - **React** (recommended) or another framework (Vue, Svelte). React for its libraries and because the agents
   write it most fluently.
 - **FastAPI** (recommended), so the platform is no longer standard-library only.
-- **The build after a pull** in your editable install: a git hook, or by hand. (Built: `ag dashboard`'s start
+- **The build after a pull** in your editable install: a git hook, or by hand. (Built: `galaxia`'s start
   builds it, `page_build.py`.)
 - **When to run A3:** the open `page.html` work has to be merged first, or ported that day.
 
