@@ -1,4 +1,4 @@
-"""agapps: the dashboard's apps, from an agent's own Python -- the same tools its harness gives it (MCP's `<app>_<tool>`)
+"""agapps: the platform's apps, from an agent's own Python -- the same tools its harness gives it (MCP's `<app>_<tool>`)
 and `ag apps call` runs, called from a script, so it can loop over them and keep what it reads out of its context.
 
     import agapps
@@ -7,10 +7,10 @@ and `ag apps call` runs, called from a script, so it can loop over them and keep
     agapps.about("<app>")                    # an app's instructions and its tools, with what each takes
     app = agapps.app("<app>")                # an app, by its name
     got = app.read(page="To dos")            # its tool `read`: <app>_read, with these arguments as keywords
-    agapps.tasks()                           # the dashboard's folders, tasks, actors and apps (`ag tasks`)
+    agapps.tasks()                           # the platform's folders, tasks, actors and apps (`ag tasks`)
     agapps.call("<app>_read", {"page": "To dos"})   # any tool, by its full name
 
-Every call goes to the dashboard that runs you, which checks it as it checks a tool call: you may use an app's instance
+Every call goes to the platform that runs you, which checks it as it checks a tool call: you may use an app's instance
 when it is in your task -- or, for an app every agent of your group shares, always -- and a refusal says why. Give
 `instance=` (to `app` or to a call) when you may use more than one of an app's instances.
 
@@ -18,7 +18,7 @@ What a call returns: its text; a JSON object or list, parsed, when its text is o
 it to look at it); several parts, a list of them. A refusal or a failed call raises `AppError`, its text the reason.
 
 Who calls is the session the script runs in, as its harness says (CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID), else
-AG_ACTOR (which the dashboard sets in the sessions it starts). The dashboard is AG_DASHBOARD's, else the platform
+AG_ACTOR (which the platform sets in the sessions it starts). The platform is AG_PLATFORM's, else the platform
 serving the home names itself there (<home>/platform.json: ag/ag_harness/platform.py). ag puts this file's folder on
 PYTHONPATH in every session it starts.
 
@@ -34,18 +34,18 @@ from typing import Any, Dict, Optional
 
 __all__ = ["AppError", "Image", "App", "app", "call", "mine", "installed", "about", "tasks"]
 
-#: The asker's id: its harness's session, else the one the dashboard started it under (ag/cli/actors.py's).
+#: The asker's id: its harness's session, else the one the platform started it under (ag/cli/actors.py's).
 ACTOR_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "AG_ACTOR")
-DASHBOARD_VAR = "AG_DASHBOARD"
+PLATFORM_VAR = "AG_PLATFORM"
 TIMEOUT = 120.0                 # seconds a call is waited for: a tool its panel answers waits for an open panel
-#: A connection refused by the sandbox the script runs in, not by the dashboard (macOS's seatbelt and Linux's seccomp,
+#: A connection refused by the sandbox the script runs in, not by the platform (macOS's seatbelt and Linux's seccomp,
 #: as Codex runs commands: no network, even to this machine).
 SANDBOXED = (errno.EPERM, errno.EACCES)
 
 
 class AppError(Exception):
-    """A call refused by the dashboard (you may not use that instance, no such tool, ...) or failed in its app: `str()`
-    of it is what the dashboard or the app said."""
+    """A call refused by the platform (you may not use that instance, no such tool, ...) or failed in its app: `str()`
+    of it is what the platform or the app said."""
 
 
 class Image(object):
@@ -68,14 +68,14 @@ class Image(object):
 
 
 def actor() -> Optional[str]:
-    """The id of the session this runs in, as the dashboard knows it; None outside one."""
+    """The id of the session this runs in, as the platform knows it; None outside one."""
     return next((os.environ[v] for v in ACTOR_VARS if os.environ.get(v)), None)
 
 
-def dashboard() -> Optional[str]:
-    """The address of the dashboard that runs this session; None if there is none."""
-    if os.environ.get(DASHBOARD_VAR):
-        return os.environ[DASHBOARD_VAR].rstrip("/")
+def platform() -> Optional[str]:
+    """The address of the platform that runs this session; None if there is none."""
+    if os.environ.get(PLATFORM_VAR):
+        return os.environ[PLATFORM_VAR].rstrip("/")
     home = os.path.abspath(os.path.expanduser(os.environ.get("AG_HOME") or "~/.ag"))
     try:                                        # (ag/ag_harness/platform.py's file: this module imports nothing of ag)
         with open(os.path.join(home, "platform.json"), encoding="utf-8") as fh:
@@ -89,7 +89,7 @@ def call(tool: str, args: Optional[Dict[str, Any]] = None, /, *, instance: Optio
     """A tool called by its full name (`<app>_<tool>`; `apps_mine`), its arguments as `args` and/or keywords; `instance`,
     which one of the app's. Its answer as the module's doc says (`raw`: the result as MCP gives it, errors and all).
     `instance`, `raw` and `timeout` are this function's own: a tool's argument of one of those names goes in `args`."""
-    who, url = actor(), dashboard()
+    who, url = actor(), platform()
     if not who:
         raise AppError("not run by an actor: agapps calls the apps as the session it runs in "
                        "({}, or AG_ACTOR)".format(", ".join(ACTOR_VARS[:2])))
@@ -152,8 +152,8 @@ def about(name: str) -> str:
 
 
 def tasks(path: str = "") -> str:
-    """The dashboard's folders, tasks, actors and apps at `path` (none: the top), walked like a directory."""
-    return call("dashboard_ls", {"path": path} if path else {})
+    """The platform's folders, tasks, actors and apps at `path` (none: the top), walked like a directory."""
+    return call("platform_ls", {"path": path} if path else {})
 
 
 def _part(p: Dict[str, Any]) -> Any:
@@ -181,12 +181,12 @@ def _post(url: str, body: Dict[str, Any], timeout: float) -> Dict[str, Any]:
             said = json.loads(exc.read()).get("error")
         except ValueError:
             said = None
-        raise AppError(said or "the dashboard answered {}".format(exc.code)) from None
+        raise AppError(said or "the platform answered {}".format(exc.code)) from None
     except (urllib.error.URLError, OSError) as exc:
         reason = getattr(exc, "reason", exc)
         if getattr(reason, "errno", None) in SANDBOXED:
-            raise AppError("a sandbox keeps this script from reaching the dashboard at {} ({}): run it again outside "
+            raise AppError("a sandbox keeps this script from reaching the platform at {} ({}): run it again outside "
                            "the sandbox -- in Codex, with sandbox_permissions \"require_escalated\" -- as it only talks "
-                           "to the dashboard on this machine".format(url, reason)) from None
-        raise AppError("no dashboard answers at {} ({})".format(url, reason)) from None
+                           "to the platform on this machine".format(url, reason)) from None
+        raise AppError("no platform answers at {} ({})".format(url, reason)) from None
 

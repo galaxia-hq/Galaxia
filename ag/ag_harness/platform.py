@@ -1,6 +1,6 @@
 """The platform serving a home, as it names itself there: a program that runs ag's agents on the home and answers them
 -- `ag actors`, `ag apps`, `ag tasks`, `ag groups` and agapps are its clients -- writes the home's PLATFORM file as it
-starts and removes it as it stops, so that those commands find it outside an agent (in one, AG_DASHBOARD says where),
+starts and removes it as it stops, so that those commands find it outside an agent (in one, AG_PLATFORM says where),
 and `ag home merge` does not change the home under it. ag writes none itself, and knows nothing of the platform but
 this file:
 

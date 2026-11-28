@@ -380,7 +380,7 @@ MARKS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "marks")
 
 class Harness(ABC):
     """One harness's rules. Subclasses implement `items` and `read`; `call` says what a request
-    is (None by default: the harness's calls not known). `name` is how ag and the dashboard name it,
+    is (None by default: the harness's calls not known). `name` is how ag and the platform name it,
     `label` how a person does, `checked_with` the harness's version the rules were read from."""
     name: str = ""
     label: str = ""

@@ -288,7 +288,7 @@ class RegroupTest(JoinBase):
     moves = 0
 
     def moved(self, channel, group, was=None, **names):
-        """A `group` record in `channel`, as the dashboard writes one when the actor's folder moves to another group;
+        """A `group` record in `channel`, as the platform writes one when the actor's folder moves to another group;
         without `was`, the actor's first."""
         from replies import insert
         RegroupTest.moves += 1
@@ -394,7 +394,7 @@ class RegroupTest(JoinBase):
         self.assertIn("the sessions of Editor", back[0])
 
     def test_an_actor_started_on_its_own_joins_no_one_and_is_told_nothing(self):
-        """Its first record is the dashboard's, {group: self:<channel>, under}, in before its first call (groups.py's
+        """Its first record is the platform's, {group: self:<channel>, under}, in before its first call (groups.py's
         `start_alone`): no `was`, as it left no group."""
         self.put(PREAMBLE + conversation(12, prefix="c1 "))
         self.built("c1")
@@ -430,7 +430,7 @@ class RegroupTest(JoinBase):
     roles = 0
 
     def role(self, channel, reads=None, **names):
-        """A `role` record in `channel`, as the dashboard writes one for a coordinator agent: private, and over several
+        """A `role` record in `channel`, as the platform writes one for a coordinator agent: private, and over several
         groups, the groups it `reads`."""
         from replies import insert
         RegroupTest.roles += 1

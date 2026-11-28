@@ -1,5 +1,5 @@
 """The platform serving a home names itself there (ag/ag_harness/platform.py): <home>/platform.json, which `ag actors`
-(and `ag apps`, `ag tasks`, `ag groups`) and agapps read outside an agent -- AG_DASHBOARD first -- and `ag home merge`'s
+(and `ag apps`, `ag tasks`, `ag groups`) and agapps read outside an agent -- AG_PLATFORM first -- and `ag home merge`'s
 check that nothing uses the home; nothing else of a platform's own files."""
 
 import json
@@ -28,7 +28,7 @@ class PlatformTest(unittest.TestCase):
         env = unittest.mock.patch.dict(os.environ, {"AG_HOME": self.home})
         env.start()
         self.addCleanup(env.stop)
-        os.environ.pop("AG_DASHBOARD", None)
+        os.environ.pop("AG_PLATFORM", None)
 
     def write(self, said):
         os.makedirs(self.home, exist_ok=True)
@@ -69,20 +69,20 @@ class PlatformTest(unittest.TestCase):
         self.assertFalse(os.path.exists(ran.stdout.strip()))
 
     def test_ag_s_clients_find_it_outside_an_agent_and_ag_dashboard_first(self):
-        self.assertIsNone(actors.dashboard_url())
-        self.assertIsNone(agapps.dashboard())
+        self.assertIsNone(actors.platform_url())
+        self.assertIsNone(agapps.platform())
         os.makedirs(os.path.join(self.home, "galaxia"))                     # a platform's own files: not ag's to read
         with open(os.path.join(self.home, "galaxia", "address.json"), "w") as fh:
             json.dump({"url": "http://127.0.0.1:4200", "pid": os.getpid()}, fh)
-        self.assertIsNone(actors.dashboard_url())
-        self.assertIsNone(agapps.dashboard())
+        self.assertIsNone(actors.platform_url())
+        self.assertIsNone(agapps.platform())
         platform.serving(URL)
         self.addCleanup(platform.stopped, URL)
-        self.assertEqual(actors.dashboard_url(), URL)
-        self.assertEqual(agapps.dashboard(), URL)
-        os.environ["AG_DASHBOARD"] = "http://127.0.0.1:54112/"              # the one that runs the agent: first
-        self.assertEqual(actors.dashboard_url(), "http://127.0.0.1:54112")
-        self.assertEqual(agapps.dashboard(), "http://127.0.0.1:54112")
+        self.assertEqual(actors.platform_url(), URL)
+        self.assertEqual(agapps.platform(), URL)
+        os.environ["AG_PLATFORM"] = "http://127.0.0.1:54112/"              # the one that runs the agent: first
+        self.assertEqual(actors.platform_url(), "http://127.0.0.1:54112")
+        self.assertEqual(agapps.platform(), "http://127.0.0.1:54112")
 
     def test_the_commands_read_the_file_platform_py_writes(self):
         self.assertEqual(config.platform_file(), platform.path())

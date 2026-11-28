@@ -26,7 +26,7 @@
                                                         the call failed
     python -m ag.ag_harness.home insert <gatherer> --properties JSON --events JSON
                                                         events put into the gatherer: a reader's record
-                                                        of what it did (the dashboard's: a name it gave an
+                                                        of what it did (the platform's: a name it gave an
                                                         actor), as the server's `insert` takes a harness's;
                                                         each one's row, as JSON
     python -m ag.ag_harness.home build <gatherer> --properties JSON [--min-messages N]
@@ -317,7 +317,7 @@ def cmd_build(h, gatherer: str, properties: str, min_messages: int) -> int:
 
 
 def cmd_insert(h, gatherer: str, properties: str, events: str, types: str = "[]") -> int:
-    """Events put into the gatherer -- a reader's record of what it did (the dashboard's: a name it gave an actor),
+    """Events put into the gatherer -- a reader's record of what it did (the platform's: a name it gave an actor),
     as the server's `insert` takes a harness's: each {"type", "payload", "id"?, "text"?, "properties"?}, with
     `properties` (a JSON object, in the policy's own names); a type the gatherer does not have is added, its
     properties optional -- unless `types` declares it first: a JSON list of {"name", "properties": [{"name",

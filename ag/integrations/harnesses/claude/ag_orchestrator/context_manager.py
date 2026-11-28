@@ -70,7 +70,7 @@ tokens); an upstream that cannot count is not asked again.
 
 Files (ag/integrations/tools/ag_orchestrator/file_touches/). With `files` "on", what each of the session's tool calls
 did to files is found on disk as they run, and kept in the gatherer (the server's `touches`) for the
-dashboard's Files view: once an answer is back whole, before Claude Code has its end (`before_end`),
+platform's Files view: once an answer is back whole, before Claude Code has its end (`before_end`),
 the files its calls name are looked at; once their results come in, with the session's next call,
 the files are looked at again, and the changes the operating system reported under the session's
 directory taken -- in the background, the call not held up.
@@ -318,7 +318,7 @@ class ClaudeContextManager(ProxyHook):
         before the answer was through, the events it stored withdrawn too. Before any of the answer, Claude Code puts
         the user's message back in its input box and never sends it again; after, it sends it again with its next call,
         and storing it again keeps it (the server's `withdraw`). Withdrawn first: a reader that finds the hang-up finds
-        what it withdrew with it (the dashboard tells a message taken back from a turn stopped by the two together),
+        what it withdrew with it (the platform tells a message taken back from a turn stopped by the two together),
         and the hang-up says it withdrew (`withdrawn`). Not when Claude Code's process has ended (`harness_ended`): its
         terminal closed -- Claude Code drops its calls only once its process is gone -- and its record keeps the
         message, which a resumed session shows and sends with its next call."""

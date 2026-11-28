@@ -1,6 +1,6 @@
 """What the model answered that no model call has carried back yet: the proxy hook records each answer of a session's
 own call as it comes (`reply_part`, `reply_end`; records.py), and what it says besides the conversation (`derive`).
-A reader of the gatherer (the dashboard) sees the reply that ends a turn, which no call carries until the user writes
+A reader of the gatherer (the platform) sees the reply that ends a turn, which no call carries until the user writes
 again, and once a call stores it as conversation, no longer as pending (data.py's `replies`)."""
 import asyncio
 import io

@@ -7,8 +7,8 @@ its order of work are built (#138, #144), step 5 (#149), and steps 6–7 (one PR
 ## Goal
 
 Every fact ag learns about a harness session becomes an event in the gatherer, inserted by ag's integration for
-that harness, and the dashboard reads only events. Before this work the rules that recognise each kind of message
-sat in about 15 files across the hooks, the adaptors, the dashboard and the page, and the dashboard read Claude
+that harness, and the platform reads only events. Before this work the rules that recognise each kind of message
+sat in about 15 files across the hooks, the adaptors, the platform and the page, and the platform read Claude
 Code's and Codex's session files itself (`queued.py`, `rollout.py`).
 
 - **One store.** What the model was sent, its replies, side calls, the harness's own session file and files changed
@@ -17,7 +17,7 @@ Code's and Codex's session files itself (`queued.py`, `rollout.py`).
 - **Two families of events.** Conversation events are what the model is sent: the six types the policy reads.
   Harness events (records) are everything else, types the policy groups none of, so they never reach a context.
 - **Harness facts live outside ag**, one module per harness, standard library only.
-- **The integration inserts, the dashboard reads.** The dashboard never reads a harness's files or parses its text.
+- **The integration inserts, the platform reads.** The platform never reads a harness's files or parses its text.
 - **Rules carry their version**: each harness names the version its rules were read from (`checked_with`), and each
   call records the version that made it (`model_call.version`).
 
@@ -28,7 +28,7 @@ Code's and Codex's session files itself (`queued.py`, `rollout.py`).
 | Harness module | `harness_kit/` (top level, beside `ag/`) | facts true without ag: what each call is, which text is the harness's own, what each tool does, the shell parser | the standard library only (`tests/test_harness_kit.py`) |
 | ag integration | `ag/integrations/harnesses/<name>/`, `ag/integrations/tools/ag_orchestrator/` | event ids, `to_messages`, the hook flow (`ProxyHook`), the records it inserts | `harness_kit`, ag |
 | Policy binding | attributes of the harness's adaptor | which event type each `Kind` becomes (`event_types`, `other`), `outputs`, `accepts`, `properties`, `event_properties` | ag |
-| Dashboard | a package of its own, outside this repository (actor-gatherer's `ag_dashboard/`; Galaxia's agent layer) | reads events, draws them, sends actions | `harness_kit`; of ag, what its own rules allow |
+| Platform | a package of its own, outside this repository (actor-gatherer's `ag_dashboard/`; Galaxia's agent layer) | reads events, draws them, sends actions | `harness_kit`; of ag, what its own rules allow |
 
 `harness_kit` is the package's name: `harnesses`, the name the doc proposed, is taken on PyPI (so are
 `agent_harnesses` and `agent-harnesses`). `pyproject.toml` finds it beside `ag*`.
@@ -85,11 +85,11 @@ class Harness(ABC):
 
 `command` is the harness's own options for a session in a terminal (after `ag ... <name>`), `trust` what makes it start
 in a folder without first asking there whether to trust it (Codex: an option for the run; Claude Code: its settings
-file's entry, written under its own lock; the dashboard's `[dashboard] trust_folders = false` leaves them asking),
+file's entry, written under its own lock; the platform's `[platform] trust_folders = false` leaves them asking),
 `models` the models it
 lists (Codex's catalog), and `answer_keys` / `answer_expected` / `answer_summary` how a question or plan it asks in its
 terminal is answered by keys, what it then records, and the answer in a line -- each harness's dialogs described beside
-its rules (Claude Code's `PLAN_KEYS`, Codex's). The dashboard's answers.py hands each question to its harness.
+its rules (Claude Code's `PLAN_KEYS`, Codex's). The platform's answers.py hands each question to its harness.
 
 A `Follower` reads one record as it grows: `take(line, at)` gives the `Fact`s a line says, keeping what it needs
 between lines (the queue, the questions open, the turn); `due(now)` gives what time alone decides (Claude Code: a
@@ -200,15 +200,15 @@ without it the hook looks where the harness would by default.
 | `task_ended` | a `<task-notification>` that ends one, the moment it is written | a subagent's end (with its `report`), a command's |
 
 The doc's `question_settled`, `turn_interrupted` and `gave_up` are `ask_settled` and `turn_stopped`'s `how`. Codex's
-async question has a result only once every question it asked has its reply (the dashboard read each reply as it came).
+async question has a result only once every question it asked has its reply (the platform read each reply as it came).
 
-A turn's stop counts only while no call began after it: the dashboard takes the newest of ag's newest read and the
+A turn's stop counts only while no call began after it: the platform takes the newest of ag's newest read and the
 newest message ag stored (`data.began`) -- a message is stored as a read begins, before its context is built and the
 read recorded. Not the answer's end: agy cancels the step an answer makes as the answer ends (Esc pressed as it
 came), while the hook server stores that end, ms apart and either first. The same goes for a hang-up (`since_said`): codex hangs up a call to send a question's reply at
 once, and Claude Code's message taken back on Esc is withdrawn with its read.
 
-**The dashboard** reads them through `data.Record` (`record_of`: an actor's newest 400 facts) and `typed` /
+**The platform** reads them through `data.Record` (`record_of`: an actor's newest 400 facts) and `typed` /
 `meanwhile` (its message facts): what is asked and settled, a turn stopped, background tasks ended (and, for codex,
 started), what the user wrote as it worked, a subagent's report. `queued.py`, `rollout.py`, `data.settled`,
 `stopped` and `_ends`, and `live.py`'s watching of record files are gone: a fact's insert rings the page through ag's
@@ -216,7 +216,7 @@ notifications. GIVE_UP_LONG now applies where the record is followed (`Record.fo
 no file of the harness's for a channel whose hook derives (below): a task's output file's time and Claude Code's plan
 file are the hook's to read.
 
-## Derived and dashboard events (step 5)
+## Derived and platform events (step 5)
 
 **Derived from calls and answers** (`Harness.derived`; ProxyHook's `derive`), recorded beside the session's reads,
 each by the harness's own ids (`<type>:<key>`):
@@ -231,20 +231,20 @@ each by the harness's own ids (`<type>:<key>`):
 
 An answer's are read once it is whole; a call's from its last answer on (the results and notices that came after),
 less the asks, which its answer recorded. Codex's asks and tasks are its rollout's (`asks_recorded`). Each model call
-says `derives`, so the dashboard knows a channel's hook records them and reads them in place of looking through the
+says `derives`, so the platform knows a channel's hook records them and reads them in place of looking through the
 answers' calls and the events' texts (`Record.asking`, `Record.tasks`); a channel whose newest call does not say so
 keeps the readers it had, until step 6. The session-file watcher looks at each running task's output file every 5 s
-(`task_activity`, by the file's time), so the dashboard reads no file to know a task lives. The dashboard reads a
+(`task_activity`, by the file's time), so the platform reads no file to know a task lives. The platform reads a
 channel's activity apart from its other facts (the newest 200, beside the newest 400 others), so a task that writes
 all along never pushes its own start, or what is asked, out of what is read.
 
 **`file_touched`.** What each call did to files (file_touches/) is recorded as `file_touched` events (`<call>:<how>:
 <path>`, property `call_id`) beside the session's reads, in place of the `touches` op and `_touches`, which stay for
-older hook servers until step 6; the dashboard reads the events, and the table for a call with none. The checks read
+older hook servers until step 6; the platform reads the events, and the table for a call with none. The checks read
 calls and results by the harness's rules (`read`'s `tool` and `result`): on the 9,344 calls of the last 60,000 events
 in making_ag both readings agreed, but for 15 ToolSearch results, which touch no files.
 
-**The dashboard's own** (actions.py), put in by ag (`ag home insert`), in the background, while a server runs the page:
+**The platform's own** (actions.py), put in by ag (`ag home insert`), in the background, while a server runs the page:
 
 | Type | Payload | Read by |
 |---|---|---|
@@ -254,7 +254,7 @@ in making_ag both readings agreed, but for 15 ToolSearch results, which touch no
 | `actor_message` | kind, to, to_name, text | `files.files`' `sent`: a message the actor sent another of its gatherer (`ag actors send`; `new`, a new actor started with it), shown in its turn in Chat; the receiver has it as a message of its conversation, in its envelope (coordination.py) |
 
 **After merging:** the hook servers must restart (`ag stop`, then any session's next run) for a session's record to
-be followed. Until then the dashboard sees no facts for it -- no queued messages, questions settled in the terminal,
+be followed. Until then the platform sees no facts for it -- no queued messages, questions settled in the terminal,
 Esc or given-up calls -- and falls back to time alone for a failed call (GIVE_UP_SECONDS).
 
 ## The hooks: one ProxyHook
@@ -269,7 +269,7 @@ message, `harness_ended`). From each call of a session on, it follows the sessio
 
 ## The old tables (step 6)
 
-What ag kept before its hooks recorded it as events is copied into records once per gatherer, so the dashboard
+What ag kept before its hooks recorded it as events is copied into records once per gatherer, so the platform
 reads records alone. The core keeps its tables and knows no harness: its server serves what they kept (`old_tables`:
 the rows of `_recaps`, `_names`, `_touches`, `_pending`, `_reads.error` and each channel's newest `_reads.answered_at`,
 and for a property given, `by`, each of its values with the record types it has and its first pieces), takes events
@@ -278,12 +278,12 @@ with the time they happened (`insert`'s `at`, stored in one transaction) and kee
 migrate.py`, a program on ag's server's client): each row as the record the hooks would have made, by the same id
 (`file_touched:<call>:<how>:<path>`, `failed:<read>`, an answer's `reply_part`s and `reply_end`), skipping a channel
 that has records of that type already, and for a channel with no `model_call`, its harness by its pieces' shapes
-(`harness`, migrate.py's `shape_of`). A dashboard that serves the page runs it for each gatherer that still has the
+(`harness`, migrate.py's `shape_of`). A platform that serves the page runs it for each gatherer that still has the
 old tables (`migrating.py`), in the background. On the real `making_ag` (763 MB) it copied 10,483 file touches, 33
-recaps, 68 pending parts, 92 failed calls and 87 channels' harnesses in about 6 s; the dashboard then read each actor
+recaps, 68 pending parts, 92 failed calls and 87 channels' harnesses in about 6 s; the platform then read each actor
 as it had read the tables, but for the background tasks a hook server not yet restarted had not recorded.
 
-## The dashboard
+## The platform
 
 It reads records alone: what is pending (`replies`: `reply_part`s after the newest conversation event, ended or
 not; a part that broke off is dropped at the next turn's call), whether a turn is over, a failing or hung-up call
@@ -306,18 +306,18 @@ on a permission prompt.
 ## Order of work
 
 The doc planned a PR per step. Steps 1–3 went into one PR: they were built together while `main` moved under them
-(#127–#137), and the dashboard reads the records only once step 3 inserts them.
+(#127–#137), and the platform reads the records only once step 3 inserts them.
 
 1. **Built.** The harness package, the rules moved as they were; one shell parser (`harness_kit/shell.py`).
 2. **Built.** Conversation events carry `kind`, `words`, `action`, `call_id`.
 3. **Built.** Calls and replies as records; `ProxyHook`.
-4. **Built.** The session-file watcher in the hook server (above); `queued.py`, `rollout.py` and the dashboard's
+4. **Built.** The session-file watcher in the hook server (above); `queued.py`, `rollout.py` and the platform's
    session-file reads gone; the harness's folder in the hook server's URL (`/c/`).
-5. **Built.** Derived and dashboard events (above): `asked`, `ask_settled`, `task_*` from calls and answers,
+5. **Built.** Derived and platform events (above): `asked`, `ask_settled`, `task_*` from calls and answers,
    `task_activity`, `file_touched` (its calls read by the harness's rules), `chat_sent`, `answer_given`,
    `terminal_input`; `answer_keys`, `command`, `models`. A channel's asks and tasks are read from events. The
-   dashboard writes its own action events itself (decided 2026-10-26).
-6. **Built.** Old tables copied into records once (above); the dashboard's fallbacks, `Harness.owns` and
+   platform writes its own action events itself (decided 2026-10-26).
+6. **Built.** Old tables copied into records once (above); the platform's fallbacks, `Harness.owns` and
    `harness_of`, and the old ops gone; Pi's and OpenCode's plugins record their calls and answers.
 7. **Built.** Fixtures per harness version: `tests/fixtures/harnesses/<harness>/<version>/` holds a live session's
    model calls (one of each kind, headers and trimmed bodies), its longest conversation and the harness's own record,
@@ -325,7 +325,7 @@ The doc planned a PR per step. Steps 1–3 went into one PR: they were built tog
    `derive`, the follower's facts, answer keys). `tests/test_harness_fixtures.py` checks every version; a new version
    is a new folder, and older ones must still read as they did (`tests/probe/rewrite.py` rewrites a reading on
    purpose). `tests/probe/probe.py <harness>` makes a folder from a live run: the harness's command wrapped so a tap
-   records each call as sent, the session driven through the dashboard's API through every feature, the API error by
+   records each call as sent, the session driven through the platform's API through every feature, the API error by
    the tap refusing a message's calls, and what it did not trigger said. Claude Code 2.1.311 and Codex 0.164.0 are
    captured. Their readings found two rules to fix: Claude Code 2.1.311 wraps a task's notice in a reminder, read
    as `environment` (now `task_notice`, which opens a turn); and codex's async question, as its rollout records it
@@ -345,7 +345,7 @@ session or what a call is for: its system instruction's <user_information> names
 directory, and its title call (TITLE_PROMPT, before the first turn's call) is matched to its conversation by the run
 (`/r/<pid>`) once its answer is back. Each part of its contents is one item and one event, as agy itself sends them
 back. Built: the hook (events in, context back, `model_call`, `reply_part`, `reply_end`, `call_failed`, the title as
-`name`, `file_touched`), the launcher, `command`, and the dashboard starting it in a terminal (sessions.py: renamed
+`name`, `file_touched`), the launcher, `command`, and the platform starting it in a terminal (sessions.py: renamed
 to its conversation as a codex terminal is; its first message as `--prompt-interactive=`, `first_prompt`).
 
 Read from a capture of agy 1.4.12 (onboarding, questions, a background command, a subagent, `/compact`, Esc, an
@@ -375,19 +375,19 @@ error, `/rename`) and built on it:
   the text after the system instruction of each of the run's calls (`told.py`, by `/r/<run>`).
 
 Not yet: its headless mode (`agy -p --output-format stream-json`), its permission prompt shown as waiting (the
-dashboard shows the actor running while agy asks to run a command), and a fixtures folder (`tests/probe` drives
+platform shows the actor running while agy asks to run a command), and a fixtures folder (`tests/probe` drives
 Claude Code's and Codex's terminals).
 
-## A new harness, the dashboard untouched
+## A new harness, the platform untouched
 
 The test: a harness is added by its module here (its `Harness` subclass, its mark in `marks/<name>.svg`, its line
 in `HARNESSES`), its integration in `ag/integrations/harnesses/<name>/` and its entry in `harnesses.toml` -- no
 file of `ag_dashboard/` changed, nor a shared one (`shell.py`, `file_touches/check.py`, `proxy_hook.py`). agy's two
 PRs (#186, #191) had to change `sessions.py`, `data.py`, `files.py`, `coordination.py` and `page.html`: each such
-change is a fact of the harness to move here, read by the dashboard through a field every harness has. In steps:
+change is a fact of the harness to move here, read by the platform through a field every harness has. In steps:
 
 1. **Built.** How a harness looks and its terminal behaves: `label`, `mark()` (an SVG file, its logo on its
-   colour), `fullscreen` and `screen_env` (the screen the dashboard's terminal runs it in), `picks_session_id`
+   colour), `fullscreen` and `screen_env` (the screen the platform's terminal runs it in), `picks_session_id`
    (started under an id of ag's, renamed to its own), `esc_takes_back` (Claude Code's message put back in its box),
    `stopped_says` (its words for a turn stopped short), `runs_in_terminal`; `rename` finds its own record from `cwd`;
    `DEFAULT`, the harness of a session that names none. The home carries them (`harness_info`, `data.py`), so the
@@ -430,12 +430,12 @@ change is a fact of the harness to move here, read by the dashboard through a fi
    not an actor's file changes: agy's now too) and `memory_folder` (its memory of a directory: Chat's "memory/" and
    the Editor's badge). `saves` and `save_files` (where History saves an AGENTS.md, a skill or memories for it, its
    paths and formats: Claude Code's alone so far); the Save panel offers each harness that has a place for the kind.
-6. **Built.** `tests/test_harness_untouched.py`: the dashboard's code names no harness (its Python read by tokens, its
+6. **Built.** `tests/test_harness_untouched.py`: the platform's code names no harness (its Python read by tokens, its
    page's script line by line; comments and docstrings aside; what is left, and why it is no harness's rule, listed);
-   and a toy harness, registered from outside (`harness_kit.register`) before the dashboard loads, is listed (runnable,
+   and a toy harness, registered from outside (`harness_kit.register`) before the platform loads, is listed (runnable,
    available, its looks), its own folders, session variables and memory folder known, started headless (a fake ag
    for it), and drawn -- its messages and calls in the Transcript's parts, its commands and files in Chat. Found on
-   the way: Claude Code's session variables (`session_env`), stripped from what the dashboard starts, and the Editor's
+   the way: Claude Code's session variables (`session_env`), stripped from what the platform starts, and the Editor's
    shortened memory folder (`memory_folder`'s group).
 
 ## Open questions

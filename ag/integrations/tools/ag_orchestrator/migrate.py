@@ -1,6 +1,6 @@
 """What a gatherer kept of a harness's sessions before ag's hooks recorded it as events (harness_kit/DESIGN.md, steps
-3-5), copied into records once (step 6), so that a reader of the gatherer (the dashboard) reads records alone. Run
-as a program -- a dashboard runs it for a gatherer that still has the old tables:
+3-5), copied into records once (step 6), so that a reader of the gatherer (the platform) reads records alone. Run
+as a program -- a platform runs it for a gatherer that still has the old tables:
 
     python -m ag.integrations.tools.ag_orchestrator.migrate [<gatherer> ...]     every gatherer's, or these
 

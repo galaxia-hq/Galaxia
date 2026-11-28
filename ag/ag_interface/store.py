@@ -111,7 +111,7 @@ class GathererStore(ABC):
         """The highest row id stored."""
 
     def changed(self, what: str, properties: Optional[Dict[str, Any]] = None, row: Optional[int] = None) -> None:
-        """Tell whoever watches the gatherer (the dashboard) that the policy wrote `what` of its own
+        """Tell whoever watches the gatherer (the platform) that the policy wrote `what` of its own
         tables -- e.g. "build", "tasks" -- for `properties` (e.g. {"channel": ...}; None: unknown), with
         `row` the id of what it wrote, if any. Call it after the write commits. The shared tables'
         writes are told by the harness itself. Never raises; the default tells no one."""

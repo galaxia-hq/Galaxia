@@ -1,7 +1,7 @@
 """The home the suite runs on: never the user's own, whatever AG_HOME says.
 
 Code that falls back to the default home -- AG_HOME's, else ~/.ag: ag's paths.AG_HOME, read as it is imported; ag
-and agapps as they run -- writes there. A shell's AG_HOME is often the user's real home, which a dashboard may be
+and agapps as they run -- writes there. A shell's AG_HOME is often the user's real home, which a platform may be
 running on. So as the suite starts, if AG_HOME is unset or names a folder that
 is not a temporary one, it is set to a fresh home in the temporary folder, removed as the process exits, and said so
 once; a temporary AG_HOME (`mktemp -d`) is kept as it is.

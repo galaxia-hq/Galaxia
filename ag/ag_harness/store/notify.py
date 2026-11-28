@@ -1,4 +1,4 @@
-"""Telling the gatherer's listeners (the dashboard) what was written: the
+"""Telling the gatherer's listeners (the platform) what was written: the
 doorbell of ag/ag_tools/notify.py, rung in this home's `listeners/` folder."""
 
 import os

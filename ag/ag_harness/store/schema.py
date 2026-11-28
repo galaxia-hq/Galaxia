@@ -225,10 +225,10 @@ CREATE TABLE IF NOT EXISTS _withdrawn (
 );
 
 -- Which process has each session open: one per session, so two processes (a terminal, the
--- dashboard's chat) never run it at once. Claimed by ag's launcher as it starts the harness on a
+-- platform's chat) never run it at once. Claimed by ag's launcher as it starts the harness on a
 -- known session, and by each model call of a process the hook server could tell (`claim`); a row
 -- whose process has ended holds nothing. A process holds one session: claiming another drops it.
--- A holder that `yields` (the dashboard's chat agent, between its turns: `hold`) gives way: another
+-- A holder that `yields` (the platform's chat agent, between its turns: `hold`) gives way: another
 -- process's claim stops it and takes the session.
 CREATE TABLE IF NOT EXISTS _open (
     session     TEXT    PRIMARY KEY,   -- the session: its calls' `channel`

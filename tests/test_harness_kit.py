@@ -318,7 +318,7 @@ class DerivedTest(unittest.TestCase):
 
 
 class RunTest(unittest.TestCase):
-    """Each harness started in a terminal (`command`), as the dashboard starts it."""
+    """Each harness started in a terminal (`command`), as the platform starts it."""
 
     def test_claude_code_s_options(self):
         self.assertEqual(CLAUDE.command("s1", permission_mode="auto", model="sonnet"),
@@ -334,7 +334,7 @@ class RunTest(unittest.TestCase):
 
 class LookTest(unittest.TestCase):
     """What a reader of a harness's sessions shows of it, and how its terminal behaves: each harness's own, so the
-    dashboard names none of them."""
+    platform names none of them."""
 
     def test_every_harness_has_a_name_for_a_person_and_a_mark(self):
         import xml.etree.ElementTree as ET

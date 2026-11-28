@@ -46,7 +46,7 @@ What it decides, codex's own:
                    at), each thread a channel in it; without one, the thread id,
                    and the channel the thread id too -- but the run's own thread, in
                    a run started for a channel the starter chose (/a/<channel>/: the
-                   dashboard's id for its actor), that channel (proxy_hook.py's
+                   platform's id for its actor), that channel (proxy_hook.py's
                    `channel_of`)
     cwd            the last <environment_context> in the input's: its <cwd>, or (when
                    it has none) its first workspace root
@@ -60,7 +60,7 @@ class as `module:Class`; `cwd`, the working directory when a request states
 none; `factory` and `path` (paths joined by the OS's path separator), handed
 to each gatherer's server; `files`, "on" (the default) or "off": what each of the
 thread's tool calls did to files, found on disk as they run and kept in the gatherer
-for the dashboard's Files view -- as the Claude Code hook does (its Files). From each of the thread's own turns on,
+for the platform's Files view -- as the Claude Code hook does (its Files). From each of the thread's own turns on,
 codex's rollout of it is followed, and what it says recorded as events of the thread (harness_kit.codex's Rollout;
 session_files.py) -- as the Claude Code hook does its record.
 """
@@ -162,7 +162,7 @@ class CodexContextManager(ProxyHook):
             if of is not None:                            # recorded in the thread it is for; one of a thread of its own, not
                 self.called(*of, call, source=kind)
             return None
-        channel = self.channel_of(request, thread)              # the dashboard's id for its own thread (/a/)
+        channel = self.channel_of(request, thread)              # the platform's id for its own thread (/a/)
         if run:
             self.runs[(request.label, run)] = (gatherer, channel)
         self.following(request, gatherer, channel, call)       # its rollout, followed (session_files.py)

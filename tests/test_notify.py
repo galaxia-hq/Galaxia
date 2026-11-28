@@ -1,4 +1,4 @@
-"""Listeners: whoever watches a gatherer (the dashboard) binds a socket in the home's listeners/
+"""Listeners: whoever watches a gatherer (the platform) binds a socket in the home's listeners/
 folder and is told, by one datagram per write, after it commits, what of which gatherer and
 channel changed -- so it can show the change at once instead of polling the database."""
 import json
@@ -24,7 +24,7 @@ from channels import ch  # noqa: E402
 
 
 class Listener:
-    """A socket bound in `folder`, as a dashboard's would be."""
+    """A socket bound in `folder`, as a platform's would be."""
 
     def __init__(self, folder, name="t.sock"):
         os.makedirs(folder, exist_ok=True)
@@ -141,7 +141,7 @@ class WritesTest(Base):
             self.live.sock.setblocking(True)
             self.live.sock.settimeout(5)
             msg = json.loads(self.live.sock.recv(65536))
-            conn = sqlite3.connect(paths.db_path("s"))       # another connection, as the dashboard's
+            conn = sqlite3.connect(paths.db_path("s"))       # another connection, as the platform's
             seen.append(conn.execute("SELECT count(*) FROM events WHERE row_id = ?", (msg["row"],)).fetchone()[0])
             conn.close()
 

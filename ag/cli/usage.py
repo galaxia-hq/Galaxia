@@ -30,7 +30,7 @@ COMMANDS = (
                                                "or to the gatherer agent (`ag actors --help`)."),
     ("ag apps [list|help|mine|call ...]", "The apps: every one installed, an app's instructions and tools, the instances "
                                           "this actor may use, and a call of one (`ag apps --help`)."),
-    ("ag tasks [path]", "From an actor's shell: the dashboard's folders, tasks, actors and apps, walked like a "
+    ("ag tasks [path]", "From an actor's shell: the platform's folders, tasks, actors and apps, walked like a "
                         "directory."),
     ("ag groups [show|folder|actor|merge|rename ...]", "The home's groups, who shares context with whom, and changes "
                                                         "to them, each said first (`ag groups --help`)."),

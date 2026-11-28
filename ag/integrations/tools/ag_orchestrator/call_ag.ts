@@ -107,7 +107,7 @@ export async function called(server: Requester, where: Where, harness: string, r
  * What the model answered -- `answer`, the harness's messages it makes, once it ended -- through the adaptor's
  * `toEvents`, recorded as records.py records an answer: each event a `reply_part` (the conversation event it will be,
  * stored once by its answer, `answerId`, and its place in it) and the answer's `reply_end` -- seen by a reader of the
- * gatherer (the dashboard) until a call stores it as conversation, the turn's last reply among them, which no call
+ * gatherer (the platform) until a call stores it as conversation, the turn's last reply among them, which no call
  * carries until the user writes again. A note; it never throws. call_ag.py's ProxyHook does the same in Python.
  */
 export async function answered_ag<M>(server: Requester, where: Where, answer: M[], adaptor: Adaptor<M>,

@@ -1,6 +1,6 @@
 """A model call that failed, recorded on the read it was for (`call_failed`, records.py): its endpoint answered an
 error, or could not be reached. The hook server reports it to the hook's `failed` (test_hook_server.py), which records
-it -- so a reader of the gatherer (the dashboard) can tell a turn that stopped on an error from one under way."""
+it -- so a reader of the gatherer (the platform) can tell a turn that stopped on an error from one under way."""
 import json
 import os
 import sqlite3

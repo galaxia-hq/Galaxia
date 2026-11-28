@@ -2,7 +2,7 @@
 a user message asking for a short recap (`The user stepped away and is coming back. ...`). It is not a
 turn: the hook sends it as it sends a prompt suggestion -- the context read only, the recap's message
 after it -- and records its answer as the session's recap (a `recap` record, records.py), never as the
-conversation or its reply. The dashboard shows each session's newest recap."""
+conversation or its reply. The platform shows each session's newest recap."""
 import asyncio
 import io
 import json
