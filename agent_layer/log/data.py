@@ -328,22 +328,28 @@ class _Reading:
 
     def __init__(self):
         self.opened: Dict[str, Optional[sqlite3.Connection]] = {}
+        self.failed: Dict[str, sqlite3.Error] = {}
         self.named: Dict[str, Dict[str, dict]] = {}
         self.stored: Dict[str, Dict[str, dict]] = {}
         self.records: Dict[str, Dict[Optional[str], List[dict]]] = {}
 
     def conn(self, gatherer: str) -> Optional[sqlite3.Connection]:
-        """The gatherer's database, read-only; None while it has none. sqlite3.Error: it could not be opened."""
+        """The gatherer's database, read-only; None while it has none. sqlite3.Error: it could not be opened (tried
+        once: each group of it told the same)."""
         path = paths.db_path(gatherer)
+        if path in self.failed:
+            raise self.failed[path]
         if path not in self.opened:
-            self.opened[path] = None           # (tried once: an error is the group's, not opened again)
-            conn = store.gatherer(gatherer)
-            if conn is not None:
-                try:
+            conn = None
+            try:
+                conn = store.gatherer(gatherer)
+                if conn is not None:
                     conn.execute("BEGIN")
-                except sqlite3.Error:
+            except sqlite3.Error as exc:
+                if conn is not None:
                     conn.close()
-                    raise
+                self.failed[path] = exc
+                raise
             self.opened[path] = conn
         return self.opened[path]
 
