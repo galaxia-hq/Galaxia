@@ -22,8 +22,12 @@ by what the platform already does, after the one capability check (capabilities.
     agents.attach, agents.detach                        as the panel's routes do (api/apps.py): through its task
                                                         (task_links.py) where the host is the server's
     agents.state, states, answer, interrupt,            AgentAPI, as the page's hooks reach it through the routes: its
-    transcript, list, harnesses                         `state`, `answer`, Esc typed (`type`) as Chat types it, only
-                                                        while it works, `transcript`, `agents`, `start_options`
+    transcript, harnesses                               `state`, `answer`, Esc typed (`type`) as Chat types it, only
+                                                        while it works, `transcript`, `start_options`
+    agents.list                                         the agents as the page lists them, avatars and hues among
+                                                        what it says of each (home.py's `page_home`: the host's
+                                                        home_view, the read the page's streams share), as are the
+                                                        names agents.state and states give
     the system tier's: an agent's pane's (`chat`)       pane.py: what answers the page's own pane routes, of any agent
                                                         of the home; agents.send of an app asking it, the user's own
     the shell's apps' (`home`, ...)                     a module each, what answers the page's routes of the list,
@@ -52,6 +56,7 @@ import base64
 import binascii
 import os
 import queue
+import sqlite3
 import time
 from typing import Any, Callable, Collection, Dict, List, Optional, Tuple, Union
 
@@ -172,26 +177,29 @@ def _value(x: Any) -> Any:
     return getattr(x, "value", x)
 
 
-def _summaries(c: _Ctx, group_name: Optional[str] = None) -> Dict[str, dict]:
-    """The instance's group's agents (or `group_name`'s) as the home lists them (AgentAPI's `home_agents`, what the
-    page lists), by channel."""
+def _page_home(c: _Ctx) -> dict:
+    """The home as the page lists it, each actor with its avatar and hue (home.py's `page_home`: the host's home_view,
+    the read every stream a change woke shares, read again only once another change rang -- never the agent layer's
+    `home_agents`, which has no avatars: they are the application's); not read now (the platform's database locked):
+    an empty one."""
     try:
-        home = c.agents.home_agents()
-    except AgentAPIError:
+        return home.page_home(c, woken=True)
+    except (AgentAPIError, sqlite3.OperationalError):
         return {}
+
+
+def _summaries(c: _Ctx, group_name: Optional[str] = None) -> Dict[str, dict]:
+    """The instance's group's agents (or `group_name`'s) as the home lists them (`_page_home`), by channel."""
     named = group_name or (c.inst.gatherer if c.inst is not None else None)
-    group = next((g for g in home.get("gatherers") or [] if g.get("name") == named), None)
+    group = next((g for g in _page_home(c).get("gatherers") or [] if g.get("name") == named), None)
     return {a["channel"]: a for a in (group or {}).get("agents") or [] if a.get("channel")}
 
 
 def _listed(c: _Ctx, channel: str) -> Optional[dict]:
-    """The agent as the home lists it, in whichever group it is (a call of the compositor's: bound to no instance)."""
-    try:
-        home = c.agents.home_agents()
-    except AgentAPIError:
-        return None
-    return next((a for g in home.get("gatherers") or [] for a in g.get("agents") or [] if a.get("channel") == channel),
-                None)
+    """The agent as the home lists it (`_page_home`), in whichever group it is (a call of the compositor's: bound to
+    no instance)."""
+    return next((a for g in _page_home(c).get("gatherers") or [] for a in g.get("agents") or []
+                 if a.get("channel") == channel), None)
 
 
 def _name(a: Optional[dict]) -> Optional[str]:

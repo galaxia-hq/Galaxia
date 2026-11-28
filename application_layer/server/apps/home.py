@@ -55,9 +55,11 @@ def _every_group(c: Any, topics: Optional[List[str]]) -> None:
     load(names)
 
 
-def _read(c: Any, woken: bool, versioned: bool):
-    """The home as the page gets it: the server's shared read (home_view); a host of its own, the agent layer's home,
-    read now (as its own Version, for a stream)."""
+def page_home(c: Any, woken: bool = False, versioned: bool = False):
+    """The home as the page gets it, each actor with its avatar and hue: the server's shared read (home_view: `woken`,
+    the one read every stream a change woke shares, read again only once another change rang); a host of its own, the
+    home read now (views/home.py's, as its own Version for a stream). What any call listing agents answers from
+    (calls.py's agents.list, pane.py's agents.view), so that an app lists them as the page does."""
     read = getattr(c.host, "home_view", None)
     if read is not None:
         return read(woken, versioned=versioned)
@@ -70,7 +72,7 @@ def read(c: Any, a: dict) -> dict:
     """The home now (GET /api/home), its fields `topics` alone, and `now`."""
     topics = _topics(a)
     _every_group(c, topics)
-    got = _read(c, False, False)
+    got = page_home(c)
     return sync.home_of(got, topics) if topics is not None else got
 
 
@@ -103,7 +105,7 @@ def watch(c: Any, a: dict) -> Streamed:
                 else:
                     woken = True
                 try:
-                    got = _read(c, woken, True)
+                    got = page_home(c, woken, True)
                 except (sqlite3.OperationalError, Refused) as exc:
                     print(f"platform: home.watch's home not read now ({exc})", file=sys.stderr, flush=True)
                     got = None

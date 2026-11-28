@@ -31,7 +31,7 @@ from ag.cli.main import PYLIB  # noqa: E402
 from ag.cli.pylib import agapps  # noqa: E402
 from application_layer.installer import finding, installing  # noqa: E402
 from application_layer.server import access, app_host, app_settings, server, task_links, tasks, tool_gateway  # noqa: E402
-from application_layer.server.apps import calls as app_calls  # noqa: E402
+from application_layer.server.apps import calls as app_calls, capabilities as app_capabilities, pane  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
@@ -581,6 +581,8 @@ class GalaxiaCallsTest(HostBase):
 
     def test_the_agents_as_the_agent_layer_has_them(self):
         self.assertEqual([a["channel"] for a in self.serve("agents.list")], ["c1"])
+        listed = self.serve("agents.list")[0]                                       # a host of its own: the home read
+        self.assertTrue(listed["avatar"] and listed["hue"], listed)    # now, as the page's: its avatar and hue
         with self.assertRaises(AppError) as ctx:                                     # its transcript: not asked for
             self.serve("agents.transcript", channel="c1")
         self.assertEqual(ctx.exception.status, 403)
@@ -1147,6 +1149,32 @@ class ServedTest(HostBase):
         self.assertEqual(self.api("GET", "/api/apps?gatherer=g")[1]["instances"][0]["name"], "Trip")
         self.assertEqual(self.api("POST", "/api/apps/rename", {"gatherer": "g", "instance": "nope", "name": "x"})[0], 404)
         self.assertEqual(self.api("POST", "/api/apps/rename", {"gatherer": "g", "instance": inst["id"], "name": 3})[0], 400)
+
+    def test_an_app_lists_the_agents_with_the_avatars_and_hues_the_page_s_home_lists(self):
+        """agents.list (the LaTeX editor's and the Files app's actors: their tree, conflict boxes and "Send to an actor"
+        menu) as the page lists them: each agent with the avatar and hue the home gives it -- the application's, which
+        the agent layer's home has none of -- those attached and (`all`) the group's every actor; and the pane's actor
+        (agents.view's) from the same home."""
+        _, inst = self.api("POST", "/api/apps/open", {"app": "notes", "gatherer": "g", "folder": self.folder})
+        host, at = self.httpd.app_host, {"id": inst["id"], "gatherer": "g"}
+        host.attach("g", inst["id"], "c1")
+        _, home = self.api("GET", "/api/home")
+        listed = {a["channel"]: a for g in home["gatherers"] if g["name"] == "g" for a in g["agents"]}
+        self.assertEqual(set(listed), {"c1", "c2"})
+        self.assertTrue(all(a["avatar"] and a["avatar_hue"] for a in listed.values()), listed)
+        faces = lambda got: {a["channel"]: (a["avatar"], a["hue"]) for a in got}          # noqa: E731
+        self.assertEqual(faces(app_calls.serve(host, "notes", "agents.list", {"instance": at})),
+                         {"c1": (listed["c1"]["avatar"], listed["c1"]["avatar_hue"])})
+        notes = host.hosted("notes")
+        m = notes.manifest
+        actors = dataclasses.replace(m, capabilities=dataclasses.replace(m.capabilities, actors=True))
+        with unittest.mock.patch.object(notes, "manifest", actors):                # the group's every actor (`all`)
+            got = app_calls.serve(host, "notes", "agents.list", {"all": True, "instance": at})
+        self.assertEqual([a["channel"] for a in got], ["c1", "c2"])                  # the one attached first
+        self.assertEqual(faces(got), {c: (a["avatar"], a["avatar_hue"]) for c, a in listed.items()})
+        ctx = app_calls._Ctx(host, app_capabilities.principal(host, "notes"), host.instance("g", inst["id"]), None)
+        (_, actor), _ = pane.listed(ctx, "g", "c1")
+        self.assertEqual((actor["avatar"], actor["avatar_hue"]), (listed["c1"]["avatar"], listed["c1"]["avatar_hue"]))
 
     def test_an_app_and_the_agents_working_with_it_are_one_task(self):
         """task_links.py through the routes: an app opened by an agent put in a task with it; another the reader attaches

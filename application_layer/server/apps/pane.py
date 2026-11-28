@@ -47,6 +47,7 @@ from galaxia_interface.protocol import Streamed
 from application_layer.server.app_backend import AppError
 
 from .. import agent_pane, galaxia_home
+from . import home as home_calls
 
 JOB_WAIT = 60.0               # the longest history.job waits for a job's end
 LOOK_EVERY = 1.0              # agents.view, with no hub to wake it (a host made alone): how often it looks
@@ -156,11 +157,10 @@ def listed(c: Any, group: str, channel: str, woken: bool = False) -> list:
     one for every stream a change woke) -- its session, state, what it asks and what Esc took back among it: [("actor",
     its record, or None: the home lists no such agent of the group), ("harnesses", {info, default, terminals}: the
     harnesses' facts as the home has them -- their labels, what each says it asks and stopped with -- and whether the
-    platform runs agents' terminals, the home's `terminals`, where it says)]. A host of its own: the agent
-    layer's home, read now; the home not read now (the platform's database locked): nothing, read again next time."""
-    read = getattr(c.host, "home_view", None)
+    platform runs agents' terminals, the home's `terminals`, where it says)]. A host of its own: the home read now
+    (home.py's `page_home`); the home not read now (the platform's database locked): nothing, read again next time."""
     try:
-        home = read(woken) if read is not None else c.agents.home_agents()
+        home = home_calls.page_home(c, woken)
     except Exception as exc:  # noqa: BLE001 - as the page's stream: the record kept as it was sent, read again later
         print(f"platform: agents.view's actor not read now ({exc})", file=sys.stderr, flush=True)
         return []
