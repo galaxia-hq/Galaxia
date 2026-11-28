@@ -41,18 +41,31 @@ class Placement:
     top: int = 0
     apps: Dict[str, str] = field(default_factory=dict)
     changed: Dict[str, float] = field(default_factory=dict)
+    # each group's channels and app instances, worked out once from `groups` and `apps` (a home's read asks each group's)
+    _members: Optional[Dict[Optional[str], Set[str]]] = field(default=None, repr=False, compare=False)
+    _instances: Optional[Dict[str, Set[str]]] = field(default=None, repr=False, compare=False)
 
     def members(self, group: str) -> Set[str]:
-        """The channels whose latest `group` record names `group`."""
-        return {ch for ch, g in self.groups.items() if g == group}
+        """The channels whose latest `group` record names `group` (the caller's to change)."""
+        if self._members is None:
+            by: Dict[Optional[str], Set[str]] = {}
+            for ch, g in self.groups.items():
+                by.setdefault(g, set()).add(ch)
+            self._members = by
+        return set(self._members.get(group, ()))
 
     def alone(self) -> List[str]:
         """The groups of one of the actors on their own (`self:<channel>`), by name."""
         return sorted({g for g in self.groups.values() if isinstance(g, str) and g.startswith(ALONE)})
 
     def instances(self, group: str) -> Set[str]:
-        """The app instances in `group` now."""
-        return {inst for inst, g in self.apps.items() if g == group}
+        """The app instances in `group` now (the caller's to change)."""
+        if self._instances is None:
+            by: Dict[str, Set[str]] = {}
+            for inst, g in self.apps.items():
+                by.setdefault(g, set()).add(inst)
+            self._instances = by
+        return set(self._instances.get(group, ()))
 
 
 NONE = Placement()

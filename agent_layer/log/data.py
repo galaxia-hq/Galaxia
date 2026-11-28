@@ -258,28 +258,41 @@ def home(started: Optional[List[dict]] = None, kept: Optional["Kept"] = None,
     gatherers = []
     started = sessions.stored() if started is None else started
     named: Dict[str, Dict[str, dict]] = {}   # the names of sessions started here with no message yet, which `_agents` lists not
-    lone = alone_names()                 # each actor on its own: a group of one, listed as one (`alone`)
-    names = gatherer_names() + lone
-    for name in names:
-        conn = store.gatherer(name)
-        if conn is None:                 # made (`ag new`), no session has run in it yet
-            gatherers.append({"name": name, "policy": _policy(name), "agents": [], "last": None})
-            continue
-        try:
-            agents = kept.agents(conn, name, now) if kept is not None else _agents(conn, now, members(conn, name))
-            if {s["session_id"] for s in started if s["gatherer"] == name} - {a["channel"] for a in agents}:
-                named[name] = _names(conn, _tables(conn))
-            records = app_records(conn, name, app_record_types)
-        except sqlite3.Error as exc:
-            gatherers.append({"name": name, "policy": _policy(name), "error": str(exc), "agents": [], "last": None})
-            continue
-        finally:
-            conn.close()
-        gatherers.append({"name": name, "policy": _policy(name), "agents": agents, "app_records": records,
-                          "last": max((a["last"] or 0 for a in agents), default=0) or None,
-                          **({"alone": True} if name in lone else {})})
-    _with_started(gatherers, started, now, named)
-    changes = changed()                  # when what each holds last changed: an actor or a folder moved in or out, ...
+    theirs: Dict[str, set] = {}          # each group's sessions started here
+    stored: Dict[str, Dict[str, dict]] = {}   # and its stored answers (`answers_given`)
+    for s in started:
+        theirs.setdefault(s["gatherer"], set()).add(s["session_id"])
+    read = _Reading()
+    try:
+        place = read.placement()
+        lone = place.alone()             # each actor on its own: a group of one, listed as one (`alone`)
+        names = gatherer_names() + lone
+        for name in names:
+            try:
+                conn = read.conn(name)
+            except sqlite3.Error as exc:
+                gatherers.append({"name": name, "policy": _policy(name), "error": str(exc), "agents": [], "last": None})
+                continue
+            if conn is None:             # made (`ag new`), no session has run in it yet
+                gatherers.append({"name": name, "policy": _policy(name), "agents": [], "last": None})
+                continue
+            try:
+                agents = kept.agents(conn, name, now) if kept is not None else _agents(conn, now, members(conn, name))
+                if theirs.get(name, set()) - {a["channel"] for a in agents}:
+                    named[name] = read.names(conn)
+                if name in theirs:
+                    stored[name] = read.answers(conn)
+                records = read.app_records(conn, name, app_record_types)
+            except sqlite3.Error as exc:
+                gatherers.append({"name": name, "policy": _policy(name), "error": str(exc), "agents": [], "last": None})
+                continue
+            gatherers.append({"name": name, "policy": _policy(name), "agents": agents, "app_records": records,
+                              "last": max((a["last"] or 0 for a in agents), default=0) or None,
+                              **({"alone": True} if name in lone else {})})
+    finally:
+        read.close()
+    _with_started(gatherers, started, now, named, newest=kept is not None, stored=stored)
+    changes = dict(place.changed)        # when what each holds last changed: an actor or a folder moved in or out, ...
     for g in gatherers:
         if g["name"] in changes:
             g["changed"] = changes[g["name"]]
@@ -304,6 +317,89 @@ def home(started: Optional[List[dict]] = None, kept: Optional["Kept"] = None,
     return {"home": paths.GALAXIA, "merged": paths.merged(), "now": now, "running_seconds": RUNNING_SECONDS, "gatherers": gatherers,
             "hook_servers": _hook_servers(), "folders": folders.stored(), "gatherer_folders": gatherer_folders.stored(),
             "places": folders.places(), "harness_info": harness_info(), "harness_default": harness_kit.DEFAULT}
+
+
+class _Reading:
+    """What one read of the home opens and works out once, not once a group: each database it reads, opened once (in
+    the home's one database every group's is the one file) in a read transaction of its own -- every group read as of
+    one moment -- its placement (placement.py's: each group's members, its app instances, the groups of one), each
+    channel's name (`_names`, for the sessions with no message yet), its sessions' stored answers (`answers_given`),
+    and its app records (`app_records`), read once and handed each group its own."""
+
+    def __init__(self):
+        self.opened: Dict[str, Optional[sqlite3.Connection]] = {}
+        self.named: Dict[str, Dict[str, dict]] = {}
+        self.stored: Dict[str, Dict[str, dict]] = {}
+        self.records: Dict[str, Dict[Optional[str], List[dict]]] = {}
+
+    def conn(self, gatherer: str) -> Optional[sqlite3.Connection]:
+        """The gatherer's database, read-only; None while it has none. sqlite3.Error: it could not be opened."""
+        path = paths.db_path(gatherer)
+        if path not in self.opened:
+            self.opened[path] = None           # (tried once: an error is the group's, not opened again)
+            conn = store.gatherer(gatherer)
+            if conn is not None:
+                try:
+                    conn.execute("BEGIN")
+                except sqlite3.Error:
+                    conn.close()
+                    raise
+            self.opened[path] = conn
+        return self.opened[path]
+
+    def placement(self) -> "placement.Placement":
+        """The home's one database's placement (placement.py's `now`, on the read's connection); NONE before."""
+        if not paths.merged():
+            return placement.NONE
+        try:
+            conn = self.conn("")
+        except sqlite3.Error:
+            return placement.now()             # (raises as `now` does)
+        return placement.of(conn) if conn is not None else placement.NONE
+
+    def names(self, conn) -> Dict[str, dict]:
+        key = _file(conn)
+        if key not in self.named:
+            self.named[key] = _names(conn, _tables(conn))
+        return self.named[key]
+
+    def answers(self, conn) -> Dict[str, dict]:
+        key = _file(conn)
+        if key not in self.stored:
+            self.stored[key] = answers_given(conn)
+        return self.stored[key]
+
+    def app_records(self, conn, gatherer: str, types: Sequence[str]) -> List[dict]:
+        """`app_records(conn, gatherer, types)`: the database's read once, each group handed its instances'."""
+        if not types:
+            return []
+        key = _file(conn)
+        if key not in self.records:
+            merged = paths.merged()
+            apps = placement.of(conn).apps if merged else {}
+            by: Dict[Optional[str], List[dict]] = {}
+            for r in app_records(conn, None, types):
+                if merged:
+                    group = apps.get(r["instance"]) if r["instance"] else None
+                    if group is not None:
+                        by.setdefault(group, []).append(r)
+                else:
+                    by.setdefault(None, []).append(r)
+            self.records[key] = by
+        return list(self.records[key].get(gatherer if paths.merged() else None, ()))
+
+    def close(self) -> None:
+        for conn in self.opened.values():
+            if conn is not None:
+                try:
+                    conn.rollback()
+                finally:
+                    conn.close()
+        self.opened.clear()
+
+
+def _file(conn) -> str:
+    return conn.execute("PRAGMA database_list").fetchone()[2]
 
 
 _HARNESS_INFO: Optional[Dict[str, dict]] = None
@@ -429,9 +525,14 @@ class Kept:
 
 
 def _with_started(gatherers: List[dict], started: List[dict], now: Optional[float] = None,
-                  named: Optional[Dict[str, Dict[str, dict]]] = None) -> None:
+                  named: Optional[Dict[str, Dict[str, dict]]] = None, newest: bool = False,
+                  stored: Optional[Dict[str, Dict[str, dict]]] = None) -> None:
     """Each session started here on its agent (`session`); one with no message yet listed all the same, with the name
-    the reader gave it (`named`: {gatherer: _names}), if any. Then every agent's status (`_with_states`)."""
+    the reader gave it (`named`: {gatherer: _names}), if any. Then every agent's status (`_with_states`). `newest`: the
+    home's index was caught up for this read (at `now`: home()'s, with a `Kept`), so what an answer became is looked
+    for again only in an agent written to since it was last looked for (`answer_result`'s `newest`). `stored`: each
+    gatherer's stored answers, read for all its sessions at once ({gatherer: answers_given}); else each session's
+    read for it (`_answer_given`)."""
     now = time.time() if now is None else now
     by_name = {g["name"]: g for g in gatherers}
     from agent_layer.coordination import coordinators  # here: it reads this module's
@@ -459,9 +560,11 @@ def _with_started(gatherers: List[dict], started: List[dict], now: Optional[floa
                 a["over"] = s["over"]
             if s["role"] == sessions.COORDINATOR and (a.get("name") or {}).get("by") != "user":
                 a["name"] = {"text": crews.get(s["session_id"], COORDINATOR_NAME), "by": "dashboard"}
-        given = s.get("answer") or _answer_given(s["gatherer"], a["channel"])   # kept, should the dashboard restart
+        given = s.get("answer") or (stored[s["gatherer"]].get(a["channel"]) if stored and s["gatherer"] in stored
+                                    else _answer_given(s["gatherer"], a["channel"]))   # kept, should it restart
         if given:                                # the last answer typed from the page: what the harness made of it
-            result = answer_result(s["gatherer"], a["channel"], given["call"])
+            row = _newest_row(s["gatherer"], a["channel"], now) if newest else None
+            result = answer_result(s["gatherer"], a["channel"], given["call"], newest=row)
             a["answer"] = {**given, "result": _clip(result, ASK_CHARS) if result else None,
                            "recorded": answers.recorded(result, given.get("expect") or [])}
         if a.get("holder") and paths.runs_under(a["holder"]["pid"], s.get("pid")):
@@ -866,19 +969,35 @@ def asking_of(gatherer: str, channel: str, cwd: Optional[str] = None) -> Optiona
 _RECORDED: Dict[Tuple[str, str, str], str] = {}   # (database, channel, call) -> the record's result for it: kept once read
 _RECORDED_LOCK = threading.Lock()                  # (home reads run in threads of their own)
 RECORDED_KEPT = 4096                               # the most kept (the oldest let go first)
+#: (database, channel, call) -> (the channel's newest row then, the tool's result found then, or None): what an answer not
+#: in the record yet came to, as of that row -- looked for again only once the channel has a newer one (`answer_result`)
+_LOOKED: Dict[Tuple[str, str, str], Tuple[int, Optional[str]]] = {}
 
 
-def answer_result(gatherer: str, channel: str, call: Optional[str]) -> Optional[str]:
+def _newest_row(gatherer: str, channel: str, now: float) -> Optional[int]:
+    """The channel's newest row, as the home's index caught up for the read at `now` has it (home_index.py's `newest`)."""
+    from agent_layer.log import home_index
+    return home_index.newest(paths.db_path(gatherer), channel, now)
+
+
+def answer_result(gatherer: str, channel: str, call: Optional[str], newest: Optional[int] = None) -> Optional[str]:
     """What the harness recorded as the answer to `call` -- as its own record says (`Record.result`), else the words of
     the tool's result once a call has carried it -- None before either has. The record's, once there, is kept: the home
     asks again on every read, for each session the dashboard answered, closed ones included, and the record's first
-    result for a call is the one it keeps (`Record`)."""
+    result for a call is the one it keeps (`Record`). `newest`: the channel's newest row now, where the caller knows it
+    (the home's index): what was found before -- a tool's result, or none -- is kept as of the channel's newest row
+    then, and looked for again only once the channel has a newer one (both come as rows of the channel), and then
+    among the tools' results stored since alone: a permission's answer, which no result ever carries, searched every
+    tool's result of its channel on each read of the home."""
     if not call:
         return None
     key = (paths.db_path(gatherer), channel, call)
     with _RECORDED_LOCK:
         if key in _RECORDED:
             return _RECORDED[key]
+        looked = _LOOKED.get(key) if newest is not None else None
+    if looked is not None and looked[0] >= newest:
+        return looked[1]
     conn = store.gatherer(gatherer)
     if conn is None:
         return None
@@ -889,12 +1008,20 @@ def answer_result(gatherer: str, channel: str, call: Optional[str]) -> Optional[
         if got is not None:
             with _RECORDED_LOCK:
                 _RECORDED[key] = got
+                _LOOKED.pop(key, None)
                 while len(_RECORDED) > RECORDED_KEPT:
                     del _RECORDED[next(iter(_RECORDED))]
             return got
+        found = _result_in(conn, channel, call, after=looked[0]) or looked[1] if looked is not None \
+            else _result_in(conn, channel, call)
     finally:
         conn.close()
-    return _result(gatherer, channel, call)
+    if newest is not None:
+        with _RECORDED_LOCK:
+            _LOOKED[key] = (newest, found)
+            while len(_LOOKED) > RECORDED_KEPT:
+                del _LOOKED[next(iter(_LOOKED))]
+    return found
 
 
 def kept(tables: set, alias: str = "e") -> str:
@@ -1261,6 +1388,44 @@ def _answer_given(gatherer: str, channel: str) -> Optional[dict]:
     return got
 
 
+#: database -> (the newest row of its stored answers read, {channel: its newest stored answer}): every channel's, read on
+#: from that row (`answers_given`)
+_ANSWERS: Dict[str, Tuple[int, Dict[str, dict]]] = {}
+_ANSWERS_LOCK = threading.Lock()
+ANSWERS_KEPT = 64                                    # the most databases kept
+
+
+def answers_given(conn) -> Dict[str, dict]:
+    """Every channel's newest stored answer in the database `conn`, as `answer_of` reads each ({channel: {call, summary,
+    expect, at}}): by the type's index -- few rows, every channel's -- and kept, read on from the newest row read (a
+    database with fewer rows than that, made again: from its start). Once a read of the home, for every session started
+    here: `answer_of` of each read a long session's every event by its channel's index, once a session, which was most
+    of the home's first read."""
+    if CHANNEL not in _columns(conn, "events"):
+        return {}
+    path = _file(conn)
+    top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+    with _ANSWERS_LOCK:
+        after, got = _ANSWERS.get(path, (0, {}))
+    if after > top:
+        after, got = 0, {}
+    rows = conn.execute(f"SELECT e.row_id, ifnull(e.{CHANNEL}, ''), e.payload_json FROM events e WHERE e.event_type_id IN "
+                        f"(SELECT event_type_id FROM event_types WHERE name = 'answer_given') AND e.row_id > ? "
+                        f"ORDER BY e.row_id", (after,)).fetchall()
+    if rows:
+        got = dict(got)
+        for _, ch, raw in rows:
+            p = _json(raw) or {}
+            got[ch] = {k: p.get(k) for k in ("call", "summary", "expect", "at")}
+        after = rows[-1][0]
+    with _ANSWERS_LOCK:
+        _ANSWERS.pop(path, None)
+        _ANSWERS[path] = (after, got)
+        while len(_ANSWERS) > ANSWERS_KEPT:
+            _ANSWERS.pop(next(iter(_ANSWERS)))
+    return got
+
+
 def typed_at(gatherer: str, channel: str) -> Optional[float]:
     """When keys were last typed into the session's terminal from a page, as the dashboard kept it (`terminal_input`)."""
     conn = store.gatherer(gatherer)
@@ -1305,15 +1470,28 @@ def _result(gatherer: str, channel: str, call: Optional[str]) -> Optional[str]:
     try:
         if not _channels_kept(conn):
             return None
+        return _result_in(conn, channel, call)
+    finally:
+        conn.close()
+
+
+def _result_in(conn, channel: str, call: str, after: Optional[int] = None) -> Optional[str]:
+    """`_result`, on the database `conn` (one that keeps channels); `after`: among the rows after that one alone."""
+    if after is None:
         # by the channel's index (BY_CHANNEL), not the type's: by the type, every tool's result in the home was searched
         # for the call -- 55,000 in a 2.9 GB home, 0.4 s on every read of the home, for an answer no result ever carries
         # (a permission's: its call is the dashboard's key, not a tool call's id)
         r = conn.execute(f"SELECT e.text, e.payload_json FROM events e JOIN event_types t ON {BY_CHANNEL} "
                          f"WHERE t.name = 'tool_output' AND ifnull(e.{CHANNEL}, '') = ? AND instr(e.payload_json, ?) > 0 "
                          "ORDER BY e.row_id DESC LIMIT 1", (channel, json.dumps(call))).fetchone()
-        return (r["text"] or readable(r["payload_json"]) or "") if r else None
-    finally:
-        conn.close()
+    else:
+        # the tools' results stored since, by the type's index from that row on (every channel's, few): by the channel's,
+        # every one of a long session's events is read for its row
+        r = conn.execute(f"SELECT e.text, e.payload_json FROM events e WHERE e.event_type_id IN "
+                         f"(SELECT event_type_id FROM event_types WHERE name = 'tool_output') AND e.row_id > ? "
+                         f"AND +ifnull(e.{CHANNEL}, '') = ? AND instr(e.payload_json, ?) > 0 ORDER BY e.row_id DESC LIMIT 1",
+                         (after, channel, json.dumps(call))).fetchone()
+    return (r["text"] or readable(r["payload_json"]) or "") if r else None
 
 
 def _harness(conn, channel: str) -> Optional[str]:
