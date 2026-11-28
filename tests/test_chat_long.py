@@ -10,6 +10,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -284,9 +285,11 @@ class LongSession(unittest.TestCase):
             self.grow(self.top // 3 + k * (self.top - self.top // 3) // 5)
             for n in (1, 7, 500):
                 kept = data._newest(self.conn, self.channel, types, n)
-                data.forget_newest(self.key[0])
-                self.assertEqual([tuple(r) for r in kept],
-                                 [tuple(r) for r in data._newest(self.conn, self.channel, types, n)])
+                for by_type in (False, True):                  # read first by the channel's index, and by the types'
+                    data.forget_newest(self.key[0])
+                    with unittest.mock.patch.object(data, "NEWEST_BY_TYPE", 0 if by_type else data.NEWEST_BY_TYPE):
+                        self.assertEqual([tuple(r) for r in kept],
+                                         [tuple(r) for r in data._newest(self.conn, self.channel, types, n)])
             data._newest(self.conn, self.channel, types, 7)
         self.assertEqual(data._harness(self.conn, self.channel), "claude")
 

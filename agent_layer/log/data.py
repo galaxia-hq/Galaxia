@@ -1196,9 +1196,10 @@ def _facts(conn, channel: str, types=FACTS, n: int = FACTS_READ) -> List[tuple]:
 #: it by their own order (`_newest`): more, read again by the channel's index.
 NEWEST_NEAR = 200_000
 NEWEST_KEPT = 512             # reads of newest facts kept, the latest used last
-#: Rows of a read's types in the whole database (of every channel) few enough to read the channel's newest of them by
-#: their type (the type's index), not by the channel's (every one of its rows read): a long session's first read.
-NEWEST_BY_TYPE = 100_000
+#: A channel's rows past which its newest facts, read first, are read by their type (the types' index: every
+#: channel's of them) where those are fewer than half its rows, not by the channel's (every one of its rows read): a long
+#: session's first read. A channel of fewer rows: by its own, never through every channel's.
+NEWEST_BY_TYPE = 50_000
 _NEWEST: Dict[tuple, tuple] = {}   # (database, channel, types, n) -> (the newest row of the database then, its rows)
 _NEWEST_LOCK = threading.Lock()
 
@@ -1226,8 +1227,10 @@ def _newest(conn, channel: str, types: List[str], n: int) -> List[tuple]:
     else:
         ids = [r[0] for r in conn.execute(f"SELECT event_type_id FROM event_types WHERE name IN ({marks})", types)]
         of = ", ".join("?" * len(ids))
-        few = bool(ids) and conn.execute(f"SELECT count(*) FROM events WHERE event_type_id IN ({of})",
-                                         ids).fetchone()[0] <= NEWEST_BY_TYPE     # (the type's index alone)
+        few = bool(ids) and conn.execute(          # (each count by an index alone)
+            f"SELECT count(*) FROM events WHERE ifnull({CHANNEL}, '') = ?", (channel,)).fetchone()[0] > NEWEST_BY_TYPE \
+            and conn.execute(f"SELECT count(*) FROM events WHERE event_type_id IN ({of})", ids).fetchone()[0] * 2 \
+            < conn.execute(f"SELECT count(*) FROM events WHERE ifnull({CHANNEL}, '') = ?", (channel,)).fetchone()[0]
         if not ids:                              # (no such type in the database: none)
             rows = ()
         elif few:                                # facts few in the database: by their type, not every row of the channel

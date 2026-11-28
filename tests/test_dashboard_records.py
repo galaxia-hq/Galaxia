@@ -293,9 +293,9 @@ class RecordsTest(unittest.TestCase):
             data._result("g", "s", "permission:0a1b")                # a permission's answer: no tool's result carries it
         conn.close()
         self.assertEqual(len(plans), 4)
-        for plan in plans:
-            self.assertIn("events_id", plan)
-            self.assertNotIn("events_type", plan)
+        for plan in plans:                                                   # by the channel's index, or read on
+            self.assertTrue("events_id" in plan or "INTEGER PRIMARY KEY (rowid>?)" in plan, plan)   # by the rows
+            self.assertNotIn("events_type", plan)                            # after the last read's, never by type
 
     def test_a_failed_call_a_recap_and_a_name(self):
         read = self.turn([user("count the rows")])
