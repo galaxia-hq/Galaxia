@@ -738,7 +738,7 @@ the one place it is written):
   desktop/              the desktop app's profile
 ```
 
-**ag finds the platform generically**: ag (v0.2.0, which pyproject.toml pins now) defines where a platform serving its
+**ag finds the platform generically**: ag (v0.2.0; pyproject.toml pins v0.2.1, which only fixes its tests on macOS) defines where a platform serving its
 home names itself, `<ag home>/platform.json` ({url, pid, started}: ag's `ag/ag_harness/platform.py`), which `ag actors`
 (`apps`, `tasks`, `groups`) and agapps read outside an agent (AG_DASHBOARD first, as before) and `ag home merge`'s
 `busy` asks; ag reads no platform's own files (address.json) and knows nothing of Galaxia's layout. The server writes it
