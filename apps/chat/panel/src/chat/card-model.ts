@@ -54,7 +54,7 @@ export interface CardShape {
 
 export function cardShape(
   view: ViewShape,
-  o: { writable: boolean; snapshot: boolean; data: FeedData; queued: readonly string[]; known?: boolean },
+  o: { writable: boolean; snapshot: boolean; data: FeedData; queued: readonly string[] },
 ): CardShape {
   const history = view.feed !== "none" && view.chat !== false; // a view that draws the history
   const conversation = view.chat !== false;
@@ -65,8 +65,7 @@ export function cardShape(
     cards: conversation && view.feed !== "none" && view.asking !== false, // the terminal shows it itself
     answerable: !view.readOnly,
     background: conversation && view.background,
-    // (not while the harnesses' facts are not known yet, `known` false: whether it can be messaged is not known)
-    readOnlyLine: conversation && o.known !== false && !o.writable && !o.snapshot && !view.readOnly,
+    readOnlyLine: conversation && !o.writable && !o.snapshot && !view.readOnly,
     composer: conversation && o.writable,
   };
 }

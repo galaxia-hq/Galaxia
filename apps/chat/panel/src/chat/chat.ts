@@ -16,7 +16,7 @@ import { drawControls, MIN_TIP } from "./Controls";
 import { infoOf } from "./data";
 import { refill } from "./esc";
 import { setFilesTurn } from "./files-view";
-import { harnessFacts, hasChat, harnessName, runnableNames } from "./harnesses";
+import { hasChat, harnessName, runnableNames } from "./harnesses";
 import { permissionVerb } from "./host";
 import { boxedFor, pageBox } from "./input";
 import { P, type Pane } from "./link";
@@ -163,7 +163,7 @@ export function chatCard(p: Pane, given: Actor): HTMLElement {
       return fallback ? [div("warn", `The ${view.name} view failed: ${(err as Error).message}`)] : [];
     }
   };
-  const shape = cardShape(view, { writable, snapshot: page.snapshot, data, queued, known: harnessFacts() !== null });
+  const shape = cardShape(view, { writable, snapshot: page.snapshot, data, queued });
   // its controls go in the pane's head (Controls.tsx): the view's own (tools: Chat's its own), which view, and the
   // details panel. Minimized: the head hidden, kept as it was.
   const tools = view.chatTools ? [] : safely(() => view.tools && view.tools(ctx));

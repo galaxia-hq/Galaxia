@@ -12,7 +12,6 @@ import { harnessName, hasChat, runnableNames } from "./harnesses";
 import { setChatHost, type ChatHost } from "./link";
 import { imageUrl } from "./side/image";
 import type { Actor, ChatView } from "./types";
-import { cardShape } from "./card-model";
 import { withRecord } from "./provide";
 import { upload } from "./upload";
 import type { FeedDef } from "./views";
@@ -99,7 +98,7 @@ describe("Chat's own streams", () => {
     expect(infoOf(A, page)).toBe(page);
   });
 
-  it("says nothing read only till the harnesses' facts have come, and draws the pane again when they come after its view", async () => {
+  it("draws the pane again when the harnesses' facts come after its view: messageable then", async () => {
     shown = [A];
     follow(A);
     fake.push("agents.view", {
@@ -110,22 +109,15 @@ describe("Chat's own streams", () => {
     const sig = withRecord({ render: () => null } as unknown as FeedDef).signature!;
     const pane = { g: "g", c: "a" } as unknown as Parameters<typeof sig>[0];
     const before = JSON.stringify(sig(pane));
-    expect(hasChat(recordOf(A))).toBe(false); // the facts not here yet: not known to be messageable --
-    const none = { items: [], pending: [], earlier: false };
-    const shape = (known: boolean) =>
-      cardShape({ id: "chat", name: "Chat" } as never, {
-        writable: false,
-        snapshot: false,
-        data: none,
-        queued: [],
-        known,
-      });
-    expect([shape(false).readOnlyLine, shape(false).composer]).toEqual([false, false]); // -- nor said read only
+    expect(hasChat(recordOf(A))).toBe(false); // the facts not here yet: not messageable as drawn
     fake.push("agents.view", { harnesses: HARNESSES }); // the facts after the view, as on a big home
     await settled();
     expect(JSON.stringify(sig(pane))).not.toEqual(before); // the pane drawn again
     expect(hasChat(recordOf(A))).toBe(true); // and it can be messaged
-    expect(useChatData.getState().harnessesSeq).toBeGreaterThan(0);
+    expect(useChatData.getState().harnessesSeq).toBe(1);
+    fake.push("agents.view", { harnesses: HARNESSES }); // the same again: not drawn again for it
+    await settled();
+    expect(useChatData.getState().harnessesSeq).toBe(1);
   });
 
   it("reads the harnesses as the stream sent them, else as the page has them", () => {

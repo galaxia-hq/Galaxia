@@ -65,10 +65,10 @@ export function takeItem(actor: string, item: ViewItem): void {
     data.list(actor, a as Actor | null);
   }
   if (item.harnesses) {
-    useChatData.setState((st) => ({
-      harnesses: { harness_info: item.harnesses!.info ?? {}, harness_default: item.harnesses!.default ?? "" },
-      harnessesSeq: st.harnessesSeq + 1,
-    }));
+    const facts = { harness_info: item.harnesses.info ?? {}, harness_default: item.harnesses.default ?? "" };
+    // (counted only as they change: every pane is drawn again when they do)
+    if (JSON.stringify(facts) !== JSON.stringify(data.harnesses))
+      useChatData.setState((st) => ({ harnesses: facts, harnessesSeq: st.harnessesSeq + 1 }));
     harnessesTo(item.harnesses);
   }
   if (item.detail) detailTo(actor, item.detail);
