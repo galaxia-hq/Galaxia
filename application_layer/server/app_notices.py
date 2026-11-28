@@ -1,12 +1,14 @@
 """NOTIFICATIONS an app sends the user (galaxia_interface's manifest.NOTICE_TYPES): what one may say (`made`), and which
-are open from an instance's records (`still_open`) -- as an agent's `asked` is open until its `ask_settled`. Standard
-library and galaxia_app only."""
+are open from an instance's records (`still_open`) -- as an agent's `asked` is open until its `ask_settled` -- kept
+between reads of the home from what was written since (`Kept`). Standard library and galaxia_app only."""
 
 import json
 import secrets
+import threading
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-from galaxia_interface.manifest import NOTICE_KEY_CHARS, NOTICE_TEXT_CHARS, NOTICE_TITLE_CHARS, NOTICE_WHERE_BYTES, SHOWS
+from galaxia_interface.manifest import (NOTICE_KEY_CHARS, NOTICE_TEXT_CHARS, NOTICE_TITLE_CHARS, NOTICE_TYPES,
+                                        NOTICE_WHERE_BYTES, SHOWS)
 
 from .app_backend import AppError
 
@@ -52,11 +54,14 @@ def settled(which: Any, how: str) -> dict:
     return {("id" if is_id else "key"): which, "how": how}
 
 
-def still_open(records: Iterable[Tuple[str, str, dict]]) -> Dict[str, List[dict]]:
+def still_open(records: Iterable[Tuple[str, str, dict]],
+               before: Optional[Dict[str, List[dict]]] = None) -> Dict[str, List[dict]]:
     """{instance: its open notifications, oldest first} from its records [(kind, instance, payload)], in order:
     each `app_notified` not settled since -- by its id, or its key -- nor taken the place of by a newer one of its key,
-    its instance not closed since (`app_closed`). Each {id, key, title, text, show, where, at}."""
-    out: Dict[str, List[dict]] = {}
+    its instance not closed since (`app_closed`). Each {id, key, title, text, show, where, at}. `before`: what was open
+    before these records (its answer for those before them), from which they go on: the same answer as all of them read
+    from the start."""
+    out: Dict[str, List[dict]] = {i: list(ns) for i, ns in (before or {}).items()}
     for kind, inst, p in records:
         if not inst or not isinstance(p, dict):
             continue
@@ -76,3 +81,83 @@ def still_open(records: Iterable[Tuple[str, str, dict]]) -> Dict[str, List[dict]
 def newest(notices: Sequence[dict]) -> Optional[float]:
     """When the newest of them came: what the reader's last look at the instance is compared with."""
     return max((n.get("at") or 0 for n in notices), default=0) or None
+
+
+#: The host's records `Kept` reads: an instance's notifications and its close (views/home.py's NOTICE_RECORDS), and where
+#: it is -- the group it was opened in, and one it moved to since (as placement.py reads them for the agent layer).
+OPENED, REGROUPED, CLOSED = "app_opened", "app_regrouped", "app_closed"
+KEPT_TYPES = (*NOTICE_TYPES, CLOSED, OPENED, REGROUPED)
+
+
+class Kept:
+    """Each group's apps' open notifications, kept between reads of the home (views/home.py's `home`): the host's records
+    read on from the newest row read -- AgentAPI's `app_events`, once a read of the home: of the home's one database (each
+    group's own, before one) -- so a read costs what was written since, not every notification ever sent, which a read
+    of the agent layer's home carried whole (its `app_records`) and the page's list re-made on every change. Where each
+    instance is comes from its records, as the agent layer's placement reads them: the group it was opened in
+    (`app_opened`), the one it moved to since (`app_regrouped`); in a database of one group's own, that group. Each
+    instance's open ones go on from those before (`still_open`'s `before`). A database made again -- the newest record
+    read no longer there as it was -- is read from its start; so is another home."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.home: Optional[tuple] = None                    # (home, merged) of what is kept
+        self.read_to: Dict[str, tuple] = {}                  # a database ("": the home's one; else its group) ->
+        #                                                      (the newest row read there, its type, when it was stored)
+        self.where: Dict[str, str] = {}                      # instance -> its group
+        self.app: Dict[str, Optional[str]] = {}              # instance -> its app
+        self.open: Dict[str, List[dict]] = {}                # instance -> its open notifications
+
+    def read(self, agents, agent_home: dict) -> None:
+        """What was written since the last read, read: of the agent layer's home `agent_home` (AgentAPI's
+        `home_agents`'s answer) -- its groups, whether it is the home's one database -- by `agents` (AgentAPI)."""
+        merged = bool(agent_home.get("merged"))
+        logs = [g["name"] for g in agent_home.get("gatherers") or () if "app_records" in g]   # those with a log read
+        with self.lock:
+            if self.home != (agent_home.get("home"), merged):
+                self._reset((agent_home.get("home"), merged))
+            for db, group in ([("", logs[0])] if merged and logs else [] if merged else [(g, g) for g in logs]):
+                self._read(agents, db, group, merged)
+
+    def _reset(self, home: tuple) -> None:
+        self.home, self.read_to, self.where, self.app, self.open = home, {}, {}, {}, {}
+
+    def _read(self, agents, db: str, group: str, merged: bool) -> None:
+        to = self.read_to.get(db)
+        got = agents.app_events(group, KEPT_TYPES, after=to[0] - 1 if to else 0)
+        if to:                                               # the newest read, as it was: else made again
+            if not got or (got[0].row, got[0].type, got[0].at) != to:
+                self._reset(self.home)
+                return self._read(agents, db, group, merged)
+            got = got[1:]
+        records: List[Tuple[str, str, dict]] = []
+        for e in got:
+            inst = (e.properties or {}).get("instance")
+            if not inst:
+                continue
+            payload = e.payload if isinstance(e.payload, dict) else {}
+            if not merged:
+                self.where[inst] = group
+            elif e.type == OPENED and isinstance(payload.get("instance"), dict) and payload["instance"].get("gatherer"):
+                self.where[inst] = str(payload["instance"]["gatherer"])
+            elif e.type == REGROUPED and inst in self.where and payload.get("group"):
+                self.where[inst] = str(payload["group"])
+            if e.type in (*NOTICE_TYPES, CLOSED):
+                self.app[inst] = (e.properties or {}).get("app")
+                records.append((e.type, inst, payload))
+        if records:
+            changed = {inst for _, inst, _ in records}
+            got_open = still_open(records, {i: self.open[i] for i in changed if i in self.open})
+            for inst in changed:
+                self.open.pop(inst, None)
+            self.open.update(got_open)
+        if got:
+            last = got[-1]
+            self.read_to[db] = (last.row, last.type, last.at)
+
+    def of(self, group: str) -> Dict[str, dict]:
+        """The group's apps' open notifications, as `open_notices` has them of its records: {instance: {app, notices,
+        last}}."""
+        with self.lock:
+            return {inst: {"app": self.app.get(inst), "notices": list(ns), "last": newest(ns)}
+                    for inst, ns in self.open.items() if self.where.get(inst) == group}

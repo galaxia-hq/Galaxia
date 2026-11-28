@@ -1094,10 +1094,10 @@ class GroupAppsTest(GroupsTest):
 
 def _home_reader(app_host):
     """What server.py's `read_home` reads a home with: the agent side over the sessions stored (no terminals, no
-    renames), `app_host`, and the application's side told of no change of groups."""
+    renames), `app_host`, the application's side told of no change of groups, and the apps' notifications kept."""
     started = types.SimpleNamespace(list=sessions.stored, renames=None)
     return types.SimpleNamespace(agent_api=LocalAgentAPI(AgentParts(sessions=started, hub=None)), app_host=app_host,
-                                 application=types.SimpleNamespace(changes_told=0))
+                                 application=types.SimpleNamespace(changes_told=0), notices=app_notices.Kept())
 
 
 if __name__ == "__main__":
