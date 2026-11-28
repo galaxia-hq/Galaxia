@@ -180,8 +180,9 @@ class Sessions:
         `fullscreen` (whether it runs Claude Code's full screen), `answer` (the last answer typed from the page,
         `answer`), `typed` (when anything was last typed into its terminal) and `stopped_at` (when what was last typed
         there was a key that stops a turn alone; None: something else was -- after its call before, its message taken
-        back is still in Claude Code's input box untouched: data.py's `taken_back`'s `since`, `took_back`) and `sent` (its
-        latest messages from Chat, {cid, text, at}, as each came: `send`)."""
+        back is still in Claude Code's input box untouched: data.py's `taken_back`'s `since`, `took_back`), `box` (since
+        that key, what its message box shows, as `chat_row` has it) and `sent` (its latest messages from Chat, {cid,
+        text, at}, as each came: `send`)."""
         with self.lock:
             runners = dict(self.runners)
         return [self._listed(s, runners.get(s["session_id"])) for s in sessions.stored()]
@@ -196,6 +197,7 @@ class Sessions:
         return {**s, "queued": list(a.queue) if a else [], "terminal": t is not None,
                 "answer": runner.answered if runner is not None else None, "typed": t.typed if t else None,
                 "stopped_at": (t.stopped or None) if t else None, "shown": t.shown if t else None,
+                "box": t.box() if t is not None and t.stopped else None,
                 "fullscreen": bool(t and t.fullscreen), "pid": t.pid if t else a.pid if a else None,
                 "since": t.since if t else a.since if a else None,
                 "sent": list(runner.sent) if runner is not None else []}

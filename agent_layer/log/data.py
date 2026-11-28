@@ -451,6 +451,13 @@ def actors(gatherer: str, channels: set, started: List[dict]) -> List[dict]:
     return g[0]["agents"]
 
 
+def agent_now(gatherer: str, channel: str, started: List[dict]) -> Optional[dict]:
+    """The agent's record as home() lists it -- `actors`' read of it alone, with `started`'s sessions of it -- or None:
+    the gatherer lists no such agent. What AgentAPI's agent_now makes its AgentNow of. sqlite3.Error: the gatherer's
+    database could not be read."""
+    return next(iter(actors(gatherer, {channel}, started)), None)
+
+
 def has_conversation(gatherer: str, channel: str) -> bool:
     """Whether `gatherer` holds a conversation of the agent `channel`: a model call of it (`_reads`), or an event of its
     conversation. What it was only told (TOLD: an app's notes of what the user does in it, written before its first
@@ -632,7 +639,10 @@ def _with_state(a: dict, state, now: float, database: Callable[[], Optional[sqli
     status}), `failing` (its calls failing: {at, first, attempts, status, error, retrying}), `asking` (what it waits
     on the user for, as `ask_view` or `shown_ask` has it), `background` (its tasks that still run, each with `active`,
     its last sign of life), `running` (at work, or a build running for it), `taken_back` (the message Esc took back,
-    `taken_back`'s), `wake` (when the clock alone changes it)."""
+    `taken_back`'s), `wake` (when the clock alone changes it); and `state`, the state's own words of what the status
+    came of (AgentAPI's AgentNow: Chat's view takes them from here, not a reducer of its own) -- {code (its StatusCode),
+    cut_off (how its turn was cut off: "esc", "closed"), cut (when its newest call was hung up on, as its turn ran),
+    stop (how its record says the turn stopped, where that ended it)}."""
     from agent_layer.state import step as reducer
     s = a.get("session")
     outside = reducer.Outside(alive=a.get("alive"), since=a.get("since"),
@@ -640,6 +650,8 @@ def _with_state(a: dict, state, now: float, database: Callable[[], Optional[sqli
                               queued=bool(s and s.get("queued")))
     got, why = reducer.as_read(state, a["channel"], now, s, outside)
     a["status"] = WORDS[got.status.value]
+    a["state"] = {"code": got.status.value, "cut_off": got.stopped, "cut": why.cut,
+                  "stop": dict(why.stop) if why.stop else None}
     a["turn_over"] = why.turn_over
     stop = why.stop
     a["stopped"] = {"kind": stop["how"], "at": stop["at"], "text": stop["error"], "status": stop["status"]} \
