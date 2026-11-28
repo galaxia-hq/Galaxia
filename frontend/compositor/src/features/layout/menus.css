@@ -1,6 +1,6 @@
 /* The page's own drop-downs (Pops.tsx: a panel's moves, what apps offer on a tab or a panel's frame), each item's mark
-   beside it; the page's buttons while they can't be pressed; an app's mark beside a task's faces (home.ts's appMarkOf);
-   the settings panel's Groups and Apps rows. (The list of actors draws its own: apps/sidebar.) */
+   beside it; the page's buttons pressed first, and while they can't be pressed; an app's mark beside a task's faces
+   (home.ts's appMarkOf); the settings panel's Groups and Apps rows. (The list of actors draws its own: apps/sidebar.) */
 /* one column, the menu's own width: a long path (its heading's, a note's) cut short in it, never widening it past its edge */
 .br-menu {
   position: fixed;
@@ -87,6 +87,16 @@
   font-size: var(--fs-meta);
   line-height: 1.35;
   white-space: normal;
+}
+/* a panel's own pressed first (the settings panel's Open Settings) */
+button.primary {
+  background: var(--s1);
+  border-color: var(--s1);
+  color: #fff;
+}
+button.primary:hover {
+  filter: brightness(1.06);
+  background: var(--s1);
 }
 button:disabled {
   opacity: 0.5;
