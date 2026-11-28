@@ -1652,6 +1652,12 @@ with 302 actors 95 -> 81 and 98 -> 79; fold 14.7 -> 11.8, unfold 15.0 -> 13.4; t
 the next row's **10.6 (19) -> 41 (53)** (a popup anew: opened, drawn, measured, shown). Every shipped panel open
 (busy_app.py --memory, each checkout's own page, 3 rounds): the renderers 9 -> 10, their footprint 351 -> 390 MB (the
 Sidebar's process).
+Galaxia's shipped test helpers, as the app repositories' tests met the Sidebar: `oneProcess()` is one fixture for
+every file that asks it (made anew in each, Playwright kept the next such file from the worker the last ran in:
+"inconsistent test.use() options"), and `sidebarHomeAs` sends a home asked as the test ends to no one. Those apps'
+tests find the list where Galaxia draws it -- the Sidebar's frame, its menus the Sidebar's popups -- or, a Galaxia
+from before it, the page; a file whose pointer goes from the page into the Sidebar's frame calls `oneProcess` where
+Galaxia ships it (DocWriter's, the Browser's, the LaTeX editor's).
 
 ### Apps: the contract (protocol 1.3)
 
