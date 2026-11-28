@@ -280,11 +280,15 @@ class ClaudeContextManager(ProxyHook):
         has the session open -- after a /resume to it, say -- and two must never write one session."""
         if not process:
             return None
+        begun = time.monotonic()
         try:
             answer = await client.request("claim", {"gatherer": gatherer, "session": channel, "process": process})
         except Exception as exc:  # noqa: BLE001 - a claim that cannot be made never blocks the call
             self.log(gatherer, f"[{channel}] could not claim the session: {exc!r}")
             return None
+        if isinstance(answer, dict) and answer.get("error"):          # the call went on regardless: said
+            self.log(gatherer, f"[{channel}] could not claim the session after {time.monotonic() - begun:.1f} s: "
+                               f"{answer['error']}")
         if not isinstance(answer, dict) or answer.get("claimed") is not False:
             return None
         held = answer.get("holder") or {}

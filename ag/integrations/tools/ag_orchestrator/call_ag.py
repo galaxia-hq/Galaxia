@@ -157,15 +157,17 @@ def read_of(request) -> Optional[int]:
     return kept[1] if kept else None
 
 
-async def report_measured(ag_clients, request, tokens: Optional[int]) -> None:
+async def report_measured(ag_clients, request, tokens: Optional[int]) -> Optional[str]:
     """For a proxy hook's `measured`: the provider's count of the request's context, to the
-    read it came from (`keep_read`). Nothing when either is unknown."""
+    read it came from (`keep_read`). Nothing when either is unknown. Why it was not recorded (the server's
+    error: the database locked past its wait), None when it was or there was nothing to record."""
     kept = (getattr(request, "state", None) or {}).get(READ)
     if kept is None or not tokens:
-        return
+        return None
     gatherer, read_id = kept
-    await ag_clients.client(gatherer).request("measured", {"gatherer": gatherer, "read_id": read_id,
-                                                           "tokens": tokens})
+    got = await ag_clients.client(gatherer).request("measured", {"gatherer": gatherer, "read_id": read_id,
+                                                                 "tokens": tokens})
+    return str(got.get("error")) if isinstance(got, dict) and got.get("error") else None
 
 
 def keep_stored(request, gatherer: str, properties: Dict[str, Any], rows: List[int]) -> None:

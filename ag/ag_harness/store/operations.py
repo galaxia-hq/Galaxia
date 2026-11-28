@@ -626,18 +626,28 @@ def counted_rows(conn: sqlite3.Connection, row_ids) -> set:
                                        f"({','.join('?' * len(ids))})", ids)}
 
 
+def _identified(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]]) -> Tuple[str, list]:
+    """(SQL conditions, each ending in AND, params) for the events with these identifying `properties` (those
+    given), in the unique index's own terms -- `ifnull(<column>, '') = ?`, then the column itself, so a NULL is not
+    taken for '' -- so that an event looked for by its id is found through `events_id`, not by reading every row:
+    a statement that reads them all inside a write holds the database's write lock for as long as that takes,
+    seconds on a big home with its pages out of the cache, every other writer waiting on it."""
+    names = [n for n in identifying_names(conn) if properties and n in properties]
+    parts = "".join(f"ifnull({property_column(n)}, '') = ? AND {property_column(n)} = ? AND " for n in names)
+    return parts, [v for n in names for v in (properties[n], properties[n])]
+
+
 def uncounted(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], event_ids) -> List[str]:
     """Those of the events with these ids (and `properties`, as `record_counts` finds them) the provider
     has not counted yet."""
     ids = sorted({i for i in event_ids if isinstance(i, str)})
-    names = [n for n in identifying_names(conn) if properties and n in properties]
-    where = "".join(f" AND {property_column(n)} = ?" for n in names)
+    where, values = _identified(conn, properties)
     out = []
     for start in range(0, len(ids), 500):                    # within SQLite's limit on parameters
         chunk = ids[start:start + 500]
-        out += [i for (i,) in conn.execute(f"SELECT event_id FROM events WHERE counted IS NULL AND event_id IN "
-                                           f"({','.join('?' * len(chunk))}){where}",
-                                           (*chunk, *[properties[n] for n in names]))]
+        out += [i for (i,) in conn.execute(f"SELECT event_id FROM events WHERE {where}event_id IN "
+                                           f"({','.join('?' * len(chunk))}) AND counted IS NULL",
+                                           (*values, *chunk))]
     return out
 
 
@@ -658,14 +668,12 @@ def record_counts(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]]
     parts (name, text, tokens). Each is marked `counted`. `left_out`, {read_id: tokens}: what the
     harness left out of a read's context before sending it, taken off the read's `sent_tokens`.
     How many of each were found."""
-    names = [n for n in identifying_names(conn) if properties and n in properties]   # the events' identity
-    where = "".join(f" AND {property_column(n)} = ?" for n in names)
-    values = [properties[n] for n in names]
+    where, values = _identified(conn, properties)                                   # the events' identity
     found = {"events": 0, "made": 0, "preamble": 0}
     with conn:
         for event_id, tokens in events.items():
-            cur = conn.execute(f"UPDATE events SET tokens = ?, counted = 1 WHERE event_id = ?{where}",
-                               (tokens, event_id, *values))
+            cur = conn.execute(f"UPDATE events SET tokens = ?, counted = 1 WHERE {where}event_id = ?",
+                               (tokens, *values, event_id))
             found["events"] += cur.rowcount
         for made_id, tokens in made.items():                         # a copy migrate.py folded: the one kept
             cur = conn.execute("UPDATE _made_items SET tokens = ?, counted = 1 WHERE made_id = coalesce("

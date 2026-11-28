@@ -222,6 +222,10 @@ from ..store import paths, schema
 LINGER = 60.0
 #: An insert's `lane` naming events no read depends on: run beside its session's lane (`lane_of`).
 RECORDS_LANE = "records"
+#: A request that waited this long in its lane for those before it, or ran this long, is said in the log, with both
+#: times (seconds): what holds a lane, or the database's write lock, shows there.
+SLOW_SECONDS = 1.0
+SUBMITTED = "_submitted"    # a request's key, while it waits in its lane: when it was read (time.monotonic())
 #: The requests that read for a harness's call -- and may wait for the policy's work in the background, until the
 #: harness hangs up on it (`hung_up`).
 READS = ("read", "rewrite", "compaction")
@@ -768,6 +772,7 @@ class Lanes:
                     self.broken = exc
 
     def submit(self, request: dict) -> None:
+        request[SUBMITTED] = time.monotonic()
         gatherer = gatherer_of(request)
         names = None if gatherer in self.found else self.identifying(gatherer)     # a gatherer not seen yet
         stopped = None
@@ -852,7 +857,12 @@ class Lanes:
                     stop = threading.Event() if request.get("op") in READS else None
                     if stop is not None:
                         self.reading[key] = stop
-                self.write(self.server.answer(request, stop.is_set if stop is not None else None))
+                begun = time.monotonic()
+                waited = begun - (request.pop(SUBMITTED, None) or begun)
+                answer = self.server.answer(request, stop.is_set if stop is not None else None)
+                ran = time.monotonic() - begun
+                self.write(answer)
+                self.settled(gatherer, request, waited, ran)
                 names = self.identifying(gatherer)
                 with self.lock:
                     if stop is not None and self.reading.get(key) is stop:
@@ -865,6 +875,23 @@ class Lanes:
                 with self.lock:
                     self.running -= 1
                     self.lock.notify_all()
+
+    def settled(self, gatherer, request: dict, waited: float, ran: float) -> None:
+        """After a request is answered, on its lane's thread: a transaction it left open committed -- it would hold the
+        database's write lock until this thread's next write, every other writer waiting on it -- and said in the
+        log; and a request slow to begin or to run (SLOW_SECONDS) said there too, so a lane held up, or a write lock
+        waited on, shows with its times."""
+        op = request.get("op")
+        left = schema.left_open()
+        for conn in left:
+            try:
+                conn.commit()
+            except sqlite3.Error:
+                pass
+        if left or waited >= SLOW_SECONDS or ran >= SLOW_SECONDS:
+            self.server.log(gatherer or "-", f"{tag(properties_of(request))}{op}: waited {waited:.2f} s in its lane, "
+                                             f"ran {ran:.2f} s" + ("; it left a transaction open (committed)"
+                                                                   if left else ""))
 
     def close(self) -> None:
         """Once every request submitted is answered, and every lane's thread has ended."""

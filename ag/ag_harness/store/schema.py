@@ -528,6 +528,12 @@ def opened(gatherer_id: str) -> Optional[sqlite3.Connection]:
     return (getattr(_LOCAL, "connections", None) or {}).get(db_path(gatherer_id))
 
 
+def left_open() -> List[sqlite3.Connection]:
+    """This thread's connections (`connection`) still in a transaction: a write begun and never committed holds the
+    database's write lock until it is -- every other writer waits on it, then fails (`busy_timeout`)."""
+    return [c for c in (getattr(_LOCAL, "connections", None) or {}).values() if c.in_transaction]
+
+
 def release() -> None:
     """Close this thread's connections (`connection`): what a thread that ends does."""
     connections, _LOCAL.connections = getattr(_LOCAL, "connections", None) or {}, {}

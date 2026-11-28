@@ -394,10 +394,14 @@ class ProxyHook:
     async def measured(self, request, tokens: Optional[int]) -> None:
         """The hook server's report, once the answer is back: the call's input tokens, to the read -- and to the
         counter, which counts by them what the count endpoint cannot (the shared counter's `reported`, counting.py)."""
-        await report_measured(self.ag_clients, request, tokens)
+        begun = time.monotonic()
+        error = await report_measured(self.ag_clients, request, tokens)
         reported = getattr(getattr(self, "counter", None), "reported", None)   # Claude Code's own counter has none
         state = getattr(request, "state", None) or {}
         read, answered = state.get(READ), state.get(self.ANSWERED)
+        if error and read:                                # the harness waited for it: said, with how long
+            self.log(read[0], f"[{answered[1] if answered else '-'}] the call's count not recorded after "
+                              f"{time.monotonic() - begun:.1f} s: {error}")
         if reported and getattr(self, "count_events", False) and read and answered and isinstance(tokens, int):
             gatherer, read_id = read
             reported(request, self.ag_clients.client(gatherer), gatherer, answered[1], read_id, tokens,

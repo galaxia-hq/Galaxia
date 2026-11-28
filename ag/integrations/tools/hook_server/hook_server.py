@@ -93,6 +93,7 @@ from aiohttp import ClientSession, ClientTimeout, web
 
 from . import peer
 from .trace import ModelTrace, response_of, streamed_of
+from ag.ag_tools.stamped import stamped
 
 HOP = {"host", "content-length", "transfer-encoding", "connection", "content-encoding", "accept-encoding"}
 LABEL_PREFIX = re.compile(r"^/h/([A-Za-z0-9._-]+)(?=/|$)")
@@ -548,6 +549,7 @@ def main(argv=None) -> int:
     ap.add_argument("--thread-header", action="append", default=[], metavar="NAME",
                     help="a request header naming the harness's thread, for the trace; the first present wins")
     a = ap.parse_args(argv)
+    stamped()                                          # its log's lines with their times
     options = dict(o.split("=", 1) for o in a.option)
     hook = load_hook(a.hook, options, a.path)
     print(f"hook server :{a.port} -> {a.upstream}, calling {a.hook}", flush=True)

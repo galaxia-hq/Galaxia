@@ -155,6 +155,7 @@ def _types(events: List[dict]) -> str:
 PASSING = ("database is locked", "database is busy", "server gone", "no answer in", "server exited",
            "server failed to start")
 RETRY_SECONDS = 1.0         # an insert failed: tried again no sooner
+SLOW_SECONDS = 2.0          # an insert that took this long (its lane busy, the database's write lock held): logged
 GIVE_UP_SECONDS = 600.0     # failing this long: what waits dropped, said in the log
 
 
@@ -203,11 +204,17 @@ class Outbox:
         if line.waiting:
             line.waiting += events                 # behind those that wait
             return None
+        asked = time.monotonic()
         async with line.lock:
             if line.waiting:                       # one before it failed as it waited its turn
                 line.waiting += events
                 return None
+            begun = time.monotonic()
             got, error = await _insert(self.ag_clients.client(gatherer), gatherer, channel, events, beside)
+            done = time.monotonic()
+            if error is None and done - asked >= SLOW_SECONDS:     # what held it up shows: the channel's inserts
+                self._log(gatherer, f"[{channel}] {_types(events)} stored after {done - asked:.1f} s "   # before it,
+                                    f"({begun - asked:.1f} s behind the channel's inserts before it)")   # or the server
             if error is None:
                 return got
             if not passing(error):

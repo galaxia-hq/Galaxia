@@ -16,6 +16,7 @@ import sys
 from .. import home as ag_home
 from ..store import paths
 from ag.ag_tools.imports import call, load_factory
+from ag.ag_tools.stamped import stamped
 from . import Server, log_line, serve
 
 
@@ -44,6 +45,7 @@ def main(argv=None) -> int:
     # print in a policy or a plugin -- goes to stderr instead.
     out = os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding="utf-8")
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
+    stamped(stdout=False)                              # its log's lines with their times (the answers go to `out`)
     sys.stdout = sys.stderr
     h = ag_home.home()
     h.ensure()
