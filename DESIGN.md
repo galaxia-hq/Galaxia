@@ -485,7 +485,10 @@ Each stage keeps everything working and the test suites passing.
    `serving`, `stopped`, `named`, `running`), which `ag actors` (`platform_url`), agapps and `ag home merge`'s `busy`
    read instead of `galaxia/address.json` and `dashboard/address.json` (config.py's `dashboard_address` gone, ag's words
    for none found no longer pointing at `ag dashboard`); and `migrate.READER`, its patterns of actor-gatherer's
-   own commands, removed, `migrate.reader()` kept. Not done: the daemon supervising ag's hook
+   own commands, removed, `migrate.reader()` kept. And, at ag's v0.3.0, the rename ("The rename", below): its words
+   the platform's, not a dashboard's -- `ag/cli/actors.py`'s `platform_url` and PLATFORM_VAR, AG_PLATFORM;
+   agapps' `platform`; the tool `ag tasks` and agapps' `tasks` ask for, platform_ls, and dashboard_ls, its old name,
+   where a platform refuses it (`OLD_LS`). Not done: the daemon supervising ag's hook
    servers (ag's launcher still starts them), and `ag actors` reaching the daemon (it reaches the platform, whose
    `actors_op` asks it).
 
@@ -2028,6 +2031,43 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `tree_text(actor, where)` | `platform_ls`: the platform as an agent walks it | stage 6 |
 | `chat_view(agent, group)` | What Chat shows of an agent (`chat_view.of`) | stage 6 |
 | `snapshot(app_record_types)` | The agents' part of the home as a page shows it with no server (`galaxia --out`): `home_agents`, every agent over time, the last read's contents of each; the views fold in the rest | stage 6 |
+
+## The rename
+
+On 2026-11-28 Galaxia stopped naming itself a dashboard: it is the platform -- its code, modules, files and folders,
+its command's and its page's words, its docs, logs, errors and tests, its environment variables and the keys it keeps
+in a browser -- and the product AGUI was is Galaxia: the page's title, its manifest and icons, the desktop app. ag
+(0.3.0) and the apps' repositories said "dashboard" too, and are renamed with it. Where "dashboard" is left, it is
+actor-gatherer's name for its own things, where this repository's history names them (its package `ag_dashboard`, its
+`dashboard.db`, its home's `dashboard/` and `logs/dashboard/`, its command `ag dashboard`, its extra
+`actor-gatherer[dashboard]`, and `application_layer.dashboard`, this server's package's name until 2026-11-25); what
+past sessions said, as recorded; and the old names below, kept for what runs from before.
+
+- *Nothing of a home renamed.* No file, folder, table or column of Galaxia's home had the old name (its own are
+  `galaxia.db`, `agent_layer/`, `apps/`, `desktop/`, `logs/`, `uploads/`; ag's names it `platform.json` already). The
+  section of ag's config.toml the platform reads (`trust_folders`, `chat`), `[dashboard]` before, is `[platform]`: a
+  home that set either sets it again there. What the platform wrote into the records before keeps its words (an
+  `ask_settled` answered here, `by` "dashboard" then): nothing reads them back.
+- *A browser's keys*, `ag-dashboard-<name>` in localStorage and sessionStorage -- the page's and the first-party
+  panels', each its own origin's: the layout and tabs, the list's folds, the look, Chat's drafts -- are moved once to
+  `ag-platform-<name>` before any is read (`frontend/packages/ui/src/old-keys.ts`, imported first by the page's entry
+  and by Chat's, the Sidebar's, Groups' and Monitor's).
+- *The desktop app* is `out/Galaxia.app`, its bundle id `io.github.szeighami.galaxia` (frontend/desktop/DESIGN.md,
+  "Running it"): macOS sees a new app, out of the Dock till it is put there; its profile is `<home>/desktop/`, as
+  before.
+
+To remove after the next restart -- the platform and every agent started again, the agent daemon too:
+- `tool_gateway.OLD_NAMES` (mcp.py's `aliases`): dashboard_ls, platform_ls's name before, called as platform_ls -- an
+  agent's harness reads its tools only as its session starts, and an ag before 0.3.0 asks for it by that name.
+- `environment.OLD_PLATFORM_VAR`: AG_DASHBOARD, AG_PLATFORM's name before, in the agents started before, left out of
+  what `without_agent` gives (`galaxia restart` run in one).
+- ag's `OLD_LS` (`ag/cli/apps.py`, agapps): dashboard_ls asked of a platform started before, which refuses
+  platform_ls.
+- `old-keys.ts`, once each browser the page is used in has loaded it after the rename.
+
+Not kept: ag reading AG_DASHBOARD -- an agent started before finds its platform by the home's `platform.json`, as
+ag's commands do outside an agent -- and GALAXIA_DAEMON_STOPS_WITH_DASHBOARD, now GALAXIA_DAEMON_STOPS_WITH_PLATFORM,
+which only the tests' daemons are started with.
 
 ## Decisions
 
