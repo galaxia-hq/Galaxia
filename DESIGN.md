@@ -1802,6 +1802,30 @@ Three phases, each its own branch, each merged before the next starts.
 - Checked by: every check, and a long session's pane cold (the platform just started) and warm on a copy of the
   user's real data, no slower than the phase 1 baseline of chat_view's (below).
 
+As built (step 11b, phase 1; nothing removed, nothing calls it yet): **an agent's events are AgentAPI's to query**, as
+the plan has them. A page is read between its rows by the cheapest index -- the rows' own order where fewer than NEAR
+(5,000) of every channel came since its cursor (a follow-up), the channel's index else, the types' where a few types
+are fewer than half the channel's rows (any channel's length: data.py's `_by_type`'s 50k floor is not kept) -- and
+bounded by the newest row, read first. A first read (`turns`) costs its latest turns' rows: its opening messages are
+read by the type's index where cheaper, and its harness taken from its own newest model call (kept per channel,
+`harness_of`) -- each had read every row of the channel first. Its records made again from JSON had cost more than
+the read (typing.get_type_hints for each of thousands: types.py's `_record`, worked out once a class). What the
+home's records gained for it: `state` on every agent, and `box` on the session's row; the protocol is not bumped (an
+older daemon has neither: AgentNow takes the code of the status word). Tests: tests/test_agent_events.py (the log's,
+AgentAPI's through JSON), test_galaxia_pane.py's (the system tier's on a live platform). Measured on a copy of the
+user's home (`sqlite3 -readonly .backup`, 3.4 GB, 760k rows; session c66d4911: 94k rows, 193 messages, its latest 24
+turns 17k rows of which 80% file touches, model calls and task activity, 37 MB of the 42 MB), its newest 2,000 rows
+held back and stored again 200 at a time for the follow-ups; the reads alone in a process of their own, a loaded
+machine (load 2-4); scratchpad/11b/measure.py. **Chat's view today** (chat_view.of, its latest 20 turns, 0.2 MB):
+first ever (nothing kept) 8.4 s, after a restart (kept on disk) 0.57 s, warm 0.05-0.08 s, a follow-up 0.05-0.09 s.
+**The events** (AgentAPI through the loopback, a process just started): the latest 24 turns, every type, 15,617
+events 0.70 s cold / 0.83 s warm, 15.5 MB; without file touches, model calls and task activity (what the view reads)
+3,103 events 0.17 / 0.20 s, 3.8 MB -- and without the answers' streamed parts, previews of 1,000, 1,967 events 0.12 /
+0.13 s, 1.6 MB; the session's opening messages and their facts (396 events) 0.04 s; a follow-up page 2-8 ms;
+agent_now 12 ms, then 2 ms, over a started follower (as the daemon's; caught up from the log's start in 3.4 s), 1.2-4 s
+in a process with none (each read replays the channel, as a one-off read of the home does). Phase 2's backend keeps
+its view from a cursor: its pane's warm read is its own, its first one these pages.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
