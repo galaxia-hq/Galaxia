@@ -92,8 +92,8 @@ from typing import Any, Callable, Optional
 from aiohttp import ClientSession, ClientTimeout, web
 
 from . import peer
+from .stamped import stamped
 from .trace import ModelTrace, response_of, streamed_of
-from ag.ag_tools.stamped import stamped
 
 HOP = {"host", "content-length", "transfer-encoding", "connection", "content-encoding", "accept-encoding"}
 LABEL_PREFIX = re.compile(r"^/h/([A-Za-z0-9._-]+)(?=/|$)")
