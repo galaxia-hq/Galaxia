@@ -1228,10 +1228,13 @@ def _moved(conn, ctx: dict, kept: str, carry: Optional[_Carry], evs: list, rows:
         if carry is not None and _held_earlier(carry, held):
             raise _Stale("a message of an earlier turn's held by the harness")
         starts, _ = _turn_starts(evs, list(held))
-        least = min(turn if turn not in (None, NO_TURN) else first + len(starts), first + max(MARK_TURNS, STEP_TURNS))
-        j = _boundary(evs, starts, first, [(r, c) for r, c, _ in rows], least)
-        if j is None:
+        least, spans = turn if turn not in (None, NO_TURN) else first + len(starts), [(r, c) for r, c, _ in rows]
+        j = _boundary(evs, starts, first, spans, least)          # as far as it may, as before -- in steps of
+        if j is None:                                            # MARK_TURNS where that is further
             return moved
+        step = max(MARK_TURNS, STEP_TURNS)
+        if next(k for k, st in enumerate(starts) if st[0] == j) > step:
+            j = _boundary(evs, starts, first, spans, first + step) or j
         row = evs[j][0]                              # those turns passed over once, kept
         _, run = _pass(dict(ctx, sent=[m for m in sent if m[0] < row]), evs[:j], carry, -1, False)
         carry = _carried(carry, run, row, top, _left_out(conn, channel, kept, row))
