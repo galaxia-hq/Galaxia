@@ -118,7 +118,6 @@ export function takeHome(home: PageHome): void {
     }
   }
   takeSeen(home);
-  L.notify.dropGone(home); // apps' notifications dismissed here, not yet by the server
   state.home = home;
   markSeen();
   void appsAtWork(); // apps' panels told their agents' states; held while they work

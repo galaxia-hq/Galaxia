@@ -4,8 +4,6 @@
 //   - an app's notification opened (`openNotice`: the system tier's notify.open, Notifications' pop-up or a card's
 //     click): the app's panel shown (selected, as its row's click does) and handed where it said (its
 //     galaxia.notices.onOpen);
-//   - one dismissed by the reader from the list (`dismissNotice`: a card's ×), gone from the list at once (`dropGone`)
-//     and settled (notify.settle);
 //   - the settings' "Notifications": actors' pop-ups on or off, the computer's too or not -- Notifications' own
 //     settings (its [[settings]] actors, system: the corner's app), set here as on the Apps page, the pick shown here as
 //     this browser last made it (HEED_KEY) -- and, in a browser that has not given its leave for the computer's, a
@@ -16,10 +14,10 @@
 // the page's shell: their parts of the page's core (core/features/).
 import { failure } from "@galaxia/protocol";
 import { post } from "../../core/api/client";
-import { apps, galaxia, home, layout, shell } from "../../core/features";
+import { apps, home, layout, shell } from "../../core/features";
 import * as prefs from "../../core/prefs";
 import { SNAPSHOT, panes, state } from "../../core/page/state";
-import type { AppNotice, PageHome } from "../../core/page/types";
+import type { AppNotice } from "../../core/page/types";
 import { drawLeave } from "./Leave";
 
 /** The reader's choices: actors' pop-ups too, or apps' alone; the computer's notifications too, or the page's alone. */
@@ -62,49 +60,6 @@ export async function openNoticeOf(g: string, id: string, which: string): Promis
   const n = noticeOf(g, id, which);
   if (!n) throw failure("not_found", `${which}: no such notification open of ${id}`);
   await openNotice(g, id, n);
-}
-
-// Each group's apps' notifications as a home had them: those dismissed here taken out of them. A home made from the
-// stream's changes has the apps no change reached as the home before had them (core/store/home.ts): what was taken out
-// of them is still the server's.
-const goneNotices = new Set<string>(); // dismissed here: left out of the homes until the server has it so
-const droppedFrom = new WeakMap<object, Set<string>>();
-/** `home`'s notifications without those dismissed here (`gone`: a home read before the server had it so); those it no
- * longer has, forgotten from `gone`. */
-export function dropGoneIn(home: PageHome | null, gone: Set<string>): void {
-  if (!home || !gone.size) return;
-  const still = new Set<string>();
-  for (const g of home.gatherers) {
-    const apps = g.apps || {};
-    const dropped = droppedFrom.get(apps) || new Set<string>();
-    droppedFrom.set(apps, dropped);
-    for (const k of dropped) if (gone.has(k)) still.add(k);
-    for (const [id, got] of Object.entries(apps)) {
-      for (const n of got.notices || [])
-        if (gone.has(n.id)) {
-          still.add(n.id);
-          dropped.add(n.id);
-        }
-      got.notices = (got.notices || []).filter((n) => !gone.has(n.id));
-      if (!got.notices.length) delete apps[id];
-      else got.last = Math.max(...got.notices.map((n) => n.at || 0)) || null;
-    }
-  }
-  for (const k of [...gone]) if (!still.has(k)) gone.delete(k);
-}
-/** A home's notifications without those dismissed here (a home read before the server had it so). */
-export const dropGone = (home: PageHome | null): void => dropGoneIn(home, goneNotices);
-/** One dismissed by the reader: gone from the list at once, and settled on the server (its `app_notice_settled`). */
-export async function dismissNotice(gname: string, id: string, n: AppNotice): Promise<void> {
-  goneNotices.add(n.id);
-  dropGone(state.home);
-  home.renderAgents();
-  try {
-    await galaxia.system.notify.settle(gname, id, n.id);
-  } catch (err) {
-    goneNotices.delete(n.id);
-    shell.setLive(`Not dismissed: ${(err as Error).message}`);
-  }
 }
 
 /** The choices given to Notifications (the corner's app) as its settings: true once it took them. */

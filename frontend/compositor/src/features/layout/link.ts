@@ -8,19 +8,7 @@ import { statusOf as homeStatusOf } from "./home";
 import { homeDrawn } from "./home-drawn";
 import type { Offered } from "../../core/features/contributions";
 import type { PaneParts } from "./pane";
-import type {
-  Actor,
-  AppFrame,
-  AppManifest,
-  At,
-  Gatherer,
-  Instance,
-  Pane,
-  Panes,
-  PageHome,
-  PageState,
-  Status,
-} from "./types";
+import type { Actor, AppFrame, AppManifest, At, Gatherer, Instance, Pane, Panes, PageState, Status } from "./types";
 
 /** An app's panel's hooks into the page (features/apps/host.ts's PaneHooks), as the layout fills them. */
 export interface AppFrameHooks {
@@ -190,8 +178,6 @@ export interface LayoutPage {
       })
     | null;
   appLinks: AppLinksPart;
-  /** features/notify/page.ts: a home's notifications without those the reader dismissed here */
-  notify: { dropGone(home: PageHome | null): void };
   /** features/apps/native.ts: `then` once the ag app's native pages under `node` are out of sight (`wait` at the most)
    * -> what cancels it */
   native: { onceUncovered(node: Element, wait: number, then: () => void): () => void };

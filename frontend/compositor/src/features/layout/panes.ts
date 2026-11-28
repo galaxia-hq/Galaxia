@@ -18,7 +18,7 @@ import { CHAT_VIEW_KEY } from "./show";
 import * as prefs from "../../core/prefs";
 import { L, panes, snap } from "./link";
 import * as model from "./model";
-import { moveEnd, startMoves } from "./moves";
+import { startMoves } from "./moves";
 import { herePane } from "./pane";
 import { startLinks } from "./pane-links";
 import { pressedAway, popClosed } from "./popups";
@@ -32,7 +32,6 @@ import { workPlacer } from "./work-area";
 export {
   actorPanes,
   appPaneTask,
-  appSelected,
   appsOnlyKey,
   focusPane,
   focusedActor,
@@ -51,29 +50,15 @@ export {
   taskNow,
   tasksLaidOut,
 } from "./open";
-export { rememberTask, taskLayout } from "./remember";
-export { pick, pickBeside, show, startTabs, viaTabs } from "./show";
+export { taskLayout } from "./remember";
+export { pick, show, startTabs, viaTabs } from "./show";
 export { closedInTabs, enterAppTask, openTaskBeside, openTaskHere, taskAppsOpening } from "./enter";
 export { closeHere, closeHerePane, closePane, paneGiven, restorePanes, savePanes } from "./render";
-export { placeIfShown, startPlacing, workPlacer } from "./work-area";
-export { appPanelMenu } from "./moves";
+export { startPlacing, workPlacer } from "./work-area";
 export { drawWho, paneNote, watchTop } from "./heads";
-export {
-  appClosed,
-  appMarkNode as appMarkImg,
-  appsAtWork,
-  appsSelected,
-  closeAppPane,
-  restoreAppPanes,
-  showAppPanel,
-  swapAppPane,
-} from "./app-panels";
+export { appClosed, appsSelected, closeAppPane, restoreAppPanes, showAppPanel, swapAppPane } from "./app-panels";
 export { openAppTab, showActorsApp } from "./app-hooks";
 export { linkClicked } from "./pane-links";
-export { openedActor } from "./chat-frames";
-export { closePop, closePops, openPop, popButton, rowPop } from "./popups";
-export { moveEnd };
-export { shownGone } from "./gone";
 
 /** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {

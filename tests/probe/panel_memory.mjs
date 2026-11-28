@@ -1,6 +1,6 @@
 // busy_app.py --memory's driver: what the page's documents take, every shipped panel open -- the page loaded with the
-// Sidebar's frame (?sidebar), Chat's pane shown, a new tab (the Launcher), the Monitor opened and closed, Groups' frame,
-// Notifications', Settings opened -- in Chrome or the desktop app (ENGINE chromium | electron): its renderer processes,
+// Sidebar's frame (?sidebar, or QUERY), Chat's pane shown, a new tab (the Launcher), the Monitor opened and closed,
+// Groups' frame, Notifications', Settings opened -- in Chrome or the desktop app (ENGINE chromium | electron): its renderer processes,
 // and their physical footprint summed (macOS's `footprint`: what Activity Monitor calls Memory), ROUNDS times each.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -76,15 +76,25 @@ async function open(url) {
   return { browser, page };
 }
 
+// The page's address's query (QUERY; "?sidebar" by default): "" for each checkout's own -- the page's own list before
+// the Sidebar was the list everywhere, the Sidebar's frame after.
+const QUERY = process.env.QUERY ?? "?sidebar";
+
 async function round(url) {
   const { browser, page } = await open(url);
   try {
-    await page.goto(url + "?sidebar");
+    await page.goto(url + QUERY);
     await page.waitForTimeout(1500);
-    await page.goto(url + "?sidebar"); // (loaded again: what the first load kept, as a page reloaded has)
+    await page.goto(url + QUERY); // (loaded again: what the first load kept, as a page reloaded has)
     await page.locator(".lay-tabs:visible .lay-tab").first().click(); // (the actor's tab: a round before left another)
     await page
-      .frameLocator("#slot-side iframe")
+      .locator("#slot-side > .app-pane[data-app=sidebar], #agents .agent")
+      .first()
+      .waitFor({ timeout: 30000 });
+    const framed = await page
+      .locator("#slot-side > .app-pane[data-app=sidebar]")
+      .count();
+    await (framed ? page.frameLocator("#slot-side iframe") : page)
       .locator("#agents .agent")
       .first()
       .waitFor({ timeout: 30000 });
