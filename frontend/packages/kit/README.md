@@ -44,14 +44,14 @@ pin as they pin the server's -- the manifest's capabilities, the agents attached
 system tier refused to an app not first party. A refused call rejects with a `GalaxiaError` of its kind (`refused`,
 `invalid`, `not_found`), as it would in a panel. Its options:
 
-| Option       |                                                                                                                                                                                                                                         |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `manifest`   | the app's app.toml as data (`name`, `label`, `capabilities`, `events`). None: Galaxia's own app asking every system capability, first party. `null`: every call allowed, its arguments still checked                                    |
-| `firstParty` | whether the app comes with Galaxia: the system tier's need                                                                                                                                                                              |
-| `instance`   | the instance its panel shows (`galaxia.instance`: app, label, group "g", id "i1", ...); `null` for none -- the page's own client is bound to no instance                                                                                |
-| `attached`   | the channels of the agents attached to it (`agents.attach` and `detach` change `fake.attached`)                                                                                                                                         |
+| Option       |                                                                                                                                                                                                                                        |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifest`   | the app's app.toml as data (`name`, `label`, `capabilities`, `events`). None: Galaxia's own app asking every system capability, first party. `null`: every call allowed, its arguments still checked                                   |
+| `firstParty` | whether the app comes with Galaxia: the system tier's need                                                                                                                                                                             |
+| `instance`   | the instance its panel shows (`galaxia.instance`: app, label, group "g", id "i1", ...); `null` for none -- the page's own client is bound to no instance                                                                               |
+| `attached`   | the channels of the agents attached to it (`agents.attach` and `detach` change `fake.attached`)                                                                                                                                        |
 | `calls`      | the calls served, as the platform's hello lists them (`galaxia.has`); any other refused as none here (`not_found`). Default: every public call a panel makes, and the system tier's of the system capabilities it asks, if first party |
-| `answers`    | each call's answer, by its definition name; also `fake.answers[...] = ...` as the test goes                                                                                                                                             |
+| `answers`    | each call's answer, by its definition name; also `fake.answers[...] = ...` as the test goes                                                                                                                                            |
 
 **Answers by default**, where the test gives none: `agents.attached` the agents attached; `agents.state` an idle
 agent; `events.insert` kept in `fake.rows`, which `events.read` and `events.subscribe` give back (so `galaxia.events.on`

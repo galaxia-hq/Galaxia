@@ -92,9 +92,7 @@ export function takeHome(home: PageHome): void {
   appsGone(home); // one closed since the last home (its app itself, another page): its group's apps read again
   if (state.home) home.tasks = newerTasks(state.home.tasks, home.tasks, home.now);
   else newerTasks({}, home.tasks, home.now);
-  usePlatform
-    .getState()
-    .setHome(home as unknown as Parameters<ReturnType<typeof usePlatform.getState>["setHome"]>[0]); // the new code's store has it too (core/store)
+  usePlatform.getState().setHome(home as unknown as Parameters<ReturnType<typeof usePlatform.getState>["setHome"]>[0]); // the new code's store has it too (core/store)
   for (const g of home.gatherers)
     for (const a of g.agents) {
       if (taken.has(a)) continue;
