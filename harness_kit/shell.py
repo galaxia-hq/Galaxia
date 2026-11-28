@@ -944,7 +944,9 @@ def python_changes(code: str, cwd: str) -> List[tuple]:
     functions made of them), and goes to the next file the script writes -- or, when it writes one
     file only, to that one."""
     try:
-        tree = ast.parse(code)
+        with warnings.catch_warnings():                       # a script's odd escapes ('\$'): not the log's to say
+            warnings.simplefilter("ignore")
+            tree = ast.parse(code)
     except (SyntaxError, ValueError):
         return []
     s = _Script(cwd)
