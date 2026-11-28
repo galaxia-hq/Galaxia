@@ -55,6 +55,7 @@ sections' fixed overview); and `real_tokens`, the provider's count. A database w
 before a column existed reads as None there. Nothing here writes anything.
 """
 
+import bisect
 import glob
 import json
 import os
@@ -766,12 +767,12 @@ def replies(conn, channel: str, tables: Optional[set] = None) -> List[dict]:
         return out
     # (what is told the agent -- an app's or a stream's message, a change of its environment -- is no call carrying an
     # answer back: an app telling it what the user does, after its answer, leaves the answer pending, its turn over)
-    since = conn.execute(f"SELECT max(e.row_id) FROM events e WHERE ifnull(e.{CHANNEL}, '') = ? AND {NOT_RECORD} "
-                         f"AND e.event_type_id NOT IN (SELECT event_type_id FROM event_types "
-                         f"WHERE name IN ({TOLD_SQL}))", (channel,)).fetchone()[0] or 0
+    since, top = _conversation_since(conn, channel)
+    by = (f"e.row_id > ? AND ifnull(+e.{CHANNEL}, '') = ?", (since, channel)) if top - since <= NEWEST_NEAR else \
+        (f"ifnull(e.{CHANNEL}, '') = ? AND e.row_id > ?", (channel, since))     # (by the rows' order where few)
     rows = conn.execute(f"SELECT e.row_id, t.name, e.inserted_at, e.payload_json, e.p_answer_id FROM events e JOIN event_types t "
-                        f"ON {BY_CHANNEL} WHERE ifnull(e.{CHANNEL}, '') = ? AND e.row_id > ? AND "
-                        f"t.name IN ('reply_part', 'reply_end', 'model_call') ORDER BY e.row_id", (channel, since)).fetchall()
+                        f"ON {BY_CHANNEL} WHERE {by[0]} AND "
+                        f"t.name IN ('reply_part', 'reply_end', 'model_call') ORDER BY e.row_id", by[1]).fetchall()
     ends = {r[4]: (_json(r[3]) or {}).get("stop") for r in rows if r[1] == "reply_end"}
     turned = max((r[0] for r in rows if r[1] == "model_call" and (_json(r[3]) or {}).get("kind") == "turn"), default=0)
     last_part = {}
@@ -786,6 +787,72 @@ def replies(conn, channel: str, tables: Optional[set] = None) -> List[dict]:
                     "payload_json": json.dumps(part.get("payload")), "text": part.get("text"),
                     "stop": ends[r[4]] if r[4] in ends else STREAMING})
     return out
+
+
+_SINCE: Dict[tuple, tuple] = {}   # (database, channel) -> (the newest row of the database then, its newest event of the
+_SINCE_LOCK = threading.Lock()    # conversation then)
+
+
+def _conversation_since(conn, channel: str) -> Tuple[int, int]:
+    """(The channel's newest event of the conversation -- not a record, nor what is told the agent: `replies` --, the
+    database's newest row): kept (in memory, by the database's file), and read on from the newest row the last read
+    saw, by the rows' own order, as `_newest`; read by the channel's index again where the database has fewer rows than
+    then (made again), or many more (NEWEST_NEAR)."""
+    path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
+    top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+    told = f"e.event_type_id NOT IN (SELECT event_type_id FROM event_types WHERE name IN ({TOLD_SQL}))"
+    with _SINCE_LOCK:
+        held = _SINCE.get((path, channel)) if path else None
+    if held is not None and held[0] <= top and top - held[0] <= NEWEST_NEAR:
+        new = conn.execute(f"SELECT max(e.row_id) FROM events e WHERE e.row_id > ? AND ifnull(+e.{CHANNEL}, '') = ? "
+                           f"AND {NOT_RECORD} AND {told}", (held[0], channel)).fetchone()[0]
+        since = max(held[1], new or 0)
+    else:
+        since = conn.execute(f"SELECT max(e.row_id) FROM events e WHERE ifnull(e.{CHANNEL}, '') = ? AND {NOT_RECORD} "
+                             f"AND {told}", (channel,)).fetchone()[0] or 0
+    if path:
+        with _SINCE_LOCK:
+            _SINCE[(path, channel)] = (max(top, since), since)
+            while len(_SINCE) > NEWEST_KEPT:
+                _SINCE.pop(next(iter(_SINCE)))
+    return since, top
+
+
+#: (row_id, inserted_at, payload_json, p_read_id, p_kind, p_words, text): an event as `_rows_of` keeps it.
+ROW_ID, ROW_AT, ROW_PAYLOAD, ROW_READ, ROW_KIND, ROW_WORDS, ROW_TEXT = range(7)
+_ROWS: Dict[tuple, tuple] = {}    # (database, channel, type) -> (the newest row of the database then, its rows)
+_ROWS_LOCK = threading.Lock()
+
+
+def _rows_of(conn, channel: str, name: str) -> tuple:
+    """Every one of the channel's events of type `name` (few of a session's: its failed calls, its user's messages),
+    oldest first, each (row_id, inserted_at, payload_json, p_read_id, p_kind, p_words, text) -- NULL for a column an
+    older file lacks. Kept (in memory, by the database's file), and read on from the newest row the last read saw, by
+    the rows' own order, as `_newest`; read by the channel's index again where the database has fewer rows than then
+    (made again), or many more (NEWEST_NEAR)."""
+    cols = _columns(conn, "events")
+    col = lambda c: f"e.{c}" if c in cols else "NULL"            # noqa: E731
+    path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
+    top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+    key = (path, channel, name)
+    with _ROWS_LOCK:
+        held = _ROWS.get(key) if path else None
+    sel = (f"SELECT e.row_id, e.inserted_at, e.payload_json, {col('p_read_id')}, {col('p_kind')}, {col('p_words')}, "
+           f"e.text FROM events e JOIN event_types t ON {BY_CHANNEL} WHERE ")
+    if held is not None and held[0] <= top and top - held[0] <= NEWEST_NEAR:
+        after = max(held[0], held[1][-1][ROW_ID] if held[1] else 0)
+        rows = held[1] + tuple(tuple(r) for r in conn.execute(
+            sel + f"e.row_id > ? AND ifnull(+e.{CHANNEL}, '') = ? AND t.name = ? ORDER BY e.row_id", (after, channel, name)))
+    else:
+        rows = tuple(tuple(r) for r in conn.execute(
+            sel + f"ifnull(e.{CHANNEL}, '') = ? AND t.name = ? ORDER BY e.row_id", (channel, name)))
+    if path:
+        with _ROWS_LOCK:
+            _ROWS.pop(key, None)
+            _ROWS[key] = (top, rows)
+            while len(_ROWS) > NEWEST_KEPT:
+                _ROWS.pop(next(iter(_ROWS)))
+    return rows
 
 
 def ask_view(f: Optional[dict], harness: Optional[str] = None) -> Optional[dict]:
@@ -957,11 +1024,10 @@ def sent_again(conn, channel: str, row: int, words: str) -> bool:
     harness sent it again in another form (Claude Code's newline, joining it with the next message: to_events.py's
     `merged_key`), the old row left withdrawn -- among the next AGAIN_READ user messages."""
     harness = _harness(conn, channel)
-    cols = _columns(conn, "events")
-    said = "e.p_kind, e.p_words" if {"p_kind", "p_words"} <= cols else "NULL, NULL"
-    for kind, w, text in conn.execute(
-            f"SELECT {said}, e.text FROM events e JOIN event_types t ON {BY_CHANNEL} WHERE ifnull(e.{CHANNEL}, '') = ? "
-            f"AND t.name = 'user_message' AND e.row_id > ? ORDER BY e.row_id LIMIT ?", (channel, row, AGAIN_READ)):
+    said = {"p_kind", "p_words"} <= _columns(conn, "events")
+    messages = _rows_of(conn, channel, "user_message")         # (kept, read on)
+    after = [m for m in messages[bisect.bisect_right([m[ROW_ID] for m in messages], row):][:AGAIN_READ]]
+    for kind, w, text in ((m[ROW_KIND], m[ROW_WORDS], m[ROW_TEXT]) if said else (None, None, m[ROW_TEXT]) for m in after):
         k, w = (kind, w) if kind and w is not None else harness_kit.words(text or "", harness)
         if k == Kind.USER and _said(w) == _said(words):
             return True
@@ -1002,9 +1068,8 @@ def withdrawn_reads(conn, channel: str, tables: set, stops: List[float], read_id
                 r["said"], r["said_row"] = w.strip(), row
     failed_at: Dict[int, float] = {}
     if out and "p_read_id" in _columns(conn, "events"):
-        for read, raw, at in conn.execute(
-                f"SELECT e.p_read_id, e.payload_json, e.inserted_at FROM events e JOIN event_types t ON {BY_CHANNEL} "
-                f"WHERE ifnull(e.{CHANNEL}, '') = ? AND t.name = 'call_failed' AND e.p_read_id >= ?", (channel, min(out))):
+        for read, raw, at in ((f[ROW_READ], f[ROW_PAYLOAD], f[ROW_AT]) for f in _rows_of(conn, channel, "call_failed")
+                              if f[ROW_READ] is not None and f[ROW_READ] >= min(out)):   # (kept, read on: in order)
             got = _json(raw) or {}
             if read in out:
                 out[read]["failed"] = True
@@ -1051,9 +1116,8 @@ def taken_back(conn, channel: str, tables: set, rec: "Record", now: float) -> tu
         return {"text": got["said"], "at": _seconds(r["read_at"]) or now, "since": since}, None
     if not rec.followed:
         return None, None
-    at = conn.execute(f"SELECT max(e.inserted_at) FROM events e JOIN event_types t ON {BY_CHANNEL} WHERE "
-                      f"ifnull(e.{CHANNEL}, '') = ? AND t.name = 'call_failed' AND e.p_read_id = ?",
-                      (channel, r["read_id"])).fetchone()[0] if "p_read_id" in _columns(conn, "events") else None
+    at = max((f[ROW_AT] for f in _rows_of(conn, channel, "call_failed") if f[ROW_READ] == r["read_id"]), default=None) \
+        if "p_read_id" in _columns(conn, "events") else None
     at = _seconds(at) or _seconds(r["read_at"]) or now
     if now - at < TAKEN_SECONDS:
         return None, at + TAKEN_SECONDS
@@ -1072,9 +1136,8 @@ def _newest_reads(conn, channel: str, n: int) -> Optional[List[dict]]:
         f"SELECT read_id, read_at, row_id, {counted} FROM _reads WHERE ifnull({CHANNEL}, '') = ? "
         f"ORDER BY read_id DESC LIMIT ?", (channel, n))]
     if rows and "p_read_id" in _columns(conn, "events"):
-        for read, raw in conn.execute(f"SELECT e.p_read_id, e.payload_json FROM events e JOIN event_types t ON "
-                                      f"{BY_CHANNEL} WHERE ifnull(e.{CHANNEL}, '') = ? AND "
-                                      f"t.name = 'call_failed' AND e.p_read_id >= ?", (channel, rows[-1]["read_id"])):
+        for read, raw in ((f[ROW_READ], f[ROW_PAYLOAD]) for f in _rows_of(conn, channel, "call_failed")
+                          if f[ROW_READ] is not None and f[ROW_READ] >= rows[-1]["read_id"]):   # (kept, read on)
             got = _json(raw) or {}
             for r in rows:
                 if r["read_id"] == read and r["error"] is None:
@@ -1176,6 +1239,10 @@ def forget_newest(path: Optional[str] = None) -> None:
     with _NEWEST_LOCK:
         for key in [k for k in _NEWEST if path is None or k[0] == path]:
             del _NEWEST[key]
+    for kept, lock in ((_ROWS, _ROWS_LOCK), (_SINCE, _SINCE_LOCK)):
+        with lock:
+            for key in [k for k in kept if path is None or k[0] == path]:
+                del kept[key]
 
 
 def record_of(conn, channel: str) -> Record:

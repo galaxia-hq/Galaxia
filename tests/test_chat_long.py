@@ -291,6 +291,33 @@ class LongSession(unittest.TestCase):
         self.assertEqual(data._harness(self.conn, self.channel), "claude")
 
 
+    def test_what_data_reads_on_is_what_a_read_from_the_start_finds_as_it_grows(self):
+        """What data.py keeps of a channel and reads on by rows -- its newest event of the conversation (`replies`),
+        each of its events of a type (`_rows_of`: its failed calls, its user's messages) -- and so `replies`,
+        `withdrawn_reads`, `taken_back` and `sent_again`."""
+        tables = data._tables(self.conn)
+        first = self.conn.execute("SELECT min(row_id) FROM events WHERE p_channel = ? AND p_kind = 'user'",
+                                  (self.channel,)).fetchone()[0]
+
+        def reads():
+            rec = data.record_of(self.conn, self.channel)
+            return [data.replies(self.conn, self.channel), data.withdrawn_reads(self.conn, self.channel, tables, []),
+                    data.taken_back(self.conn, self.channel, tables, rec, 1e10),
+                    data.sent_again(self.conn, self.channel, first or 0, "anything"),
+                    data._rows_of(self.conn, self.channel, "user_message"), data._conversation_since(self.conn, self.channel)[0]]
+        for k in range(1, 8):
+            self.grow(self.top // 3 + k * (self.top - self.top // 3) // 7)
+            self.conn.execute("INSERT INTO events (inserted_at, event_type_id, payload_json, tokens, p_channel, p_answer_id) "
+                              "SELECT '2026-10-24 08:00:00', event_type_id, ?, 1, ?, ? FROM event_types "
+                              "WHERE name = 'reply_part'", (json.dumps({"type": "text", "text": f"part {k}"}), self.channel,
+                                                           f"answer-{k}"))
+            self.conn.commit()                                 # (an answer as it comes, after the conversation's newest)
+            kept = reads()
+            data.forget_newest(self.key[0])
+            self.assertTrue(same(kept, reads()), f"step {k}")
+        self.assertTrue(kept[0])
+
+
 class InStretches(LongSession):
     """LongSession's, its first read made a stretch of rows at a time (files.py's `_chunked`): the same -- and never all
     its events read at once."""

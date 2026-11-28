@@ -36,6 +36,7 @@ import binascii
 import collections
 import dataclasses
 import difflib
+import functools
 import glob
 import hashlib
 import json
@@ -129,7 +130,13 @@ def _under(path: str, roots) -> bool:
 def ags(path: str) -> bool:
     """Whether `path` is in ag's home (<Galaxia's home>/ag: home_kit's home.HOME), whose files ag itself writes as
     calls run: its databases at every model call, its logs."""
-    return _under(path, {paths.HOME, os.path.realpath(paths.HOME)})
+    return _ags(path, paths.HOME)
+
+
+@functools.lru_cache(maxsize=16384)
+def _ags(path: str, home: str) -> bool:
+    """`ags`, worked out once a path and home: a long turn's calls touch the same files again and again."""
+    return _under(path, {home, os.path.realpath(home)})
 
 
 def says_writes(part: dict, cwd: str) -> set:
@@ -1242,10 +1249,16 @@ def _chunked(conn, ctx: dict, kept: str, carry: Optional[_Carry], turn: Optional
     """What is kept moved on through the session's rows from `carry` (None: its start), `chunk` of them at a time, while
     more than that come after it (CHUNK_ROWS): the carry it reached. A stretch it may not move on in (too few turns, a
     call's result after its end) is read again longer."""
+    if carry is not None and top - carry.top <= chunk:
+        return carry                                 # (read on from it as it was made: no more rows than a stretch)
     after = carry.row if carry is not None else 0
     rows = array.array("q", (r[0] for r in conn.execute(            # (the channel's index alone)
         f"SELECT row_id FROM events WHERE ifnull({data.CHANNEL}, '') = ? AND row_id >= ? ORDER BY row_id",
         (ctx["channel"], after))))
+    tried = _TRIED.get(key)                          # rows read through since it was made, it not moving on
+    since = max(carry.top, tried[1] if tried and tried[0] == carry.row else 0) if carry is not None else 0
+    if carry is not None and len(rows) - bisect.bisect_right(rows, since) <= chunk:
+        return carry
     at, size = 0, chunk
     while at + size < len(rows):
         dense = rows[at + size] - rows[at] <= DENSE * size        # (chat_view.py's DENSE)
@@ -1257,7 +1270,13 @@ def _chunked(conn, ctx: dict, kept: str, carry: Optional[_Carry], turn: Optional
             continue
         carry, size = got[0], chunk
         at = bisect.bisect_left(rows, carry.row)
+    if carry is not None and rows:
+        _TRIED[key] = (carry.row, rows[-1])
     return carry
+
+
+_TRIED: Dict[tuple, tuple] = {}   # (database, channel, cwd) -> (the row of what is kept, the last row `_chunked` read on
+                                  # from it to, finding nowhere to move on)
 
 
 def _carried(carry: Optional[_Carry], run: dict, row: int, top: int, left_out: frozenset) -> _Carry:
