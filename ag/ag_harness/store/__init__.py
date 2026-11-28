@@ -6,6 +6,7 @@ shares, and the operations on them.
     operations.py  every operation on those tables: types, insert / insert_many /
                    locate, rows, made items, the read log
     paths.py       gatherer id -> database file
+    overlay.py     the file read in place, its writes kept apart: a read that must change nothing
 
 A policy's own tables are not here: it creates them in its `init` and
 operates on them in its own module (e.g. ag_policies/proactive_context_manager/db/tables.py).

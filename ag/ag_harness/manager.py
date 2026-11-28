@@ -27,7 +27,6 @@ alike.
 
 import json
 import os
-import sqlite3
 import threading
 import time
 from dataclasses import replace
@@ -41,6 +40,7 @@ from .store import schema
 from .store.paths import db_path
 from .store.gatherer import Store, StoreGatherers
 from .store.notify import notify
+from .store.overlay import Overlay
 from ag.ag_tools.log import warn
 from ag.ag_tools.tokenizers import Tiktoken
 
@@ -49,9 +49,6 @@ from ag.ag_tools.tokenizers import Tiktoken
 # (the home builds them once per directory), and a poller is told what to watch, then asked.
 _POLLING: Dict[str, threading.Lock] = {}
 _POLLING_LOCK = threading.Lock()
-#: A read-only context (`context_only`) is read from a copy of the whole database, in memory: one at a time in the
-#: process, so the server's lanes (each session's side calls at once) do not hold a copy each.
-_COPYING = threading.Lock()
 
 
 def _stopping(stopped: Optional[Callable[[], bool]]) -> dict:
@@ -400,24 +397,19 @@ class Manager(ContextManager):
         """Not part of the interface: the policy's context for `properties` in response to the event
         `row_id`, as `read_logged` answers it, but read only -- the gatherer's state is as it was:
         nothing polled, no read logged, no build or check started, and whatever else the policy writes
-        as it reads (its notices, a build it adopts, a step it stubs) written to a copy of the
-        database, thrown away after. For a harness's side call (a prompt suggestion) that should see
-        the context the next call would, without being one. (events, {"tokens", "budget", "basis",
-        "sent_tokens"}); ([], {}) for a gatherer with no database."""
+        as it reads (its notices, a build it adopts, a step it stubs) written to copies of the tables it
+        writes, thrown away after (`Overlay`: the database read in place). For a harness's side call (a
+        prompt suggestion) that should see the context the next call would, without being one, and
+        costs what that read does. (events, {"tokens", "budget", "basis", "sent_tokens"}); ([], {}) for
+        a gatherer with no database."""
         if not os.path.exists(db_path(gatherer_id)):
             return [], {}
-        conn = self._conn(gatherer_id)
-        with _COPYING:
-            return self._context_copy(conn, gatherer_id, row_id, properties, limit, preamble)
-
-    def _context_copy(self, conn, gatherer_id: str, row_id: int, properties: Optional[dict], limit: Optional[int],
-                      preamble: Optional[List[dict]]) -> Tuple[List[dict], dict]:
-        copy = sqlite3.connect(":memory:", check_same_thread=False)
+        conn = self._conn(gatherer_id)                  # (its -wal and -shm kept: what a read-only one reads)
+        side = Overlay(db_path(gatherer_id))
         try:
-            conn.backup(copy)                       # the policy reads, and writes, the copy alone
             jobs, self.policy.jobs = getattr(self.policy, "jobs", None), None
             try:
-                ctx = self.policy.read(Store(copy, gatherer_id, db_path(gatherer_id), quiet=True),
+                ctx = self.policy.read(Store(side, gatherer_id, db_path(gatherer_id), quiet=True),
                                        Read(gatherer_id, dict(properties or {}), row_id, limit,
                                             fixed_tokens=store.preamble_tokens(conn, preamble)))
             finally:
@@ -425,12 +417,12 @@ class Manager(ContextManager):
             sizes = {"tokens": ctx.tokens, "budget": ctx.budget, "basis": ctx.basis}
             if not ctx.items:
                 return [], sizes
-            sizes["sent_tokens"] = self.sent_tokens(copy, ctx, preamble)
-            opened = store.basis_opened(copy, properties, ctx.basis)     # no read made from it before: now
-            return self.as_events(copy, ctx, made_ids=False,
+            sizes["sent_tokens"] = self.sent_tokens(side, ctx, preamble)
+            opened = store.basis_opened(side, properties, ctx.basis)     # no read made from it before: now
+            return self.as_events(side, ctx, made_ids=False,
                                   opened=row_id if opened is None and ctx.basis is not None else opened), sizes
         finally:
-            copy.close()
+            side.close()
 
     def read_events(self, gatherer_id: str, row_id: int, *, properties: Optional[dict] = None) -> List[dict]:
         """Not part of the interface: `read`, as events -- what the server
@@ -470,7 +462,7 @@ class Manager(ContextManager):
         (`counted`) -- and, when the context switched to its basis at the row `opened`
         (`store.basis_opened`), `before_basis` on an event from before that row and `opens_basis` on
         that row's; the policy's own message an `ag` message, `{"type": "ag", "name", "text"}`, with
-        its `made_id` (unless `made_ids` is false: an id in a copy of the database names nothing)."""
+        its `made_id` (unless `made_ids` is false: an id a read-only read made names nothing)."""
         rows = store.rows_by_id(conn, [r.row_id for r in ctx.refs if r.row_id is not None])
         counted = store.counted_rows(conn, rows)
         out = []

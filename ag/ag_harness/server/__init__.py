@@ -94,8 +94,9 @@ none: {}. `cwd` is the working directory the gatherer's pollers look at.
                                                 inserted, then the context the next call would get
                                                 is made, and nothing else changes -- nothing
                                                 polled, no read logged, no build or check started
-                                                (what the policy writes as it reads goes to a
-                                                copy of the database). For a side call (a prompt
+                                                (what the policy writes as it reads goes to
+                                                copies of the tables it writes, the database read
+                                                in place: store/overlay.py). For a side call (a prompt
                                                 suggestion) that sees the context without being one
     {"op": "compaction", "gatherer", "properties", "cwd", "events", "limit"?, "preamble"?}
         -> as `context`                         the harness is compacting its own history (Claude

@@ -4,7 +4,7 @@ database, as a policy is given it -- the shared tables' operations
 methods for the tables the policy keeps itself.
 
     Store(conn, gatherer, path)         over an open connection (the manager's)
-    Store(..., quiet=True)              over a copy of the database: its writes are told to no one
+    Store(..., quiet=True)              over a database read only (overlay.py): its writes are told to no one
     StoreGatherers().open(gatherer)         a new connection, for a background job; closed after
 """
 
