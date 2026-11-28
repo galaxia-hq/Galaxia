@@ -1375,7 +1375,7 @@ group); it is found, offered to no one and built as the other shipped apps are (
 page_build's `panels`, the browser tests' build). Removed: the
 page's Manage groups and move question (features/list/ManageGroups.tsx, manage-model.ts, move-plan.ts, their styles),
 the list's `ask` on its drags; /api/groups stays (the list's drops use it: its `plan`, `merge_plan`, `own`, `above` and
-`alone`'s `here` are now only the calls'). The browser tests drive the frame: e2e/manage.ts routes Groups' own
+`alone`'s `here` are now only the calls'; the route went with the list, step 11's switch). The browser tests drive the frame: e2e/manage.ts routes Groups' own
 connection -- its calls taken (`groupsCalls`), its home.watch and apps.list changed as the list's home is
 (`groupsHome`). What is kept in this browser (what was folded) is the panel's origin's now, not the page's. Measured
 (tests/probe/groups_speed.py: Chrome, a merged home with a group Lab and a folder Work, the browser's one clock, 11
@@ -1621,6 +1621,37 @@ that had it pass without it and run as shipped. One check stays engine-bound: in
 made from the page's focus, as with the list the page's (WebKit tells the page nothing as the focus goes from one frame
 to another till that frame's own word comes). pane-close's "a minimized Chat has its ×" fails on main too (2 of 3
 runs); not chased.
+
+As built (step 11's switch done: the page's own list removed): **the page draws no list of its own.** features/list is
+gone -- its modules, its styles, its link (app/links/list.ts) and the core part `list` -- with the start pieces only it
+used (features/layout's starts.ts, StartBoxes.tsx, new-form.ts, crew.ts, and Pops.tsx's boxes: the Launcher and the
+Sidebar start things, the page's drop-downs are menus alone) and the page's state's fields for it (adding, renaming,
+folderEdit, starting). What the page still does around the list is the layout's: **the list's column** (side.ts,
+SideButtons.tsx: its shape, the Sidebar's mode, kept in this browser; its width and the rail's, dragged at its edge;
+hidden and sliding out; the hide button over the frame's corner, the Monitor's button in the top bar); **the page's own
+home** taken and what the reader has seen (seen.ts: each home's actors keyed, its tasks the newest answer's, the looks
+kept by the server, the hiding this browser kept before handed to it -- the core part `home`, core/features/home.ts,
+which the shell, Notifications and Settings call); Manage groups' button (manage.ts); the page's menus' look
+(menus.css). Its index.html's `.side` holds the Sidebar's frame, the hide button and the grip (no #agents, no #rail).
+The list's unit tests moved with its modules into the Sidebar's panel (apps/sidebar/panel/src/list/*.test.*, with its
+own Vitest setup and fixtures, src/core/api/testing.ts), but for what the panel does otherwise now (a menu of Radix's:
+the panel's are popups; the card's place: the page places the popup). The panel's dead stubs went (frame/page.ts's
+retarget, paneGiven, swapAppPane, closeAppPane, savePanes, panel.connect; task-acts' retask). **Routes**: POST
+/api/groups and POST /api/apps/sleep, the page's list's alone, are gone -- their calls stay (groups.*, apps.sleep:
+apps/organize.py's group_change and sleep_app; the route's tests call group_change itself); every other route the list
+once used stays, the dashboard's local HTTP API that `ag`, the tests and the app repositories' tests use
+(/api/apps?gatherer= among them: they fake a group's apps by it). **A snapshot's scripts**: what goes inside a page's
+<script> escapes "<!--" and "<script" too, not only "</script" (server.py's _in_script), and the home embedded every
+"<" -- the page's bundle, without the list's code, kept a "<!--" of the highlighter's rules open ahead of a "<script" in
+a string, so the HTML parser took the module's own </script> for its markup's, and a snapshot drew nothing. Measured
+(tests/probe/sidebar_speed.py: main 6f0758d7's page list -> the Sidebar's frame, the page's list gone; Chrome, 9
+rounds, medians (p90), ms; the long list 302 actors; the machine shared, its load 8-19): first draw **113 (129) -> 148
+(280)**, with 302 actors 331 (622) -> 226 (443); a row pressed to its actor's Chat drawn 15.0 (29) -> 12.2 (25), its
+row marked 13.7 -> 12.7, with 302 actors 123 -> 28 and 107 -> 11; a change arriving 60 (77) -> 53 (55) and 47 -> 46,
+with 302 actors 95 -> 81 and 98 -> 79; fold 14.7 -> 11.8, unfold 15.0 -> 13.4; the hover card 276 (278) -> 291 (307),
+the next row's **10.6 (19) -> 41 (53)** (a popup anew: opened, drawn, measured, shown). Every shipped panel open
+(busy_app.py --memory, each checkout's own page, 3 rounds): the renderers 9 -> 10, their footprint 351 -> 390 MB (the
+Sidebar's process).
 
 ### Apps: the contract (protocol 1.3)
 
