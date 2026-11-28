@@ -743,6 +743,16 @@ ag's files where it is installed; the probe (tests/probe/probe.py) writes a harn
 (AG_CHECKOUT), whose reading.py reads them. CI fetches ag with a read-only deploy key, the secret AG_DEPLOY_KEY (each
 app repository's CI too, installing Galaxia); an editable ag beside Galaxia: README.md, "Develop".
 
+As built (Galaxia's own ag): **the ag Galaxia runs is its own Python's**, not the PATH's first `ag` (the user's
+`~/.local/bin/ag` was actor-gatherer's, which their agents, hook server and ag servers ran): `ag_command`
+(agent_layer/runtime/launch.py) is AG_COMMAND, else `python -P -m ag.cli` where this Python's installation has ag
+(`own_ag`, asked with no PYTHONPATH or working directory; -P: an agent's folder may be another ag's checkout), else the
+PATH's, said once in the log with its version and folder. An agent gets the same (`agent_env`):
+`<home>/agent_layer/bin/`, holding a script `ag` alone (not the venv's bin: its python and pip), first on its PATH, and
+no folder holding another ag (a checkout, an `agapps`) on its PYTHONPATH; with AG_COMMAND set, neither changes. A
+running daemon, and a hook server it started, keep the ag they started with until stopped. Tests:
+tests/test_runtime_ag.py, test_daemon.py's OwnAgTest.
+
 As built (Galaxia's own home): **Galaxia has a home of its own** -- GALAXIA_HOME, else `~/.galaxia`, or `galaxia
 --home DIR` (`agent_layer.api.where`: `home()`, `ag_home()`, `point_at`; home_kit's home.py) -- apart from the user's
 own ag (AG_HOME, `~/.ag`), which Galaxia never reads (tests/test_suite_home.py checks its code for a read of either),
@@ -761,7 +771,8 @@ the one place it is written):
   address.json          where the platform that last started here listens: {url, pid, host, cwd}
   logs/                 restart.log, desktop.log, agent-daemon.log
   apps/                 the apps installed, each <name>/ with its data/, its log, its environment; first_run.json beside
-  agent_layer/          the agent layer's own: agent.db, gatherer_agent.md, logs/<session>.log (home_kit/own.py)
+  agent_layer/          the agent layer's own: agent.db, gatherer_agent.md, logs/<session>.log, bin/ag (the ag its
+                        agents run) (home_kit/own.py)
   agent.sock, agent-daemon.lock, agent-daemon.pid   the home's agent daemon (`--home` is Galaxia's home)
   desktop/              the desktop app's profile
 ```

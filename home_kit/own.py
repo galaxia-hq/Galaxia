@@ -5,6 +5,8 @@
     gatherer_agent.md    the home's own instructions for a coordinator agent, where the reader wrote some
                          (agent_layer/coordination/coordination.py's `instructions`)
     logs/<session>.log   what each session's process printed (agent_layer/runtime/sessions.py's `log_path`)
+    bin/ag               ag as the agent layer runs it, first on each agent's PATH (agent_layer/runtime/launch.py's
+                         `ag_folder`)
 
 The rest of Galaxia's home is the application's (its server's galaxia_home.py), which never opens this folder: it
 reaches the agent layer through AgentAPI alone (tests/test_layers.py) -- and ag's, <galaxia home>/ag/ (home.py), whose
@@ -19,6 +21,7 @@ FOLDER = "agent_layer"                  # the agent layer's own folder of Galaxi
 DATABASE = "agent.db"
 INSTRUCTIONS = "gatherer_agent.md"
 LOGS = "logs"
+BIN = "bin"
 
 
 def folder(root: Optional[str] = None) -> str:
@@ -36,3 +39,7 @@ def instructions_file() -> str:
 
 def log_file(session_id: str) -> str:
     return os.path.join(folder(), LOGS, f"{session_id}.log")
+
+
+def bin_folder() -> str:
+    return os.path.join(folder(), BIN)

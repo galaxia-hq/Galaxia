@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from agent_layer.api import Invalid, ModelSet, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from application_layer.server import server  # noqa: E402
-from agent_layer.runtime import config  # noqa: E402
+from agent_layer.runtime import config, launch  # noqa: E402
 from agent_layer.state import live  # noqa: E402
 from test_dashboard_settings import SettingsBase  # noqa: E402
 import socket_mode  # noqa: E402
@@ -89,7 +89,8 @@ class SetModelTest(CallsBase):
         with unittest.mock.patch.dict(os.environ, {"AG_COMMAND": os.path.join(self.tmp.name, "no-ag")}):
             with self.assertRaisesRegex(Refused, "could not run ag"):
                 self.api.set_model("claude-code/haiku")
-        with unittest.mock.patch.dict(os.environ, {"PATH": self.tmp.name}):
+        with unittest.mock.patch.dict(os.environ, {"PATH": self.tmp.name}), \
+                unittest.mock.patch.object(launch, "own_ag", return_value=None):      # a Python with no ag of its own
             os.environ.pop("AG_COMMAND")
             with self.assertRaisesRegex(Refused, "no `ag` on the PATH"):
                 self.api.set_model("claude-code/haiku")

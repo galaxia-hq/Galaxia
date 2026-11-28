@@ -2,7 +2,9 @@
 environment it runs in, and what the application contributes to it (agent_layer/api/contributions.py), as its harness
 takes each (harness_kit). Each session a row of the runtime's table (sessions.py).
 
-    ag_command()                         how ag is run: AG_COMMAND, else `ag` on the PATH
+    ag_command(), own_ag(), ag_folder()  how ag is run: AG_COMMAND, else this Python's own ag (OWN_AG), else `ag` on
+                                         the PATH; that own ag, where this Python's installation has one; the folder of
+                                         it alone that an agent finds first on its PATH
     agent_env(environ), actor_env(s, env), entry_env(harness)
                                          the environment an agent runs in, who it is there, ag's config's for a harness
     launch_group(s), channel_args(s), picks_id(harness)
@@ -14,13 +16,17 @@ takes each (harness_kit). Each session a row of the runtime's table (sessions.py
                                          the command line that runs it headless, or in a terminal (with its environment)
     unsaid(argv, told)                   a command line as its log has it
 
-ag is run as a command, never imported.
+ag is run as a command, never imported: this Python's own (Galaxia's dependency), not whichever `ag` the PATH has.
 """
 
+import contextlib
 import json
 import os
 import shlex
 import shutil
+import subprocess
+import sys
+import tempfile
 from typing import Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
@@ -32,6 +38,7 @@ from agent_layer.api.types import COORDINATOR, Contributions, ToolServer
 from agent_layer.runtime import edit_guard
 from agent_layer.runtime.errors import SessionError
 from home_kit import home, ptys
+from home_kit.own import bin_folder
 
 #: What tells a command an actor runs which actor runs it, and which dashboard delivers its messages (coordination.py,
 #: `ag actors`): set in every session the dashboard starts (`actor_env`), as each harness also says (its own session's
@@ -42,24 +49,123 @@ DASHBOARD: Optional[str] = None                # this dashboard's address, as it
 # What says the dashboard itself runs inside a harness's session (harness_kit's `session_env`); its agents are sessions
 # of their own.
 PARENT_SESSION = tuple(sorted({v for h in harness_kit.HARNESSES.values() for v in h.session_env}))
+#: How this Python's own ag is run, after the Python (`ag_command`, `ag_folder`): its module, with no working directory
+#: put first on its path (-P) -- an agent's folder may be a checkout of another ag (actor-gatherer's), whose `ag`
+#: `python -m` would import first.
+OWN_AG = ("-P", "-m", "ag.cli")
+_OWN: Dict[str, Optional[Dict[str, str]]] = {}      # this Python -> its own ag (`own_ag`), asked once
+_SAID: set = set()                                  # what was said of which ag runs (`_say_once`)
+# What `own_ag` asks a Python of its own: where it finds ag's command, and its distribution's version.
+_FIND_AG = """import importlib.metadata as m, importlib.util as u, json, os
+try:
+    s = u.find_spec("ag.cli")
+except ImportError:
+    s = None
+try:
+    v = m.version("ag")
+except m.PackageNotFoundError:
+    v = ""
+print(json.dumps({"package": os.path.dirname(os.path.dirname(s.origin)), "version": v} if s and s.origin else None))
+"""
+
+
+def _say_once(text: str) -> None:
+    """`text` in this process's log (the daemon's: logs/agent-daemon.log), the first time it is to be said."""
+    if text not in _SAID:
+        _SAID.add(text)
+        print(f"agent layer: {text}", file=sys.stderr, flush=True)
+
+
+def own_ag() -> Optional[Dict[str, str]]:
+    """This Python's own ag -- the one its installation has: Galaxia's dependency -- as this Python finds it with no
+    PYTHONPATH and no working directory on its path, either of which may hold another ag: {"package": its folder,
+    "version": its distribution's ("" for none)}; None where this Python has no ag, or could not be asked. Asked once,
+    of a process of its own: this one's own path may have come from such a PYTHONPATH."""
+    if sys.executable not in _OWN:
+        try:
+            done = subprocess.run([sys.executable, "-E", "-P", "-c", _FIND_AG], capture_output=True, text=True,
+                                  timeout=60, stdin=subprocess.DEVNULL)
+            found = json.loads(done.stdout.strip().splitlines()[-1]) if done.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+            found = None
+        _OWN[sys.executable] = found if isinstance(found, dict) and found.get("package") else None
+    return _OWN[sys.executable]
 
 
 def ag_command() -> List[str]:
-    """How ag is run: AG_COMMAND (split as a shell would), else `ag` on the PATH."""
+    """How ag is run: AG_COMMAND (split as a shell would); else this Python's own ag (`own_ag`), as OWN_AG on this
+    Python -- whatever `ag` comes first on the PATH, which may be another ag's (the user's own ~/.local/bin/ag); else,
+    where this Python has none, `ag` on the PATH. Which one runs is said in the log once."""
     given = os.environ.get("AG_COMMAND")
     if given:
         return shlex.split(given)
-    found = shutil.which("ag")
-    if not found:
-        raise SessionError("no `ag` on the PATH to run the agent with (set AG_COMMAND)")
-    return [found]
+    found = own_ag()
+    if found:
+        command = [sys.executable, *OWN_AG]
+        _say_once(f"runs ag {found['version'] or '(no version)'} from {found['package']}, this Python's own: "
+                  f"{shlex.join(command)}")
+        return command
+    on_path = shutil.which("ag")
+    if not on_path:
+        raise SessionError(f"no ag installed for {sys.executable}, and no `ag` on the PATH to run the agent with "
+                           "(set AG_COMMAND)")
+    _say_once(f"no ag installed for {sys.executable}: runs the PATH's, {on_path} ({os.path.realpath(on_path)})")
+    return [on_path]
+
+
+def ag_folder() -> Optional[str]:
+    """The folder an agent finds `ag` in first, on its PATH: one of that alone -- this Python's own ag run as
+    `ag_command` runs it, a script the agent layer writes in its folder of the home (own.py's `bin_folder`), and writes
+    again where it is not this Python's -- not this Python's own folder of scripts, whose python and pip an agent would
+    take for its project's. None where it could not be written (said in the log), or on Windows (no such script)."""
+    if os.name == "nt":
+        return None
+    folder = bin_folder()
+    path = os.path.join(folder, "ag")
+    script = ("#!/bin/sh\n"
+              "# ag as Galaxia runs it -- its own Python's -- first on its agents' PATH\n"
+              "# (agent_layer/runtime/launch.py's `ag_folder`); written by the agent layer.\n"
+              f"exec {shlex.join([sys.executable, *OWN_AG])} \"$@\"\n")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            if fh.read() == script and os.access(path, os.X_OK):
+                return folder
+    except OSError:
+        pass
+    written = None
+    try:
+        os.makedirs(folder, exist_ok=True)
+        handle, written = tempfile.mkstemp(prefix=".ag-", dir=folder)    # each its own: launches may run at once
+        with os.fdopen(handle, "w", encoding="utf-8") as fh:
+            fh.write(script)
+        os.chmod(written, 0o755)
+        os.replace(written, path)
+    except OSError as exc:
+        if written:
+            with contextlib.suppress(OSError):
+                os.remove(written)
+        _say_once(f"could not write {path} ({exc}): `ag` in an agent's shell is the PATH's")
+        return None
+    return folder
+
+
+def _another_ag(folder: str) -> bool:
+    """Whether a folder of PYTHONPATH holds an ag, which an agent's ag would import before this Python's own: a
+    checkout of one (its `ag` or `harness_kit` package), or the modules an ag gives an agent's own Python (its
+    ag/cli/pylib: agapps), which would come before those of this ag (ag puts its own last)."""
+    return any(os.path.isfile(os.path.join(folder, *part)) for part in
+               (("ag", "__init__.py"), ("harness_kit", "__init__.py"), ("agapps.py",)))
 
 
 def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     """The environment an agent runs in: the dashboard's, less what says the dashboard runs inside
     a Claude Code session -- that session's own variables, and its API pointed at a hook server ag
     started, which ag refuses to hook again -- and with ag's home Galaxia's (<galaxia home>/ag: AG_HOME), and Galaxia's
-    named (GALAXIA_HOME), so that `ag` and `galaxia` run in it are on the platform's home."""
+    named (GALAXIA_HOME), so that `ag` and `galaxia` run in it are on the platform's home. Where Galaxia runs its own
+    ag (no AG_COMMAND, and `own_ag` has one), that ag is the agent's too: first on its PATH (`ag_folder`), and nothing
+    of another ag's on its PYTHONPATH (`_another_ag`), which the agent's ag would import first -- the rest of it kept,
+    the daemon's own folder first (client.py's `start_daemon`: what ag's process imports of Galaxia's: the apps'
+    pollers)."""
     env = {k: v for k, v in (os.environ if environ is None else environ).items() if k not in PARENT_SESSION}
     url = env.get("ANTHROPIC_BASE_URL")
     if url:
@@ -69,6 +175,19 @@ def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
             env.pop("ANTHROPIC_BASE_URL")
     env["AG_HOME"] = home.HOME
     env["GALAXIA_HOME"] = home.GALAXIA
+    if os.environ.get("AG_COMMAND") or not own_ag():
+        return env
+    held = [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p]
+    kept = [p for p in held if not _another_ag(p)]
+    if kept != held:
+        if kept:
+            env["PYTHONPATH"] = os.pathsep.join(kept)
+        else:
+            env.pop("PYTHONPATH", None)
+    folder = ag_folder()
+    if folder:
+        rest = [p for p in env.get("PATH", "").split(os.pathsep) if p and p != folder]
+        env["PATH"] = os.pathsep.join([folder, *rest])
     return env
 
 

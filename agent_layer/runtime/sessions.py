@@ -103,7 +103,7 @@ The runtime's modules: this one keeps the table, and what is known of a session 
 drivers/ what holds an agent's process -- its terminal (drivers/terminal.py) or headless (drivers/headless.py); and
 registry.py `Sessions`, importable from here as before.
 
-ag is run as a command (AG_COMMAND, else `ag` on the PATH), never imported."""
+ag is run as a command (AG_COMMAND, else this Python's own ag, else `ag` on the PATH), never imported."""
 
 import os
 import re

@@ -29,6 +29,7 @@ from agent_layer.api import (AgentAPIError, Contributions, EventTypeSpec, NotFou
                              Refused, Ring, ToolServer, callbacks, client, wire)
 from agent_layer.api.application import AgentsMoved, App, AppInstance, GroupChange, GroupMade  # noqa: E402
 from agent_layer.api.types import plain, typed  # noqa: E402
+from agent_layer.runtime import launch  # noqa: E402
 from test_dashboard_sessions import FAKE_AG  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -234,6 +235,34 @@ class RestartTest(DaemonBase):
         self.until(lambda: not _alive(pid), what="the daemon to stop")
         time.sleep(1.0)                                     # the dashboard tries to connect again meanwhile
         self.assertFalse(os.path.exists(wire.paths(self.home)["socket"]), "no daemon started again for it")
+
+
+class OwnAgTest(DaemonBase):
+    """The daemon runs its own Python's ag -- Galaxia's dependency -- not the `ag` first on the PATH, which may be
+    another ag's (the user's ~/.local/bin/ag, actor-gatherer's): with no AG_COMMAND, what it asks ag is done by that
+    one, and its log says which (launch.py's `ag_command`; an agent's `ag`: test_runtime_ag.py)."""
+
+    def test_a_decoy_ag_first_on_the_path_is_not_the_one_it_runs(self):
+        decoy = os.path.join(self.tmp.name, "decoy")
+        ran = os.path.join(self.tmp.name, "decoy.log")
+        os.makedirs(decoy)
+        with open(os.path.join(decoy, "ag"), "w") as fh:
+            fh.write(f'#!/bin/sh\necho "$@" >> "{ran}"\nexit 7\n')
+        os.chmod(os.path.join(decoy, "ag"), 0o755)
+        env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "AG_HOME": os.path.join(self.home, "ag"),
+                                           "PATH": decoy + os.pathsep + os.environ.get("PATH", "")})
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("AG_COMMAND", None)
+        os.remove(os.path.join(self.home, "ag", "config.toml"))          # ag's own, with its policies, made by it
+        api = client.SocketAgentAPI(self.home, {}, live_updates=False)
+        self.addCleanup(api.shutdown)
+        self.assertEqual(api.make_group("work")["group"], "work")          # `ag new work`, in the daemon
+        self.assertTrue(os.path.isfile(os.path.join(self.home, "ag", "gatherers", "work", "gatherer.toml")))
+        self.assertFalse(os.path.exists(ran), "the decoy ran")
+        own = launch.own_ag()
+        self.until(lambda: f"runs ag {own['version']} from {own['package']}, this Python's own" in self.daemon_log(),
+                   what="the daemon's log to say which ag it runs")
 
 
 class LongHomeTest(DaemonBase):
