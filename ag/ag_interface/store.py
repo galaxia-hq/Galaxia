@@ -88,7 +88,8 @@ class GathererStore(ABC):
         """The events after `after_row` whose properties pass `match` and
         `differ` (module doc), of `type_ids` if given, in order. Without
         `differ`, an event id is returned once, at its first row: the same
-        event stored unset and then with the property is one event."""
+        event stored unset and then with the property is one event (of one
+        type: an id of another type's event is another event)."""
 
     @abstractmethod
     def make_item(self, item: Any, tokenizer: Tokenizer, *, properties: Optional[Dict[str, Any]] = None,

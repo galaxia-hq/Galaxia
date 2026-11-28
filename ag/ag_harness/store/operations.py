@@ -417,15 +417,25 @@ def rows_by_id(conn: sqlite3.Connection, row_ids: Iterable[int]) -> dict:
         f"SELECT {_select(names)} FROM {_FROM} WHERE e.row_id IN ({marks})", ids)}
 
 
-def _types_clause(type_ids: Optional[Iterable[int]]) -> tuple:
+def _types_clause(type_ids: Optional[Iterable[int]], alias: str = "e.", indexed: bool = True) -> tuple:
     """(SQL fragment, params) restricting rows to `type_ids`; ("", ()) for
-    None = every type. An empty set matches nothing."""
+    None = every type. An empty set matches nothing. Not `indexed`: written so that SQLite does not search by
+    `events_type` for it (`+`), where a better index serves the statement."""
     if type_ids is None:
         return "", ()
     ids = sorted(set(type_ids))
     if not ids:
         return " AND 0", ()
-    return f" AND e.event_type_id IN ({','.join('?' * len(ids))})", tuple(ids)
+    return f" AND {'' if indexed else '+'}{alias}event_type_id IN ({','.join('?' * len(ids))})", tuple(ids)
+
+
+def _by_identity(conn: sqlite3.Connection, match: Optional[Dict[str, Any]], unset_matches: bool) -> bool:
+    """Whether `rows` with this `match` finds its events through the unique index (`events_id`): the index's
+    first property -- the first identifying one -- is matched, with a value, in the index's own terms
+    (`_filter`). Then a conversation's rows are read, and no more; by `events_type` instead, SQLite reads every
+    event of those types the gatherer has, every other conversation's tool outputs with this one's."""
+    identity = identifying_names(conn)
+    return bool(identity) and unset_matches and (match or {}).get(identity[0]) is not None
 
 
 def rows(conn: sqlite3.Connection, after_row: int = 0, type_ids: Optional[Iterable[int]] = None, *,
@@ -436,20 +446,35 @@ def rows(conn: sqlite3.Connection, after_row: int = 0, type_ids: Optional[Iterab
     and -- with `type_ids` -- only events of those types.
 
     Without `differ`, an event id is returned once, at the position it was
-    first stored among the events that pass: the same event can have a row
+    first stored among the events of its type that pass: the same event can have a row
     with a property unset and one with it set (bulk-loaded without it, then
     re-sent with it). With `after_row`, an id first stored at or before it is
     not repeated: it is a re-send of something already seen. An event the
     harness took back (`withdraw`) is not one.
+
+    What it reads is what it returns, near enough, never the whole gatherer: with a conversation's property
+    matched, the conversation's rows by the unique index (`_by_identity`), each event's earlier rows looked
+    up there by its id; without one, the rows of `type_ids` by their index, an event's earlier rows among
+    those -- an id is one event of one type.
     """
+    type_ids = None if type_ids is None else sorted(set(type_ids))
+    if type_ids == []:
+        return []                                    # of no type (one the gatherer does not have): none
     names = property_names(conn)
-    clause, params = _types_clause(type_ids)
+    by_identity = _by_identity(conn, match, unset_matches)
+    clause, params = _types_clause(type_ids, "e.", indexed=not by_identity)
     where, where_params = _filter(names, "e.", match, differ, unset_matches)
     once, once_params = "", []
     if not differ:
         inner, once_params = _filter(names, "x.", match, None, unset_matches)
-        once = (f" AND (e.event_id IS NULL OR e.row_id IN (SELECT min(x.row_id) FROM events x "
-                f"WHERE {inner}x.event_id IS NOT NULL GROUP BY x.event_id))")
+        if by_identity:                              # the event's other rows, at most one per identity: by the index
+            once = (f" AND (e.event_id IS NULL OR NOT EXISTS (SELECT 1 FROM events x WHERE {inner}"
+                    f"x.event_id = e.event_id AND +x.event_type_id = e.event_type_id AND x.row_id < e.row_id))")
+        else:                                        # each event's first row, among the rows of these types
+            typed, typed_params = _types_clause(type_ids, "x.")
+            once = (f" AND (e.event_id IS NULL OR e.row_id IN (SELECT min(x.row_id) FROM events x "
+                    f"WHERE {inner}x.event_id IS NOT NULL{typed} GROUP BY x.event_type_id, x.event_id))")
+            once_params = [*once_params, *typed_params]
     sql = f"SELECT {_select(names)} FROM {_FROM} WHERE {where}e.row_id > ?{clause}{once}{KEPT} ORDER BY e.row_id"
     return [_row(r, names) for r in conn.execute(sql, (*where_params, after_row, *params, *once_params))]
 
