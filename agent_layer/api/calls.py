@@ -89,8 +89,8 @@ class AgentAPI(Protocol):
         `send`'s, the group of an agent not started here, taken in to be opened."""
 
     def type(self, terminal: str, data: bytes) -> None:
-        """What was typed, as typed (sessions.py's `type`: a key that stops a turn held while the platform's own keys
-        go in). `data` is UTF-8, the page's keys as it sends them."""
+        """What was typed, as typed (sessions.py's `type`: a key that stops a turn held while the platform's own keys go
+        in). `data` is UTF-8, the page's keys as it sends them."""
 
     def resize(self, terminal: str, cols: int, rows: int) -> None:
         """Its process told its new size (sessions.py's `resize`)."""
@@ -310,8 +310,8 @@ class Calls:
                                             "group": group})
 
     def type(self, terminal: str, data: bytes) -> None:
-        """What was typed, as typed (sessions.py's `type`: a key that stops a turn held while the platform's own keys
-        go in). `data` is UTF-8, the page's keys as it sends them."""
+        """What was typed, as typed (sessions.py's `type`: a key that stops a turn held while the platform's own keys go
+        in). `data` is UTF-8, the page's keys as it sends them."""
         return self._call("type", {"terminal": terminal, "data": data})
 
     def resize(self, terminal: str, cols: int, rows: int) -> None:
