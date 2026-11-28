@@ -44,11 +44,13 @@ SOURCES = ("record", "platform", "session", "checks")
 class Moment:
     """The run at one moment: when (seconds since the epoch), the gatherer as it stood (`conn`, a connection to a copy
     built up to then -- valid until the next moment), the session as the platform had it (None before its first
-    sample), and what the run had done by then."""
+    sample), what the run had done by then, and whether a row came in below the newest (`below`: a reader that reads
+    on from its newest row is to read again)."""
     at: float
     conn: sqlite3.Connection
     session: Optional[dict]
     actions: List[dict] = field(default_factory=list)
+    below: bool = False          # a row was put in below the newest at it (a source stored late), as ag never does
 
 
 def names() -> List[str]:
@@ -201,7 +203,7 @@ def moments(run: dict, late: Optional[Dict[str, float]] = None, typed: bool = Fa
         if sent:                                           # the platform's sends, known to it as each came
             state = dict(session or {})
             state["session"] = dict(state.get("session") or {}, sent=sent)
-        yield Moment(at, conn, state, done)
+        yield Moment(at, conn, state, done, below)
 
 
 def _withdrawals(run: dict, snaps: List[dict]) -> List[tuple]:

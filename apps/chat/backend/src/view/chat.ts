@@ -1,0 +1,517 @@
+// Chat's view of an agent's conversation (agent_layer/log/chat_view.py's `view`, ported): made from what the backend
+// keeps of its events (store.ts), its turns (heads.ts) and what is its own now (agents.now: AgentNow) -- the agent's
+// status is the one the home lists, not a reducer of Chat's own; Chat adds its own: a send shown before it is stored,
+// a turn Esc took back.
+//
+//   {turns, turns_from, turns_count, opening, current, waiting, taken_back, version}: as chat_view.py's module doc says.
+import { HarnessRecord, interrupts, onEsc, recordOf, sentAgain, takenBack, HUNG_UP, ESC_FACTS } from "./esc.ts";
+import type { Head, Held } from "./heads.ts";
+import { FACTS_READ, type Store } from "./store.ts";
+import { said, strip } from "./text.ts";
+import type { AgentNow, Obj } from "./types.ts";
+
+export const OPENING = "opening",
+  WORKING = "working",
+  ASKING = "asking",
+  DONE = "done",
+  STOPPED = "stopped",
+  IDLE = "idle";
+export const UNSEEN_SECONDS = 15.0;
+export const SENT_BEFORE = 1.0;
+export const RECORD_READ = 200;
+export const MESSAGES_READ = 200;
+/** How many of a session's latest turns the view gives at first (files.py's WINDOW). */
+export const WINDOW = 20;
+
+const num = (x: unknown): x is number => typeof x === "number";
+
+/** The id of a send from Chat (its `chat_sent`), until sends carry their own: when it was sent. */
+export const sendId = (at: number): string => `chat:${at.toFixed(6)}`;
+
+interface Send {
+  cid: string;
+  text: string;
+  at: number;
+}
+
+interface Back {
+  read: number;
+  row: number | null;
+  reached: unknown;
+  withdrawn: unknown;
+  at: number;
+  until: number;
+  kept?: boolean;
+  words: string | null;
+  took: boolean;
+}
+
+type Message = [number | null, string, number | null];
+
+/** The messages sent from Chat, oldest first (chat_view's `_sends`). */
+function sends(s: Store, now: AgentNow | null): Send[] {
+  const out = new Map<string, Send>();
+  for (const f of s.newest(["chat_sent"], RECORD_READ)) {
+    const p = f.payload;
+    if (num(p.at) && p.text && !String(p.text).startsWith("/")) {
+      const cid = (p.cid as string) || sendId(p.at);
+      out.set(cid, { cid, text: p.text as string, at: p.at });
+    }
+  }
+  for (const x of now?.sent || []) {
+    const cid = x.cid as string | undefined;
+    if (cid && !out.has(cid) && x.text && num(x.at)) out.set(cid, { cid, text: x.text as string, at: x.at });
+  }
+  return [...out.values()].sort((a, b) => a.at - b.at);
+}
+
+/** What the harness's record says of the user's messages: [prompts, held] (chat_view's `_record`). */
+function record(s: Store): [{ text: string; sent: number }[], { text: string; queued: unknown }[]] {
+  const prompts: { text: string; sent: number }[] = [];
+  const pending = new Map<unknown, { text: string; queued: unknown }>();
+  for (const f of s.newest(["message_queued", "message_sent", "message_withdrawn"], RECORD_READ)) {
+    const p = f.payload;
+    const q = p.queued ?? null;
+    if (f.type === "message_queued" && q)
+      pending.set(q, { text: (p.words as string) || (p.text as string) || "", queued: p.at ?? null });
+    else if (f.type === "message_sent" || f.type === "message_withdrawn") {
+      pending.delete(q);
+      if (f.type === "message_sent" && p.how === "prompt" && num(p.at))
+        prompts.push({ text: (p.words as string) || (p.text as string) || "", sent: p.at });
+    }
+  }
+  return [prompts, [...pending.values()]];
+}
+
+/** The messages written while a turn ran that the harness held (data.py's `meanwhile`). */
+export function meanwhile(s: Store): Held[] {
+  const out: Held[] = [];
+  const pending = new Map<unknown, Held>();
+  for (const f of s.newest(["message_queued", "message_sent", "message_withdrawn"], MESSAGES_READ)) {
+    const p = f.payload;
+    const q = p.queued ?? null;
+    if (f.type === "message_queued" && q)
+      pending.set(q, {
+        text: (p.text as string) || (p.words as string) || "",
+        words: (p.words as string) || (p.text as string) || "",
+        sent: null,
+        joins_after: (p.joins_after as number) ?? null,
+      });
+    else if (f.type === "message_sent" || f.type === "message_withdrawn") {
+      pending.delete(q);
+      if (f.type === "message_sent" && p.how === "next" && p.joins && p.at !== null && p.at !== undefined)
+        out.push({
+          text: (p.text as string) || "",
+          words: (p.words as string) || (p.text as string) || "",
+          sent: p.at as number,
+          written: p.written ?? null,
+        });
+    }
+  }
+  return [...out, ...[...pending.values()].filter((q) => num(q.joins_after))];
+}
+
+/** The calls hung up on (Esc), oldest first (chat_view's `_hang_ups`). */
+function hangUps(s: Store): Omit<Back, "words" | "took">[] {
+  const out: Omit<Back, "words" | "took">[] = [];
+  for (const f of s.of("call_failed")) {
+    if (f.read === null) continue;
+    const k = s.readIndex(f.read);
+    if (k < 0) continue; // (its read not logged: the join finds none)
+    if (f.payload.status !== HUNG_UP) continue;
+    const next = s.readAfter(f.read);
+    out.push({
+      read: f.read,
+      row: s.readRows[k],
+      reached: f.payload.reached ?? null,
+      withdrawn: f.payload.withdrawn ?? null,
+      at: f.at || 0.0,
+      until: (next < s.readIds.length ? s.readAts[next] : null) || Infinity,
+    });
+  }
+  return out;
+}
+
+/** When ag read the call after `read` that carried the message of row `row` again, null if none has. */
+function readAfter(s: Store, read: number, row: number | null): number | null {
+  for (let k = s.readAfter(read); k < s.readIds.length; k++) if (s.readRows[k] === row) return s.readAts[k];
+  return null;
+}
+
+const wordsOf = (s: Store, row: number | null): string | null => {
+  if (row === null) return null;
+  const u = s.userAt.get(row);
+  return u ? (u.words ?? "") : null;
+};
+
+function took(
+  b: Omit<Back, "took">,
+  words: string | null,
+  shown: Message[],
+  prompts: { text: string; sent: number }[],
+  takesBack: boolean,
+): boolean {
+  if (words === null || b.kept) return false;
+  if (b.withdrawn !== null && b.withdrawn !== undefined) return b.reached === "nothing" && !!b.withdrawn;
+  if (!shown.some((m) => m[0] === b.row)) return b.reached === "nothing";
+  if (!takesBack || !(b.reached === "nothing" || b.reached === null || b.reached === undefined)) return false;
+  const again = prompts.some((p) => said(p.text) === said(words) && p.sent > b.at);
+  const newer = shown.some(
+    ([row, text]) => row !== null && b.row !== null && row > b.row && said(text) === said(words),
+  );
+  return again && !newer;
+}
+
+function messages(turns: Head[]): Message[] {
+  const out: Message[] = [];
+  for (const t of turns) {
+    out.push([t.row_id ?? null, (t.text as string) || "", (t.at as number | null) ?? null]);
+    for (const m of (t.more as Obj[]) || [])
+      out.push([(m.row_id as number | null) ?? null, (m.text as string) || "", (m.at as number | null) ?? null]);
+  }
+  return out;
+}
+
+const stored = (q: { text: string; queued: unknown }, shown: Message[]): boolean =>
+  q.queued !== null &&
+  q.queued !== undefined &&
+  shown.some(([, text, at]) => said(text) === said(q.text) && at !== null && at >= (q.queued as number) - SENT_BEFORE);
+
+function sortedOut(sendList: Send[], shown: Message[], backs: Back[]): [Map<number | null, Send>, Map<string, Back>] {
+  const used = new Set<string>();
+  const tookBy = new Map<string, Back>();
+  for (const b of backs) {
+    if (!b.took) continue;
+    let got: Send | undefined;
+    for (let k = sendList.length - 1; k >= 0; k--) {
+      const x = sendList[k];
+      if (!used.has(x.cid) && x.at <= b.at && said(x.text) === said(b.words)) {
+        got = x;
+        break;
+      }
+    }
+    if (got) {
+      used.add(got.cid);
+      tookBy.set(got.cid, b);
+    }
+  }
+  const lastBack = new Map<number | null, number>();
+  for (const b of backs) if (b.took) lastBack.set(b.row, b.at);
+  const links = new Map<number | null, Send>();
+  const order = [...shown].sort(
+    (a, b) => (lastBack.get(a[0]) ?? (a[2] || 0.0)) - (lastBack.get(b[0]) ?? (b[2] || 0.0)),
+  );
+  for (const [row, text, at] of order) {
+    const same = sendList.filter((x) => !used.has(x.cid) && said(x.text) === said(text));
+    let got: Send | undefined;
+    if (lastBack.has(row)) got = same.find((x) => x.at >= lastBack.get(row)!);
+    else
+      for (let k = same.length - 1; k >= 0; k--)
+        if (at === null || same[k].at <= at + SENT_BEFORE) {
+          got = same[k];
+          break;
+        }
+    if (got) {
+      used.add(got.cid);
+      links.set(row, got);
+    }
+  }
+  return [links, tookBy];
+}
+
+/** What an ask asks, as its harness's record has it -- the `asked` fact, whole -- or the dialog its terminal shows
+ * (chat_view's `_asked`, of the home's record: its `asking`, ask_view's, by the call and time it names). */
+function asked(s: Store, asking: Obj | null): Obj | null {
+  if (!asking) return null;
+  if (asking.kind === "dialog") return asking;
+  const facts = s.of("asked");
+  for (let k = facts.length - 1; k >= 0; k--) {
+    const p = facts[k].payload;
+    if ((p.call ?? null) === (asking.id ?? null) && (p.at ?? null) === (asking.at ?? null)) return p;
+  }
+  return { call: asking.id ?? null, kind: asking.kind ?? null, at: asking.at ?? null };
+}
+
+function stopOn(opening: Obj | null, now: AgentNow | null): [Obj | null, Obj | null] {
+  const stop = now?.terminal?.stopped_at ?? null,
+    box = now?.terminal?.box ?? null;
+  if (opening === null || opening.seen || !stop || stop <= (opening.began as number)) return [opening, null];
+  if (box === "empty")
+    return [
+      { ...opening, unseen: false, stopped: { kind: "interrupted", at: stop, text: null, status: null, reason: null } },
+      null,
+    ];
+  if (box === "holds") return [null, { text: opening.text, at: stop, cid: opening.cid ?? null, since: opening.began }];
+  return [opening, null];
+}
+
+/** The latest turn's state (chat_view's `_state`), from the agent's own now (`now`: the home's). */
+function state(s: Store, turns: Head[], opening: Obj | null, backs: Back[], now: AgentNow | null): Obj {
+  const out: Obj = { state: IDLE, turn: null, doing: null, failing: null, asking: null, stopped: null };
+  if (opening !== null && opening.stopped) return { ...out, state: STOPPED, turn: "opening", stopped: opening.stopped };
+  const code = now?.code || "idle",
+    asking = now?.asking || null;
+  if (code === "asking" && asking && asking.kind === "dialog" && asking.menu)
+    return {
+      ...out,
+      state: ASKING,
+      asking: asked(s, asking),
+      turn: opening !== null ? "opening" : turns.length ? turns[turns.length - 1].n : null,
+    };
+  if (opening !== null) return { ...out, state: OPENING, turn: "opening" };
+  if (!turns.length) return out;
+  const latest = turns[turns.length - 1];
+  out.turn = latest.n;
+  const saidStop = (latest.stopped as Obj | null) || {};
+  const turnOver = now ? now.turn_over : true;
+  const cut = now?.cut ?? null;
+  if (now?.cut_off === "closed" || (code === "closed" && !turnOver))
+    return { ...out, state: STOPPED, stopped: { kind: "closed" } };
+  if (now?.cut_off === "esc") {
+    const hung = backs.length && cut !== null ? backs[backs.length - 1] : null;
+    if (hung && hung.took && !messages(turns).some((m) => m[0] === hung.row)) return { ...out, state: DONE };
+    const stop = now.stop || {};
+    return {
+      ...out,
+      state: STOPPED,
+      stopped:
+        saidStop.kind === "interrupted"
+          ? saidStop
+          : {
+              kind: "interrupted",
+              at: cut === null ? (stop.at ?? null) : hung ? hung.at : cut,
+              text: null,
+              status: null,
+              reason: null,
+            },
+    };
+  }
+  if (code === "error") {
+    const stop = now?.stop || null,
+      trouble = now?.failing || {};
+    return {
+      ...out,
+      state: STOPPED,
+      stopped:
+        saidStop.kind === "error"
+          ? saidStop
+          : {
+              kind: "error",
+              at: (stop || {}).at || trouble.at || null,
+              text: (stop || {}).error || trouble.error || null,
+              status: stop ? (stop.status ?? null) : (trouble.status ?? null),
+              reason: null,
+            },
+    };
+  }
+  if (code === "asking") return { ...out, state: ASKING, asking: asked(s, asking) };
+  if ((code === "running" || code === "starting") && !turnOver)
+    return { ...out, state: WORKING, doing: latest.now ?? null, failing: now?.failing ? { ...now.failing } : null };
+  return { ...out, state: DONE };
+}
+
+export interface ViewAsk {
+  /** What is the agent's own now (agents.now's); null: the home lists none. */
+  now: AgentNow | null;
+  /** Seconds since the epoch. */
+  at: number;
+  from?: number | null;
+  to?: number | null;
+  /** What tells the view changed (`version`): the newest row read, and the cursor's. */
+  newest?: number;
+}
+
+/** Chat's view (chat_view's `view`): of the turns `turns` (heads.ts's pass, the whole session's). */
+export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
+  const now = ask.now,
+    at = ask.at;
+  let turns: Head[] = allTurns.map((t) => ({ ...t }));
+  const sendList = sends(s, now);
+  const [prompts, held0] = record(s);
+  const takesBack = !!now?.esc_takes_back;
+  const rec: HarnessRecord = recordOf(s);
+  const stopsAt = interrupts(rec),
+    facts = s.newest(ESC_FACTS, FACTS_READ);
+  const withdrawnRows = new Set(s.withdrawn.map((w) => w.row));
+  const backs: Back[] = [];
+  let shown = messages(turns);
+  for (const b0 of hangUps(s)) {
+    const words = wordsOf(s, b0.row);
+    const b: Omit<Back, "took"> = { ...b0, words };
+    if (words !== null)
+      b.kept =
+        onEsc(facts, stopsAt, words, b0.at, null, b0.until).some(Boolean) &&
+        !(b0.row !== null && withdrawnRows.has(b0.row) && sentAgain(s, b0.row, words));
+    backs.push({ ...b, took: took(b, words, shown, prompts, takesBack) });
+  }
+  const [links, tookBy] = sortedOut(sendList, shown, backs);
+  const lastBack = new Map<number | null, Back>();
+  for (const b of backs) if (b.took) lastBack.set(b.row, b);
+  const unsent = new Set<Head>();
+  for (const t of turns) {
+    const x = links.get(t.row_id ?? null);
+    const b = lastBack.get(t.row_id ?? null);
+    let again: number | null;
+    if (b) {
+      const prompt = prompts.find((p) => said(p.text) === said(t.text as string) && p.sent >= b.at);
+      again = prompt ? prompt.sent : readAfter(s, b.read, b.row);
+    } else {
+      const prompt = prompts.find(
+        (p) =>
+          said(p.text) === said(t.text as string) &&
+          t.at !== null &&
+          Math.abs(p.sent - (t.at as number)) <= SENT_BEFORE,
+      );
+      again = prompt ? prompt.sent : null;
+    }
+    t.cid = x ? x.cid : null;
+    t.began = x ? x.at : again !== null ? again : (t.at ?? null);
+    t.more = ((t.more as Obj[]) || []).map((m) => ({
+      ...m,
+      cid: links.get((m.row_id as number | null) ?? null)?.cid ?? null,
+    }));
+    if (b && !x && again === null) unsent.add(t);
+  }
+  if (turns.length && unsent.has(turns[turns.length - 1])) turns = turns.slice(0, -1);
+  shown = messages(turns);
+  const lostEnded = now?.ended || 0.0;
+  const lost = (when: unknown) => !!(now?.queue_ends_with_process && lostEnded) && num(when) && when < lostEnded;
+  const dropped = held0.filter((q) => !stored(q, shown) && lost(q.queued));
+  const held = held0.filter((q) => !stored(q, shown) && !lost(q.queued));
+  let [back] = takenBack(s, rec, at) as [Obj | null, number | null];
+  if (back !== null) {
+    let x: Send | undefined;
+    for (let k = sendList.length - 1; k >= 0; k--)
+      if (tookBy.has(sendList[k].cid) && said(sendList[k].text) === said(back.text as string)) {
+        x = sendList[k];
+        break;
+      }
+    back = { text: back.text, at: back.at ?? null, cid: x ? x.cid : null, since: back.since ?? null };
+  }
+  const done = new Set([...[...links.values()].map((x) => x.cid), ...tookBy.keys()]);
+  let pending = sendList.filter((x) => !done.has(x.cid));
+  const storedAt = turns.reduce((m, t) => Math.max(m, (t.began as number) || 0.0), 0.0);
+  pending = pending.filter((x) => x.at > storedAt - SENT_BEFORE);
+  const atWork = turns.length > 0 && [WORKING, ASKING].includes(state(s, turns, null, backs, now).state as string);
+  const gone = new Set<number>();
+  for (const b of backs)
+    if (b.took) {
+      for (let i = prompts.length - 1; i >= 0; i--)
+        if (!gone.has(i) && prompts[i].sent <= b.at && said(prompts[i].text) === said(b.words)) {
+          gone.add(i);
+          break;
+        }
+    }
+  const fresh = prompts.filter(
+    (p, i) =>
+      !gone.has(i) &&
+      p.sent > storedAt + 0.001 &&
+      !turns.some((t) => said(p.text) === said(t.text as string) && t.at !== null && (t.at as number) >= p.sent - 1),
+  );
+  let opening: Obj | null = null;
+  const waiting: Obj[] = [];
+  for (const x of pending) {
+    if ([...held, ...dropped].some((q) => said(q.text) === said(x.text))) continue;
+    if (opening === null && !atWork) {
+      const seen = fresh.some((p) => said(p.text) === said(x.text));
+      opening = { text: x.text, cid: x.cid, began: x.at, seen, unseen: !seen && at - x.at > UNSEEN_SECONDS };
+    } else waiting.push({ text: x.text, cid: x.cid, how: "chat" });
+  }
+  if (opening === null && !atWork) {
+    const p = fresh.find((p) => !sendList.some((x) => said(p.text) === said(x.text)));
+    if (p) opening = { text: p.text, cid: null, began: p.sent, seen: true, unseen: false };
+  }
+  const [opened, stoppedBack] = stopOn(opening, now);
+  opening = opened;
+  back = back || stoppedBack;
+  for (const q of held) {
+    const x = pending.find((x) => said(x.text) === said(q.text));
+    waiting.push({ text: q.text, cid: x ? x.cid : null, how: "queued" });
+  }
+  for (const m of meanwhile(s)) {
+    const w = m.words || m.text;
+    if (
+      m.sent !== null &&
+      m.sent > storedAt - SENT_BEFORE &&
+      !lost(m.written) &&
+      !shown.some(([, text, when]) => said(text) === said(w) && when !== null && when >= m.sent! - SENT_BEFORE)
+    ) {
+      const x = pending.find((x) => said(x.text) === said(w));
+      waiting.push({ text: w, cid: x ? x.cid : null, how: "queued" });
+    }
+  }
+  for (const text of now?.queued || []) waiting.push({ text, cid: null, how: "platform" });
+  const current = state(s, turns, opening, backs, now);
+  return windowed(
+    {
+      turns,
+      opening,
+      current,
+      waiting,
+      taken_back: back,
+      version: [
+        ask.newest ?? 0,
+        s.withdrawn.length,
+        now?.ended || null,
+        (now?.queued || []).length,
+        sendList.length,
+        !!(opening && opening.unseen),
+      ],
+    },
+    ask.from,
+    ask.to,
+  );
+}
+
+/** `out` with only its turns `start` to `stop` -- null: the latest WINDOW, and to the end (files.py's `windowed`). */
+export function windowed(out: Obj, start?: number | null, stop?: number | null): Obj {
+  const turns = (out.turns as Obj[]) || [];
+  const count = turns.length;
+  const to = stop === null || stop === undefined ? count : Math.max(0, Math.min(Math.trunc(stop), count));
+  const from =
+    start === null || start === undefined ? Math.max(0, to - WINDOW) : Math.max(0, Math.min(Math.trunc(start), to));
+  return { ...out, turns: turns.slice(from, to).map((t) => ({ ...t })), turns_from: from, turns_count: count };
+}
+
+/** The view of a conversation nothing of which is stored yet (chat_view's `unstored`). */
+export function unstored(now: AgentNow | null, at: number): Obj {
+  const sent = [...(now?.sent || [])].sort((a, b) => ((a.at as number) || 0) - ((b.at as number) || 0));
+  let opening: Obj | null = null;
+  if (sent.length) {
+    const x = sent[0];
+    opening = {
+      text: x.text,
+      cid: x.cid ?? null,
+      began: x.at,
+      seen: false,
+      unseen: at - (x.at as number) > UNSEEN_SECONDS,
+    };
+  }
+  const [opened, back] = stopOn(opening, now);
+  opening = opened;
+  const waiting: Obj[] = sent.slice(1).map((x) => ({ text: x.text, cid: x.cid ?? null, how: "chat" }));
+  for (const t of now?.queued || []) waiting.push({ text: t, cid: null, how: "platform" });
+  const stopped = (opening?.stopped as Obj | undefined) || null;
+  const asking = now?.asking || null;
+  const menu = stopped || !(asking && asking.kind === "dialog" && asking.menu) ? null : asking;
+  const current = {
+    state: stopped ? STOPPED : menu ? ASKING : opening ? OPENING : IDLE,
+    turn: opening ? "opening" : null,
+    doing: null,
+    failing: null,
+    asking: menu,
+    stopped,
+  };
+  return {
+    turns: [],
+    turns_from: 0,
+    turns_count: 0,
+    opening,
+    current,
+    waiting,
+    taken_back: back,
+    version: [0, 0, now?.ended || null, waiting.length, sent.length, !!(opening && opening.unseen)],
+  };
+}
+
+export { strip };
