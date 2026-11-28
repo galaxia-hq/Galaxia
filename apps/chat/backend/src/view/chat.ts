@@ -378,7 +378,9 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
   const lost = (when: unknown) => !!(now?.queue_ends_with_process && lostEnded) && num(when) && when < lostEnded;
   const dropped = held0.filter((q) => !stored(q, shown) && lost(q.queued));
   const held = held0.filter((q) => !stored(q, shown) && !lost(q.queued));
-  let [back] = takenBack(s, rec, at) as [Obj | null, number | null];
+  const backNow = takenBack(s, rec, at);
+  const lookAgain = backNow[1];
+  let back = backNow[0];
   if (back !== null) {
     let x: Send | undefined;
     for (let k = sendList.length - 1; k >= 0; k--)
@@ -442,6 +444,10 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
   }
   for (const text of now?.queued || []) waiting.push({ text, cid: null, how: "platform" });
   const current = state(s, turns, opening, backs, now);
+  // when the time alone changes it: a take-back once its record has said nothing for long enough, an opening its
+  // harness has not had once long enough
+  const unseenAt = opening && !opening.seen && !opening.unseen ? (opening.began as number) + UNSEEN_SECONDS : null;
+  const wakes = [lookAgain, unseenAt].filter((w): w is number => typeof w === "number" && w >= at);
   return windowed(
     {
       turns,
@@ -460,17 +466,26 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
     },
     ask.from,
     ask.to,
+    wakes.length ? Math.min(...wakes) : null,
   );
 }
 
-/** `out` with only its turns `start` to `stop` -- null: the latest WINDOW, and to the end (files.py's `windowed`). */
-export function windowed(out: Obj, start?: number | null, stop?: number | null): Obj {
+/** `out` with only its turns `start` to `stop` -- null: the latest WINDOW, and to the end (files.py's `windowed`);
+ * `wake`, when the time alone changes it (none: null), beside it (a View's `wake`). */
+export function windowed(out: Obj, start?: number | null, stop?: number | null, wake: number | null = null): Obj {
   const turns = (out.turns as Obj[]) || [];
   const count = turns.length;
   const to = stop === null || stop === undefined ? count : Math.max(0, Math.min(Math.trunc(stop), count));
   const from =
     start === null || start === undefined ? Math.max(0, to - WINDOW) : Math.max(0, Math.min(Math.trunc(start), to));
-  return { ...out, turns: turns.slice(from, to).map((t) => ({ ...t })), turns_from: from, turns_count: count };
+  const got: Obj = {
+    ...out,
+    turns: turns.slice(from, to).map((t) => ({ ...t })),
+    turns_from: from,
+    turns_count: count,
+  };
+  Object.defineProperty(got, "wake", { value: wake, enumerable: false }); // (not the view's: not sent)
+  return got;
 }
 
 /** The view of a conversation nothing of which is stored yet (chat_view's `unstored`). */
@@ -502,7 +517,7 @@ export function unstored(now: AgentNow | null, at: number): Obj {
     asking: menu,
     stopped,
   };
-  return {
+  const got: Obj = {
     turns: [],
     turns_from: 0,
     turns_count: 0,
@@ -512,6 +527,12 @@ export function unstored(now: AgentNow | null, at: number): Obj {
     taken_back: back,
     version: [0, 0, now?.ended || null, waiting.length, sent.length, !!(opening && opening.unseen)],
   };
+  const unseenAt = opening && !opening.unseen ? (opening.began as number) + UNSEEN_SECONDS : null;
+  Object.defineProperty(got, "wake", {
+    value: unseenAt !== null && unseenAt >= at ? unseenAt : null,
+    enumerable: false,
+  });
+  return got;
 }
 
 export { strip };

@@ -1,8 +1,9 @@
 // Chat's backend (DESIGN.md "Apps: plan" G.2): what only Chat keeps, moved into it from the server -- the History view's
-// records (records.ts; extracts.py's) and the reader's own chat views (views.ts; galaxia_home.py's) -- kept in Chat's
-// own data folder, <home>/apps/chat/data/ (records/, views/). `setup(galaxia)` registers what it answers on the `galaxia` object (connect()'s, in main.ts, or a test's
-// FakeGalaxia's): its panel's requests, each a route, none needing an instance (`galaxia.request(path)` from Chat's
-// panel, any of its instances):
+// records (records.ts; extracts.py's), the reader's own chat views (views.ts; galaxia_home.py's) and, step 11b, Chat's
+// view of each agent it shows (view/: made from the agent's events, kept from a cursor) -- kept in Chat's own data
+// folder, <home>/apps/chat/data/ (records/, views/, chats/). `setup(galaxia)` registers what it answers on the
+// `galaxia` object (connect()'s, in main.ts, or a test's FakeGalaxia's): its panel's requests, each a route, none
+// needing an instance (`galaxia.request(path)` from Chat's panel, any of its instances, or none):
 //
 //   GET    records?group=G       the group's records, newest first ([])          History's host: records.list
 //   GET    records/<id>          one, or null                                     records.get
@@ -11,21 +12,30 @@
 //   GET    views                 the reader's views, by name                      Chat's host: ownViews
 //   GET    views/<name>          one's script (text/javascript), 404 for none     loadOwnView (galaxia.url's, a
 //                                                                                 <script src>)
+//   GET    chat/<agent>?group=G[&from=a&to=b]   its view (view/chat.ts): of its turns a to b, else the latest
+//   GET    chat/<agent>/watch?group=G           its view at once and each time it changes: server-sent events "view"
 //
-// A refusal is the SDK's: 400 {"error": "invalid", message} (no such record id, a record not one), 404 a view that is
-// not one. The hot path -- an agent's view, send, Esc, its terminal, its files -- never comes here: Chat's panel calls
-// the platform for those (the system tier's `chat`).
+// A refusal is the SDK's: 400 {"error": "invalid", message} (no such record id, a record not one, no group), 404 a view
+// that is not one. The rest of the hot path -- send, Esc, its terminal, its files -- never comes here: Chat's panel
+// calls the platform for those (the system tier's `chat`); the agent's view is read through it too (agents.events,
+// agents.watch_events, agents.now: system.of(galaxia), as Chat's panels are bound to no instance).
 import path from "node:path";
 import { Invalid, NotFound, Response, type Galaxia } from "@galaxia/app";
+import { system } from "@galaxia/app/system";
 import { Records, type RecordsOptions } from "./records.ts";
 import { Views } from "./views.ts";
+import { Chats, type ChatsOptions } from "./view/keep.ts";
 
 /** The data folder's folders: the records', the views'. */
 export const RECORDS = "records";
 export const VIEWS = "views";
 
-/** What a test changes: the records' owner, how a process is known to run, the clock (records.ts). */
-export type ChatOptions = RecordsOptions;
+/** What a test changes: the records' owner, how a process is known to run, the clock (records.ts); how long an agent's
+ * view is followed unasked, how soon what is kept is written (view/keep.ts). */
+export type ChatOptions = RecordsOptions & { chats?: ChatsOptions };
+
+/** The agents' views kept by the backend set up last (a test's, to close). */
+export let chats: Chats | null = null;
 
 export function setup(galaxia: Galaxia, o: ChatOptions = {}): void {
   let kept: Promise<{ records: Records; views: Views }> | null = null;
@@ -49,6 +59,22 @@ export function setup(galaxia: Galaxia, o: ChatOptions = {}): void {
     (await open()).records.put(body.record),
   );
   galaxia.requests.route("DELETE", "records/<id>", async (_here, _body, { id }) => (await open()).records.delete(id));
+
+  const folder = galaxia.data.folder();
+  folder.catch(() => {}); // (asked again by each read of it)
+  const views = (chats = new Chats(system.of(galaxia).agents, folder, o.chats));
+  const groupOf = (here: { instance?: { gatherer?: string } } | null, query: Record<string, unknown>) => {
+    const group = String(query.group || here?.instance?.gatherer || "");
+    if (!group) throw new Invalid("chat: whose group? (?group=<group>)");
+    return group;
+  };
+  const turn = (x: unknown) => (x === undefined || x === null || x === "" ? null : Math.trunc(Number(x)));
+  galaxia.requests.get("chat/<agent>", async (here, query, { agent }) =>
+    views.view(agent, groupOf(here as never, query), turn(query.from), turn(query.to)),
+  );
+  galaxia.requests.get("chat/<agent>/watch", async (here, query, { agent }) =>
+    Response.events(views.watch(agent, groupOf(here as never, query))),
+  );
 
   galaxia.requests.get("views", async () => (await open()).views.names());
   galaxia.requests.get("views/<name>", async (_here, _query, { name }) => {

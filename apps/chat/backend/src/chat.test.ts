@@ -1,0 +1,226 @@
+// Chat's backend's views of agents (view/: DESIGN.md "Step 11b: the plan", phase 2) through its routes, given @galaxia/app's
+// fake Galaxia: an agent's events paged from a log of the test's own as agents.events pages them, kept fresh by
+// agents.watch_events, its status from agents.now, kept on disk in the data folder and read on from its cursor by a
+// backend started again. That the view is chat_view.py's, event for event, is tests/test_chat_backend.py's to check
+// (the agent layer's pages of recorded runs and long sessions).
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { FakeGalaxia } from "@galaxia/app/testing";
+import { chats, setup } from "./backend.ts";
+import { clip, pyLen, pySlice, said, words } from "./view/text.ts";
+import type { Event, Page, PageAsk, Read } from "./view/types.ts";
+
+const FOLDER = path.resolve(import.meta.dirname, "..", ".."); // apps/chat: its app.toml
+process.env.GALAXIA_FIRST_PARTY_APPS = path.dirname(FOLDER); // (the system tier's: an app that comes with Galaxia)
+const AGENT = "c1";
+const T = 1_800_000_000;
+
+/** An agent's log, paged as events.py pages it (after, before, types, skip, turns, limit, reads_after). */
+class Log {
+  events: Event[] = [];
+  reads: Read[] = [];
+  asked: PageAsk[] = [];
+  add(type: string, parts: Event["parts"] = [], extra: Partial<Event> = {}): Event {
+    const row = this.events.length + 1;
+    const e: Event = {
+      row,
+      type,
+      at: T + row,
+      agent: AGENT,
+      text: null,
+      payload: null,
+      properties: {},
+      parts,
+      cut: [],
+      ...extra,
+    };
+    this.events.push(e);
+    return e;
+  }
+  user(text: string): Event {
+    return this.add("user_message", [{ kind: "text", role: "user", text }], {
+      properties: { kind: "user", words: text },
+    });
+  }
+  page(a: PageAsk): Page {
+    this.asked.push(a);
+    const newest = this.events.length;
+    let first = (a.after || 0) + 1;
+    if (a.turns !== undefined) {
+      const opens = this.events.filter((e) => e.type === "user_message").map((e) => e.row);
+      if (opens.length >= a.turns) first = Math.max(first, opens[opens.length - a.turns]);
+    }
+    const upper = a.before !== undefined ? Math.min(newest, a.before - 1) : newest;
+    const limit = a.limit || 2000;
+    const rows = this.events.filter(
+      (e) =>
+        e.row >= first && e.row <= upper && (!a.types || a.types.includes(e.type)) && !(a.skip || []).includes(e.type),
+    );
+    const more = rows.length > limit;
+    const got = rows.slice(0, limit);
+    let reads: Read[] = [];
+    let readsNext = Math.max(a.reads_after || 0, 0);
+    if (a.reads_after !== undefined) {
+      let after = a.reads_after;
+      if (after < 0) after = Math.max(0, ...this.reads.filter((r) => (r.row || 0) < first).map((r) => r.id)) - 1;
+      reads = this.reads.filter((r) => r.id > after);
+      readsNext = reads.length ? reads[reads.length - 1].id : after;
+    }
+    return {
+      events: structuredClone(got),
+      first,
+      next: more ? got[got.length - 1].row : Math.max(a.after || 0, upper),
+      more,
+      newest,
+      remade: false,
+      withdrawn: [],
+      reads,
+      reads_next: readsNext,
+      reads_more: false,
+    };
+  }
+}
+
+const NOW = {
+  agent: AGENT,
+  group: "g",
+  status: "idle",
+  code: "idle",
+  turn_over: true,
+  running: false,
+  stopped: null,
+  cut_off: null,
+  cut: null,
+  stop: null,
+  failing: null,
+  asking: null,
+  background: [],
+  taken_back: null,
+  queued: [],
+  sent: [],
+  ended: 0,
+  terminal: { open: false, shown: null, box: null, stopped_at: null, typed: null },
+  harness: "claude",
+  esc_takes_back: true,
+  queue_ends_with_process: true,
+};
+
+describe("Chat's backend's views of agents", () => {
+  let tmp: string, home: string, data: string, log: Log;
+  const started: FakeGalaxia[] = [];
+  const start = async () => {
+    const fake = await FakeGalaxia.start((g) => setup(g, { chats: { saveMs: 10 } }), { folder: FOLDER, home, data });
+    started.push(fake);
+    const answers = fake.platform.answers;
+    answers["agents.events"] = (a: PageAsk) => log.page(a);
+    answers["agents.event_body"] = () => ({ value: null });
+    answers["agents.watch_events"] = (a: PageAsk) => ({ page: log.page(a) });
+    answers["agents.now"] = () => ({ now: NOW });
+    return fake;
+  };
+  const view = async (fake: FakeGalaxia) => {
+    const [status, got] = await fake.json(null, "GET", `chat/${AGENT}`, undefined, { query: { group: "g" } });
+    assert.equal(status, 200, JSON.stringify(got));
+    return got as Record<string, unknown> & { turns: Record<string, unknown>[] };
+  };
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "chat-views-"));
+    home = path.join(tmp, "home");
+    data = path.join(home, "galaxia", "apps", "chat", "data");
+    fs.mkdirSync(home);
+    log = new Log();
+    log.user("Hello.");
+    log.add("agent_message", [{ kind: "text", role: "assistant", text: "Hi." }]);
+    log.add("model_call", [], { payload: { kind: "turn", harness: "claude" } });
+    log.user("List the files.");
+    log.add("tool_call", [
+      {
+        kind: "call",
+        id: "t1",
+        name: "Bash",
+        input: { command: "ls" },
+        view: { shape: "shell", command: "ls" },
+        label: "ls",
+        doing: "read",
+      },
+    ]);
+    log.add("tool_output", [{ kind: "result", id: "t1", error: false, text: "a\nb" }]);
+    log.add("agent_message", [{ kind: "text", role: "assistant", text: "Two files." }]);
+    log.reads.push({ id: 1, at: T + 1, row: 1 }, { id: 2, at: T + 4, row: 4 });
+  });
+  afterEach(async () => {
+    await chats?.close();
+    for (const fake of started.splice(0)) await fake.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it("makes an agent's view of its events, its status the home's", async () => {
+    const fake = await start();
+    const got = await view(fake);
+    assert.equal(got.turns_count, 2);
+    assert.deepEqual(
+      got.turns.map((t) => [t.n, t.text, (t.replies as { text: string }[]).map((r) => r.text), t.calls]),
+      [
+        [0, "Hello.", ["Hi."], 0],
+        [1, "List the files.", ["Two files."], 1],
+      ],
+    );
+    assert.deepEqual((got.turns[1].work as { ended: { kind: string } }).ended.kind, "read");
+    assert.deepEqual(got.current, { state: "done", turn: 1, doing: null, failing: null, asking: null, stopped: null });
+    // its first read: its records and messages by type, its latest turns, the answers after its newest event
+    assert.ok(log.asked[0].types?.includes("user_message"));
+    assert.equal(log.asked[1].turns, 24);
+    assert.deepEqual(log.asked[1].skip, ["file_touched", "model_call", "task_activity"]);
+    const [bad] = await fake.json(null, "GET", `chat/${AGENT}`);
+    assert.equal(bad, 400); // (whose group?)
+  });
+
+  it("watches it change, as its events are stored and its status changes", async () => {
+    const fake = await start();
+    const s = await fake.request(null, "GET", `chat/${AGENT}/watch`, { query: { group: "g" } });
+    const items = (s.items as AsyncIterable<unknown>)[Symbol.asyncIterator]();
+    const first = (await items.next()).value as [string, { turns_count: number }];
+    assert.deepEqual([first[0], first[1].turns_count], ["view", 2]);
+    log.user("And now?");
+    fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 7, skip: ["file_touched"] }) });
+    const second = (await items.next()).value as [string, { turns_count: number; current: { state: string } }];
+    assert.deepEqual([second[1].turns_count, second[1].current.state], [3, "done"]);
+    fake.platform.shell.push("agents.now", { now: { ...NOW, status: "running", code: "running", turn_over: false } });
+    const third = (await items.next()).value as [string, { current: { state: string; turn: number } }];
+    assert.deepEqual([third[1].current.state, third[1].current.turn], ["working", 2]);
+    await items.return?.(undefined);
+  });
+
+  it("keeps what it read on disk: started again, it reads on from its cursor", async () => {
+    let fake = await start();
+    await view(fake);
+    await chats!.close();
+    await fake.close();
+    started.length = 0;
+    const kept = path.join(data, "chats", "g", `${AGENT}.json`);
+    assert.ok(fs.existsSync(kept), "kept in its data folder");
+    log.user("Once more.");
+    log.asked.length = 0;
+    fake = await start();
+    const got = await view(fake);
+    assert.equal(got.turns_count, 3);
+    assert.equal(log.asked[0].after, 7); // read on from its cursor: no first read again
+    assert.equal(log.asked[0].types, undefined);
+  });
+});
+
+describe("Python's ways with text", () => {
+  it("counts and cuts in code points, splits on Python's whitespace", () => {
+    assert.equal(pyLen("a😀b"), 3);
+    assert.equal(pySlice("a😀bc", 2), "a😀");
+    assert.deepEqual(words(" a\x1fb  c "), ["a", "b", "c"]);
+    assert.equal(said("  !ls   -la "), "! ls -la");
+  });
+  it("clips as data.py's _clip, a string cut by a preview counted whole", () => {
+    assert.equal(clip("x".repeat(5), 3), "xxx\n… (2 more characters)");
+    assert.deepEqual(clip({ a: ["yyyy"] }, 3, new Map([["/a/0", 1500]])), { a: ["yyy\n… (1,497 more characters)"] });
+  });
+});
