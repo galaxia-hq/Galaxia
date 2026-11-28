@@ -24,6 +24,7 @@ order they have always had (FIELDS).
 `agents` is AgentAPI (LocalAgentAPI, whose transitional `home_agents` and `snapshot` these read).
 """
 
+import sys
 from typing import Any, Dict, List, Optional
 
 from galaxia_interface.manifest import NOTICE_TYPES
@@ -46,7 +47,10 @@ def home(agents, notices: Optional[app_notices.Kept] = None) -> dict:
     if notices is None:
         return avatars.assign(assembled(agents.home_agents(app_record_types=NOTICE_RECORDS)))
     got = agents.home_agents()
-    notices.read(agents, got)
+    try:
+        notices.read(agents, got)
+    except Exception as exc:  # noqa: BLE001 - the home listed all the same, its notifications as last read
+        print(f"dashboard: the apps' notifications not read now: {exc!r}", file=sys.stderr, flush=True)
     return avatars.assign(assembled(got, notices))
 
 

@@ -207,6 +207,28 @@ class KeptTest(unittest.TestCase):
         self.assertEqual(kept.of("g"), self.expected(agents.rows, "g"))
         self.assertEqual(list(kept.of("g")), ["i9"])
 
+    def test_another_home_is_read_from_its_start_and_a_failed_read_keeps_what_was_read(self):
+        agents, kept = self.Agents(), notices.Kept()
+        agents.add("app_opened", "i1", self.opened("i1", "g"))
+        agents.add("app_notified", "i1", self.notice("a"))
+        kept.read(agents, self.home())
+        agents.asked.clear()
+        kept.read(agents, dict(self.home(), home="/another"))
+        self.assertEqual(agents.asked, [("g", 0)])
+        self.assertEqual(list(kept.of("g")), ["i1"])
+
+        home = dict(self.home(), home="/another", now=0)
+
+        class Away:
+            def home_agents(self):
+                return home
+
+            def app_events(self, *a, **k):
+                raise RuntimeError("the daemon went away")
+        with unittest.mock.patch.object(views_home.avatars, "assign", side_effect=lambda h: h):
+            listed = views_home.home(Away(), kept)                 # listed all the same, as last read
+        self.assertEqual(list(next(g for g in listed["gatherers"] if g["name"] == "g")["apps"]), ["i1"])
+
     def test_a_home_of_a_database_for_each_group_reads_each_group_s(self):
         agents, kept = self.Agents(), notices.Kept()
         agents.add("app_notified", "i1", self.notice("a"))       # in g's own database: g's, opened there or not
