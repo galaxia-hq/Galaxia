@@ -70,9 +70,10 @@ def _stop_all() -> None:
 
 
 def ag_command() -> str:
-    """How this Galaxia's ag is run -- the agents the server starts -- its own module, on this Python: AG_COMMAND,
-    unless the test set one (a fake ag of its own)."""
-    return f"{shlex.quote(sys.executable)} -m ag.cli"
+    """How this Galaxia's ag is run -- the agents the server starts -- its own module, on this Python, with no working
+    directory on its path (-P, as the agent layer runs it: launch.py's OWN_AG): AG_COMMAND, unless the test set one (a
+    fake ag of its own)."""
+    return f"{shlex.quote(sys.executable)} -P -m ag.cli"
 
 
 def server_command() -> List[str]:
@@ -80,24 +81,26 @@ def server_command() -> List[str]:
     said = os.environ.get(SERVER_ENV, "").strip()
     if said:
         return shlex.split(said)
-    return [sys.executable, "-m", "application_layer.server", "--agents", "in-process"]
+    return [sys.executable, "-P", "-m", "application_layer.server", "--agents", "in-process"]
 
 
-_FOUND: dict = {}                        # (PYTHONPATH, working directory) -> where Python finds application_layer then
+_FOUND: dict = {}                        # PYTHONPATH -> where Python finds application_layer then (-P: no working
+                                         # directory on its path)
 
 
 def server_env() -> dict:
     """The environment the server is started in: the test's own -- what it passes on to its apps, which a test of an
     app compares with its own -- with this harness's root first on PYTHONPATH only where Python's server would not find
-    this Galaxia without it (a test run from a checkout that is not installed): nothing added for an installed Galaxia."""
+    this Galaxia without it (a test run from a checkout that is not installed): nothing added for an installed Galaxia.
+    Asked as the server runs, with no working directory on its path (-P): in this checkout, it is not found there."""
     env = dict(os.environ)
     if env.get(SERVER_ENV, "").strip():
         return env
-    key = (env.get("PYTHONPATH", ""), os.getcwd())
+    key = env.get("PYTHONPATH", "")
     if key not in _FOUND:
         try:
             _FOUND[key] = subprocess.run(
-                [sys.executable, "-c", "import os, application_layer as a; "
+                [sys.executable, "-P", "-c", "import os, application_layer as a; "
                                        "print(os.path.dirname(os.path.dirname(os.path.abspath(a.__file__))))"],
                 env=env, capture_output=True, text=True, timeout=60).stdout.strip()
         except (OSError, subprocess.SubprocessError):

@@ -753,8 +753,9 @@ As built (Galaxia's own ag): **the ag Galaxia runs is its own Python's**, not th
 PATH's, said once in the log with its version and folder. An agent gets the same (`agent_env`):
 `<home>/agent_layer/bin/`, holding a script `ag` alone (not the venv's bin: its python and pip), first on its PATH, and
 no folder holding another ag (a checkout, an `agapps`) on its PYTHONPATH; with AG_COMMAND set, neither changes. A
-running daemon, and a hook server it started, keep the ag they started with until stopped. Tests:
-tests/test_runtime_ag.py, test_daemon.py's OwnAgTest.
+running daemon, and a hook server it started, keep the ag they started with until stopped. `galaxia actors|tasks|groups`
+and the daemon (client.py's `start_daemon`) run with -P too, as the test harness runs ag, its server and its daemon.
+Tests: tests/test_runtime_ag.py, test_daemon.py's OwnAgTest, test_galaxia_command.py.
 
 As built (Galaxia's own home): **Galaxia has a home of its own** -- GALAXIA_HOME, else `~/.galaxia`, or `galaxia
 --home DIR` (`agent_layer.api.where`: `home()`, `ag_home()`, `point_at`; home_kit's home.py) -- apart from the user's

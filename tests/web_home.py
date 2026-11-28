@@ -68,7 +68,7 @@ def serve_at(port: int, merged: bool = False) -> None:
     application_layer/testing/serve.py's, with the test apps installed (tests/apps/). `merged`: made one database
     first, with a second group (merge_lab)."""
     # ag run from this checkout (the agents it starts)
-    os.environ.setdefault("AG_COMMAND", f"{shlex.quote(sys.executable)} -m ag.cli")         # ag's, where it is installed
+    os.environ.setdefault("AG_COMMAND", f"{shlex.quote(sys.executable)} -P -m ag.cli")      # ag's, where it is installed
     from node_apps import CHAT_BACKEND, MEMO, built
     built(MEMO)                                     # (its backend one built file, as a TypeScript app's is)
     built(CHAT_BACKEND)                             # and Chat's, Galaxia's own (apps/chat), for a platform that has it

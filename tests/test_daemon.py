@@ -264,6 +264,32 @@ class OwnAgTest(DaemonBase):
         self.until(lambda: f"runs ag {own['version']} from {own['package']}, this Python's own" in self.daemon_log(),
                    what="the daemon's log to say which ag it runs")
 
+    def test_a_daemon_started_in_a_checkout_of_another_ag_imports_nothing_of_it(self):
+        """Started from a folder holding another ag's packages -- `galaxia start` in a checkout of actor-gatherer's --
+        the daemon imports none of them (-P: its working directory not on its path; client.py's `start_daemon`), and
+        finds Galaxia's on its PYTHONPATH, as the agents it runs do."""
+        other = os.path.join(self.tmp.name, "other")
+        imported = os.path.join(self.tmp.name, "imported.log")
+        for package in ("ag", "harness_kit"):
+            os.makedirs(os.path.join(other, package))
+            with open(os.path.join(other, package, "__init__.py"), "w") as fh:
+                fh.write(f"open({imported!r}, 'a').write(__file__ + '\\n')\nraise ImportError('another ag')\n")
+        env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "AG_HOME": os.path.join(self.home, "ag")})
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("AG_COMMAND", None)
+        os.remove(os.path.join(self.home, "ag", "config.toml"))          # ag's own, with its policies, made by it
+        was = os.getcwd()
+        os.chdir(other)                                                   # the daemon started here, in this folder
+        try:
+            api = client.SocketAgentAPI(self.home, {}, live_updates=False)
+        finally:
+            os.chdir(was)
+        self.addCleanup(api.shutdown)
+        self.assertEqual(api.sessions(), [])
+        self.assertEqual(api.make_group("work")["group"], "work")          # its ag too
+        self.assertFalse(os.path.exists(imported), "the daemon imported the other ag's packages")
+
 
 class LongHomeTest(DaemonBase):
     """A home whose path is too long for a socket's (AF_UNIX: 104 bytes on macOS): its daemon's socket in the temporary

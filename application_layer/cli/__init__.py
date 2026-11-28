@@ -19,7 +19,8 @@ command (or among start's, stop's, restart's, status's and home's own options) -
                         outside an agent (`--as <actor>`: asking as that actor)
     galaxia home        Galaxia's home, and ag's in it
 
-What runs ag's commands is this Python's ag (`python -m ag.cli`), the one installed beside Galaxia."""
+What runs ag's commands is this Python's ag (`python -P -m ag.cli`: its working directory not on its path, which
+may be a checkout of another ag), the one installed beside Galaxia."""
 
 import os
 import subprocess
@@ -133,7 +134,7 @@ def ag(command: str, rest: List[str]) -> int:
         env["AG_PLATFORM"] = old["url"]
     elif not {"-h", "--help"} & set(rest):
         return _error(problem or f"no platform runs on {where.home()}: start one (galaxia start)")
-    return subprocess.call([sys.executable, "-m", "ag.cli", command, *rest], env=env)
+    return subprocess.call([sys.executable, "-P", "-m", "ag.cli", command, *rest], env=env)   # (-P: module doc)
 
 
 # -- its arguments

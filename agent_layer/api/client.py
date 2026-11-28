@@ -15,8 +15,8 @@ daemon (agent_layer/daemon.py), which runs the agents and outlives the platform.
                         and feeds, not the daemon -- unless STOPS_WITH_PLATFORM is set and no other connection is left
                         to it.
     start_daemon(home, live_updates)
-                        `python -m agent_layer.daemon --home H`, detached: in a session of its own, its output in its
-                        log, so it outlives the process that started it
+                        `python -P -m agent_layer.daemon --home H`, detached: in a session of its own, its output in
+                        its log, so it outlives the process that started it
 
 The services are the application's (callbacks.py): {"contributions": its ContributionsProvider, "application": its
 Application}, each answered here as the daemon calls it. An implementation with a `tell_through(tell)` is handed
@@ -82,7 +82,8 @@ def chosen(home: str, live_updates: bool, contributions=None, application=None, 
 
 def start_daemon(home: str, live_updates: bool = True) -> subprocess.Popen:
     """The home's daemon started, detached (module doc): from the code this process runs (the folder agent_layer is in
-    first on its PYTHONPATH), in this process's working directory and environment."""
+    first on its PYTHONPATH), in this process's working directory and environment -- that directory not on its path
+    (-P), which may hold another ag's packages (a `galaxia start` in a checkout of actor-gatherer's)."""
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join([root] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p])
@@ -91,7 +92,8 @@ def start_daemon(home: str, live_updates: bool = True) -> subprocess.Popen:
     os.makedirs(os.path.dirname(log), exist_ok=True)
     with open(log, "ab") as out:
         started = subprocess.Popen(
-            [sys.executable, "-m", "agent_layer.daemon", "--home", home] + ([] if live_updates else ["--no-live-updates"]),
+            [sys.executable, "-P", "-m", "agent_layer.daemon", "--home", home]
+            + ([] if live_updates else ["--no-live-updates"]),
             stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env, cwd=os.getcwd(),
             start_new_session=True, close_fds=True)
     threading.Thread(target=started.wait, name="agent-daemon-reaped", daemon=True).start()   # no zombie once it ends

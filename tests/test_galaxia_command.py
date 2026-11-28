@@ -67,6 +67,22 @@ class OnAHomeTest(HomeBase):
         self.assertIn(f"no platform runs on {self.home}", got.stderr)
         self.assertEqual(galaxia("actors", "--help").returncode, 0)          # its help, all the same
 
+    def test_ag_s_commands_run_this_python_s_ag_in_a_checkout_of_another(self):
+        """`galaxia actors` in a folder holding another ag's package (a checkout of actor-gatherer's): this Python's
+        ag runs, as its console script would be run there (-P: no working directory on its path), not that one."""
+        other = os.path.join(self.tmp.name, "other")
+        imported = os.path.join(self.tmp.name, "imported.log")
+        os.makedirs(os.path.join(other, "ag", "cli"))
+        for part in (("__init__.py",), ("cli", "__init__.py"), ("cli", "__main__.py")):
+            with open(os.path.join(other, "ag", *part), "w") as fh:
+                fh.write(f"open({imported!r}, 'a').write(__file__ + '\\n')\nraise SystemExit(7)\n")
+        own = subprocess.run([sys.executable, "-E", "-P", "-m", "ag.cli", "actors", "--help"], cwd=self.tmp.name,
+                             capture_output=True, text=True, timeout=60)
+        got = subprocess.run([sys.executable, "-P", "-m", "application_layer.cli", "actors", "--help"], cwd=other,
+                             capture_output=True, text=True, timeout=120, env={**os.environ, "PYTHONPATH": ROOT})
+        self.assertEqual((got.returncode, got.stdout), (0, own.stdout), got.stderr)
+        self.assertFalse(os.path.exists(imported), "the other ag ran")
+
     def test_a_platform_started_is_found_asked_through_ag_and_stopped(self):
         port = free_port()
         proc = subprocess.Popen([sys.executable, "-m", "application_layer.cli", "start", "--port", str(port),

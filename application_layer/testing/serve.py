@@ -37,10 +37,11 @@ STOP_WAIT = 30.0                # seconds the platform has to stop, its apps wit
 
 
 def server_command() -> list:
-    """How the platform is started (GALAXIA_TEST_SERVER, else this Python's `-m application_layer.server`), before the
-    flags given here."""
+    """How the platform is started (GALAXIA_TEST_SERVER, else this Python's `-P -m application_layer.server`: no
+    working directory on its path, its environment's PYTHONPATH finding this Galaxia, platform.py's `server_env`),
+    before the flags given here."""
     said = os.environ.get(SERVER_ENV, "").strip()
-    return shlex.split(said) if said else [sys.executable, "-m", "application_layer.server"]
+    return shlex.split(said) if said else [sys.executable, "-P", "-m", "application_layer.server"]
 
 
 def _interrupt(signum, frame):
@@ -83,8 +84,10 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
         os.environ[CLOCK_ENV] = repr(shift)             # and its apps' processes' (galaxia_app's held_clock)
         if agent_client.mode(agent_client.SOCKET) == agent_client.SOCKET:   # as the platform's own process has it
             os.environ.setdefault(agent_client.STOPS_WITH_PLATFORM, "1")    # a test's: stopped with it, killed or not
-            daemon = subprocess.Popen([sys.executable, "-m", "agent_layer.daemon", "--home", where, "--clock-behind",
-                                       repr(shift)], stdin=subprocess.DEVNULL, start_new_session=True)
+            # (run as the server is: this Galaxia's on its PYTHONPATH, `server_env`, no working directory on its path)
+            daemon = subprocess.Popen([sys.executable, "-P", "-m", "agent_layer.daemon", "--home", where,
+                                       "--clock-behind", repr(shift)], stdin=subprocess.DEVNULL,
+                                      start_new_session=True, env=server_env())
             end = time.time() + 60                      # the agent layer's daemon, on the same clock: the platform
             while not (wire.running(where) and os.path.exists(wire.paths(where)["socket"])):   # connects to it
                 if daemon.poll() is not None or time.time() > end:
