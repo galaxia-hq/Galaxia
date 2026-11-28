@@ -37,6 +37,7 @@ __all__ = ["AppError", "Image", "App", "app", "call", "mine", "installed", "abou
 #: The asker's id: its harness's session, else the one the platform started it under (ag/cli/actors.py's).
 ACTOR_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "AG_ACTOR")
 PLATFORM_VAR = "AG_PLATFORM"
+OLD_LS = "dashboard_ls"          # platform_ls, as a platform started before ag 0.3.0 names it (`tasks`)
 TIMEOUT = 120.0                 # seconds a call is waited for: a tool its panel answers waits for an open panel
 #: A connection refused by the sandbox the script runs in, not by the platform (macOS's seatbelt and Linux's seccomp,
 #: as Codex runs commands: no network, even to this machine).
@@ -153,7 +154,15 @@ def about(name: str) -> str:
 
 def tasks(path: str = "") -> str:
     """The platform's folders, tasks, actors and apps at `path` (none: the top), walked like a directory."""
-    return call("platform_ls", {"path": path} if path else {})
+    args = {"path": path} if path else {}
+    try:
+        return call("platform_ls", args)
+    except AppError:
+        try:                    # a platform started before the tool's rename knows it as dashboard_ls (to remove
+            return call(OLD_LS, args)       # after the platform's next restart)
+        except AppError:
+            pass
+        raise
 
 
 def _part(p: Dict[str, Any]) -> Any:

@@ -68,7 +68,7 @@ class PlatformTest(unittest.TestCase):
         self.assertEqual(ran.returncode, 0, ran.stderr)
         self.assertFalse(os.path.exists(ran.stdout.strip()))
 
-    def test_ag_s_clients_find_it_outside_an_agent_and_ag_dashboard_first(self):
+    def test_ag_s_clients_find_it_outside_an_agent_and_ag_platform_first(self):
         self.assertIsNone(actors.platform_url())
         self.assertIsNone(agapps.platform())
         os.makedirs(os.path.join(self.home, "galaxia"))                     # a platform's own files: not ag's to read
@@ -78,6 +78,9 @@ class PlatformTest(unittest.TestCase):
         self.assertIsNone(agapps.platform())
         platform.serving(URL)
         self.addCleanup(platform.stopped, URL)
+        self.assertEqual(actors.platform_url(), URL)
+        self.assertEqual(agapps.platform(), URL)
+        os.environ["AG_DASHBOARD"] = "http://127.0.0.1:54113"               # its name before 0.3.0: not read
         self.assertEqual(actors.platform_url(), URL)
         self.assertEqual(agapps.platform(), URL)
         os.environ["AG_PLATFORM"] = "http://127.0.0.1:54112/"              # the one that runs the agent: first
@@ -96,3 +99,66 @@ class PlatformTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OldToolNameTest(unittest.TestCase):
+    """`ag tasks` and agapps.tasks() ask for platform_ls; a platform started before its rename knows it only as
+    dashboard_ls, and is asked that (to remove after the platform's next restart)."""
+
+    def setUp(self):
+        import http.server
+        import threading
+        self.asked = []
+        knows = self.knows = {"dashboard_ls"}
+        asked = self.asked
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                asked.append(body["tool"])
+                got = ({"content": [{"type": "text", "text": "Work/\n  c1 (idle)"}]} if body["tool"] in knows else
+                       {"content": [{"type": "text", "text": f"{body['tool']}: no such tool"}], "isError": True})
+                out = json.dumps(got).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(out)))
+                self.end_headers()
+                self.wfile.write(out)
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.url = f"http://127.0.0.1:{server.server_address[1]}"
+        env = unittest.mock.patch.dict(os.environ, {"AG_PLATFORM": self.url, "AG_ACTOR": "c1"})
+        env.start()
+        self.addCleanup(env.stop)
+        for name in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"):
+            os.environ.pop(name, None)
+
+    def tasks(self):
+        return subprocess.run([sys.executable, "-m", "ag.cli", "tasks"], cwd=ROOT, capture_output=True, text=True,
+                              timeout=60, env={**os.environ, "PYTHONPATH": ROOT})
+
+    def test_a_platform_started_before_the_rename_is_asked_its_old_name(self):
+        self.assertEqual(agapps.tasks(), "Work/\n  c1 (idle)")
+        got = self.tasks()
+        self.assertEqual((got.returncode, got.stdout.strip()), (0, "Work/\n  c1 (idle)"), got.stderr)
+        self.assertEqual(self.asked, ["platform_ls", "dashboard_ls"] * 2)
+
+    def test_one_that_knows_the_new_name_is_asked_it_alone(self):
+        self.knows.add("platform_ls")
+        self.assertEqual(agapps.tasks(), "Work/\n  c1 (idle)")
+        self.assertEqual(self.tasks().returncode, 0)
+        self.assertEqual(self.asked, ["platform_ls"] * 2)
+
+    def test_a_refusal_by_both_names_is_the_new_name_s(self):
+        self.knows.clear()
+        with self.assertRaises(agapps.AppError) as said:
+            agapps.tasks()
+        self.assertEqual(str(said.exception), "platform_ls: no such tool")
+        got = self.tasks()
+        self.assertEqual((got.returncode, got.stdout.strip()), (1, "platform_ls: no such tool"))

@@ -15,7 +15,8 @@ It holds two packages:
 
 `ag actors`, `ag apps`, `ag tasks` and `ag groups` are clients of a platform that runs the agents: the one
 `AG_PLATFORM` names (it sets it in the sessions it starts), else the one serving the home, as it names itself there
-(`<home>/platform.json`). ag itself starts none.
+(`<home>/platform.json`). ag itself starts none. A platform that does not know `platform_ls` -- one started before
+0.3.0, until it is restarted -- is asked for `dashboard_ls`, its name before then, by `ag tasks` and agapps.
 
 ## Where it came from
 
