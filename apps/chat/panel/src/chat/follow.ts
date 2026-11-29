@@ -16,6 +16,9 @@
 // may have changed. Put back as the box is sized: shown, put back on the page, resized. Only a scroll of a box laid out
 // at the size it was last told moves it -- not those the browser and react-virtuoso make as the box is hidden, shown at
 // a passing size or put back on the page, before its size is told: the place would be taken from where they left it.
+// And at its end, only a scroll up takes it from there: a scroll is told on the frame after it is made, and what the
+// box holds may have grown below by then (a turn drawn, a reply streaming in) -- followed as its size is told, after
+// the scroll -- so measured as it is told, a scroll Chat made to the end, or the browser's, would be off it by what came.
 export const END_PX = 40;
 
 /** Where the reader is in a conversation: at its end; or turn `turn`'s top `y` pixels below the box's top (above it: less
@@ -29,6 +32,8 @@ interface Box {
   size: string | null;
   /** turn `n` brought `y` below the top where it is not drawn (Turns.tsx: react-virtuoso's scrollToIndex) */
   bring: ((n: number, y: number) => void) | null;
+  /** its scrollTop as last seen: at its last scroll told, or where Chat last put it */
+  top: number;
 }
 const boxes = new WeakMap<Element, Box>();
 const listened = new WeakSet<Element>();
@@ -60,13 +65,23 @@ function putAt(n: HTMLElement, place: Place): void {
     if (t) n.scrollTop += t.getBoundingClientRect().top - n.getBoundingClientRect().top - place.y;
     else boxes.get(n)?.bring?.(place.turn, place.y);
   }
+  seen(n);
+}
+
+/** `n`'s scrollTop seen where Chat has put it. */
+function seen(n: HTMLElement) {
+  const b = boxes.get(n);
+  if (b) b.top = n.scrollTop;
 }
 
 function scrolled(n: HTMLElement) {
   const b = boxes.get(n);
+  if (!b) return;
+  const up = n.scrollTop < b.top;
+  b.top = n.scrollTop;
   // in a box laid out at the size it was last told (one shown, put back or resized just now is put back as its size's
-  // change is told, which comes after its scroll)
-  if (b && b.size && sizeOf(n) === b.size) places.set(b.key, measure(n));
+  // change is told, which comes after its scroll); at its end, scrolled up from it
+  if (b.size && sizeOf(n) === b.size && (up || !places.get(b.key)?.end)) places.set(b.key, measure(n));
 }
 
 function resized(seen: ResizeObserverEntry[]) {
@@ -108,6 +123,7 @@ function windowResized() {
 export function placed(node: HTMLElement): void {
   const b = boxes.get(node);
   if (b && sizeOf(node)) places.set(b.key, measure(node));
+  seen(node);
 }
 
 /** Where Chat is putting `node` -- the end, a turn at a place -- before it is there: react-virtuoso brings it. */
@@ -127,7 +143,9 @@ export const isAtEnd = (node: HTMLElement | null): boolean => {
 
 /** `node` at its end again, if it was put there: what it holds has grown since. */
 export function keepEnd(node: HTMLElement): void {
-  if (sizeOf(node) && isAtEnd(node)) node.scrollTop = node.scrollHeight;
+  if (!sizeOf(node) || !isAtEnd(node)) return;
+  node.scrollTop = node.scrollHeight;
+  seen(node);
 }
 
 /** `node`, actor `key`'s conversation, kept where the reader has it (`bring`: a turn of it not drawn brought into view
@@ -136,7 +154,7 @@ export function keepEnd(node: HTMLElement): void {
 export function followEnd(node: HTMLElement, key: string, bring: Box["bring"] = null): void {
   const b = boxes.get(node);
   if (b) Object.assign(b, { key, bring });
-  else boxes.set(node, { key, size: null, bring }); // (put at its actor's place, if it has one, once sized)
+  else boxes.set(node, { key, size: null, bring, top: node.scrollTop }); // (put at its place, if it has one, once sized)
   if (!listened.has(node)) {
     listened.add(node);
     node.addEventListener("scroll", () => scrolled(node), { passive: true });
