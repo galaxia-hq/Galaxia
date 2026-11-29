@@ -1957,6 +1957,117 @@ whole session's); a call's result looked for at most 2 turns after its turn's en
 group with no log yet `{turns: 0}`, no error; coordination's turns are its opening messages (files.py's folded a
 message the harness held into the turn before).
 
+#### Step 12: the plan
+
+Decided 2026-11-28 (the plan's row 12), with three standing rules: what the browser keeps stays in the page's own
+storage (screen tabs, layouts, the theme, folds, the start pick -- no home-kept store of the reader's choices: on hold);
+nothing the reader sees changes, and the page is no slower; the tab bar stays the compositor's.
+
+**What is there** (a survey of frontend/compositor/src at 239e126a: 21.7k lines, 4.7k of them types.gen.ts; 4.2k lines
+of unit tests beside):
+
+- *Glue from before the apps.* The layout reaches the rest of the page as `L` (features/layout/link.ts's LayoutPage):
+  app/links/layout.ts hands it whole module namespaces -- the page's state and helpers, features/page's data, panel,
+  main and pane views, the apps' actors, Settings' opener, the apps' host, links and native pages -- typed apart from
+  them, so a reference through `L` is no reference a tool can follow. The other features call one another through the
+  registry, core/features/ (seven parts, each filled by its feature's provide.ts); of the layout's part 17 of its 70
+  members have no caller left (actorPanes, openActors, isAt, pick, framed, linkClicked, openAppTab, openAppLink,
+  workPlacer, overlayShown, closeOverlay, warmOverlay, topShown, startPlace, ntGroup, realGroups, startHarness), nor
+  have 4 of the shell's (refresh, allPanes, paneKey, paneInfo, paneWith but one), the home's seenAt, the apps' named.
+  features/page is what the old page drew with: data.ts's render() comparing signatures to choose what to draw again
+  (`listSignature`, `drawn.agents`, `redrawList`: the list's, which the Sidebar draws now) and holding a draw 300 ms
+  after a key in the page's own message box (`#composer-text`, which no longer exists: the new tab's box is the
+  Launcher's, in its frame); patch.ts's morphing patch, which draws one line now ("Loading…"); place.ts's keepingPlace
+  and box.ts's fitBox (the old Chat's place kept and its box sized: no caller); pane-view.ts's drawingPane, drawingIn,
+  paneBox and main-view.ts's renderMain, drawPanes; panel.ts, relays to the shell, whose `connect` the layout calls in
+  five places -- each a no-op since the stream is the home alone. A pane's record still has the old Chat's fields
+  (`agent`, `agentVersion`, `files`, `chatSend`, `details`; the state's `agent`, `agentVersion`; items.ts's select()
+  setting `readId`, `followLatest`, `context`); core/page/state.ts's `PANE` is null; core/ui's frame.tsx (viewFrame) and
+  node.tsx (nodeOf) have no caller, PageNode.tsx one (Pops); core/page/code.ts's shellSpan none, and its click handler
+  for code blocks and its clock ticking every second (count-up times) work on nothing the page draws; core/model/items'
+  `useShown` none; core/store's `usePlatform` is a second copy of the home (read by Markdown's reply blocks alone) and
+  `useTheme` is set and read by none; TanStack Query's client and provider serve no query.
+- *What core/api serves, and who.* client.ts (GET/POST) and stream.ts (the /api/ws multiplexer of EventSource-like
+  streams, with an EventSource of each where WebSockets never worked) carry the page's private routes: GET /api/home
+  and /api/stream?agent=0 (the page's home: features/page/data.ts, stream.ts), GET /api/apps and
+  /api/apps?gatherer= (the apps found, a group's instances: features/apps/found.ts, host.ts's refresh, the layout's
+  group-apps.ts through the host), POST /api/apps/open (found.ts), /api/apps/handle (host.ts: a handler's call handed
+  to a panel), /api/apps/stream (host.ts: an instance's word), /api/apps/settings (notify/page.ts: the notifications'
+  choices; page/look.ts: Chat's earlier turns). galaxia.ts is the page's own connection (/_galaxia/ws), the right way,
+  which the system tier answers -- and which already has a call for every route above (home.watch, apps.list,
+  apps.open, apps.handle, apps.watch, apps.choose). testing.ts is the unit tests' fake of it; types.gen.ts the server's
+  whole schema, of which the page reads the home's and the apps' types (Chat's, History's and the Transcript's, 50
+  of the 52 names of types.ts but those, are no one's now); home-patch.ts a re-export of @galaxia/protocol's; query.ts
+  the unused client.
+- *The layout's stores: three, and module state.* (1) `shadow` (shadow.ts's LayoutStore over model.ts's Layout): the
+  screen tabs, the tab shown, each task's record (what it was left with, its arrangement, its own tabs), the panes and
+  apps' panels wanted, and the page's own fields (the focus, the own pane out of sight, apps only, the tasks laid out,
+  the items each task held) -- changed by the model's rules, kept under one key. (2) `panes` (core/page/state.ts): the
+  records of the panes and panels drawn -- here, others, apps, with their nodes and frames -- which render.ts makes
+  match the first. (3) `usePage` (core/store/page.ts): the home, the page's own pane's actor (`selected`), paused, the
+  stream. Beside them, the layout's modules keep their own: app-panels.ts's tabs left and instance cache,
+  group-apps.ts's groups' apps, chat-frames.ts's frames and the turns seen open, slots.ts's placed apps, side.ts's
+  list shape, work.ts's top row's height, the chat view picked -- each its own key in this browser where kept.
+- *Frames moved.* None, in the flows a new browser test follows in three engines (e2e/frames-kept.spec.ts: screen
+  tabs and tasks switched, a task's own tabs, a bar dragged, a panel moved by its menu, two panes minimized and shown
+  whole, a new tab, Settings, the Monitor): no frame loads twice, none is taken out of the page and put back -- what
+  step 9 and Settings' page fixed (the new tab's and Settings' frames kept in the work area's box). Frames are made
+  anew where the page drops one: a pane beside the page's own, closed or its task left (Chat's frame made again when
+  it is shown again), an app's panel whose instance moved to another group.
+- *Chrome built by hand.* index.html's top bar and the logo's menu (its buttons wired by look.ts, notify/page.ts,
+  manage.ts, settings-app.ts, data.ts's setLive, home-drawn.ts), the tab bar (tabs.ts, tab-map.ts, tab-look.ts), the
+  task's strip (tasks.ts), the work area's well, cards and empty box (work.ts, cards.ts), the panes' heads (pane.ts,
+  heads.ts, index.html's #pane-here: drawn under Chat's frame, which has its own), the list column's grips (side.ts),
+  a move's cover and a drag's label (move.ts, moves.ts), the palette and the status items (contributions/), a panel's
+  ×, minimize, "⋯" and one-line bar (apps/host.ts) and the popups' frames (popups.ts). React already: the counts
+  (Totals.tsx), the list's buttons (SideButtons.tsx), the menus (Pops.tsx, Radix's), the computer's leave (Leave.tsx),
+  each a mount of the one root drawn into a node the hand-built code made.
+- *The home read but through home.watch.* GET /api/home (each refresh), /api/stream (the home whole, then patches),
+  GET /api/apps?gatherer= for a group's instances -- three private routes -- and, in a snapshot, the home inside it.
+  What the browser tests fake of the page's home they fake on those routes (homeAs, homeRouted, streamHome,
+  streamsAsRequests, task-home.ts, app-home.ts; 22 spec files), as do the app repositories' own (the Browser's, the
+  LaTeX editor's and Notes': `page.route("**/api/home")` and /api/stream aborted; a group's apps by /api/apps?gatherer=).
+
+**The phases**, each landable on its own and checked on its own -- every check (the Python suite, the front end's,
+`pnpm e2e` in three engines, the desktop app's e2e) and the measures below, before and after -- in the order that
+lowers risk: what nothing reaches first, then what moves a route, then what moves the layout's state, the chrome last.
+
+1. **What nothing reaches, gone.** Every item of the survey's first point that has no caller: features/page's old
+   draws (the signatures but the counts', patch, keepingPlace, fitBox, drawingPane, renderMain, panel.ts and the
+   layout's `L.panel.connect()`), the Pane record's and the state's old-Chat fields, `PANE`, core/ui's frame.tsx and
+   node.tsx, code.ts's handler and clock, `useShown`, `usePlatform`'s copy, TanStack Query, types.ts's dead names, the
+   registry's members no one calls. Nothing the reader sees changes; nothing a route answers. The frames' browser test
+   lands with it, so every later phase keeps it.
+2. **The apps' routes onto the page's connection.** The apps found and a group's instances (`apps.list`), an instance
+   opened (`apps.open`), a handler's call (`apps.handle`), an instance's word (`apps.watch`), an app's setting
+   (`apps.choose`). Then stream.ts carries the home alone. Galaxia's shipped test helpers fake the apps found and a
+   group's apps on the page's connection; the app repositories' tests that faked /api/apps?gatherer= move onto them
+   (a commit each, for the coordinator to push).
+3. **The home through home.watch.** The page follows its home as every first party panel does (@galaxia/kit/home's
+   followHome on the page's own connection), asked from index.html's head as the Sidebar's is, so the first draw waits
+   on no more than GET /api/home did; Pause the follow stopped. /api/ws's multiplexer and its EventSource fallback go
+   (the route stays for the platform's other clients and tests). The shipped helpers fake the page's home on its
+   connection; the Browser's, the LaTeX editor's and Notes' tests move onto them.
+4. **core/api gone.** galaxia.ts and its fake to core/galaxia/; the types the page reads (the home's, the apps') from
+   the schema to core/model, the rest of types.gen.ts gone; home-patch.ts's re-export gone (@galaxia/protocol's).
+5. **One layout store.** shadow's Layout, the panes' state (what each pane shows, its view, its size: not its nodes)
+   and the page's selection in one zustand store, core/store/layout.ts, its actions the model's rules (model.ts,
+   plan.ts, tree.ts are pure); the nodes and frames kept by the frame host by their item's key, never by the store.
+   The home's one copy (`usePage`'s), `usePlatform` gone.
+6. **React chrome, the frame host.** The top bar, the logo's menu, the tab bar, the task strips, the work area's well
+   and its empty box: the App's JSX over the stores, the theme a provider over core/store/theme.ts; every panel's
+   frame rendered by one host, keyed, in one stable parent per place, placed by position -- the frames' test as it is.
+   index.html then holds `#app` and the snapshot's data alone.
+7. **The glue gone.** app/links/ and LayoutPage, and the registry for the compositor's own calls (its modules import
+   one another inside its folder, the boundary lint saying so), core/page's helpers barrel, features/page.
+
+**Measured** for each, on two checkouts side by side (main's and the branch's, each its page built, the browser tests'
+home), in Chrome: the first draw after a page load (tests/probe/panel_start_speed.py: the tab bar, the Sidebar's rows,
+Chat's pane), a screen tab switched and a bar dragged (tests/probe/layout_speed.py: the press to the first frame showing
+the other tab's actor in Chat's frame; each move of the bar between two panes to the first frame with the page's own
+pane at its new width; the page's own JS heap once settled), and every shipped panel open (tests/probe/busy_app.py
+--memory: the renderers' count and footprint).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
