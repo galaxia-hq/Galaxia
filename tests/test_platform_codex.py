@@ -24,9 +24,10 @@ THREAD = "01a16f39-7f0a-7531-a545-d854579d7d68"
 # codex exec --json does: the thread (THREAD, or the one resumed), the reply, the turn's end. Run
 # interactively it records its turn's call in the gatherer's database as ag's hook would: in the channel
 # ag was given (`--channel`, else the thread's own), naming the thread where that is not the channel --
-# and ag's read for it.
+# and ag's read for it -- through ag's store, into the database as it finds it: where processes can be
+# told apart (/proc), the platform's launch made it already, claiming the session for the process it ran.
 FAKE_AG = textwrap.dedent("""
-    import json, os, sqlite3, sys, time
+    import json, os, sys, time
     log = open(os.environ["FAKE_AG_LOG"], "a")
     argv = sys.argv[1:]
     gatherer = argv[argv.index("--gatherer") + 1]
@@ -44,24 +45,22 @@ FAKE_AG = textwrap.dedent("""
         sys.exit(0)
     log.write(json.dumps({"argv": argv, "cwd": os.getcwd()}) + "\\n"); log.flush()
     channel = argv[argv.index("--channel") + 1] if "--channel" in argv else thread
-    path = os.path.join(os.environ["AG_HOME"], "gatherers", gatherer, "context.db")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    conn = sqlite3.connect(path)
-    conn.executescript("CREATE TABLE IF NOT EXISTS event_types (event_type_id INTEGER PRIMARY KEY, name TEXT UNIQUE);"
-                       "CREATE TABLE IF NOT EXISTS events (row_id INTEGER PRIMARY KEY, event_type_id INT, "
-                       "payload_json TEXT, p_channel TEXT); INSERT OR IGNORE INTO event_types (name) VALUES ('model_call');")
+    sys.path.insert(0, %(root)r)
+    from ag.ag_harness.store import operations, paths, schema
+    from ag.ag_interface import Event, EventType, Property
+    with paths.at(os.environ["AG_HOME"]):
+        conn = schema.connect(gatherer)
     call = {"kind": "turn", "harness": "codex", "run": str(os.getpid()), **({"session": thread} if thread != channel else {})}
-    conn.execute("INSERT INTO events (event_type_id, payload_json, p_channel) VALUES ((SELECT event_type_id FROM "
-                 "event_types WHERE name = 'model_call'), ?, ?)", (json.dumps(call), channel))
-    conn.execute("CREATE TABLE IF NOT EXISTS _reads (read_id INTEGER PRIMARY KEY, p_channel TEXT, p_cwd TEXT, run TEXT)")
-    conn.execute("INSERT INTO _reads (p_channel, p_cwd, run) VALUES (?, ?, ?)", (channel, os.getcwd(), str(os.getpid())))
-    conn.commit(); conn.close()
+    made = operations.register_type(conn, EventType("model_call", (Property("channel"), Property("cwd"))))
+    operations.insert(conn, Event(made, call, tokens=1, properties={"channel": channel}), None)
+    operations.record_read(conn, {"channel": channel, "cwd": os.getcwd()}, [], manager="fake", run=str(os.getpid()))
+    conn.close()
     os.write(1, b"fake codex\\r\\n")
     while True:
         got = os.read(0, 1024)
         if not got or got == b"\\x04":
             sys.exit(0)
-""") % {"thread": THREAD}
+""") % {"thread": THREAD, "root": os.path.dirname(os.path.dirname(os.path.abspath(__file__)))}
 
 
 class CodexBase(unittest.TestCase):
