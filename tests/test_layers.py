@@ -10,6 +10,8 @@ import inside a function counts as much as one at the top.
                           the home, <home>/agent_layer/, nor its database (step 13: its store's)
     model                 galaxia/agents/model (step 19b): the agent layer's typed records, which every part of it
                           imports, import the standard library alone -- no part of the agent layer, no I/O
+    api                   galaxia/agents/api (step 19b): AgentAPI, the boundary -- no part of the agent layer imports
+                          it; the agent service (service.py) serves it
     core                  galaxia/core (step 18): imports nothing of the layers above it -- application_layer, ag,
                           galaxia.agents -- which both reach it the same way; and the supervisor, galaxia/supervisor,
                           imports nothing of Galaxia at all, not even core: the standard library alone
@@ -207,6 +209,18 @@ class LayersTest(unittest.TestCase):
         found = {(os.path.relpath(path, ROOT), module) for path in _files(os.path.join("galaxia", "agents", "model"))
                  for module in _imported(path)
                  if _top(module) not in stdlib and module != own and not module.startswith(own + ".")}
+        self.assertEqual(found, set())
+
+    def test_no_part_of_the_agent_layer_imports_its_api(self):
+        """AgentAPI (galaxia/agents/api) is the agent layer's boundary: the application imports it, the agent service
+        serves it (service.py), and no part of the agent layer imports it -- the model holds what they share."""
+        found = set()
+        for path in _files(os.path.join("galaxia", "agents")):
+            rel = os.path.relpath(path, ROOT)
+            if rel.startswith(os.path.join("galaxia", "agents", "api") + os.sep) or \
+                    rel == os.path.join("galaxia", "agents", "service.py"):
+                continue
+            found |= {(rel, m) for m in _imported(path) if m == "galaxia.agents.api" or m.startswith("galaxia.agents.api.")}
         self.assertEqual(found, set())
 
     def test_the_supervisor_imports_nothing_of_galaxia(self):

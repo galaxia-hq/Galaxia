@@ -3496,6 +3496,18 @@ As built (step 19b, phases 1-2: the model and the store):
   old code would read an app's agent's attachment as no role). home_kit/ is gone from the tree (a `__pycache__` left in
   it by a pull is harmless: no module imports it). agent_layer/runtime/edit_guard.py stays where it is: running Claude
   Code agents attached to an app run it by its path (their --settings), before every edit.
+- *Measured* (scratchpad step19b/measure/: measure_store.py, step 19's measure18/19.py and measure_view.py; before
+  origin/main aa5597ac, after phases 1-2; two rounds each, alternating, an M-series Mac shared with other test runs):
+  on a copy of the live home (agents.db of 538 agents, the 3.6 GB log) an agent's row as the runtime reads it for each
+  command 0.10-0.11 -> 0.11-0.13 ms (the store's, its group from the log's records; 0.55 ms before those were read
+  through one kept connection), every agent read (what the registry's list and the home read start from) 1.5-1.6 ->
+  2.4-2.6 ms, the home read whole (in-process, warm) 3.4-3.7 -> 3.4-4.3 s (noise: the same code but the start); under
+  the supervisor with the stub, an agent's start to a usable pane 9.4-9.5 -> 9.2-10.3 ms, the first model call to its
+  upstream 97-127 -> 93-97 ms (hook and context 9.2-9.3 -> 9.0-9.5), an event stored to its stream woken 36.6 ->
+  36.5-36.8 ms; on the copy, Chat's first open of its longest session (111,800 events) 78-82 -> 90-114 ms (a
+  process's first read; under load, 536-699 -> 579-932 ms both), warm 68-103 -> 72-134 ms, each page after 17-43 ->
+  17-32 ms, the biggest body whole 1.6-2.1 -> 1.8-2.0 ms, an update told and read 1.2-3.8 -> 1.7-3.9 ms -- the events'
+  code unchanged by these phases.
 
 As built (step 19b, phase 3 begun: the view):
 
