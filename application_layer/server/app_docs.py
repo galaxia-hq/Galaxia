@@ -15,9 +15,10 @@ text, is too large, has changed meanwhile, ...
                     resolve(path, root)
     a file open     open(path, root, conn, client, hold) -> Joined; edit, aware, save, settle, clear_zone, hold, state
     an actor's      view(path, root, channel) -> text; put(path, root, seen, wanted, by, how): an actor's change put
-    change          into the open file -- "live", at once (written to the file too), what meets the lines the pages
-                    are editing held for them; or "propose", each change held for them to accept or reject (accepted,
-                    written to the file) -- `view` then the text with that actor's proposals in
+    change          into the file -- "live", at once (written to the file too), what meets the lines the pages are
+                    editing held for them; or "propose", each change held for them to accept or reject (accepted,
+                    written to the file) -- `view` then the text with that actor's proposals in. A file no page has
+                    open is opened for them, and stays open while what was put in waits for a page to settle it
     actors          changes(gatherer, channel, path, since, cwd); writers(dirs, since)
 
 What a stream of an open file sends (Joined.take), each (name, value):
@@ -73,9 +74,10 @@ class Docs(ABC):
     @abstractmethod
     def listing(self, directory: str, root: str, since: Optional[float] = None) -> dict:
         """The folder's entries: {dir, entries: [{name, dir, size, mtime, pages (open in how many), dirty, conflicts,
-        pending (0: agent branches were removed), writers: [{gatherer, channel, at, how}], waiting (the actors whose
-        changes to it wait for the reader: a proposal, a conflict): [{gatherer, channel}]}], more}, ... `since`: the
-        writers since then (seconds; none: the last half hour)."""
+        proposed (actors' proposals waiting in it, open by a page or not: a folder's, in the files in it), pending (0:
+        agent branches were removed), writers: [{gatherer, channel, at, how}], waiting (the actors whose changes to it
+        wait for the reader: a proposal, a conflict): [{gatherer, channel}]}], more}, ... `since`: the writers since
+        then (seconds; none: the last half hour)."""
 
     @abstractmethod
     def about(self, path: str, root: str) -> dict:
@@ -114,14 +116,16 @@ class Docs(ABC):
 
     @abstractmethod
     def view(self, path: str, root: str, channel: Optional[str] = None) -> str:
-        """The open file's text -- with the proposals of the actor `channel` in, each in place of its lines."""
+        """The file's text, as the pages have it -- with the proposals of the actor `channel` in, each in place of its
+        lines. A file no page has open is opened for it (and closed again as one its last page left)."""
 
     @abstractmethod
     def put(self, path: str, root: str, seen: str, wanted: str, by: Dict[str, Any], how: str) -> dict:
-        """An actor's change to the open file: `wanted`, the whole text as it wants it, made of `seen` (its `view`:
-        with its own proposals in, for "propose") -- merged onto what changed meanwhile, refused where that meets
-        it. `by`: who it is ({channel, gatherer, ...}, kept on what is held: a conflict's `agent`). `how`: "live" or
-        "propose" (module doc) -> {landed (changes put in), held, proposed (conflict ids), state}."""
+        """An actor's change to the file: `wanted`, the whole text as it wants it, made of `seen` (its `view`: with
+        its own proposals in, for "propose") -- merged onto what changed meanwhile, refused where that meets it. `by`:
+        who it is ({channel, gatherer, ...}, kept on what is held: a conflict's `agent`). `how`: "live" or "propose"
+        (module doc) -> {landed (changes put in), held, proposed (conflict ids), state}. A file no page has open is
+        opened for it, and stays open while what it holds waits for a page to settle it."""
 
     @abstractmethod
     def edit(self, path: str, root: str, conn: str, update: bytes) -> dict:

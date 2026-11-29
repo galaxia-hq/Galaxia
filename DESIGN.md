@@ -2790,6 +2790,14 @@ Agent branches were removed from Galaxia after 1.2; their three calls stay until
 call: `docs.branches` answers [], `docs.approve` and `docs.decide` refuse (not_found: no actor works on a branch), and a
 listing's entries keep `pending`, always 0.
 
+The shared files since (2026-11-29): an editor's mode covers every file of its folder, open there or not
+(galaxia-fileedit from 0.1.2: in Review an agent's change to a file no page has open is a proposal too; Hands off
+refuses it; the edit guard covers the folder in both). So `docs.view` and `docs.put` open a file no page has open --
+kept open while what an actor put in waits for a page to settle it, closed as one its last page left -- and a listing's
+entries count the actors' proposals waiting in each, open or not (`proposed`: a folder's, in the files in it). No call
+was added: an answer gains a field, and a call that refused a file not open now opens it, as a 1.x may. The editor
+finds the files with proposals through the listing, folder by folder (its `edit/proposals`).
+
 ### Apps: the platform
 
 How the server runs apps, under the contract above. (What app_kit's design said and is still so, kept here when app_kit
