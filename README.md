@@ -1,8 +1,8 @@
 # Galaxia
 
 Galaxia runs coding agents (Claude Code, Codex, Antigravity, OpenCode, Pi) and the applications around them: the
-platform, its apps, and the tools agents call. It is built on ag, the context manager (`ag/`), and harness_kit, what
-is known of each harness (`galaxia/agents/harnesses/`).
+platform, its apps, and the tools agents call. It is built on ag, the context manager (`ag/`), and the harnesses'
+classes, everything Galaxia knows of each harness and how it is started (`galaxia/agents/harnesses/`).
 
 It is organized in two layers, described in [DESIGN.md](DESIGN.md):
 
@@ -16,15 +16,17 @@ It is organized in two layers, described in [DESIGN.md](DESIGN.md):
 
 This repository started as a copy of `actor-gatherer` and is being reorganized stage by stage (DESIGN.md, "Plan").
 From stage 8 (step 14) to step 15 ag and harness_kit were a dependency, a repository of their own
-(github.com/szeighami/ag); since step 16 they are back in, with their history, until steps 17-19 move them into the
-agent layer and core (DESIGN.md, "Steps 16-21: one repo, the plan").
+(github.com/szeighami/ag); since step 16 they are back in, with their history, and since step 17 harness_kit and
+ag's harness integrations are galaxia/agents/harnesses/, a folder and a class per harness, until steps 18-21 move the
+rest into the agent layer and core (DESIGN.md, "Steps 16-21: one repo, the plan").
 
 ## Layout
 
 ```
-ag/                  ag, the context manager: the `ag` command, the hook servers and the store, the policies and
-                     pollers, each harness's integration (ag/integrations/)
-galaxia/agents/harnesses/         what is true of each harness without ag: its calls, its own text, its tools (galaxia/agents/harnesses/DESIGN.md)
+ag/                  ag, the context manager: the `ag` command, the hook server and the store, the policies and
+                     pollers, what every harness's integration shares (ag/integrations/tools/)
+galaxia/agents/harnesses/  a folder and a class per harness: its facts (its calls, its own text, its tools), its
+                     adaptor and hook, its launch -- the one launch path (launching.py) -- and the stub for tests
 agent_layer/         the agent layer: runs agents, keeps what each is doing, coordinates them; agent_layer.api is
                      the one way in
 application_layer/   the application layer:
@@ -47,14 +49,14 @@ frontend/            the front end: one pnpm workspace, at the root (pnpm-worksp
   packages/kit/        the panel kit (galaxia.js, kit.js, kit.css, their types), built into what the server serves at
                        /_galaxia/
 tests/               the Python tests (the front end's own are in its packages)
-ag_tests/            ag's and harness_kit's own tests, a suite of their own: Python, its TypeScript plugins' (ts/),
+ag_tests/            ag's and the harnesses' own tests, a suite of their own: Python, its TypeScript plugins' (ts/),
                      the harnesses' recorded fixtures (fixtures/harnesses/)
 ```
 
 ## Develop
 
 ```
-python3 -m venv .venv && .venv/bin/pip install -e ".[platform]"   # Galaxia, ag and harness_kit with it
+python3 -m venv .venv && .venv/bin/pip install -e ".[platform]"   # Galaxia, ag and the harnesses with it
 .venv/bin/python -m application_layer.server.page_build             # the workspace installed, the page built
 ```
 
@@ -100,4 +102,4 @@ and which outlives it (`GALAXIA_AGENT_API=in-process` keeps them in the platform
 
 `.github/workflows/tests.yml` runs every check above on each pull request, ag's own suite as a job of its own, on Linux
 and macOS. Each app repository's CI checks Galaxia out with a read-only deploy key of this repository's (its secret
-`GALAXIA_DEPLOY_KEY`) and installs it, ag and harness_kit with it.
+`GALAXIA_DEPLOY_KEY`) and installs it, ag and the harnesses with it.

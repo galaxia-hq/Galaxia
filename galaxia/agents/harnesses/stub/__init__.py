@@ -39,7 +39,7 @@ def command() -> List[str]:
     """What runs in a harness's place: VARIABLE's command, or the stand-in, on this Python, for "1"."""
     given = os.environ.get(VARIABLE, "").strip()
     if given in ("", "0", "1", "on", "true"):
-        return [sys.executable, STAND_IN]
+        return [sys.executable, "-I", "-S", STAND_IN]       # standard library only: no site to load
     return shlex.split(given)
 
 

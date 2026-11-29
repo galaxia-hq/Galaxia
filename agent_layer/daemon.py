@@ -477,7 +477,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         from galaxia.agents.harnesses import launching
         for problem in launching.config_problems(os.path.join(home, "ag")):   # no agent of it starts until it is fixed
             say(f"no agent of this harness can start: {problem}")
-        daemon.run()
+        from agent_layer.runtime import launch
+        threading.Thread(target=launch.own_ag, name="own-ag", daemon=True).start()   # asked once, ahead of the first
+        daemon.run()                                                                 # agent's start, not during it
         return 0
     finally:
         try:
