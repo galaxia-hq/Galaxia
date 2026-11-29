@@ -6,6 +6,7 @@
 // changed (render), and the page's state said in the settings panel (setLive). What it draws is the features' (./link.ts).
 import { galaxia } from "../../core/features";
 import { SNAPSHOT, state } from "../../core/page/state";
+import { useChrome } from "../../core/store/chrome";
 import { layoutState } from "../../core/store/layout";
 import { clock } from "@galaxia/ui/format";
 import { signature } from "../../core/page/dom";
@@ -117,10 +118,7 @@ export const mainSignature = (p: Pane): string => {
 /** The page's state, in the settings panel: its dot green while live, amber paused, red on an error; the logo's title
  * says it. */
 export const setLive = (text: string): void => {
-  (document.getElementById("live") as HTMLElement).textContent = text;
-  const st = /^Live/.test(text) ? "live" : text === "Paused" ? "paused" : /^Not /.test(text) ? "error" : "";
-  for (const n of document.querySelectorAll<HTMLElement>(".state-dot")) n.dataset.state = st; // the settings panel's
-  (document.getElementById("about-btn") as HTMLElement).title = `Settings · ${text}`;
+  if (useChrome.getState().live !== text) useChrome.setState({ live: text }); // (drawn by the App: app/Chrome.tsx)
 };
 /** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {

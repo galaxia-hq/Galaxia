@@ -1,8 +1,10 @@
-// THE PAGE'S OWN PARTS, as the App draws them once (step 12, phase 6): what index.html held before -- the top bar
-// (the logo, its menu, every actor full screen, the counts, the tabs' place, the apps' status), the list's column (its
-// buttons, its grip) and the work area (its top row, the panes, the page's own pane). Drawn once, never again: the
-// layout's modules find each part by its id or class as the page starts (after this draw: App.tsx), and put what they
-// draw in them (the tabs in #tab-slot, the panes beside in #panes, the Sidebar's frame in .side, ...).
+// THE PAGE'S OWN PARTS, as the App draws them (step 12, phase 6): what index.html held before -- the top bar (the logo,
+// its menu, every actor full screen, the counts, the tabs' place, the apps' status), the list's column (its buttons,
+// its grip) and the work area (its top row, the panes, the page's own pane). The logo's menu drawn over its store
+// (core/store/chrome.ts: open or not, the page's state said, the picks shown); the rest drawn once: the layout's modules
+// find each part by its id or class as the page starts (after this draw: App.tsx), and put what they draw in them (the
+// tabs in #tab-slot, the panes beside in #panes, the Sidebar's frame in .side, ...).
+import { liveState, useChrome } from "../core/store/chrome";
 import { LOGO } from "./logo";
 
 const X = (
@@ -24,8 +26,11 @@ const X = (
  * it; this page's own choices it has no call for (Chat's, the notifications'); the hook servers; the groups' and apps'
  * managers; at its foot, whether it is live and the home it shows. */
 function About() {
+  const { about, live, earlier, heed } = useChrome();
+  const pick = (on: boolean) => (on ? "true" : "false");
+  const heeds = (what: "actors" | "system", on: boolean) => (heed ? pick(heed[what] === on) : undefined);
   return (
-    <div className="about" id="about" hidden>
+    <div className="about" id="about" hidden={!about}>
       <div className="about-head">
         <h3>Settings</h3>
         <button className="about-x" id="about-x" type="button" title="Close (Esc)" aria-label="Close settings">
@@ -47,6 +52,7 @@ function About() {
               type="button"
               data-earlier-pick="messages"
               title="Your messages only · click one to show the replies"
+              aria-pressed={pick(earlier === "messages")}
             >
               Messages only
             </button>
@@ -54,6 +60,7 @@ function About() {
               type="button"
               data-earlier-pick="whole"
               title="With the agent's replies · click a message to fold them"
+              aria-pressed={pick(earlier === "whole")}
             >
               Whole
             </button>
@@ -71,10 +78,16 @@ function About() {
               type="button"
               data-heed="actors:on"
               title="Also notify when an actor is waiting for you or stops on an error"
+              aria-pressed={heeds("actors", true)}
             >
               Actors too
             </button>
-            <button type="button" data-heed="actors:off" title="Only app notifications">
+            <button
+              type="button"
+              data-heed="actors:off"
+              title="Only app notifications"
+              aria-pressed={heeds("actors", false)}
+            >
               Apps only
             </button>
           </div>
@@ -83,10 +96,16 @@ function About() {
               type="button"
               data-heed="system:on"
               title="Also show a system notification when the platform isn't in front"
+              aria-pressed={heeds("system", true)}
             >
               On this computer too
             </button>
-            <button type="button" data-heed="system:off" title="Only in the platform">
+            <button
+              type="button"
+              data-heed="system:off"
+              title="Only in the platform"
+              aria-pressed={heeds("system", false)}
+            >
               In the platform only
             </button>
           </div>
@@ -124,8 +143,10 @@ function About() {
       <div className="about-foot">
         <div className="row">
           <span className="live">
-            <span className="state-dot" id="state-dot-2"></span>
-            <span id="live" role="status"></span>
+            <span className="state-dot" id="state-dot-2" data-state={live ? liveState(live) : undefined}></span>
+            <span id="live" role="status">
+              {live}
+            </span>
           </span>
           <button id="pause" type="button" title="Pause live updates (agents keep running)">
             Pause
@@ -140,6 +161,8 @@ function About() {
 /** The page's top bar, across it: its mark and name -- a click, its settings -- every actor over the whole page (a
  * button), how many actors do what, then the screen's tabs (tabs.ts puts its bar in #tab-slot), the apps' status. */
 function TopBar() {
+  const about = useChrome((s) => s.about);
+  const live = useChrome((s) => s.live);
   return (
     <div className="topbar" id="topbar">
       <div className="about-wrap">
@@ -147,10 +170,10 @@ function TopBar() {
           className="about-btn brand-btn"
           id="about-btn"
           type="button"
-          aria-expanded="false"
+          aria-expanded={about ? "true" : "false"}
           aria-controls="about"
           aria-label="Settings"
-          title="Settings"
+          title={live ? `Settings · ${live}` : "Settings"}
         >
           <span className="brand-mark" dangerouslySetInnerHTML={{ __html: LOGO }} />
           <span className="cfg-flag" id="cfg-flag" hidden>

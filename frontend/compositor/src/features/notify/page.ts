@@ -18,6 +18,7 @@ import { apps } from "../apps/provide";
 import { home, layout } from "../layout/provide";
 import { shell } from "../layout/shell";
 import * as prefs from "../../core/prefs";
+import { useChrome } from "../../core/store/chrome";
 import { SNAPSHOT, state } from "../../core/page/state";
 import { frames } from "../../core/page/frames";
 import type { AppNotice } from "../../core/page/types";
@@ -84,10 +85,7 @@ function setHeed(what: keyof Heed, on: boolean) {
   void giveHeed();
 }
 function drawHeed() {
-  for (const b of document.querySelectorAll<HTMLElement>("[data-heed]")) {
-    const [what, v] = (b.dataset.heed as string).split(":");
-    b.setAttribute("aria-pressed", String(heed[what as keyof Heed] === (v === "on")));
-  }
+  useChrome.setState({ heed: { actors: heed.actors, system: heed.system } }); // (its buttons pressed so: the App's)
   drawLeave(heed.system);
 }
 

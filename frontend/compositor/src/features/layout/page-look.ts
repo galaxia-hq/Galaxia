@@ -6,22 +6,17 @@ import * as prefs from "../../core/prefs";
 import { avatarMode, keepAvatarMode } from "../../core/page/avatar";
 import { useTheme, type ThemePick } from "../../core/store/theme";
 import { galaxia } from "../../core/features";
+import { useChrome } from "../../core/store/chrome";
+import { flushSync } from "react-dom";
 import { layout } from "./provide";
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 /** The pick a press in `ev` was on: the value of `attr` on the button pressed, if one. */
 const picked = (ev: Event, attr: string): HTMLElement | null =>
   (ev.target as Element | null)?.closest<HTMLElement>(`[${attr}]`) ?? null;
-/** The buttons of a pick (`data-<name>-pick`) pressed or not as `value` is. */
-const pressed = (attr: string, value: string, of: (b: HTMLElement) => string | undefined) => {
-  for (const b of document.querySelectorAll<HTMLElement>(`[${attr}]`))
-    b.setAttribute("aria-pressed", of(b) === value ? "true" : "false");
-};
-
-/** The platform's panel opened or closed. */
+/** The platform's panel opened or closed: drawn so at once (the App's, over core/store/chrome.ts). */
 export function setAbout(open: boolean): void {
-  $("about").hidden = !open;
-  $("about-btn").setAttribute("aria-expanded", open ? "true" : "false");
+  if (useChrome.getState().about !== open) flushSync(() => useChrome.setState({ about: open }));
 }
 
 // Light, dark, or the system's: kept in this browser, the page is dark until one is picked. "system": the system's look,
@@ -35,8 +30,7 @@ export function setTheme(pick: string | null | undefined, keep: boolean): void {
   if (pick !== "light" && pick !== "dark") pick = "system";
   themePick = pick;
   const shown = pick === "light" || pick === "dark" ? pick : systemDark() ? "dark" : "light";
-  document.documentElement.dataset.theme = shown;
-  useTheme.setState({ pick: pick as ThemePick, shown });
+  flushSync(() => useTheme.setState({ pick: pick as ThemePick, shown })); // (set on the page at once: app/Theme.tsx)
   if (keep) prefs.setText(THEME_KEY, pick);
   window.dispatchEvent(new Event("ag-theme"));
 }
@@ -60,7 +54,7 @@ const EARLIER_KEY = "ag-platform-chat-earlier";
 export let earlierTurns = "messages";
 export function setEarlierTurns(pick: string | null | undefined, keep: boolean): void {
   earlierTurns = pick === "whole" ? "whole" : "messages";
-  pressed("data-earlier-pick", earlierTurns, (b) => b.dataset.earlierPick);
+  useChrome.setState({ earlier: earlierTurns as "messages" | "whole" }); // (its buttons pressed so: the App's)
   if (!keep) return;
   prefs.setText(EARLIER_KEY, earlierTurns);
   const chat = layout.agentApp(); // (the app of the agent slot: Chat)
@@ -69,10 +63,7 @@ export function setEarlierTurns(pick: string | null | undefined, keep: boolean):
       .choose(chat, { settings: { earlier_turns: earlierTurns } })
       .catch((e: Error) => setAboutSaid(`Not kept: ${e.message}`));
 }
-const setAboutSaid = (text: string) => {
-  const live = document.getElementById("live");
-  if (live) live.textContent = text;
-};
+const setAboutSaid = (text: string) => useChrome.setState({ live: text });
 
 /** The page's look as Settings picks it (the system tier's `config.look`, the page's own to answer: the shell's `look`,
  * features/apps/shell-calls.ts): `theme` and `avatars`, each given set and kept in this browser -> both as they are
@@ -101,7 +92,7 @@ export function startLook(): void {
     if (b) setEarlierTurns(b.dataset.earlierPick, true);
   });
   setTheme(prefs.text(THEME_KEY) || "dark", false);
-  $("about-btn").addEventListener("click", () => setAbout(!!$("about").hidden));
+  $("about-btn").addEventListener("click", () => setAbout(!useChrome.getState().about));
   $("about-x").addEventListener("click", () => setAbout(false)); // its own ×, as Esc
   document.addEventListener("click", (ev) => {
     if (!(ev.target as Element).closest(".about-wrap")) setAbout(false);
