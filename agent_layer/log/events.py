@@ -215,7 +215,8 @@ def _read(typ: str, parts: List[dict], properties: dict, text: Optional[str], ha
             if cwd is not None:
                 p["files"] = readings.result_reading(p, started, cwd, rules)
     if typ == "user_message" and not (properties.get("kind") and properties.get("words") is not None):
-        kind, words = harness_kit.words(text or "", harness)
+        said = next((p.get("text") or "" for p in parts if p.get("kind") == "text" and p.get("role") == "user"), None)
+        kind, words = harness_kit.words(said if said is not None else text or "", harness)   # (its words as sent)
         properties["kind"], properties["words"] = kind, words
 
 
@@ -279,6 +280,18 @@ def _rows(conn, cols: _Columns, channel: str, first: int, upper: int, ids: Optio
         where = f"ifnull(e.{data.CHANNEL}, '') = ? AND e.row_id >= ? AND e.row_id <= ?"
         head = [channel, first, upper]
     return conn.execute(f"{cols.select} WHERE {where}{kinds} ORDER BY e.row_id LIMIT ?", [*head, *args, n]).fetchall()
+
+
+def _touches(conn, cols: _Columns, channel: str, calls: Sequence[str], top: int) -> list:
+    """The channel's file touches of the calls `calls`, oldest first, wherever they were stored (an older gatherer's,
+    copied in after the rest): by the touches' ids, ag's hook's -- "file_touched:<call>:<how>:<path>" -- from the
+    index of ids alone."""
+    out = []
+    for cid in dict.fromkeys(str(c) for c in calls if c):
+        out += conn.execute(f"{cols.select} WHERE e.event_id >= ? AND e.event_id < ? AND e.row_id <= ? "
+                            f"AND ifnull(e.{data.CHANNEL}, '') = ?",
+                            (f"file_touched:{cid}:", f"file_touched:{cid};", top, channel)).fetchall()
+    return sorted(out, key=lambda r: r[0])
 
 
 def _by_type(conn, channel: str, ids: Sequence[int]) -> bool:
@@ -387,7 +400,7 @@ def reads(conn, channel: str, after: int, first: int, limit: int) -> Tuple[List[
 def page(conn, channel: str, after: int = 0, before: Optional[int] = None, types: Optional[Sequence[str]] = None,
          skip: Optional[Sequence[str]] = None, turns: Optional[int] = None, limit: int = LIMIT,
          preview: Optional[int] = PREVIEW, stored: bool = False, reads_after: Optional[int] = None,
-         cwd: Optional[str] = None) -> dict:
+         cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None) -> dict:
     """A page of the channel's events (module doc): those after row `after` and before row `before` (None: to the
     newest), of `types` alone (None: any) and none of `skip`, `limit` at most -- from the `turns`-th newest message
     that opens a turn (`openings`), where that is later; a conversation's event its parts alone, or with its text and
@@ -395,7 +408,8 @@ def page(conn, channel: str, after: int = 0, before: Optional[int] = None, types
     reads_next, reads_more}: `next` the cursor -- every event of the channel from `first` to it is in this page --,
     `more` whether events past `limit` come before `before`; `reads` the channel's model calls after `reads_after`
     (`reads`; None: none read). Read in the session's directory `cwd` (None: not), each call's reading of files too
-    (`_read`, `_event`)."""
+    (`_read`, `_event`). `calls`: the file touches of these calls alone, wherever they were stored (`_touches`), the
+    page's cursor where it was."""
     after = max(0, int(after or 0))
     limit = max(1, min(int(limit), MOST))
     preview = None if preview is not None and preview <= 0 else preview      # (0: none cut, as with None)
@@ -415,6 +429,12 @@ def page(conn, channel: str, after: int = 0, before: Optional[int] = None, types
     upper = top if before is None else min(top, int(before) - 1)
     ids = None if types is None else [cols.ids[t] for t in types if t in cols.ids]
     skipped = [cols.ids[t] for t in skip or () if t in cols.ids]
+    if calls is not None:
+        rows = _touches(conn, cols, channel, calls, top)
+        harness = harness_of(conn, channel)
+        out.update(events=[_event(r, cols, channel, harness, preview, stored, _Calls(conn, channel, harness, cols), cwd)
+                           for r in rows], first=first, withdrawn=withdrawn(conn, channel))
+        return out
     rows = _rows(conn, cols, channel, first, upper, ids, skipped, limit + 1)
     more = len(rows) > limit
     rows = rows[:limit]

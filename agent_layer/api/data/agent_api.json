@@ -2035,7 +2035,7 @@
   },
   "events": {
    "group": "history",
-   "doc": "A page of the agent's events (`EventPage`; agent_layer/log/events.py): after row `after` (its cursor) and before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`, `limit` at most -- or from the `turns`-th newest message that opens a turn (a long session's first read: its latest turns' rows), where that is later. Each event as it was stored, a conversation's as its harness's rules read it (`parts`; its text and payload too with `stored`), every body longer than `preview` characters cut to it (None: none), but the user's and the model's words and its thinking. With them the agent's events withdrawn now, and its model calls after read `reads_after` (-1: from the one before the page's first row; None: none). Read in the session's directory `cwd`, each call's reading of files too (`files` in its parts, a file touch's `reading`). `group`: as the history calls'.",
+   "doc": "A page of the agent's events (`EventPage`; agent_layer/log/events.py): after row `after` (its cursor) and before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`, `limit` at most -- or from the `turns`-th newest message that opens a turn (a long session's first read: its latest turns' rows), where that is later. Each event as it was stored, a conversation's as its harness's rules read it (`parts`; its text and payload too with `stored`), every body longer than `preview` characters cut to it (None: none), but the user's and the model's words and its thinking. With them the agent's events withdrawn now, and its model calls after read `reads_after` (-1: from the one before the page's first row; None: none). Read in the session's directory `cwd`, each call's reading of files too (`files` in its parts, a file touch's `reading`). `calls`: the file touches of these calls alone, wherever they were stored. `group`: as the history calls'.",
    "params": [
     {
      "name": "agent",
@@ -2120,6 +2120,16 @@
      "name": "cwd",
      "type": {
       "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "calls",
+     "type": {
+      "optional": {
+       "list": "string"
+      }
      },
      "default": null,
      "keyword": true

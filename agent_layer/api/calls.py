@@ -154,7 +154,8 @@ class AgentAPI(Protocol):
     def events(self, agent: AgentId, *, group: str, after: int = 0, before: Optional[int] = None,
                types: Optional[Sequence[str]] = None, skip: Optional[Sequence[str]] = None, turns: Optional[int] = None,
                limit: int = 2000, preview: Optional[int] = 4000, stored: bool = False,
-               reads_after: Optional[int] = None, cwd: Optional[str] = None) -> EventPage:
+               reads_after: Optional[int] = None, cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None
+               ) -> EventPage:
         """A page of the agent's events (`EventPage`; agent_layer/log/events.py): after row `after` (its cursor) and
         before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`, `limit` at most --
         or from the `turns`-th newest message that opens a turn (a long session's first read: its latest turns' rows),
@@ -162,8 +163,8 @@ class AgentAPI(Protocol):
         text and payload too with `stored`), every body longer than `preview` characters cut to it (None: none), but the
         user's and the model's words and its thinking. With them the agent's events withdrawn now, and its model calls
         after read `reads_after` (-1: from the one before the page's first row; None: none). Read in the session's
-        directory `cwd`, each call's reading of files too (`files` in its parts, a file touch's `reading`). `group`: as
-        the history calls'."""
+        directory `cwd`, each call's reading of files too (`files` in its parts, a file touch's `reading`). `calls`: the
+        file touches of these calls alone, wherever they were stored. `group`: as the history calls'."""
 
     def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: str) -> Any:
         """One body of the agent's event of row `row`, whole: the value at `path` in it (a Cut's), as `events` has it
@@ -393,7 +394,8 @@ class Calls:
     def events(self, agent: AgentId, *, group: str, after: int = 0, before: Optional[int] = None,
                types: Optional[Sequence[str]] = None, skip: Optional[Sequence[str]] = None, turns: Optional[int] = None,
                limit: int = 2000, preview: Optional[int] = 4000, stored: bool = False,
-               reads_after: Optional[int] = None, cwd: Optional[str] = None) -> EventPage:
+               reads_after: Optional[int] = None, cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None
+               ) -> EventPage:
         """A page of the agent's events (`EventPage`; agent_layer/log/events.py): after row `after` (its cursor) and
         before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`, `limit` at most --
         or from the `turns`-th newest message that opens a turn (a long session's first read: its latest turns' rows),
@@ -401,11 +403,11 @@ class Calls:
         text and payload too with `stored`), every body longer than `preview` characters cut to it (None: none), but the
         user's and the model's words and its thinking. With them the agent's events withdrawn now, and its model calls
         after read `reads_after` (-1: from the one before the page's first row; None: none). Read in the session's
-        directory `cwd`, each call's reading of files too (`files` in its parts, a file touch's `reading`). `group`: as
-        the history calls'."""
+        directory `cwd`, each call's reading of files too (`files` in its parts, a file touch's `reading`). `calls`: the
+        file touches of these calls alone, wherever they were stored. `group`: as the history calls'."""
         return self._call("events", {"agent": agent, "group": group, "after": after, "before": before, "types": types,
                                      "skip": skip, "turns": turns, "limit": limit, "preview": preview, "stored": stored,
-                                     "reads_after": reads_after, "cwd": cwd})
+                                     "reads_after": reads_after, "cwd": cwd, "calls": calls})
 
     def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: str) -> Any:
         """One body of the agent's event of row `row`, whole: the value at `path` in it (a Cut's), as `events` has it
@@ -831,6 +833,7 @@ CALLS: Dict[str, Call] = {
         Param("stored", bool, False, keyword=True),
         Param("reads_after", Optional[int], None, keyword=True),
         Param("cwd", Optional[str], None, keyword=True),
+        Param("calls", Optional[Sequence[str]], None, keyword=True),
     ), EventPage),
     "event_body": Call("event_body", (
         Param("agent", AgentId),

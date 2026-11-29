@@ -12,6 +12,8 @@
 //         {id, op: "steps", tail, step}                                   what is kept moved on by these (heads.ts)
 //         {id, op: "save" | "load", agent, path}                          what is kept written to a file, or read back
 //         {id, op: "memory"}                                              the process's memory (process.memoryUsage)
+//         {id, op: "files", agent, turn?, cwd}                            a turn's files (keep.ts's `files`), its
+//                                                                         view read on first: {turn, files, commands, home}
 //   out:  {ask, call: "events" | "body", args}   a page or a body, which the other side answers {answer, value | error}
 //         {id, value} | {id, error}              a request's answer -- a view's with `_took` (ms): {ready (read in),
 //                                                shown (its first view made), all (its earlier turns read too, and
@@ -21,6 +23,8 @@ import fs from "node:fs";
 import { createInterface } from "node:readline";
 import { AgentView } from "./agent.ts";
 import { steps } from "./heads.ts";
+import { turnFiles, type Read } from "./files.ts";
+import os from "node:os";
 import type { AgentNow, Obj, Page, PageAsk, Source } from "./types.ts";
 
 const views = new Map<string, AgentView>();
@@ -47,6 +51,7 @@ function ask(call: string, args: unknown): Promise<unknown> {
   });
 }
 
+const ask_ = (call: string, args: unknown) => ask(call, args);
 const source: Source = {
   events: (a: PageAsk) => ask("events", a) as Promise<Page>,
   body: (row, path) => ask("body", { row, path }),
@@ -80,6 +85,19 @@ async function handle(m: Obj): Promise<unknown> {
     return { loaded: !!v, ms: performance.now() - t };
   }
   if (m.op === "memory") return process.memoryUsage();
+  if (m.op === "files") {
+    // a turn's files (keep.ts's `files`), of the agent's view kept -- read on to the newest first
+    let v = views.get(agent);
+    if (!v) views.set(agent, (v = new AgentView(agent)));
+    await v.ready(source);
+    if (v.bare) await v.fill(source);
+    const turn = m.turn === null || m.turn === undefined ? null : Number(m.turn);
+    const got = await v.filesPlanOf(source, turn);
+    if (!got.plan) return { turns: [], turn: null, files: [], commands: [], home: os.homedir() };
+    const read: Read = async (ask) => (await ask_("events", ask)) as never;
+    const made = await turnFiles(read, got.plan, String(m.cwd ?? ""));
+    return { turn: got.plan.pick, ...made, home: os.homedir() };
+  }
   const mode = String(m.mode || "follow");
   let v = mode === "first" || mode === "fresh" ? undefined : views.get(agent);
   if (v && mode === "restart") v = AgentView.fromJSON(JSON.parse(JSON.stringify(v.toJSON())) as Obj) || undefined;

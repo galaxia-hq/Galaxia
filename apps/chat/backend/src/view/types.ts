@@ -46,6 +46,8 @@ export interface Event {
   properties: Obj;
   parts: Part[];
   cut: Cut[];
+  /** a record's, read with the session's directory: a file touch's (readings.py's touch_reading) */
+  reading?: Obj;
 }
 
 export interface Withdrawn {
@@ -83,6 +85,8 @@ export interface PageAsk {
   limit?: number;
   preview?: number;
   reads_after?: number;
+  /** the session's directory: each call's reading of files too (its parts' `files`, a file touch's `reading`) */
+  cwd?: string;
 }
 
 /** What is the agent's own now (agents.now: AgentAPI's AgentNow). */

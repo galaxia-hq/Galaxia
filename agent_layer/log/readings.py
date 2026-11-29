@@ -232,8 +232,10 @@ def _own(part: dict, cwd: str) -> dict:
     if shape == Shape.SHELL:
         here = _resolve(workdir, cwd) if workdir else cwd
         changes, _ = shell_changes(line, here)
+        reads, _ = shell_reads(line, "", here)                      # (what it reads while no output came yet)
         out["shell"] = {"here": here, "changes": [[p, how, list(what) if how == "pairs" else what]
-                                                   for p, how, what in changes if not GLOB.search(p)]}
+                                                   for p, how, what in changes if not GLOB.search(p)],
+                        "reads": [[p, how, n, got] for p, how, n, got in reads if not GLOB.search(p)]}
     if runs_git(line):
         out["git"] = True
     if "worktree" in line:
@@ -250,9 +252,10 @@ def call_reading(part: dict, cwd: str, rules) -> dict:
     """What a call says it does to files, its paths read from `cwd` (the session's directory, as the reader names it):
     {label (`label` from `cwd`), read (a Read's file), edits ([[path, old, new, whole]]: a write's, an edit's, a
     patch's), search (a search's folder), shell ({here, changes: harness_kit.shell's shell_changes, [[path, how,
-    what]], a pattern's left out}), git (it runs git so as to change a checkout's files), trees (the work trees it
-    adds), writes (the files it says it changes)} -- and a script's calls (codex's code mode), each read as itself:
-    `inner` [{id, name, input, view, action, files}], none yet with its result."""
+    what]], a pattern's left out; reads: its shell_reads with no output yet}), git (it runs git so as to change a
+    checkout's files), trees (the work trees it adds), writes (the files it says it changes)} -- and a script's calls
+    (codex's code mode), each read as itself: `inner` [{id, name, input, view, action, files}], none yet with its
+    result."""
     got = opened(rules, part, None)
     if len(got) == 1 and got[0][0] is part:
         return _own(part, cwd)

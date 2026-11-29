@@ -52,7 +52,9 @@ def page(conn, channel: str, a: dict) -> dict:
                       turns=int(a["turns"]) if a.get("turns") is not None else None,
                       limit=int(a.get("limit") or events.LIMIT),
                       preview=PREVIEW if preview is None else (max(0, int(preview)) or None),
-                      reads_after=int(a["reads_after"]) if a.get("reads_after") is not None else None)
+                      reads_after=int(a["reads_after"]) if a.get("reads_after") is not None else None,
+                      cwd=str(a["cwd"]) if a.get("cwd") is not None else None,
+                      calls=[str(x) for x in a["calls"]] if a.get("calls") is not None else None)
     return EventPage.from_dict(got).to_dict()
 
 
@@ -114,6 +116,11 @@ class Backend:
         return self.request(conn, channel, {"op": "view", "at": at, "now": now, "mode": mode, "from": start,
                                             "to": stop})
 
+    def files(self, conn, channel: str, turn: Optional[int] = None, cwd: str = "") -> dict:
+        """A turn's files and commands (keep.ts's `files`; None: the latest), the agent's view read on first:
+        {turn, files, commands, home}."""
+        return self.request(conn, channel, {"op": "files", "turn": turn, "cwd": cwd})
+
     def forget(self, channel: str) -> None:
         self.request(None, channel, {"op": "forget"})
 
@@ -172,6 +179,15 @@ def differences(want: dict, got: dict, own=OWN) -> List[str]:
     out: List[str] = []
     _strict(a, b, "", out)
     return out
+
+
+#: What a turn's files are compared by (files.py's `files` beside the backend's): its turn, files, commands, home.
+FILES = ("turn", "files", "commands", "home")
+
+
+def files_differences(want: dict, got: dict) -> List[str]:
+    """Where the backend's files of a turn (`got`) differ from files.py's (`want`): `differences` of FILES alone."""
+    return differences({k: want.get(k) for k in FILES}, {k: got.get(k) for k in FILES})
 
 
 if __name__ == "__main__":

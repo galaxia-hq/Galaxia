@@ -27,6 +27,7 @@ import { meanwhile, unstored, view, WINDOW, type ViewAsk } from "./chat.ts";
 import { FACT_TYPES, Store, type Fact, type UserMessage } from "./store.ts";
 import { strip } from "./text.ts";
 import { TESTS_FAILED } from "./work.ts";
+import type { FilesPlan } from "./files.ts";
 import { Kind, type Event, type Obj, type Page, type PageAsk, type Part, type Source } from "./types.ts";
 
 /** The records (agent_layer/log/data.py's RECORDS and APP_RECORDS; an app's own types are named `<app>.<what>`): never
@@ -542,6 +543,27 @@ export class AgentView {
       if (!(e instanceof NeedsRefill)) throw e;
       await this.refill(source);
       return this.view(ask);
+    }
+  }
+
+  /** What turn `turn`'s files are read by (files.ts's FilesPlan; null: the latest), with the turns now -- no plan for
+   * an agent with no turns. NeedsRefill as `turns`. */
+  filesPlan(turn: number | null): { plan: FilesPlan | null; turns: Head[] } {
+    const turns = this.opened && this.newest ? this.turns() : [];
+    if (!turns.length) return { plan: null, turns };
+    const pick = turn === null ? turns.length - 1 : Math.max(0, Math.min(Math.trunc(turn), turns.length - 1));
+    const leftOut = this.#context().leftOut;
+    return { plan: { pick, starts: turns.map((h) => h.row_id), leftOut, agentsOwn: AGENTS_OWN, isRecord }, turns };
+  }
+
+  /** `filesPlan`, the session read again from its start where what is kept no longer holds. */
+  async filesPlanOf(source: Source, turn: number | null): Promise<{ plan: FilesPlan | null; turns: Head[] }> {
+    try {
+      return this.filesPlan(turn);
+    } catch (e) {
+      if (!(e instanceof NeedsRefill)) throw e;
+      await this.refill(source);
+      return this.filesPlan(turn);
     }
   }
 

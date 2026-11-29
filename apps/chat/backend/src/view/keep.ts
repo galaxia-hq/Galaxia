@@ -16,7 +16,25 @@ import fs from "node:fs";
 import path from "node:path";
 import type { GalaxiaStream } from "@galaxia/app";
 import type { SystemAgents } from "@galaxia/app/system";
+import os from "node:os";
+/** A path followed through its links, as Python's os.path.realpath: the part that exists resolved, the rest as given. */
+function real(p: string): string {
+  const abs = path.resolve(p);
+  for (let at = abs, rest = ""; ;) {
+    try {
+      return path.join(fs.realpathSync(at), rest);
+    } catch {
+      const up = path.dirname(at);
+      if (up === at) return abs;
+      rest = path.join(path.basename(at), rest);
+      at = up;
+    }
+  }
+}
+const CHANGED = new Set(["edit", "write", "delete"]);
 import { AgentView, SKIP_FOLLOW } from "./agent.ts";
+import { windowed } from "./chat.ts";
+import { turnFiles, type Read } from "./files.ts";
 import type { AgentNow, Obj, Page, Source } from "./types.ts";
 
 export const FOLDER = "chats";
@@ -215,6 +233,51 @@ export class Chats {
       files.sort((a, b) => a[1] - b[1]);
       for (const [p] of files.slice(0, Math.max(0, files.length - ON_DISK))) fs.rmSync(p, { force: true });
     });
+  }
+
+  /** A turn's files and commands (files.ts; null: the latest), its paths read from `cwd`: {turns (the latest
+   * WINDOW), turn, files, commands, home, turns_from, turns_count} -- as files.py's `files` gave them. */
+  async files(agent: string, group: string, turn: number | null, cwd: string): Promise<Obj> {
+    const e = this.#entry(agent, group);
+    await this.#open(e);
+    const source = this.source(agent, group);
+    const got = await e.locked(() => e.view!.filesPlanOf(source, turn));
+    const home = os.homedir();
+    if (!got.plan) return { turns: [], turn: null, files: [], commands: [], home, turns_from: 0, turns_count: 0 };
+    const read: Read = async (ask) => (await this.#agents.events(agent, { group, ...ask } as never)) as never;
+    const made = await turnFiles(read, got.plan, cwd);
+    return { ...windowed({ turns: got.turns }), turn: got.plan.pick, ...made, home };
+  }
+
+  /** What the agent did to the file `file` since `since` (seconds; files.py's `changes`): {path, changes, home} --
+   * `changes` the calls that wrote, edited or deleted it since then, the oldest first, each a source of a turn's files
+   * ({via, kinds, error, call, blocks, changed, checked, at}) with its turn's `turn` (n) and `asked` (what the user
+   * asked in it). The file is the same by its path as given or followed through links (/tmp, /private/tmp). */
+  async changes(agent: string, group: string, file: string, since: number, cwd: string): Promise<Obj> {
+    const e = this.#entry(agent, group);
+    await this.#open(e);
+    const source = this.source(agent, group);
+    if (e.view?.bare) {
+      const got = await e.view.earlier(source); // (each turn's end known: its events read)
+      await e.locked(async () => e.view!.takeEarlier(got));
+    }
+    const all = await e.locked(() => e.view!.filesPlanOf(source, null));
+    const home = os.homedir();
+    const out: Obj[] = [];
+    if (!all.plan) return { path: file, changes: out, home };
+    const same = new Set([path.resolve(file), real(file)]);
+    const read: Read = async (ask) => (await this.#agents.events(agent, { group, ...ask } as never)) as never;
+    for (const [n, t] of all.turns.entries()) {
+      if (((t.end as number) || (t.at as number) || 0) < since) continue; // over before then
+      const got = await turnFiles(read, { ...all.plan, pick: n }, cwd);
+      for (const f of got.files) {
+        if (!same.has(f.path as string) && !same.has(real(f.path as string))) continue;
+        for (const src of f.sources as Obj[])
+          if ((src.kinds as string[]).some((k) => CHANGED.has(k)) && ((src.at as number) || 0) >= since)
+            out.push({ ...src, turn: t.n, asked: t.text });
+      }
+    }
+    return { path: file, changes: out, home };
   }
 
   /** The agent's view now (module doc). */

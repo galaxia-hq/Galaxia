@@ -13,6 +13,10 @@
 //   GET    views/<name>          one's script (text/javascript), 404 for none     loadOwnView (galaxia.url's, a
 //                                                                                 <script src>)
 //   GET    chat/<agent>?group=G[&from=a&to=b]   its view (view/chat.ts): of its turns a to b, else the latest
+//   GET    chat/<agent>/files?group=G[&turn=n][&cwd=D]   a turn's files and commands (view/files.ts), its paths
+//                                               read from D: {turns, turn, files, commands, home, turns_from, ...}
+//   GET    chat/<agent>/changes?group=G&path=P&since=S[&cwd=D]   its calls that changed the file P since S
+//                                               (seconds): {path, changes, home} (the platform's docs.changes)
 //   GET    chat/<agent>/watch?group=G           its view at once and each time it changes: server-sent events "view"
 //
 // A refusal is the SDK's: 400 {"error": "invalid", message} (no such record id, a record not one, no group), 404 a view
@@ -71,6 +75,18 @@ export function setup(galaxia: Galaxia, o: ChatOptions = {}): void {
   const turn = (x: unknown) => (x === undefined || x === null || x === "" ? null : Math.trunc(Number(x)));
   galaxia.requests.get("chat/<agent>", async (here, query, { agent }) =>
     views.view(agent, groupOf(here as never, query), turn(query.from), turn(query.to)),
+  );
+  galaxia.requests.get("chat/<agent>/files", async (here, query, { agent }) =>
+    views.files(agent, groupOf(here as never, query), turn(query.turn), String(query.cwd ?? "")),
+  );
+  galaxia.requests.get("chat/<agent>/changes", async (here, query, { agent }) =>
+    views.changes(
+      agent,
+      groupOf(here as never, query),
+      String(query.path ?? ""),
+      Number(query.since ?? 0),
+      String(query.cwd ?? ""),
+    ),
   );
   galaxia.requests.get("chat/<agent>/watch", async (here, query, { agent }) =>
     Response.events(views.watch(agent, groupOf(here as never, query))),

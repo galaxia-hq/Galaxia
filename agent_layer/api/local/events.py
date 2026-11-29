@@ -27,7 +27,8 @@ class EventsCalls:
                types: Optional[Sequence[str]] = None, skip: Optional[Sequence[str]] = None,
                turns: Optional[int] = None, limit: int = log_events.LIMIT,
                preview: Optional[int] = log_events.PREVIEW, stored: bool = False,
-               reads_after: Optional[int] = None, cwd: Optional[str] = None) -> EventPage:
+               reads_after: Optional[int] = None, cwd: Optional[str] = None,
+               calls: Optional[Sequence[str]] = None) -> EventPage:
         """events.py's `page` of the group's database (store.py's: in the home's one database, every group's); a group
         with no database yet, an empty page."""
         conn = store.gatherer(group)
@@ -35,7 +36,8 @@ class EventsCalls:
             return EventPage.from_dict(log_events.empty(after, reads_after))
         try:
             got = log_events.page(conn, agent, after=after, before=before, types=types, skip=skip, turns=turns,
-                                  limit=limit, preview=preview, stored=stored, reads_after=reads_after, cwd=cwd)
+                                  limit=limit, preview=preview, stored=stored, reads_after=reads_after, cwd=cwd,
+                                  calls=calls)
         finally:
             conn.close()
         return EventPage.from_dict(got)
