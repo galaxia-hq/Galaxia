@@ -23,18 +23,29 @@ await galaxia.run();
 console.error("cleaned up");
 `;
 
+// Its stdin, stdout and stderr pipes, as the platform gives them (application_layer/server/apps/process.py: Python's
+// subprocess, the system's pipes) -- not Node's spawn's "pipe", a socket pair, which on Linux no /dev/fd opens again
+// (ENXIO), so the SDK could neither move the protocol off descriptor 1 nor make descriptor 1 the log: the app run in a
+// shell's pipeline, a `cat` on each of its three ends (descriptor 3 the protocol's way out past the log's `cat`), its
+// exit code said on its log (`exit:N`).
+const PIPED = `{ cat 3>&- | { "$@"; echo "exit:$?" >&2; } 2>&1 >&3 3>&- | cat >&2 3>&-; } 3>&1 | cat`;
+
 describe("an app's process", () => {
   it("speaks the protocol on its stdin and stdout, prints to its log, and ends with its input", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "galaxia-node-app-"));
     fs.writeFileSync(path.join(dir, "app.ts"), APP);
-    const proc = spawn(process.execPath, ["--experimental-strip-types", "--no-warnings", "app.ts"], {
-      cwd: dir,
-      env: { ...process.env, GALAXIA_APP: "probe", GALAXIA_CLOCK_BEHIND: "3600" },
-      stdio: ["pipe", "pipe", "pipe"],
-    });
+    const proc = spawn(
+      "/bin/sh",
+      ["-c", PIPED, "sh", process.execPath, "--experimental-strip-types", "--no-warnings", "app.ts"],
+      {
+        cwd: dir,
+        env: { ...process.env, GALAXIA_APP: "probe", GALAXIA_CLOCK_BEHIND: "3600" },
+        stdio: ["pipe", "pipe", "pipe"],
+      },
+    );
     let log = "";
     proc.stderr.on("data", (c: Buffer) => (log += c));
-    const ended = new Promise<number | null>((resolve) => proc.on("exit", resolve));
+    const ended = new Promise<number | null>((resolve) => proc.on("close", resolve)); // (its log read to the end)
     const dash = new FakePlatform("probe", manifestOf({ name: "probe", tools: [{ name: "now" }] }));
     const theirs = await dash.connect(proc.stdout, proc.stdin);
     assert.equal(theirs.app, "probe");
@@ -47,6 +58,7 @@ describe("an app's process", () => {
     assert.ok(Math.abs(Date.now() - 3600_000 - now) < 60_000, `its clock held an hour behind: ${now}`);
     dash.close();
     assert.equal(await ended, 0, log);
+    assert.match(log, /exit:0\n/); // (the app's own, ended with its input)
     assert.match(log, /printed before the SDK\n/); // (an import is hoisted: the SDK takes the pipes first)
     assert.match(log, /printed after it\n/);
     assert.match(log, /a child: not marked\n/);
