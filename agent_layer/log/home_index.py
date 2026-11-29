@@ -49,6 +49,7 @@ from home_kit import home as paths
 from home_kit import store
 
 from . import data
+from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 STATE, CHANNELS = "home_index", "home_index_channels"
 store.table(STATE, "CREATE TABLE IF NOT EXISTS home_index (file TEXT PRIMARY KEY, kept TEXT NOT NULL, kept_at REAL NOT NULL)")
@@ -274,7 +275,7 @@ class Index:
             self._counts(conn)
 
     def _types(self, conn) -> None:
-        self.types = {tid: name for tid, name in conn.execute("SELECT event_type_id, name FROM event_types")}
+        self.types = query.type_names(conn)
 
     def _events(self, conn) -> None:
         if not self.types:

@@ -14,6 +14,7 @@ from typing import Dict, List, Optional, Tuple
 
 from agent_layer.log import data
 from home_kit import store
+from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 IMAGE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
 
@@ -87,11 +88,11 @@ def writers(directories: List[str], since: float) -> Dict[str, List[dict]]:
             continue
         try:
             owner = {ch: g for g in names for ch in data.members(conn, g)} if data.paths.merged() else None
-            kind = conn.execute("SELECT event_type_id FROM event_types WHERE name = 'file_touched'").fetchone()
+            kind = query.type_ids(conn, ["file_touched"]).get("file_touched")
             if kind is None:
                 continue
             for r in conn.execute(f"SELECT {data.CHANNEL} AS session, inserted_at, payload_json FROM events "
-                                  "WHERE event_type_id = ? ORDER BY row_id DESC", (kind[0],)):
+                                  "WHERE event_type_id = ? ORDER BY row_id DESC", (kind,)):
                 at = data._seconds(r["inserted_at"])
                 if at is None or at < since - GUESS_SPAN:
                     break

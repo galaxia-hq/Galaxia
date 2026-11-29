@@ -17,17 +17,18 @@ folders' records) alike.
                                                caller's to wait for)
     NO_LOG                                     the words of NoLog, as `ag home insert` says them
 
-As `ag home insert` does it (ag/ag_harness/home/__main__.py's `cmd_insert`), with ag's code at the home the agent layer
-keeps to (agent_layer/api/where.py; ag's paths pointed at it meanwhile, as the command was run with AG_HOME): the
-group's log there or NoLog (none is made: a name misspelled would make one), ag's manager of the group as its config
-says, the types declared, the events made as ag's server makes an insert's (`Server.events_of`: a type the group does
-not have added, the properties an event carries declared on its type), each stored in its own transaction and the
-doorbell rung after it (ag's `notify`, which the agent layer's own listener hears as it heard the command's). What JSON
-would not carry is refused (ValueError), as the command's arguments were JSON.
+Each insert is core's writes by group (galaxia/core/log/writes.py; DESIGN.md, step 19: this module's writes are the
+log service's): the group's database where ag lays the home out (home_kit's `db_path`) or NoLog (none is made: a name
+misspelled would make one), the types declared, each event's type declared where it is not and the properties it
+carries declared on it (the rule ag's `events_of` had), the events in one request to the home's log service where
+this process names one (GALAXIA_LOG_SOCKET: the agent service does) -- its `follow` telling of them -- tried again
+while it is down (`_write`, RETRY_FOR); with none named, written here by the log's own code, the doorbell rung after
+(which the agent layer's own listener hears). What JSON would not carry is refused (ValueError), as the command's
+arguments were JSON.
 
 Every insert of the process is done on one thread (`_writing`), one at a time in the order asked, the caller waiting
-for it (WAIT at most) -- or not, `put`'s: ag keeps a connection per thread, and that thread's are let go after each
-insert, so nothing of ag's database is held open between them -- a migration, `ag home merge`, a test's home removed.
+for it (WAIT at most) -- or not, `put`'s; nothing of the database is held open between them -- a migration, `ag home
+merge`, a test's home removed.
 One asked on the writing thread itself (from a `then`) is done there and then.
 """
 
@@ -36,6 +37,7 @@ import os
 import queue
 import sys
 import threading
+import time
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from home_kit import home
@@ -43,6 +45,7 @@ from home_kit import home
 NO_LOG = "no database for gatherer"     # what `ag home insert` said of a group with no log yet
 WAIT = 120.0                            # how long a caller waits for its insert: then NotWritten, and one not begun yet
                                         # is not done
+RETRY_FOR = 30.0                        # how long an insert is tried again while the log service is down (restarting)
 
 
 class NoLog(LookupError):
@@ -144,40 +147,52 @@ def _run(asked: _Insert) -> None:
 
 
 def _write(asked: _Insert) -> List[Optional[int]]:
-    """One insert, on the writing thread, as `ag home insert` does it (module doc)."""
-    from ag.ag_harness.home import home as ag_home
-    from ag.ag_harness.server import Server
-    from ag.ag_harness.store import paths, schema
-    from ag.ag_interface import EventType, Property
-    with _ag_at(asked.root):
-        if not os.path.exists(paths.db_path(asked.group)):
-            raise NoLog(f"{NO_LOG} {asked.group}")
-        declared = [_event_type(t, EventType, Property) for t in asked.types]
+    """One insert, on the writing thread (`_write_once`), tried again while the home's log service is down -- being
+    restarted -- for RETRY_FOR seconds at most: the runtime's facts wait for it, in their order, never lost to a
+    restart of it."""
+    from galaxia.core.clients import log as log_client
+    end, wait = time.monotonic() + RETRY_FOR, 0.05
+    while True:
         try:
-            manager = ag_home(asked.root).manager(asked.group)
-            manager.init(asked.group)
-            for t in declared:
-                manager.add_event_type(asked.group, t)
-            return [manager.insert(asked.group, e)
-                    for e in Server.events_of(manager, asked.group, asked.events, asked.properties)]
-        finally:
-            schema.release()                # this thread's connections: none held between inserts
+            return _write_once(asked)
+        except log_client.LogDown:
+            if time.monotonic() + wait > end:
+                raise
+            time.sleep(wait)
+            wait = min(wait * 2, 1.0)
 
 
-def _ag_at(root: str):
-    """ag's paths at the home `root` while the insert is done (ag's store's `paths.at`): what it reads and writes, and
-    the doorbell it rings, that home's -- as AG_HOME pointed the command at it; one thread's at a time, so the
-    runtime's launches, which ask ag's code too, never find the writer's home moved under them."""
-    from ag.ag_harness.store import paths
-    return paths.at(root)
+def _write_once(asked: _Insert) -> List[Optional[int]]:
+    """One insert, on the writing thread: core's writes by group (galaxia/core/log/writes.py) -- to the home's log
+    service where this process names one (GALAXIA_LOG_SOCKET: the agent service does), else the file written here by
+    the log's code, the doorbell rung -- into the group's database as ag lays the home out (home_kit's `db_path`), or
+    NoLog: none is made (a name misspelled would make one)."""
+    from galaxia.core.clients import log as log_client
+    from galaxia.core.log import writes
+    root = asked.root
+    path = home.db_path(asked.group)
+    if not os.path.exists(path):
+        raise NoLog(f"{NO_LOG} {asked.group}")
+    for t in asked.types:
+        _event_type(t)
+    named = log_client.socket_of()
+    galaxia = os.path.dirname(root)
+    from galaxia.core import home as homes
+    w = writes.Writes(galaxia, ag_home=root, service=bool(named) and named == homes.log_socket(galaxia))
+    try:
+        return w.insert(asked.group, asked.events, asked.properties, asked.types, db=path)
+    except writes.NoLog as exc:
+        raise NoLog(str(exc)) from None
+    except writes.NotWritten as exc:
+        if writes.LOG_DOWN in str(exc):
+            raise log_client.LogDown(str(exc)) from None
+        raise NotWritten(str(exc)) from None
 
 
-def _event_type(t: Any, event_type, prop):
-    """ag's EventType of a type as `insert` is given it: {name, properties: [{name, required?, identifies?}]}."""
+def _event_type(t: Any) -> None:
+    """A type as `insert` is given it: {name, properties: [{name, required?, identifies?}]}; NotWritten otherwise."""
     if not isinstance(t, dict) or not isinstance(t.get("name"), str) or not t["name"]:
         raise NotWritten(f"not an event type: {str(t)[:120]}")
     props = t.get("properties") or []
     if not isinstance(props, list) or not all(isinstance(p, dict) and isinstance(p.get("name"), str) for p in props):
         raise NotWritten(f"{t['name']}: properties are a list of {{name, required?, identifies?}}")
-    return event_type(t["name"], tuple(prop(p["name"], required=bool(p.get("required")),
-                                            identifies=bool(p.get("identifies"))) for p in props))

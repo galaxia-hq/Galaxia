@@ -36,7 +36,7 @@ from agent_layer.api import AgentAPIError, client as agent_client, where
 from .app_backend import AppError
 from . import (access, app_agents, app_docs, app_host, app_notices, app_ports, app_requests, app_schedules,
                application_side, chat_turns, galaxia_home, livedocs, page_build, saved, sync, task_links, tool_gateway)
-from .hub import AgentChanges, Hub
+from .hub import AgentChanges, Hub, LogChanges
 from .views import home as views_home
 
 STATIC, INDEX = page_build.STATIC, page_build.INDEX   # frontend/'s build (vite.config.ts), built by page_build.py
@@ -201,6 +201,7 @@ class Server:
         self.agent_changes = AgentChanges(self.hub, self.agent_api)
         self.rest = self.address_file = self.platform_file = None      # for server_close,
         self.app_host = self.app_ports = self._rows = None
+        self.log_changes = None                                        # the log service's feed (hub.py), where one runs
         self.socket = self.app = self._uvicorn = self._done = self._failed = self.schedules = None
         self._lock = threading.Lock()
         self._shared, self._sharing = {"version": None, "at": 0.0, "value": None}, threading.Lock()
@@ -214,6 +215,9 @@ class Server:
                                              agents=self.agent_api, ports=self.app_ports)
             self.app_host.docs = app_docs.HostDocs(self.docs, agents=self.agent_api, host=self.app_host)
             self.hub.listen(self.app_host.rung)                       # and instances
+            if agent_client.mode(agents) in (agent_client.SOCKET, agent_client.SUPERVISED):
+                self.app_host.log_service = True                      # its writes through the home's log service
+                self.log_changes = LogChanges(self.hub, galaxia_home.home())   # events as stored: the log service's
             self.app_host.hub = self.hub                              # (an agent's pane's stream: apps/pane.py)
             self.app_host.home_view = self.home_view                  # (its `actor`: the agent as the home lists it)
             from . import app                                          # FastAPI: only once one serves
@@ -383,7 +387,8 @@ class Server:
     def server_close(self) -> None:
         """Everything stopped: uvicorn (if it still serves), the parts, the socket, the sessions' agents."""
         self._stop()
-        for part in (self.rest, self.docs, self.schedules, self.test_schedules, self.app_host, self.app_ports):
+        for part in (self.rest, self.docs, self.schedules, self.test_schedules, self.app_host, self.app_ports,
+                     self.log_changes):
             if part is not None:
                 part.close()
         if tool_gateway.HOST is self.app_host:          # the gateway's no longer: no session is given a closed host's

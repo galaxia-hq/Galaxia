@@ -57,52 +57,16 @@ from contextlib import contextmanager
 from typing import List, Optional
 
 from ag.ag_interface import property_column
+from galaxia.core.log import schema as events_schema
+from galaxia.core.log import store as events_store
+from galaxia.core.log.schema import OutdatedDatabase  # noqa: F401 - the store's, raised here too
 
+from . import log
 from .paths import db_path
 
 PREFIX = property_column("")
 
 SCHEMA = """
-CREATE TABLE IF NOT EXISTS event_types (
-    event_type_id INTEGER PRIMARY KEY,
-    name        TEXT    NOT NULL UNIQUE,  -- what identifies the type (e.g. user_message)
-    created_at  TEXT    NOT NULL    -- UTC time the type was defined
-);
-
-CREATE TABLE IF NOT EXISTS events (
-    row_id      INTEGER PRIMARY KEY,  -- insertion order; what `read` sorts by. Not
-                                      -- AUTOINCREMENT: that spends an id (and a
-                                      -- write) on every duplicate DO NOTHING
-                                      -- skips. Rows are never deleted, so ids
-                                      -- are never reused either way.
-    inserted_at TEXT    NOT NULL,   -- UTC time the event was first stored
-    event_id    TEXT,               -- the caller's id for the event: what makes a
-                                    -- re-sent event a duplicate. NULL = the caller
-                                    -- gave none; the row is then its own event,
-                                    -- known by row_id, and never a duplicate.
-    event_type_id INTEGER NOT NULL REFERENCES event_types (event_type_id),
-    payload_json TEXT   NOT NULL,   -- the payload, as given
-    tokens      INTEGER NOT NULL,   -- the caller's count if it gave one, else the
-                                    -- tokenizer's count of `text` (of payload_json
-                                    -- without one), taken at insert
-    text        TEXT,               -- the event's readable text, as the caller gave it:
-                                    -- what a policy shows and counts of it. NULL: none
-    counted     INTEGER             -- 1: `tokens` is the model's provider's count, set after
-                                    -- insert (`record_counts`); NULL: the caller's or the tokenizer's
-                                    -- given; its payload as JSON stands in
-                                    -- (then a p_<name> column per property: add_properties)
-);
-CREATE INDEX IF NOT EXISTS events_type ON events (event_type_id);
-
--- The properties each type declares: what its events may carry.
-CREATE TABLE IF NOT EXISTS event_type_properties (
-    event_type_id INTEGER NOT NULL REFERENCES event_types (event_type_id),
-    name        TEXT    NOT NULL,   -- the property; its column is p_<name>
-    required    INTEGER NOT NULL,   -- 1: an event of the type must carry it
-    identifies  INTEGER NOT NULL DEFAULT 0,   -- 1: part of an event's identity, with its id
-    PRIMARY KEY (event_type_id, name)
-);
-
 -- Items the manager MADE rather than received: a condensation of earlier
 -- history, sent to the model as a message. Stored exactly as sent, each once:
 -- an item made again with the same name, source and text is the one stored
@@ -214,16 +178,6 @@ CREATE TABLE IF NOT EXISTS _polls (
     polled_at   REAL    NOT NULL        -- seconds since the epoch
 );
 
--- The events the harness took back: stored for a model call it hung up on before the answer came (the
--- user stopped it), and not in what it sent after -- Claude Code puts the user's message back in its input
--- box. Kept, but in no read (`rows`) and not where a request picks up its history (`latest`). An event
--- sent again is stored again as itself: its row is no longer withdrawn (`insert`).
-CREATE TABLE IF NOT EXISTS _withdrawn (
-    row_id       INTEGER PRIMARY KEY,  -- the event (an events row)
-    withdrawn_at TEXT    NOT NULL,     -- when (UTC, ISO)
-    read_id      INTEGER               -- the read of the call it came with; NULL = not known
-);
-
 -- Which process has each session open: one per session, so two processes (a terminal, the
 -- platform's chat) never run it at once. Claimed by ag's launcher as it starts the harness on a
 -- known session, and by each model call of a process the hook server could tell (`claim`); a row
@@ -247,32 +201,29 @@ CREATE TABLE IF NOT EXISTS _migrated (
 """
 
 
-class OutdatedDatabase(RuntimeError):
-    """The file was written by an earlier schema: it has an `items` table
-    and no `events`, or it holds one event twice by the identity its types
-    now declare. It is not migrated; delete it, or load the gatherer
-    again."""
-
-
-#: The tables that carry the properties.
+#: The tables that carry the properties: events (the log's, galaxia/core/log/), and the context side's.
 PROPERTY_TABLES = ("events", "_made_items", "_reads")
+CONTEXT_PROPERTY_TABLES = PROPERTY_TABLES[1:]
 
 
 def create(conn: sqlite3.Connection) -> None:
-    """Create every table that is absent. Idempotent.
+    """Create every table that is absent. Idempotent. The events side's (event_types, events, event_type_properties,
+    _withdrawn: galaxia/core/log/schema.py) by the log service where this process writes through one (store/log.py),
+    else here; the context side's here.
 
     Raises:
         OutdatedDatabase: the file predates the current tables.
     """
     names = {n for (n,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    file = next((row[2] for row in conn.execute("PRAGMA database_list") if row[1] == "main"), "?")
     if "items" in names and "events" not in names:
-        raise OutdatedDatabase(f"{file}: written before the events table (it has `items`); "
+        raise OutdatedDatabase(f"{log.file_of(conn) or '?'}: written before the events table (it has `items`); "
                                "delete it or load the gatherer again")
+    if log.service() is None:
+        events_schema.create(conn)
+    elif not events_side_made(conn, names):                     # (asked once a file: no write lock taken for nothing)
+        log.call("open", db=log.file_of(conn), create=True)
     conn.executescript(SCHEMA)
-    if "text" not in {c[1] for c in conn.execute("PRAGMA table_info(events)")}:
-        add_column(conn, "events", "text TEXT")                       # a file from before events had text
-    for table in ("events", "_made_items", "_preambles"):            # a file from before counts were set
+    for table in ("_made_items", "_preambles"):                      # a file from before counts were set
         if "counted" not in {c[1] for c in conn.execute(f"PRAGMA table_info({table})")}:
             add_column(conn, table, "counted INTEGER")
     read_columns = {c[1] for c in conn.execute("PRAGMA table_info(_reads)")}
@@ -284,22 +235,38 @@ def create(conn: sqlite3.Connection) -> None:
             add_column(conn, "_reads", f"{column} {kind}")
     if "yields" not in {c[1] for c in conn.execute("PRAGMA table_info(_open)")}:     # a file from before holders yielded
         add_column(conn, "_open", "yields INTEGER NOT NULL DEFAULT 0")
-    if "identifies" not in {c[1] for c in conn.execute("PRAGMA table_info(event_type_properties)")}:
-        add_column(conn, "event_type_properties", "identifies INTEGER NOT NULL DEFAULT 0")
     if "context_id" not in read_columns:                              # a file from before stays
         add_column(conn, "_reads", "context_id INTEGER")
     if "sha" not in {c[1] for c in conn.execute("PRAGMA table_info(_made_items)")}:   # ... and made items kept once
         add_column(conn, "_made_items", "sha TEXT")
+    names = property_names(conn)
+    for table in CONTEXT_PROPERTY_TABLES:            # a property's column made before these tables were (the log's)
+        have = {c[1] for c in conn.execute(f"PRAGMA table_info({table})")}
+        for name in names:
+            if property_column(name) not in have:
+                add_column(conn, table, property_column(name))
     conn.execute("CREATE INDEX IF NOT EXISTS _reads_context ON _reads (context_id, read_id)")
     if not stays(conn):                              # by event, as before; a view can't be indexed
         conn.execute("CREATE INDEX IF NOT EXISTS _read_items_row ON _read_items (row_id)")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS _made_items_sha ON _made_items (sha)")
-    if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'events_id'").fetchone() is None:
-        with writing(conn):                          # a new file: over no property yet
-            index(conn, property_names(conn))
+    if not reads_index_current(conn):
+        with writing(conn):
+            reads_index(conn, property_names(conn))
     if not read_log_current(conn):
         with writing(conn):
             read_log(conn)
+
+
+def events_side_made(conn: sqlite3.Connection, tables: set) -> bool:
+    """Whether the file has the events side as the log makes it (`tables`, its tables' names): its tables, upgraded, and
+    the identity's index -- nothing to ask the log service to make."""
+    if not {"events", "event_types", "event_type_properties", "_withdrawn"} <= tables:
+        return False
+    if not {"text", "counted"} <= {c[1] for c in conn.execute("PRAGMA table_info(events)")}:
+        return False
+    if "identifies" not in {c[1] for c in conn.execute("PRAGMA table_info(event_type_properties)")}:
+        return False
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'events_id'").fetchone() is not None
 
 
 def add_column(conn: sqlite3.Connection, table: str, column: str) -> None:
@@ -322,50 +289,43 @@ def writing(conn: sqlite3.Connection):
         yield conn
 
 
-def property_names(conn: sqlite3.Connection) -> List[str]:
-    """The properties the gatherer has columns for, in the order they were added."""
-    return [c[len(PREFIX):] for c in (r[1] for r in conn.execute("PRAGMA table_info(events)"))
-            if c.startswith(PREFIX)]
-
-
-def identifying_names(conn: sqlite3.Connection) -> List[str]:
-    """The properties that are part of an event's identity -- those a type declares `identifies` --
-    in the order they were added."""
-    marked = {n for (n,) in conn.execute("SELECT DISTINCT name FROM event_type_properties WHERE identifies = 1")}
-    return [n for n in property_names(conn) if n in marked]
+property_names = events_schema.property_names         # the properties the gatherer has columns for, in order added
+identifying_names = events_schema.identifying_names   # those some type declares `identifies`: an event's identity
 
 
 def index(conn: sqlite3.Connection, names: List[str]) -> None:
-    """(Re)make the unique index on events -- one row per event id per
-    combination of identifying properties (`identifying_names`) -- and the
-    read log's, over all of `names`. ifnull() because SQLite treats NULLs as
-    distinct in a unique index, which would let events with a property unset
-    duplicate. event_id is left bare for exactly that reason: rows without an
-    id never collide, so each is stored.
+    """(Re)make the unique index on events -- the identity (galaxia/core/log/schema.py's `events_index`) -- and the
+    read log's (`reads_index`) over all of `names`, and its triggers. Within a transaction holding the write lock.
 
     Raises:
-        OutdatedDatabase: the events already stored hold one event twice by
-            the new identity (a file from before properties were identifying).
+        OutdatedDatabase: the events already stored hold one event twice by the new identity (a file from before
+            properties were identifying).
     """
-    keys = "".join(f"ifnull({property_column(n)}, ''), " for n in identifying_names(conn))
-    sql = f"CREATE UNIQUE INDEX events_id ON events ({keys}event_id)"
-    found = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'events_id'").fetchone()
-    if found is None or found[0] != sql:
-        conn.execute("DROP INDEX IF EXISTS events_id")
-        try:
-            conn.execute(sql)
-        except sqlite3.IntegrityError as exc:
-            file = next((row[2] for row in conn.execute("PRAGMA database_list") if row[1] == "main"), "?")
-            raise OutdatedDatabase(f"{file}: holds the same event more than once by its identifying properties "
-                                   f"(written before they were declared); delete the gatherer") from exc
+    events_schema.events_index(conn)
+    reads_index(conn, names)
+
+
+def _reads_index_sql(names: List[str]) -> str:
     every = "".join(f"ifnull({property_column(n)}, ''), " for n in names)
-    sql = f"CREATE INDEX _reads_properties ON _reads ({every}read_id)"
+    return f"CREATE INDEX _reads_properties ON _reads ({every}read_id)"
+
+
+def reads_index_current(conn: sqlite3.Connection) -> bool:
+    """Whether the read log's index over the properties is as the file's properties have it."""
+    found = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = '_reads_properties'").fetchone()
+    return found is not None and found[0] == _reads_index_sql(property_names(conn))
+
+
+def reads_index(conn: sqlite3.Connection, names: List[str]) -> None:
+    """(Re)make the read log's index over every property of `names`, where it differs, and its triggers once it is kept
+    as stays (a read's context is over every property). The context side's: what follows a property's declaration."""
+    sql = _reads_index_sql(names)
     found = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = '_reads_properties'").fetchone()
     if found is None or found[0] != sql:
         conn.execute("DROP INDEX IF EXISTS _reads_properties")
         conn.execute(sql)
     if "_stays" in {n for (n,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
-        read_log(conn)                               # a read's context is over every property
+        read_log(conn)
 
 
 # ---------------------------------------------------------------- the read log, as stays
@@ -465,19 +425,23 @@ def switch(conn: sqlite3.Connection) -> None:
 
 
 def add_properties(conn: sqlite3.Connection, names) -> None:
-    """A column in each of PROPERTY_TABLES for every one of `names` the gatherer
-    has none for yet, and the indexes over them all. Its own transaction, which
-    looks at the columns again once it holds the write lock (`writing`): another
-    connection may have just added them."""
+    """A column in each of PROPERTY_TABLES for every one of `names` the gatherer has none for yet, and the indexes over
+    them all: in one transaction, by the log service where this process writes through one (store/log.py: then the read
+    log's index and triggers here, after), else here -- its own, which looks at the columns again once it holds the
+    write lock (`writing`): another connection may have just added them."""
     names, have = list(dict.fromkeys(names)), property_names(conn)
     if all(n in have for n in names):
         return
+    if log.service() is not None:
+        log.call("declare", db=log.file_of(conn), types=[], add=names, also=list(CONTEXT_PROPERTY_TABLES))
+        if not reads_index_current(conn) or not read_log_current(conn):
+            with writing(conn):
+                reads_index(conn, property_names(conn))
+                read_log(conn)
+        return
     with writing(conn):
         have = property_names(conn)
-        new = [n for n in names if n not in have]
-        for name in new:
-            for table in PROPERTY_TABLES:
-                conn.execute(f"ALTER TABLE {table} ADD COLUMN {property_column(name)}")
+        new = events_store.add_properties(conn, names, CONTEXT_PROPERTY_TABLES)
         if new:
             index(conn, have + new)
 

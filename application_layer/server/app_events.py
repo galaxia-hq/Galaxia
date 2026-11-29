@@ -1,6 +1,6 @@
-"""An app's event types as the host declares them to ag, by AgentAPI's `insert`: plain data (AgentAPI's EventTypeSpec
-and PropertySpec), made of what galaxia_interface's manifest says. An app's events are ag's: ag makes its own types of
-these, and the host's records of each app are declared the same way.
+"""An app's event types as the host declares them to the log service before their events (events_log.py): plain data
+(EventTypeSpec and PropertySpec, the platform's own since step 19 took AgentAPI's `insert`), made of what
+galaxia_interface's manifest says. The host's records of each app are declared the same way.
 
     HOST_PROPERTIES     the properties the host puts on every app event, as PropertySpecs
     HOST_TYPES          the host's records of each app (galaxia_interface's HOST_RECORDS), as EventTypeSpecs
@@ -8,13 +8,30 @@ these, and the host's records of each app are declared the same way.
     event_type(e)       one of an app's [[events]] as the host declares it: the host's properties first
     event_types(m)      every one of an app's own
 
-Standard library, galaxia_interface and AgentAPI's types only: nothing of ag."""
+Standard library and galaxia_interface only: nothing of ag."""
 
-from typing import Tuple
-
-from agent_layer.api import EventTypeSpec, PropertySpec
+from dataclasses import dataclass, field
+from typing import List, Tuple
 from galaxia_interface.manifest import HOST_PROPERTIES as _HOST_PROPERTIES
 from galaxia_interface.manifest import HOST_RECORDS, EventDef, Manifest
+
+@dataclass
+class PropertySpec:
+    """A property an event type's events may carry: its name (letters, digits and _, not starting with a digit); whether
+    every event of the type carries it (`required`); whether it is part of what makes an event the same event, with its
+    id (`identifies`)."""
+    name: str
+    required: bool = False
+    identifies: bool = False
+
+
+@dataclass
+class EventTypeSpec:
+    """An event type as the host declares it before its events (an app's own, its manifest's [[events]]; the host's
+    records): its name and its properties."""
+    name: str
+    properties: List[PropertySpec] = field(default_factory=list)
+
 
 HOST_PROPERTIES: Tuple[PropertySpec, ...] = tuple(PropertySpec(name, required=required, identifies=identifies)
                                                   for name, required, identifies in _HOST_PROPERTIES)

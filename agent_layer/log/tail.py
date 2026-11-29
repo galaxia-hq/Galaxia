@@ -23,6 +23,7 @@ from home_kit import home as paths
 from home_kit import store
 
 from . import data
+from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 HOME_SOURCE = ""
 #: The types whose payload `step` reads whole: the records of the hook and of the harness's record, the platform's
@@ -47,7 +48,7 @@ def opened(source: str) -> Optional[sqlite3.Connection]:
 def newest_row(conn: sqlite3.Connection) -> int:
     if "events" not in data._tables(conn):
         return 0
-    return conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+    return query.high_water(conn)
 
 
 def events_after(conn: sqlite3.Connection, after: int, limit: int,

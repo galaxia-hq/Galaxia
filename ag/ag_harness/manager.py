@@ -35,6 +35,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 from ag.ag_interface import AG, ContextManager, Event, EventType, Poller, Tokenizer, is_ag
 from ag.ag_interface.policy import COMPACTION, READER, Context, Policy, Read
+from .store import log as events_log
 from .store import operations as store
 from .store import schema
 from .store.paths import db_path
@@ -107,8 +108,7 @@ class Manager(ContextManager):
         gatherer it runs -- and with them a column for every property they
         declare, so whatever the policy's events may carry has its place."""
         self.policy.init(Store(conn, gatherer_id))
-        for event_type in self.policy.event_types:
-            store.register_type(conn, event_type)
+        store.register_types(conn, list(self.policy.event_types))
 
     def init(self, gatherer_id: str, event_types: Iterable[EventType] = ()) -> None:
         """The shared tables; the policy's tables and the types it expects;
@@ -118,8 +118,7 @@ class Manager(ContextManager):
         conn = schema.connect(gatherer_id)
         try:
             self._prepare(conn, gatherer_id)
-            for event_type in event_types:
-                store.register_type(conn, event_type)
+            store.register_types(conn, list(event_types))
         finally:
             conn.close()
 
@@ -158,16 +157,40 @@ class Manager(ContextManager):
     def insert_kept(self, gatherer_id: str, event: Event, kept: List[int]) -> Optional[int]:
         """Not part of the interface: `insert`, with the rows of an event the harness took back (`withdraw`) and
         sends again -- in reads again -- added to `kept` (`store.insert`)."""
-        conn = self._conn(gatherer_id)
-        back: List[int] = []
-        row_id = store.insert(conn, event, self.tokenizer, self._spec(gatherer_id, getattr(event, "type_id", None)),
-                              kept=back)
-        if row_id is not None:
-            notify(gatherer_id, "events", event.properties, row_id)
-        elif back:                                   # in reads again
-            notify(gatherer_id, "events", event.properties)
+        rows, back = self.insert_events(gatherer_id, [event])
         kept.extend(back)
-        return row_id
+        return rows[0]
+
+    def insert_events(self, gatherer_id: str, events: List[Event]) -> Tuple[List[Optional[int]], List[int]]:
+        """Not part of the interface: `insert` of each of `events`, in order -> (each one's row id, None where stored
+        already; the rows of those the harness took back and sends again). Through the log service, where this process
+        writes through one, in one request (`store.insert_events`: what its `follow` tells, in place of the doorbell);
+        else each in its own transaction here, the doorbell rung after each."""
+        if not events:
+            return [], []
+        conn = self._conn(gatherer_id)
+        spec = self._spec(gatherer_id)
+        if any(getattr(e, "type_id", None) not in spec.types for e in events):
+            spec = self._specs[db_path(gatherer_id)] = store.spec(conn)      # a type added since, maybe elsewhere
+        if self.remote:
+            return store.insert_events(conn, events, self.tokenizer, spec, tag={"gatherer": gatherer_id})
+        rows, kept = [], []
+        for event in events:
+            back: List[int] = []
+            row_id = store.insert(conn, event, self.tokenizer, spec, kept=back)
+            if row_id is not None:
+                notify(gatherer_id, "events", event.properties, row_id)
+            elif back:                                   # in reads again
+                notify(gatherer_id, "events", event.properties)
+            rows.append(row_id)
+            kept += back
+        return rows, kept
+
+    @property
+    def remote(self) -> bool:
+        """Whether this process writes events through the home's log service (store/log.py): then its `follow`, not the
+        doorbell, tells of them."""
+        return events_log.service() is not None
 
     def locate(self, gatherer_id: str, event_id: str, *, properties: Optional[dict] = None) -> Optional[int]:
         """The row id of the event with this id that a read with `properties`
@@ -311,12 +334,12 @@ class Manager(ContextManager):
                      f"dropped")
                 continue
             try:
-                row_id = store.insert(conn, event, self.tokenizer)
+                row_id = store.insert_events(conn, [event], self.tokenizer, tag={"gatherer": gatherer_id})[0][0]
                 if row_id is not None:
                     stored, last = stored + 1, row_id
-            except (TypeError, LookupError, ValueError) as exc:
+            except (TypeError, LookupError, ValueError, RuntimeError) as exc:   # (RuntimeError: the log service's)
                 warn(f"poller {poller.name!r}: event refused: {exc}")
-        if last is not None:
+        if last is not None and not self.remote:
             notify(gatherer_id, "events", None, last)        # no one read's (above): every channel's
         return stored
 
@@ -516,8 +539,8 @@ class Manager(ContextManager):
         it sends one again. How many were withdrawn."""
         if not os.path.exists(db_path(gatherer_id)):
             return 0
-        n = store.withdraw(self._conn(gatherer_id), row_ids, read_id)
-        if n:
+        n = store.withdraw(self._conn(gatherer_id), row_ids, read_id, properties, tag={"gatherer": gatherer_id})
+        if n and not self.remote:
             notify(gatherer_id, "events", properties)
         return n
 
@@ -528,9 +551,10 @@ class Manager(ContextManager):
         tokenizer's (`store.record_counts`): what the policy then sizes contexts by."""
         if not os.path.exists(db_path(gatherer_id)):
             return {"events": 0, "made": 0, "preamble": 0}
-        counted = store.record_counts(self._conn(gatherer_id), properties, events, made, preamble, left_out)
-        if any(counted.values()) or left_out:
-            notify(gatherer_id, "counts", properties)
+        counted = store.record_counts(self._conn(gatherer_id), properties, events, made, preamble, left_out,
+                                      tag={"gatherer": gatherer_id})
+        if counted["made"] or counted["preamble"] or left_out or (counted["events"] and not self.remote):
+            notify(gatherer_id, "counts", properties)          # (the events' told by the log service's follow)
         return counted
 
     def uncounted(self, gatherer_id: str, properties: Optional[dict], event_ids) -> List[str]:
@@ -545,8 +569,9 @@ class Manager(ContextManager):
         now) -- what happened before they were recorded as events, copied in once (`store.insert_many`: one stored
         already skipped). The pollers are not asked."""
         if events:
-            store.insert_many(self._conn(gatherer_id), events, self.tokenizer, times)
-            notify(gatherer_id, "events", None)
+            store.insert_many(self._conn(gatherer_id), events, self.tokenizer, times, tag={"gatherer": gatherer_id})
+            if not self.remote:
+                notify(gatherer_id, "events", None)
 
     def old_tables(self, gatherer_id: str, by: Optional[str] = None, types=(), first: int = 0) -> dict:
         """Not part of the interface: what an older file's tables kept that are no longer kept (`store.old_tables`),
@@ -570,6 +595,7 @@ class Manager(ContextManager):
         given = dict(properties or {})
         events = [replace(e, properties={**given, **(e.properties or {})}) if given and isinstance(e, Event) else e
                   for e in events]
-        store.insert_many(conn, events, self.tokenizer)
-        notify(gatherer_id, "events", given)
+        store.insert_many(conn, events, self.tokenizer, tag={"gatherer": gatherer_id})
+        if not self.remote:
+            notify(gatherer_id, "events", given)
         return self.policy.bulk_loaded(Store(conn, gatherer_id), gatherer_id, given)

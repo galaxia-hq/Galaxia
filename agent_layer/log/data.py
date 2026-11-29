@@ -76,6 +76,7 @@ from home_kit import store
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import USERS, Kind
 from galaxia.agents.harnesses.base import output_of as _output  # noqa: F401 - a tool result's words, as files.py reads them
+from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 RUNNING_SECONDS = 120          # (no longer decides anything; kept for the page's older copies)
 RUNNING, IDLE, CLOSED, BACKGROUND, ASKING, ERROR = "running", "idle", "closed", "background", "asking", "error"
@@ -926,7 +927,7 @@ def _conversation_since(conn, channel: str) -> Tuple[int, int]:
     an actor just started, with no conversation yet, or one long idle), never back through every channel's rows to the
     database's first; a long channel on back by the rows' order."""
     path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
-    top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+    top = query.high_water(conn)
     told = f"e.event_type_id NOT IN (SELECT event_type_id FROM event_types WHERE name IN ({TOLD_SQL}))"
     with _SINCE_LOCK:
         held = _SINCE.get((path, channel)) if path else None
@@ -975,7 +976,7 @@ def _rows_of(conn, channel: str, name: str) -> tuple:
     cols = _columns(conn, "events")
     col = lambda c: f"e.{c}" if c in cols else "NULL"            # noqa: E731
     path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
-    top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+    top = query.high_water(conn)
     key = (path, channel, name)
     with _ROWS_LOCK:
         held = _ROWS.get(key) if path else None
@@ -1377,7 +1378,7 @@ def _newest(conn, channel: str, types: List[str], n: int) -> List[tuple]:
     if not types:
         return []
     path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
-    top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+    top = query.high_water(conn)
     key = (path, channel, tuple(types), n)
     with _NEWEST_LOCK:
         held = _NEWEST.get(key) if path else None
@@ -1535,7 +1536,7 @@ def answers_given(conn) -> Dict[str, dict]:
     if CHANNEL not in _columns(conn, "events"):
         return {}
     path = _file(conn)
-    top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+    top = query.high_water(conn)
     with _ANSWERS_LOCK:
         after, got = _ANSWERS.get(path, (0, {}))
     if after > top:

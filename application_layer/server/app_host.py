@@ -64,13 +64,14 @@ import time
 from dataclasses import replace
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
-from agent_layer.api import AgentAPI, AgentAPIError, EventTypeSpec
+from agent_layer.api import AgentAPI, AgentAPIError
 from application_layer.installer import finding, installing
 from galaxia_interface.events import checked as checked_event, context_stream
 from galaxia_interface.manifest import (CONTEXT_TYPES, HOST_PROPERTY_NAMES, HOST_RECORDS, NOTICE_TYPES, SYSTEM_SLOTS,
                                         Manifest)
 
 from . import app_events, app_notices, app_ports, app_settings, galaxia_home, home_instances
+from .app_events import EventTypeSpec
 from .app_backend import App, AppError, Caller, Host, Instance, Response, ToolResult
 from .app_docs import Docs
 from .apps import process
@@ -87,6 +88,7 @@ PAGE_WAIT = 30.0                # seconds a tool its panel answers waits for a p
 TOOL_WAIT = 120.0               # and for the panel's answer
 READ_MAX = 2000
 NO_DATABASE = "no database for gatherer"
+LOG_DOWN = "the log service does not answer"      # (events_log.py's: held and tried again, as NO_DATABASE's)
 NAME_CHARS = 120                # the longest name the user gives an instance
 #: The group of an instance of the home's own: no group's -- an app that comes with Galaxia alone (first party: Settings,
 #: the slots' apps) opens one, which a home with no group has too; kept in the application's database
@@ -184,6 +186,10 @@ class AppHost:
         # what the apps add to the shared screen, and the values they set (contributions.py: badges.set, status.set)
         self.contributions = Contributions(self)
         self._backends_told: Dict[str, "queue.Queue"] = {}     # each app's: what its backend is to be told, in order
+        self._events_log = None                                # (`events_log`)
+        self.log_service: Optional[bool] = None                # whether the home runs a log service (the server's
+                                                               # word: its agents the home's daemon's); None: where
+                                                               # its socket is
         self._write_fn = write or self._insert
         self._writes: "queue.Queue" = queue.Queue()
         self._held: Dict[str, List[tuple]] = {}               # a gatherer with no database yet: its writes, in order
@@ -358,7 +364,7 @@ class AppHost:
         one = False
         if len(left) > 1:
             try:
-                one = bool(self.agent_api.merged())
+                one = self.events_log.one_log()
             except Exception:  # noqa: BLE001 - each read for itself, as before
                 one = False
         for n, g in enumerate(left):
@@ -814,9 +820,9 @@ class AppHost:
         self._write(instance.gatherer, {"channel": channel} if channel else {}, out, list(declared.values()))
 
     def _merged(self) -> bool:
-        """Whether every group's log is the home's one database (AgentAPI's `merged`); AppError if it can't be told."""
+        """Whether every group's log is the home's one database (core's home, events_log.py); AppError if it can't be told."""
         try:
-            return self.agent_api.merged()
+            return self.events_log.one_log()
         except AgentAPIError as exc:
             raise AppError(str(exc), 503) from None
 
@@ -1039,10 +1045,17 @@ class AppHost:
     def _write(self, gatherer: str, properties: dict, events: List[dict], types: List[EventTypeSpec]) -> None:
         self._writes.put((gatherer, properties, events, types))
 
+    @property
+    def events_log(self):
+        """The platform's writes of events (events_log.py): to the home's log service."""
+        if self._events_log is None:
+            from . import events_log, galaxia_home
+            self._events_log = events_log.EventsLog(galaxia_home.home(), service=self.log_service)
+        return self._events_log
+
     def _insert(self, gatherer: str, properties: dict, events: List[dict], types: List[EventTypeSpec]) -> None:
-        """A write, by AgentAPI's `insert`: in the channel its properties name, with the rest of them."""
-        rest = {k: v for k, v in properties.items() if k != "channel"}
-        self.agent_api.insert(gatherer, events, agent=properties.get("channel"), properties=rest, types=types)
+        """A write, to the log service (events_log.py): in the channel its properties name, with the rest of them."""
+        self.events_log.insert(gatherer, events, properties, types)
 
     def flush(self, timeout: float = 30.0) -> None:
         """Everything handed to be written, written (for tests, and before a read that needs it); at once, closed. A
@@ -1114,7 +1127,7 @@ class AppHost:
         try:
             self._write_fn(self.agent_api.runs_under(gatherer), {}, events, types)
         except Exception as exc:  # noqa: BLE001 - written one by one instead: a lost record is a line in the log
-            if NO_DATABASE in str(exc):
+            if NO_DATABASE in str(exc) or LOG_DOWN in str(exc):
                 for item in run:
                     self._hold(item)
                 return
@@ -1129,7 +1142,7 @@ class AppHost:
         try:                                          # an actor on its own's: as the group it left (AgentAPI's)
             self._write_fn(self.agent_api.runs_under(gatherer), props, events, types)
         except Exception as exc:  # noqa: BLE001 - a lost record is a line in the log, never the reader's
-            if NO_DATABASE in str(exc):
+            if NO_DATABASE in str(exc) or LOG_DOWN in str(exc):
                 self._hold(item)
                 return False
             print(f"platform: apps' {', '.join(e['type'] for e in events)} not kept in {gatherer}: {exc}",
@@ -1157,7 +1170,7 @@ class AppHost:
         """Each gatherer's held writes, in order, once its database is there."""
         for gatherer in list(self._held):
             try:
-                if not self.agent_api.has_log(gatherer):
+                if not self.events_log.has_log(gatherer):
                     continue
             except AgentAPIError:                                   # not told now: tried again later
                 continue

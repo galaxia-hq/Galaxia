@@ -56,7 +56,8 @@ class LifecycleCalls:
             parts.sessions.record_stopped_at_start()    # and every session's from before facts were kept, once
             parts.sessions.keep_facts_of_all_once()
         parts.migrating = migrating.start(parts.hub.ring)  # an older gatherer's tables, once
-        parts.listener = live.Listener(parts.hub)
+        parts.log_follower = live.LogFollower(parts.hub)    # the log service's feed of events, where one runs
+        parts.listener = live.Listener(parts.hub)            # ag's doorbell: what is not the events'
         parts.fallback = live.Fallback(parts.hub)
         self._follow_state()
         if parts.known is not None:                     # its agents all read once, now: a page's first read waits less
@@ -76,14 +77,17 @@ class LifecycleCalls:
         launch.PLATFORM = url
 
     def listening(self) -> str:
-        listener = self.parts.listener
+        listener, follower = self.parts.listener, getattr(self.parts, "log_follower", None)
+        if follower is not None and follower.ok:
+            return "the log service's feed and ag's notifications"
         if listener is not None and listener.ok:
             return "ag's notifications"
         return f"a check of the files every {live.FALLBACK_SECONDS:g}s"
 
     def shutdown(self) -> None:
         parts = self.parts
-        for part in (parts.listener, parts.fallback, parts.crew, self.state_follower):
+        for part in (getattr(parts, "log_follower", None), parts.listener, parts.fallback, parts.crew,
+                     self.state_follower):
             if part is not None:
                 part.close()
         if hasattr(parts.hub, "rings"):                 # its feeds ended (rings.py)

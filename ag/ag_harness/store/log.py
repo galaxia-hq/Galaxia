@@ -1,0 +1,56 @@
+"""Where this process's event writes go (DESIGN.md, "Steps 16-21", 3.2): to the home's log service, its only writer of
+events, wherever the environment names one (GALAXIA_LOG_SOCKET: a process of a Galaxia home that runs one -- the
+context server's workers, the agent service, the context code's commands it runs); else, ag on its own, written here
+on the caller's connection, by the same code (galaxia/core/log/store.py), as before.
+
+    service()              the log service's client, or None (written here)
+    call(op, **args)       a request to it: its answer; what it refused raised as the error it was there (LookupError,
+                           ValueError, TypeError, OutdatedDatabase), else NotWritten; LogDown where it is not there
+    file_of(conn)          the database file a connection is to
+"""
+
+import os
+import sqlite3
+from typing import Optional
+
+from galaxia.core.clients import log as client
+from galaxia.core.log.schema import OutdatedDatabase
+
+LogDown = client.LogDown
+
+
+class NotWritten(RuntimeError):
+    """The log service refused the write, in its own words."""
+
+
+def service() -> Optional[client.Client]:
+    """The log service's client, where GALAXIA_LOG_SOCKET names one and it is the one of the home ag's is in (Galaxia's
+    home holds ag's as its ag/: galaxia/core/home.py's `log_socket`) -- a process writing another home's files (an
+    agent's shell's `ag` for a home of its own) writes them itself -- else None."""
+    given = client.socket_of()
+    if not given:
+        return None
+    from galaxia.core import home as homes
+    from . import paths
+    if given != homes.log_socket(os.path.dirname(paths.AG_HOME)):
+        return None
+    return client.shared(given)
+
+
+_ERRORS = {"LookupError": LookupError, "ValueError": ValueError, "TypeError": TypeError,
+           "OutdatedDatabase": OutdatedDatabase}
+
+
+def call(op: str, **args) -> dict:
+    svc = service()
+    if svc is None:
+        raise client.LogDown("no log service named (GALAXIA_LOG_SOCKET)")
+    try:
+        return svc.call(op, **args)
+    except client.LogRefused as exc:
+        kind, _, words = str(exc).partition(": ")
+        raise _ERRORS.get(kind, NotWritten)(words if kind in _ERRORS else str(exc)) from None
+
+
+def file_of(conn: sqlite3.Connection) -> str:
+    return next((row[2] for row in conn.execute("PRAGMA database_list") if row[1] == "main"), "")

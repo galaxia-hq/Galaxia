@@ -41,6 +41,7 @@ from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Kind
 
 from . import data, readings
+from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 #: The most of a body sent (characters), unless asked otherwise: as much of a command's output as Chat shows.
 PREVIEW = 4000
@@ -117,11 +118,10 @@ class _Columns:
     def __init__(self, conn):
         cols = data._columns(conn, "events")
         self.ok = data.CHANNEL in cols
-        self.props = [c for c in sorted(cols) if c.startswith("p_") and c != data.CHANNEL]
-        self.names = {tid: name for tid, name in conn.execute("SELECT event_type_id, name FROM event_types")}
+        self.props = query.select_columns(conn, "channel", cols)
+        self.names = query.type_names(conn)
         self.ids = {name: tid for tid, name in self.names.items()}
-        self.select = ("SELECT e.row_id, e.event_type_id, e.inserted_at, e.text, e.payload_json"
-                       + "".join(f", e.{c}" for c in self.props) + " FROM events e")
+        self.select = query.conversation_select(conn, "channel", self.props)
 
 
 class _Calls:
@@ -259,27 +259,8 @@ def _event(r, cols: _Columns, channel: str, harness: Optional[str], preview: Opt
 def _rows(conn, cols: _Columns, channel: str, first: int, upper: int, ids: Optional[List[int]], skip: List[int],
           n: int) -> list:
     """The channel's rows from `first` to `upper`, of the types `ids` alone (None: any) and none of `skip`, oldest
-    first, `n` at most (module doc: by which index)."""
-    if upper < first or (ids is not None and not ids):
-        return []
-    marks = lambda xs: ", ".join("?" * len(xs))                          # noqa: E731
-    kinds, args = "", []
-    if ids is not None:
-        kinds, args = f" AND +e.event_type_id IN ({marks(ids)})", list(ids)
-    if skip:
-        kinds += f" AND +e.event_type_id NOT IN ({marks(skip)})"
-        args += list(skip)
-    if upper - first < NEAR:                         # few rows of every channel: by their own order
-        where = f"e.row_id >= ? AND e.row_id <= ? AND ifnull(+e.{data.CHANNEL}, '') = ?"
-        head = [first, upper, channel]
-    elif ids is not None and _by_type(conn, channel, ids):   # a few types of a channel: by the types' index
-        where = (f"e.event_type_id IN ({marks(ids)}) AND e.row_id >= ? AND e.row_id <= ? "
-                 f"AND ifnull(+e.{data.CHANNEL}, '') = ?")
-        head = [*ids, first, upper, channel]
-    else:                                            # by the channel's index
-        where = f"ifnull(e.{data.CHANNEL}, '') = ? AND e.row_id >= ? AND e.row_id <= ?"
-        head = [channel, first, upper]
-    return conn.execute(f"{cols.select} WHERE {where}{kinds} ORDER BY e.row_id LIMIT ?", [*head, *args, n]).fetchall()
+    first, `n` at most: core's query library's `span` (by whichever index reads least)."""
+    return query.span(conn, cols.select, "channel", channel, first, upper, ids, skip, n, NEAR)
 
 
 def _touches(conn, cols: _Columns, channel: str, calls: Sequence[str], top: int) -> list:
@@ -295,16 +276,9 @@ def _touches(conn, cols: _Columns, channel: str, calls: Sequence[str], top: int)
 
 
 def _by_type(conn, channel: str, ids: Sequence[int]) -> bool:
-    """Whether the channel's events of the types `ids` are fewer to read by the types' index -- every channel's of them
-    -- than by the channel's (every one of its rows, each looked at for its type): those of the types, every channel's,
-    fewer than half the channel's rows. Each count by an index alone. (data.py's `_by_type`, but for a channel of any
-    length: a page's first read of a short one too.)"""
-    if not ids:
-        return False
-    mine = conn.execute(f"SELECT count(*) FROM events WHERE ifnull({data.CHANNEL}, '') = ?", (channel,)).fetchone()[0]
-    theirs = conn.execute(f"SELECT count(*) FROM events WHERE event_type_id IN ({', '.join('?' * len(ids))})",
-                          list(ids)).fetchone()[0]
-    return theirs * 2 < mine
+    """Whether the channel's events of the types `ids` are fewer to read by the types' index (core's query library's
+    `fewer_by_type`)."""
+    return query.fewer_by_type(conn, "channel", channel, ids)
 
 
 _HARNESSES: "collections.OrderedDict[tuple, str]" = collections.OrderedDict()   # (database, channel) -> its harness
@@ -346,8 +320,7 @@ def openings(conn, channel: str) -> List[int]:
     stored (their `kind`) or as its harness's rules read their text -- not one written as a turn ran (MID_TURN), an
     answer to what it asked (ASK_REPLY), nor a subagent's report handed back. By the type's index where that reads
     fewer rows than the channel's (`_by_type`): a long session's every row is not read for its few messages."""
-    tid = next(iter(r for r, in conn.execute("SELECT event_type_id FROM event_types WHERE name = 'user_message'")),
-               None)
+    tid = query.type_ids(conn, ["user_message"]).get("user_message")
     if tid is None:
         return []
     cols = data._columns(conn, "events")
@@ -413,7 +386,7 @@ def page(conn, channel: str, after: int = 0, before: Optional[int] = None, types
     after = max(0, int(after or 0))
     limit = max(1, min(int(limit), MOST))
     preview = None if preview is not None and preview <= 0 else preview      # (0: none cut, as with None)
-    top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+    top = query.high_water(conn)
     out = {"events": [], "first": after + 1, "next": after, "more": False, "newest": top, "remade": after > top,
            "withdrawn": [], "reads": [], "reads_next": max(reads_after or 0, 0), "reads_more": False}
     cols = _Columns(conn)
@@ -457,8 +430,7 @@ def body(conn, channel: str, row: int, path: Sequence[Any]) -> Any:
     cols = _Columns(conn)
     if not cols.ok:
         raise NoSuch(f"no event {row}")
-    r = conn.execute(f"{cols.select} WHERE e.row_id = ? AND ifnull(+e.{data.CHANNEL}, '') = ?",
-                     (int(row), channel)).fetchone()
+    r = query.one_of(conn, cols.select, "channel", channel, int(row))
     if r is None:
         raise NoSuch(f"no event {row} of {channel}")
     harness = harness_of(conn, channel)

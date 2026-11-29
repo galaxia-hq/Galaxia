@@ -42,6 +42,7 @@ import json
 import os
 import signal
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -110,6 +111,7 @@ class Daemon:
         self.lock_inode: Optional[int] = None       # its lock's, in the home: gone with the home, wherever its socket is
         self.started = time.time()
         self.supervisor = None                      # the supervisor's client, where one started it (`_supervised`)
+        self.own_log = None                         # the log service it started itself, running alone (`_log_service`)
 
     def _supervised(self) -> None:
         """Under the supervisor that started it (module doc): its client, used by every driver and launch of this
@@ -125,11 +127,42 @@ class Daemon:
         self.supervisor = sv.Client(given[0], given[1], on_lost=self._supervisor_lost)
         sv.use(self.supervisor)
         lifeline.watch()
+        self._log_service()
         from galaxia.agents.context import server as context_server
         said = context_server.ensure(self.home)
         if said:
             say(said)
         say(f"supervised (supervisor pid {self.supervisor.hello.get('pid')}): its agents held there")
+
+    def _log_service(self) -> None:
+        """The home's log service (galaxia/core/log/service.py): through the supervisor, unless it runs (`galaxia start`
+        starts it first); or, where this service runs alone, one of its own, ending with it -- unless one answers for the
+        home already. Its socket then named in this process's environment, which its writes (agent_layer/log/writer.py)
+        and what it starts -- the context server, the hook servers, the harnesses and the context code's commands --
+        go by (ag's store/log.py)."""
+        from galaxia.core import home as homes
+        from galaxia.core.clients import log as log_client
+        from galaxia.core.log import service as log_service
+        path = homes.log_socket(self.home)
+        if self.supervisor is not None:
+            from galaxia.core.clients import supervisor as sv
+            said = log_service.ensure(self.supervisor, self.home, sv.without_own(dict(os.environ)), self.home)
+        elif log_client.ping(path):
+            said = f"the log service answers at {path} (another's)"
+        else:
+            spec = log_service.spec(self.home, dict(os.environ), self.home)
+            os.makedirs(os.path.dirname(spec["log"]), exist_ok=True)
+            with open(spec["log"], "ab") as out:
+                self.own_log = subprocess.Popen(spec["argv"] + ["--parent", str(os.getpid())], env=spec["env"],
+                                                cwd=spec["cwd"], stdin=subprocess.DEVNULL, stdout=out, stderr=out,
+                                                start_new_session=True)
+            said = (f"the log service answers at {path} (its own, pid {self.own_log.pid})"
+                    if log_client.wait_for(path, log_service.START_WAIT) else
+                    f"the log service it started (pid {self.own_log.pid}) did not answer at {path}; its log: "
+                    f"{spec['log']}")
+        os.environ[log_client.ENV] = path
+        if said:
+            say(said)
 
     def _supervisor_lost(self, why: str) -> None:
         if not self.stopping.is_set():
@@ -142,6 +175,8 @@ class Daemon:
         from agent_layer.api.local import side
         self._listen()                              # bound first, while nothing else runs (its umask); accepted later
         self._supervised()                          # its agents the supervisor's, where one started it
+        if self.supervisor is None:
+            self._log_service()                     # (under one: as it took its client)
         self.local = side.build(self.live_updates, contributions=RemoteContributions(self, "contributions"),
                                 application=Remote(self, "application"))
         if self.supervisor is not None:
@@ -213,6 +248,12 @@ class Daemon:
         if self.supervisor is not None:
             self.supervisor.on_lost = None
             self.supervisor.close()                 # its readers let go (held.py's Detached)
+        if self.own_log is not None:                # its own log service: what it has committed, then ended
+            self.own_log.terminate()
+            try:
+                self.own_log.wait(15)
+            except subprocess.TimeoutExpired:
+                self.own_log.kill()
         say("stopped")
 
     # -- the connections

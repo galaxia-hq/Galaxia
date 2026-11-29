@@ -1,5 +1,5 @@
 """What an app is to Galaxia, besides galaxia_app's own tests: its manifest as galaxia_app reads it, and the event types
-the server declares of it (server/app_events.py: AgentAPI's EventTypeSpecs, plain data, of which ag makes its own
+the server declares of it (server/app_events.py: the platform's EventTypeSpecs, plain data, of which ag makes its own
 EventTypes); its links and its context events; the panel kit the server serves (frontend/packages/kit's build); and the
 installer, which imports nothing of any host."""
 import ast
@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from application_layer.server import app_events  # noqa: E402
 from ag.ag_harness.home.__main__ import _event_type as ag_event_type  # noqa: E402
 from ag.ag_interface import EventType, Property  # noqa: E402
-from agent_layer.api import EventTypeSpec, PropertySpec  # noqa: E402
+from application_layer.server.app_events import EventTypeSpec, PropertySpec  # noqa: E402
 from agent_layer.api.types import plain  # noqa: E402
 from galaxia_interface import events, links, manifest  # noqa: E402
 from galaxia_interface.manifest import ManifestError  # noqa: E402
