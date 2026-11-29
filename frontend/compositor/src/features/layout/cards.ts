@@ -1,40 +1,42 @@
 // EACH TASK'S CARD (work.ts): a frame round its block's panels (its strip with them), where they were placed -- drawn
 // over them, letting the pointer by; none at a phone's width, where nothing is placed. A block's box (withBlocks): its
 // card's, its panels' all told.
+import { createElement, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import type { Rect } from "../../core/model/tree";
+import { mountIn, type Mount } from "../../core/ui/mounts";
+
+/** Each block's frame where it is (React's: a mount of the page's root in the cards' box), by the block. */
+function Frames({ cards }: { cards: [string, Rect][] }): ReactNode {
+  return cards.map(([b, r]) =>
+    createElement("div", {
+      key: b,
+      className: "lay-card",
+      "aria-hidden": "true",
+      style: { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` },
+    }),
+  );
+}
 
 export class Cards {
-  /** What the frames are drawn in. */
-  readonly el = document.createElement("div");
-  private readonly cards = new Map<string, HTMLElement>();
+  private readonly mount: Mount;
+  private drawn = "";
 
-  constructor() {
-    this.el.className = "lay-cards";
+  /** `el`: what the frames are drawn in (the work area's .lay-cards). */
+  constructor(readonly el: HTMLElement) {
+    this.mount = mountIn(el);
   }
 
   /** Each of `blocks` framed where `rect` says it is (none: not framed); any other block's frame gone. */
   draw(blocks: string[], rect: (block: string) => Rect | undefined): void {
-    const now = new Set<string>();
-    for (const b of blocks) {
+    const cards = blocks.flatMap((b): [string, Rect][] => {
       const r = rect(b);
-      if (!r) continue;
-      now.add(b);
-      let e = this.cards.get(b);
-      if (!e) {
-        e = document.createElement("div");
-        e.className = "lay-card";
-        e.setAttribute("aria-hidden", "true");
-        this.el.append(e);
-        this.cards.set(b, e);
-      }
-      const s = e.style;
-      [s.left, s.top, s.width, s.height] = [r.x, r.y, r.w, r.h].map((n) => `${n}px`);
-    }
-    for (const [b, e] of this.cards)
-      if (!now.has(b)) {
-        e.remove();
-        this.cards.delete(b);
-      }
+      return r ? [[b, r]] : [];
+    });
+    const sig = JSON.stringify(cards);
+    if (sig === this.drawn) return;
+    this.drawn = sig;
+    flushSync(() => this.mount.render(createElement(Frames, { cards })));
   }
 }
 
@@ -53,4 +55,17 @@ export function withBlocks(rects: Map<string, Rect>, block: (id: string) => stri
     }
   }
   return out;
+}
+
+/** A part of the work area of class `cls` -- its well, its strips' box, its cards' box, its box for a tab showing
+ * nothing -- as the page's build drew it (app/Chrome.tsx); in a test's bare work area, made here, first or last. */
+export function workPart(work: HTMLElement, cls: string, first = false): HTMLElement {
+  let e = work.querySelector<HTMLElement>(`:scope > .${cls}`);
+  if (!e) {
+    e = document.createElement("div");
+    e.className = cls;
+    if (first) work.prepend(e);
+    else work.append(e);
+  }
+  return e;
 }

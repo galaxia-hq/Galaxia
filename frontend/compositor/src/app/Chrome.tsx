@@ -74,6 +74,8 @@ function Layout() {
         ></div>
       </div>
       <div className="work">
+        {/* the well under every panel (features/layout/work.ts: shown once the work area is placed) */}
+        <div className="lay-well"></div>
         <div className="top-row" id="top-row"></div>
         <div className="panes" id="panes">
           <section className="pane" id="pane-here">
@@ -97,6 +99,10 @@ function Layout() {
             </main>
           </section>
         </div>
+        {/* each task's strip, each task's card, a tab's showing nothing (work.ts, once placed) */}
+        <div className="lay-strips"></div>
+        <div className="lay-cards"></div>
+        <div className="lay-empty" hidden></div>
       </div>
     </div>
   );

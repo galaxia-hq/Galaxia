@@ -10,14 +10,14 @@
 import { addItem, keepSizes, leaves, move, remove, swap, toSide, type Side, type Zone } from "./arrange";
 import { type Put } from "./blocks";
 import { APP, build, TOP_BAND, type Built, type Old, type Shown } from "./build";
-import { Cards, withBlocks } from "./cards";
+import { Cards, withBlocks, workPart } from "./cards";
 import { foldable, idOf, marked, markingOf, Mins, together } from "./mins";
 import { Mover } from "./move";
 import { Placer } from "./place";
 import * as M from "../../core/model/layout";
 import * as store from "../../core/store/layout";
 import { Tabs, type State, type TabsHooks } from "./tabs";
-import { drawStrip, Tasks } from "./tasks";
+import { drawStrip, dropStrip, Tasks } from "./tasks";
 import type { Node, Rect, Size } from "../../core/model/tree";
 
 export { addItem };
@@ -120,7 +120,7 @@ export class Work {
   readonly tabs: Tabs;
   private holding = false; // a tab being shown: the tasks' arrangement held as it is meanwhile
   private readonly mins = new Mins((n, on) => this.hooks.minChanged(n, on));
-  private readonly cards = new Cards(); // each block's card: its frame, drawn over its panels
+  private readonly cards: Cards; // each block's card: its frame, drawn over its panels
   readonly empty: HTMLElement; // the box of a tab showing nothing (its new-tab page; Settings' page: settings-page.ts)
   private blankFor = ""; // the tab whose new-tab page `empty` shows ("": none in sight)
   private listedFor = "";
@@ -130,13 +130,12 @@ export class Work {
     private readonly hooks: WorkHooks,
   ) {
     this.screen = store.now().tabs.find((t) => t.id === store.now().current)?.screen ?? null; // (the layout model's)
-    const well = document.createElement("div");
-    well.className = "lay-well";
-    work.prepend(well); // (first: under every panel)
-    this.stripBox = document.createElement("div");
-    this.stripBox.className = "lay-strips";
-    this.empty = document.createElement("div");
-    this.empty.className = "lay-empty";
+    // the work area's own parts: the well under every panel, the strips' box, the cards' box, a tab's showing nothing
+    const part = (cls: string, first = false) => workPart(work, cls, first);
+    part("lay-well", true); // (first: under every panel)
+    this.stripBox = part("lay-strips");
+    this.cards = new Cards(part("lay-cards"));
+    this.empty = part("lay-empty");
     this.empty.hidden = true;
     if (!hooks.blank) {
       const head = document.createElement("strong"),
@@ -145,7 +144,6 @@ export class Work {
       line.textContent = "Click a task in the list to open it here.";
       this.empty.append(head, line);
     }
-    work.append(this.stripBox, this.cards.el, this.empty);
     this.tabs = new Tabs(work, {
       // the tasks shown, by their keys now (the panels', not as last placed: a lone item put in a task since has its
       // task's key, whether or not the work area was placed again)
@@ -326,7 +324,7 @@ export class Work {
     const striped = new Set(built.strips.values());
     for (const [b, e] of this.strips)
       if (!striped.has(b)) {
-        e.remove(); // its block gone, or the only one left
+        dropStrip(e); // its block gone, or the only one left
         this.strips.delete(b);
       }
     this.last = built;

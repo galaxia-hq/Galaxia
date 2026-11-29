@@ -22,6 +22,14 @@ describe("the page's own parts, as its build draws them", () => {
       "pane-close",
       "main",
     ]);
+    expect([...box.querySelector(".work")!.children].map((e) => e.className)).toEqual([
+      "lay-well",
+      "top-row",
+      "panes",
+      "lay-strips",
+      "lay-cards",
+      "lay-empty",
+    ]); // (the work area's own parts, which features/layout/work.ts finds)
     expect(box.querySelector("#about")).toBeNull(); // (the logo's menu: the App's, once opened)
   });
 });

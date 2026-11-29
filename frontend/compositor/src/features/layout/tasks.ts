@@ -4,7 +4,10 @@
 // gets the panel opened in the task since; one emptied (its last panel closed, or moved out) goes. And a task's strip
 // (work.ts places it), drawn: its name, then, its tabs being two or more, each tab's name (pressed, shown; double-clicked,
 // named; its ×, closed), and a "+" for another.
-import { glyph } from "@galaxia/ui/glyphs";
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { mountIn, type Mount } from "../../core/ui/mounts";
+import { TaskStrip } from "./TaskStrip";
 import * as M from "../../core/model/layout";
 import type { TaskLayout, TaskTab } from "../../core/model/layout";
 import * as store from "../../core/store/layout";
@@ -91,121 +94,26 @@ export interface StripHead {
   faces: HTMLElement[];
   about: string;
 }
-/** A task's strip -- the head of its card -- drawn: a grip, its faces, its name and what is in it; its tabs, if it has
- * two or more, as a switch, each pressed to be shown, double-clicked to be named, closed by its ×; and a "+" for
- * another tab. Drawn again only as what it shows changes. */
+/** A task's strip -- the head of its card -- drawn (TaskStrip.tsx, a mount of the page's root in it): a grip, its
+ * faces, its name and what is in it; its tabs, if it has two or more, as a switch, each pressed to be shown,
+ * double-clicked to be named, closed by its ×; and a "+" for another tab. Drawn at once (flushSync: work.ts reads where
+ * each tab's name is as it places them). */
 export function drawStrip(
   e: HTMLElement,
   head: StripHead,
   tabs: { tabs: TaskTab[]; shown: string } | null,
   hooks: StripHooks,
 ): void {
-  const sig = JSON.stringify([
-    head.name,
-    head.about,
-    head.faces.map((f) => f.outerHTML),
-    tabs && tabs.tabs.map((t) => [t.id, t.name]),
-    tabs?.shown,
-    !!hooks.add,
-    !!hooks.closeTask,
-  ]);
-  if (e.dataset.sig === sig || e.querySelector("input")) return;
-  e.dataset.sig = sig;
-  e.dataset.name = head.name;
-  const span = (cls: string, text = ""): HTMLElement => {
-    const x = document.createElement("span");
-    x.className = cls;
-    x.textContent = text;
-    return x;
-  };
-  const grip = span("lay-grip", "⋮⋮");
-  grip.setAttribute("aria-hidden", "true");
-  const faces = span("lay-faces");
-  faces.setAttribute("aria-hidden", "true");
-  faces.append(...head.faces);
-  const parts: HTMLElement[] = [grip, ...(head.faces.length ? [faces] : []), span("lay-sname", head.name)];
-  if (head.about) parts.push(span("lay-sabout", head.about));
-  const right = span("lay-sright");
-  if (tabs) {
-    const box = span("lay-ttabs");
-    box.setAttribute("role", "tablist");
-    box.setAttribute("aria-label", `${head.name} tabs`);
-    for (const t of tabs.tabs) box.append(chipOf(t));
-    right.append(box);
-  }
-  if (hooks.add) {
-    const add = document.createElement("button");
-    add.type = "button";
-    add.className = "lay-tadd";
-    add.append(glyph("plus", 16));
-    add.title = add.ariaLabel = "New tab for this task";
-    add.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      hooks.add!();
-    });
-    right.append(add);
-  }
-  if (hooks.closeTask) {
-    const x = document.createElement("button");
-    x.type = "button";
-    x.className = "lay-sclose";
-    x.append(glyph("x", 16));
-    x.title = x.ariaLabel = `Close ${head.name} here (agents keep running)`;
-    x.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      hooks.closeTask!();
-    });
-    right.append(x);
-  }
-  parts.push(right);
-  e.replaceChildren(...parts);
-
-  function chipOf(t: TaskTab): HTMLElement {
-    const chip = span("lay-ttab");
-    chip.dataset.tab = t.id;
-    chip.setAttribute("role", "tab");
-    chip.setAttribute("aria-selected", String(t.id === tabs!.shown));
-    chip.title = `${t.name} · double-click to rename · drop a panel here to move it (⌥ to copy)`;
-    const n = span("", t.name);
-    const x = document.createElement("button");
-    x.type = "button";
-    x.className = "lay-tclose";
-    x.append(glyph("x", 12));
-    x.title = x.ariaLabel = `Close ${t.name} (panels stay in the task)`;
-    x.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      hooks.close(t.id);
-    });
-    chip.append(n, x);
-    chip.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      hooks.show(t.id);
-    });
-    chip.addEventListener("dblclick", (ev) => {
-      ev.stopPropagation();
-      const input = document.createElement("input");
-      input.className = "lay-naming";
-      input.value = t.name;
-      let done = false;
-      const end = (keep: boolean): void => {
-        if (done) return;
-        done = true;
-        input.remove();
-        e.dataset.sig = "";
-        if (keep && input.value.trim()) hooks.rename(t.id, input.value);
-        else drawStrip(e, head, tabs, hooks);
-      };
-      input.addEventListener("keydown", (k) => {
-        k.stopPropagation();
-        if (k.key === "Enter") end(true);
-        else if (k.key === "Escape") end(false);
-      });
-      input.addEventListener("blur", () => end(true));
-      input.addEventListener("click", (k) => k.stopPropagation());
-      n.replaceWith(input);
-      input.focus();
-      input.select();
-    });
-    return chip;
-  }
+  e.dataset.name = head.name; // (a move of it says what is moved: moves.ts)
+  let m = strips.get(e);
+  if (!m) strips.set(e, (m = mountIn(e)));
+  const mount = m;
+  flushSync(() => mount.render(createElement(TaskStrip, { head, tabs, hooks })));
 }
+/** A task's strip gone: what was drawn in it let go, and it out of the page. */
+export function dropStrip(e: HTMLElement): void {
+  strips.get(e)?.unmount();
+  strips.delete(e);
+  e.remove();
+}
+const strips = new WeakMap<HTMLElement, Mount>();
