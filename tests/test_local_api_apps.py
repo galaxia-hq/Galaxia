@@ -163,10 +163,10 @@ class InsertTest(HomeBase):
         declared = EventTypeSpec("app_attached", [PropertySpec("app", required=True),
                                                   PropertySpec("instance"), PropertySpec("channel", identifies=True)])
         rung = []
-        from ag.ag_harness import manager as ag_manager
-        real = ag_manager.notify
+        from galaxia.core.log import doorbell
+        real = doorbell.ring
         with unittest.mock.patch.object(groups, "runs_under", lambda g: "g" if g == "self:c1" else g), \
-                unittest.mock.patch.object(ag_manager, "notify", lambda *a, **k: rung.append(a) or real(*a, **k)):
+                unittest.mock.patch.object(doorbell, "ring", lambda *a, **k: rung.append(a) or real(*a, **k)):
             rows = insert("self:c1", [{"type": "app_attached", "payload": {"n": 1}},
                                       {"type": "app_attached", "payload": {"n": 2}, "properties": {"by": "x"}}],
                           agent="c1", properties={"app": "notes", "instance": "i1"}, types=[declared])
@@ -176,7 +176,7 @@ class InsertTest(HomeBase):
                           for r in got], [(1, "c1", "notes", "i1"), (2, "c1", "notes", "i1")])  # the group it left
         self.assertEqual({k: v for k, v in self.declared("app_attached").items() if k != "by"},   # ag's EventType
                          {"app": (1, 0), "instance": (0, 0), "channel": (0, 1)})                 # of the spec
-        self.assertEqual([(a[0], a[1], a[3]) for a in rung], [("g", "events", r["row_id"]) for r in got])
+        self.assertEqual({(a[1], a[2], a[4]) for a in rung}, {("g", "events", got[-1]["row_id"])})   # after it
         read = here().app_events("g", ["app_attached"], properties={"app": "notes"})
         self.assertEqual([e.properties.get("by") for e in read], [None, "x"])  # an event's own property, declared
 

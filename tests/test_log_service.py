@@ -123,7 +123,8 @@ class PlatformWritesTest(ServiceBase):
         with self.assertRaisesRegex(NoLog, "no database for gatherer g"):
             log.insert("g", [{"type": "app_opened", "payload": {}}])
         self.call("open", db=self.db, create=True)
-        t = EventTypeSpec("app_opened", [PropertySpec("app", required=True), PropertySpec("instance")])
+        t = EventTypeSpec("app_opened", [PropertySpec("app", required=True), PropertySpec("instance"),
+                                         PropertySpec("channel", identifies=True)])
         seen = []
         feed = log_client.follow(self.path, seen.append)
         self.addCleanup(feed.close)

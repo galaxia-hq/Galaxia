@@ -16,6 +16,15 @@ properties.
     rows(conn, after, types, match, limit, withdrawn, desc)   events as dicts, oldest first (`query`'s raw paging)
     withdrawn(conn)              {row: (read_id, withdrawn_at)} of the withdrawn (few: calls hung up on)
     count(conn, types, match)    how many events
+    conversation_select(conn, prop)   the SELECT a conversation's rows are read with: row, type id, time, text,
+                                 payload, then every property's column but `prop`'s (`select_columns`, in that order)
+    span(conn, select, prop, value, first, upper, types, skip, limit)
+                                 one conversation's rows -- `prop` (its identifying property: the channel) `value` --
+                                 from row `first` to `upper`, of those type ids, none of `skip`, oldest first: by
+                                 whichever index reads least (few rows: their own order; a few types: theirs; else
+                                 the identity's) -- what a page of an agent's events is read from
+    fewer_by_type(conn, prop, value, types)   whether those types' rows are fewer than the conversation's (`span`'s)
+    one_of(conn, select, prop, value, row)    one row of the conversation, whole (an event's body fetched)
 """
 
 import contextlib
@@ -158,3 +167,65 @@ def count(conn: sqlite3.Connection, types: Optional[Sequence[str]] = None,
     typed, tparams = type_filter(conn, types)
     matched, mparams = _match(property_names(conn), match)
     return conn.execute(f"SELECT count(*) FROM events e WHERE 1{typed}{matched}", (*tparams, *mparams)).fetchone()[0]
+
+
+#: A span of fewer rows than this, of every conversation, is read by the rows' own order (`span`).
+NEAR = 5000
+
+
+def select_columns(conn: sqlite3.Connection, prop: str, have: Optional[set] = None) -> List[str]:
+    """The property columns a conversation's rows are read with (`conversation_select`): every one but `prop`'s,
+    sorted (of `have`, the events' columns, where the caller read them)."""
+    return [c for c in sorted(have if have is not None else columns(conn))
+            if c.startswith(schema.PREFIX) and c != column(prop)]
+
+
+def conversation_select(conn: sqlite3.Connection, prop: str, props: Optional[List[str]] = None) -> str:
+    """(`props`: `select_columns`' answer, where the caller has it.)"""
+    return ("SELECT e.row_id, e.event_type_id, e.inserted_at, e.text, e.payload_json"
+            + "".join(f", e.{c}" for c in (props if props is not None else select_columns(conn, prop)))
+            + " FROM events e")
+
+
+def fewer_by_type(conn: sqlite3.Connection, prop: str, value: str, types: Sequence[int]) -> bool:
+    """Whether the conversation's events of the type ids `types` are fewer to read by the types' index -- every
+    conversation's of them -- than by the conversation's (every one of its rows, each looked at for its type): those of
+    the types fewer than half the conversation's rows. Each count by an index alone."""
+    if not types:
+        return False
+    mine = conn.execute(f"SELECT count(*) FROM events WHERE ifnull({column(prop)}, '') = ?", (value,)).fetchone()[0]
+    theirs = conn.execute(f"SELECT count(*) FROM events WHERE event_type_id IN ({', '.join('?' * len(types))})",
+                          list(types)).fetchone()[0]
+    return theirs * 2 < mine
+
+
+def span(conn: sqlite3.Connection, select: str, prop: str, value: str, first: int, upper: int,
+         types: Optional[Sequence[int]], skip: Sequence[int], limit: int, near: int = NEAR) -> list:
+    """The conversation's rows from `first` to `upper` (module doc), as `select` (`conversation_select`) reads them."""
+    if upper < first or (types is not None and not types):
+        return []
+    marks = lambda xs: ", ".join("?" * len(xs))                          # noqa: E731
+    kinds, args = "", []
+    if types is not None:
+        kinds, args = f" AND +e.event_type_id IN ({marks(types)})", list(types)
+    if skip:
+        kinds += f" AND +e.event_type_id NOT IN ({marks(skip)})"
+        args += list(skip)
+    col = column(prop)
+    if upper - first < near:                         # few rows of every conversation: by their own order
+        where = f"e.row_id >= ? AND e.row_id <= ? AND ifnull(+e.{col}, '') = ?"
+        head = [first, upper, value]
+    elif types is not None and fewer_by_type(conn, prop, value, types):   # a few types: by the types' index
+        where = (f"e.event_type_id IN ({marks(types)}) AND e.row_id >= ? AND e.row_id <= ? "
+                 f"AND ifnull(+e.{col}, '') = ?")
+        head = [*types, first, upper, value]
+    else:                                            # by the identity's index (its first column the property's)
+        where = f"ifnull(e.{col}, '') = ? AND e.row_id >= ? AND e.row_id <= ?"
+        head = [value, first, upper]
+    return conn.execute(f"{select} WHERE {where}{kinds} ORDER BY e.row_id LIMIT ?", [*head, *args, limit]).fetchall()
+
+
+def one_of(conn: sqlite3.Connection, select: str, prop: str, value: str, row_id: int):
+    """The conversation's row `row_id`, as `select` reads it, or None."""
+    return conn.execute(f"{select} WHERE e.row_id = ? AND ifnull(+e.{column(prop)}, '') = ?",
+                        (int(row_id), value)).fetchone()

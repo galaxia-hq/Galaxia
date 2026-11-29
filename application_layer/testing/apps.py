@@ -52,7 +52,7 @@ def write_app(root: str, name: str, toml: str, backend: Optional[str] = None, pa
     return folder
 
 
-from application_layer.server.events_log import _plain_type  # noqa: E402 - an event type as plain data
+from galaxia.core.log.writes import plain_type as _plain_type  # noqa: E402 - an event type as plain data
 
 _INSERTING = threading.Lock()
 

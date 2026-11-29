@@ -40,7 +40,8 @@ in the order they are ready, requests side by side. `db` is the database file, u
                                         writer found stored (no payload sent: revived alone); `tokens` the writer's
                                         count (none: schema.RULES' rough one); `at` when it happened (now by default).
                                         `add_types`: a type not declared is, with the properties its events carry,
-                                        and a property an event carries is declared on its type (all optional).
+                                        and a property an event carries is declared on its type (all optional) but
+                                        those of `given`, the request's own for all its events.
                                         `bulk`: a history loaded at once, nothing revived (duplicates skipped). All or
                                         nothing: one event refused, none is stored
     withdraw {db, rows, read_id?, properties?, tag?}  -> {withdrawn}
@@ -69,7 +70,7 @@ import sqlite3
 import sys
 import threading
 import time
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from galaxia.core import home as homes
 from galaxia.core.log import schema, store
@@ -311,9 +312,10 @@ class Database:
             return {"events": n}, ([{"kind": "counts", "events": n, "properties": props, "tag": tag}] if n else [])
         raise Refused(f"no op {op!r}")
 
-    def _add_types(self, conn: sqlite3.Connection, events: list) -> None:
+    def _add_types(self, conn: sqlite3.Connection, events: list, given: Sequence[str] = ()) -> None:
         """`add_types`: each event's type declared where it is not, with the properties its events carry, and a property
-        an event carries declared on its type -- all optional (the agent layer's `events_of` rule)."""
+        an event carries of its own declared on its type -- all optional; one the request gave all its events (`given`)
+        is not declared on a type that has the event (ag's `events_of` rule: refused where it does not declare it)."""
         sp = self.spec
         wanted: Dict[str, Dict[str, None]] = {}
         for e in events:
@@ -322,7 +324,8 @@ class Database:
                 continue
             own = e.get("properties") if isinstance(e.get("properties"), dict) else {}
             have = sp.types.get(sp.by_name[name], ("", {}))[1] if name in sp.by_name else None
-            missing = [k for k, v in own.items() if isinstance(k, str) and v is not None and (have is None or k not in have)]
+            missing = [k for k, v in own.items() if isinstance(k, str) and v is not None
+                       and (have is None or (k not in have and k not in given))]
             if have is None or missing:
                 wanted.setdefault(name, {}).update(dict.fromkeys(missing))
         if wanted:
@@ -334,7 +337,7 @@ class Database:
         if not isinstance(events, list):
             raise Refused("no events")
         if req.get("add_types"):
-            self._add_types(conn, events)
+            self._add_types(conn, events, [g for g in req.get("given") or () if isinstance(g, str)])
         sp, bulk = self.spec, bool(req.get("bulk"))
         rows: List[Optional[int]] = []
         kept: List[int] = []

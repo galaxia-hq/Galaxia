@@ -216,6 +216,7 @@ class Server:
             self.app_host.docs = app_docs.HostDocs(self.docs, agents=self.agent_api, host=self.app_host)
             self.hub.listen(self.app_host.rung)                       # and instances
             if agent_client.mode(agents) in (agent_client.SOCKET, agent_client.SUPERVISED):
+                self.app_host.log_service = True                      # its writes through the home's log service
                 self.log_changes = LogChanges(self.hub, galaxia_home.home())   # events as stored: the log service's
             self.app_host.hub = self.hub                              # (an agent's pane's stream: apps/pane.py)
             self.app_host.home_view = self.home_view                  # (its `actor`: the agent as the home lists it)

@@ -3195,13 +3195,17 @@ core's home.py `log_db`) until step 21 makes them one log.db.
   events side's creation and upgrades (`open`, asked only where the file lacks it). The events side's code is core's
   (`galaxia/core/log/store.py`, `schema.py`), and ag on its own -- no log service named, ag's tests -- runs the same
   code on its own connection, as before, the doorbell rung. The context server names the socket for its workers
-  whatever spec it was started with; the agent service names it in its environment for its writer (the runtime's
-  facts, an agent's name, the platform's actions: agent_layer/log/writer.py, each insert in one request, tried again
-  for 30 s while the service is down -- facts wait in their order, never lost to its restart) and for what it starts
-  (the context server, the hook servers, the harnesses, the context code's commands). **The platform's insert path**:
-  apps' `events.insert` and the host's records, after its capability check, from the platform straight to the log
-  service (application_layer/server/events_log.py: the types declared once a process for each database, then the
-  events with `add_types`); AgentAPI's `insert` is gone, and the home's paths it asked (`has_log`, `merged`) are
+  whatever spec it was started with; the agent service names it in its environment for what it starts (the context
+  server, the hook servers, the harnesses, the context code's commands) and for its own writes. **Writes by group**
+  (`galaxia/core/log/writes.py`, core's: the types declared once a process for each database, then the events with
+  `add_types` -- a type not declared is, with what its events carry; a property an event carries of its own is
+  declared on its type, one the request gives all its events is not, as ag's `events_of` had it -- NoLog for a group
+  with no database, LOG_DOWN while the service is down; with no service for the home, the file written by the log's
+  code, the doorbell rung) are what both the agent layer and the platform write with: agent_layer/log/writer.py (the
+  runtime's facts, an agent's name, the platform's actions; each insert one request, tried again for 30 s while the
+  service is down -- facts wait in their order, never lost to its restart; ag's code no longer in it) and **the
+  platform's insert path**, apps' `events.insert` and the host's records after its capability check, straight to the
+  log service (application_layer/server/events_log.py); AgentAPI's `insert` is gone, and the home's paths it asked (`has_log`, `merged`) are
   core's (`log_db`); EventTypeSpec and PropertySpec are the platform's (app_events.py); AgentAPI's protocol is 4.
   A write the platform cannot get to the service (it restarts) is held and tried again as a group's before its log is
   made (app_host.py). A platform with no log service for its home (a test's, its agent layer in its own process)
@@ -3227,9 +3231,18 @@ core's home.py `log_db`) until step 21 makes them one log.db.
   columns, type ids and names, the newest row, a row's fields, rows by type, property and order (the service's
   `query`), the withdrawn, counts. Of the 14 agent_layer files' SQL on events, what is the schema's own mechanics
   moved onto it (each type-id and type-name lookup, the newest row, the columns: data.py, events.py, files.py,
-  readings.py, home_index.py, placement.py, tail.py, app_events.py); their own queries -- a conversation's, Chat's
-  pages, the home index's, file readings', each tuned to the indexes -- stay those files' SQL, read-only against the
-  declared schema: moving them into core would put the agent layer's meanings there (step 21's split names them).
+  readings.py, home_index.py, placement.py, tail.py, app_events.py), and AgentAPI's `events` / `event_body` read a
+  conversation through it (events.py's rows: `conversation_select`, `span` -- one conversation's rows from a row to a
+  row, of some types or none of others, by whichever index reads least, as events.py chose -- `fewer_by_type`,
+  `one_of`); the files' other queries -- the home index's, data.py's, file readings', each tuned to the indexes and
+  naming the agent layer's types -- stay their SQL, read-only against the declared schema, for 19b to take into its
+  view and store. **What 19b's view can rely on**: the read schema (its version, its rules: identity, kept, the p_
+  columns, what can change); the query library's direct reads (read-only, short) -- `span` / `one_of` /
+  `conversation_select` for an agent's events a page at a time and a body whole, `rows` / `count` / `row` / the type
+  lookups for the rest, `withdrawn` (the rows taken back, `_withdrawn`, now the log's), `high_water`; and the log
+  service's `follow` for each commit's new, revived, withdrawn and counted rows (its writer's tag, the rows' properties:
+  the channel), its `query` and `body` where a socket is enough. The model calls are the read log's, the context
+  side's: read directly until step 21 attaches it.
 - *Live update* (no supervisor restart; agents go on): the new `galaxia` command starts the log service through the
   supervisor's owner token before it restarts anything, so `galaxia restart --agents --context --hooks --web` (in that
   order, one command) applies the step: the log service, then the agent service (it follows the service), the context
@@ -3248,7 +3261,13 @@ core's home.py `log_db`) until step 21 makes them one log.db.
   scratch group, no platform, no agent, no model): a call's insert 3.47 -> 2.74 ms alone, 5.26 -> 4.89 ms while that
   session's Chat opened for the first time (all its events paged, 7.2-7.7 s), its rewrite (the policy's read of the
   big file) 223 -> 245 ms alone and 238 -> 190 during, the service's commits 4 ms at most. The log service restarted
-  under that load (`galaxia restart --log`, 75 ms): no call failed; stopped for 2 s: see the report's numbers.
+  under that load (`galaxia restart --log`, 75 ms): no call failed. What the view will read, on the same copy (its
+  longest session; measure_view.py, AgentAPI's `events` and `event_body` in-process, two to four runs each, the
+  machine shared): a page from the session's start 21-24 -> 21-44 ms on a process's first call (noise: alone, warm,
+  22-35 -> 19-30), Chat's first open (the newest 20 turns) 78-110 -> 86-174 ms, warm 64-77 -> 66-94 ms, each page after
+  16-28 -> 16-19 ms, the biggest body (650 KB) whole 1.6-2.3 -> 1.6-2.3 ms; an update -- an event stored by the agent
+  layer's writer, its follower told, the page after it read -- 5.1-6.6 -> 1.2-2.7 ms (told: 3.9-4.7 ms by the
+  doorbell, 0.2-0.3 ms by `follow`).
 - *ag changed* where this needed it: store/schema.py and operations.py (the events side core's, through the service
   where one is named), store/log.py (new), the manager (`insert_events`, no doorbell for events under the service),
   ag's server (a request's events in one insert; `{"error"}` while the log service is down).

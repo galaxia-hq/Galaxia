@@ -187,6 +187,9 @@ class AppHost:
         self.contributions = Contributions(self)
         self._backends_told: Dict[str, "queue.Queue"] = {}     # each app's: what its backend is to be told, in order
         self._events_log = None                                # (`events_log`)
+        self.log_service: Optional[bool] = None                # whether the home runs a log service (the server's
+                                                               # word: its agents the home's daemon's); None: where
+                                                               # its socket is
         self._write_fn = write or self._insert
         self._writes: "queue.Queue" = queue.Queue()
         self._held: Dict[str, List[tuple]] = {}               # a gatherer with no database yet: its writes, in order
@@ -1047,7 +1050,7 @@ class AppHost:
         """The platform's writes of events (events_log.py): to the home's log service."""
         if self._events_log is None:
             from . import events_log, galaxia_home
-            self._events_log = events_log.EventsLog(galaxia_home.home())
+            self._events_log = events_log.EventsLog(galaxia_home.home(), service=self.log_service)
         return self._events_log
 
     def _insert(self, gatherer: str, properties: dict, events: List[dict], types: List[EventTypeSpec]) -> None:
