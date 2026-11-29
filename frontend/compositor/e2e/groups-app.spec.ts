@@ -132,3 +132,25 @@ test("a move made in Manage groups into a folder folded in the list shows it ope
   await expect(fold).toHaveAttribute("aria-expanded", "true"); // shown open in the list, to show where it went
   await expect(side(page).locator("#agents .f-kids .folder-line", { hasText: "Later" })).toBeVisible();
 });
+
+test("Manage groups, drawn out of sight, takes no keys as the home changes: the frame that has them keeps them", async ({
+  page,
+}) => {
+  await open(page);
+  const focused = () =>
+    page.evaluate(() => (document.activeElement?.closest(".app-pane") as HTMLElement | null)?.dataset.app ?? null);
+  // the keys in the Sidebar's frame (its list pressed)
+  await side(page).locator("#agents .agent").first().click();
+  await expect.poll(focused).toBe("sidebar");
+  try {
+    // a row of Manage groups made, then taken out, as the home changes -- the panel out of sight all along
+    await newFolder(page, "Later");
+    await expect(mgRow(page, "Later")).toHaveCount(1);
+    await noFolders(page);
+    await expect(mgRow(page, "Later")).toHaveCount(0);
+    await page.waitForTimeout(200);
+    expect(await focused()).toBe("sidebar");
+  } finally {
+    await noFolders(page);
+  }
+});

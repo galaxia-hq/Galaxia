@@ -7,7 +7,15 @@
 // rebuilds its context; Cancel, and the button that does it. What each does is ask.ts's.
 import * as D from "@radix-ui/react-dialog";
 import { StrokeIcon } from "@galaxia/ui/Icon";
-import { useCallback, useEffect, useRef, type CSSProperties, type DragEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+  type CSSProperties,
+  type DragEvent,
+  type ReactNode,
+} from "react";
 import * as A from "./ask";
 import { CTX } from "./ctx";
 import * as G from "./drag";
@@ -33,9 +41,25 @@ const Icon = ({ name, size }: { name: keyof typeof ICONS; size: number }) => <St
 const inTaskWithOthers = (g: Gatherer, a: Actor) =>
   R.withOwn(A.RULES, g, [a.channel]).filter((c) => !H.isApp(c)).length > 1;
 
-/** Manage groups, open or not, and the question over it: drawn from the store and the home. */
+/** Whether this frame has the keys: the page gives them as it shows the overlay (its frame focused). */
+const keysFollowed = (told: () => void) => {
+  window.addEventListener("focus", told);
+  window.addEventListener("blur", told);
+  return () => {
+    window.removeEventListener("focus", told);
+    window.removeEventListener("blur", told);
+  };
+};
+const useKeys = (): boolean => useSyncExternalStore(keysFollowed, () => document.hasFocus());
+
+/** Manage groups, open or not, and the question over it: drawn from the store and the home -- drawn as the panel
+ * starts, out of sight, and kept drawn as the home changes; its focus kept in it (Radix's modal dialog, open) only while
+ * this frame has the keys. Out of sight, a change of the home taking rows out had Radix's trap focus the dialog (it
+ * does when what was focused, none, is gone), and in WebKit a frame's focus() takes the keys from whichever frame has
+ * them: a press followed there ended with it (the Sidebar's drags), a box typed in lost them. */
 export function Groups() {
   const open = S.useGroups((s) => s.open);
+  const keys = useKeys();
   const folded = S.useGroups((s) => s.folded);
   const naming = S.useGroups((s) => s.naming);
   const move = S.useGroups((s) => s.move);
@@ -44,12 +68,13 @@ export function Groups() {
   const rows = open ? buildManage(CTX, { folded, naming, inTask: inTaskWithOthers }) : [];
   return (
     <>
-      <D.Root open={open} onOpenChange={(o) => !o && host().close()}>
-        <D.Portal>
-          <D.Overlay className="mg-dim">
+      <D.Root open={open && keys} onOpenChange={(o) => !o && host().close()}>
+        <D.Portal forceMount={open || undefined}>
+          <D.Overlay className="mg-dim" forceMount={open || undefined}>
             {open ? (
               <D.Content
                 asChild
+                forceMount
                 aria-describedby={undefined}
                 // drawn while the overlay is out of sight too, as the panel starts: none of it focused then -- a frame's
                 // focus() takes the page's own in WebKit (a box being named in the list, the settings panel) -- the
