@@ -1,6 +1,6 @@
 """The read log as the platform sums it (agent_layer/log/data.py's `_sent_by_read`): each read's tokens from the stays
 are its items added up, and they are the same before and after a gatherer's file is moved to stays. ag's own tests of
-the read log and its move are in ag's repository (github.com/szeighami/ag)."""
+the read log and its move are ag's own suite's (ag_tests/test_read_log.py)."""
 import os
 import random
 import sqlite3

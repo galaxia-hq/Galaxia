@@ -1,12 +1,13 @@
 # Galaxia: design
 
 Galaxia runs coding agents (Claude Code, Codex, Antigravity, OpenCode, Pi) and the applications around them: the
-platform, its apps, and the tools agents call. It is built on **ag**, the context manager, which it imports as a
-library and does not change.
+platform, its apps, and the tools agents call. It is built on **ag**, the context manager, which it runs agents with.
 
-This repository started as a copy of `actor-gatherer`, with ag inside it. The plan below moves the code into two layers;
-since stage 8 ag and `harness_kit` are no longer in this repository but a dependency: a repository of their own,
-github.com/szeighami/ag (actor-gatherer's two packages with their history, and the changes made here), at a tag.
+This repository started as a copy of `actor-gatherer`, with ag inside it. The plan below moves the code into two layers.
+From stage 8 (step 14) ag and `harness_kit` were a dependency, a repository of their own, github.com/szeighami/ag
+(actor-gatherer's two packages with their history, and the changes made here), at a tag; since step 16 they are back
+in this repository, with that history (`ag/`, `harness_kit/`, their tests `ag_tests/`), until steps 17-19 move them
+into the agent layer and core ("Steps 16-21: one repo, the plan").
 
 ## Two layers
 
@@ -713,7 +714,8 @@ fails).
 Steps 16-21 (the one-repo plan, approved by the user on 2026-11-28) run in order, each its own restart but 16 and 17 together. Step 12 continues beside them; step 15 comes after both, and ports only the application layer (core and the agent layer stay Python). The plan's choices (its section 7) are the user's: each is asked before the step that needs it -- 6 (who holds agents' terminals) before 18; 1, 5 and 7 before 21.
 
 Step 13 can run beside the others any time after step 2, and comes before 15. The user's switch from actor-gatherer to Galaxia (a one-time copy of their home, by hand, no code here) comes after 11, 13 and 14, with Galaxia's own home and command, and before 11b, 12 and 15 (decided 2026-11-28). The actor-gatherer repository is never
-changed: step 14 made ag a repository of its own; a change of ag a step needs is made there, at a new tag.
+changed: step 14 made ag a repository of its own, and step 16 brought it back (as built: "As built (step 16, one
+repo)", under "Steps 16-21"); a change of ag a step needs is made here.
 
 As built (step 14, ag out): **ag and harness_kit are a dependency**, github.com/szeighami/ag (private): the distribution
 `ag` -- the packages `ag` and `harness_kit`, the console script `ag`, no extras of actor-gatherer's -- named in pyproject.toml at
@@ -2671,6 +2673,41 @@ disarmed and the copied-home switch on.
 - A read-only attach of a WAL database whose writer hasn't started.
 - Codex's sandbox and Unix sockets; `net.connect` under Bun.
 
+As built (step 16, one repo): **ag and harness_kit are back in, with their history.** szeighami/ag's main at v0.3.1
+(11403e69) is merged (`git merge --allow-unrelated-histories`), after one commit on its line that moves its tests/ to
+`ag_tests/` and takes out its packaging files (pyproject.toml, package.json, README.md, .gitignore, its workflow), so
+the merge changes none of Galaxia's files and leaves `ag/` and `harness_kit/` v0.3.1's, file for file, under the same
+import names; `git log --follow` on any of their files reaches back to actor-gatherer's first commit (each commit before
+step 14 listed twice: Galaxia's own copy of it, and the one git-filter-repo made for szeighami/ag). Nothing of ag's
+code changes; of its words, where its tests are (`ag_tests/...`: ag/cli/usage.py's, harness_kit/__init__.py's,
+harness_kit/DESIGN.md's, ag_tests' docstrings and its guard's message).
+
+- *ag's tests* are `ag_tests/`, beside `tests/` (so every path they compute from their own folder -- the root, ag/, the
+  fixtures -- is as it was): their modules, helpers and `_suite_home` (ag's, AG_HOME alone), `ts/`, the harnesses'
+  fixtures and the probe's `reading.py` and `rewrite.py`. A suite of their own, `cd ag_tests && PYTHONPATH=.. python -m
+  unittest discover -s .` and `node --test --experimental-strip-types --no-warnings ag_tests/ts/*.test.ts`: CI's job
+  `ag`, on Linux and macOS, Galaxia installed editable with no extra -- 1,348 Python tests (3 skipped on macOS) and 44
+  TypeScript ones, as on szeighami/ag's CI. Galaxia's tests are unchanged but where they read ag "where it is
+  installed": test_layers.py and test_platform_apps.py read this repository's ag again (ag, harness_kit and ag_tests
+  top-level Python folders of Galaxia's), and the probe (tests/probe/probe.py) writes a harness's fixtures into
+  `ag_tests/fixtures/harnesses/`, read by `ag_tests/probe/reading.py` (no AG_CHECKOUT clone).
+- *Packaging*: pyproject.toml names no ag; `ag`, `ag.*`, `harness_kit` and `harness_kit.*` are packages of Galaxia's
+  distribution (named, not `ag*`: ag_tests/ would be found as a namespace package), with ag's package data; ag's
+  dependencies are Galaxia's (aiohttp, backports.zstd, watchdog on macOS, beside tiktoken and litellm), the `codex`
+  extra `openai-codex`; the console scripts are `galaxia` and `ag` (until step 21). The entry point `ag.pollers` stays
+  how ag finds the apps' pollers (until step 20). The root package.json is pi's manifest again, as before step 14 (pi's
+  launcher installs the folder that holds ag/); the lockfile is unchanged.
+- *Which ag runs* is as before, this Python's own (`own_ag`), now Galaxia's: `own_ag` says the distribution that
+  installed it ("galaxia") and its version, not `version("ag")`; and an agent's PYTHONPATH keeps the folder that holds
+  this very ag -- Galaxia's checkout, installed editable, which the daemon puts first -- which `_another_ag` took for
+  another ag's checkout once the checkout held ag/ (tests/test_runtime_ag.py). Checked editable and as a wheel: the
+  daemon's `ag_command`, an agent's `ag` (its PATH's first, `<home>/agent_layer/bin/ag`) and what its Python imports,
+  and `galaxia actors` all run the repository's ag (the wheel's, installed).
+- *CI* fetches nothing over SSH: no deploy key of ag's (the secret AG_DEPLOY_KEY is left, unused), here or in the eight
+  app repositories' workflows, which check Galaxia out with GALAXIA_DEPLOY_KEY alone.
+- *An environment that had ag installed apart* (Galaxia's venv: an editable szeighami/ag) uninstalls it before
+  Galaxia is installed again: both would provide `ag`, and the separate one's editable finder comes first.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
@@ -2945,8 +2982,9 @@ agent, not an app.
   fact (whether a message was typed into a terminal), it becomes part of the API's types. When it is today's whole
   shape (a session's row, the home's agents), the route gets it from a *transitional* call of `LocalAgentAPI`, listed
   below with the stage that removes it.
-- **ag and `harness_kit` do not change** but in their own repository (github.com/szeighami/ag, since stage 8): a
-  change there is tagged, and Galaxia's pyproject.toml moved to the tag.
+- **ag and `harness_kit`** were a repository of their own from stage 8 (github.com/szeighami/ag, a change there
+  tagged and Galaxia's pyproject.toml moved to the tag) until step 16, which brought them back: a step changes them
+  here, and their own suite (`ag_tests/`) runs beside Galaxia's.
 - **Each step is checked** by the Python suite, and, when the page could notice, the front end's checks and its browser
   tests. Then it is pushed to `main`.
 

@@ -238,9 +238,9 @@ class RestartTest(DaemonBase):
 
 
 class OwnAgTest(DaemonBase):
-    """The daemon runs its own Python's ag -- Galaxia's dependency -- not the `ag` first on the PATH, which may be
-    another ag's (the user's ~/.local/bin/ag, actor-gatherer's): with no AG_COMMAND, what it asks ag is done by that
-    one, and its log says which (launch.py's `ag_command`; an agent's `ag`: test_runtime_ag.py)."""
+    """The daemon runs its own Python's ag -- Galaxia's own, installed with it -- not the `ag` first on the PATH, which
+    may be another ag's (the user's ~/.local/bin/ag, actor-gatherer's): with no AG_COMMAND, what it asks ag is done by
+    that one, and its log says which (launch.py's `ag_command`; an agent's `ag`: test_runtime_ag.py)."""
 
     def test_a_decoy_ag_first_on_the_path_is_not_the_one_it_runs(self):
         decoy = os.path.join(self.tmp.name, "decoy")
