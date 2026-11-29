@@ -58,6 +58,14 @@ the item where it is let go -- a panel that takes drops, or the page -- and reso
 on}. `galaxia.ui.onDrop(fn)` takes drops: fn(item, x, y) -> whether it took it (a promise of it too), x and y its own
 coordinates -- what another panel drags there, or the page's own (an actor's row of the list).
 
+FOLLOWING A PRESS (1.4). `galaxia.ui.followPress(el, ev, {move, end})`: a press the panel's own handlers drag (a bar,
+a row picked up), from `ev` -- its pointerdown, or a pointermove while it is held -- its pointer kept on `el` (its
+capture), each move with the button held told to move(ev), and end(up) told once, however the press ends: its release
+(`up`, the pointerup) or not (null) -- cancelled, the capture lost, the frame's window losing the keys, a move with no
+button held, or let go where the frame never hears it (over a native page of the desktop app: the page tells the panel,
+`released`). A drag waiting on its own pointerup would go on for good then. -> a way to end it now (end told null).
+ui.drag follows its press so (src/press.js).
+
 MINIMIZED (1.3). The page minimizes a panel by the rules it minimizes an actor's pane by (its button, the bar above or
 below it dragged past its least, panels side by side together, never with nothing whole left above or below), and
 tells it its mode: `galaxia.ui.mode(fn)`, "whole" or "compact", what is now first. A panel whose manifest says
@@ -138,6 +146,7 @@ import {
 import { handle, register } from "./handlers.js";
 import { BOUND, call, HOST, page, post, POPUP } from "./page.js";
 import { openPopup, pointerAt, popupEvent, popupOpened, popupSelf, popupSized, whenOpened } from "./popups.js";
+import { endPresses, followPointer, followPress, holding } from "./press.js";
 
 // what comes on its own, kept: the theme, the agent in focus and the group's actors (the page's), the backend's
 // messages (over the panel's connection, one stream for all, opened again with it), a native page's still pictures
@@ -303,6 +312,7 @@ function build() {
   o.events.on = (types, fn, opts) => follow(o, types, fn, opts, reopening);
   o.ui.popup = (name, opts) => openPopup(name, opts);
   o.ui.drag = (item, x, y) => startDrag(item, x, y);
+  o.ui.followPress = (el, ev, on) => followPress(el, ev, on);
   const onDrop = o.ui.onDrop;
   o.ui.onDrop = (fn) => {
     onDrop(fn);
@@ -317,32 +327,27 @@ function build() {
 
 let lastPress = null; // the press a drag starts from: its element and pointer, to keep the pointer's events here
 let dragging = null;
-/** A drag out of the panel (DRAGGING above): the page told it starts, then each move and its end; -> where it went. */
+/** A drag out of the panel (DRAGGING above): the page told it starts, then each move and its end -- its press followed
+ * (press.js: its release told however it goes; one the panel follows itself, on the element it keeps the pointer on);
+ * -> where it went. */
 function startDrag(item, x, y) {
   if (!item || typeof item !== "object" || typeof item.kind !== "string")
     return Promise.reject(failure("invalid", "ui.drag: an item, {kind, ...}"));
   if (dragging) dragging.stop("cancel");
   return new Promise((resolve, reject) => {
     const at = { x: Number(x) || 0, y: Number(y) || 0 };
-    const move = (ev) => {
-      at.x = ev.clientX;
-      at.y = ev.clientY;
-      post({ op: "_drag", args: { ...at } });
-    };
-    const up = (ev) => stop(ev.type === "pointerup" ? "drop" : "cancel", ev);
     const key = (ev) => {
       if (ev.key !== "Escape") return;
       ev.preventDefault();
       ev.stopPropagation();
       stop("cancel");
     };
+    let unfollow = () => {};
     const stop = (how, ev) => {
       if (dragging !== self) return;
       dragging = null;
-      window.removeEventListener("pointermove", move, true);
-      window.removeEventListener("pointerup", up, true);
-      window.removeEventListener("pointercancel", up, true);
       window.removeEventListener("keydown", key, true);
+      unfollow();
       if (ev) {
         at.x = ev.clientX;
         at.y = ev.clientY;
@@ -351,14 +356,16 @@ function startDrag(item, x, y) {
     };
     const self = { stop };
     dragging = self;
-    try {
-      if (lastPress && lastPress.el.isConnected) lastPress.el.setPointerCapture(lastPress.id);
-    } catch {
-      /* none held: the frame keeps the press's pointer as it is */
-    }
-    window.addEventListener("pointermove", move, true);
-    window.addEventListener("pointerup", up, true);
-    window.addEventListener("pointercancel", up, true);
+    const press = lastPress;
+    const el = press ? holding(press.id) || (press.el.isConnected ? press.el : document.documentElement) : null;
+    unfollow = followPointer(el || document.documentElement, press ? press.id : null, {
+      move: (ev) => {
+        at.x = ev.clientX;
+        at.y = ev.clientY;
+        post({ op: "_drag", args: { ...at } });
+      },
+      end: (up) => stop(up ? "drop" : "cancel", up),
+    });
     window.addEventListener("keydown", key, true);
     call("ui.drag", { item, x: at.x, y: at.y }).catch((e) => {
       if (dragging === self) stop("cancel");
@@ -530,6 +537,9 @@ window.addEventListener("message", (ev) => {
       break;
     case "opened":
       if (POPUP && ev.ports && ev.ports.length) popupOpened(m.value || {}, ev.ports[0]);
+      break;
+    case "released": // (1.4) the button let go where the frame never heard it: every press followed ended
+      endPresses();
       break;
   }
 });

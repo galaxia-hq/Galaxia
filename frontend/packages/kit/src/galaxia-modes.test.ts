@@ -178,27 +178,128 @@ async function until(ok: () => boolean) {
   expect(ok()).toBe(true);
 }
 
+/** A press in the panel, as a hand's: the mouse's button down on an element of the frame's, at (x, y) -> that element. */
+function press(f: ReturnType<typeof frame>, x: number, y: number): HTMLElement {
+  const el = document.body.appendChild(document.createElement("div"));
+  f.fire("pointerdown", { ...held(x, y), target: el });
+  return el;
+}
+/** The press's pointer at (x, y), the button held. */
+const held = (x: number, y: number) => ({ pointerId: 1, clientX: x, clientY: y, buttons: 1 });
+
 describe("dragging between apps and the page (1.4)", () => {
   it("a drag out of the panel: the page told it starts, each move, and the press let go -> where it went", async () => {
     const f = frame();
     f.answers["ui.drag"] = () => ({ started: true });
     f.answers._drag_end = (a) => (a.cancel ? { dropped: false } : { dropped: true, on: "notes" });
     const g = (await f.Galaxia.connect()) as unknown as G;
+    press(f, 10, 12);
     const went = g.ui.drag({ kind: "text", text: "milk", label: "milk" }, 10, 12) as Promise<unknown>;
     await tick();
     expect(calls(f, "ui.drag")[0].args).toEqual({ item: { kind: "text", text: "milk", label: "milk" }, x: 10, y: 12 });
-    f.fire("pointermove", { clientX: 400, clientY: -30 }); // (out of the frame: the press keeps its pointer here)
-    f.fire("pointerup", { type: "pointerup", clientX: 420, clientY: -40 });
+    f.fire("pointermove", held(400, -30)); // (out of the frame: the press keeps its pointer here)
+    f.fire("pointerup", { ...held(420, -40), type: "pointerup", buttons: 0 });
     expect(await went).toEqual({ dropped: true, on: "notes" });
     expect(calls(f, "_drag").map((m) => m.args)).toEqual([{ x: 400, y: -30 }]);
     expect(calls(f, "_drag_end")[0].args).toEqual({ x: 420, y: -40 });
     // given up: Esc
+    press(f, 1, 1);
     const again = g.ui.drag({ kind: "text", text: "x" }, 1, 1) as Promise<unknown>;
     await tick();
     f.fire("keydown", { key: "Escape", preventDefault: () => {}, stopPropagation: () => {} });
     expect(await again).toEqual({ dropped: false });
     expect(calls(f, "_drag_end")[1].args).toMatchObject({ cancel: true });
     await expect(g.ui.drag({ text: "no kind" } as never, 0, 0) as Promise<unknown>).rejects.toThrow(/kind/);
+  });
+
+  it("a drag let go where the frame never hears it ends all the same, given up: the page's word, a move with no button", async () => {
+    const f = frame();
+    f.answers["ui.drag"] = () => ({ started: true });
+    f.answers._drag_end = (a) => (a.cancel ? { dropped: false } : { dropped: true, on: "page" });
+    const g = (await f.Galaxia.connect()) as unknown as G;
+    press(f, 5, 5);
+    const went = g.ui.drag({ kind: "text", text: "a" }, 5, 5) as Promise<unknown>;
+    await tick();
+    f.fire("pointermove", held(300, 40));
+    f.push({ push: "released" }); // (let go over a native page of the desktop app: the page tells the panel)
+    expect(await went).toEqual({ dropped: false });
+    expect(calls(f, "_drag_end")[0].args).toEqual({ x: 300, y: 40, cancel: true });
+    f.fire("pointerup", { ...held(310, 40), type: "pointerup", buttons: 0 }); // (a release after it: nothing)
+    expect(calls(f, "_drag_end")).toHaveLength(1);
+    press(f, 5, 5);
+    const again = g.ui.drag({ kind: "text", text: "b" }, 5, 5) as Promise<unknown>;
+    await tick();
+    f.fire("pointermove", { ...held(60, 60), buttons: 0 });
+    expect(await again).toEqual({ dropped: false });
+    expect(calls(f, "_drag")).toHaveLength(1); // (that move none of the drag's)
+  });
+});
+
+describe("following a press (1.4)", () => {
+  it("tells each move with the button held, and its release once, with it", async () => {
+    const f = frame();
+    const g = (await f.Galaxia.connect()) as unknown as G;
+    const el = press(f, 10, 10);
+    const moved: unknown[] = [];
+    const ended: unknown[] = [];
+    g.ui.followPress(el, held(10, 10), {
+      move: (ev: { clientX: number }) => moved.push(ev.clientX),
+      end: (up: { clientX: number } | null) => ended.push(up && up.clientX),
+    });
+    f.fire("pointermove", held(20, 10));
+    f.fire("pointermove", { ...held(30, 10), pointerId: 9 }); // (another pointer's: not this press's)
+    f.fire("pointermove", held(40, 10));
+    f.fire("pointerup", { ...held(45, 10), type: "pointerup", buttons: 0 });
+    f.fire("pointermove", held(50, 10));
+    f.fire("pointerup", { ...held(55, 10), type: "pointerup", buttons: 0 });
+    expect(moved).toEqual([20, 40]);
+    expect(ended).toEqual([45]);
+    expect(() => g.ui.followPress(el, {} as never, { end: () => {} })).toThrow(/pointer event/);
+  });
+
+  it("ends however the press ends, its release unheard -- each told none: a cancel, the capture lost, a move with no button, out of the window, the keys gone, the page's word, its own end", async () => {
+    const f = frame();
+    const g = (await f.Galaxia.connect()) as unknown as G;
+    const ends: Record<string, unknown[]> = {};
+    const follow = (why: string) => {
+      const el = press(f, 0, 0);
+      ends[why] = [];
+      const stop = g.ui.followPress(el, held(0, 0), { end: (up: unknown) => ends[why].push(up) }) as () => void;
+      return { el, stop };
+    };
+    follow("cancel");
+    f.fire("pointercancel", { ...held(0, 0), type: "pointercancel" });
+    const lost = follow("lost");
+    f.fire("lostpointercapture", { ...held(0, 0), target: document.body }); // (another element's: not this one's)
+    expect(ends.lost).toEqual([]);
+    f.fire("lostpointercapture", { ...held(0, 0), target: lost.el });
+    follow("unheld");
+    f.fire("pointermove", { ...held(5, 5), buttons: 0 });
+    follow("out");
+    f.fire("pointerout", { ...held(-1, 5), relatedTarget: null }); // (held: the drag goes on, out of the window too)
+    expect(ends.out).toEqual([]);
+    f.fire("pointerout", { ...held(-1, 5), relatedTarget: null, buttons: 0 });
+    follow("blur");
+    const focused = document.hasFocus;
+    document.hasFocus = () => false;
+    try {
+      f.fire("blur", {});
+      await new Promise((r) => setTimeout(r, 5));
+    } finally {
+      document.hasFocus = focused;
+    }
+    follow("released");
+    f.push({ push: "released" }); // (let go over a native page of the desktop app)
+    follow("own").stop();
+    expect(ends).toEqual({
+      cancel: [null],
+      lost: [null],
+      unheld: [null],
+      out: [null],
+      blur: [null],
+      released: [null],
+      own: [null],
+    });
   });
 
   it("takes drops once it registers for them, the page told so; each answered whether it took it", async () => {

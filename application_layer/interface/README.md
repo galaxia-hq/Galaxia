@@ -308,7 +308,11 @@ the panel's kit forwards the pointer while the press lasts -- and, where it is l
 drops (its `drop` handler, `galaxia.ui.onDrop(fn)`: fn(item, x, y) -> whether it took it, x and y in its own
 coordinates), or to the page itself -- an actor shown, as a click on its row shows it, a link or a file opened as a click
 on it would. The page's own drags (an actor's row of the list) reach a panel's `drop` the same way. Its answer says
-where it went: `{dropped: true, on: "page" | <app>}`, or `{dropped: false}`.
+where it went: `{dropped: true, on: "page" | <app>}`, or `{dropped: false}`. A drag of the panel's own -- a bar, a row
+picked up -- follows its press with the kit's `galaxia.ui.followPress(el, ev, {move, end})`, which ends it once however
+the press ends: its release, or none heard (a cancel, the pointer's capture lost, the frame's window losing the keys, a
+move with no button held, or let go over a native page of the desktop app, as the page tells the panel); ui.drag's
+press is followed so.
 
 ## Capabilities
 

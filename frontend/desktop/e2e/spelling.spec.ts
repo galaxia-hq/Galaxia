@@ -1,21 +1,26 @@
 // Typos in the app: the platform's page asks the system's spellchecker (the one underlining words) through the preload
 // (the panel kit's ui.spelling_check), so a click in a misspelled word of a Notes line offers its fixes; and a right-click in one,
 // even in an app's panel (another site's frame), has them first in the window's menu. "Add to Dictionary" is never
-// clicked here: it writes to the user's own dictionary, the system's.
+// clicked here: it writes to the user's own dictionary, the system's. The Notes app's clone: GALAXIA_NOTES_APP
+// (e2e/apps.ts).
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import http from "node:http";
-import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { appsEnv } from "./apps.ts";
+import { appsEnv, NO_NOTES_APP, NOTES_APP } from "./apps.ts";
+import { platformShown, sidebar, sidebarPopupPage } from "./page.ts";
+import { portsOf } from "./ports.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(DESKTOP, "..", ".."); // the repository: this folder is its frontend/desktop/
 const PYTHON = process.env.AG_PYTHON || "";
 test.skip(!PYTHON, "AG_PYTHON (a Python with ag's platform packages) is needed to run real platforms");
 test.skip(process.platform !== "darwin", "the words misspelled and their fixes are macOS's spellchecker's");
+test.skip(!NOTES_APP, NO_NOTES_APP);
+
+const ports = portsOf("spelling");
 
 let scratch = "";
 let home = "";
@@ -27,16 +32,9 @@ function env(): Record<string, string> {
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) out[k] = v;
   for (const k of ["AG_ACTOR", "AG_PLATFORM", "AG_COMMAND", "ANTHROPIC_BASE_URL"]) delete out[k];
   out.GALAXIA_DAEMON_STOPS_WITH_PLATFORM = "1"; // its agent daemon stopped with the test's platform
-  Object.assign(out, appsEnv()); // no index of apps (e2e/apps.ts)
+  Object.assign(out, appsEnv(["notes"])); // no index of apps; the Notes app (e2e/apps.ts)
   return out;
 }
-const freePort = () =>
-  new Promise<number>((resolve) => {
-    const s = http.createServer().listen(0, "127.0.0.1", () => {
-      const { port: p } = s.address() as AddressInfo;
-      s.close(() => resolve(p));
-    });
-  });
 const homeOf = () =>
   new Promise<string | null>((resolve) => {
     http
@@ -68,7 +66,8 @@ test.beforeAll(async () => {
     "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1))",
     "home().manager('g').init('g')",
   ].join("\n")], { cwd: REPO, env: { ...env(), AG_HOME: path.join(home, "ag") } });
-  port = await freePort();
+  port = await ports.platform();
+  ports.keepApps(home);
   platform = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], {
     cwd: REPO, env: { ...env(), PYTHONPATH: REPO, AG_COMMAND: `${PYTHON} -m ag.cli` },
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore",
@@ -107,7 +106,7 @@ test("a misspelled word in a Notes line: its fixes on a click, and first in the 
   const app: ElectronApplication = await electron.launch({ args: [DESKTOP, "--home", home, "--port", String(port)], env: env() });
   try {
     const page = await app.firstWindow();
-    await page.waitForURL(`http://127.0.0.1:${port}/`, { timeout: 60_000 });
+    await platformShown(page, port);
     await app.evaluate(({ app: a, BrowserWindow }) => {
       const w = BrowserWindow.getAllWindows()[0];
       w.show();
@@ -126,10 +125,10 @@ test("a misspelled word in a Notes line: its fixes on a click, and first in the 
     expect(asked.none).toBeNull();
 
     // Notes, a page, a line with two typos
-    const row = page.locator("#agents .gatherer-row").first();
+    const row = sidebar(page).locator("#agents .gatherer-row").first();
     await row.hover();
     await row.locator("button.new-more").click();
-    await page.locator(".row-menu[role=menu] button", { has: page.getByText("Notes", { exact: true }) }).click();
+    await sidebarPopupPage(page).locator(".row-menu[role=menu]").getByText("Notes", { exact: true }).click();
     const panel = page.locator("#top-row > .app-pane[data-app=notes]").frameLocator("iframe");
     await expect(panel.locator("body[data-ready='1']")).toHaveCount(1);
     await panel.locator("#new-page").click();

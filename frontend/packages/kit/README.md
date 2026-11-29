@@ -78,7 +78,9 @@ first, as the page does.
 **Handlers** the panel registers are driven as Galaxia calls them: `fake.tool(name, args, caller)` (its result,
 `{content, isError}`), `fake.intent(kind, data)`, `fake.link(form, values, part)`, `fake.noticeOpened(where, id)`,
 `fake.setSettings(values)` (kept, and `settings.onChange` told), `fake.dropOn(item, x, y)` (1.4: something dropped
-on the panel -- its `ui.onDrop` handler's answer, whether it took it).
+on the panel -- its `ui.onDrop` handler's answer, whether it took it). `galaxia.ui.followPress` is the kit's own, as it
+is (the panel's window's pointer events); `fake.released()` (1.4) is the page's word that the button went up where the
+frame never heard it, which ends every press it follows.
 
 **The connection** goes as a platform restarting takes it: `fake.drop()` ends each open stream "gone" and fails every
 call so; `fake.reopen()` opens it again, and what waits for that is told (`events.on` subscribed again from its

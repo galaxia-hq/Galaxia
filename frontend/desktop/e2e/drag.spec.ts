@@ -5,15 +5,19 @@
 // page hidden -- the pane black past its picture -- until the platform's page was loaded again. The release over a
 // native page is the native page's, which the platform's page never hears: the app tells it (browsers.ts's `onRelease`,
 // agApp.onReleased), and the page ends the drag (frontend/compositor/src/core/page/press-drag.ts; the other ways a drag
-// ends, frontend/compositor/e2e/layout-drag-ends.spec.ts). The Browser app's clone: GALAXIA_BROWSER_APP (e2e/apps.ts).
+// ends, frontend/compositor/e2e/layout-drag-ends.spec.ts). So does a drag of a panel's own, in its frame -- Chat's pane
+// picked up by its head -- which the page tells of that release (every panel's kit ends the presses it follows:
+// galaxia.ui.followPress). The Browser app's clone: GALAXIA_BROWSER_APP (e2e/apps.ts).
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
+import { actorRow, appWindow, chat, platformShown } from "./page.ts";
+import { portsOf } from "./ports.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(DESKTOP, "..", ".."); // the repository: this folder is its frontend/desktop/
@@ -21,10 +25,7 @@ const PYTHON = process.env.AG_PYTHON || "";
 test.skip(!PYTHON, "AG_PYTHON (a Python with ag's platform packages) is needed to run real platforms");
 test.skip(!BROWSER_APP, NO_BROWSER_APP);
 
-// Ports: AG_E2E_PORT's and the ones after it, if given (the platform's; the test site's, + 1; the apps' panels', + 10
-// on); else free ones the system gives
-const BASE = Number(process.env.AG_E2E_PORT) || 0;
-const APPS = ["browser", "chat", "groups", "launcher", "monitor", "notifications", "settings", "sidebar"];
+const ports = portsOf("drag");
 const PAGE = `<!doctype html><title>Wide</title><body style="margin:0;background:rgb(0,128,255)"><h1>Wide</h1>`;
 
 let scratch = "";
@@ -43,13 +44,6 @@ function env(): Record<string, string> {
   Object.assign(out, appsEnv(true)); // no index of apps; the Browser app (e2e/apps.ts)
   return out;
 }
-const freePort = () =>
-  new Promise<number>((resolve) => {
-    const s = http.createServer().listen(0, "127.0.0.1", () => {
-      const { port: p } = s.address() as AddressInfo;
-      s.close(() => resolve(p));
-    });
-  });
 /** Each app's panel's origin, as the platform lists it. */
 const origins: Record<string, string> = {};
 async function originOf(app: string): Promise<URL> {
@@ -101,7 +95,6 @@ const pagesOf = (app: ElectronApplication) =>
       .filter((v) => (v as Electron.WebContentsView).webContents !== w.webContents)
       .map((v) => ({ url: (v as Electron.WebContentsView).webContents.getURL(), visible: v.getVisible(), bounds: v.getBounds() }));
   });
-const sidebar = (page: Page) => page.frameLocator("#slot-side > .app-pane[data-app=sidebar] > iframe");
 const panel = (page: Page) => page.locator(".app-pane[data-app=browser]");
 /** Where the Browser's screen is in the window: its panel's frame, and the screen in it. */
 async function screenOf(page: Page) {
@@ -150,7 +143,7 @@ test.beforeAll(async () => {
   const root = path.join(scratch, "site");
   mkdirSync(home);
   mkdirSync(root);
-  if (BASE) writeFileSync(path.join(home, "app_ports.json"), JSON.stringify(Object.fromEntries(APPS.map((a, i) => [a, BASE + 10 + i]))));
+  ports.keepApps(home);
   execFileSync(PYTHON, ["-c", [
     "import os",
     "from ag.ag_harness.home import home",
@@ -163,9 +156,9 @@ test.beforeAll(async () => {
     res.setHeader("content-type", "text/html");
     res.end(PAGE);
   });
-  await new Promise<void>((r) => siteServer!.listen(BASE ? BASE + 1 : 0, "127.0.0.1", r));
+  await new Promise<void>((r) => siteServer!.listen(ports.site, "127.0.0.1", r));
   site = `http://127.0.0.1:${(siteServer.address() as AddressInfo).port}/`;
-  port = BASE || (await freePort());
+  port = await ports.platform();
   const withAg = { ...env(), AG_COMMAND: `${PYTHON} -m ag.cli` };
   platform = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
@@ -188,13 +181,9 @@ test("a bar beside a Browser dragged and let go over its native page: the drag o
   const app = await electron.launch({ args: [DESKTOP, "--home", home, "--port", String(port)], env: env() });
   if (process.env.AG_E2E_DEBUG) app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
   try {
-    const page = await app.firstWindow();
-    const platformPage = `http://127.0.0.1:${port}/`;
-    await page.waitForURL(platformPage, { timeout: 60_000 });
-    // (the app's own "Starting the platform…" note can be left in its place as it loads, the platform found at once)
-    await page.waitForTimeout(500);
-    if (page.url() !== platformPage) await page.goto(platformPage);
-    await sidebar(page).locator("#agents .agent:not(.coordinator)").first().click();
+    const page = await appWindow(app, port);
+    await platformShown(page, port);
+    await actorRow(page).click();
     await expect(panel(page)).toHaveCount(1); // the Browser above its actor's pane
     expect((await ask(`/api/w/g/${key}/nav`, { url: site }, "browser")).done).toBe(site);
     // the chat to the left of the Browser (its head's menu): the two side by side, a bar between them
@@ -243,6 +232,51 @@ test("a bar beside a Browser dragged and let go over its native page: the drag o
     await page.mouse.up();
     await dragOver(page);
     expect((await over(app, page, "after")).width).toBe(now.width);
+  } finally {
+    await app.close();
+  }
+});
+
+test("Chat's pane dragged by its head and let go over the Browser's native page: the drag over, nothing moved", async () => {
+  const app = await electron.launch({ args: [DESKTOP, "--home", home, "--port", String(port)], env: env() });
+  if (process.env.AG_E2E_DEBUG) app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
+  try {
+    const page = await appWindow(app, port);
+    await platformShown(page, port);
+    await actorRow(page).click();
+    await expect(panel(page)).toHaveCount(1);
+    expect((await ask(`/api/w/g/${key}/nav`, { url: site }, "browser")).done).toBe(site);
+    await over(app, page, "shown");
+    const here = page.locator("#pane-here"),
+      was = (await here.boundingBox())!;
+    const head = (await chat(page).locator("#pane-here > .pane-top").boundingBox())!;
+    const screen = await screenOf(page);
+    // picked up by its head (Chat's frame's drag: the pointer its own), over the Browser's screen: the page's cover
+    // over the work area while it goes
+    const x = head.x + 30, y = head.y + head.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 10, y + 10, { steps: 3 });
+    const at = { x: screen.x + screen.width / 2, y: screen.y + screen.height / 2 };
+    await page.mouse.move(at.x, at.y, { steps: 8 });
+    await expect(page.locator(".lay-cover")).toHaveCount(1);
+    // let go over the native page as the window has it: the release the native page's alone, which neither the page
+    // nor Chat's frame hears -- the app tells the page, the page Chat's frame
+    const released = await app.evaluate(({ BrowserWindow }, [x, y]) => {
+      const w = BrowserWindow.getAllWindows()[0];
+      const v = w.contentView.children.find((c) => (c as Electron.WebContentsView).webContents !== w.webContents)!;
+      const b = v.getBounds();
+      (v as Electron.WebContentsView).webContents.sendInputEvent({ type: "mouseUp", x: x - b.x, y: y - b.y, button: "left", clickCount: 1 });
+      return true;
+    }, [at.x, at.y]);
+    expect(released).toBe(true);
+    await expect(page.locator(".lay-cover")).toHaveCount(0);
+    // the pointer moved on (Playwright's button still held for the platform's page), then let go: nothing more
+    await page.mouse.move(at.x - 40, at.y, { steps: 4 });
+    await page.mouse.up();
+    await expect(page.locator(".lay-cover")).toHaveCount(0);
+    expect(await here.boundingBox()).toEqual(was);
+    await over(app, page, "after");
   } finally {
     await app.close();
   }

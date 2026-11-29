@@ -164,4 +164,28 @@ describe("the fake's events and connection", () => {
     expect(await g.ui.drag({ kind: "text", text: "milk" }, 1, 2)).toEqual({ dropped: true, on: "page" });
     expect(fake.made("ui.drag")).toEqual([{ item: { kind: "text", text: "milk" }, x: 1, y: 2 }]);
   });
+
+  it("follows a press as the kit does, ended by the page's word that it was let go elsewhere (1.4)", () => {
+    const g = new FakeGalaxia({ manifest: NOTES }).galaxia;
+    const fake = new FakeGalaxia({ manifest: NOTES });
+    const el = document.body.appendChild(document.createElement("div"));
+    const pointer = (type: string, x: number, buttons = 1) =>
+      window.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, clientX: x, clientY: 0, buttons }));
+    const moved: number[] = [];
+    const ended: unknown[] = [];
+    const follow = (gx: typeof g) =>
+      gx.ui.followPress(el, { pointerId: 1 } as PointerEvent, {
+        move: (ev) => moved.push(ev.clientX),
+        end: (up) => ended.push(up && up.clientX),
+      });
+    follow(g);
+    pointer("pointermove", 5);
+    pointer("pointerup", 7, 0);
+    follow(fake.galaxia);
+    pointer("pointermove", 9);
+    fake.released();
+    pointer("pointermove", 11);
+    expect(moved).toEqual([5, 9]);
+    expect(ended).toEqual([7, null]);
+  });
 });

@@ -65,6 +65,10 @@ tell(text: string, options?: { channel?: string; source?: string; author?: strin
     `/** fn(event) for each event of \`types\`, those after \`after\` first (0: every one), then each as it is stored -- subscribed again as the panel's connection opens again. 1.2 */
 on(types: string[], fn: (event: GalaxiaEvent) => void, options?: { channel?: string; after?: number }): GalaxiaFollower;`,
   ],
+  ui: [
+    `/** A press the panel's own handlers drag (a bar, a row picked up), followed from \`ev\` -- its pointerdown, or a pointermove while it is held: its pointer kept on \`el\`, each move with the button held told to \`move\`, and \`end\` told once, however the press ends -- its release (\`up\`, the pointerup) or not (null: cancelled, the capture lost, the frame's window losing the keys, a move with no button held, or let go where the frame never hears it, over a native page of the desktop app). -> a way to end it now (end told null). 1.4 */
+followPress(el: Element, ev: PointerEvent, on: { move?: (ev: PointerEvent) => void; end: (up: PointerEvent | null) => void }): () => void;`,
+  ],
 };
 
 /** The definition's calls whose member the kit makes itself (galaxia.js's "Popups"), declared so in place of what the

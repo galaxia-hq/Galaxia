@@ -11,7 +11,7 @@ A throwaway prototype (an Electron shell around a test platform, kept outside th
 the Browser app's -- since 2026-11-25 a repository of its own, github.com/szeighami/galaxia-browser (its package
 `galaxia_browser/`: `core.py` was `ag_dashboard/browser.py`, `video.py` was `browser_video.py`) -- its view a panel in
 an iframe on its own origin above its actor. The app's end-to-end tests that drive it (browser, links and tasks specs)
-take it from a clone, `GALAXIA_BROWSER_APP` (e2e/apps.ts), and are skipped without one. What below names those files means
+take it from a clone, `GALAXIA_BROWSER_APP` (e2e/apps.ts), and are skipped without one (spelling's, Notes: `GALAXIA_NOTES_APP`). What below names those files means
 them there. Three things work differently, and generally -- for any app that asks the `native_view` capability, not the
 Browser alone:
 - **Where a page goes:** the page no longer marks its panes for the preload to scan. The app's panel reports where its
@@ -90,7 +90,12 @@ the ag app (Electron)                                     the platform server (P
   `/api/home`), and if none is running, starts `galaxia start --no-open` detached, so actors outlive the app as they outlive a
   browser tab today. It needs Galaxia installed (`galaxia` on the PATH); bundling Python comes later, if at all. So
   relaunching the app never restarts the platform: `galaxia restart` does
-  (application_layer/server/restart.py), and the app's link reconnects by itself.
+  (application_layer/server/restart.py), and the app's link reconnects by itself. Its own note, "Starting the
+  platform…", shows meanwhile, and the platform's page loads only once the note's load is over (`src/shown.ts`, since
+  2026-11-28): Electron settles a load by the window's next one finishing or failing, whichever load it is, so the page
+  of a platform found at once, loaded over the note still loading, took the note's cut-off load (ERR_ABORTED, -3) for
+  its own failing and showed "(-3) loading 'data:…'" and "Try again" in its place, in about half of such starts. A load
+  cut off by a newer one is never an error.
 - **The window** loads the page the server serves, not a copy of it, so a platform update needs no app update.
 - **In the app, a Browser is always a native page** (decided 2026-11-04). There is no setting for it, and the app
   never shows a streamed Browser.
@@ -167,7 +172,11 @@ A native view is drawn above the page's HTML, so anything the platform draws ove
   hears, so the app tells the page of it (`onRelease`, the preload's `agApp.onReleased`), and the page ends any drag of
   its own then -- and as the window loses the keys, the pointer's capture is lost, or the pointer moves with no button
   held (frontend/compositor/src/core/page/press-drag.ts). A drag left going had kept the resize cursor, the frames not
-  clickable and the page hidden, until the page was loaded again.
+  clickable and the page hidden, until the page was loaded again. A panel's own drag in its frame -- Chat's pane by its
+  head, a row out of the Sidebar, the line in a minimized Chat, rows picked in History -- never hears that release
+  either: the page tells every panel (`released`), and the panel kit ends the presses it follows (its
+  `galaxia.ui.followPress`, which ends them on the same signs in the frame's own window; ui.drag follows its press so).
+  e2e/drag.spec.ts: a bar, and Chat's pane by its head, let go over a native page.
 - **The agent's cues** (its outline, about to act, acting, done or not; its pointer and the ripple of a click; the key
   cap; the scroll arrow): drawn in the page itself by `CUES_JS` (browser.py), which ag adds to each page in a world of
   its own, as UI_JS is in its own Chrome, told what to draw as the Browser's state changes (`_draw_cues`). Its marks are
@@ -231,6 +240,12 @@ Electron's app, this package's postinstall -- which the page's build, installing
     pnpm start -- --home DIR --port N   # another home, or port
     pnpm test                           # unit tests (CI runs these, with the types)
     AG_PYTHON=<a Python with ag's platform packages> pnpm e2e   # the app end to end, with real platforms
+
+The end-to-end tests take the Browser and Notes apps from clones, `GALAXIA_BROWSER_APP` and `GALAXIA_NOTES_APP`
+(`e2e/apps.ts`; a spec without its app is skipped), and listen on `AG_E2E_PORT` and the ports after it if it is given
+(`e2e/ports.ts`: each spec a block of its own, its homes' apps' panels' ports too), else on free ones the system gives.
+They reach the platform's page as its own browser tests do: the list is the Sidebar's, in its frame
+(`application_layer/testing/e2e/sidebar.ts`, through `e2e/page.ts`), an actor's pane Chat's.
 
 The app's own files (its window's place, the sites' permissions, the Browsers' profiles) are in Galaxia's home,
 `<home>/desktop/` (`src/profile.ts`). A platform it starts writes to `<home>/logs/desktop.log`.

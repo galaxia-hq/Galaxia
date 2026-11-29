@@ -310,6 +310,12 @@ export interface Galaxia {
     drag(item: JSONObject, x: number, y: number): Promise<JSONObject>;
     /** The panel's handler `drop`: something dragged onto the panel and let go there, at (x, y) in its own coordinates: `item` as ui.drag says it -- another app's panel's, or the page's own (an actor dragged from the list) -> whether it took it. A panel that registers none is no place to drop. 1.4 */
     onDrop(fn: (item: JSONObject, x: number, y: number) => boolean | string | Promise<boolean | string>): void;
+    /** A press the panel's own handlers drag (a bar, a row picked up), followed from `ev` -- its pointerdown, or a pointermove while it is held: its pointer kept on `el`, each move with the button held told to `move`, and `end` told once, however the press ends -- its release (`up`, the pointerup) or not (null: cancelled, the capture lost, the frame's window losing the keys, a move with no button held, or let go where the frame never hears it, over a native page of the desktop app). -> a way to end it now (end told null). 1.4 */
+    followPress(
+      el: Element,
+      ev: PointerEvent,
+      on: { move?: (ev: PointerEvent) => void; end: (up: PointerEvent | null) => void },
+    ): () => void;
   };
   readonly instances: {
     /** the instance ended by its own app (a shell that exited): closed as the user closes one -- its agents detached, its `close` handler told, out of its task. 1.3 */

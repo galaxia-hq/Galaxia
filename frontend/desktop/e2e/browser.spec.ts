@@ -10,7 +10,10 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { closePanel as closePanelOf } from "../../../application_layer/testing/e2e/test.ts";
 import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
+import { actorRow, appWindow, chat, ONE_PROCESS, platformShown, sidebarPopupPage } from "./page.ts";
+import { portsOf } from "./ports.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(DESKTOP, "..", ".."); // the repository: this folder is its frontend/desktop/
@@ -55,13 +58,7 @@ function env(): Record<string, string> {
   return out;
 }
 
-const freePort = () =>
-  new Promise<number>((resolve) => {
-    const s = http.createServer().listen(0, "127.0.0.1", () => {
-      const { port: p } = s.address() as AddressInfo;
-      s.close(() => resolve(p));
-    });
-  });
+const ports = portsOf("browser");
 
 /** Each app's panel's origin, as the platform lists it: a port of the app's own (application_layer/server/
  * app_ports.py), kept in the home. */
@@ -122,23 +119,19 @@ const browserAsk = (what: string, body: unknown = {}) => ask(`/api/w/g/${key}/${
 const panel = (page: Page): FrameLocator => page.frameLocator("#top-row .app-pane[data-app=browser] iframe");
 /** The panel's frame itself, to run a script in. */
 const panelFrame = (page: Page) => page.frames().find((f) => f.url().startsWith(`${origins.browser}/`))!;
-/** The Browser's panel closed (the Browser stays open) -- a panel has no head: its row in its task's card right-clicked,
- * "Close panel" (frontend's features/layout/panes.js, appPanelMenu) -- and opened again: its actor shown, and -- a panel closed in a
- * task staying closed (features/layout/panes.js, TASKS) -- the Browser selected from its task's card. */
-const closePanel = async (page: Page) => {
-  await page.mouse.move(0, 0);
-  await page.locator(".agent:not(.coordinator)").first().hover();
-  await page.locator("#actor-card.live .c-app-row .c-row").first().click({ button: "right" });
-  await page.locator(".row-menu[role=menu] [role=menuitem]", { hasText: "Close panel" }).click();
-  await page.mouse.move(0, 0);
-};
+/** The Browser's panel closed (the Browser stays open) -- a panel has no head: its row in its task's card (the Sidebar's
+ * hover card, a popup of its own) right-clicked, "Close panel" (the page's appPanelMenu: Galaxia's shipped helpers'
+ * closePanel). */
+const closePanel = (page: Page) => closePanelOf(page, page.locator("#top-row .app-pane[data-app=browser]"));
+/** And opened again: its actor shown, and -- a panel closed in a task staying closed (the page's TASKS) -- the Browser
+ * picked in its task's card. */
 const openPanel = async (page: Page) => {
-  const row = page.locator(".agent:not(.coordinator)").first();
+  const row = actorRow(page);
   await row.click();
   if (!(await panel(page).locator(".bw-stage").isVisible())) {
     await page.mouse.move(0, 0);
     await row.hover();
-    await page.locator("#actor-card.live .c-app-row .c-row").first().click();
+    await sidebarPopupPage(page).locator(".actor-card.live .c-app-row .c-row").first().click();
     await page.mouse.move(0, 0);
   }
   await expect(panel(page).locator(".bw-stage")).toBeVisible();
@@ -191,12 +184,15 @@ async function until(check: () => Promise<boolean>, ms = 60_000): Promise<void> 
   throw new Error("timed out");
 }
 
-async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ args: [DESKTOP, "--home", home, "--port", String(port)], env: env() });
+/** The app, its Browser's actor picked; `oneProcess`, its frames in one process (a test that hovers the Sidebar's rows:
+ * page.ts's ONE_PROCESS). */
+async function launch(oneProcess = false): Promise<{ app: ElectronApplication; page: Page }> {
+  const args = [DESKTOP, ...(oneProcess ? [ONE_PROCESS] : []), "--home", home, "--port", String(port)];
+  const app = await electron.launch({ args, env: env() });
   if (process.env.AG_E2E_DEBUG) app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
-  const page = await app.firstWindow();
-  await page.waitForURL(`http://127.0.0.1:${port}/`, { timeout: 60_000 });
-  await page.locator(".agent:not(.coordinator)").first().click(); // the Browser's actor: its Browser opens above it
+  const page = await appWindow(app, port);
+  await platformShown(page, port);
+  await actorRow(page).click(); // the Browser's actor: its Browser opens above it
   await expect(panel(page).locator(".bw-stage")).toBeVisible();
   return { app, page };
 }
@@ -231,9 +227,10 @@ test.beforeAll(async () => {
       res.end();
     }
   });
-  await new Promise<void>((r) => siteServer!.listen(0, "127.0.0.1", r));
+  await new Promise<void>((r) => siteServer!.listen(ports.site, "127.0.0.1", r));
   site = `http://127.0.0.1:${(siteServer.address() as AddressInfo).port}/`;
-  port = await freePort();
+  port = await ports.platform();
+  ports.keepApps(home);
   // ag run from this checkout (as the platform's own tests run it: tests/web_home.py), not one installed: the app's
   // events are written with it
   const withAg = { ...env(), AG_COMMAND: `${PYTHON} -m ag.cli` };
@@ -257,7 +254,7 @@ test.afterAll(async () => {
 });
 
 test("a Browser's tab is a native page over its pane, and the agent's tools act on it", async () => {
-  const { app, page } = await launch();
+  const { app, page } = await launch(true);
   try {
     expect((await browserAsk("nav", { url: site })).done).toBe(site);
     await until(async () => (await pagesOf(app)).some((p) => p.url === site && p.visible));
@@ -453,8 +450,9 @@ test("over the page: the agent's cues, Pick and Area, the user's click told, Esc
       const told = (await ask(`/api/apps/events?app=browser&gatherer=g&instance=${key}&types=context_stream&channel=${agent}`)) as {
         events: { payload: { stream: string; text: string } }[];
       };
+      // (the stream named for the instance: "Browser (<id>)", the platform's app_host.stream_of)
       expect(told.events.map((e) => [e.payload.stream, e.payload.text.includes('the user: clicked button "Pay"')])).toContainEqual(
-        ["Browser", true],
+        [`Browser (${key})`, true],
       );
     }
 
@@ -632,7 +630,7 @@ const colorOf = (app: ElectronApplication, url: string, fx: number, fy: number) 
   );
 
 test("a tab the agent opens while its pane shows something else: at the pane's size, drawn whole, pictured", async () => {
-  const { app, page } = await launch();
+  const { app, page } = await launch(true);
   try {
     expect((await browserAsk("nav", { url: site })).done).toBe(site);
     await refOnce('button "Pay"');
@@ -727,7 +725,7 @@ test("a page its agent works takes no keys from the platform, shown or out of si
     const typing = async () => {
       await front();
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.focus());
-      await page.locator("#composer-text").focus();
+      await chat(page).locator("#composer-text").focus();
       await expect.poll(() => keysAt(app)).toBe("platform");
     };
     // where the keys are with the window in front (the user's own clicks elsewhere on the screen meanwhile undone)

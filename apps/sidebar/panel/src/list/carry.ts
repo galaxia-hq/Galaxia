@@ -6,7 +6,9 @@
 // drops take it as they took the browser's (into a folder, a group, a task, outside every group) -- and over the page
 // as a drag of the Sidebar's (ui.drag): its label under the pointer, and a row of actors let go there the page's, as a
 // row of its own list is (the work area offering its task beside the ones shown; a panel that takes drops given the
-// actor). Esc, or the pointer taken away, gives it up. And what the page drags onto the Sidebar -- an actor's pane by its
+// actor). The press followed by the kit (galaxia.ui.followPress), so the drag ends however it ends: Esc, the pointer
+// taken away, or a release the frame never heard (let go over a native page of the desktop app, outside the window)
+// gives it up. And what the page drags onto the Sidebar -- an actor's pane by its
 // head, a screen tab -- given it where it is let go (its drop handler, ui.onDrop): played over the frame the same way,
 // as the list's own drag of those items, so a folder's line or a gatherer's row takes it as it takes a row.
 import { parse as parseKey } from "@galaxia/ui/home/keys";
@@ -80,8 +82,17 @@ function dropAt(o: Over, x: number, y: number): boolean {
   return false;
 }
 
-/** The press that may become a drag: its pointer, where it began, what it pressed; once moving, the drag played. */
-let press: { id: number; x: number; y: number; node: HTMLElement; moving: boolean; over: Over } | null = null;
+/** The press that may become a drag: its pointer, where it began, what it pressed; once moving, the drag played, its
+ * press followed (`unfollow`: its end). */
+let press: {
+  id: number;
+  x: number;
+  y: number;
+  node: HTMLElement;
+  moving: boolean;
+  over: Over;
+  unfollow: () => void;
+} | null = null;
 
 /** What the page is told is dragged: a row's actors and apps (their group's: the page carries it as its list's row), a
  * folder, groups -- each its label under the pointer. */
@@ -111,11 +122,7 @@ function over(dropped: boolean): void {
   press = null;
   document.body.classList.remove("carrying");
   if (!p?.moving) return;
-  try {
-    if (p.node.hasPointerCapture(p.id)) p.node.releasePointerCapture(p.id);
-  } catch {
-    /* gone */
-  }
+  p.unfollow(); // (the pointer let go)
   if (p.node.isConnected) fire("dragend", p.node, p.x, p.y, p.over.data, null);
   if (listDrag) endDrag();
   if (!dropped) return;
@@ -127,15 +134,25 @@ function over(dropped: boolean): void {
   setTimeout(() => document.removeEventListener("click", take, true), 0);
 }
 
-/** A drag begun: picked up as the list picks it up (its dragstart), its label given the page. */
-function begin(x: number, y: number): void {
-  const p = press!;
+/** A drag begun at `ev` (its press moved): picked up as the list picks it up (its dragstart), its label given the
+ * page. */
+function begin(ev: PointerEvent): void {
+  const p = press!,
+    x = ev.clientX,
+    y = ev.clientY;
   p.moving = true;
-  try {
-    p.node.setPointerCapture(p.id); // (the pointer this frame's while pressed, over the page too)
-  } catch {
-    /* let go already */
-  }
+  // (the pointer this frame's while pressed, over the page too -- the kit's own drag keeps it there: ui.drag)
+  p.unfollow = galaxia.ui.followPress(p.node, ev, {
+    move: (e) => {
+      e.preventDefault(); // (no text picked on the way)
+      overAt(p.over, e.clientX, e.clientY);
+    },
+    end: (up) => {
+      if (press !== p) return;
+      if (up) dropAt(p.over, up.clientX, up.clientY); // (out of the frame: the page's, as the kit tells it)
+      over(!!up); // (none: cancelled, or let go where the frame never heard it -- given up)
+    },
+  });
   document.body.classList.add("carrying");
   document.getSelection()?.removeAllRanges();
   fire("dragstart", p.node, x, y, p.over.data, null);
@@ -197,6 +214,7 @@ export function start(): void {
         node,
         moving: false,
         over: { data: transfer(), at: null, takes: false },
+        unfollow: () => {},
       };
     },
     true,
@@ -205,27 +223,18 @@ export function start(): void {
     "pointermove",
     (ev) => {
       const p = press;
-      if (!p || ev.pointerId !== p.id) return;
-      if (!p.moving) {
-        if (Math.hypot(ev.clientX - p.x, ev.clientY - p.y) < STEP) return;
-        begin(ev.clientX, ev.clientY);
-        return;
-      }
-      ev.preventDefault(); // (no text picked on the way)
-      overAt(p.over, ev.clientX, ev.clientY);
+      if (!p || ev.pointerId !== p.id || p.moving) return; // (a drag's moves: its follower's)
+      if (!(ev.buttons & 1)) return over(false); // (let go where the frame never heard it: no drag)
+      if (Math.hypot(ev.clientX - p.x, ev.clientY - p.y) < STEP) return;
+      begin(ev);
     },
     true,
   );
-  document.addEventListener(
-    "pointerup",
-    (ev) => {
-      const p = press;
-      if (!p || ev.pointerId !== p.id) return;
-      if (p.moving) dropAt(p.over, ev.clientX, ev.clientY); // (out of the frame: the page's, as the kit tells it)
-      over(p.moving);
-    },
-    true,
-  );
-  document.addEventListener("pointercancel", (ev) => ev.pointerId === press?.id && over(false), true);
+  // (a press let go, or cancelled, before it was a drag: none; a drag's release, its follower's)
+  const unpressed = (ev: PointerEvent) => {
+    if (ev.pointerId === press?.id && !press.moving) over(false);
+  };
+  document.addEventListener("pointerup", unpressed, true);
+  document.addEventListener("pointercancel", unpressed, true);
   galaxia.ui.onDrop((item, x, y) => dropped(item as Record<string, unknown>, x, y));
 }

@@ -11,6 +11,9 @@
 //   a native page of the desktop app, or outside the window;
 // - the desktop app's word that the button went up over one of its native pages (agApp.onReleased: browsers.ts's
 //   `onRelease`), which this page's window never hears.
+// A panel's own drags, in its frame (a window of its own), are followed the same way by the panel kit
+// (galaxia.ui.followPress: frontend/packages/kit/src/press.js), each panel told that word too (features/apps/host.ts's
+// `released`).
 
 /** The drags going on: each one's end. */
 const going = new Set<() => void>();
