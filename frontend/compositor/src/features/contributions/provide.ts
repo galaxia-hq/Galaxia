@@ -4,8 +4,9 @@ import { contributionIcon } from "@galaxia/ui/contribution-icons";
 import { offeredAt } from "./points";
 import { onChange } from "./store";
 
+// (each a call made as it is when called: a module of an import cycle may not have run yet when this one does)
 export const contributions = {
-  at: offeredAt,
-  onChange,
+  at: (...a: Parameters<typeof offeredAt>) => offeredAt(...a),
+  onChange: (fn: () => void) => onChange(fn),
   icon: (name: string, size?: number): Element | null => contributionIcon(name, size),
 };

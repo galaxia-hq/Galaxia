@@ -4,8 +4,9 @@
 import { setLive } from "./page-data";
 import { look, setAbout } from "./page-look";
 
+// (each a call made as it is when called: a module of an import cycle may not have run yet when this one does)
 export const shell = {
-  setAbout,
+  setAbout: (open: boolean) => setAbout(open),
   look: (a: { theme?: unknown; avatars?: unknown }) => look(a),
-  setLive,
+  setLive: (text: string) => setLive(text),
 };
