@@ -2243,6 +2243,29 @@ a screen tab switched (9 and 12 rounds of 6) 15.5 (17.0) -> 15.5 (16.6) and 15.4
 under 10 or over 16 for a sixth to a quarter either way; the page's JS heap 12.7 -> 12.7 and 13.1 -> 12.1 MB; every
 shipped panel open (3 rounds) 386.8 -> 387.3 MB, 10 renderers.
 
+As built (step 12, phase 7, landed before phase 6: the glue reached nothing of the chrome): **the glue gone.** The
+layout's `L` (features/layout/link.ts's LayoutPage: whole module namespaces handed down by app/links/layout.ts, typed
+apart from them) is gone with app/links/: the layout imports what it reads -- the apps' host, links and native pages,
+an app's own agent, Settings' opener, core/page's dom, icons, harness and avatar modules -- where it is, so every
+reference is one a tool follows; link.ts is common.ts, what the layout's modules share (the page's state, the frame
+host's records, snap, maxPanes, an app's panel made). **The registry for the compositor's own calls gone**: what one
+feature asks of another went through core/features/ (a part each, typed there, filled by its provide.ts as the page
+started); each feature exports its part now (features/layout/provide.ts's `layout` and `home`, shell.ts's `shell`, the
+apps', the notifications', the contributions'), each a late call of its own modules, imported where called -- the unit
+tests that stood in for a part mock its module. core/features/ keeps the shapes the features share and the page's
+`galaxia` (the page's connection, filled as it starts). **The boundary lint**: the compositor's own modules
+(src/features/) are one element, which imports one another; core/ still imports none of them. core/page/helpers.ts
+(the barrel the layout read the page's helpers through) gone; **features/page gone**: what was left of the old page's
+own drawing -- the home read and the page drawn from it, its look, its start, its home followed, a pane's view and
+record, the shell's part, its stylesheet -- is the layout's (features/layout/page-*.ts, main-view.ts, pane-view.ts,
+shell.ts, page.css). **The styles' order** no longer rests on which module loads first (the modules import one
+another now): src/styles.ts imports every stylesheet of the page in the order they cascade, first; the built
+stylesheet is the same, byte for byte (index-CDhEBALu.css either way). Measured (origin/main e71790f6 -> phase 5 and 7's head, side by side, 9 rounds, the machine's load 3-7, medians
+(p90), ms): the tab bar 70.0 (73.6) -> 68.7 (72.8), the Sidebar's rows 116.3 -> 112.8 (?sidebar 113.1 -> 113.5), Chat's
+pane 211.2 -> 206.7 (?sidebar 209.7 -> 202.8), a new tab's box 30.9 -> 31.4, the Monitor 32.6 -> 32.5, Settings 56.4 ->
+51.3; a screen tab switched 15.3 (16.4) -> 15.2 (16.8); a bar's move 13.8 (16.3) -> 13.8 (16.2); the page's JS heap
+12.7 -> 12.7 MB; every shipped panel open 388.7 -> 388.6 MB, 10 renderers.
+
 
 #### Steps 16-21: one repo, the plan
 
