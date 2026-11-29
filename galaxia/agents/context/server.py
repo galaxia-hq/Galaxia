@@ -162,7 +162,7 @@ class Worker:
             if not line:
                 break
             line = line.rstrip(b"\n")
-            found = TAIL.search(line)
+            found = TAIL.search(line, max(0, len(line) - 64))      # (its end alone: a context may be MBs)
             if found:
                 own = int(found.group(1))
                 writer, theirs = self.pending.pop(own, (None, None))
