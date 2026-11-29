@@ -1,8 +1,8 @@
 """codex's adaptor: its Responses API input items as the context manager's
-events (to_events.py), and the context back as input items (to_messages.py).
+events (`to_events`), and the context back as input items (`to_messages`).
 
 codex's request items as the context manager's events -- the policy-
-specific half of the codex harness, with `to_messages.py` (the way back).
+specific half of the codex harness, with `to_messages` (the way back, below).
 
     events = to_events(items)            # what the hook's routing sends in a `rewrite`
 
@@ -28,7 +28,7 @@ its input ends with, as galaxia.agents.harnesses.codex.facts.compaction_split fi
 Nothing of the context manager is imported here.
 
 The context manager's answer as codex's input items -- the policy-
-specific half of the codex harness, with `to_events.py` (the way in).
+specific half of the codex harness, with `to_events` (the way in, above).
 
     items = to_messages(answer["context"], items)   # what codex's model gets as `input`
 

@@ -2756,7 +2756,9 @@ per harness -- `claude/`, `codex/`, `agy/` (the harness keeps its name, "antigra
   echoes what is typed, answers a headless message) as `<stand-in> --gatherer G [--channel C] <harness> <args>`:
   no harness, no hook server, no probe, no contract, no claim. The tests' homes (application_layer/testing's
   Platform and serve, tests/web_home.py, the desktop app's tests) set it; a dry run on a copied home sets it in place
-  of the stand-in AG_COMMAND it set before.
+  of the stand-in AG_COMMAND it set before. AG_COMMAND is read only to refuse: where it is set and the stub is not on,
+  nothing is launched at all, so a dry run not yet told of the stub runs no real harness (ag_tests/test_cli.py's
+  `test_a_stand_in_set_as_before_launches_nothing`).
 - *Settings:* [cli.harnesses.<h>] holds a harness's settings alone; a `launcher` or `adaptor` key is refused --
   by every `ag` command as it reads config.toml, by every launch, and in the daemon's log as it starts -- naming the
   key and the file it names ("which does not exist" for the old modules). ag_tests/test_cli.py's RewrittenConfigTest

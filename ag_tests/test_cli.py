@@ -282,6 +282,22 @@ class Harnesses(WithPlugins):
                       f"{os.path.join(launching.REPO, 'ag', 'integrations', 'harnesses', 'pi', 'adaptor', 'adaptor.ts')}, "
                       "which does not exist", err)
 
+    def test_a_stand_in_set_as_before_launches_nothing(self):
+        """AG_COMMAND stood a stand-in in every harness's place before step 17 (a dry run on a copied home): no longer
+        read, and where it is set without the stub, nothing is launched at all -- never the real harness."""
+        self.add_harness("echo")
+        with mock.patch.dict(os.environ, {"AG_COMMAND": "sleep 600"}):
+            os.environ.pop("GALAXIA_STUB_HARNESS", None)
+            code, out, err = self.run_ag("--dry-run", "echo", "hi")
+            self.assertEqual((code, out), (1, ""))
+            self.assertIn("AG_COMMAND is set, which no longer stands a stand-in", err)
+            from echo_harness import Echo
+            self.assertEqual(Echo.launched, [])
+            with mock.patch.dict(os.environ, {"GALAXIA_STUB_HARNESS": "1"}):
+                code, out, err = self.run_ag("--dry-run", "echo", "hi")
+            self.assertEqual(code, 0, err)
+            self.assertIn("stand_in.py --gatherer default echo hi", out)
+
     def test_a_harness_the_config_does_not_name(self):
         code, _, err = self.run_ag("vim")
         self.assertEqual(code, 1)

@@ -17,7 +17,7 @@ What it decides, by Antigravity's rules (galaxia/agents/harnesses/agy/facts.py):
                    in it; without one, the conversation id, and the channel the conversation id too
     cwd            its system instruction's `Command Working Directory:`; agy states it only when it has a
                    workspace (none in a folder it does not trust yet), else the directory the run was
-                   started in, as ag's launcher kept it (told.py), else the `cwd` option
+                   started in, as its launch kept it (launch.py's `keep`), else the `cwd` option
 
 Then one model call through routing (ag/integrations/tools/ag_orchestrator/call_ag.py) with Antigravity's adaptor
 (adaptor/adaptor.py, or the one named by the `adaptor` option), each gatherer with a context manager server of its
@@ -34,8 +34,8 @@ Besides its turns:
                    context read only, agy's request for a summary after it
     what it asks   and its background tasks, from the answers and the calls' new pieces (harness_kit's `derived`)
     its record     followed (session_files.py): a turn given up on an error, its name
-    instructions   a run's (told.py, by the URL's /r/<run>/), after the system instruction of each of its calls
-    its counts     Gemini's own (counting.py, with its countTokens): what each call holds that is not counted yet,
+    instructions   a run's (launch.py keeps them, by the URL's /r/<run>/; `Told` reads them), after the system instruction of each of its calls
+    its counts     Gemini's own (its Counter, with its countTokens): what each call holds that is not counted yet,
                    after it is sent, in place of ag's tokenizer's; near the budget, the call counted first and, over
                    it, read again -- as codex's hook does. Option `count`: "on" (the default), "check" (the count
                    before sending only) or "off".
@@ -70,7 +70,7 @@ call's path with `:countTokens` for `:streamGenerateContent`, with the call's ow
 A call with no key (agy on a Google login, which does not come through ag's proxy) is not counted: the call's own
 counts are differenced instead.
 
-A run's instructions for agy, as agy's hook reads them: kept by ag's launcher (setup/told.py, whose `path` this
+A run's instructions for agy, as agy's hook reads them: kept by its launch (launch.py, whose `path` this
 copies), by the run -- the /r/<run>/ of the URL agy is pointed at -- and added after the system instruction of each of
 the run's calls. The run's directory too, kept beside them: the hook's, for a call that names none.
 """
@@ -261,10 +261,10 @@ class AntigravityContextManager(ProxyHook):
         ag_clients: the server client per gatherer (`AgClients` of `ag_client.AgClient` by default).
         adaptor: the adaptor, or its class as "module:Class"; Antigravity's own by default.
         files: "on" (what each tool call did to files, found on disk) or "off".
-        count: "on" (Gemini's counts of what each call holds, `counting.py`), "check" (only the count before
+        count: "on" (Gemini's counts of what each call holds, its Counter), "check" (only the count before
             sending, near the budget) or "off".
         log: (gatherer, line) -> None, for what each model call came to.
-        factory, path: handed to each gatherer's server (`--factory`, `--path`), as setup.py's options say.
+        factory, path: handed to each gatherer's server (`--factory`, `--path`), as the hook server's options say.
     """
     harness = Antigravity()
     ANSWERED, FILES = ANSWERED, FILES
@@ -286,7 +286,7 @@ class AntigravityContextManager(ProxyHook):
         self.counter = Counter(self.adaptor, enabled=count != "off", log=log)
         self.count_events = count == "on"
         self.runs = {}                    # (label, run) -> (gatherer, session): the one whose own turn it sent last
-        self.told = Told(home or os.environ.get("AG_HOME"))     # each run's instructions (told.py)
+        self.told = Told(home or os.environ.get("AG_HOME"))     # each run's instructions (launch.py's `keep`)
         self.callers: Dict[str, str] = {}                       # a subagent's conversation -> its caller's
         self.ended: Set[Tuple[str, str]] = set()                # (channel, subagent) whose turn ended: idle
 
@@ -312,7 +312,7 @@ class AntigravityContextManager(ProxyHook):
         told = self.told.of(run)
         if told:
             body = with_instructions(body, told)
-        cwd = call.cwd or self.told.cwd(run) or self.cwd      # agy, given no workspace, names none (setup/told.py)
+        cwd = call.cwd or self.told.cwd(run) or self.cwd      # agy, given no workspace, names none (launch.py's `keep`)
         if call.kind == CallKind.COMPACTION:
             self.following(request, gatherer, channel, call)
             self.called(gatherer, channel, call)
@@ -361,7 +361,7 @@ class AntigravityContextManager(ProxyHook):
                          own: list, told: Optional[str]) -> Optional[dict]:
         """A compaction call's body, as codex's: the gatherer built in agy's place (the server's `compaction`), its
         context read only, agy's request for a summary after it -- the summary agy goes on from, which ag does not
-        store, holding the history itself (to_events.py); agy's own call where there is none."""
+        store, holding the history itself (adaptor.py's `to_events`); agy's own call where there is none."""
         new, note = await call_ag(self.ag_clients.client(gatherer), gatherer, {CHANNEL: channel}, cwd,
                                   self.harness.items(history), self.adaptor, limit=getattr(request, "limit", None),
                                   op="compaction", process=getattr(request, "process", None),

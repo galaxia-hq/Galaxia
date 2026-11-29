@@ -1,8 +1,8 @@
-"""Antigravity's adaptor: its Gemini API contents as the context manager's events (to_events.py), and the context back
-as contents (to_messages.py).
+"""Antigravity's adaptor: its Gemini API contents as the context manager's events (`to_events`), and the context back
+as contents (`to_messages`).
 
 Antigravity's request contents as the context manager's events -- the policy-specific half of the antigravity
-harness, with `to_messages.py` (the way back).
+harness, with `to_messages` (the way back, below).
 
     events = to_events(contents)            # what the hook's routing sends in a `rewrite`
 
@@ -15,7 +15,7 @@ content; its text what the model reads of it (`text_of`).
 Nothing of the context manager is imported here.
 
 The context manager's answer as Antigravity's contents -- the policy-specific half of the antigravity harness, with
-`to_events.py` (the way in).
+`to_events` (the way in, above).
 
     contents = to_messages(answer["context"])     # what agy's model gets as `contents`
 

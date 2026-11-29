@@ -45,6 +45,9 @@ PYLIB = os.path.join(REPO, "ag", "cli", "pylib")
 #: Keys of a harness's section no longer read: a built-in harness's launcher and adaptor come from its class, by its
 #: name (before step 17 config.toml named their modules).
 GONE = ("launcher", "adaptor")
+#: What stood a stand-in in every harness's place before step 17 (a dry run's, on a copied home): no longer read. Where
+#: it is set and the stub is not on, nothing is launched -- not the real harness the stand-in was there to keep out.
+STAND_IN_BEFORE = "AG_COMMAND"
 
 
 class LaunchError(Exception):
@@ -409,6 +412,11 @@ def launch(name: str, run: Run, home: str, entry: Optional[Dict[str, Any]] = Non
     where it resumes one so kept -- and the session claimed for `run.pid` (not in a dry run). `entry`: its section of
     config.toml, else read from the home's. LaunchError where it cannot be started; the notes say what was set up."""
     path = config_path(home)
+    from . import stub
+    if os.environ.get(STAND_IN_BEFORE) and not stub.on():
+        raise LaunchError(f"{STAND_IN_BEFORE} is set, which no longer stands a stand-in in a harness's place: set "
+                          f"{stub.VARIABLE}=1 for the stub (or a command of your own), or unset {STAND_IN_BEFORE}; "
+                          f"nothing is launched meanwhile")
     if entry is None:
         entry = (entries(home) or {}).get(name) or {}
     h = harness_of(name, entry, home)

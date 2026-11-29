@@ -1,8 +1,8 @@
 """Claude Code's adaptor: its Anthropic Messages API messages as the context
-manager's events (to_events.py), and the context back as messages (to_messages.py).
+manager's events (`to_events`), and the context back as messages (`to_messages`).
 
 Claude Code's messages as the context manager's events -- the policy-specific
-half of the claude harness, with `to_messages.py` (the way back).
+half of the claude harness, with `to_messages` (the way back, below).
 
     events = to_events(messages)        # what the hook's routing sends in a `rewrite`
 
@@ -74,27 +74,27 @@ id is still checked against the piece as stored.
 Nothing of the context manager is imported here.
 
 The context manager's answer as Claude Code's messages -- the policy-specific
-half of the claude harness, with `to_events.py` (the way in).
+half of the claude harness, with `to_events` (the way in, above).
 
     messages = to_messages(answer["context"], messages)   # the request's new `messages`
 
 The context is the events the policy kept, as they were sent -- the pieces
-to_events.py made, one block each -- and the context manager's own messages,
+`to_events` made, one block each -- and the context manager's own messages,
 `{"type": "ag", "name", "text"}`. Consecutive pieces of one role are joined
 into one message again (the API wants a turn's blocks together, a tool_result
 right after its tool_use); an `ag` message is a system-role message, as Claude
 Code sends its own environment notes.
 
-The events are stored without `cache_control` (to_events.py), so Claude Code's
+The events are stored without `cache_control` (`to_events`), so Claude Code's
 cache markers in its messages -- one, on its last message's last block, moved
 along each call -- are put back: the same markers, counted from the end, on the
 last blocks of the context's last messages. Anthropic caches a request's prefix
 up to a marker; without them every call would pay for the whole context again.
 The markers on the system prompt and the tools are Claude Code's own and not
 touched here. Nor are the fields Claude Code puts on its messages
-(`output_config`): to_events.py stores role and content alone, and they go back
+(`output_config`): `to_events` stores role and content alone, and they go back
 on the context's message with the same blocks (`with_fields`). Claude Code's own
-system notes, which to_events.py may store before the request they close, go
+system notes, which `to_events` may store before the request they close, go
 back where it sent them (`as_sent`). `finish` does all of this.
 
 System-role messages, by `system_messages`: "keep" (the default) sends them as
@@ -363,7 +363,7 @@ def request_last(events: List[dict], expansions: frozenset = frozenset()) -> Lis
     A read answers the last event of a call, and the policy answers a user's request. Claude Code sends
     its environment notes (a system-role message) AFTER the user's first request, so on a session's
     first call the last event would be those notes. Moved before the request (system-role notes only:
-    to_messages.py puts those back where Claude Code sent them; a note inside the request's own
+    `to_messages` puts those back where Claude Code sent them; a note inside the request's own
     message, a `!` command's output after the command, stays), they are stored, and shown, ahead of it; their ids are given before the move (to_events), so the history re-sent on
     later calls is stored once all the same. The prompt a command the user typed expands to (by id in
     `expansions`: types_of) stays right after the command, and the notes after it move all the same."""
@@ -496,7 +496,7 @@ def _same(flat: List[tuple], sent: List[tuple], p: int) -> Optional[int]:
 
 def as_sent(out: List[dict], messages: Optional[list], whole: bool = False) -> List[dict]:
     """`out` with each of Claude Code's own system-role messages back where Claude Code had it: right
-    after the block that came before it in Claude Code's request. to_events.py stores a session's
+    after the block that came before it in Claude Code's request. `to_events` stores a session's
     first notes before the request (so the read answers the request); shown there, inside the user's
     turn, the model would take them for the user's words. A block Claude Code sent more than once is
     matched copy for copy, counted from the end (`_same`). A system message the context no longer
@@ -782,7 +782,7 @@ class ClaudeAdaptor(HarnessAdaptor):
     accepts = OUTPUTS + (AG,)
     properties = (CHANNEL, CWD)
     system_messages = "keep"
-    continuity = None       # where the request carries on (to_events.py), for an adaptor `for_channel` made
+    continuity = None       # where the request carries on (`to_events`), for an adaptor `for_channel` made
     offered = None          # the names of the tools the request offers (to_messages.offered_tools); None: unchecked
 
     def for_channel(self, continuity: Continuity, tools: Optional[list] = None) -> "ClaudeAdaptor":

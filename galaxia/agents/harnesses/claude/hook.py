@@ -38,7 +38,7 @@ What it decides, Claude Code's own:
                    build that closes the running task, waited for and adopted at the next call),
                    and the compaction call gets the context read only, the instruction after it,
                    for the summary Claude Code goes on from -- which ag does not store, holding
-                   the history itself (to_events.py)
+                   the history itself (adaptor.py's `to_events`)
     the session    the `X-Claude-Code-Session-Id` header, else the session id in the body's
                    `metadata.user_id` (a JSON object); none: None. `claude --session-id <uuid>`
                    chooses it, and a resumed session keeps it
@@ -54,7 +54,7 @@ them: only `messages` is the context manager's. Options: `adaptor` (module:Class
 model (whose gateway moves system messages into its system instruction), else "keep"; `count`:
 "on" (the default), "check" or "off" -- see Counting; `files`: "on" (the default) or "off" -- see Files.
 
-Counting (counting.py). ag's own count of a context is not Claude's: Claude's tokenizer makes about
+Counting (its Counter, below). ag's own count of a context is not Claude's: Claude's tokenizer makes about
 half as many tokens again of the same text, and the thinking Claude Code sends back (encrypted) is
 counted by the API but not by ag. With `count` "on", once each call is sent, what it holds that is
 not counted yet -- its new steps, its thinking, ag's items, the system prompt and tools -- is
@@ -64,7 +64,7 @@ policy then sizes contexts in Claude's tokens. And before a call is sent ("on" o
 ag's count of all the call sends reaches COUNT_FROM of the policy's budget, the request is counted
 exactly (about 0.1 s); a count over the budget is reported as the read's size (`measured`) and the
 context read again, so the policy, seeing it, switches to a build or makes one. Under a build, the
-thinking from before the switch is not sent (counting.py says why). Tool search itself, a server
+thinking from before the switch is not sent (its Counter says why). Tool search itself, a server
 tool, cannot be counted and is left out (the count then differs from the call's by a few dozen
 tokens); an upstream that cannot count is not asked again.
 
@@ -665,7 +665,7 @@ class ClaudeContextManager(ProxyHook):
         cwd = cwd_of(messages) or self.cwd
 
         def fell_back(out):                                # Claude Code went back: which case ag took it for
-            said = continuity.fallback() if continuity is not None else None      # (to_events.py)
+            said = continuity.fallback() if continuity is not None else None      # (adaptor.py's `to_events`)
             if said:
                 self.log(gatherer, f"[{channel}] {said}")
         new, out = await self.turn(request, call, gatherer, channel, cwd, messages, "messages", body,
@@ -682,7 +682,7 @@ class ClaudeContextManager(ProxyHook):
         self.derive(gatherer, channel, self.harness.read(self.harness.items(messages[last:])), asks=False)
 
     async def count(self, request, gatherer: str, channel: str, body: dict) -> Optional[int]:
-        return await self.counter.exact(request, body)      # its own counter (counting.py here)
+        return await self.counter.exact(request, body)      # its own counter (Counter, here)
 
     def kept(self, request, gatherer: str, channel: str, call, out: dict, stored) -> None:
         keep_stored(request, gatherer, {CHANNEL: channel}, stored)   # withdrawn, should Claude Code take it back
@@ -703,7 +703,7 @@ class ClaudeContextManager(ProxyHook):
         return (request.label, session) if request.label else (session, session)
 
     async def continuity(self, client, gatherer: str, channel: str) -> Continuity:
-        """Where the channel's next request carries on (to_events.py): its last stored events -- TAIL of them
+        """Where the channel's next request carries on (adaptor.py's `to_events`): its last stored events -- TAIL of them
         counted without Claude Code's own notes (COUNTED), the notes among them too -- read from the
         gatherer on every call -- nothing of it is kept here, so a hook server started again carries on as
         this one would. The gatherer not answering: none, and the ids are chained from the request's start."""

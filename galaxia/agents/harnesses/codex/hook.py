@@ -39,7 +39,7 @@ What it decides, codex's own:
                    server's `compaction`: the history's events inserted, a build that
                    closes the running task), and the call gets that context read only,
                    the trigger after it, for the summary codex goes on from -- which
-                   ag does not store, holding the history itself (to_events.py)
+                   ag does not store, holding the history itself (adaptor.py's `to_events`)
     the thread     the `thread-id` header (then `session-id`, then the body's
                    `prompt_cache_key`), the same when a thread is resumed; none: None
     gatherer       the request's label (/h/<label>/ in the URL codex was pointed
@@ -65,7 +65,7 @@ codex's rollout of it is followed, and what it says recorded as events of the th
 session_files.py) -- as the Claude Code hook does its record.
 
 The provider's own count of what codex's calls hold, for the context manager to size contexts by --
-as the Claude Code hook's counting.py does with Anthropic's count_tokens, here with OpenAI's
+as the Claude Code hook's Counter does with Anthropic's count_tokens, here with OpenAI's
 /v1/responses/input_tokens: OpenAI's half of the shared counter (ag/integrations/tools/ag_orchestrator/
 counting.py, which does the counting described below for every proxied harness).
 
