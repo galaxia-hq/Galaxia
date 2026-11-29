@@ -44,15 +44,37 @@ def payload(raw) -> Optional[dict]:
     return got if isinstance(got, dict) else None
 
 
+#: The home's one database, read through one connection kept open (a new one parses the log's schema: half a
+#: millisecond, on every agent's read): (its file's path, device and inode, the connection, its `data_version` when its
+#: records were last read, what they said). `data_version` moves when another connection commits: unmoved, nothing new.
+_home: Optional[tuple] = None
+_home_lock = threading.Lock()
+
+
 def now() -> Dict[str, Optional[str]]:
     """The home's one database's (module doc); {} before there is one."""
-    if not home.merged() or not os.path.exists(home.home_db()):
+    global _home
+    path = home.home_db()
+    if not home.merged():
         return {}
-    conn = sqlite3.connect(f"file:{home.home_db()}?mode=ro", uri=True, timeout=8)
     try:
-        return of(conn)
-    finally:
-        conn.close()
+        st = os.stat(path)
+    except OSError:
+        return {}
+    key = (path, st.st_dev, st.st_ino)
+    with _home_lock:
+        if _home is None or _home[0] != key:
+            if _home is not None:
+                _home[1].close()
+            _home = (key, sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=8, check_same_thread=False),
+                     None, None)
+        key, conn, version, groups = _home
+        moved = conn.execute("PRAGMA data_version").fetchone()[0]
+        if groups is not None and moved == version:
+            return groups
+        groups = of(conn)
+        _home = (key, conn, moved, groups)
+        return groups
 
 
 def of(conn: sqlite3.Connection) -> Dict[str, Optional[str]]:
