@@ -166,6 +166,16 @@ none: {}. `cwd` is the working directory the gatherer's pollers look at.
     {"op": "open", "gatherer", "properties"} -> {"gatherer", "properties", "policy", "pollers", "config", "database"}
 
 where TYPE is {"name", "properties"?: [{"name", "required"?, "identifies"?}]}.
+    {"op": "build", "gatherer", "properties", "min_messages"?} -> what came of it
+                                                a build a reader asked for (the policy's `request_build`,
+                                                `ag home build`'s): started in the background, not waited
+                                                for -- the agent layer's ask, through the home's context server
+                                                (galaxia/agents/context/)
+    {"op": "gap", "gatherer", "properties", "at"?, "process"?, "run"?, "lost"?} -> {"read_id"}
+                                                a call whose read was cut off -- the home's context server
+                                                restarted under it, the harness's own messages sent -- logged in
+                                                the read log (store's `record_gap`), as its client says once
+                                                connected again
     {"op": "ping"} -> {"pong": true}
     {"op": "hung_up", "gatherer", "properties"} -> {"stopped": bool}
                                                 the harness hung up on the call its session's read
@@ -698,6 +708,20 @@ class Server:
             return self.add_event_type(gatherer, type_of(request))
         if op == "open":
             return self.open(gatherer, properties)
+        if op in ("build", "gap"):
+            if not os.path.exists(paths.db_path(gatherer)):
+                return {"error": f"no database for gatherer {gatherer}"}
+            manager = self.manager(gatherer)
+            if op == "build":
+                return manager.requested(gatherer, properties=properties,
+                                         min_messages=request.get("min_messages") if isinstance(
+                                             request.get("min_messages"), int) else 0)
+            read_id = manager.record_gap(gatherer, properties, at=request.get("at") if isinstance(
+                request.get("at"), str) else None, process=process_of(request.get("process")),
+                run=run_of(request.get("run")))
+            self.log(gatherer, f"{tag(properties)}a read cut off ({request.get('lost') or 'read'}): the harness's own "
+                               f"messages sent; logged as read {read_id}")
+            return {"read_id": read_id}
         return {"error": f"no op {op!r}"}
 
     def answer(self, request: dict, stopped: Optional[Callable[[], bool]] = None) -> dict:

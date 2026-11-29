@@ -500,6 +500,16 @@ class Manager(ContextManager):
             notify(gatherer_id, "counts", None, read_id)
         return found
 
+    def record_gap(self, gatherer_id: str, properties: Optional[dict], at: Optional[str] = None,
+                   process: Optional[dict] = None, run: Optional[str] = None) -> Optional[int]:
+        """Not part of the interface: a gap in the read log (`store.record_gap`) -- a call whose read was cut off, the
+        context server restarted under it. Its read_id; None for a gatherer with no database."""
+        if not os.path.exists(db_path(gatherer_id)):
+            return None
+        read_id = store.record_gap(self._conn(gatherer_id), properties, at=at, process=process, run=run)
+        notify(gatherer_id, "read", properties, read_id)
+        return read_id
+
     def withdraw(self, gatherer_id: str, properties: Optional[dict], row_ids, read_id: Optional[int] = None) -> int:
         """Not part of the interface: withdraw these events (`store.withdraw`) -- the harness took them back: stored
         for a model call it hung up on, and not in what it sends after. They stay stored but are in no read, until

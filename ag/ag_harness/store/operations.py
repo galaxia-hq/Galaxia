@@ -562,6 +562,24 @@ def record_read(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], 
     return read_id
 
 
+GAP = "gap"                     # a `_reads` row's manager where a call's read was cut off (`record_gap`)
+
+
+def record_gap(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], *, at: Optional[str] = None,
+               process: Optional[Dict[str, Any]] = None, run: Optional[str] = None) -> int:
+    """Log a gap in the read log: a call whose read was cut off -- the context server restarted under it, so the
+    harness sent its own messages (galaxia/agents/context/server.py's `gap`) -- as a `_reads` row of `properties`
+    whose manager is GAP, at `at` (when the call was made; now by default), made by `process` and `run`: no context,
+    no item, the context's stays as they were (what the read before it made goes on). Returns the read_id."""
+    names, values = _given(conn, properties, "a gap")
+    pid, started = (process.get("pid"), process.get("started")) if isinstance(process, dict) else (None, None)
+    with writing(conn):
+        cur = conn.execute(f"INSERT INTO _reads (read_at, manager, pid, pid_started, run{_columns(names)}) "
+                           f"VALUES (?, ?, ?, ?, ?{', ?' * len(names)})",
+                           (at or _now(), GAP, pid, started, run, *values))
+    return cur.lastrowid
+
+
 def log_items(conn: sqlite3.Connection, context: int, read_id: int, items: List[Tuple[Optional[int], Optional[int]]]) -> None:
     """Keep what read `read_id` of `context` returned, [(row_id, made_id)] in order, as stays (schema.py): the
     part it shares with the context's read before it, from the start, goes on (each stay as it is); from the first

@@ -1,22 +1,32 @@
 /**
  * The harness side's client of the context manager's server, for plugins that
- * run in Node or Bun (ag_client.py is the same for hooks in Python): starts
- * `python -m ag.ag_harness.server` on first use, again if it has exited, sends
- * it one JSON line per request and matches each answer line to its request by id,
- * in whatever order they come (the server answers sessions side by side). The protocol is ag/ag_harness/server/__init__.py's; `harness` only
- * names the server's log.
+ * run in Node or Bun (ag_client.py is the same for hooks in Python). Where
+ * GALAXIA_CONTEXT_SOCKET names the home's context server (a Galaxia home's:
+ * galaxia/agents/context/server.py, which the supervisor runs, one for every
+ * harness), it connects there -- on first use, again once the connection has
+ * ended; otherwise it starts `python -m ag.ag_harness.server` on first use,
+ * again if it has exited, over its stdin and stdout. Either way it sends one
+ * JSON line per request and matches each answer line to its request by id,
+ * in whatever order they come (the server answers sessions side by side). The
+ * protocol is ag/ag_harness/server/__init__.py's; `harness` only names a
+ * server's log.
  *
  * A request never rejects: it resolves with the answer, or with `{error}` when
- * the server exits, cannot start, keeps exiting (three starts in a minute), or
- * does not answer in time -- so a broken server never blocks a model call.
+ * the server is not there (its socket refuses, within CONNECT_WAIT_MS), goes
+ * away, exits, cannot start, keeps exiting (three starts in a minute), or does
+ * not answer in time -- so a broken server never blocks a model call. A read
+ * cut off by the connection's end (the server restarted mid-call) is told it
+ * once connected again, as a gap in its read log (the context server's `gap`).
  *
- * Environment: AG_PYTHON (default python3), AG_HOME (default ~/.ag). How long a
- * call waits is the constructor's `timeoutMs` (default 300000 ms). The
- * server's stderr goes to <home>/logs/<harness>_server.log.
+ * Environment: GALAXIA_CONTEXT_SOCKET; else AG_PYTHON (default python3),
+ * AG_HOME (default ~/.ag), and a server's stderr goes to
+ * <home>/logs/<harness>_server.log. How long a call waits is the
+ * constructor's `timeoutMs` (default 300000 ms).
  */
 
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdirSync, openSync } from "node:fs";
+import { type Socket, createConnection } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -25,9 +35,13 @@ import { fileURLToPath } from "node:url";
 export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", ".."); // <root>/ag/integrations/tools/ag_connection/this file
 export const HOME = resolve((process.env.AG_HOME || join(homedir(), ".ag")).replace(/^~(?=$|\/)/, homedir()));
 const TIMEOUT_MS = 300_000;
+export const SOCKET_ENV = "GALAXIA_CONTEXT_SOCKET"; // the home's context server (the doc above)
+const CONNECT_WAIT_MS = 1_000;
+const READS = new Set(["read", "rewrite", "compaction"]); // what is told as a gap when cut off
+const GAPS_KEPT = 100;
 
 export type Answer = Record<string, any>;
-type Pending = { resolve: (a: Answer) => void; timer: ReturnType<typeof setTimeout> };
+type Pending = { resolve: (a: Answer) => void; timer: ReturnType<typeof setTimeout>; gap?: Answer };
 
 /** The server process for one harness: started on first use, again if it has exited. */
 export class AgClient {
@@ -35,6 +49,10 @@ export class AgClient {
 	private next = 1;
 	private pending = new Map<number, Pending>();
 	private starts: number[] = [];
+	private socket?: Socket;
+	private connecting?: Promise<string | undefined>;
+	private gaps: Answer[] = [];
+	readonly socketPath = process.env[SOCKET_ENV] || "";
 
 	readonly harness: string;
 	readonly timeoutMs: number;
@@ -86,8 +104,88 @@ export class AgClient {
 		return child;
 	}
 
+	/** Connected to the home's context server: undefined, or why not. */
+	private connect(): Promise<string | undefined> {
+		if (this.connecting) return this.connecting;
+		this.connecting = new Promise<string | undefined>((resolve) => {
+			const socket = createConnection({ path: this.socketPath });
+			const timer = setTimeout(() => {
+				socket.destroy();
+				resolve(`the context server is not reachable at ${this.socketPath}: no answer`);
+			}, CONNECT_WAIT_MS);
+			socket.once("error", (err) => {
+				clearTimeout(timer);
+				resolve(`the context server is not reachable at ${this.socketPath}: ${err.message}`);
+			});
+			socket.once("connect", () => {
+				clearTimeout(timer);
+				socket.removeAllListeners("error");
+				socket.on("error", () => {}); // its end answers what waits ("close")
+				this.socket = socket;
+				createInterface({ input: socket }).on("line", (line) => this.answered(line));
+				socket.once("close", () => this.lost(socket));
+				for (const gap of this.gaps.splice(0)) socket.write(`${JSON.stringify({ ...gap, id: this.next++, op: "gap" })}\n`);
+				resolve(undefined);
+			});
+		}).finally(() => {
+			this.connecting = undefined;
+		});
+		return this.connecting;
+	}
+
+	private answered(line: string): void {
+		let answer: Answer;
+		try {
+			answer = JSON.parse(line);
+		} catch {
+			return;
+		}
+		const waiting = this.pending.get(answer.id);
+		if (!waiting) return; // answered after its request timed out (or a gap told)
+		this.pending.delete(answer.id);
+		clearTimeout(waiting.timer);
+		waiting.resolve(answer);
+	}
+
+	private lost(socket: Socket): void {
+		if (this.socket === socket) this.socket = undefined;
+		for (const [id, waiting] of this.pending) {
+			clearTimeout(waiting.timer);
+			if (waiting.gap) this.gaps = [...this.gaps, waiting.gap].slice(-GAPS_KEPT);
+			waiting.resolve({ id, error: `the context server's connection ended (${this.socketPath}): sent unmanaged` });
+		}
+		this.pending.clear();
+	}
+
+	private async requestSocket(op: string, body: Answer, timeoutMs: number): Promise<Answer> {
+		if (!this.socket || this.socket.destroyed) {
+			const why = await this.connect();
+			if (why) return { error: why };
+		}
+		const socket = this.socket;
+		if (!socket) return { error: `the context server's connection ended (${this.socketPath})` };
+		const id = this.next++;
+		const gap = READS.has(op)
+			? {
+					...Object.fromEntries(["gatherer", "properties", "process", "run"].filter((k) => k in body).map((k) => [k, body[k]])),
+					at: new Date().toISOString(),
+					lost: op,
+				}
+			: undefined;
+		return new Promise((resolve) => {
+			const timer = setTimeout(() => {
+				this.pending.delete(id);
+				resolve({ id, error: `no answer in ${timeoutMs} ms` });
+			}, timeoutMs);
+			this.pending.set(id, { resolve, timer, gap });
+			// its id, op and group first: the context server routes it as it is
+			socket.write(`${JSON.stringify({ id, op, gatherer: body.gatherer, ...body, id: id, op: op })}\n`);
+		});
+	}
+
 	/** One request; resolves with the answer, or with `{error}` -- never rejects. */
 	request(op: string, body: Answer = {}, timeoutMs = this.timeoutMs): Promise<Answer> {
+		if (this.socketPath) return this.requestSocket(op, body, timeoutMs);
 		if (!this.child || this.child.exitCode !== null) this.child = this.start();
 		const child = this.child;
 		if (!child) return Promise.resolve({ error: "the server keeps exiting; not restarted" });
@@ -102,8 +200,11 @@ export class AgClient {
 		});
 	}
 
-	/** Close the server's stdin: it finishes what it is answering and exits. */
+	/** Close the server's stdin: it finishes what it is answering and exits (the home's context server: this
+	 * connection closed, the server left running). */
 	stop(): void {
+		this.socket?.end();
+		this.socket = undefined;
 		this.child?.stdin?.end();
 		this.child = undefined;
 	}
