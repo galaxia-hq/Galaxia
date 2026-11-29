@@ -712,8 +712,8 @@ fails).
 | 17 | Harness classes: one folder and one class per harness (claude, codex, agy, pi, opencode, a stub for tests), one launch path each; the runtime calls the context code directly (no `ag new`, `ag home hold`, `ag home build`); the stub class in place of the AG_COMMAND stand-in (as built: "As built (step 17)", under "Steps 16-21") | three launch paths become one |
 | 18 | The supervisor (core: processes, agents' terminals as rings), the agent service apart from it and reattaching with a redraw, one context server per home on `run/context.sock` (the TypeScript plugins on it), hook servers supervised, exit when the home disappears, the copied-home switch (as built: "As built (step 18)", under "Steps 16-21") | every process owned |
 | 19 | The log service, on the existing database: every event write through it (insert, insert_at, withdraw / revive, record_counts, declaring), group commit, `follow` for the doorbell, the platform's insert path, the read schema declared, the 14 files' SQL in its raw queries or the query library; AgentAPI keeps `events` | one writer of events |
-| 19b | Folders out of the agent layer (decided 2026-11-29; the plan: "Step 19b: folders out of the agent layer, the plan" below): the agent layer keeps groups (who shares context) and coordinators' SCOPES (whom a coordinator agent coordinates: groups and single agents, or all), ordered by inclusion; the list's folders, and which coordinator is over which, are the platform's own, which sets each coordinator's scope from them | no folder in the agent layer |
-| 20 | `context_source` (protocol 1.5) with `files_changed` in place of `FileChangePoller`; pollers removed; then `agents/files/` with `rules.json` | pollers an app kind |
+| 19b | The agent layer restructured, and folders out of it (decided 2026-11-29; the plan: "Step 19b: the agent layer restructured, the plan" below): typed records (`model`), its tables' owners (`store`), `runtime`, `state`, `coordination`, `context`, and a VIEW, the one place information about agents leaves the layer, with AgentAPI over the view and the operations; no cycles between its parts; groups and coordinators' scopes, the list's folders the platform's; the History view's layout to Chat | the agent layer modular, and nothing in it designed for apps |
+| 20 | `context_source` (protocol 1.5) and pollers removed; FILE ACTIVITY an app: `apps/file_activity/` (no panel, hosted by the supervisor) records `file_touched` from agents' calls and folders and is the `files_changed` context source, its records read through the agents' view; `galaxia/files/` a library (a tool call's files, `rules.json`) | pollers an app kind; nothing of files in the agent layer |
 | 21 | Commands, environment and the home move, as one release: `galaxia` only (`ag` gone), `GALAXIA_*`, settings as in the plan's 3.11, the split into `log.db` and `agents/context.db` with the attach, the overlay's change, the context side's feed, the one-time move (a script outside the repo), szeighami/ag archived | one repo, one command |
 
 Steps 16-21 (the one-repo plan, approved by the user on 2026-11-28) run in order, each its own restart but 16 and 17 together. Step 12 continues beside them; step 15 comes after both, and ports only the application layer (core and the agent layer stay Python). The plan's choices (its section 7) are the user's: each is asked before the step that needs it -- 6 (who holds agents' terminals) before 18; 1, 5 and 7 before 21.
@@ -3149,13 +3149,97 @@ without ending an agent.**
 - *ag changed* where this needed it: ag_client.py and ag_client.ts (the context server's socket), ag's server (`build`,
   `gap`), the store's `record_gap` and the manager's, hook_server.py (its own record, its lifeline).
 
-#### Step 19b: folders out of the agent layer, the plan
+#### Step 19b: the agent layer restructured, the plan
+
+Decided by the user on 2026-11-29. **The principle:** the agent layer has nothing designed for apps. It runs agents
+and builds what each model sees; everything outside learns about agents from ONE place in it, its view; anything
+that helps apps beyond that is an app's own, a library, or a service of the platform. This step supersedes the
+one-repo plan's 3.4 and 3.7 where they differ: there is no `agents/files/` and no `agents/history/`.
+
+##### Today (measured at 6127712c)
+
+- `agent_layer/` is about 20,000 lines in five parts -- `log` 5,100, `api` 5,000, `runtime` 4,200, `coordination`
+  3,900, `state` 1,700 -- and each imports most of the others, both ways (`runtime <-> api`, `coordination <-> api`,
+  `coordination <-> log`, `log <-> runtime`, `state <-> api`): no part can be changed or tested alone, and the inner
+  parts import the boundary.
+- No domain model: agents, groups and coordinators are dict rows (271 reads of `row["session_id"]`, `["gatherer"]`,
+  `["role"]`, `["over"]`, ...); SQL in 22 files; `log/data.py` is 2,316 lines, `coordination.py` 1,535.
+- A group's members are kept twice -- `sessions.gatherer`, and the log's `group` events, which context is built from
+  -- and `sessions.role` holds both "coordinator" and an app's attachment (`{"app": ..., "key": ...}`).
+- The list's folders live in the agent layer (below, "Folders out").
+
+##### The structure after
+
+```
+galaxia/agents/
+  model/         Agent, Group, Scope, Watch, AgentState, errors: typed records, no I/O
+  store/         the agent layer's own tables (agents, scopes, watches), one owner each, typed in and out
+  harnesses/<h>/ one class per harness (step 17)
+  runtime/       launching, drivers (terminals the supervisor holds, headless), message queues
+  state/         the reducer: events -> working, asking, idle, stopped
+  coordination/  agents reaching one another: actors.py, reach.py, scopes.py, watches.py, groups.py, naming.py,
+                 coordinator.md
+  context/       what each model sees: the context server, the manager, policies, llm, tokenizers, the hook server,
+                 the context sources' host, its own tables
+  view/          THE AGENTS' VIEW: the one place information about agents leaves the agent layer
+  api/           AgentAPI: the view's reads, and the operations on agents (start, send, type, stop, groups, scopes)
+  service.py     the agent service: builds the parts and wires them, no module-level globals
+```
+
+**Rules** (`tests/test_layers.py`): `model` is imported by every part and imports none; `store` is reached only
+through its typed calls; no cycles between `runtime`, `state`, `coordination` and `context`; the doing side never
+imports `view`; nothing imports `api`; only `service.py` wires.
+
+##### The view
+
+| Module | Answers | From |
+|---|---|---|
+| `agents.py` | who exists -- every agent, those seen only in the log (started from a terminal) too -- with its group, name, harness, folder on disk, role; groups; coordinators' scopes | `store`, the log |
+| `status.py` | each agent's state now: working, asking (and what), idle, stopped; its queued messages, background tasks, context size | `state` |
+| `events.py` | an agent's events: a page from a cursor, by type or range of rows, bodies cut to previews and fetched whole on demand, the feed; those taken back (marked); its model calls | core's log queries, the read log |
+| `parts.py` | each event read into plain parts (text, a tool call and its kind, a result) through its harness class -- the only place a harness's format is read for anyone outside | `harnesses` |
+| `calls.py` | each tool call's one-line label, its kind of work, the files it touched | `harnesses`; `file_activity`'s records by call id |
+| `files.py` | across agents: who changed which files lately | `file_activity`'s records |
+| `terminal.py` | an agent's terminal output after a sequence number | the supervisor's rings, through `runtime` |
+| `home.py` | the home's agents at once, with status and groups: one snapshot, no page fields | the above |
+
+- The view only reads; it changes nothing.
+- AgentAPI's reads are exactly the view's functions. The platform -- and through it every app -- learns about agents
+  only there; so do `galaxia actors list | show | who`.
+- General facts only: turns and bubbles, the History view's layout, avatars and folders are apps' and the
+  platform's. AgentAPI keeps `events`, `event_body`, `watch_events` (answered by the view), so Chat reads as it does.
+
+##### Coordination: how agents reach one another
+
+Agents learn of one another two ways. **Shared context** -- the context manager puts the group's other sessions into
+each agent's context (their history, the requests made in parallel, file-change notices) -- is `context/`'s.
+**Coordination** is the active way, `galaxia actors` in an agent's shell:
+
+- `list`, `show`, `who`, the coordinators over you: reads, from the view.
+- `send <id>` (and `send coordinator --with <ids>`, to the nearest scope over them all), `new` (an agent started with
+  a first message: in your group, like another, or an app's agent), `when <id>` / `watches` / `unwatch`: actions,
+  `coordination/`'s, which hands delivery to `runtime` -- typed in when the agent is idle, else queued
+  (`message_queued`) until its turn ends -- in an envelope saying who it is from and how to answer.
+- Reach, as today: an agent reaches its group's actors and the coordinators over it; a coordinator the agents its
+  scope covers and the coordinators under it.
+- Apps message agents through the app protocol (`agents.send`, behind their capabilities), not coordination; the
+  same runtime types them in.
+
+##### Records
+
+- One record of a group's members: the log's `group` events (what context is built from); `sessions.gatherer` read
+  from them, not kept beside them.
+- `sessions.role` split in two: a role (coordinator or none) and an app attachment (app, instance).
+- Typed `Agent`, `Group`, `Scope`, `Watch` passed between the parts, not rows.
+
+##### Folders out
+
 
 Decided by the user on 2026-11-29. The agent layer keeps what agents need and nothing more: which agents share
 context (groups), and whom a coordinator agent coordinates (scopes). The folders of the list are how the user sees and
 organises agents: the platform's own, with no tie to the agent layer.
 
-##### Today
+###### Folders today
 
 - `agents.db` holds the list's tree: `folders` and `filed` (folders in a group, and the actors in them),
   `gatherer_folders` and `gatherers_filed` (folders above groups), `folders_in_home`, and `sessions.over` (the node a
@@ -3170,7 +3254,7 @@ organises agents: the platform's own, with no tie to the agent layer.
   coordinator --with X` goes to the coordinator of the nearest node over them all; when two disagree, the one over
   the wider node is followed.
 
-##### The agent layer after
+###### Groups and scopes
 
 1. **Groups (context), as today.** Each agent is in one group; its context is its group's; an agent on its own is a
    group of one. `make_group`, `rename_group`, `split_group(group, agents)` (agents into a new group),
@@ -3197,7 +3281,7 @@ organises agents: the platform's own, with no tie to the agent layer.
      `covering(agent)` (nearest first, with each one's label: what `ag actors` shows).
 3. **Watches** stay (coordination), reaching as `ag actors` reaches today.
 
-##### The platform after
+###### Folders: the platform after
 
 - **Folders are the platform's,** in its own database (`galaxia.db`): the tree above and in groups, which agent is
   filed where, and which coordinator agent is over which folder.
@@ -3214,7 +3298,7 @@ organises agents: the platform's own, with no tie to the agent layer.
 - What agents are told keeps its words, with "scope" where it says "folder", and the platform's label as each
   coordinator's name.
 
-##### Data, tests
+###### Data, tests
 
 - No migration code: step 21's one-time home move carries the folder tables from `agents.db` to `galaxia.db`, and
   `sessions.over` into the platform's record of which coordinator agent is over which folder. The platform sets
@@ -3222,6 +3306,31 @@ organises agents: the platform's own, with no tie to the agent layer.
 - Tests, black-box through the Sidebar and `ag actors`: the nearest coordinator, `--with`, the wider one; scopes
   following moves, merges and splits; a folder closed ending its agents; reach unchanged on today's cases (a folder
   in a group, a group, a folder of groups, everything). `tests/test_layers.py`: the agent layer names no folder.
+
+##### What moves out of the agent layer
+
+| Today | To |
+|---|---|
+| `log/history.py`, the History view's data laid out to look through and pick from | Chat's backend |
+| `coordination/folders.py`, `gatherer_folders.py`, `placement.py`, the list's drag rules, `galaxia actors folders \| folder \| move \| save` | the platform |
+| today's home snapshot's page fields | the platform, on `view/home.py` |
+| `log/files.py`, the file half of `log/readings.py`, `log/git_found.py`, ag's `file_touches/` and `file_changes` poller | `apps/file_activity/` on `galaxia/files/` (step 20) |
+| `log/writer.py`, `log/tail.py` | core's log service (step 19) |
+| `log/data.py`, `log/home_index.py`, `log/events.py`, `log/work.py` | split: `store`, `state`, `view` |
+
+##### Order of work
+
+Each phase lands green, with no change anyone sees:
+1. Types out of `api` into `model` (most cycles broken).
+2. `store`: one owner per table, typed records; `role` split; one record of a group's members.
+3. `view/`, and AgentAPI's reads through it; `history.py` to Chat's backend.
+4. Folders out, scopes in (the platform's side and `set_scope`).
+5. `log/data.py` split and gone; `coordination/` split by direction.
+6. `service.py`'s wiring; the layering test strict.
+
+Checked black-box: AgentAPI against its data description; Chat's replay tests (identical views); the browser tests;
+the Sidebar's and `galaxia actors`' tests; measured, no slower: the home read, Chat's first open and its updates, an
+agent's start.
 
 ##### TODO: what is not enforced (kept as it is for now, the user's decision)
 
