@@ -70,9 +70,11 @@ export interface AppFrame {
   /** An agent pane's: its pane as it is now told to its panel, if that changed (ui.pane). */
   paneChanged(): void;
 }
-/** An app's panel (the page's record of it, panes.apps): its app and instance, its width, held out of sight or not (and
+/** An app's panel (the page's record of it, frames.apps): its app and instance, its width, held out of sight or not (and
  * the tab it is kept for), its frame. */
 export interface AppPanel {
+  /** its key in the frame host and the store (core/page/frames.ts's appFrame) */
+  readonly key: string;
   app: AppManifest;
   instance: Instance;
   g: string;
@@ -84,14 +86,12 @@ export interface AppPanel {
   frame: HTMLIFrameElement;
 }
 
-/** The page's panes (core/page/state.js's `panes`): its own (made as the layout starts), the others beside it, the apps'
- * panels, whether those kept were opened again, and the panes' heads' height. */
-export interface Panes {
-  here: Pane;
-  others: OtherPane[];
-  apps: AppPanel[];
-  checked: boolean;
-  top: number | null;
+/** The panes' and panels' records (the frame host's, core/page/frames.ts): the page's own pane (made as the layout
+ * starts), the panes beside it and the apps' panels open, in the layout's store's order. */
+export interface Frames {
+  readonly here: Pane;
+  readonly others: readonly OtherPane[];
+  readonly apps: readonly AppPanel[];
 }
 
 /** An open instance of an app, as the list has it (its apps read). */

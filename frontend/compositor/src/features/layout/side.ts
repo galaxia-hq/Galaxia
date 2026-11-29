@@ -6,6 +6,7 @@
 // a reload opens it again. Under it, the panes stay as they are: their terminals not resized, nor typed into.
 import { followPress } from "../../core/page/press-drag";
 import * as prefs from "../../core/prefs";
+import * as store from "../../core/store/layout";
 import { L, snap } from "./link";
 import { carriedRow } from "./moves";
 import { drawFullButton, drawHideButton } from "./SideButtons";
@@ -13,26 +14,30 @@ import { closeOverlay, openOverlay, overlayShown, placeSlots, sideShaped } from 
 
 const LIST_KEY = "ag-platform-list";
 type Mode = "list" | "folded";
-let listMode: Mode = "list";
+// (the list's shape and whether it is hidden: the layout's store's `list`)
+const listMode = (): Mode => store.layoutState().list.mode;
+const listHidden = (): boolean => store.layoutState().list.hidden;
+const setList = (s: Partial<{ mode: Mode; hidden: boolean }>) =>
+  store.setLayoutState({ list: { ...store.layoutState().list, ...s } });
 function setListMode(to: string | null | undefined, keep = true): void {
-  listMode = to === "folded" ? "folded" : "list";
-  document.documentElement.classList.toggle("list-folded", listMode === "folded");
-  sideShaped(listMode === "folded"); // (the Sidebar's frame told its shape)
+  setList({ mode: to === "folded" ? "folded" : "list" });
+  document.documentElement.classList.toggle("list-folded", listMode() === "folded");
+  sideShaped(listMode() === "folded"); // (the Sidebar's frame told its shape)
   if (keep) keepShape();
 }
 /** The list's shape (the Sidebar's mode: "folded", its "compact"). */
-export const listShape = (): Mode => listMode;
+export const listShape = (): Mode => listMode();
 /** The list's shape set, as the Sidebar's frame asks it (ui.set_mode), and kept -> the shape it is in now. */
 export function setListShape(to: string): Mode {
   setListMode(to);
-  return listMode;
+  return listMode();
 }
 // THE MONITOR (apps/monitor), every actor full screen: the overlay's app (slots.ts), shown and closed by the top bar's
 // button; whether it is open kept with the list's shape ({mode: "full", from: the shape}). Pressed before its panel is
 // placed (the page just opened): shown once it is.
 const MONITOR = "monitor";
 const monitorOpen = (): boolean => overlayShown() === MONITOR;
-const keepShape = () => prefs.keep(LIST_KEY, { mode: monitorOpen() ? "full" : listMode, from: listMode });
+const keepShape = () => prefs.keep(LIST_KEY, { mode: monitorOpen() ? "full" : listMode(), from: listMode() });
 function showMonitor(): void {
   if (openOverlay(MONITOR)) return;
   void placeSlots().then(() => openOverlay(MONITOR));
@@ -81,7 +86,7 @@ function widthGrip(
 export const HIDE_CORNER = 44;
 function drawButtons() {
   const box = document.getElementById("list-btns");
-  if (box) drawHideButton(box, listHidden, setListHidden);
+  if (box) drawHideButton(box, listHidden(), setListHidden);
   const full = document.getElementById("top-full");
   if (full && !snap()) drawFullButton(full, monitorOpen(), setFull); // (a snapshot: no apps)
 }
@@ -103,23 +108,22 @@ const HIDE_KEY = "ag-platform-list-hidden",
   UNPEEK_MS = 300,
   SLIDE_MS = 160,
   COVER_WAIT = 400;
-let listHidden = false,
-  peekTimer: ReturnType<typeof setTimeout> | undefined;
+let peekTimer: ReturnType<typeof setTimeout> | undefined;
 let peekAt: "in" | "covering" | "out" | "back" = "in",
   peekCancel = () => {},
   backTimer: ReturnType<typeof setTimeout> | undefined;
 const pointerAt = { x: -1, y: -1 };
 function setListHidden(on: boolean, keep = true): void {
-  listHidden = !!on;
-  document.documentElement.classList.toggle("list-hidden", listHidden);
+  setList({ hidden: !!on });
+  document.documentElement.classList.toggle("list-hidden", listHidden());
   peekList(false); // pressed to hide it: hidden now, out again at the edge
   drawButtons();
-  if (keep) prefs.setText(HIDE_KEY, listHidden ? "1" : "");
+  if (keep) prefs.setText(HIDE_KEY, listHidden() ? "1" : "");
 }
 function peekList(on: boolean) {
   const root = document.documentElement,
     side = document.querySelector<HTMLElement>(".side")!;
-  if (on && listHidden) {
+  if (on && listHidden()) {
     if (peekAt === "covering") return; // (its way back kept: the pointer gone before it is out)
     clearTimeout(peekTimer);
     if (peekAt === "out") return;
@@ -142,7 +146,7 @@ function peekList(on: boolean) {
   peekCancel();
   root.classList.remove("list-peek");
   clearTimeout(backTimer);
-  if (peekAt === "out" && listHidden) {
+  if (peekAt === "out" && listHidden()) {
     peekAt = "back";
     backTimer = setTimeout(() => {
       side.classList.remove("floats");
@@ -208,27 +212,27 @@ export function start(): void {
     });
     side.addEventListener("pointerleave", (ev) => {
       at(ev);
-      if (listHidden) unpeekSoon(); // (onto a frame: its last place)
+      if (listHidden()) unpeekSoon(); // (onto a frame: its last place)
     });
     side.addEventListener("focusin", () => peekList(true));
     side.addEventListener("focusout", () => {
-      if (listHidden) unpeekSoon();
+      if (listHidden()) unpeekSoon();
     });
     // the counts at the top: out as at the edge (over the whole page, there is nothing to slide out)
     const totals = document.getElementById("top-totals")!;
     const peekHere = (ev: PointerEvent) => {
       at(ev);
-      if (listHidden && !overlayShown() && !root.classList.contains("list-peek")) peekList(true);
+      if (listHidden() && !overlayShown() && !root.classList.contains("list-peek")) peekList(true);
     };
     totals.addEventListener("pointerenter", peekHere);
     totals.addEventListener("pointermove", peekHere);
     totals.addEventListener("pointerleave", (ev) => {
       at(ev);
-      if (listHidden) unpeekSoon();
+      if (listHidden()) unpeekSoon();
     });
-    listHidden = prefs.flag(HIDE_KEY);
+    setList({ hidden: prefs.flag(HIDE_KEY) });
     root.classList.add("list-still"); // the page opened with it hidden: hidden, not sliding away
-    root.classList.toggle("list-hidden", listHidden);
+    root.classList.toggle("list-hidden", listHidden());
     requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("list-still")));
   }
   // as the reader left it: its shape, and the Monitor over it if it was open (once its panel is placed)

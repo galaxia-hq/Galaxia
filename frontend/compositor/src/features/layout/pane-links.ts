@@ -9,7 +9,7 @@
 // (openAppLink, openFileLink).
 import { key } from "../../core/model/keys";
 import { paneNote } from "./heads";
-import { L, panes, snap, state, gathererNamed } from "./link";
+import { L, frames, snap, state, gathererNamed } from "./link";
 import { webLink, plainClick } from "./link-rules";
 import { selectAppPane, selectedTask, taskKey } from "./open";
 import { instOf, showAppPanel } from "./app-panels";
@@ -30,7 +30,7 @@ const fileLink = (href: string) => !!L.appLinks.filePath(href); // a file's path
  * agent wrote (`path`: one Chat drew from its words, @galaxia/ui's md.ts's data-path; not one of the platform's own, as
  * /api/image?…): openFileLink -- always, whatever key is held: never the browser's to open. */
 export function linkClicked(href: string, ev: MouseEvent | null, path = false, p: Pane | null = null): boolean {
-  const pane = p || L.paneView.paneAt(ev?.target) || panes.here,
+  const pane = p || L.paneView.paneAt(ev?.target) || frames.here,
     sel = pane.g && pane.c ? [pane.g, pane.c] : [];
   if (appLink(href) || (fileLink(href) && (path || /^file:/i.test(String(href).trim())))) {
     if (ev && ev.button) return true; // another button: nothing opened (nor by the browser)
@@ -68,7 +68,7 @@ async function linkInApp(g: Gatherer, a: Actor, app: AppManifest, url: string): 
   const k = key(g.name, a.channel),
     made = linkMade.get(k);
   const had = (await L.appHost.attachedTo(g.name, a.channel)).filter((i) => i.app === app.name);
-  const shown = (id: string | undefined) => panes.apps.find((p) => !p.held && p.instance.id === id);
+  const shown = (id: string | undefined) => frames.apps.find((p) => !p.held && p.instance.id === id);
   let inst: Instance | null = had.find((i) => shown(i.id)) || (made && shown(made)?.instance) || had[0] || null;
   if (!inst) {
     const was = selectedTask();
@@ -114,7 +114,7 @@ export async function openAppLink(
   if (!g || snap()) return;
   const a = c ? H.actorOf(g, c) : null;
   const here = a ? taskKey(gname, a.channel) : from.item ? taskKey(gname, from.item) : selectedTask();
-  const shown = (id: string) => panes.apps.find((q) => !q.held && q.instance.id === id);
+  const shown = (id: string) => frames.apps.find((q) => !q.held && q.instance.id === id);
   const elsewhere = (id: string) => H.appTaskOf(gname, id) !== null && taskKey(gname, H.appItem(id)) !== here;
   const folder = (a && cwdOf(a)) || from.folder || null;
   let inst: Instance | null = null;
@@ -127,7 +127,7 @@ export async function openAppLink(
     inst = had.find((i) => shown(i.id)) || had[0] || null;
   }
   if (!inst) {
-    const p = panes.apps.find((q) => !q.held && q.app.name === app.name && q.instance.gatherer === gname);
+    const p = frames.apps.find((q) => !q.held && q.app.name === app.name && q.instance.gatherer === gname);
     if (p) inst = p.instance;
   }
   if (!inst) {
@@ -153,10 +153,10 @@ export async function openAppLink(
     }
     if (!o) throw new Error(`${app.label}: closed`);
     await I.selectApp(gname, o);
-    p = panes.apps.find((q) => q.instance.id === id) || null;
+    p = frames.apps.find((q) => q.instance.id === id) || null;
     if (!p) throw new Error(`${app.label}: not shown`);
   } else if (!p) {
-    fresh = !panes.apps.some((q) => q.instance.id === id);
+    fresh = !frames.apps.some((q) => q.instance.id === id);
     p = showAppPanel(app, inst);
     selectAppPane(p);
   } else selectAppPane(p);

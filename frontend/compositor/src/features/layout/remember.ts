@@ -1,4 +1,4 @@
-// Each task's LAYOUT, as it was left (the layout's store's record of it, `left`: model.ts): its actors' panes, in order,
+// Each task's LAYOUT, as it was left (the layout's store's record of it, `left`: core/model/layout.ts): its actors' panes, in order,
 // the one in focus, the view each shows, and its apps' panels -- with the chat minimized under them or not -- so a task is
 // opened again as it was, an actor's pane or an app's panel closed in it staying closed; where each goes, and how wide or
 // tall, its arrangement (work.ts). A task never left yet opens as a task does at first: its actors not closed side by
@@ -8,8 +8,8 @@
 import { parse as parseKey, taskNumber } from "../../core/model/keys";
 import { instCache, instOf } from "./app-panels";
 import { factsOf, taskKeysNow } from "./facts";
-import { gathererNamed, L, panes, state, statusOf } from "./link";
-import * as model from "./model";
+import { gathererNamed, L, frames, state, statusOf } from "./link";
+import * as model from "../../core/model/layout";
 import {
   actorPanes,
   appPaneTask,
@@ -25,7 +25,7 @@ import {
   tasksLaidOut,
 } from "./open";
 import type { AppWant, TaskFacts } from "./plan";
-import { shadow } from "./shadow";
+import * as store from "../../core/store/layout";
 import type { AppItem, Gatherer, Instance } from "./types";
 import * as H from "./home";
 
@@ -44,9 +44,9 @@ export function rememberTask(key: string | null): void {
     .filter(([pg, c]) => its(pg, c) && c !== shut)
     .map(([, c]) => c);
   const views: Record<string, string> = {}; // each of its actors' panes: the view it shows
-  if (state.selected && its(...state.selected)) views[state.selected[1]] = panes.here.view || "files";
+  if (state.selected && its(...state.selected)) views[state.selected[1]] = frames.here.view || "files";
   for (const p of actorPanes()) if (its(p.g, p.c) && p.view) views[p.c] = p.view;
-  const apps = panes.apps
+  const apps = frames.apps
     .filter((p) => !p.held && p.g === g && appPaneTask(p) === key)
     .map((p) => ({ app: p.app.name, id: p.instance.id }));
   const chosen = appSelected(),
@@ -61,14 +61,14 @@ export function rememberTask(key: string | null): void {
     views: only ? {} : views,
     shut: only ? null : shut,
   };
-  shadow.update(model.remember, key, left, Date.now());
-  shadow.persist();
+  store.update(model.remember, key, left, Date.now());
+  store.persist();
 }
-export const taskLayout = (key: string): model.Left | null => shadow.now().tasks[key]?.left || null;
+export const taskLayout = (key: string): model.Left | null => store.now().tasks[key]?.left || null;
 /** Actor `c` closed from the list (closedInTabs): out of task `key` as it was left -- not opened with it again. */
 export function forgetActor(key: string, c: string): void {
-  shadow.update(model.forgetActor, key, c);
-  shadow.persist();
+  store.update(model.forgetActor, key, c);
+  store.persist();
 }
 /** A task's actors not closed, as it opens at first: its lead first (the list's taskActors). */
 export function taskOrder(g: string, key: string): string[] {
@@ -165,7 +165,7 @@ export function taskFacts(k: string, focus: string | null = null): TaskFacts | n
   return factsOf({ ...base, kind: "actor", members: [id], lead: id, order: [] });
 }
 
-/** The layout's store's keys now (shadow.ts): keyNow's -- and for a task, itself and the keys now of the items it held
+/** The layout's store's keys now (core/store/layout.ts): keyNow's -- and for a task, itself and the keys now of the items it held
  * when last placed and holds no more whose panels are open (facts.ts's taskKeysNow). */
 export function keysNow(k: string): string[] {
   const { group: g, id } = parseKey(k),
@@ -173,8 +173,8 @@ export function keysNow(k: string): string[] {
   if (!state.home) return [k];
   if (n === null) return H.isAppItem(id) || taskKey(g, id) ? [keyNow(k)] : []; // (an actor gone: none)
   const tasks = (state.home.tasks || {})[g] || { tasks: [], tasked: {} };
-  return taskKeysNow(k, n, tasks, (shadow.layout.items || {})[k] || [], new Set(shadow.layout.open || []), (item) =>
+  return taskKeysNow(k, n, tasks, (store.layout().items || {})[k] || [], new Set(store.layout().open || []), (item) =>
     taskKey(g, item),
   );
 }
-shadow.keysWith(keysNow); // (how the layout's store reads a task's key now)
+store.keysWith(keysNow); // (how the layout's store reads a task's key now)

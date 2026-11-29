@@ -13,13 +13,13 @@ import { appMinimized, sweepKept } from "./app-panels";
 import { clearWork, closeTaskHere, enterTasks, openTaskBeside, openTaskHereBeside, showTaskItems } from "./enter";
 import { NARROW } from "./heads";
 import { gathererNamed, L, renderAgents, snap, state, statusOf } from "./link";
-import * as model from "./model";
+import * as model from "../../core/model/layout";
 import { carriedRow } from "./moves";
 import { drawNewTab } from "./new-tab";
 import { isAway, keyNow, selectedTask, shownPanels, taskKey, tasksLaidOut } from "./open";
 import { offeredMenu } from "./popups";
 import { rememberTask, taskLayout } from "./remember";
-import { shadow } from "./shadow";
+import * as store from "../../core/store/layout";
 import { paneMinimized } from "./top";
 import type { Actor, AppItem } from "./types";
 import { work as workLayout, type Old, type Work } from "./work";
@@ -44,14 +44,14 @@ export function placeWork(): void {
   }
   noteOpen();
 }
-// the items open as placed, by task, kept in the store (model.ts's noteOpen): what a task held, read after it changes
+// the items open as placed, by task, kept in the store (core/model/layout.ts's noteOpen): what a task held, read after it changes
 // (remember.ts's keysNow)
 function noteOpen(): void {
   if (!state.home) return;
   const byTask: Record<string, string[]> = {},
     shown = shownPanels();
   for (const s of shown) if (s.key) (byTask[s.key] = byTask[s.key] || []).push(s.item);
-  shadow.update(
+  store.update(
     model.noteOpen,
     byTask,
     shown.map((s) => s.item),

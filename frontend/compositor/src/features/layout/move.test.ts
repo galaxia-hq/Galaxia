@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { Zone } from "./arrange";
 import { Mover } from "./move";
-import type { Rect } from "./tree";
+import type { Rect } from "../../core/model/tree";
 
 let work: HTMLElement, moved: Mock<(id: string, target: string, zone: Zone, copy: boolean) => void>, mover: Mover;
 const RECTS = new Map<string, Rect>([

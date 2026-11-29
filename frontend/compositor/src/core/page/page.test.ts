@@ -2,12 +2,14 @@
 // actor's avatar as it draws it.
 import { afterEach, describe, expect, it } from "vitest";
 import { actorOf, gathererOf, homeOf } from "../galaxia/testing";
-import { usePage } from "../store/page";
+import { useHome } from "../store/home";
+import { useLayout } from "../store/layout";
 import { avatarMode, bareAvatar, keepAvatarMode } from "./avatar";
 import { el, signature, svgEl } from "./dom";
 import * as helpers from "./helpers";
 import { gathererNamed } from "./home";
-import { panes, state } from "./state";
+import { state } from "./state";
+import { resetFrames } from "./frames";
 import type { PageHome } from "./types";
 
 const home: PageHome = homeOf({
@@ -19,16 +21,17 @@ const home: PageHome = homeOf({
 });
 
 afterEach(() => {
-  usePage.setState({ home: null, selected: null, paused: false });
-  panes.here = null;
+  useHome.setState({ home: null, paused: false });
+  useLayout.setState({ selected: null });
+  resetFrames();
   keepAvatarMode("acting");
 });
 
 describe("the page's state", () => {
-  it("is its store's, read and set as fields", () => {
+  it("is its stores' -- the home's, the layout's selection -- read and set as fields", () => {
     state.selected = ["g", "c1"];
-    expect(usePage.getState().selected).toEqual(["g", "c1"]);
-    usePage.setState({ paused: true });
+    expect(useLayout.getState().selected).toEqual(["g", "c1"]);
+    useHome.setState({ paused: true });
     expect(state.paused).toBe(true);
     expect(Object.keys(state)).toEqual(["home", "selected", "paused", "stream"]);
   });

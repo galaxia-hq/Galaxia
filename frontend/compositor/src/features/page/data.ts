@@ -5,7 +5,8 @@
 // home-drawn.ts) and each pane (its panel told what it shows: Chat's draws the rest), only where what each draws from
 // changed (render), and the page's state said in the settings panel (setLive). What it draws is the features' (link.ts).
 import { galaxia } from "../../core/features";
-import { SNAPSHOT, panes, state } from "../../core/page/state";
+import { SNAPSHOT, state } from "../../core/page/state";
+import { layoutState } from "../../core/store/layout";
 import { clock } from "@galaxia/ui/format";
 import { signature } from "../../core/page/dom";
 import type { PageHome, Pane } from "../../core/page/types";
@@ -73,7 +74,7 @@ export function firstHome(home: PageHome): void {
 /** The home taken drawn: what the page kept restored, the first actor shown if none is, its tab as it was left. */
 function shown(userAction: boolean): void {
   const home = state.home as PageHome;
-  if (!panes.checked) link.layout.restorePanes();
+  if (!layoutState().checked) link.layout.restorePanes();
   if (!state.selected) {
     const first =
       home.gatherers.find((g) => g.agents.length && !link.home.isHidden(g)) ||

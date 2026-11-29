@@ -8,7 +8,7 @@ import { newerTasks } from "../../core/model/home-read";
 import * as prefs from "../../core/prefs";
 import { appsAtWork } from "./app-panels";
 import { appsFollowHome, appsGone } from "./group-apps";
-import { L, isAt, panes, renderAgents, snap, state } from "./link";
+import { L, isAt, frames, renderAgents, snap, state } from "./link";
 import { isAway, openActors } from "./open";
 import { placeSlots } from "./slots";
 import type { Actor, PageHome } from "./types";
@@ -151,7 +151,7 @@ export function markSeen(): void {
     looked.push([gname, c, a.last]);
   }
   let shown = false;
-  for (const p of document.hasFocus() ? panes.apps : []) {
+  for (const p of document.hasFocus() ? frames.apps : []) {
     const g = !p.held && state.home.gatherers.find((x) => x.name === p.instance.gatherer),
       got = g && (g.apps || {})[p.instance.id];
     if (!g || !got || !got.last) continue;

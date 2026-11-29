@@ -8,7 +8,7 @@ import { firstLine } from "@galaxia/ui/format";
 import { appsSelection, instOf, showAppPanel } from "./app-panels";
 import { askingSaid, folderOfPath, mediaTypeOf } from "./app-said";
 import { paneNote } from "./heads";
-import { gathererNamed, isAt, L, panes, renderAgents, snap, state, statusOf } from "./link";
+import { gathererNamed, isAt, L, frames, renderAgents, snap, state, statusOf } from "./link";
 import { actorPanes, allPanes, focusPane, focusedActor, taskKey, tasksLaidOut } from "./open";
 import { carriedRowDrag } from "./moves";
 import { openAppLink } from "./pane-links";
@@ -153,7 +153,7 @@ async function showAttached(p: AppPanel): Promise<void> {
   if (!chans.length) return;
   const g = p.instance.gatherer;
   const there = chans
-    .map((c) => actorPanes().find((q) => isAt([q.g, q.c], g, c)) || (isAt(state.selected, g, c) ? panes.here : null))
+    .map((c) => actorPanes().find((q) => isAt([q.g, q.c], g, c)) || (isAt(state.selected, g, c) ? frames.here : null))
     .find(Boolean);
   if (there) return focusPane(there);
   const agents = gathererNamed(g)?.agents || [];
@@ -214,7 +214,7 @@ async function appIntent(kind: string, data: Record<string, unknown> | null, g: 
     .map(
       (a) =>
         a.instances === "many" &&
-        panes.apps.find((q) => !q.held && q.app.name === a.name && q.instance.gatherer === into),
+        frames.apps.find((q) => !q.held && q.app.name === a.name && q.instance.gatherer === into),
     )
     .find(Boolean);
   if (open) return open.panel.intent(kind, data || {});
@@ -244,7 +244,7 @@ export async function showActorsApp(g: string, c: string): Promise<void> {
   const r = L.appActors.appRole(gathererNamed(g)?.agents.find((a) => a.channel === c));
   const app: AppManifest | undefined = r ? L.appHost.named(r.app) : undefined;
   if (!r || !app) return;
-  const there = panes.apps.find((p) => p.instance.id === r.key);
+  const there = frames.apps.find((p) => p.instance.id === r.key);
   if (there) {
     showAppPanel(app, there.instance);
     return;

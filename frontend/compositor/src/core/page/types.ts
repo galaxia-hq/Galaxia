@@ -52,8 +52,11 @@ export interface PaneParts {
   main: HTMLElement;
 }
 
-/** An actor's pane (features/page/pane-view.ts's makePane): its parts, its actor, and what it shows of it. */
+/** An actor's pane (the frame host's record of it: core/page/frames.ts): its parts, its actor, and what it shows of it --
+ * the store's, read through it. */
 export interface Pane extends PaneParts {
+  /** its key in the frame host: "here", the page's own; a pane beside's id */
+  id: string;
   /** this page's own pane (its actor the page's selection) */
   here: boolean;
   g: string | null;
@@ -77,23 +80,13 @@ export interface AppPane {
   panel: { intent(kind: string, what: unknown): void; refresh?(): void };
 }
 
-/** The panes open side by side: this page's own (`here`), the others beside it, the apps' panels above them;
- * `checked`, the panes kept in this browser opened again; `top`, the panes' heads' height. */
-export interface Panes {
-  here: Pane | null;
-  others: Pane[];
-  apps: AppPane[];
-  checked: boolean;
-  top: number | null;
-}
-
 /** The page's follow of its home (features/page/stream.ts): open (EventSource.OPEN) once a home has come on it. */
 export interface PageStream {
   readonly readyState: number;
   close(): void;
 }
 
-/** The page's own state, kept in its store (core/store/page.ts). */
+/** The page's own state, kept in its stores (core/store/home.ts, the selection core/store/layout.ts). */
 export interface PageFields {
   home: PageHome | null;
   /** the actor of this page's own pane */

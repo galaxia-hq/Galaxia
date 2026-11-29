@@ -10,7 +10,7 @@ import { key, parse as parseKey, taskNumber } from "../../core/model/keys";
 import { appInfo, appItem, appTaskOf, isAppItem, readApps, taskActors, taskLead, APP_ITEM } from "./home";
 import { itemTaskOf } from "@galaxia/ui/home/tasks";
 import { CTX } from "./home";
-import { L, panes as pagePanes, renderAgents, snap, state } from "./link";
+import { L, frames, renderAgents, snap, state } from "./link";
 import * as P from "./panes";
 import { foldersToOpen } from "./shown";
 import type { Actor, AppItem, AppPanel, Gatherer } from "./types";
@@ -55,7 +55,7 @@ export async function selectApp(gname: string, o: AppItem, ev: Ev = null): Promi
       await P.taskAppsOpening;
     }
   }
-  let p: AppPanel | null | undefined = pagePanes.apps.find((q) => q.instance.id === o.id);
+  let p: AppPanel | null | undefined = frames.apps.find((q) => q.instance.id === o.id);
   if (p)
     p = P.showAppPanel(o.app, p.instance); // (one held out of sight: shown)
   else {
@@ -108,7 +108,7 @@ export async function openTask(gname: string, id: number, focus: string | null =
     if (P.selectedTask() === k) return;
     P.enterAppTask(gname, k);
     await P.taskAppsOpening;
-    const apps = pagePanes.apps;
+    const apps = frames.apps;
     const p =
       apps.find((q) => !q.held && q.instance.id === (was && was.focusApp)) ||
       apps.find((q) => !q.held && P.appPaneTask(q) === k);
@@ -127,7 +127,7 @@ export async function openTask(gname: string, id: number, focus: string | null =
   if (!focus && was && (was.focusApp || shut)) {
     // an app selected in it when it was left: selected again (its actor's pane closed: one of its apps)
     await P.taskAppsOpening;
-    const apps = pagePanes.apps;
+    const apps = frames.apps;
     const p =
       apps.find((q) => q.instance.id === was.focusApp && !q.held) ||
       (shut ? apps.find((q) => !q.held && P.appPaneTask(q) === k) : null);
@@ -233,11 +233,11 @@ async function followMoved(
   P.savePanes();
   if (apps.length || Object.keys(joined).length) {
     await Promise.all([readApps(from, true), readApps(to, true)]);
-    for (const p of pagePanes.apps.filter((q) => apps.includes(q.instance.id) && q.instance.gatherer === from))
+    for (const p of frames.apps.filter((q) => apps.includes(q.instance.id) && q.instance.gatherer === from))
       P.swapAppPane(p, { ...p.instance, gatherer: to });
-    for (const p of pagePanes.apps.filter((q) => q.instance.id in joined && q.instance.gatherer === from)) {
+    for (const p of frames.apps.filter((q) => q.instance.id in joined && q.instance.gatherer === from)) {
       const there = appInfo(to, joined[p.instance.id]);
-      if (there && pagePanes.apps.some((q) => q.instance.id === there.id))
+      if (there && frames.apps.some((q) => q.instance.id === there.id))
         P.closeAppPane(p); // shown already
       else if (there) P.swapAppPane(p, there.inst as never);
     }

@@ -7,8 +7,8 @@
 import { statusOf as homeStatusOf } from "./home";
 import { homeDrawn } from "./home-drawn";
 import type { Offered } from "../../core/features/contributions";
-import type { PaneParts } from "./pane";
-import type { Actor, AppFrame, AppManifest, At, Gatherer, Instance, Pane, Panes, PageState, Status } from "./types";
+import { frames as hostFrames } from "../../core/page/frames";
+import type { Actor, AppFrame, AppManifest, At, Gatherer, Instance, Pane, Frames, PageState, Status } from "./types";
 
 /** An app's panel's hooks into the page (features/apps/host.ts's PaneHooks), as the layout fills them. */
 export interface AppFrameHooks {
@@ -103,10 +103,9 @@ export interface AppLinksPart {
 
 /** Each part of the page the layout takes, by the module it comes from. */
 export interface LayoutPage {
-  /** core/page/state.js: the page's state, its panes, whether it is a snapshot, how many panes fit */
+  /** core/page/state.js: the page's state, whether it is a snapshot, how many panes fit */
   page: {
     readonly state: PageState;
-    readonly panes: Panes;
     readonly SNAPSHOT: unknown;
     readonly MAX_PANES: number;
   };
@@ -143,11 +142,6 @@ export interface LayoutPage {
   mainView: { drawPane(p: Pane, later?: boolean): void };
   paneView: {
     allPanes(): Pane[];
-    makePane(
-      parts: PaneParts,
-      here: boolean,
-      opts: { g?: string; c?: string; view?: string | null; size?: number },
-    ): Pane;
     paneAt(node: EventTarget | null | undefined): Pane | null;
     paneInfo(p: Pane | null): Actor | null;
   };
@@ -183,14 +177,14 @@ export interface LayoutPage {
 
 /** The page's parts, once setLayoutPage has handed them over (before any module of the page starts). */
 export let L: LayoutPage = null as unknown as LayoutPage;
-/** The page's state and its panes: core/page/state.js's objects, the same from start to end. */
+/** The page's state: core/page/state.js's object, the same from start to end. */
 export let state: PageState = null as unknown as PageState;
-export let panes: Panes = null as unknown as Panes;
+/** The panes' and panels' records, the frame host's (core/page/frames.ts), as the layout reads them. */
+export const frames = hostFrames as unknown as Frames;
 
 export function setLayoutPage(link: LayoutPage): void {
   L = link;
   state = link.page.state;
-  panes = link.page.panes;
 }
 
 /** Whether the page is a snapshot (its data inside it, no server), and how many actors' panes fit side by side. */

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { leaves } from "./arrange";
 import { arrangeBlocks } from "./blocks";
-import type { Node, Split } from "./tree";
+import type { Node, Split } from "../../core/model/tree";
 
 const row = (...ids: string[]): Split => ({
   key: "",

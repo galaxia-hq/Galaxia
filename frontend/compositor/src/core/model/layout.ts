@@ -1,13 +1,23 @@
-// The work area's layout as one value (application_layer/server/DESIGN.md, A6: "the layout slice"): its screen tabs, the tab shown,
-// and what each task was left with -- what the old page kept in its panes and three browser keys, and the tabs and task
-// trees kept in three more, each side copying the other (a tab learning its tasks from what was shown). Here the tab
-// shown's tasks ARE what is shown: every change is a function of the layout before it (and what is asked), and the
-// panes are made to match it. Pure: no DOM, no storage, no clock but `now` given.
-//
-// Step 1 of 4: the model and its rules, as tabs.ts and the old page's rememberTask have them, with the migration from
-// the six keys. Not wired yet.
-import type { Cell } from "./tab-map";
+// The work area's layout as one value (application_layer/server/DESIGN.md, A6: "the layout slice"): its screen tabs, the
+// tab shown, and what each task was left with, the panes and apps' panels wanted, the focus -- what the old page kept in
+// its panes and three browser keys, and the tabs and task trees kept in three more. The tab shown's tasks ARE what is
+// shown: every change is a function of the layout before it (and what is asked), and the panes are made to match it.
+// Pure: no DOM, no storage, no clock but `now` given. The layout's store (core/store/layout.ts) holds it, changed by
+// these rules alone; the migration from the six keys of before is here too.
 import type { Node } from "./tree";
+
+export * from "./layout-panes";
+
+/** A panel on a tab's map: its item (an actor's channel, an app's "app:<id>"), its task's key ("": a panel of no task,
+ * a terminal's), and where it is -- shares of the map's width and height, from its top left. */
+export interface Cell {
+  item: string;
+  key: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export interface Tab {
   id: string;
@@ -59,13 +69,24 @@ export interface TaskLayout {
   at: number;
 }
 
-/** The page's panes as it last showed them (render.ts's savePanes): the actor in its own pane, the others beside, the one
- * in focus, each one's size and view -- opened again at a reload once the home is known. */
+/** A pane beside the page's own: its actor, the view it shows, its width among the panes -- and its id, this page's
+ * alone (not kept in this browser): what the frame host keeps its parts and frame by, the same while it shows another
+ * actor. */
+export interface PaneKept {
+  id?: string;
+  g: string;
+  c: string;
+  view?: string;
+  size?: number;
+}
+/** The page's panes as it shows them (the panes beside: the ones it opens, render.ts's renderPanes), kept in this browser
+ * as it last showed them: the actor in its own pane and its width, the one in focus, the others beside -- opened again
+ * at a reload once the home is known. */
 export interface PanesKept {
   here: [string, string] | null;
   size?: number;
   focus?: number;
-  others: { g: string; c: string; view?: string; size?: number }[];
+  others: PaneKept[];
 }
 /** The apps' panels the page last showed above its panes (saveAppPanes), opened again once the apps are known. */
 export interface AppKept {
@@ -99,7 +120,7 @@ export interface Layout {
   laidOut?: string[];
   auto?: string | null;
   /** Each task's items open (their panels shown) as last placed, and every item open then: a task that lost an item since
-   * (taken out of it, or the task gone) is read as its own and that item's own (shadow.ts's keys). This page's only:
+   * (taken out of it, or the task gone) is read as its own and that item's own (the layout store's keys). This page's only:
    * not kept. */
   items?: Record<string, string[]>;
   open?: string[];
@@ -180,7 +201,7 @@ export function route(
   return { layout: l, go: "in" };
 }
 
-/** `route`'s layout alone (for shadow.ts). */
+/** `route`'s layout alone (for the layout's store's update). */
 export const routed = (l: Layout, task: string, opts: { idle?: boolean; fill?: boolean; id?: string }): Layout =>
   route(l, task, opts).layout;
 
@@ -279,7 +300,7 @@ export function merge(l: Layout, id: string): { layout: Layout; tasks: string[] 
   };
 }
 
-/** `merge`'s layout alone (for shadow.ts). */
+/** `merge`'s layout alone (for the layout's store's update). */
 export const merged = (l: Layout, id: string): Layout => merge(l, id).layout;
 
 /** Tab `id` put at place `at` (from 0) among the others. */
@@ -326,73 +347,6 @@ export const focusOn = (l: Layout, item: string | null, actor: boolean): Layout 
 /** Item `item` (an app's panel) no longer selected, if it was: the actor last in focus is, again. */
 export const unfocus = (l: Layout, item: string): Layout =>
   l.focus === item ? { ...l, focus: l.lastActor ?? null } : l;
-
-/** The page's panes, and the apps' panels above them, as it shows them now (none: none beside its own pane; none). */
-export const keptPanes = (l: Layout, panes: PanesKept | null): Layout => {
-  const out = { ...l };
-  if (panes) out.panes = panes;
-  else delete out.panes;
-  return out;
-};
-export const keptApps = (l: Layout, apps: AppKept[] | null): Layout => {
-  const out = { ...l };
-  if (apps && apps.length) out.apps = apps;
-  else delete out.apps;
-  return out;
-};
-type PaneKept = PanesKept["others"][number];
-const panesOf = (l: Layout): PanesKept => l.panes ?? { here: null, others: [] };
-const samePane = (o: PaneKept, g: string, c: string) => o.g === g && o.c === c;
-/** An actor's pane wanted beside the page's own, at place `at` among the others (if it is not one of them already). */
-export function wantPane(l: Layout, pane: PaneKept, at: number): Layout {
-  const p = panesOf(l);
-  if (p.others.some((o) => samePane(o, pane.g, pane.c))) return l;
-  const others = [...p.others];
-  others.splice(Math.max(0, Math.min(at, others.length)), 0, pane);
-  return { ...l, panes: { ...p, others } };
-}
-/** The panes beside for which `drop` says so no longer wanted. */
-export function unwantPanes(l: Layout, drop: (o: PaneKept) => boolean): Layout {
-  const p = panesOf(l);
-  return p.others.some(drop) ? { ...l, panes: { ...p, others: p.others.filter((o) => !drop(o)) } } : l;
-}
-/** The pane of actor `c` of `g` showing actor `to` in its place (as wide). */
-export function retargetPane(l: Layout, g: string, c: string, to: { g: string; c: string; view?: string }): Layout {
-  const p = panesOf(l);
-  if (!p.others.some((o) => samePane(o, g, c))) return l;
-  return { ...l, panes: { ...p, others: p.others.map((o) => (samePane(o, g, c) ? { ...o, ...to } : o)) } };
-}
-/** The page's own pane (its actor, its width), the one in focus, and each pane's view and width, as the page has them
- * (`look`: a wanted pane's, none if it is not open yet). */
-export function panesNoted(
-  l: Layout,
-  here: [string, string] | null,
-  size: number,
-  focus: number,
-  look: (o: PaneKept) => { view?: string; size?: number } | null,
-): Layout {
-  const p = panesOf(l);
-  return { ...l, panes: { ...p, here, size, focus, others: p.others.map((o) => ({ ...o, ...(look(o) ?? {}) })) } };
-}
-
-/** App panel `app` wanted above the panes (last, if it is not already; its size kept, if given). */
-export function wantApp(l: Layout, app: AppKept): Layout {
-  const apps = l.apps || [];
-  const at = apps.findIndex((a) => a.instance === app.instance);
-  if (at < 0) return { ...l, apps: [...apps, app] };
-  if (app.size === undefined || apps[at].size === app.size) return l;
-  return { ...l, apps: apps.map((a, i) => (i === at ? { ...a, size: app.size } : a)) };
-}
-/** The app panels for which `drop` says so no longer wanted. */
-export function unwantApps(l: Layout, drop: (a: AppKept) => boolean): Layout {
-  const apps = (l.apps || []).filter((a) => !drop(a));
-  return keptApps(l, apps);
-}
-/** App panel `instance` the one of `app` now (the same instance in another group, or the group's own one). */
-export const swapApp = (l: Layout, instance: string, app: AppKept): Layout =>
-  (l.apps || []).some((a) => a.instance === instance)
-    ? { ...l, apps: (l.apps || []).map((a) => (a.instance === instance ? { ...app, size: a.size } : a)) }
-    : l;
 
 /** The tab shown's arrangement, as the work area has it now. */
 export const setScreen = (l: Layout, screen: Node | null): Layout => withTab(l, l.current, (t) => ({ ...t, screen }));

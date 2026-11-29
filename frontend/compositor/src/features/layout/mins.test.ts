@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { leaves, leafNodes } from "./arrange";
 import { APP_FOLD_UNDER, build, FOLD_UNDER, firstTree, type Shown } from "./build";
 import { canMin, foldable, foldUnder, marked, markingOf, minimized, takes, together } from "./mins";
-import type { Node, Split } from "./tree";
+import type { Node, Split } from "../../core/model/tree";
 
 const at = (key: string | null, item: string): Shown<string> => ({
   key,

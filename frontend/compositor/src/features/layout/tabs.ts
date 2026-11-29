@@ -28,12 +28,12 @@ import { ITEM_DRAG, ITEM_TYPE } from "../../core/features/contributions";
 import { BarDrag } from "./bar-drag";
 import { nameInPlace } from "./tab-naming";
 import { drawMap, pageMark, sameMap, snapshot, type CellLook } from "./tab-map";
-import type { Node, Rect } from "./tree";
+import type { Node, Rect } from "../../core/model/tree";
 import { MARKS, PAGES, pressing, tabLook, type State, type TabLook } from "./tab-look";
-import * as M from "./model";
-import { shadow } from "./shadow";
+import * as M from "../../core/model/layout";
+import * as store from "../../core/store/layout";
 
-/** A screen tab: the layout model's (model.ts). */
+/** A screen tab: the layout model's (core/model/layout.ts). */
 export type Tab = M.Tab;
 export interface TabsHooks {
   /** The tasks the work area shows, in order. */
@@ -81,12 +81,12 @@ const newId = (): string => `s${Date.now().toString(36)}${(made++).toString(36)}
 export { MARKS, PAGES, pressing, type State }; // (tab-look.ts's, as tabs.ts gave them)
 
 export class Tabs {
-  // the tabs and the tab shown: the layout model's (model.ts, kept by shadow.ts), read -- every change made by its rules
+  // the tabs and the tab shown: the layout model's (core/model/layout.ts, kept by the layout's store), read -- every change made by its rules
   private get tabs(): Tab[] {
-    return shadow.now().tabs;
+    return store.now().tabs;
   }
   private get current(): string {
-    return shadow.now().current;
+    return store.now().current;
   }
   private switching = false; // a tab being shown, its tasks' panes opened one by one (the screen held as it is meanwhile)
   private settling: Promise<void> = Promise.resolve(); // the tab being shown (or made): done
@@ -107,8 +107,8 @@ export class Tabs {
     work: HTMLElement,
     private readonly hooks: TabsHooks,
   ) {
-    shadow.start(); // the layout model (model.ts): the tabs kept read, or one new tab
-    shadow.canonWith(hooks.canon);
+    store.startLayout(); // the layout model (core/model/layout.ts): the tabs kept read, or one new tab
+    store.canonWith(hooks.canon);
     this.strip = document.createElement("div");
     this.strip.className = "lay-tabs";
     this.list = document.createElement("div");
@@ -206,7 +206,7 @@ export class Tabs {
       screen = this.hooks.screen(),
       focus = this.hooks.focus();
     if (JSON.stringify([screen, focus]) !== JSON.stringify([tab.screen, tab.focus]))
-      shadow.update(M.noted, screen, focus);
+      store.update(M.noted, screen, focus);
     this.save(); // (the tasks shown too: the page changes them by the model's rules)
   }
   /** The tab shown's panels placed (work.ts): its map, kept with it -- drawn again only if it looks different (a bar
@@ -215,7 +215,7 @@ export class Tabs {
     const tab = this.tab(),
       cells = snapshot(rects, items);
     if (this.switching || sameMap(cells, tab.map || [])) return;
-    shadow.update(M.mapped, tab.id, cells);
+    store.update(M.mapped, tab.id, cells);
     this.save();
     this.draw();
   }
@@ -232,7 +232,7 @@ export class Tabs {
   async route(task: string, idle = false): Promise<void> {
     if (this.switching) await this.settling;
     const id = newId(),
-      { layout, go } = M.route(shadow.now(), task, { idle, fill: this.fill, id });
+      { layout, go } = M.route(store.now(), task, { idle, fill: this.fill, id });
     if (go === "tab") return this.show(layout.current, task);
     if (go === "fresh") this.fresh(id);
   }
@@ -244,7 +244,7 @@ export class Tabs {
 
   /** ⌥+click: the task out of any other tab (one left with none closed, unless named), to be the tab shown's alone. */
   take(task: string): void {
-    shadow.update(M.take, task);
+    store.update(M.take, task);
     this.save();
     this.hooks.changed();
   }
@@ -253,7 +253,7 @@ export class Tabs {
    * still there till what is shown next replaces them (blank: closed at once). */
   fresh(id = newId()): void {
     this.leave();
-    shadow.update(M.fresh, id);
+    store.update(M.fresh, id);
     this.hooks.setScreen(null);
     this.save();
     this.hooks.changed();
@@ -271,7 +271,7 @@ export class Tabs {
     if (this.switching) await this.settling; // one at a time
     if (id === this.current || !this.tabs.some((t) => t.id === id)) return;
     this.leave();
-    shadow.update(M.show, id, focus);
+    store.update(M.show, id, focus);
     await this.enter();
   }
   // the tab now shown (the model's), its panes opened: its tasks, as they were left -- one showing nothing (a new tab
@@ -317,7 +317,7 @@ export class Tabs {
     if (this.tabs.length < 2) return;
     const shown = id === this.current;
     if (shown) this.leave();
-    shadow.update(M.close, id);
+    store.update(M.close, id);
     if (shown) await this.enter();
     this.save();
     this.hooks.changed();
@@ -330,7 +330,7 @@ export class Tabs {
     const tab = this.tab();
     if (!this.hooks.shown().length && !tab.tasks.length && !tab.name && !tab.draft && !tab.page) return;
     this.leave();
-    shadow.update(M.closeShown);
+    store.update(M.closeShown);
     this.hooks.setScreen(null);
     this.save();
     await this.switch(() => this.hooks.clear?.() ?? Promise.resolve());
@@ -345,7 +345,7 @@ export class Tabs {
     const rest = this.tasksOf(tab).filter((k) => k !== task);
     if (tab.id === this.current) return rest.length ? here() : this.closeShown();
     if (!rest.length) return this.close(tab.id);
-    shadow.update(M.closed, task);
+    store.update(M.closed, task);
     this.save();
     this.hooks.changed();
   }
@@ -365,7 +365,7 @@ export class Tabs {
     const tab = this.tab(),
       empty = !this.hooks.shown().length && !tab.tasks.length && !tab.draft && !tab.page;
     if (!empty) this.fresh();
-    shadow.update(M.setPage, page);
+    store.update(M.setPage, page);
     this.save();
     if (empty) return this.hooks.changed();
     await this.switch(() => this.hooks.clear?.() ?? Promise.resolve());
@@ -381,7 +381,7 @@ export class Tabs {
   setDraft(text: string, id = this.current): void {
     const t = this.tabs.find((x) => x.id === id);
     if (!t || (t.draft || "") === text) return;
-    shadow.update(M.setDraft, text, id);
+    store.update(M.setDraft, text, id);
     this.save();
   }
 
@@ -395,7 +395,7 @@ export class Tabs {
   merge(id: string): string[] {
     const tasks = this.held(id);
     if (!tasks.length) return [];
-    shadow.update(M.merged, id);
+    store.update(M.merged, id);
     this.save();
     this.hooks.changed();
     return tasks;
@@ -411,7 +411,7 @@ export class Tabs {
    * or, none, in a new tab: after the tab shown, or (`last`) at the bar's end. Not shown: shown, the tab opens it again
    * as it was. */
   put(task: string, to: string | null, last = false): void {
-    shadow.update(M.put, task, to, last, newId());
+    store.update(M.put, task, to, last, newId());
     this.save();
     this.hooks.changed();
   }
@@ -423,7 +423,7 @@ export class Tabs {
   /** Tab `id` put at place `at` (from 0) among the others: the bar's order, and so the list's numbers, changed. */
   move(id: string, at: number): void {
     const was = this.tabs.map((t) => t.id).join(" ");
-    shadow.update(M.move, id, at);
+    store.update(M.move, id, at);
     if (this.tabs.map((t) => t.id).join(" ") === was) return;
     this.save();
     this.list.dataset.sig = "";
@@ -441,7 +441,7 @@ export class Tabs {
 
   rename(id: string, name: string): void {
     if (!this.tabs.some((t) => t.id === id)) return;
-    shadow.update(M.rename, id, name.trim());
+    store.update(M.rename, id, name.trim());
     this.save();
     this.draw();
   }
@@ -480,11 +480,11 @@ export class Tabs {
     this.hooks.remember?.(this.hooks.shown());
     const screen = this.hooks.screen(),
       focus = this.hooks.focus();
-    shadow.update(M.noted, screen, focus);
+    store.update(M.noted, screen, focus);
   }
 
   private save(): void {
-    shadow.persist(); // the layout model, kept in this browser (model.ts's KEY)
+    store.persist(); // the layout model, kept in this browser (core/model/layout.ts's KEY)
   }
 
   private tabEl(t: Tab, look: ReturnType<Tabs["look"]>): HTMLElement {

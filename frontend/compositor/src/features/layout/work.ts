@@ -14,11 +14,11 @@ import { Cards, withBlocks } from "./cards";
 import { foldable, idOf, marked, markingOf, Mins, together } from "./mins";
 import { Mover } from "./move";
 import { Placer } from "./place";
-import * as M from "./model";
-import { shadow } from "./shadow";
+import * as M from "../../core/model/layout";
+import * as store from "../../core/store/layout";
 import { Tabs, type State, type TabsHooks } from "./tabs";
 import { drawStrip, Tasks } from "./tasks";
-import type { Node, Rect, Size } from "./tree";
+import type { Node, Rect, Size } from "../../core/model/tree";
 
 export { addItem };
 export { build, firstTree, leafId, PANE_MIN, TOP_BAND, TOP_MIN, BELOW_MIN, FOLD_UNDER } from "./build";
@@ -129,7 +129,7 @@ export class Work {
     private readonly work: HTMLElement,
     private readonly hooks: WorkHooks,
   ) {
-    this.screen = shadow.now().tabs.find((t) => t.id === shadow.now().current)?.screen ?? null; // (the layout model's)
+    this.screen = store.now().tabs.find((t) => t.id === store.now().current)?.screen ?? null; // (the layout model's)
     const well = document.createElement("div");
     well.className = "lay-well";
     work.prepend(well); // (first: under every panel)
@@ -560,7 +560,7 @@ export class Work {
     this.place();
   }
   private resized(key: string, sizes: Size[], done: boolean): void {
-    shadow.dragging(!done); // (kept in this browser once it is let go, not at each move)
+    store.dragging(!done); // (kept in this browser once it is let go, not at each move)
     const s = this.last?.splits.get(key);
     if (!s || !s.src) return;
     keepSizes(s, sizes);
@@ -589,8 +589,8 @@ export class Work {
     this.place();
   }
   private saveScreen(): void {
-    shadow.update(M.setScreen, this.screen); // the tab shown's arrangement: the layout model's (model.ts)
-    shadow.persist();
+    store.update(M.setScreen, this.screen); // the tab shown's arrangement: the layout model's (core/model/layout.ts)
+    store.persist();
   }
 }
 

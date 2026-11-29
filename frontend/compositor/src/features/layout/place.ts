@@ -1,4 +1,4 @@
-// The work area's panels PLACED where its tree (tree.ts) lays them out: each at its own spot in the one box, the bars
+// The work area's panels PLACED where its tree (core/model/tree.ts) lays them out: each at its own spot in the one box, the bars
 // between them over it. A panel is never moved in the page to go elsewhere -- a frame moved is a frame loaded again, its
 // actor's view drawn anew, a Browser's page with it -- only its spot changes. Placed again as the box changes size, as
 // a panel as long as what it shows does, or as the page says (place). A phone's width: none placed (the tree null), the
@@ -18,7 +18,7 @@ import {
   type Node,
   type Rect,
   type Size,
-} from "./tree";
+} from "../../core/model/tree";
 
 export interface PlaceHooks {
   /** What the work area shows, for a box this size; null: none placed. */
@@ -186,7 +186,7 @@ export class Placer {
     return this.laid ? this.laid.bars[i] || null : null;
   }
 
-  // Whether a bar can be dragged: one of a split's (tree.ts's draggable), or one beside a kid minimized by being dragged
+  // Whether a bar can be dragged: one of a split's (core/model/tree.ts's draggable), or one beside a kid minimized by being dragged
   // short (folds), the other whole -- dragged to show it whole again
   private drags(b: Bar): boolean {
     if (draggable(b.split, b.at)) return true;

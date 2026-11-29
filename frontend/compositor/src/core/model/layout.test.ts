@@ -33,11 +33,15 @@ import {
   wantPane,
   retargetPane,
   panesNoted,
+  paneIds,
+  paneSet,
+  panesToKeep,
+  setPanes,
   swapApp,
   wantApp,
   where,
   type Layout,
-} from "./model";
+} from "./layout";
 
 // tabs a (shown) and b, as the e2e home's screen tabs would be
 const two = (): Layout => ({
@@ -234,24 +238,39 @@ describe("the migration from the six keys", () => {
     expect("apps" in unwantApps(l, () => true)).toBe(false);
   });
 
-  it("the panes beside wanted at their place, once; some no longer; one showing another actor; each one's view noted", () => {
+  it("the panes beside wanted at their place, once, each with an id; some no longer; one showing another actor; each one's view", () => {
     let l = wantPane(two(), { g: "g", c: "c2" }, 0);
     l = wantPane(l, { g: "g", c: "c1" }, 0);
     l = wantPane(l, { g: "g", c: "c1" }, 5);
     expect(l.panes!.others.map((o) => o.c)).toEqual(["c1", "c2"]);
+    const [id1, id2] = l.panes!.others.map((o) => o.id);
+    expect(id1).toBeTruthy();
+    expect(id1).not.toBe(id2);
     l = retargetPane(l, "g", "c2", { g: "h", c: "c3" });
-    expect(l.panes!.others[1]).toEqual({ g: "h", c: "c3" });
-    l = panesNoted(l, ["g", "c0"], 2, 1, (o) => (o.c === "c1" ? { view: "files", size: 3 } : null));
+    expect(l.panes!.others[1]).toEqual({ id: id2, g: "h", c: "c3" }); // (the same pane: its frame kept)
+    l = paneSet(l, id1!, { view: "files", size: 3 });
+    l = panesNoted(l, ["g", "c0"], 2, 1);
     expect(l.panes).toEqual({
       here: ["g", "c0"],
       size: 2,
       focus: 1,
       others: [
-        { g: "g", c: "c1", view: "files", size: 3 },
-        { g: "h", c: "c3" },
+        { id: id1, g: "g", c: "c1", view: "files", size: 3 },
+        { id: id2, g: "h", c: "c3" },
       ],
     });
+    expect(panesToKeep(l.panes!).others).toEqual([
+      { g: "g", c: "c1", view: "files", size: 3 },
+      { g: "h", c: "c3" },
+    ]);
     expect(unwantPanes(l, (o) => o.g === "h").panes!.others.map((o) => o.c)).toEqual(["c1"]);
+    // the panes a plan wants: those wanted already as they were (their id, their width), the rest new
+    const set = setPanes(l, [{ g: "h", c: "c3", size: 1 }, { g: "g", c: "c4" }]).panes!.others;
+    expect(set[0]).toEqual({ id: id2, g: "h", c: "c3", size: 1 });
+    expect(set[1].id).toBeTruthy();
+    expect(set[1]).toMatchObject({ g: "g", c: "c4", size: 1 });
+    // read as kept (no ids): each given one
+    expect(paneIds({ ...l, panes: panesToKeep(l.panes!) }).panes!.others.every((o) => o.id)).toBe(true);
   });
 
   it("starts as a fresh home with nothing kept, or what was kept unreadable", () => {

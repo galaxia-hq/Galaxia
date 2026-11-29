@@ -4,15 +4,16 @@
 // in focus. And what the Sidebar's rows say besides: this page's own pane's actor (`own`) and whether it is out of
 // sight (`away`), the task of what is selected (`task`), a task of apps only shown (`apps_only`), the actors whose
 // turn a pane's Chat saw opened before ag stored it (`opened`), and the folders a change of groups made elsewhere said
-// to show open (`open_folders`: layout.follow's `open`). Read from the layout's store (shadow.ts) and the panes as
+// to show open (`open_folders`: layout.follow's `open`). Read from the layout's store (core/store/layout.ts) and the panes as
 // they are; followed by the store's changes, what the page tells of its panes (shownChanged) and the page's own focus
 // and sight, told once a go, and only where what it says changed.
 import { key, parse as parseKey } from "../../core/model/keys";
-import { panes, state } from "../../core/page/state";
+import { state } from "../../core/page/state";
+import { frames } from "../../core/page/frames";
 import { openedKeys } from "./chat-frames";
-import * as M from "./model";
+import * as M from "../../core/model/layout";
 import { appsOnlyKey, focusedActor, isAway, openActors, selectedTask } from "./open";
-import { shadow } from "./shadow";
+import * as store from "../../core/store/layout";
 import { snap } from "./link";
 
 /** An item of the home as the page keys it: its group, and the actor's channel, "app:<id>" or a task's "t<n>". */
@@ -52,7 +53,7 @@ const itemOf = (k: string): Item => {
 
 /** What the page shows now. */
 export function shown(): Shown {
-  const l = shadow.now();
+  const l = store.now();
   // (a snapshot keeps no layout of tasks: the actor it shows is the one in focus)
   const actor = focusedActor() ? key(...(focusedActor() as [string, string])) : null;
   const focused = snap() ? actor : (l.focus ?? actor);
@@ -64,7 +65,7 @@ export function shown(): Shown {
     inSight.push({ ...itemOf(k), focus: k === focused });
   };
   for (const [g, c] of openActors()) add(key(g, c));
-  for (const p of panes.apps) if (!p.held) add(key(p.instance.gatherer || p.g, `app:${p.instance.id}`));
+  for (const p of frames.apps) if (!p.held) add(key(p.instance.gatherer || p.g, `app:${p.instance.id}`));
   return {
     tabs: l.tabs.map((t: M.Tab) => ({
       id: t.id,
@@ -94,7 +95,7 @@ export function shownChanged(): void {
 /** fn() each time what the page shows may have changed: the layout changed, the page came in sight or into focus, or
  * left -> what stops it. */
 export function onShown(fn: () => void): () => void {
-  const stop = shadow.follow(fn);
+  const stop = store.followLayout(fn);
   told.add(fn);
   const events = ["focus", "blur"] as const;
   // (the focus gone from the page into one of its frames: the page has it still -- in front -- which it says only once

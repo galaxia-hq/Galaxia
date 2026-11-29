@@ -1,7 +1,8 @@
 // ------------------------------------------------------------------ start
 // The page started, last of its modules: its Pause, its own pane's ×, the home followed (its first drawn whole), the
 // work area placed, the apps read and their panels opened again, the "ago" texts redrawn.
-import { AGO_MS, SNAPSHOT, panes, state } from "../../core/page/state";
+import { AGO_MS, SNAPSHOT, state } from "../../core/page/state";
+import { frames } from "../../core/page/frames";
 import { refresh, render } from "./data";
 import { link } from "./link";
 import { connect } from "./stream";
@@ -22,7 +23,7 @@ export function start(): void {
   if (SNAPSHOT) $("pause").style.display = "none";
   $("pane-close").addEventListener("click", () => layout.closeHerePane());
   if (SNAPSHOT) $("pane-close").hidden = true; // (a page kept as it was: nothing else placed to show)
-  $("pane-here").addEventListener("pointerdown", () => layout.focusPane(panes.here), true);
+  $("pane-here").addEventListener("pointerdown", () => layout.focusPane(frames.here), true);
   layout.watchTop($("pane-head"), "here");
   if (SNAPSHOT) void refresh(true);
   else {

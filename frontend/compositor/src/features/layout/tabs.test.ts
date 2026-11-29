@@ -3,10 +3,10 @@
 // tasks, their arrangement and the one in focus; a tab left kept so (each task remembered).
 import { beforeEach, describe, expect, it } from "vitest";
 import type { CellLook } from "./tab-map";
-import * as M from "./model";
-import { shadow } from "./shadow";
+import * as M from "../../core/model/layout";
+import * as store from "../../core/store/layout";
 import { MARKS, pressing, Tabs, type State, type TabsHooks } from "./tabs";
-import type { Node, Rect } from "./tree";
+import type { Node, Rect } from "../../core/model/tree";
 
 let shown: string[],
   screen: Node | null,
@@ -22,17 +22,17 @@ let shown: string[],
 // beside, closed)
 function setShown(list: string[]) {
   shown = list;
-  shadow.update((l) => ({ ...l, tabs: l.tabs.map((t) => (t.id === l.current ? { ...t, tasks: [...list] } : t)) }));
+  store.update((l) => ({ ...l, tabs: l.tabs.map((t) => (t.id === l.current ? { ...t, tasks: [...list] } : t)) }));
 }
 // what a page just loaded opens on by itself (its first actor): shown, the model told as the page tells it (opened)
 function openedOn(list: string[]) {
   shown = list;
-  for (const k of list) shadow.update(M.opened, k);
+  for (const k of list) store.update(M.opened, k);
 }
 // a page loaded: the model read from what this browser keeps, the page showing what it opened on by itself (`shown`) --
-// in the tab shown only if it holds nothing, as the page's first actor is (model.ts's opened)
+// in the tab shown only if it holds nothing, as the page's first actor is (core/model/layout.ts's opened)
 function tabs(): Tabs {
-  shadow.reset();
+  store.resetLayout();
   const hooks: TabsHooks = {
     shown: () => shown,
     focus: () => shown[0] || null,
@@ -57,7 +57,7 @@ function tabs(): Tabs {
     carry: (k, to) => carried.push([k, to]),
   };
   const t = new Tabs(work, hooks);
-  if (!shadow.now().tabs.find((x) => x.id === shadow.now().current)!.tasks.length) setShown(shown);
+  if (!store.now().tabs.find((x) => x.id === store.now().current)!.tasks.length) setShown(shown);
   return t;
 }
 // the strip as drawn: each tab's name, the one shown marked

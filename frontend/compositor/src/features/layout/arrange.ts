@@ -1,9 +1,9 @@
-// What the reader does to a task's ARRANGEMENT -- a tree of tree.ts's, kept per task (work.ts): a panel put on a side of
+// What the reader does to a task's ARRANGEMENT -- a tree of core/model/tree.ts's, kept per task (work.ts): a panel put on a side of
 // another (the two then side by side, or one over the other), two swapped, one put along a whole side of the rest, one
 // taken out; and the tree as it shows only the panels open (view), each split of it knowing the one kept it came from,
 // so the sizes a bar dragged in it gives are kept there (keepSizes). Each gives a new tree, leaving the one it is given
 // as it was -- but keepSizes, which is what it is for. No DOM here.
-import { isSplit, type Dir, type Leaf, type Node, type Rect, type Size, type Split } from "./tree";
+import { isSplit, type Dir, type Leaf, type Node, type Rect, type Size, type Split } from "../../core/model/tree";
 
 export type Side = "left" | "right" | "top" | "bottom";
 /** Where a panel dropped on another goes: on one of its sides, or in its place (the two swapped). */

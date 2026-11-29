@@ -6,8 +6,8 @@ import { parse as parseKey, taskNumber } from "../../core/model/keys";
 import { showActorsApp } from "./app-hooks";
 import { enterTask, onlyTask, openTaskBeside, outOfAppsOnly } from "./enter";
 import { paneNote } from "./heads";
-import { isAt, L, maxPanes, panes, renderAgents, snap, state } from "./link";
-import * as model from "./model";
+import { isAt, L, maxPanes, frames, renderAgents, snap, state } from "./link";
+import * as model from "../../core/model/layout";
 import {
   actorPanes,
   allPanes,
@@ -28,7 +28,7 @@ import {
   taskKey,
 } from "./open";
 import { paneGiven, renderPanes, savePanes } from "./render";
-import { shadow } from "./shadow";
+import * as store from "../../core/store/layout";
 import type { OtherPane, Pane } from "./types";
 import { workPlacer } from "./work-area";
 import * as I from "./items";
@@ -74,7 +74,7 @@ export async function show(g: string, c: string, view: string | null = null, wai
     // asked for: in sight again (and in its task's tab shown)
     backInSight();
     const k = taskKey(g, c);
-    if (k) shadow.update(model.open, k, true);
+    if (k) store.update(model.open, k, true);
   }
   const entered = enterTask(g, c);
   const shown = await showIn(g, c, view || entered?.view || null, false);
@@ -90,10 +90,10 @@ async function showIn(
   wait = true,
 ): Promise<{ loading: Promise<unknown> } | null> {
   const there: Pane | null =
-    actorPanes().find((p) => isAt([p.g, p.c], g, c)) || (isAt(state.selected, g, c) ? panes.here : null);
+    actorPanes().find((p) => isAt([p.g, p.c], g, c)) || (isAt(state.selected, g, c) ? frames.here : null);
   if (there) void showActorsApp(g, c); // shown already: its app's panel, closed since, opened again
   const p = there || focusedPane();
-  if (p !== panes.here) {
+  if (p !== frames.here) {
     const q = p as OtherPane;
     focusPane(q);
     if (!there) {
@@ -105,10 +105,10 @@ async function showIn(
     } else if (view) setPaneView(q, view);
     return null;
   }
-  focusPane(panes.here);
+  focusPane(frames.here);
   let loading: Promise<unknown> | null = null;
   if (there) {
-    if (view) setPaneView(panes.here, view);
+    if (view) setPaneView(frames.here, view);
   } else {
     if (view) setViewHere(view);
     loading = I.select(g, c);
@@ -125,13 +125,13 @@ async function showIn(
 export const CHAT_VIEW_KEY = "ag-platform-chat-view";
 /** This page's own pane's view, kept in this browser as the page's choice. */
 export function setViewHere(id: string): void {
-  panes.here.view = id;
+  frames.here.view = id;
   prefs.setText(CHAT_VIEW_KEY, id);
 }
 /** Pane `p` showing view `id` (Chat's: "files", "terminal", "history" ...): kept -- the page's own as the page's choice,
  * one beside it with the panes -- and its panel told. */
 export function setPaneView(p: Pane, id: string): void {
-  if (p === panes.here) setViewHere(id);
+  if (p === frames.here) setViewHere(id);
   else {
     p.view = id;
     savePanes();
@@ -142,15 +142,15 @@ export function setPaneView(p: Pane, id: string): void {
  * focused. */
 export function openBeside(g: string, c: string, view: string | null = null): Promise<void> | void {
   if (snap() || !state.selected) return show(g, c, view);
-  const there = actorPanes().find((p) => isAt([p.g, p.c], g, c)) || (isAt(state.selected, g, c) ? panes.here : null);
+  const there = actorPanes().find((p) => isAt([p.g, p.c], g, c)) || (isAt(state.selected, g, c) ? frames.here : null);
   if (there) return focusPane(there);
   if (allPanes().length >= maxPanes())
     return paneNote(`At most ${maxPanes()} actors fit side by side. Close one to open another.`);
   const bk = taskKey(g, c);
-  if (bk) shadow.update(model.open, bk, true);
+  if (bk) store.update(model.open, bk, true);
   const from = focusedPane(),
-    at = from === panes.here ? 0 : panes.others.indexOf(from as OtherPane) + 1;
-  shadow.update(model.wantPane, { g, c, view: view || from.view || undefined, size: 1 }, at);
+    at = from === frames.here ? 0 : frames.others.indexOf(from as OtherPane) + 1;
+  store.update(model.wantPane, { g, c, view: view || from.view || undefined, size: 1 }, at);
   renderPanes();
   focusPane(actorPanes().find((p) => isAt([p.g, p.c], g, c)));
 }
@@ -203,9 +203,9 @@ export async function startTabs(): Promise<void> {
 function focusTask(k: string | null): void {
   if (!k || selectedTask() === k) return;
   const mine = (g: string, c: string) => taskKey(g, c) === k;
-  if (!appsOnlyKey() && state.selected && !isAway() && mine(...state.selected)) return focusPane(panes.here);
+  if (!appsOnlyKey() && state.selected && !isAway() && mine(...state.selected)) return focusPane(frames.here);
   const p = actorPanes().find((q) => mine(q.g, q.c));
   if (p) return focusPane(p);
-  const a = panes.apps.find((q) => !q.held && appPaneTask(q) === k);
+  const a = frames.apps.find((q) => !q.held && appPaneTask(q) === k);
   if (a) selectAppPane(a);
 }

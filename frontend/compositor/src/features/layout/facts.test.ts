@@ -2,7 +2,7 @@
 // left it (taskKeysNow).
 import { describe, expect, it } from "vitest";
 import { factsOf, taskKeysNow, type FactsIn } from "./facts";
-import type { Left } from "./model";
+import type { Left } from "../../core/model/layout";
 
 const left = (over: Partial<Left> = {}): Left => ({
   actors: [],

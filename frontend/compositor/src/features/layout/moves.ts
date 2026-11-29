@@ -8,7 +8,7 @@ import { appShown } from "@galaxia/ui/home/tasks";
 import { ITEM_DRAG, ITEM_TYPE } from "../../core/features/contributions";
 import { closeAppPane } from "./app-panels";
 import { appActor } from "./app-hooks";
-import { L, panes, snap } from "./link";
+import { L, frames, snap } from "./link";
 import { moveChoices, moveHead, short, type MoveChoice } from "./move-choices";
 import { allPanes } from "./open";
 import { openPop, popMenu, type PopItem } from "./popups";
@@ -197,7 +197,7 @@ export function appPanelMenu(gname: string, o: AppItem, ev: MouseEvent): void {
 export function panelMenuAt(gname: string, item: string, x: number, y: number): boolean {
   if (snap() || !item.startsWith(APP)) return false;
   const id = item.slice(APP.length);
-  const p = panes.apps.find((q) => q.g === gname && q.instance.id === id && !q.held && !q.node.hidden);
+  const p = frames.apps.find((q) => q.g === gname && q.instance.id === id && !q.held && !q.node.hidden);
   if (!p) return false;
   const name = appShown({ ...p.instance, app: p.app, group: gname } as unknown as Parameters<typeof appShown>[0]);
   moveMenu(p.node, x, y, {
@@ -218,7 +218,7 @@ export function panelMenuAt(gname: string, item: string, x: number, y: number): 
 /** What a panel is called in the menu: an app's as its head names it, an actor's as the list does. */
 function panelName(node: HTMLElement): string {
   if (node.matches(".lay-strip")) return node.dataset.name || "this task";
-  const app = panes.apps.find((p) => p.node === node);
+  const app = frames.apps.find((p) => p.node === node);
   if (app) return short(app.instance.name || app.instance.title || app.app.label);
   const q = allPanes().find((p) => p.node === node);
   if (!q || !q.g || !q.c) return "this pane";

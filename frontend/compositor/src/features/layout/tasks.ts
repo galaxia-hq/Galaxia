@@ -5,17 +5,17 @@
 // (work.ts places it), drawn: its name, then, its tabs being two or more, each tab's name (pressed, shown; double-clicked,
 // named; its ×, closed), and a "+" for another.
 import { glyph } from "@galaxia/ui/glyphs";
-import * as M from "./model";
-import type { TaskLayout, TaskTab } from "./model";
-import { shadow } from "./shadow";
-import type { Node } from "./tree";
+import * as M from "../../core/model/layout";
+import type { TaskLayout, TaskTab } from "../../core/model/layout";
+import * as store from "../../core/store/layout";
+import type { Node } from "../../core/model/tree";
 
 export type { TaskTab };
 
 export class Tasks {
-  // each task's record: the layout model's (model.ts, kept by shadow.ts) -- changed by its rules, kept with it
+  // each task's record: the layout model's (core/model/layout.ts, kept by the layout's store) -- changed by its rules, kept with it
   private get kept(): Record<string, TaskLayout> {
-    return shadow.now().tasks;
+    return store.now().tasks;
   }
 
   /** Each task's tree shown: its tab's. */
@@ -29,10 +29,10 @@ export class Tasks {
   }
   /** The tree of a task's tab shown, as it is now (changed in place: a bar dragged; or given a new one). */
   set(key: string, tree: Node): void {
-    shadow.update(M.setTree, key, tree, Date.now());
+    store.update(M.setTree, key, tree, Date.now());
   }
   touch(key: string): void {
-    shadow.update(M.touchTask, key, Date.now());
+    store.update(M.touchTask, key, Date.now());
   }
 
   /** A task's tabs, with the one shown -- none, a task of one tab. */
@@ -43,14 +43,14 @@ export class Tasks {
   /** Another tab of a task, holding `tree` (a panel moved or copied there, its lead actor's): its id. The task's one tab so
    * far named "Tab 1". */
   addTab(key: string, tree: Node): string {
-    shadow.update(M.addTaskTab, key, tree, Date.now());
+    store.update(M.addTaskTab, key, tree, Date.now());
     const tabs = this.kept[key].tabs!;
     return tabs[tabs.length - 1].id;
   }
   /** A tab of a task shown: its tree. */
   showTab(key: string, id: string): Node | null {
     if (!this.kept[key]?.tabs?.some((t) => t.id === id)) return null;
-    shadow.update(M.showTaskTab, key, id, Date.now());
+    store.update(M.showTaskTab, key, id, Date.now());
     return this.kept[key].tree ?? null;
   }
   /** A tab's tree, changed as `change` says (the tab shown: its tree shown too); emptied, the tab gone: false. */
@@ -58,21 +58,21 @@ export class Tasks {
     const tab = this.kept[key]?.tabs?.find((t) => t.id === id);
     if (!tab) return false;
     const tree = change(tab.tree);
-    shadow.update(M.changeTaskTab, key, id, tree);
+    store.update(M.changeTaskTab, key, id, tree);
     return !!tree;
   }
   /** A tab closed: the next one shown, if it was (its id); one tab left, the task as a task of one tab. */
   closeTab(key: string, id: string): string | null {
     if (!this.kept[key]?.tabs?.some((t) => t.id === id)) return null;
-    shadow.update(M.closeTaskTab, key, id);
+    store.update(M.closeTaskTab, key, id);
     return this.kept[key].tab ?? null;
   }
   rename(key: string, id: string, name: string): void {
-    shadow.update(M.renameTaskTab, key, id, name);
+    store.update(M.renameTaskTab, key, id, name);
   }
 
   save(): void {
-    shadow.persist();
+    store.persist();
   }
 }
 

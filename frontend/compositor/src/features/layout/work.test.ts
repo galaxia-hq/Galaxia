@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { leaves } from "./arrange";
 import { addItem, build, firstTree, leafId, type Shown, type Shows } from "./work";
-import type { Node, Split } from "./tree";
+import type { Node, Split } from "../../core/model/tree";
 
 const at = (key: string | null, item: string): Shown<string> => ({
   key,

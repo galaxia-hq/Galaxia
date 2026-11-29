@@ -2,7 +2,8 @@
 // across: each says how tall it is by itself (`tops`), and all are given the tallest (--top-h). Not where the page is a
 // phone's, its panes one under the other. A head put in its Chat view's bar (the Editor open) is hidden, of no height.
 // Each head says whose pane it is (drawWho); a line over the panes for a moment says why nothing opened (paneNote).
-import { L, panes } from "./link";
+import { L, frames } from "./link";
+import { layoutState, setLayoutState } from "../../core/store/layout";
 import { allPanes } from "./open";
 import type { Pane } from "./types";
 
@@ -14,8 +15,8 @@ export function topRow(who: unknown, height: number | null): void {
   if (height === null) tops.delete(who);
   else tops.set(who, height);
   const tallest = NARROW.matches ? 0 : Math.ceil(Math.max(0, ...tops.values())) + 1; // and the rule under it
-  if (tallest === panes.top) return;
-  panes.top = tallest;
+  if (tallest === layoutState().top) return;
+  setLayoutState({ top: tallest });
   document.documentElement.style.setProperty("--top-h", `${tallest}px`);
 }
 /** Pane `who`'s head `node` (this page's own: "here") watched for its height. */
@@ -29,7 +30,7 @@ export function watchTop(node: HTMLElement, who: Pane | string): void {
 /** At a phone's width and back: the top row measured again. */
 export function startHeads(): void {
   NARROW.addEventListener("change", () => {
-    panes.top = null;
+    setLayoutState({ top: null });
     topRow("here", tops.get("here") || 0);
   });
 }
@@ -41,7 +42,7 @@ export function drawWho(p?: Pane): void {
     for (const q of allPanes()) drawWho(q);
     return;
   }
-  if (p === panes.here && !panes.others.length) return;
+  if (p === frames.here && !frames.others.length) return;
   const el = L.helpers.el;
   const info = L.paneView.paneInfo(p);
   const sig = JSON.stringify([
@@ -70,6 +71,6 @@ export function drawWho(p?: Pane): void {
 export function paneNote(text: string): void {
   const n = L.helpers.el("div", { class: "pane-note", role: "status", text });
   document.getElementById("panes")!.append(n);
-  if (document.querySelector(".work.placed")) n.style.top = `${panes.here.node.offsetTop + 12}px`; // over the actors' panes
+  if (document.querySelector(".work.placed")) n.style.top = `${frames.here.node.offsetTop + 12}px`; // over the actors' panes
   setTimeout(() => n.remove(), 3500);
 }
