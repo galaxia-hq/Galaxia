@@ -2135,7 +2135,7 @@ fail on main's checkout too while the user's own Galaxia app runs beside it.
 
 #### Steps 16-21: one repo, the plan
 
-Approved by the user on 2026-11-28 (revision 4 of the plan, written from a design discussion with the user and reviewed twice). The steps are 16-21 of the table above, which number this plan's own build order (section 4 below): its 1-6 are 16-21. Its choices (section 7) are the user's.
+Approved by the user on 2026-11-28 (revision 4 of the plan, written from a design discussion with the user and reviewed twice). The steps are 16-21 of the table above, which number this plan's own build order (section 4 below): its 1-6 are 16-21. Its choices (section 7) are the user's; 6 is decided (the supervisor).
 
 ##### 1. Why: what is wrong with the line between ag and Galaxia today
 
@@ -2588,7 +2588,7 @@ disarmed and the copied-home switch on.
 3. The `context_source` deadline: 200 ms, adaptive.
 4. The detach key.
 5. Delete the leftover per-group databases (1.8 GB) and `chat_kept` (269 MB).
-6. Who holds agents' terminals: the supervisor (recommended), or the agent service.
+6. Who holds agents' terminals: **decided 2026-11-28, the supervisor** (its rings, input, size, signals, exit status; the screen and every input stay in the agent service), so the agent service restarts without ending agents.
 7. Harness secrets: keep them in `config.toml`'s `env` as now, or move them to the Keychain or a private file, referred
    to by name.
 
