@@ -8,6 +8,11 @@ Each is recorded in <home>/hook_server/<port>.json (<home> the context manager's
 its output in <home>/logs/hook_servers/<port>.log. A run finds the live one with its hook and upstream, or starts one.
 A record that is not one of these (an older ag's, which named a module to run, `setup`) is not read: its server is
 neither found nor stopped here.
+
+Where this process holds its processes through the supervisor (the agent service: galaxia/core/clients/supervisor.py's
+`current`), a hook server is the supervisor's (its record's `supervised`, its name there): started again if it dies --
+writing its own pid into its record as it starts (GALAXIA_HOOK_RECORD) -- found while its port answers, and stopped
+through the supervisor alone. Its clients reach the home's context server (GALAXIA_CONTEXT_SOCKET, in what it runs in).
 """
 
 import base64
@@ -21,11 +26,14 @@ import time
 from dataclasses import asdict, dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from galaxia.core.clients import supervisor as sv
+
 from .launching import REPO, LaunchError
 from .processes import running
 
 #: What a hook server runs: ag's, given the harness's hook.
 SERVER = "ag.integrations.tools.hook_server.hook_server"
+RECORD_ENV = "GALAXIA_HOOK_RECORD"     # a supervised hook server's record: it writes its pid there as it starts
 
 
 @dataclass
@@ -37,6 +45,7 @@ class HookServer:
     log_dir: str = ""
     options: Dict[str, str] = field(default_factory=dict)   # its --option KEY=VALUE, e.g. the adaptor
     trace_root: str = ""            # its --trace-root: every model call traced there (hook_server/trace.py)
+    supervised: str = ""            # its name in the supervisor that runs it, if one does (module doc)
 
     @property
     def url(self) -> str:
@@ -108,8 +117,8 @@ class HookServers:
                     server = HookServer(**json.load(fh))
             except (OSError, ValueError, TypeError):
                 continue
-            if _alive(server.pid):
-                found.append(server)
+            if _alive(server.pid) or (server.supervised and _listening(server.port)):
+                found.append(server)                  # (a supervised one started again: its pid is being rewritten)
             else:
                 os.remove(p)
         return found
@@ -144,9 +153,14 @@ class HookServers:
             raise LaunchError(str(exc)) from exc
 
     def stop_all(self, hook: str) -> List[str]:
-        """`ag stop`: `hook`'s hook servers stopped, one line each."""
+        """`ag stop`: `hook`'s hook servers stopped, one line each -- but one the home's supervisor runs, which only
+        that supervisor stops (`galaxia stop --all`), where this process is not its client."""
         stopped = []
         for s in self.of(hook):
+            if s.supervised and sv.current() is None:
+                stopped.append(f"the hook server :{s.port} (-> {s.upstream}) is the supervisor's: galaxia stop --all "
+                               f"stops it")
+                continue
             self.stop(s)
             stopped.append(f"stopped the hook server :{s.port} (-> {s.upstream})")
         return stopped
@@ -185,6 +199,9 @@ class HookServers:
         argv += [x for k, v in options.items() for x in ("--option", f"{k}={v}")]
         env = {**os.environ, "AG_HOME": self.home,
                "PYTHONPATH": os.pathsep.join(p for p in (REPO, os.environ.get("PYTHONPATH")) if p)}
+        client = sv.current()
+        if client is not None:
+            return self._supervised(client, argv, env, port, upstream, hook, log_dir, options, trace_root, timeout)
         with open(log, "ab") as out:
             try:
                 proc = subprocess.Popen(argv, cwd=REPO, env=env, stdin=subprocess.DEVNULL, stdout=out,
@@ -207,7 +224,51 @@ class HookServers:
         raise RuntimeError(f"the hook server did not listen on :{port} within {timeout:.0f}s; see {log}")
 
 
+    def _supervised(self, client, argv, env, port, upstream, hook, log_dir, options, trace_root,
+                    timeout: float) -> HookServer:
+        """The hook server started by the supervisor (module doc), recorded, and waited for until it listens."""
+        name, record = f"hook-{port}", os.path.join(self.directory, f"{port}.json")
+        env = dict(sv.without_own(env), **{RECORD_ENV: record})
+        try:
+            got = client.start({"name": name, "argv": argv, "env": env, "cwd": REPO, "restart": "always",
+                                "log": self.log(port),
+                                "labels": {"kind": "hook_server", "hook": hook, "upstream": upstream, "port": port}})
+        except sv.Refused as exc:
+            raise RuntimeError(f"the supervisor did not start the hook server: {exc}") from None
+        server = HookServer(port, got["pid"], upstream, hook, log_dir, options, trace_root, supervised=name)
+        with open(record, "w", encoding="utf-8") as fh:
+            json.dump(asdict(server), fh)
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            listed = next((p for p in client.list() if p["name"] == name), None)
+            if listed is None or listed["state"] == "exited":
+                try:
+                    os.remove(record)
+                    client.collect(name)
+                except (OSError, sv.Refused):
+                    pass
+                raise RuntimeError(f"the hook server did not start (exit {listed and listed['code']}); "
+                                   f"the end of {self.log(port)}:\n{_tail(self.log(port))}")
+            if _listening(port):
+                return server
+            time.sleep(0.05)
+        raise RuntimeError(f"the hook server did not listen on :{port} within {timeout:.0f}s; see {self.log(port)}")
+
     def stop(self, server: HookServer) -> None:
+        if server.supervised:                 # the supervisor's: stopped there, or not at all
+            client = sv.current()
+            if client is not None:
+                try:
+                    client.stop(server.supervised)
+                    client.wait(server.supervised, 10.0)
+                    client.collect(server.supervised)
+                except sv.Refused:
+                    pass
+            try:
+                os.remove(os.path.join(self.directory, f"{server.port}.json"))
+            except FileNotFoundError:
+                pass
+            return
         try:
             os.kill(server.pid, signal.SIGTERM)
         except OSError:                      # gone already (on Windows a bare OSError, not ProcessLookupError)
