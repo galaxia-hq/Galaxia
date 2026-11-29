@@ -35,6 +35,7 @@ import os
 import secrets
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -106,6 +107,34 @@ def server_env() -> dict:
     if not _FOUND[key] or os.path.realpath(_FOUND[key]) != os.path.realpath(ROOT):
         env["PYTHONPATH"] = os.pathsep.join(p for p in (ROOT, env.get("PYTHONPATH", "")) if p)
     return env
+
+
+def ended_left(home: str) -> None:
+    """What a test's home still runs once its platform has stopped -- its supervisor (galaxia start's: every process of
+    it, its agents among them), an agent daemon the platform started (socket mode) -- stopped, waited for, and killed if
+    it does not end: a test leaves nothing running. Only a home in the temporary folder, a test's."""
+    if not home or not os.path.realpath(home).startswith(os.path.realpath(tempfile.gettempdir()) + os.sep):
+        return
+    from agent_layer.api import wire
+    from galaxia.core.clients import supervisor as sv
+    pid = sv.running(home)
+    if pid:
+        try:
+            client = sv.connect(home)
+            client.shutdown()
+            client.close()
+        except sv.Refused:
+            pass
+        end = time.time() + STOP_WAIT
+        while sv.running(home) and time.time() < end:
+            time.sleep(0.05)
+        if sv.running(home) and pid > 0:
+            try:
+                os.killpg(pid, signal.SIGKILL)
+            except OSError:
+                pass
+    if wire.running(home):
+        wire.stop(home)
 
 
 class Platform:
@@ -212,6 +241,7 @@ class Platform:
                 print(f"Platform: the server under test did not stop in {STOP_WAIT:g} s: killed", file=sys.stderr)
         finally:
             self._undo()
+            ended_left(self.home)
             said = [line for line in self.said().splitlines() if not line.startswith(QUIET)]
             if any(line.strip() for line in said):
                 print("-- the server under test said:\n" + "\n".join(said), file=sys.stderr)

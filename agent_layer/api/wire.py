@@ -147,8 +147,9 @@ def refusal(daemon: dict, application: dict) -> Optional[str]:
     home = daemon.get("home") or application.get("home") or "its home"
     return (f"the agent layer's daemon for {home} (pid {daemon.get('pid')}) speaks its protocol "
             f"{daemon.get('protocol')!r}, the platform (pid {application.get('pid')}) protocol "
-            f"{application.get('protocol')!r}: they refuse each other. Stop the daemon (python -m galaxia.agents.service "
-            f"--home {home} --stop), which ends its agents, then start the platform again: both from the same code")
+            f"{application.get('protocol')!r}: they refuse each other. Start the agent service again on the same code "
+            f"(galaxia restart --agents, under the supervisor: its agents go on; else python -m galaxia.agents.service "
+            f"--home {home} --stop, which ends its agents, then start the platform again)")
 
 
 def hello(**more) -> dict:
