@@ -568,12 +568,10 @@ export class Pages {
         if (p.still && this.pages.get(target) === p && p.stillAt !== sizeKey(p.size)) this.restill(p, target);
       };
       if (!p.still || this.pages.get(target) !== p) return void (p.restill = false);
+      p.stillAt = at; // (tried at this size: none to be had, not tried again till it changes)
       this.picture(p)
         .then((url) => {
-          if (url && p.still && this.pages.get(target) === p) {
-            p.stillAt = at;
-            this.still(target, url);
-          }
+          if (url && p.still && this.pages.get(target) === p) this.still(target, url);
         })
         .catch(() => {})
         .finally(again);
