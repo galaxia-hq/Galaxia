@@ -137,5 +137,6 @@ details summary { cursor: pointer; color: var(--ink-2); font-size: var(--fs-meta
 .lay-anchor { position: fixed; width: 0; height: 0; pointer-events: none; }
 .row-menu .lay-mark { flex: none; width: 16px; text-align: center; color: var(--ink-2); }
 .files .fl-act.fl-grip { cursor: grab; }
-/* this page's own pane away: its actor not in its task's tab shown (features/layout/open.ts's away) */
-.work.placed #pane-here.lay-away { display: none; }
+/* a panel out of sight till it is placed (place.ts shows it once it is): this page's own pane away -- its actor not in its
+   task's tab shown (features/layout/open.ts's away) -- and a panel shown again, out of sight meanwhile */
+.work.placed .lay-away { display: none; }

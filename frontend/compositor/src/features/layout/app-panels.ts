@@ -107,6 +107,7 @@ function holdAppPane(p: AppPanel, held: boolean): void {
   p.held = held;
   if (!held) p.kept = null;
   if (held) unselectApp(p.instance.id);
+  if (again) p.node.classList.add("lay-away"); // (shown again once it is placed: place.ts)
   p.node.hidden = held;
   if (again) p.panel.shownAgain(); // (a theme picked meanwhile, in Settings: a hidden frame may not have drawn it)
   topLayout();

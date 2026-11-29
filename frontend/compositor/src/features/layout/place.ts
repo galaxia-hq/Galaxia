@@ -49,6 +49,12 @@ function spot(e: HTMLElement, s: Spot): void {
     if (e.style[k] !== v) e.style[k] = v;
   }
 }
+/** A panel out of sight till it is placed ("lay-away": the page's own pane away, a panel shown again) shown, now that
+ * it is at its place: never shown, a moment, at none -- where its frame, in a process of its own, would be given an
+ * <iframe>'s own size by the next layout (no width, 150 high) before its place's. */
+const shown = (e: HTMLElement): void => {
+  if (e.classList.contains("lay-away")) e.classList.remove("lay-away");
+};
 const attr = (e: HTMLElement, name: string, v: string): void => {
   if (e.getAttribute(name) !== v) e.setAttribute(name, v);
 };
@@ -105,6 +111,7 @@ export class Placer {
         e,
         fitted.has(id) ? { left: px(r.x), width: px(r.w), bottom: px(box.h - r.y - r.h), height: "auto" } : this.at(r),
       );
+      shown(e);
     }
     const placing = new Set(now.values()); // (a panel under another id now -- the page's own pane, another actor -- stays)
     for (const e of this.placed.values()) if (!placing.has(e)) spot(e, {});
@@ -130,6 +137,7 @@ export class Placer {
       const e = this.hooks.node(n.id);
       if (!e) return 0;
       spot(e, { left: e.style.left, width: px(w), bottom: e.style.bottom, height: "auto" });
+      shown(e); // (as wide as it is placed: measured shown)
       return e.offsetHeight;
     }
     if (n.dir === "col") return n.kids.reduce((sum, k) => sum + this.natural(k, w), 0) + n.bar * (n.kids.length - 1);
