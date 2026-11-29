@@ -22,6 +22,7 @@ from typing import Callable, Dict, List, Optional
 from galaxia.agents import harnesses
 from agent_layer.api.contributions import NO_CONTRIBUTIONS, ContributionsProvider
 from agent_layer.runtime import actions, facts, launch, sessions
+from agent_layer.runtime.drivers import held
 from agent_layer.runtime.drivers.terminal import STOP_KEYS
 from agent_layer.runtime.errors import SessionError
 from agent_layer.runtime.runner import Runner
@@ -47,13 +48,23 @@ class Sessions:
         self.lock = threading.Lock()                # `runners`, the table of them, alone
         self.runners: Dict[str, Runner] = {}       # each session's runner, by its id, once a command came for it
         self.closing = False            # the platform stopping: what ends now is kept, and no command is taken
-        conn = self._db()               # a process from before is gone: what it was running stopped, and kept
-        try:
+        self.detached = False           # this process let go of its agents: the supervisor holds them on (`detach`)
+        # what the supervisor held for this process's sessions while none was there (drivers/held.py): taken back
+        # (`reattach`), each its newest; the rest let go of
+        self.held = held.held()
+        conn = self._db()               # a process from before is gone: what it was running stopped, and kept --
+        try:                            # but what the supervisor held meanwhile, taken back
             live = "WHERE status IN ('starting', 'running', 'idle', 'terminal')"
-            self.stopped_at_start = [r["session_id"] for r in conn.execute(f"SELECT session_id FROM sessions {live}")]
-            conn.execute(f"UPDATE sessions SET status = 'stopped', kept = ? {live}", (time.time(),))
+            running = [r["session_id"] for r in conn.execute(f"SELECT session_id FROM sessions {live}")]
+            known = {r["session_id"] for r in conn.execute("SELECT session_id FROM sessions")}
+            self.stopped_at_start = [sid for sid in running if sid not in self.held]
+            conn.executemany("UPDATE sessions SET status = 'stopped', kept = ? WHERE session_id = ?",
+                             [(time.time(), sid) for sid in self.stopped_at_start])
         finally:
             conn.close()
+        for sid in [sid for sid in self.held if sid not in known]:
+            for listing in self.held.pop(sid):           # no session of the table: nothing to take back
+                held.let_go(listing["name"])
         # this Python's own ag, asked once (a process of its own, about 0.25 s): ahead of what needs it first -- an
         # agent's environment, its start -- not on it
         threading.Thread(target=launch.own_ag, name="own-ag", daemon=True).start()
@@ -425,11 +436,43 @@ class Sessions:
 
     # -- the platform's end
 
+    def reattach(self) -> List[str]:
+        """What the supervisor held for this process's sessions while no agent service was there taken back, each
+        session's newest process (runner.py's `reattach`): its terminal, or its headless agent. The others -- an
+        older one ending as the newest started -- let go of. -> the sessions taken back."""
+        taken = []
+        for sid, listings in list(self.held.items()):
+            newest, *older = sorted(listings, key=lambda p: (p.get("state") == "running", p.get("started") or 0),
+                                    reverse=True)
+            for listing in older:
+                held.let_go(listing["name"])
+            try:
+                self._runner(sid).reattach(newest)
+                taken.append(sid)
+            except Exception as exc:  # noqa: BLE001 - one not taken back is let go of; the rest go on
+                print(f"agent service: session {sid} not taken back ({exc!r}): its process let go of", file=sys.stderr,
+                      flush=True)
+                held.let_go(newest["name"])
+        self.held = {}
+        return taken
+
+    def detach(self) -> None:
+        """This process lets go of its agents, which the supervisor holds on (the agent service stopping under one,
+        to be started again): no command taken from now on, none ended, no end recorded (`close` does nothing after)."""
+        with self.lock:
+            self.closing = self.detached = True
+            runners = list(self.runners.values())
+        for runner in runners:
+            runner.detach()
+
     def close(self) -> None:
         """Every agent's stdin closed, so each ends after its turn; any still running after 5 s is
         stopped; every terminal hung up, and killed if still there after 5 s. Returns once each one's
         end is recorded. Each is kept: the platform's end did not close it. The commands waiting are refused, and
-        those after; those running given CLOSE_WAIT, all told."""
+        those after; those running given CLOSE_WAIT, all told. Nothing, once this process has let go of them
+        (`detach`)."""
+        if self.detached:
+            return
         with self.lock:
             self.closing = True
             runners = list(self.runners.values())

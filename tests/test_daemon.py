@@ -1,4 +1,4 @@
-"""The agent layer's daemon (agent_layer/daemon.py) and its socket (agent_layer/api/wire.py, client.py, callbacks.py):
+"""The agent layer's daemon (galaxia/agents/service.py) and its socket (agent_layer/api/wire.py, client.py, callbacks.py):
 the platform in socket mode leaves its agents running in the daemon when it stops, and finds them there when it starts
 again; one daemon per home; a platform and a daemon of different protocols refuse each other; the socket's own
 messages (errors, feeds, calls back both ways); and what each call back does while no application is connected.
@@ -24,7 +24,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from agent_layer import daemon as agent_daemon  # noqa: E402
+from galaxia.agents import service as agent_daemon  # noqa: E402
 from agent_layer.api import (AgentAPIError, Contributions, EventTypeSpec, NotFound, PropertySpec,  # noqa: E402
                              Refused, Ring, ToolServer, callbacks, client, wire)
 from agent_layer.api.application import AgentsMoved, App, AppInstance, GroupChange, GroupMade  # noqa: E402
@@ -332,7 +332,7 @@ class LongHomeTest(DaemonBase):
 
 class OneDaemonTest(DaemonBase):
     def test_two_daemons_never_run_for_one_home(self):
-        runs = [subprocess.Popen([PYTHON, "-m", "agent_layer.daemon", "--home", self.home, "--no-live-updates"],
+        runs = [subprocess.Popen([PYTHON, "-m", "galaxia.agents.service", "--home", self.home, "--no-live-updates"],
                                  env=self.env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT, text=True) for _ in range(3)]
         self.platforms += runs                     # (ended with the test, as its platforms are)
@@ -414,14 +414,14 @@ class OneDaemonTest(DaemonBase):
         self.assertIsNotNone(self.until(lambda: wire.running(self.home), 20, "the daemon"))
 
     def test_stop_with_none_running_says_so(self):
-        got = subprocess.run([PYTHON, "-m", "agent_layer.daemon", "--home", self.home, "--stop"], env=self.env,
+        got = subprocess.run([PYTHON, "-m", "galaxia.agents.service", "--home", self.home, "--stop"], env=self.env,
                              capture_output=True, text=True, timeout=30)
         self.assertEqual((got.returncode, got.stderr.strip()), (0, f"agent daemon: none runs for {self.home}"))
 
 
 class ProtocolTest(DaemonBase):
     def start_daemon(self, protocol=None):
-        code = "import sys; from agent_layer import daemon; sys.exit(daemon.main(sys.argv[1:]))"
+        code = "import sys; from galaxia.agents import service as daemon; sys.exit(daemon.main(sys.argv[1:]))"
         if protocol is not None:
             code = f"from agent_layer.api import wire; wire.PROTOCOL_VERSION = {protocol}; " + code
         proc = subprocess.Popen([PYTHON, "-c", code, "--home", self.home, "--no-live-updates"], env=self.env,

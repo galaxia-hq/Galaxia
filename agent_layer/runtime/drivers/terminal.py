@@ -49,6 +49,9 @@ CLEARED = b"\x1b[2J"               # a full screen clearing it, to draw it all a
 REDRAW_WAIT = 1.0                  # a full screen made a row shorter (`redraw`): how long it is given to draw, before it is put back
 BOX_SETTLE = 0.5                   # a terminal's message box not shown empty: how long its screen is watched for it to be (a
                                    # program hides its cursor while it draws), before a message for it is refused (`at_box`)
+REDRAWN_WAIT = 3.0                 # a terminal taken back after the agent service restarted (`redraw_whole`): how long what
+                                   # the platform types waits for its screen to be drawn whole again, before it is refused
+QUIET = 0.15                       # ... its harness drawn: no more output this long after it began to
 #: What a page's terminal sends that no one typed: focus in and out, the terminal's answers to the program's
 #: questions (device attributes, cursor position, OSC replies), mouse reports. Not typing: a dialog is as it was.
 REPORTS = re.compile(r"\x1b\[[IO]|\x1b\[[?>]?[\d;]*[cRn]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1bP[^\x1b]*\x1b\\|\x1b\[<[\d;]*[Mm]")
@@ -113,6 +116,8 @@ class Terminal(ptys.Pty):
         self.screen = Screen(cols, rows) if cols and rows else None   # its screen as what it printed draws it (`box`):
         self.screen_lock = threading.Lock()                           # a harness's terminal's, fed by its reader
         self.reader: Optional[threading.Thread] = None
+        self.redrawn = threading.Event()     # its screen as drawn whole since this process has held it: set at once for
+        self.redrawn.set()                   # one it started; one taken back after a restart, once drawn (`redraw_whole`)
 
     def tell(self) -> None:
         """The page told: what it shows of this terminal changed."""
@@ -145,20 +150,24 @@ class Terminal(ptys.Pty):
             chunk = self.read()
             if not chunk:
                 break
-            self.keep(chunk, TERM_KEEP)
-            with self.screen_lock:                       # its screen kept as it draws it (`box`)
-                if self.screen is not None:
-                    try:
-                        self.screen.feed(chunk)
-                    except Exception:  # noqa: BLE001 - a screen that cannot be read is not looked at again
-                        self.screen = None
-            self.watch_shown()
-            if self.stopped and time.time() - self.stopped < HOLD_MAX:
-                box = self.box()
-                if box != self.boxed:
-                    self.boxed = box
-                    self.tell()
+            self.take(chunk)
         return self.finish()
+
+    def take(self, chunk: bytes) -> None:
+        """What it printed next, read: kept, its screen drawn, what it shows watched (`follow`)."""
+        self.keep(chunk, TERM_KEEP)
+        with self.screen_lock:                           # its screen kept as it draws it (`box`)
+            if self.screen is not None:
+                try:
+                    self.screen.feed(chunk)
+                except Exception:  # noqa: BLE001 - a screen that cannot be read is not looked at again
+                    self.screen = None
+        self.watch_shown()
+        if self.stopped and time.time() - self.stopped < HOLD_MAX:
+            box = self.box()
+            if box != self.boxed:
+                self.boxed = box
+                self.tell()
 
     def output(self, since: int, wait: float = 0.0) -> ptys.Printed:
         """What it printed after byte `since`, waiting up to `wait` seconds for something (Pty's `after`)."""
@@ -199,6 +208,46 @@ class Terminal(ptys.Pty):
         finally:
             self.redrawing = False
 
+    def redraw_whole(self) -> None:
+        """Its screen drawn whole again by its process, before the platform types into it: what a terminal taken back
+        after the agent service restarted (the supervisor held it meanwhile: drivers/held.py) needs, its screen read
+        from what was kept, which may not hold it all. Its height made a row less, then put back, each a SIGWINCH it
+        draws all of it at, as `redraw` does, whatever its screen; `redrawn` set once it has drawn after that and gone
+        quiet (QUIET) -- or, drawing nothing, after REDRAW_WAIT twice -- and the page told. Until then its box is not
+        known (`box`), and what the platform types waits for it (`at_box`, `paste`)."""
+        self.redrawn.clear()
+
+        def drawn_after(seen: int, wait: float) -> bool:
+            with self.changed:
+                return self.changed.wait_for(lambda: self.end > seen or self.exited is not None, wait) \
+                    and self.exited is None
+
+        def run() -> None:
+            try:
+                for _ in range(2):
+                    with self.sizing:
+                        cols, rows = self.size()
+                        short = rows - 1 if rows > 5 else rows + 1
+                        seen = self.end
+                        self.set_size(cols, short)
+                        self.sized(cols, short)
+                    drawn_after(seen, REDRAW_WAIT)
+                    with self.sizing:
+                        if self.size() == (cols, short):
+                            self.set_size(cols, rows)
+                            self.sized(cols, rows)
+                        seen = self.end
+                    if drawn_after(seen, REDRAW_WAIT):
+                        while drawn_after(self.end, QUIET):      # the rest of its draw
+                            pass
+                        break
+            except OSError:                              # its terminal gone meanwhile
+                pass
+            finally:
+                self.redrawn.set()
+                self.tell()
+        threading.Thread(target=run, name="ag-redraw-whole", daemon=True).start()
+
     def resize(self, cols: int, rows: int) -> None:
         """It is `cols` x `rows` now (`clamped`): its process is told (SIGWINCH). Nothing, once it is gone."""
         cols, rows = clamped(cols, rows)
@@ -230,6 +279,8 @@ class Terminal(ptys.Pty):
         """What a message typed into it now would go into, as its screen shows (harness_kit's `box`): a Box; None where
         that is not known -- a harness with no rule for it, a screen not drawn yet, or one not read."""
         h = harnesses.get(self.harness or "")
+        if not self.redrawn.is_set():                    # its screen read from what was kept: not known yet
+            return None
         with self.screen_lock:
             if h is None or self.screen is None or not any(line.strip() for line in self.screen.lines()):
                 return None
@@ -242,6 +293,8 @@ class Terminal(ptys.Pty):
         """The permission dialog its screen shows now (harness_kit's `permission_shown`) -- or, with `menus`, a menu its
         harness shows as it starts (`menu_shown`, marked `menu`); None: none, or not known."""
         h = harnesses.get(self.harness or "")
+        if not self.redrawn.is_set():
+            return None
         with self.screen_lock:
             if h is None or self.screen is None:
                 return None
@@ -299,6 +352,9 @@ class Terminal(ptys.Pty):
         it is empty; None, its screen does not say. Raises NotAtBox where it does not. The platform's own keys going in
         (a message, an answer) are waited for first, while it runs; a screen caught mid-draw (a program hides its cursor
         while it draws) is watched for up to BOX_SETTLE."""
+        if not self.redrawn.wait(REDRAWN_WAIT):
+            raise NotAtBox("The terminal is being drawn again after the agent service restarted. Try again in a "
+                           "moment.", Box.AWAY)
         end = time.time() + HOLD_MAX
         while (self.answering or self.keying > time.time()) and self.exited is None and time.time() < end:
             time.sleep(0.05)
@@ -328,8 +384,8 @@ class Terminal(ptys.Pty):
         answer being typed, nothing the reader typed and has not sent (`drafted`), no message Claude Code put back there
         (sessions.py's `took_back`), and its screen shows the box empty, with the keys (`box`). `s`: the session's row
         ({}: none)."""
-        if self.answering or self.drafted or (s.get("gatherer") and sessions.took_back(s["gatherer"], self.session_id,
-                                                                                         self.stopped)):
+        if not self.redrawn.is_set() or self.answering or self.drafted or (
+                s.get("gatherer") and sessions.took_back(s["gatherer"], self.session_id, self.stopped)):
             return False
         box = self.box()
         if box is None and self.undrawn():
@@ -435,17 +491,22 @@ class Terminal(ptys.Pty):
         Enter (`keying`, `type`)."""
         now = time.time()
         wait = max(0.0, KEYS_GAP - (now - self.stopped)) if self.stopped else 0.0
+        drawn = self.redrawn.is_set()                # (a terminal taken back: once drawn whole, `redraw_whole`)
         self.typed, self.stopped, self.drafted, self.pasted = now, 0.0, 0, now
-        self.keying = now + wait + (CLEAR_GAP if clear else 0.0) + PASTE_ENTER + KEYS_GAP
+        self.keying = now + wait + (CLEAR_GAP if clear else 0.0) + PASTE_ENTER + KEYS_GAP + (0 if drawn else REDRAWN_WAIT)
         paste = b"\x1b[200~" + text.replace("\x1b", "").encode("utf-8") + b"\x1b[201~"
-        if not clear and not wait:
+        if not clear and not wait and drawn:
             self.write(paste)
             threading.Timer(PASTE_ENTER, lambda: self.write_quietly(b"\r")).start()
             return
-        if clear and not wait:
+        if clear and not wait and drawn:
             self.write(b"\x03")                  # at once: a terminal gone says so to the sender
 
         def then() -> None:
+            if not drawn:
+                self.redrawn.wait(REDRAWN_WAIT)
+                if clear and not wait:
+                    self.write_quietly(b"\x03")
             if wait:
                 time.sleep(wait)
                 if clear:

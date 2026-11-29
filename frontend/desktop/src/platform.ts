@@ -90,9 +90,10 @@ export function loginEnv(fallback: NodeJS.ProcessEnv, shell = process.env.SHELL 
 
 export type Started = { pid: number; log: string; exited: Promise<number | null> };
 
-/** `galaxia start --no-open` on `home`, at `port`, started on its own: it runs on after the app quits, as it does after
- * the browser tab closes (frontend/desktop/DESIGN.md, "Decisions"). What it says goes to <home>/logs/desktop.log
- * (Galaxia's home: application_layer/server/galaxia_home.py). */
+/** `galaxia start --no-open` on `home`, at `port`, started on its own: the home's supervisor runs the platform, which runs
+ * on after the app quits, as it does after the browser tab closes (frontend/desktop/DESIGN.md, "Decisions"); the command
+ * itself returns once the platform answers. What it says goes to <home>/logs/desktop.log (Galaxia's home:
+ * application_layer/server/galaxia_home.py). */
 export function startPlatform(galaxia: string, home: string, port: number, env: NodeJS.ProcessEnv): Started {
   const logs = path.join(home, "logs");
   mkdirSync(logs, { recursive: true });
@@ -129,7 +130,12 @@ export async function waitFor(port: number, home: string, started: Started, time
   while (Date.now() < until) {
     const found = await probe(port, home, 2000);
     if (found.kind === "ours") return found.url;
-    if (ended !== undefined) throw new Error(`galaxia stopped (exit ${ended}):\n${tail(started.log)}`);
+    if (ended !== undefined) {
+      // `galaxia start` returns once the platform answers (the supervisor runs it): looked at once more
+      const again = ended === 0 ? await probe(port, home, 2000) : found;
+      if (again.kind === "ours") return again.url;
+      throw new Error(`galaxia stopped (exit ${ended}):\n${tail(started.log)}`);
+    }
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error(`galaxia did not answer in ${Math.round(timeoutMs / 1000)} s:\n${tail(started.log)}`);

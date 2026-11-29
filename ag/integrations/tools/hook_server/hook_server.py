@@ -536,6 +536,23 @@ def load_hook(spec: str, options: dict, paths=()) -> Callable:
     return obj
 
 
+def _own_record() -> None:
+    """A hook server the supervisor runs (galaxia/agents/harnesses/hook_servers.py): its own pid written into its
+    record (GALAXIA_HOOK_RECORD) as it starts -- again, where the supervisor started it again."""
+    path = os.environ.get("GALAXIA_HOOK_RECORD")
+    if not path:
+        return
+    try:
+        with open(path, encoding="utf-8") as fh:
+            record = json.load(fh)
+        record["pid"] = os.getpid()
+        with open(path + ".tmp", "w", encoding="utf-8") as fh:
+            json.dump(record, fh)
+        os.replace(path + ".tmp", path)
+    except (OSError, ValueError, TypeError):
+        pass
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m ag.integrations.tools.hook_server.hook_server")
     ap.add_argument("--hook", required=True, help="module:attr, the hook (or a class of hooks)")
@@ -550,6 +567,9 @@ def main(argv=None) -> int:
                     help="a request header naming the harness's thread, for the trace; the first present wins")
     a = ap.parse_args(argv)
     stamped()                                          # its log's lines with their times
+    _own_record()
+    from galaxia.core import lifeline                  # the supervisor's: it ends once that is gone
+    lifeline.watch()
     options = dict(o.split("=", 1) for o in a.option)
     hook = load_hook(a.hook, options, a.path)
     print(f"hook server :{a.port} -> {a.upstream}, calling {a.hook}", flush=True)

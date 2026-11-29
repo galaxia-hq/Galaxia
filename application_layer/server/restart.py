@@ -2,7 +2,7 @@
 runs the code now on disk (after a pull). `ag stop` leaves the platform alone: it stops what ag's launchers started, the
 hook servers, which start again only as ag next starts a harness -- until then the sessions that call through them have
 their calls refused; a platform does not come back by itself either. Its agents run in the home's agent daemon
-(agent_layer/daemon.py, the default) and go on running while it restarts; only what the platform itself runs -- its
+(galaxia/agents/service.py, the default) and go on running while it restarts; only what the platform itself runs -- its
 apps' processes (the Terminal app's shells with them), and its agents where it runs them in its own process
 (GALAXIA_AGENT_API=in-process) -- closes with it.
 

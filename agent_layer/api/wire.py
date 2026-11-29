@@ -1,5 +1,5 @@
 """The agent layer's socket (DESIGN.md, "The socket"): JSON lines over a Unix socket, both ways on one connection. The
-application calls AgentAPI of the agent layer's daemon (agent_layer/daemon.py) through it (client.py), and the daemon
+application calls AgentAPI of the agent layer's daemon (galaxia/agents/service.py) through it (client.py), and the daemon
 calls back what the application registered (callbacks.py): its contributions and its side.
 
     Link(sock, serve, tell)     one connection, as either side holds it: its requests, their answers, feeds and events
@@ -147,8 +147,9 @@ def refusal(daemon: dict, application: dict) -> Optional[str]:
     home = daemon.get("home") or application.get("home") or "its home"
     return (f"the agent layer's daemon for {home} (pid {daemon.get('pid')}) speaks its protocol "
             f"{daemon.get('protocol')!r}, the platform (pid {application.get('pid')}) protocol "
-            f"{application.get('protocol')!r}: they refuse each other. Stop the daemon (python -m agent_layer.daemon "
-            f"--home {home} --stop), which ends its agents, then start the platform again: both from the same code")
+            f"{application.get('protocol')!r}: they refuse each other. Start the agent service again on the same code "
+            f"(galaxia restart --agents, under the supervisor: its agents go on; else python -m galaxia.agents.service "
+            f"--home {home} --stop, which ends its agents, then start the platform again)")
 
 
 def hello(**more) -> dict:

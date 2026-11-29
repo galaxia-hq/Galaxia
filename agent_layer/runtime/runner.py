@@ -32,6 +32,7 @@ from typing import Any, Callable, List, Optional, Tuple
 from galaxia.agents import harnesses
 from agent_layer.api.types import ToolServer
 from agent_layer.runtime import actions, answers, facts, launch, sessions
+from agent_layer.runtime.drivers import held
 from agent_layer.runtime.drivers.headless import HeadlessAgent
 from agent_layer.runtime.drivers.later import Later
 from agent_layer.runtime.drivers.terminal import Terminal
@@ -501,7 +502,6 @@ class Runner:
         or, with `typed_later`, typed into it later (`_first_message`, once its tools are listed). Its `terminal` with
         what it was started with already on it: a reader not holding the lock (`type`'s `unsent`) never sees it
         without."""
-        sid = self.session_id
         if self.registry.closing:
             raise SessionError(CLOSING)
         resume = sessions.resumes(s)
@@ -514,8 +514,14 @@ class Runner:
         if untrusted:
             log.write(f"--- its folder not trusted ahead ({untrusted}): it may ask in its terminal first\n")
         later = Later()                              # its process first, its launch after: the terminal there at once
+        supervised = held.active()
         try:
-            pid, fd = ptys.spawn(later.argv, later.env(), s["cwd"], cols, rows, keep_fd=later.fd)
+            if supervised:                           # the supervisor's terminal (drivers/held.py), or this process's
+                got = held.spawn(later.argv, later.env(), s["cwd"], self._labels(held.TERMINAL, s, fullscreen),
+                                 size=(cols, rows), keep_fd=later.fd)
+                pid, fd = got["pid"], -1
+            else:
+                pid, fd = ptys.spawn(later.argv, later.env(), s["cwd"], cols, rows, keep_fd=later.fd)
         except OSError as exc:
             later.started()
             later.drop()
@@ -523,11 +529,11 @@ class Runner:
             self._set(status="failed", last_error=f"could not open a terminal: {exc}")
             raise SessionError(f"could not open a terminal: {exc}") from exc
         later.started()
-        t = Terminal(pid, fd, log, fullscreen, cols, rows)
-        t.session_id, t.harness, t.gatherer = sid, s["harness"], s["gatherer"]
-        t.row = lambda: self.row() if self.terminal is t else None
-        t.on_change = self.registry._changed
-        t.ahead = self.keys_ahead
+        if supervised:
+            t = held.HeldTerminal(pid, fd, log, fullscreen, cols, rows).bind(got["name"], got.get("seq") or 0)
+        else:
+            t = Terminal(pid, fd, log, fullscreen, cols, rows)
+        self._wire(t, s)
         t.prompt = prompt
         if prompt:
             t.typed = time.time()
@@ -543,6 +549,20 @@ class Runner:
         threading.Thread(target=self._launch, args=(dict(s), args, env, pid, later, log, told, len(first)),
                          name="ag-launch", daemon=True).start()
         return t
+
+    def _labels(self, kind: str, s: dict, fullscreen: bool = False) -> dict:
+        """What the supervisor keeps of a process it holds for this session (drivers/held.py), to take it back by
+        after a restart: its kind, the session, its harness and group, its screen, when it started."""
+        return {"kind": kind, "session": self.session_id, "gatherer": s["gatherer"], "harness": s["harness"],
+                "fullscreen": bool(fullscreen), "since": time.time(),
+                **({"headless": sessions._headless_of(s["harness"])} if kind == held.HEADLESS else {})}
+
+    def _wire(self, t: Terminal, s: dict) -> None:
+        """The terminal `t` of the session `s`'s told what it is and whom it tells."""
+        t.session_id, t.harness, t.gatherer = self.session_id, s["harness"], s["gatherer"]
+        t.row = lambda: self.row() if self.terminal is t else None
+        t.on_change = self.registry._changed
+        t.ahead = self.keys_ahead
 
     def _launch(self, s: dict, args: List[str], env: dict, pid: int, later: Later, log, told: Optional[str],
                 first: int) -> None:
@@ -604,8 +624,14 @@ class Runner:
                f"its tools listed {time.time() - t.since:.2f}s after its start: the message sent")
 
     def _follow_terminal(self, t: Terminal) -> None:
-        """Its terminal's reader: what it prints, until it exits (its driver's `follow`); then its end recorded."""
-        code = t.follow()
+        """Its terminal's reader: what it prints, until it exits (its driver's `follow`); then its end recorded. Not
+        where the supervisor holds it and this process lets go of it (held.py's Detached): it goes on there, its end
+        recorded by the agent service that takes it back."""
+        try:
+            code = t.follow()
+        except held.Detached:
+            t.note("the agent service let go of its terminal: it goes on in the supervisor")
+            return
         with self.lock:
             closing = self.registry.closing
             t.log.write(f"--- {sessions.timestamp()} terminal exited {code}\n")
@@ -670,7 +696,13 @@ class Runner:
         log.write(f"--- {sessions.timestamp()} {s['harness']} {shlex.join(launch.unsaid(args, told))}\n")
         later = Later()
         try:
-            a = HeadlessAgent.start(later.argv, s["cwd"], later.env(), log, keep_fd=later.fd)
+            if held.active():                        # the supervisor's pipes (drivers/held.py), or this process's
+                log.flush()
+                got = held.spawn(later.argv, later.env(), s["cwd"], self._labels(held.HEADLESS, s),
+                                 log=sessions.log_path(self.session_id), keep_fd=later.fd)
+                a = HeadlessAgent(held.HeldProc(got["name"], got["pid"], got.get("seq") or 0), log)
+            else:
+                a = HeadlessAgent.start(later.argv, s["cwd"], later.env(), log, keep_fd=later.fd)
         except OSError as exc:
             later.started()
             later.drop()
@@ -701,13 +733,16 @@ class Runner:
         h = harnesses.get((self.row() or {}).get("harness"))
         error = None
         done = False
-        for got in a.events(h):
-            if got.get("session") and got["session"] != sid and (self.row() or {}).get("harness_id") != got["session"]:
-                self._set(harness_id=got["session"])
-            if got.get("ended"):
-                done = True
-            if got.get("error"):
-                error = got["error"]
+        try:
+            for got in a.events(h):
+                if got.get("session") and got["session"] != sid and (self.row() or {}).get("harness_id") != got["session"]:
+                    self._set(harness_id=got["session"])
+                if got.get("ended"):
+                    done = True
+                if got.get("error"):
+                    error = got["error"]
+        except held.Detached:                        # let go of: it goes on in the supervisor (`_follow_terminal`)
+            return
         code = a.finish()
         with self.lock:
             a.log.write(f"--- {sessions.timestamp()} exited {code}\n")
@@ -764,17 +799,20 @@ class Runner:
         """Its agent's stdout, until it exits: each turn's end, and the next waiting message sent; then its end."""
         sid = self.session_id
         h = harnesses.get((self.row() or {}).get("harness"))
-        for got in a.events(h):
-            if not got.get("ended"):                 # a turn's end, as its harness says
-                continue
-            with self.lock:
-                a.busy = False
-                s = self.row() or {"turns": 0}
-                self._set(turns=s["turns"] + 1, status="idle", last_error=got.get("error"))
-                if a.queue:
-                    self._next(a)
-                else:                                # nothing waits: idle, it gives way
-                    a.yielding = self._hold(a, True) is True
+        try:
+            for got in a.events(h):
+                if not got.get("ended"):                 # a turn's end, as its harness says
+                    continue
+                with self.lock:
+                    a.busy = False
+                    s = self.row() or {"turns": 0}
+                    self._set(turns=s["turns"] + 1, status="idle", last_error=got.get("error"))
+                    if a.queue:
+                        self._next(a)
+                    else:                                # nothing waits: idle, it gives way
+                        a.yielding = self._hold(a, True) is True
+        except held.Detached:                        # let go of: it goes on in the supervisor (`_follow_terminal`)
+            return
         code = a.finish()
         with self.lock:
             closing = self.registry.closing
@@ -799,6 +837,59 @@ class Runner:
                     self._next(b)
                 except SessionError:
                     pass
+
+    # -- taken back after a restart (the supervisor held its process meanwhile: drivers/held.py)
+
+    def reattach(self, listing: dict) -> None:
+        """The process the supervisor held for this session while no agent service was there (`listing`, held.py's
+        `held`) taken back: its terminal -- what its ring keeps read now, its screen drawn from it, then drawn whole by
+        its harness again (`redraw_whole`) before the platform types into it -- or its headless agent, read on from
+        where the last reader left off, busy as its row says. Its readers go on as they would have; an end that came
+        meanwhile is recorded as they record one."""
+        s = self.row()
+        labels = listing.get("labels") or {}
+        log = self._log()
+        log.write(f"--- {sessions.timestamp()} taken back after the agent service restarted (pid {listing['pid']}, "
+                  f"{listing['state']})\n")
+        with self.lock:
+            if labels.get("kind") == held.TERMINAL:
+                try:
+                    cols, rows = held.client().size(listing["name"])
+                except Exception:  # noqa: BLE001 - its terminal gone: its end read below
+                    cols, rows = 120, 32
+                t = held.HeldTerminal(listing["pid"], -1, log, bool(labels.get("fullscreen")), cols, rows)
+                t.bind(listing["name"], 0)
+                self._wire(t, s)
+                t.since, t.ready = float(labels.get("since") or time.time()), True
+                t.redrawn.clear()
+                t.catch_up()
+                self.terminal = t
+                t.reader = threading.Thread(target=self._follow_terminal, args=(t,), name="ag-terminal", daemon=True)
+                t.reader.start()
+                if t.exited is None and listing.get("state") == "running":
+                    t.redraw_whole()
+                else:
+                    t.redrawn.set()
+                return
+            a = HeadlessAgent(held.HeldProc(listing["name"], listing["pid"], int(labels.get("read") or 0)), log)
+            a.since = float(labels.get("since") or time.time())
+            a.busy = (s or {}).get("status") == "running"
+            self.agent = a
+            follow = self._follow_turn if labels.get("headless") == "turn" else self._follow_session
+            a.reader = threading.Thread(target=follow, args=(a,), name="ag-headless", daemon=True)
+            a.reader.start()
+
+    def detach(self) -> None:
+        """This process lets go of its agents (the agent service stopping, under a supervisor that holds them): its
+        commands refused from now on, none waited for; its readers end as the supervisor's connection closes."""
+        with self._waiting:
+            self.closing = True
+            dropped = list(self._commands)
+            self._commands.clear()
+            self._waiting.notify_all()
+        for command in dropped:
+            command.error = SessionError(CLOSING)
+            command.done.set()
 
     # -- the platform's end
 

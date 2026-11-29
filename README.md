@@ -64,9 +64,12 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[platform]"   # Galaxia, ag 
 is its `ag/`, never your own `~/.ag` (the layout: `application_layer/server/galaxia_home.py`):
 
 ```
-galaxia [start] [--port N] [--open]     # the platform, until stopped (python -m application_layer.server --help)
-galaxia stop | restart | status         # the platform this home's address.json names; its agents run on in the
-                                        # home's agent daemon
+galaxia [start] [--port N] [--open]     # the platform: the home's supervisor runs the agent service and the web
+                                        # server (python -m application_layer.server --help), returns once it answers
+galaxia stop [--all]                    # the web server stopped, its agents left running (--all: everything)
+galaxia restart [--agents|--context|--hooks]   # the web server started again (or the agent service: its agents go
+                                        # on), on the code now on disk
+galaxia status                          # the supervisor and what it runs
 galaxia apps list | install <folder | git URL | name> | uninstall <name> | update <name>
 galaxia actors | tasks | groups ...     # ag's own commands, on this home and its running platform
 galaxia home                            # Galaxia's home, and ag's in it
@@ -89,13 +92,14 @@ The Python suite runs on homes of its own unless GALAXIA_HOME and AG_HOME name o
 `~/.galaxia` nor your `~/.ag`, whatever your shell says (tests/_suite_home); ag's, unless AG_HOME does
 (ag_tests/_suite_home).
 
-The platform on a scratch home, never your own `~/.galaxia`. Its agents run in the home's agent daemon, which it starts
-and which outlives it (`GALAXIA_AGENT_API=in-process` keeps them in the platform's process; `python -m agent_layer.daemon
---home H --stop` stops the daemon and its agents):
+The platform on a scratch home, never your own `~/.galaxia`. The home's supervisor runs it (galaxia/supervisor/):
+the agent service, which holds its agents' terminals there and starts the context server and the hook servers, and the
+web server; it ends with its home (`GALAXIA_AGENT_API=in-process` keeps the agents in the platform's process, no
+supervisor):
 
 ```
 .venv/bin/galaxia --home /tmp/scratch-home start --port 4700
-.venv/bin/galaxia --home /tmp/scratch-home stop
+.venv/bin/galaxia --home /tmp/scratch-home stop --all
 ```
 
 ## CI

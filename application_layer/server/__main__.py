@@ -10,7 +10,8 @@ What a test's server is started with (application_layer/testing/: its harness, t
 platform of anyone's: --port 0 (any free port) and --ready-file FILE (its address written there once it listens);
 --no-build (the page served as it is built); --no-first-run (no app of Galaxia's index installed); --no-live-updates
 (its streams woken by their keep-alive alone, no actor adopted, no schedule run); --agents in-process (its agents in
-its own process, unless GALAXIA_AGENT_API says otherwise); --clock-behind SECONDS (its clock, and its apps', held that
+its own process, unless GALAXIA_AGENT_API says otherwise; supervised: the supervisor's web server, `galaxia start`'s,
+its agent service the supervisor's, waited for and never started here); --clock-behind SECONDS (its clock, and its apps', held that
 far behind the computer's); --watch-stdin (stopped once its standard input closes: the test's process gone); and
 --test-control (the harness's control routes, /_test/...: api/test_control.py)."""
 
@@ -107,6 +108,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"wrote {os.path.abspath(args.out)}")
         return 0
     where.reading()                                # ag's migrations wait for no platform (where.py)
+    if args.agents == agent_client.SUPERVISED:     # the supervisor's web server: it ends once the supervisor is gone
+        from galaxia.core import lifeline
+        lifeline.watch()
     try:
         httpd = server.serve(args.host, args.port, live_updates=args.live_updates,
                              agents=args.agents,                 # its agents in the home's daemon (a test's: here);

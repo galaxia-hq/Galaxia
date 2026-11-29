@@ -37,7 +37,7 @@ from typing import Dict, List, Optional, Tuple
 from galaxia.agents import harnesses
 from agent_layer.log import data, readings
 from agent_layer.runtime import sessions
-from home_kit import store
+from home_kit import home, store
 
 CHANNEL = data.CHANNEL
 PREVIEW = 300               # the characters of an event's words the outline carries
@@ -379,14 +379,24 @@ def stored(gatherer: str, rows) -> List[dict]:
 
 
 def build(gatherer: str, channel: str) -> dict:
-    """ag asked to build the channel's history (the context code's `build`, `ag home build`'s, in a process of its own until
-    the context server has its socket, step 18: it runs the policy, its LLM calls and plugins; the channel named as its
-    property): an
+    """ag asked to build the channel's history (the context code's `build`: it runs the policy, its LLM calls and
+    plugins; the channel named as its property) -- of the home's context server, where the agent service runs one
+    (galaxia/agents/context/: under the supervisor), else as `ag home build` in a process of its own: an
     ordinary build, in ag's background worker, adopted at the channel's next user message -- once it has
     BUILD_MESSAGES user messages since its last. What ag says came of it: {started},
     {running}, {few}, {failed} or {}."""
     if not channel:
         raise HistoryError("which actor's history to build")
+    from galaxia.agents.context import client as context
+    try:
+        answer = context.ask({"op": "build", "gatherer": gatherer, "properties": {"channel": channel},
+                              "min_messages": BUILD_MESSAGES}, home.GALAXIA)
+    except context.ContextUnreachable as exc:
+        raise HistoryError(f"could not ask the context server: {exc}") from None
+    if answer is not None:
+        if answer.get("error"):
+            raise HistoryError(str(answer["error"]))
+        return answer
     try:
         done = subprocess.run([*sessions.home_command(), "build", gatherer, "--properties",
                                json.dumps({"channel": channel}), "--min-messages", str(BUILD_MESSAGES)],

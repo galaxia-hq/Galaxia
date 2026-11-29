@@ -59,6 +59,9 @@ HOOKED = tuple(sorted({v for h in harnesses.HARNESSES.values() for v in h.hooked
 #: How this Python's own ag is run, after the Python (`ag_folder`): its module, with no working directory put first on
 #: its path (-P) -- an agent's folder may be a checkout of another ag (actor-gatherer's), whose `ag` `python -m` would
 #: import first.
+#: What tells the agent service its supervisor (galaxia/core/clients/supervisor.py's OWN): its token is its own, never an
+#: agent's (nor its lifeline: an agent's `galaxia start` is no process of the supervisor's).
+SUPERVISOR_OWN = ("GALAXIA_SUPERVISOR", "GALAXIA_SUPERVISOR_TOKEN", "GALAXIA_SUPERVISOR_PID")
 OWN_AG = ("-P", "-m", "ag.cli")
 #: The context code's command line (`home_command`): ag's home, on this Python, with no working directory on its path.
 HOME = ("-P", "-m", "ag.ag_harness.home")
@@ -169,14 +172,15 @@ def _another_ag(folder: str, own: str) -> bool:
 def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     """The environment an agent runs in: the platform's, less what says the platform runs inside a harness's session
     -- that session's own variables (PARENT_SESSION), and its API pointed at a hook server (HOOKED), which a launch
-    refuses to hook again -- and with ag's home Galaxia's (<galaxia home>/ag: AG_HOME), and Galaxia's named
+    refuses to hook again; nor what tells the agent service its supervisor (SUPERVISOR_OWN) -- and with ag's home Galaxia's (<galaxia home>/ag: AG_HOME), and Galaxia's named
     (GALAXIA_HOME), so that `ag` and `galaxia` run in it are on the platform's home. Where Galaxia has its own ag
     (`own_ag`) and no stub stands in for the harnesses (GALAXIA_STUB_HARNESS: as AG_COMMAND before), that ag is the
     agent's too: first on its PATH (`ag_folder`), and nothing of another ag's on its
     PYTHONPATH (`_another_ag`), which the agent's ag would import first -- the rest of it kept, the daemon's own folder
     first (client.py's `start_daemon`: what ag's process imports of Galaxia's: the apps' pollers), which holds this ag
     itself where Galaxia is installed editable."""
-    env = {k: v for k, v in (os.environ if environ is None else environ).items() if k not in PARENT_SESSION}
+    env = {k: v for k, v in (os.environ if environ is None else environ).items()
+           if k not in PARENT_SESSION and k not in SUPERVISOR_OWN}
     ports = None
     for name in HOOKED:
         url = env.get(name)
