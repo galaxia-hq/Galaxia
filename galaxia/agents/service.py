@@ -1,5 +1,17 @@
-"""`python -m galaxia.agents.service [--home H] [--no-live-updates] [--stop]`: the agent layer in its own process (DESIGN.md,
-"The daemon"), so that restarting the platform leaves its agents running.
+"""`python -m galaxia.agents.service [--home H] [--no-live-updates] [--stop]`: the agent service, the agent layer in its
+own process (DESIGN.md, "The daemon"; "Steps 16-21", 3.3), so that restarting the platform leaves its agents running --
+and, under the supervisor, so that restarting it leaves them running too.
+
+SUPERVISED (`galaxia start`: the supervisor started it, with "client": its GALAXIA_SUPERVISOR and token): its agents'
+terminals and headless processes are the supervisor's (agent_layer/runtime/drivers/held.py), as are the context server
+(galaxia/agents/context/server.py: started here, through the supervisor, unless it runs) and the hook servers its
+launches start. On SIGTERM it lets go of its agents -- none ended, no end recorded -- and ends; the supervisor starts it
+again, and it takes back what the supervisor held meanwhile (the registry's `reattach`: each terminal read from its
+ring, drawn whole again before anything is typed into it). It ends too once the supervisor is gone (its lifeline,
+galaxia/core/lifeline.py, or its connection), its agents gone with it. A home marked as a copy (galaxia/core/home.py's
+COPY_MARK) has the stub stand in for every harness here, whatever the environment says.
+ALONE (a test's, `python -m galaxia.agents.service` by hand, the platform starting one where it finds none): it holds
+its agents itself, and its end ends them, as below.
 
 It builds the agent side (agent_layer/api/local/side.py's `build`) with the application's callbacks made over the socket
 (Remote: each call made of the application connected, or as callbacks.py's rule says while none is), follows ag
@@ -97,14 +109,45 @@ class Daemon:
         self.inode: Optional[int] = None
         self.lock_inode: Optional[int] = None       # its lock's, in the home: gone with the home, wherever its socket is
         self.started = time.time()
+        self.supervisor = None                      # the supervisor's client, where one started it (`_supervised`)
+
+    def _supervised(self) -> None:
+        """Under the supervisor that started it (module doc): its client, used by every driver and launch of this
+        process; the context server started through it unless it runs; its lifeline watched; a copied home's stub."""
+        from galaxia.core import home as homes, lifeline
+        from galaxia.core.clients import supervisor as sv
+        if homes.is_copy(self.home) and os.environ.get("GALAXIA_STUB_HARNESS", "").strip() in ("", "0"):
+            os.environ["GALAXIA_STUB_HARNESS"] = "1"
+            say("this home is a copy (copy.json): the stub stands in for every harness")
+        given = sv.supervised()
+        if given is None:
+            return
+        self.supervisor = sv.Client(given[0], given[1], on_lost=self._supervisor_lost)
+        sv.use(self.supervisor)
+        lifeline.watch()
+        from galaxia.agents.context import server as context_server
+        said = context_server.ensure(self.home)
+        if said:
+            say(said)
+        say(f"supervised (supervisor pid {self.supervisor.hello.get('pid')}): its agents held there")
+
+    def _supervisor_lost(self, why: str) -> None:
+        if not self.stopping.is_set():
+            say(f"the supervisor's connection ended ({why}): its agents are gone with it; stopping")
+            self.stopping.set()
 
     # -- its life
 
     def run(self) -> None:
         from agent_layer.api.local import side
         self._listen()                              # bound first, while nothing else runs (its umask); accepted later
+        self._supervised()                          # its agents the supervisor's, where one started it
         self.local = side.build(self.live_updates, contributions=RemoteContributions(self, "contributions"),
                                 application=Remote(self, "application"))
+        if self.supervisor is not None:
+            taken = self.local.parts.sessions.reattach()
+            if taken:
+                say(f"took back {len(taken)} agent(s) the supervisor held: {', '.join(t[:8] for t in taken)}")
         self.local.start_watching()
         say(f"serving {self.where['socket']} for {self.home} (live updates: {self.live_updates}; ag followed by "
             f"{self.local.listening()})")
@@ -149,7 +192,11 @@ class Daemon:
                 self.stopping.set()
 
     def _stop(self) -> None:
-        say("stopping: its connections closed, its agents ended")
+        if self.supervisor is not None and self.local is not None:
+            say("stopping: its connections closed, its agents left to the supervisor")
+            self.local.parts.sessions.detach()      # none ended, no end recorded: the next one takes them back
+        else:
+            say("stopping: its connections closed, its agents ended")
         if self.listener is not None:
             self.listener.close()
         try:
@@ -163,6 +210,9 @@ class Daemon:
             connection.link.close("the agent layer's daemon stopped")
         if self.local is not None:
             self.local.shutdown()
+        if self.supervisor is not None:
+            self.supervisor.on_lost = None
+            self.supervisor.close()                 # its readers let go (held.py's Detached)
         say("stopped")
 
     # -- the connections
@@ -191,7 +241,8 @@ class Daemon:
             say(f"a connection said no hello: {exc}")
             return
         connection.pid = theirs.get("pid")
-        mine = wire.hello(side="agent layer", home=self.home, version=self.local._version(), started=self.started)
+        mine = wire.hello(side="agent layer", home=self.home, version=self.local._version(), started=self.started,
+                          supervised=self.supervisor is not None)
         why = wire.refusal(mine, theirs)
         if why:
             say(f"refused: {why}")
@@ -260,8 +311,10 @@ class Daemon:
                 self.applications.remove(connection)
         say(f"{'an application' if was_application else 'a client'} left (pid {connection.pid}: {why or link.why})")
         self._platform_url()
-        if os.environ.get(STOPS_WITH_PLATFORM, "") not in ("", "0"):   # tests' daemons: stopped with their last
-            threading.Timer(ALONE_GRACE, self._stop_if_alone).start()    # platform, even one killed without leaving
+        if os.environ.get(STOPS_WITH_PLATFORM, "") not in ("", "0") and self.supervisor is None:
+            # tests' daemons: stopped with their last platform, even one killed without leaving (under the
+            # supervisor, the supervisor ends everything with the platform: `ends_all`)
+            threading.Timer(ALONE_GRACE, self._stop_if_alone).start()
 
     def _stop_if_alone(self) -> None:
         """Stopped where no connection came back within ALONE_GRACE (STOPS_WITH_PLATFORM's daemons only)."""

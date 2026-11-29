@@ -6,6 +6,9 @@ the home (~/.claude, ~/.codex): a real harness started on a copy would resume th
 
     GALAXIA_STUB_HARNESS=1            every harness's launch runs the stand-in (stand_in.py, beside this)
     GALAXIA_STUB_HARNESS="<command>"  ... runs that command instead: a test's own stand-in
+    a home marked as a copy           the stand-in, whatever the variable says ("0" among it): the home-level switch
+                                      (galaxia/core/home.py's COPY_MARK, copy.json in Galaxia's home), which the
+                                      supervisor and the agent service honour too
 
 The stub stands in for a harness (`standing_in`): it is that harness for everything but its launch -- its facts, its
 screen, its box, its records -- so what the runtime reads of it reads as that harness's; its launch, the one launch
@@ -23,6 +26,8 @@ import shlex
 import sys
 from typing import Any, Dict, List
 
+from galaxia.core import home as homes
+
 from ..base import Harness
 from ..launching import Launch, Run
 
@@ -30,13 +35,19 @@ VARIABLE = "GALAXIA_STUB_HARNESS"
 STAND_IN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stand_in.py")
 
 
+def copied() -> bool:
+    """Whether the home this process runs agents of (GALAXIA_HOME, or the one AG_HOME is in) is marked as a copy."""
+    return homes.is_copy(homes.galaxia_home())
+
+
 def on() -> bool:
-    """Whether the stub stands in for every harness (VARIABLE set, to anything but "" or "0")."""
-    return os.environ.get(VARIABLE, "").strip() not in ("", "0")
+    """Whether the stub stands in for every harness: VARIABLE set, to anything but "" or "0" -- or the home a copy."""
+    return os.environ.get(VARIABLE, "").strip() not in ("", "0") or copied()
 
 
 def command() -> List[str]:
-    """What runs in a harness's place: VARIABLE's command, or the stand-in, on this Python, for "1"."""
+    """What runs in a harness's place: VARIABLE's command, or the stand-in, on this Python, for "1" (and in a copied
+    home, for none)."""
     given = os.environ.get(VARIABLE, "").strip()
     if given in ("", "0", "1", "on", "true"):
         return [sys.executable, "-I", "-S", STAND_IN]       # standard library only: no site to load

@@ -3,7 +3,9 @@ daemon (galaxia/agents/service.py), which runs the agents and outlives the platf
 
     mode(default)       how the platform reaches its agents: GALAXIA_AGENT_API if set -- "socket", "in-process"
                         or "loopback" -- else `default` (the platform's own process passes "socket": __main__.py;
-                        a Server made otherwise, as the tests make them, "in-process")
+                        a Server made otherwise, as the tests make them, "in-process"; the supervisor's web server,
+                        "supervised": over the socket, its agent service the supervisor's -- waited for, never
+                        started here)
     chosen(home, live_updates, contributions, application, default)
                         the AgentAPI of that mode: over the home's daemon's socket ("socket"), in this process
                         ("in-process"), or in it through JSON ("loopback")
@@ -40,14 +42,27 @@ from .errors import AgentAPIError, Gone, Refused
 from .types import Ring, typed
 
 ENV = loopback.ENV                  # GALAXIA_AGENT_API: how the platform reaches its agents, over its default (`mode`)
-SOCKET, IN_PROCESS, LOOPBACK = "socket", "in-process", loopback.LOOPBACK
-MODES = (SOCKET, IN_PROCESS, LOOPBACK)
+SOCKET, IN_PROCESS, LOOPBACK, SUPERVISED = "socket", "in-process", loopback.LOOPBACK, "supervised"
+MODES = (SOCKET, IN_PROCESS, LOOPBACK, SUPERVISED)
+WAIT = "wait"               # SocketAgentAPI's `start`: none started here, one waited for (the supervisor starts it)
 STOPS_WITH_PLATFORM = "GALAXIA_DAEMON_STOPS_WITH_PLATFORM"   # "1": the daemon stops when its last platform does
                                                                # (the tests' scratch homes)
 START_WAIT = 60.0           # how long a daemon started here has to listen
 CONNECT_WAIT = 30.0         # how long a call waits for the daemon to be connected again, before it is refused
 READY_WAIT = 120.0          # how long the daemon may take to tell what it queued while no application was connected
 RETRY = 0.2                 # between tries to connect
+#: The calls that only read, asked again on the next connection when the one they were asked on ends before they are
+#: answered -- the agent service restarted under them (its agents go on in the supervisor): a terminal's output, a
+#: page of events, an agent's now, the home, what a stream reads as it goes on. (A call that changes something is not
+#: asked twice: it may have been done.)
+READS = frozenset({
+    "agents", "state", "agent_now", "detail", "harnesses", "models", "output", "output_after", "tree", "events",
+    "event_body", "event", "transcript", "read", "search", "image", "app_events", "config", "whoami", "home_records",
+    "session", "sessions", "folders_in_groups", "folders_of_groups", "merge_plan", "move_plan", "places",
+    "agent_history", "event_parts", "history_text", "job", "outline", "read_by_kind", "stored_events", "group_names",
+    "has_calls", "has_log", "merged", "runs_under", "writers", "home_agents", "listening", "snapshot",
+    "start_options", "tree_text"})
+ASKED_AGAIN = 3             # how many times a read is asked again so
 
 
 #: the clients not ended yet (`_OPEN`, below): ended as the process exits, where STOPS_WITH_PLATFORM has their
@@ -73,9 +88,10 @@ def mode(default: str = IN_PROCESS) -> str:
 def chosen(home: str, live_updates: bool, contributions=None, application=None, default: str = IN_PROCESS):
     """The AgentAPI the platform reaches its agents by (module doc): over the socket, the application's services
     registered with the daemon -- what it contributes at launch, and its side."""
-    if mode(default) == SOCKET:
+    chose = mode(default)
+    if chose in (SOCKET, SUPERVISED):
         return SocketAgentAPI(home, {"contributions": contributions, "application": application},
-                              live_updates=live_updates)
+                              live_updates=live_updates, start=WAIT if chose == SUPERVISED else True)
     from . import local
     return loopback.chosen(local.build(live_updates, contributions, application))
 
@@ -146,7 +162,13 @@ class SocketAgentAPI(Calls):
             return self._rings(arguments.get("since"))
         if name == "serve_at":
             self._served_at = arguments.get("url")          # told again on each connection
-        got = self._connected().call("agents", name, arguments)
+        for again in range(ASKED_AGAIN, -1, -1):
+            try:
+                got = self._connected().call("agents", name, arguments)
+                break
+            except wire.Lost:
+                if not again or name not in READS or self._ended:
+                    raise
         kind = loopback.answer_type(name)
         if isinstance(got, wire.Feed):
             return self._items(got, kind)
@@ -242,6 +264,12 @@ class SocketAgentAPI(Calls):
                 raise Refused(f"can't reach the agent layer's daemon at {path}: {exc}") from None
             if not self._start or self._ended:
                 raise Refused(f"no agent layer's daemon runs for {self._home} ({why})")
+            if self._start == WAIT:                         # the supervisor's to start: waited for
+                if time.time() > end:
+                    raise Refused(f"the agent service for {self._home} did not listen in {START_WAIT:g}s; its log: "
+                                  f"{wire.paths(self._home)['log']}")
+                time.sleep(RETRY)
+                continue
             if self._link is not None and not os.path.exists(wire.paths(self._home)["lock"]):
                 raise Gone(f"the home {self._home} is gone (its daemon's lock with it): no daemon started for it")
             if wire.running(self._home) is None and (started is None or started.poll() is not None):
@@ -311,7 +339,8 @@ class SocketAgentAPI(Calls):
         """The connection `link` closed, as the client ends: the daemon stopped with it (STOPS_WITH_PLATFORM) if it
         leaves no other connection to it."""
         alone = False
-        if not link.closed.is_set() and os.environ.get(STOPS_WITH_PLATFORM, "") not in ("", "0"):
+        if not link.closed.is_set() and os.environ.get(STOPS_WITH_PLATFORM, "") not in ("", "0") \
+                and not link.hello.get("supervised"):        # (the supervisor's: it ends with the platform there)
             try:
                 alone = link.call("daemon", "leave", {}, wait=10.0) == 0      # no other connection left
             except AgentAPIError:
