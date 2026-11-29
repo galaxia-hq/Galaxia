@@ -14,7 +14,8 @@
 // and its × beside either. Its button (beside its ×, where it can be minimized) and its own ask (ui.set_mode) go to
 // the layout. Its POPUPS (ui.popup) are popups.ts's.
 import { MARK, PROTOCOL } from "@galaxia/protocol";
-import { get, post } from "../../core/api/client";
+import { get } from "../../core/api/client";
+import type { JSONObject } from "@galaxia/kit/galaxia";
 import { contributions, galaxia, layout, type Offered } from "../../core/features";
 import type { AppListed, Apps, Instance } from "../../core/api/types";
 import { glyph } from "@galaxia/ui/glyphs";
@@ -86,7 +87,7 @@ if (typeof window !== "undefined") desktop()?.onReleased?.(() => openPanes.forEa
 
 /** A handler's call for the panel (the definition's panel handlers), from the page's own name for it: a link to
  * something in the app opened (its `link`), one of its notices clicked (`notice_opened`), any other intent (`intent`) --
- * handed to the panel over its own connection, by the platform (/api/apps/handle: api/panel_socket.py). */
+ * handed to the panel over its own connection, by the platform (the system tier's apps.handle: api/panel_socket.py). */
 function handlerOf(kind: string, data: Record<string, unknown>): [string, Record<string, unknown>] {
   if (kind === "link") return ["link", data];
   if (kind === "notice") return ["notice_opened", { where: data.where ?? null, id: data.id }];
@@ -256,9 +257,11 @@ export class AppPane {
   }
   private handle(kind: string, data: Record<string, unknown>): void {
     const [handler, args] = handlerOf(kind, data);
-    post("/api/apps/handle", { ...this.where(), conn: this.conn, handler, args }).catch((e: unknown) =>
-      console.error(`${this.app.label}: ${handler} not handed to its panel: ${(e as Error).message}`),
-    );
+    galaxia.system.apps
+      .handle(this.instance.gatherer, this.instance.id, this.conn, handler, { args: args as JSONObject })
+      .catch((e: unknown) =>
+        console.error(`${this.app.label}: ${handler} not handed to its panel: ${(e as Error).message}`),
+      );
   }
 
   /** (1.4) What apps offer on its frame: their [[menus]] at "panel" whose `when` holds of it (`app`, the app whose
@@ -292,12 +295,9 @@ export class AppPane {
    * connection (through the platform) -> whether it took it. */
   async drop(item: DragItem, x: number, y: number): Promise<boolean> {
     if (!this.conn) return false;
-    const got = await post<{ value?: unknown }>("/api/apps/handle", {
-      ...this.where(),
-      conn: this.conn,
-      handler: "drop",
-      args: { item, x: Math.round(x), y: Math.round(y) },
-    });
+    const got = (await galaxia.system.apps.handle(this.instance.gatherer, this.instance.id, this.conn, "drop", {
+      args: { item, x: Math.round(x), y: Math.round(y) } as unknown as JSONObject,
+    })) as { value?: unknown } | null;
     return got?.value === true;
   }
 

@@ -1575,10 +1575,10 @@
     "apps.handle": {
       "where": "both",
       "params": {"group": "string", "id": "string", "panel": "string", "handler": "string", "args?": "object"},
-      "returns": "null",
+      "returns": "object",
       "capability": "layout",
       "stream": false,
-      "doc": "a handler of the instance's panel on connection `panel` called -- intent {kind, data}, link {form, values, part}, notice_opened {where, id} -- as the page hands a panel what the user did (the page's frame host's)"
+      "doc": "a handler of the instance's panel on connection `panel` called -- intent {kind, data}, link {form, values, part}, notice_opened {where, id}, drop {item, x, y} -- as the page hands a panel what the user did (the page's frame host's) -> {value}: for `drop`, whether the panel took it (waited for), else none"
     },
     "config.read": {
       "where": "both",

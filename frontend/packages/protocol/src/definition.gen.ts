@@ -1305,7 +1305,7 @@ export const TYPED: Readonly<{
     "apps.handle": {
       where: "both",
       params: { group: "string", id: "string", panel: "string", handler: "string", "args?": "object" },
-      returns: "null",
+      returns: "object",
       capability: "layout",
       stream: false,
     },

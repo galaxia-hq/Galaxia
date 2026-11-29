@@ -59,8 +59,9 @@ export function appOrigin(name: string): string {
 }
 /** The panel's own connection to the platform (application_layer/server/api/panel_socket.py), played by the test for
  * an instance the test made up (the platform knows none such, so it refuses the panel's): its hellos, its message
- * stream, and each handler's call the page hands it (/api/apps/handle) passed on to it, as the platform would. Calls
- * are answered null. */
+ * stream, and each handler's call the page hands it (the system tier's apps.handle, on the page's own connection to
+ * its origin's /_galaxia/ws, which is passed through to the platform but for those) passed on to it, as the platform
+ * would. Calls are answered null. */
 export async function fakePanelSocket(page: Page, instance: string) {
   const conn = `fake-${instance}`;
   let socket: WebSocketRoute | null = null;
@@ -85,18 +86,34 @@ export async function fakePanelSocket(page: Page, instance: string) {
       });
     },
   );
-  await page.route("**/api/apps/handle", async (route) => {
-    const b = route.request().postDataJSON() as {
-      conn: string;
-      handler: string;
-      args: unknown;
-    };
-    if (b.conn !== conn) return route.fallback();
-    socket?.send(
-      JSON.stringify({ id: (ids += 2), call: b.handler, args: b.args }),
-    );
-    await route.fulfill({ json: {} });
-  });
+  // the page's own connection (no query: a panel's names its instance)
+  await page.routeWebSocket(
+    (url) => url.pathname === "/_galaxia/ws" && !url.search,
+    (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((raw) => {
+        const m =
+          typeof raw === "string" && raw.startsWith("{")
+            ? (JSON.parse(raw) as {
+                id?: number;
+                call?: string;
+                args?: { panel?: string; handler?: string; args?: unknown };
+              })
+            : null;
+        if (m?.call !== "apps.handle" || m.args?.panel !== conn)
+          return server.send(raw);
+        socket?.send(
+          JSON.stringify({
+            id: (ids += 2),
+            call: m.args.handler,
+            args: m.args.args ?? {},
+          }),
+        );
+        ws.send(JSON.stringify({ reply: m.id, value: {} }));
+      });
+      server.onMessage((raw) => ws.send(raw));
+    },
+  );
 }
 /** App `name`'s panel's frame: the first on its origin (its panel's, before any frame of its own in it). */
 export function appFrame(page: Page, name: string): Frame | undefined {
