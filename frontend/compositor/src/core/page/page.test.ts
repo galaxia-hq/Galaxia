@@ -1,7 +1,7 @@
 // The page's shared parts (core/page/): its state in its store, the nodes it builds, what it looks up in its home, an
 // actor's avatar as it draws it.
 import { afterEach, describe, expect, it } from "vitest";
-import { actorOf, gathererOf, homeOf } from "../api/testing";
+import { actorOf, gathererOf, homeOf } from "../galaxia/testing";
 import { usePage } from "../store/page";
 import { avatarMode, bareAvatar, keepAvatarMode } from "./avatar";
 import { el, signature, svgEl } from "./dom";

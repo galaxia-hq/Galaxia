@@ -3,7 +3,7 @@
 // every APPS_READ ms (`now`: at once; -> once read), the page drawn again where they changed (home.ts's homeDrawn). What
 // the layout knows of a group's apps -- a task's panels, a tab's, an app's place -- it reads here. (The Sidebar reads
 // its own, apps.list of a group, in its frame.)
-import type { Apps, Instance } from "../../core/api/types";
+import type { Apps, Instance } from "../../core/model/types";
 import { appsKnown, appsRead, newerTasks, type Known } from "../../core/model/home-read";
 import type { PageHome } from "../../core/page/types";
 import { L, renderAgents, snap, state } from "./link";

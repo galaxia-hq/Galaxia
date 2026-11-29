@@ -7,8 +7,8 @@
 // passed on as they came and the home let go of -- the panel's own follower asks for the whole home again where they
 // don't fit its own, as for any follower.
 import type { Page, WebSocketRoute } from "@playwright/test";
-import { applyHomePatch, PatchError } from "../src/core/api/home-patch";
-import type { HomeChange } from "../src/core/api/types";
+import { applyHomePatch, PatchError } from "@galaxia/protocol";
+import type { HomeChange } from "../src/core/model/types";
 import { appOrigin, PASS, Refusal, type CallGo } from "./test";
 
 type Args = Record<string, unknown>;

@@ -3,9 +3,9 @@
 // change doesn't fit it; followed again a second after the platform ends it (restarting) -- asked as the page's script
 // starts, where it asked GET /api/home before. (Not from the page's head, as the Sidebar asks its own: asked there, the
 // home is read while the server still serves the page's script, and the first draw came ~3 ms later -- DESIGN.md, step
-// 12's phase 3.) Each home handed to the page as a copy of its own (core/store/home.ts). The home alone: what an actor's pane shows -- its conversation
-// (Chat's backend's), what ag recorded of its calls (agents.view) -- Chat's panel follows itself (apps/chat), so the
-// follow is the same whichever actors the panes show. Stopped while paused.
+// 12's phase 3.) Each home handed to the page as a copy of its own (core/store/home.ts). The home alone: what an actor's
+// pane shows -- its conversation (Chat's backend's), what ag recorded of its calls (agents.view) -- Chat's panel follows
+// itself (apps/chat), so the follow is the same whichever actors the panes show. Stopped while paused.
 import { followHome, type HomeFollow, type Watching } from "@galaxia/kit/home";
 import { galaxia } from "../../core/features";
 import { HomeCopies } from "../../core/store";

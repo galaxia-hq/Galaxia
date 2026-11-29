@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { applyHomePatch } from "@galaxia/protocol";
 import { describe, expect, it } from "vitest";
-import type { Home, HomeChange } from "../api/types";
+import type { Home, HomeChange } from "../model/types";
 import { HomeCopies } from "./home";
 
 interface Cases {
@@ -14,7 +14,10 @@ interface Cases {
 }
 const fixtures = (): Cases =>
   JSON.parse(
-    fs.readFileSync(path.join(import.meta.dirname, "..", "api", "fixtures", "home-patches.json"), "utf8"),
+    fs.readFileSync(
+      path.join(import.meta.dirname, "../../../../packages/protocol/src/fixtures/home-patches.json"),
+      "utf8",
+    ),
   ) as Cases;
 
 const AGENT = (channel: string, more: Record<string, unknown> = {}) => ({ channel, status: "idle", last: 1, ...more });

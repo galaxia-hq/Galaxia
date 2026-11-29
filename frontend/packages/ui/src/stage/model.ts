@@ -25,7 +25,7 @@ import {
   type Work as Summary,
 } from "./step";
 
-/** An actor, as far as the stage reads it (the home's: the page's core/api/types.ts's Actor): its channel, its avatar,
+/** An actor, as far as the stage reads it (the home's: the page's core/model/types.ts's Actor): its channel, its avatar,
  * hue and motion, whether its model's calls are failing (any record of it), when it last did something. */
 export interface StageActor {
   channel: string;

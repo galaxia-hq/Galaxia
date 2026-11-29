@@ -58,7 +58,7 @@ export default tseslint.config(
       `${PANELS}/dist/`,
       `${PANELS}/src/core/api/types.gen.ts`,
       "apps/*/backend/dist/",
-      `${PAGE}/src/core/api/types.gen.ts`,
+      `${PAGE}/src/core/model/schema.gen.ts`,
       "{agent_layer,application_layer,home_kit,tests}/",
     ],
   },

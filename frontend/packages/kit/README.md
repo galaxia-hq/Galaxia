@@ -13,7 +13,7 @@ What every app's panel is built with, served by Galaxia to each panel on its own
 | `src/snapshot.ts`                     | a first party panel in a snapshot (`@galaxia/kit/snapshot`'s `snapshotConnect`): no server, so the panel's snapshot build connects to a `FakeGalaxia` fed the snapshot's home, what it asks of the page asked of the snapshot's page (its `SnapshotHost`) -- the Sidebar's |
 
 `node build.mjs` builds what is served into `application_layer/server/panel_kit/` (the page's build runs it). The page's
-own client (the compositor's `core/api/galaxia.ts`) is built from the same tables and connection as `galaxia.js`.
+own client (the compositor's `core/galaxia/galaxia.ts`) is built from the same tables and connection as `galaxia.js`.
 
 ## FakeGalaxia: a panel's unit tests
 

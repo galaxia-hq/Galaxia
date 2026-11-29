@@ -1,7 +1,7 @@
 // What the page's modules share of the home and of the page itself (core/page/): the home as the stream sends it -- its
-// types generated from the server's schema (core/api/types.ts), with what the page adds to them --; an actor's pane and
+// types generated from the server's schema (core/model/types.ts), with what the page adds to them --; an actor's pane and
 // the panes beside it; the page's state.
-import type * as api from "../api/types";
+import type * as api from "../model/types";
 
 /** An actor's place: its gatherer (group) and channel. */
 export type At = [string, string];

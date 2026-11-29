@@ -5,8 +5,8 @@
 // connection -- taken by the test (`groupsCalls`); the home it follows (home.watch) and the apps' manifests (apps.list)
 // changed on their way as the list's are (`groupsHome`).
 import type { FrameLocator, Locator, Page, WebSocketRoute } from "@playwright/test";
-import { applyHomePatch } from "../src/core/api/home-patch";
-import type { HomeChange } from "../src/core/api/types";
+import { applyHomePatch } from "@galaxia/protocol";
+import type { HomeChange } from "../src/core/model/types";
 import { panelRouted, type PanelRouted } from "./panel-as";
 import { appOrigin, expect, homeStill, pageHomeRouted } from "./test";
 

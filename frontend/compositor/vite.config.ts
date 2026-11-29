@@ -40,7 +40,7 @@ export default defineConfig({
       // the Host kept as the page's, as the platform's own-page check (server.py's own_page) expects
       ["/api", "/avatars", "/icons", "/manifest.webmanifest", "/vendor", "/views", "/apps", "/_galaxia"].map((p) => [
         p,
-        // ws: the page's own connection, /_galaxia/ws (core/api/galaxia.ts)
+        // ws: the page's own connection, /_galaxia/ws (core/galaxia/galaxia.ts)
         { target: platform, changeOrigin: false, ws: true },
       ]),
     ),
