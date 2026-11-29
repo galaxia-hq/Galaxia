@@ -136,7 +136,6 @@ export function renderPanes(): void {
  * from the page's own (its home followed: connect). Nothing else on the page is moved: an app's frame moved is a frame
  * loaded again. */
 function addPane(id: string, at: number): OtherPane {
-  const next = frames.others[at]; // (made before this one: its node, this one's put before it)
   const p = paneFrame(id, newPane(), at) as OtherPane; // (its actor, view and width: its entry's in the store)
   p.close.addEventListener("click", () => {
     workClosed(p.node);
@@ -145,7 +144,9 @@ function addPane(id: string, at: number): OtherPane {
   p.node.addEventListener("pointerdown", () => focusPane(p), true);
   p.top.draggable = true; // dragged by its head (moves.ts's MOVE_FROM)
   watchTop(p.head, p);
-  document.getElementById("panes")!.insertBefore(p.node, next ? next.node : null);
+  // after the others, and kept there: its place among them its `order` (layout) -- a pane's element moved is its Chat's
+  // frame loaded again
+  document.getElementById("panes")!.append(p.node);
   framesChanged(); // (the others' told: one beside them now)
   void paneGiven(p);
   return p;
@@ -198,12 +199,9 @@ const keepingTab = (p: OtherPane): string | null => {
 const heldPane = (g: string, c: string): OtherPane | undefined => frames.held.find((p) => isAt([p.g, p.c], g, c));
 // a pane held out of sight shown again at place `at` among the panes beside: placed first, then shown (place.ts)
 function backPane(p: OtherPane, at: number): void {
-  const next = frames.others[at];
-  paneBack(p, at);
+  paneBack(p, at); // (its element where it is, never moved: its place among the others its `order`, layout)
   p.node.classList.add("lay-away");
   p.node.classList.remove("lay-held");
-  if (p.node.nextElementSibling !== (next ? next.node : null))
-    document.getElementById("panes")!.insertBefore(p.node, next ? next.node : null); // (where it goes now)
   watchTop(p.head, p);
   framesChanged(); // (it and the others told: beside each other again)
   void paneGiven(p);
@@ -257,8 +255,9 @@ export async function closeHerePane(): Promise<unknown> {
   void renderLayout(herePlan(openNow())); // out of sight, closed by the reader; an app of its task selected
   if (k && tasksLaidOut.has(k)) rememberTask(k);
 }
-/** The panes' widths (each its share, `size`), which is in focus, and whether the page is split at all: split, each
- * pane's head says whose it is, and has its ×. Placed so (placeWork). */
+/** The panes' widths (each its share, `size`) and order (each one's element kept where it was made, in the order made:
+ * CSS's `order` puts them in the page's, where its stylesheet lays them out), which is in focus, and whether the page is
+ * split at all: split, each pane's head says whose it is, and has its ×. Placed so (placeWork). */
 export function layout(): void {
   const split = frames.others.length > 0;
   document.getElementById("panes")!.classList.toggle("split", split);
@@ -266,6 +265,7 @@ export function layout(): void {
     p.node.style.flexGrow = split ? String(p.size) : "";
     p.node.classList.toggle("focused", p === focusedPane() && !appSelected());
   }
+  frames.others.forEach((p, i) => (p.node.style.order = String(i + 1)));
   placeWork();
   for (const p of allPanes()) {
     p.drawn.who = null;

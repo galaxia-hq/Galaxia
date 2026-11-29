@@ -48,9 +48,13 @@ export const appMarkNode = (a: AppManifest): HTMLElement =>
 /** An app item's instance, as the apps' host gave the list it. */
 export const instOf = (o: AppItem | null | undefined): Instance | null => (o?.inst as Instance | null) || null;
 const topRowEl = () => document.getElementById("top-row")!;
-/** The apps' panels' widths, and the work area placed. */
+/** The apps' panels' widths and order (each one's element kept where it was made, in the order made: CSS's `order` puts
+ * them in the store's, where the page's stylesheet lays them out), and the work area placed. */
 function topLayout(): void {
-  for (const p of frames.apps) p.node.style.flexGrow = String(p.size);
+  frames.apps.forEach((p, i) => {
+    p.node.style.flexGrow = String(p.size);
+    p.node.style.order = String(i);
+  });
   placeWork();
 }
 
@@ -91,9 +95,8 @@ export function swapAppPane(p: AppPanel, inst: Instance): AppPanel | null {
   queueMicrotask(() => goneHere(was)); // (its key in the group it left)
   instCache.set(inst.id, inst);
   store.update(model.swapApp, p.instance.id, { app: p.app.name, instance: inst.id, g: inst.gatherer });
-  const q = addAppPane(p.app, inst, p.size, p.held, i); // made at the row's end: put where p was
+  const q = addAppPane(p.app, inst, p.size, p.held, i); // in p's place among the panels (its element the row's last)
   q.kept = p.kept || null;
-  topRowEl().insertBefore(q.node, p.node);
   appGone(p);
   p.panel.destroy();
   p.node.remove();
