@@ -2179,6 +2179,13 @@ the page's first home.watch item. The compositor's homeAs, homeRouted and homeSt
 the idiom "streamsAsRequests + /api/stream aborted" now homeStill). The app repositories' tests (galaxia-browser's
 browserActors, galaxia-latex's claudeRuns, galaxia-notes' three) fake it through pageHomeAs where the Galaxia
 installed has it, on the old routes otherwise.
+As built, measured again (base 29186e73 -> phase 3, the machine loaded by another worker's three engines, load
+22-30, so each of 9 rounds' numbers spread wide): a screen tab switched 31.5 (32.1) -> 31.4 (32.3), a bar's move 12.9
+-> 12.8, the page's JS heap 12.7 -> 13.0 MB (12.8 -> 12.7 in a quieter run of 4 rounds), every shipped panel open
+396.7 -> 392.0 MB, 10 renderers; the first draw, loaded, the tab bar 80.7 -> 86.1 and a new tab's 81.1 -> 76.8, the
+Sidebar's rows 145.4 -> 142.5, Chat's pane 273 -> 270 (base 71-109, phase 3 74-102: the quiet run above is the one
+that tells them apart). The desktop app's e2e passed whole (browser.spec's 701 and 803 among them, the user's app not
+in front this time).
 
 
 #### Steps 16-21: one repo, the plan
