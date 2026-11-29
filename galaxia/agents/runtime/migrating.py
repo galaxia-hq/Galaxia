@@ -15,8 +15,8 @@ import sys
 import threading
 from typing import Callable, List, Optional
 
-from agent_layer.log import data
-from agent_layer.runtime import sessions
+from galaxia.agents.log import data
+from galaxia.agents.runtime import sessions
 from galaxia.agents.store import db as store
 
 OLD_TABLES = ("_pending", "_recaps", "_names", "_touches")

@@ -129,7 +129,7 @@ class PlatformTest(unittest.TestCase):
     """What the platform makes of agy's events: Chat's parts, its notes and command labels, what it answers with."""
 
     def test_its_calls_and_results_drawn(self):
-        from agent_layer.log import data
+        from galaxia.agents.log import data
         [call] = data.parts("tool_call", json.dumps(RUN), None, harness="antigravity")
         self.assertEqual({k: call[k] for k in ("kind", "id", "name", "input")},
                          {"kind": "call", "id": "call_9", "name": "run_command", "input": RUN["parts"][0]["functionCall"]["args"]})
@@ -142,7 +142,7 @@ class PlatformTest(unittest.TestCase):
 
     def test_a_subagents_message_a_report_and_its_calls_labelled(self):
         from galaxia.agents.harnesses import Kind
-        from agent_layer.log import data, readings
+        from galaxia.agents.log import data, readings
         note = lambda event: data.parts("context", json.dumps(event), None, None, "antigravity")[0]   # noqa: E731
         said = note(REPORT)["said"]                     # (Chat's view shows a report by this: its backend's `note`)
         self.assertEqual((said["kind"], said["detail"]["from"], said["detail"]["text"]),
@@ -153,8 +153,8 @@ class PlatformTest(unittest.TestCase):
         self.assertEqual(readings.label(call(ASK), ""), "Ask: Which color do you like? + 1 more")
 
     def test_what_it_asks_is_answered_by_its_own_dialog(self):
-        from agent_layer.log import data
-        from agent_layer.runtime import answers
+        from galaxia.agents.log import data
+        from galaxia.agents.runtime import answers
         ask = data.ask_view({"kind": "question", "call": "c", **AGY.read(AGY.items([ASK]))[0].tool.ask}, "antigravity")
         self.assertEqual(ask["harness"], "antigravity")
         self.assertEqual(answers.expected(ask, {"answers": [{"options": [1]}, {"options": [0]}]}),

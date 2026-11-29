@@ -20,12 +20,12 @@ from application_layer.server import mcp  # noqa: E402
 
 PLATFORM = os.path.join(ROOT, "application_layer", "server")
 #: Where stage 3 moved part of the platform's code: the agent layer's packages, and the home's kit both layers use.
-MOVED_TO = ("agent_layer/log", "agent_layer/state", "agent_layer/runtime", "agent_layer/coordination", "galaxia/agents/store")
+MOVED_TO = ("galaxia/agents/log", "galaxia/agents/state", "galaxia/agents/runtime", "galaxia/agents/coordination", "galaxia/agents/store")
 #: Galaxia's commands an agent runs, in ag (ag/: a dependency in steps 14-15, back in since step 16): `ag actors`,
 #: `ag apps`, and agapps.
 CLI = ("ag/cli/actors.py", "ag/cli/apps.py", "ag/cli/pylib/agapps.py")
 #: What agents are told by the host: the coordinator agent's instructions, and the guide every actor is given (ag's).
-TOLD = ("agent_layer/coordination/gatherer_agent.md", "ag/ag_policies/proactive_context_manager/core/prompts.py")
+TOLD = ("galaxia/agents/coordination/gatherer_agent.md", "ag/ag_policies/proactive_context_manager/core/prompts.py")
 #: The page's code, the packages it is built on and the desktop app's (TypeScript; its tests, and what is generated,
 #: aside).
 PAGE = ("frontend/compositor/src", "frontend/packages", "frontend/desktop/src")

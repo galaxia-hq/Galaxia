@@ -33,13 +33,13 @@ from typing import Any, Callable, List, Optional, Tuple
 from galaxia.agents import harnesses
 from galaxia.agents.model.records import Agent
 from galaxia.agents.model.types import ToolServer
-from agent_layer.runtime import actions, answers, facts, launch, sessions
-from agent_layer.runtime.drivers import held
-from agent_layer.runtime.drivers.headless import HeadlessAgent
-from agent_layer.runtime.drivers.later import Later
-from agent_layer.runtime.drivers.terminal import Terminal
-from agent_layer.runtime.errors import NotAtBox, SessionError
-from agent_layer.runtime import ptys
+from galaxia.agents.runtime import actions, answers, facts, launch, sessions
+from galaxia.agents.runtime.drivers import held
+from galaxia.agents.runtime.drivers.headless import HeadlessAgent
+from galaxia.agents.runtime.drivers.later import Later
+from galaxia.agents.runtime.drivers.terminal import Terminal
+from galaxia.agents.runtime.errors import NotAtBox, SessionError
+from galaxia.agents.runtime import ptys
 from galaxia.agents.store import agents, db as store
 
 IDLE_SECONDS = 30.0                # a runner's thread with no command this long ends; the next command starts another
@@ -447,7 +447,7 @@ class Runner:
                 raise SessionError("the platform doesn't run this session's terminal. Answer it in the terminal that does.")
             if t.answering:
                 raise SessionError("an answer is already being typed")
-            from agent_layer.log import data         # data imports the runtime
+            from galaxia.agents.log import data         # data imports the runtime
             typed = max(t.typed or 0, data.typed_at(self._now("group") or "", sid) or 0)
             if typed and ask.get("at") and typed >= ask["at"]:      # here, or as the gatherer kept it (terminal_input)
                 raise SessionError("something was typed in the terminal since the question appeared. Answer it there.")

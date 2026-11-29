@@ -16,11 +16,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from followed import Followed  # noqa: E402
 from galaxia.agents import harnesses  # noqa: E402
-from agent_layer.log import data  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 from galaxia.agents.model.types import StatusCode  # noqa: E402
-from agent_layer.state import follow, live  # noqa: E402
-from agent_layer.state import step as reducer  # noqa: E402
+from galaxia.agents.state import follow, live  # noqa: E402
+from galaxia.agents.state import step as reducer  # noqa: E402
 
 NOTICE = ("[SYSTEM NOTIFICATION - NOT USER INPUT]\nThis is an automated background-task event, NOT a message from the "
           "user.\n\n<task-notification>\n<task-id>{id}</task-id>\n<tool-use-id>toolu_x</tool-use-id>\n{rest}"

@@ -21,7 +21,7 @@ import subprocess
 import tomllib
 from typing import Any, Dict, List, Optional
 
-from agent_layer.runtime import launch, sessions
+from galaxia.agents.runtime import launch, sessions
 from galaxia.agents.store import home
 
 #: The environment variables that override the model's settings in the file, for the processes that have them.

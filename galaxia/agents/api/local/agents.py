@@ -15,9 +15,9 @@ import sqlite3
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from galaxia.agents import harnesses
-from agent_layer.coordination import coordination, groups, naming
-from agent_layer.log import data
-from agent_layer.runtime import sessions
+from galaxia.agents.coordination import coordination, groups, naming
+from galaxia.agents.log import data
+from galaxia.agents.runtime import sessions
 
 from galaxia.agents.model.errors import NotFound, Refused
 from galaxia.agents.model.types import COORDINATOR, AgentId, Harness, Renamed, Sent, StartSpec, Started, Version

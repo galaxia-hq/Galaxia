@@ -1,6 +1,6 @@
 """Galaxia's home, and what the platform keeps in it (DESIGN.md, "The end": step 13, and Galaxia's own home). Galaxia's
 home is its own, apart from the user's own ag and anything else of theirs: GALAXIA_HOME, else ~/.galaxia, or the one
-`galaxia --home DIR` names (agent_layer.api.where). AG_HOME and ~/.ag are never read. Laid out:
+`galaxia --home DIR` names (galaxia.agents.api.where). AG_HOME and ~/.ag are never read. Laid out:
 
     ag/                   ag's home (where.ag_home()): AG_HOME of every agent Galaxia starts and of the platform's
                           own processes -- the groups' databases, config.toml, listeners/, hook_server/, logs/,
@@ -25,7 +25,7 @@ home is its own, apart from the user's own ag and anything else of theirs: GALAX
     agent_layer/          the agent layer's own: agent.db, gatherer_agent.md, its sessions' logs, bin/ag (the ag its
                           agents run: galaxia/agents/store/own.py) -- which the application never opens
     agent.sock, agent-daemon.lock, agent-daemon.pid
-                          the home's agent daemon (agent_layer/api/wire.py's `paths`: the socket of a home at a
+                          the home's agent daemon (galaxia/agents/api/wire.py's `paths`: the socket of a home at a
                           path too long for one is in the temporary folder)
     desktop/              the desktop app's profile (frontend/desktop/src/profile.ts)
 
@@ -38,7 +38,7 @@ import os
 import uuid
 from typing import Optional
 
-from agent_layer.api import where
+from galaxia.agents.api import where
 
 DATABASE = "galaxia.db"
 SETTINGS = "app_settings.json"

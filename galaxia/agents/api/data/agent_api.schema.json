@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/szeighami/Galaxia/agent_layer/api/data/agent_api.schema.json",
+  "$id": "https://github.com/szeighami/Galaxia/galaxia/agents/api/data/agent_api.schema.json",
   "title": "AgentAPI as data",
-  "description": "agent_api.json's format: every call the application makes of the agent layer (AgentAPI's, and the transitional ones DESIGN.md lists), the types they take and answer, the errors, and what crosses the other way over the agent layer's socket -- the services the application registers, whose calls the daemon makes and whose events the application tells -- and the daemon's own calls. Calls and types are named in order: a call's parameters as Python takes them, positional first, then those named alone (`keyword`); a record's fields as its constructor takes them. agent_layer/api/definition.py says what each type expression means and how a value of it goes as JSON (types.py's `plain`, `typed`); DESIGN.md's \"The socket\" says how a call goes.",
+  "description": "agent_api.json's format: every call the application makes of the agent layer (AgentAPI's, and the transitional ones DESIGN.md lists), the types they take and answer, the errors, and what crosses the other way over the agent layer's socket -- the services the application registers, whose calls the daemon makes and whose events the application tells -- and the daemon's own calls. Calls and types are named in order: a call's parameters as Python takes them, positional first, then those named alone (`keyword`); a record's fields as its constructor takes them. galaxia/agents/api/definition.py says what each type expression means and how a value of it goes as JSON (types.py's `plain`, `typed`); DESIGN.md's \"The socket\" says how a call goes.",
   "type": "object",
   "required": ["protocol", "groups", "errors", "types", "calls", "services", "daemon"],
   "additionalProperties": false,

@@ -1,4 +1,4 @@
-"""AgentAPI through JSON (agent_layer/api/loopback.py): each call's arguments and answer go as JSON, as over the agent
+"""AgentAPI through JSON (galaxia/agents/api/loopback.py): each call's arguments and answer go as JSON, as over the agent
 layer's socket -- values made again by their declared types, errors by their kind, a feed's items one by one -- and
 nothing of the agent side is reached through it. Then a platform served with GALAXIA_AGENT_API=loopback answers its
 routes as it does in one process: the boundary holds nothing live."""
@@ -17,13 +17,13 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from agent_layer.api import (AgentAPI, AgentAPIError, Invalid, NotFound,  # noqa: E402
-                             Refused, Ring, Sent, StartSpec, Started, loopback)
-from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.api import (AgentAPI, AgentAPIError, Invalid, NotFound, Refused, Ring, Sent, StartSpec, Started,
+                                loopback)
+from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.records import Agent  # noqa: E402
-from agent_layer.api.local.rings import RingsHub  # noqa: E402
-from agent_layer.api.local.testing import local, parts as agent_parts, version as agent_version  # noqa: E402
-from agent_layer.log import data  # noqa: E402
+from galaxia.agents.api.local.rings import RingsHub  # noqa: E402
+from galaxia.agents.api.local.testing import local, parts as agent_parts, version as agent_version  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
 from application_layer.server import hub as application_hub  # noqa: E402
 import test_local_api_organization  # noqa: E402
 
@@ -66,8 +66,8 @@ class LoopbackTest(unittest.TestCase):
         for live in ("parts", "hub", "settled", "_version"):
             with self.subTest(live), self.assertRaises(AttributeError):
                 getattr(self.api, live)
-        from agent_layer.api.calls import Calls
-        from agent_layer.api.client import SocketAgentAPI
+        from galaxia.agents.api.calls import Calls
+        from galaxia.agents.api.client import SocketAgentAPI
         for kind in (loopback.Loopback, SocketAgentAPI):            # each the generated call, none its own words
             self.assertEqual({n for n in loopback.CALLS if getattr(kind, n) is not getattr(Calls, n)}, set())
         self.assertIs(local(self.api), self.local)                   # the tests' way to the agent side, only theirs
@@ -132,7 +132,7 @@ class LoopbackTest(unittest.TestCase):
         self.assertEqual(list(rings), [])
 
     def test_a_feed_too_far_behind_starts_from_everything_changed(self):
-        with mock.patch("agent_layer.api.local.rings.KEPT", 2):
+        with mock.patch("galaxia.agents.api.local.rings.KEPT", 2):
             hub = RingsHub()
         api = loopback.Loopback(LocalAgentAPI(AgentParts(sessions=None, hub=hub)))
         for _ in range(4):

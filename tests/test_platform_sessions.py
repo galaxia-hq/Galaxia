@@ -1,4 +1,4 @@
-"""Sessions started from the platform (agent_layer/runtime/sessions.py): its table, the agent it runs
+"""Sessions started from the platform (galaxia/agents/runtime/sessions.py): its table, the agent it runs
 for each through ag -- here a fake ag that answers each message with a result line -- and the
 server's endpoints for them. No real agent runs."""
 import base64
@@ -26,15 +26,15 @@ from application_layer.server import application_side, avatars, hiding, saved, s
 from application_layer.server import store as application_store  # noqa: E402
 from application_layer.server.apps import organize  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
-from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
-from agent_layer.coordination import folders  # noqa: E402
-from agent_layer.log import data  # noqa: E402
-from agent_layer.runtime import actions, runner, sessions  # noqa: E402
-from agent_layer.runtime.drivers import terminal  # noqa: E402
-from agent_layer.state import step as reducer  # noqa: E402
-from agent_layer.state.live import Hub  # noqa: E402
-from agent_layer.api import Invalid, Refused  # noqa: E402
-from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
+from galaxia.agents.coordination import folders  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.runtime import actions, runner, sessions  # noqa: E402
+from galaxia.agents.runtime.drivers import terminal  # noqa: E402
+from galaxia.agents.state import step as reducer  # noqa: E402
+from galaxia.agents.state.live import Hub  # noqa: E402
+from galaxia.agents.api import Invalid, Refused  # noqa: E402
+from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.types import Contributions, ToolServer  # noqa: E402
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.base import Box  # noqa: E402
@@ -137,7 +137,7 @@ class SessionsBase(unittest.TestCase):
 
     def keeps_log(self, group="g"):
         """`group`'s log made, in a home ag's own code writes in -- what the agent layer writes there in its process
-        (agent_layer/log/writer.py: an actor's name, what Chat sent): ag's settings' catalog (its template) in
+        (galaxia/agents/log/writer.py: an actor's name, what Chat sent): ag's settings' catalog (its template) in
         config.toml beside the platform's, and the group's database, which ag's first insert sets up."""
         from ag.ag_harness.home import TEMPLATE
         self.catalog = TEMPLATE + "\n"

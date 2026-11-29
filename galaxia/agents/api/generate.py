@@ -1,4 +1,4 @@
-"""`python -m agent_layer.api.generate [--check]`: calls.py written from AgentAPI's data (data/agent_api.json, as
+"""`python -m galaxia.agents.api.generate [--check]`: calls.py written from AgentAPI's data (data/agent_api.json, as
 definition.py reads it) -- the AgentAPI Protocol, the client's calls and the tables the loopback, the socket client and
 the daemon type each call by (calls.py's own doc). `--check`: exit 1, saying so, when calls.py is not what the data
 makes now; tests/test_agent_api.py checks it too. Standard library only."""
@@ -15,11 +15,11 @@ from .definition import load, python
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "calls.py")
 #: The agent layer's model (galaxia/agents/model/): the types the calls take and answer, and the application's side
-MODEL = os.path.join(os.path.dirname(os.path.dirname(HERE)), "galaxia", "agents", "model")
+MODEL = os.path.join(os.path.dirname(HERE), "model")
 MODEL_PACKAGE = "galaxia.agents.model"
 WIDTH = 120
 
-HEAD = '''"""AgentAPI's calls, typed: GENERATED from data/agent_api.json by `python -m agent_layer.api.generate` -- not edited by
+HEAD = '''"""AgentAPI's calls, typed: GENERATED from data/agent_api.json by `python -m galaxia.agents.api.generate` -- not edited by
 hand (`--check`, and tests/test_agent_api.py, fail when it is stale). What the data says, as Python takes it
 (definition.py):
 
@@ -256,7 +256,7 @@ def main(argv=None) -> int:
         except FileNotFoundError:
             now = None
         if now != text:
-            print(f"{OUT} is not what data/agent_api.json makes: python -m agent_layer.api.generate", file=sys.stderr)
+            print(f"{OUT} is not what data/agent_api.json makes: python -m galaxia.agents.api.generate", file=sys.stderr)
             return 1
         return 0
     with open(OUT, "w", encoding="utf-8") as fh:

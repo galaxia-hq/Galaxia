@@ -32,14 +32,14 @@ from ag.cli.pylib import agapps  # noqa: E402
 from application_layer.installer import finding, installing  # noqa: E402
 from application_layer.server import access, app_host, app_settings, server, task_links, tasks, tool_gateway  # noqa: E402
 from application_layer.server.apps import calls as app_calls, capabilities as app_capabilities, pane  # noqa: E402
-from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
-from agent_layer.log import data  # noqa: E402
-from agent_layer.runtime import sessions  # noqa: E402
+from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.model.records import Agent  # noqa: E402
 from galaxia_interface.events import context_stream  # noqa: E402
 from application_layer.server.app_backend import AppError, Caller  # noqa: E402
 from galaxia.agents.store import home  # noqa: E402
-from agent_layer.api import where  # noqa: E402
+from galaxia.agents.api import where  # noqa: E402
 from channels import ch  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
 import socket_mode  # noqa: E402
@@ -595,7 +595,7 @@ class GalaxiaCallsTest(HostBase):
         self.assertEqual(self.host.agents_of(self.i), ["c2"])
 
     def test_a_message_to_the_gatherer_goes_to_its_coordinator_agent_started_if_it_has_none(self):
-        from agent_layer.api import COORDINATOR, Started
+        from galaxia.agents.api import COORDINATOR, Started
         sent, started = [], []
 
         class Messenger:

@@ -1,6 +1,6 @@
 """The reducer run over a home from its start, read-only:
 
-    python -m agent_layer.state.replay [--home H] [--group G] [--show N]
+    python -m galaxia.agents.state.replay [--home H] [--group G] [--show N]
 
 prints the home's agents now by status -- as the home lists them (data.py's words) and as the reducer has them
 (StatusCode) -- and, where a platform kept the reducer's snapshot (follow.py: `agent_states`, `agent_state_rows` in
@@ -22,8 +22,8 @@ import sys
 import time
 from typing import Any, Dict, Iterator, List, Optional
 
-from agent_layer.log import data, tail
-from agent_layer.runtime import sessions
+from galaxia.agents.log import data, tail
+from galaxia.agents.runtime import sessions
 from galaxia.agents.store import home, db as store
 
 from . import follow
@@ -157,7 +157,7 @@ def _replayed_to(conn, last_row: int) -> Dict[str, reducer.Tracked]:
 # ---- the command
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m agent_layer.state.replay", description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(prog="python -m galaxia.agents.state.replay", description=__doc__.split("\n\n")[0])
     parser.add_argument("--home", help="Galaxia's home to read, ag's in it (default: GALAXIA_HOME, else ~/.galaxia)")
     parser.add_argument("--group", help="one group's agents only")
     parser.add_argument("--show", type=int, default=50, help="the most disagreements printed (default 50)")

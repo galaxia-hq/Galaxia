@@ -6,7 +6,7 @@
 
 import contextlib
 
-from agent_layer.runtime import sessions
+from galaxia.agents.runtime import sessions
 
 from galaxia.agents.model.errors import Refused
 

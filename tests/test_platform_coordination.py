@@ -1,4 +1,4 @@
-"""Actors talking to one another and the gatherer agent (agent_layer/coordination/coordination.py): the envelope a
+"""Actors talking to one another and the gatherer agent (galaxia/agents/coordination/coordination.py): the envelope a
 message goes in, the gatherer agent's role and instructions as its sessions are run with them, what `ag actors` asks
 (ag/cli/actors.py) and how the platform answers -- each message typed to its receiver as Chat sends one, here to the
 fake ag of test_platform_sessions -- and the watches that tell an actor when another's turn is over. The gatherer's
@@ -23,10 +23,10 @@ from galaxia.agents.harnesses.base import Box  # noqa: E402
 from ag.cli import actors as cli  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from application_layer.server import application_side, livedocs, saved, server, tasks, tool_gateway  # noqa: E402
-from agent_layer.coordination import coordination, coordinators, folders, gatherer_folders, groups  # noqa: E402
-from agent_layer.log import data, files  # noqa: E402
-from agent_layer.runtime import sessions  # noqa: E402
-from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.coordination import coordination, coordinators, folders, gatherer_folders, groups  # noqa: E402
+from galaxia.agents.log import data, files  # noqa: E402
+from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from test_platform_sessions import FAKE_AG, SessionsBase  # noqa: E402
 import socket_mode  # noqa: E402
 
@@ -332,7 +332,7 @@ class CoordinationTest(CoordinationBase):
         os.environ[app_host.PATH_ENV] = os.pathsep.join([os.path.join(ROOT, "tests", "apps"), more])
         self.addCleanup(lambda: os.environ.pop(app_host.PATH_ENV, None) if was is None
                         else os.environ.update({app_host.PATH_ENV: was}))
-        from agent_layer.state import live                 # its AgentAPI's: the test's sessions, as the server's are
+        from galaxia.agents.state import live                 # its AgentAPI's: the test's sessions, as the server's are
         h = app_host.AppHost(0, write=lambda *a, **k: None,
                              agents=LocalAgentAPI(AgentParts(sessions=self.s, hub=live.Hub())))
         self.addCleanup(h.close)
@@ -765,7 +765,7 @@ class CommandTest(CoordinationBase):
 
     @socket_mode.in_process("groups.Groups' moves, faked")
     def test_moves_between_groups_from_the_shell_are_groups_py_s(self):
-        from agent_layer.coordination import groups
+        from galaxia.agents.coordination import groups
         alone = {"group": f"self:{self.b}", "actors": [self.b], "from": "g"}
         with unittest.mock.patch.object(groups.Groups, "alone", return_value=alone) as took:
             code, out, err = self.run_cli("alone", self.b[:8])

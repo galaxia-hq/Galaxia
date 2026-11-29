@@ -23,11 +23,11 @@ from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # 
 from ag.ag_policies.proactive_context_manager.db import tables  # noqa: E402
 from application_layer.server import livedocs, saved, server  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
-from agent_layer.coordination import coordination  # noqa: E402
-from agent_layer.log import data  # noqa: E402
-from agent_layer.runtime import sessions  # noqa: E402
-from agent_layer.state import live  # noqa: E402
-from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.coordination import coordination  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.state import live  # noqa: E402
+from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.store import db as dstore  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 import page_source  # noqa: E402

@@ -18,9 +18,9 @@ import os
 import re
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from agent_layer.coordination import groups
-from agent_layer.log import data, files, writer
-from agent_layer.runtime import sessions
+from galaxia.agents.coordination import groups
+from galaxia.agents.log import data, files, writer
+from galaxia.agents.runtime import sessions
 from galaxia.agents.store import home, db as store
 
 from galaxia.agents.model.errors import Invalid, NotFound

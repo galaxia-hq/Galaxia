@@ -11,8 +11,8 @@ reads it. Where the page reads a shape of today's that is not a call's, a transi
 import contextlib
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from agent_layer.log import data, files, history
-from agent_layer.runtime import saves
+from galaxia.agents.log import data, files, history
+from galaxia.agents.runtime import saves
 
 from galaxia.agents.model.errors import NotFound, Refused
 from .parts import AgentParts

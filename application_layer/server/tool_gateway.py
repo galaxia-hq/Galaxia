@@ -35,7 +35,7 @@ import json
 import urllib.parse
 from typing import Callable, Dict, List, Optional, Tuple
 
-from agent_layer.api import COORDINATOR, EDIT, Contributions, Hook, ToolServer
+from galaxia.agents.api import COORDINATOR, EDIT, Contributions, Hook, ToolServer
 from galaxia_interface.manifest import INSTANCE_ARG, Manifest, split_tool_name, tool_name
 
 from . import access, mcp
@@ -187,7 +187,7 @@ def contributions(s: dict) -> Contributions:
     instead, where its harness takes none: how to reach them through `ag apps`; as its instructions, the "task" apps'
     it may use one of now (a gatherer agent, which has instructions of its own, is not given them as its own); for one
     asking `edit_guard`, the guard on its harness's own edit tools: an EDIT hook whose url is /api/apps/guard
-    (api/apps.py's `apps_guard`), which the agent layer runs as its harness takes one (agent_layer/api/
+    (api/apps.py's `apps_guard`), which the agent layer runs as its harness takes one (galaxia/agents/api/
     contributions.py). Nothing when no app is installed. (What a harness takes of it -- none of it, for one the agent
     layer has no rules for -- is the agent layer's to say.)"""
     if HOST is None or not ORIGIN or not s.get("gatherer") or not on(s["gatherer"]):
@@ -216,7 +216,7 @@ class Provider:
         return mcp.listed(endpoint(actor_of(s))) if server.name == NAME else None
 
     def tell_through(self, tell) -> None:
-        """Over the agent layer's socket, where the daemon answers `listed` itself (agent_layer/api/callbacks.py): each
+        """Over the agent layer's socket, where the daemon answers `listed` itself (galaxia/agents/api/callbacks.py): each
         listing of an agent's apps' server told it as it happens, the server by the url `contributions` gave it."""
         prefix = endpoint("")
 

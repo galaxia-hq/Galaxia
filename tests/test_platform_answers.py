@@ -21,8 +21,8 @@ from followed import Followed  # noqa: E402
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.claude.facts import PLAN_APPROVED  # noqa: E402
 from application_layer.server import server  # noqa: E402
-from agent_layer.log import data  # noqa: E402
-from agent_layer.runtime import answers, sessions  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.runtime import answers, sessions  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 
@@ -317,7 +317,7 @@ class RecordedTest(GathererBase):
                 got = actor(sent)["answer"]
                 self.assertEqual((got["result"], got["recorded"]), (result, True))
             self.assertEqual(len(looked), 3)                       # found once; kept as its agent wrote nothing since
-            from agent_layer.log import home_index
+            from galaxia.agents.log import home_index
             with unittest.mock.patch.object(home_index, "KEEP", True):
                 home_index.save_all()                              # kept with the index's snapshot: a restart's
                 home_index._indexes.clear()

@@ -7,7 +7,7 @@ TypeScript client of the daemon (step 15) as it is.
 
 What is made of it, and what is held to it:
 
-    calls.py                 GENERATED (`python -m agent_layer.api.generate`; `--check`, and tests/test_agent_api.py,
+    calls.py                 GENERATED (`python -m galaxia.agents.api.generate`; `--check`, and tests/test_agent_api.py,
                              fail when stale): the AgentAPI Protocol, the client's calls (`Calls`: the loopback's and
                              the socket client's), and the tables the loopback, the client and the daemon type each
                              call's arguments and answer by (CALLS, CALLBACKS, TOLD, AWAY, DAEMON)

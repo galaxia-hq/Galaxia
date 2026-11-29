@@ -1,4 +1,4 @@
-// What an agent at work is doing, for its avatar to act out (agent_layer/log/work.py's `summary` and `ok`): the kind of
+// What an agent at work is doing, for its avatar to act out (galaxia/agents/log/work.py's `summary` and `ok`): the kind of
 // each call is the agent layer's reading of it (a call part's `doing`, work.py's `doing`), how it ended is read here.
 
 /** What a test run's output says when some failed: unittest's, pytest's, jest's, go's, cargo's (work.py's). */

@@ -1,4 +1,4 @@
-"""The runtime's runners (agent_layer/runtime/runner.py): a runner per session, each with its own lock, its commands run
+"""The runtime's runners (galaxia/agents/runtime/runner.py): a runner per session, each with its own lock, its commands run
 in order on its own thread, handed to it by the registry (registry.py) -- so two sessions' commands run at once, and one
 session's slow step (a terminal waiting for its message box) holds up its own commands only: not another session's, nor
 the list. A fake ag runs each agent (test_platform_sessions.py's); no real agent runs."""
@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents.harnesses.base import Box  # noqa: E402
-from agent_layer.runtime import registry, runner, sessions  # noqa: E402
+from galaxia.agents.runtime import registry, runner, sessions  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 
 

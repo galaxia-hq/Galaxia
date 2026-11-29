@@ -1,4 +1,4 @@
-"""Feeds: `state` and `changes` from the agent layer's `state` (DESIGN.md, "AgentAPI"; agent_layer/state/follow.py's
+"""Feeds: `state` and `changes` from the agent layer's `state` (DESIGN.md, "AgentAPI"; galaxia/agents/state/follow.py's
 Follower): an agent's state, and the agents changed after a version, each with the version it changed at.
 
 While the platform serves, the follower started with it (lifecycle.py's `start_watching`) answers, kept up by the
@@ -9,7 +9,7 @@ still to come.
 
 from typing import List, Optional
 
-from agent_layer.state.follow import Follower
+from galaxia.agents.state.follow import Follower
 
 from galaxia.agents.model.errors import NotFound
 from galaxia.agents.model.types import ActorState, Change

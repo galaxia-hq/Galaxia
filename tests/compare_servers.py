@@ -65,7 +65,7 @@ def _as_before(mod):
     """The old server's calls of what changed after it: Coordination, given each app's running part as an argument of
     its own (docwriters=, browsers=), takes them all by the app's name (apps=, apps.py) since the apps went behind one
     list (DESIGN.md's B3)."""
-    from agent_layer.coordination import coordination
+    from galaxia.agents.coordination import coordination
 
     class Coordination(coordination.Coordination):
         def __init__(self, *args, docwriters=None, browsers=None, **kw):
@@ -107,7 +107,7 @@ def comparable(kind, body):
 def requests(home_dir):
     """What to ask: (method, path, headers, body), every GET route of the old list with good parameters and bad."""
     from application_layer.server import server
-    from agent_layer.log import data
+    from galaxia.agents.log import data
     q = urllib.parse.quote
     h = data.home([])
     g = h["gatherers"][0]["name"]

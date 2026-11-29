@@ -26,7 +26,7 @@ import time
 from typing import Dict, Iterable, List, Optional
 
 from galaxia.agents.model.records import Agent
-from agent_layer.runtime import actions
+from galaxia.agents.runtime import actions
 from galaxia.agents.store import db as store
 
 SESSION_MADE, SESSION_STATE, SESSION_DISCARDED = "session_made", "session_state", "session_discarded"

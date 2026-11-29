@@ -5,7 +5,7 @@ pages are sent patches (stage 6). Each answers what JSON holds: nothing live -- 
     rings(since)             the changes rung on the agent layer's hub after a version, then each as it comes: what the
                              application's own hub, which its streams and apps wait on, is rung with (rings.py)
     start_watching()         ag followed: its notifications, the fallback check, an older gatherer's tables, `state`
-                             (agent_layer/state/follow.py: what the home's statuses are read from), the first read
+                             (galaxia/agents/state/follow.py: what the home's statuses are read from), the first read
     serve_at(url)            where agents' `ag actors` reach the platform
     listening()              how the home's changes are known, as the platform says when it starts
     shutdown()               everything of the agent side stopped, its feeds ended
@@ -24,10 +24,10 @@ import sys
 import threading
 from typing import Any, Dict, Iterator, Optional, Sequence
 
-from agent_layer.coordination import groups
-from agent_layer.log import data, home_index
-from agent_layer.runtime import actions, launch, migrating, sessions
-from agent_layer.state import live
+from galaxia.agents.coordination import groups
+from galaxia.agents.log import data, home_index
+from galaxia.agents.runtime import actions, launch, migrating, sessions
+from galaxia.agents.state import live
 
 from galaxia.agents.model.errors import Refused
 from galaxia.agents.model.types import Ring, Version
@@ -64,9 +64,9 @@ class LifecycleCalls:
             threading.Thread(target=lambda: data.home([], parts.known), name="ag-home-first", daemon=True).start()
 
     def _follow_state(self) -> None:
-        """`state` followed (agent_layer/state/follow.py), the follower each read of the home takes its agents' statuses
+        """`state` followed (galaxia/agents/state/follow.py), the follower each read of the home takes its agents' statuses
         from. Should it not start, each read works them out itself (follow.py's `states`)."""
-        from agent_layer.state.follow import Follower
+        from galaxia.agents.state.follow import Follower
         try:
             self.state_follower = Follower(keep=True, version=lambda: self.parts.hub.version).start(self.parts.hub)
         except Exception as exc:  # noqa: BLE001 - never in the platform's way

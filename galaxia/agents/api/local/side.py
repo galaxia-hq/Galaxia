@@ -12,9 +12,9 @@ import time
 from typing import Optional
 
 from galaxia.agents.model.application import Application, NoApplication
-from agent_layer.coordination import coordination, folders
-from agent_layer.log import data
-from agent_layer.runtime import sessions
+from galaxia.agents.coordination import coordination, folders
+from galaxia.agents.log import data
+from galaxia.agents.runtime import sessions
 
 from galaxia.agents.model.contributions import ContributionsProvider
 from .parts import AgentParts

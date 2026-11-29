@@ -24,8 +24,8 @@ from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
 from galaxia.agents.harnesses.claude.launch import session_args  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients  # noqa: E402
 from ag.integrations.tools.hook_server.hook_server import Answer  # noqa: E402
-from agent_layer.log import data  # noqa: E402
-from agent_layer.runtime import sessions  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.runtime import sessions  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 

@@ -60,7 +60,7 @@ folder (sessions.py's `over`) goes where its folder goes (`_crews`): moved with 
 group that one from then on -- in no folder there, as it is in none; made the new group's own when its folder is made a
 group (`split`). One over a group stays with its group.
 
-THE APPLICATION'S SIDE (agent_layer.api.application) is what a change reads of the application -- the user's titles
+THE APPLICATION'S SIDE (galaxia.agents.api.application) is what a change reads of the application -- the user's titles
 for groups, the tasks, the apps' instances -- and whom it tells what it did (`groups_changed`: GroupMade, AgentsMoved,
 GroupMerged), the application then bringing its own records along. The changes that need it -- `plan`, `move`,
 `split`, `make`, `merge_plan`, `merge`, `own`, `above`, `alone` -- are a `Groups`'s, made with the application's side
@@ -79,9 +79,9 @@ from typing import Dict, Iterable, List, Optional
 from galaxia.agents.model import roles
 from galaxia.agents.model.application import AgentsMoved, Application, AppInstance, GroupMade, GroupMerged
 from galaxia.agents.model.records import Attachment
-from agent_layer.coordination import folders, gatherer_folders
-from agent_layer.log import data
-from agent_layer.runtime import actions, sessions
+from galaxia.agents.coordination import folders, gatherer_folders
+from galaxia.agents.log import data
+from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.store import merged as merges
 from galaxia.agents.store import agents, home, db as store
 
@@ -95,7 +95,7 @@ _CHANGING = threading.RLock()
 SETTLE_SECONDS = 10.0           # the most a home read waits for a change: one stuck, read all the same
 #: The packages whose tables in agent.db a change of groups moves itself (store.py's `within`): the agent layer's.
 #: The application's -- saved, seen, avatars, tasks, titles, hiding -- it moves itself, told (`groups_changed`).
-AGENT_LAYER = ("agent_layer", "galaxia.agents")
+AGENT_LAYER = ("galaxia.agents",)
 
 
 def _whole(change):
@@ -375,7 +375,7 @@ def launch_group(channel: str, group: str) -> str:
 
 class Groups:
     """The changes of groups that read the application's records or carry them along (module doc), with the
-    application's side handed in (agent_layer.api.application): what they read of it -- the groups' titles, the tasks,
+    application's side handed in (galaxia.agents.api.application): what they read of it -- the groups' titles, the tasks,
     the apps' instances -- and whom they tell what they did (`groups_changed`)."""
 
     def __init__(self, application: Application):

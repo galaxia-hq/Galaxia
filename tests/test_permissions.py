@@ -33,9 +33,9 @@ from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients  # noqa: 
 from ag.integrations.tools.hook_server.hook_server import Answer  # noqa: E402
 from application_layer.server import server  # noqa: E402
 import chat_backend  # noqa: E402
-from agent_layer.log import data  # noqa: E402
-from agent_layer.runtime import answers, sessions  # noqa: E402
-from agent_layer.runtime.drivers import terminal  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.runtime import answers, sessions  # noqa: E402
+from galaxia.agents.runtime.drivers import terminal  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 from test_platform_answers import GathererBase, call  # noqa: E402

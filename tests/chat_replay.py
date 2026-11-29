@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Dict, Iterator, List, Optional
 
-from agent_layer.api import where
+from galaxia.agents.api import where
 from galaxia.agents.harnesses.claude import facts as claude
 
 RUNS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chat_runs")
@@ -274,7 +274,7 @@ def forget(conn: sqlite3.Connection) -> None:
     """What the agent layer keeps of the database `conn`, read on from its newest row, forgotten (data.py's newest
     facts, readings.py's git found): a replay puts a source stored late in below the newest rows, with their own rows,
     which ag never does."""
-    from agent_layer.log import data, readings
+    from galaxia.agents.log import data, readings
     path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
     data.forget_newest(path)
     with readings._GIT_LOCK:

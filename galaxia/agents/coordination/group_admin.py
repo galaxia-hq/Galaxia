@@ -23,14 +23,14 @@ named by its id (or its first characters, four at least) or its name. -> {said: 
 as the error) for a name not found, or a change the rules refuse.
 
 What it reads and changes of the application -- the groups' titles, and what a change of groups carries along -- goes
-through the application's side (agent_layer.api.application), handed to `manage`."""
+through the application's side (galaxia.agents.api.application), handed to `manage`."""
 
 from typing import Dict, List, Optional, Tuple
 
 from galaxia.agents.model.application import Application
-from agent_layer.coordination import folders, groups
-from agent_layer.log import data
-from agent_layer.coordination.groups import GroupError
+from galaxia.agents.coordination import folders, groups
+from galaxia.agents.log import data
+from galaxia.agents.coordination.groups import GroupError
 
 OWN, PARENT, ALONE, FOLDER = "own", "parent", "alone", "folder"
 

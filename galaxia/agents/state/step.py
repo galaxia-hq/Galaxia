@@ -11,7 +11,7 @@ deadline is a step like any other. Pure: no I/O, no clock read; the state given 
 
 An event is a dict: {row, type, at (when ag stored it, in seconds), agent (its channel), payload (what the types this
 reads carry; None for the conversation's), read_id, answer_id, text (a user message's words), hand_back (whether a
-user message is a background agent's report)}. agent_layer/log/tail.py reads them so.
+user message is a background agent's report)}. galaxia/agents/log/tail.py reads them so.
 
 What the state remembers between events is its `memory`; what it says -- its status and the rest of ActorState -- is
 worked out from that memory at `now`, the latest time it was told (an event's or a tick's), in this order:
@@ -55,7 +55,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from galaxia.agents import harnesses
 from galaxia.agents.model.types import ActorState, Ask, AskKind, Failing, Option, StatusCode, Task
-from agent_layer.log.data import APP_RECORDS, GOES_ON, HUNG_UP, OVER, RECORDS, STREAMING, TOLD
+from galaxia.agents.log.data import APP_RECORDS, GOES_ON, HUNG_UP, OVER, RECORDS, STREAMING, TOLD
 
 STALE_SECONDS = 1800             # an unfinished turn with no process known to run: over, after this long
 UNSEEN_SECONDS = 15.0            # a message from Chat its harness has not had this long: not seen (its terminal may ask
@@ -65,7 +65,7 @@ GIVE_UP_SECONDS = 90             # a failed call with no try since: given up (Cl
 GIVE_UP_LONG = 600               # the same for an error answered, where its record could still say (Retry-After)
 
 TICK = "tick"
-#: The runtime's facts (agent_layer/runtime/facts.py), which say what it did to a session, never what the agent says.
+#: The runtime's facts (galaxia/agents/runtime/facts.py), which say what it did to a session, never what the agent says.
 SESSION_MADE, SESSION_STATE, SESSION_DISCARDED = "session_made", "session_state", "session_discarded"
 RUNTIME = (SESSION_MADE, SESSION_STATE, SESSION_DISCARDED)
 #: Records: everything but the agent's conversation and what it is told.

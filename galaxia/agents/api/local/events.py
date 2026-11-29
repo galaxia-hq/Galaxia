@@ -2,7 +2,7 @@
 History group) and `agent_now` (the Agents group) -- the queries an app makes its own view of an agent from, as Chat's
 backend does, where the agent layer makes no conversation of them.
 
-    events(agent, group=, ...)     a page of its events from a cursor (agent_layer/log/events.py's `page`)
+    events(agent, group=, ...)     a page of its events from a cursor (galaxia/agents/log/events.py's `page`)
     event_body(agent, row, path)   one body of an event, whole: what a page's preview cut
     agent_now(agent, group=)       its record as the home lists it, read for it alone (data.py's `agent_now`), as an
                                    AgentNow: the status the Sidebar shows, the runtime's queue and terminal
@@ -11,8 +11,8 @@ backend does, where the agent layer makes no conversation of them.
 import sqlite3
 from typing import Any, Optional, Sequence
 
-from agent_layer.log import data
-from agent_layer.log import events as log_events
+from galaxia.agents.log import data
+from galaxia.agents.log import events as log_events
 from galaxia.agents.store import db as store
 
 from galaxia.agents.model.errors import NotFound, Refused

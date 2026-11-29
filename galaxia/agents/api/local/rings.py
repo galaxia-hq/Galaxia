@@ -12,7 +12,7 @@ import collections
 import threading
 from typing import Iterator, Optional
 
-from agent_layer.state import live
+from galaxia.agents.state import live
 
 from galaxia.agents.model.types import Ring, Version
 

@@ -23,7 +23,7 @@ import subprocess
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from galaxia.core.clients import supervisor as sv
-from agent_layer.runtime import ptys
+from galaxia.agents.runtime import ptys
 
 from .terminal import Terminal
 

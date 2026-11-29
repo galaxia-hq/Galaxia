@@ -16,9 +16,9 @@ from galaxia.agents.harnesses.base import at_option, menu_of  # noqa: E402
 from galaxia.agents.harnesses.claude.facts import MENU_FOOT as CLAUDE_FOOT  # noqa: E402
 from galaxia.agents.harnesses.screen import Screen  # noqa: E402
 import chat_backend  # noqa: E402
-from agent_layer.log import data  # noqa: E402
-from agent_layer.runtime import sessions  # noqa: E402
-from agent_layer.runtime.drivers import terminal  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.runtime.drivers import terminal  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "menus")

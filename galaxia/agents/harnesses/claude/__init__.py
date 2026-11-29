@@ -7,7 +7,7 @@
 
 Its quirks, each in its place: it refuses `--session-id` for a session it has a record of already, even one closed
 before its first call ("Session ID ... is already in use"; facts.py's `record_path`, which the runtime asks before it
-starts one: agent_layer/runtime/sessions.py's `resumes`); it can show a menu as it starts, before its message box (a
+starts one: galaxia/agents/runtime/sessions.py's `resumes`); it can show a menu as it starts, before its message box (a
 folder's access, an update: facts.py's MENU_FOOT, `menu_shown`); a session's name (`/rename`) shows in its message
 box's top rule, which is still its box (facts.py's `box`); it compacts by itself at its auto-compact window less its
 buffer, which its launch asks it and states in the hook's URL for the context manager to keep under (launch.py's
@@ -25,7 +25,7 @@ class Claude(ClaudeCode):
     adaptor = "galaxia.agents.harnesses.claude.adaptor:ClaudeAdaptor"
     hook = "galaxia.agents.harnesses.claude.hook:ClaudeContextManager"
     #: the variables its launch points at its hook server: one the platform's own environment has, pointing at a hook
-    #: server, is its session's, not to be passed on (agent_layer/runtime/launch.py's `agent_env`)
+    #: server, is its session's, not to be passed on (galaxia/agents/runtime/launch.py's `agent_env`)
     hooked_env = ("ANTHROPIC_BASE_URL",)
     defaults = {"command": ["claude"], "upstream": "", "port": 4113, "log_dir": "", "trace_root": "",
                 "system_messages": "", "env": {}, "permission_hook": True}

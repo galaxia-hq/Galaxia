@@ -15,12 +15,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from application_layer.server import app_host, application_side, saved, seen, task_links, tasks, titles, tool_gateway  # noqa: E402
-from agent_layer.api import Refused
+from galaxia.agents.api import Refused
 from galaxia.agents.model import roles  # noqa: E402
 from galaxia.agents.model.application import (AgentsMoved, App, AppAgent, Application, AppInstance, GroupMade,
                                               GroupMerged, NoApplication)
-from agent_layer.coordination import coordination, folders, group_admin, groups  # noqa: E402
-from agent_layer.runtime import sessions  # noqa: E402
+from galaxia.agents.coordination import coordination, folders, group_admin, groups  # noqa: E402
+from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from galaxia.agents.store import agents as agents_table  # noqa: E402
 from test_platform_app_host import NOTES, insert_here, write_app  # noqa: E402

@@ -64,7 +64,7 @@ import time
 from dataclasses import replace
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
-from agent_layer.api import AgentAPI, AgentAPIError
+from galaxia.agents.api import AgentAPI, AgentAPIError
 from application_layer.installer import finding, installing
 from galaxia_interface.events import checked as checked_event, context_stream
 from galaxia_interface.manifest import (CONTEXT_TYPES, HOST_PROPERTY_NAMES, HOST_RECORDS, NOTICE_TYPES, SYSTEM_SLOTS,
@@ -1455,5 +1455,5 @@ def _import(m: Manifest) -> App:
 def _agents_here() -> AgentAPI:
     """AgentAPI in this process over none of a server's parts: what a host made without the server's reaches its apps'
     events and their groups by (the calls it makes of it need none of those parts)."""
-    from agent_layer.api import local, loopback     # (only for a host made alone)
+    from galaxia.agents.api import local, loopback     # (only for a host made alone)
     return loopback.chosen(local.alone())

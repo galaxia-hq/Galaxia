@@ -16,7 +16,7 @@ this command's own when it runs in one of them. So the stop and the start are do
 terminal; the command waits for it and says what it did, if it is still there to say it.
 
 The new platform listens where the old one did (--host / --port: elsewhere) and starts in its working directory, where
-new actors start. Its environment is the caller's less what ties it to an actor (agent_layer.api.environment's
+new actors start. Its environment is the caller's less what ties it to an actor (galaxia.agents.api.environment's
 `without_agent`): an actor's shell is a usual place to run this from. It is started detached, its output added to LOG.
 Its actors are listed as they were, each to open again; an open page or the desktop app reconnects by itself, but a page
 keeps the script it loaded until it is reloaded."""
@@ -32,8 +32,8 @@ import time
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
-from agent_layer.api import environment, wire
-from agent_layer.api.where import point_at
+from galaxia.agents.api import environment, wire
+from galaxia.agents.api.where import point_at
 
 from . import galaxia_home
 

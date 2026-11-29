@@ -39,16 +39,16 @@ from galaxia.agents.harnesses import launching, stub
 from galaxia.agents.model.contributions import EDIT
 from galaxia.agents.model.records import Agent
 from galaxia.agents.model.types import ACTOR_VAR, COORDINATOR, PLATFORM_VAR, Contributions, ToolServer
-from agent_layer.runtime import edit_guard
-from agent_layer.runtime.errors import SessionError
+from galaxia.agents.runtime import edit_guard
+from galaxia.agents.runtime.errors import SessionError
 from galaxia.agents.store import home
-from agent_layer.runtime import ptys
+from galaxia.agents.runtime import ptys
 from galaxia.agents.store.own import bin_folder
 
 #: What tells a command an actor runs which actor runs it, and which platform delivers its messages (coordination.py,
 #: `ag actors`): set in every session the platform starts (`actor_env`), as each harness also says (its own session's
 #: variable: Claude Code's CLAUDE_CODE_SESSION_ID, codex's CODEX_THREAD_ID). Named in the model (types.py), for the
-#: application to leave out of a process it starts from an agent's shell (agent_layer/api/environment.py).
+#: application to leave out of a process it starts from an agent's shell (galaxia/agents/api/environment.py).
 PLATFORM: Optional[str] = None                # this platform's address, as its server set it (lifecycle.py's `serve_at`)
 # What says the platform itself runs inside a harness's session (its class's `session_env`); its agents are sessions
 # of their own.
@@ -132,7 +132,7 @@ def ag_folder() -> Optional[str]:
     path = os.path.join(folder, "ag")
     script = ("#!/bin/sh\n"
               "# ag as Galaxia runs it -- its own Python's -- first on its agents' PATH\n"
-              "# (agent_layer/runtime/launch.py's `ag_folder`); written by the agent layer.\n"
+              "# (galaxia/agents/runtime/launch.py's `ag_folder`); written by the agent layer.\n"
               f"exec {shlex.join([sys.executable, *OWN_AG])} \"$@\"\n")
     try:
         with open(path, encoding="utf-8") as fh:
@@ -243,7 +243,7 @@ def channel_of(s: Agent) -> Optional[str]:
 
 def launch_group(s: Agent) -> str:
     """The group the session's process starts under: its own, or, an actor on its own, the one it left (groups.py)."""
-    from agent_layer.coordination import groups       # here: groups.py imports the runtime
+    from galaxia.agents.coordination import groups       # here: groups.py imports the runtime
     return groups.launch_group(s.id, s.group)
 
 
@@ -252,7 +252,7 @@ def instructions(s: Agent) -> Optional[str]:
     role's (coordination.py); None for an actor like any other."""
     if s.role != COORDINATOR:
         return None
-    from agent_layer.coordination import coordination  # it runs sessions: asked here, once both are loaded
+    from galaxia.agents.coordination import coordination  # it runs sessions: asked here, once both are loaded
     return coordination.instructions(s.group, s.over, s.id)
 
 

@@ -2,7 +2,7 @@
 // told, and what its reads leave out or read apart.
 import type { Part } from "./types.ts";
 
-/** The records (agent_layer/log/data.py's RECORDS and APP_RECORDS; an app's own types are named `<app>.<what>`): never
+/** The records (galaxia/agents/log/data.py's RECORDS and APP_RECORDS; an app's own types are named `<app>.<what>`): never
  * the conversation. */
 export const RECORDS = new Set([
   "model_call", "reply_part", "reply_end", "call_failed", "recap", "name", "harness", "session_file", "asked",

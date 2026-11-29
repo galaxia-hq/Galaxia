@@ -1,6 +1,6 @@
 """Chat's backend's view and a turn's files (apps/chat/backend/src/view: DESIGN.md "Step 11b: the plan") of a database
 at a moment, for the tests: the backend run in Node (its driver.ts), its pages and bodies answered here from the
-database by the agent layer's own reading (agent_layer/log/events.py, as AgentAPI's `events` and the system tier answer
+database by the agent layer's own reading (galaxia/agents/log/events.py, as AgentAPI's `events` and the system tier answer
 them, through JSON), and the agent's own now made as the home makes it (`agent_now`: data.py's `_with_state` of the
 reducer replayed over the database and what is seen of the process).
 
@@ -26,7 +26,7 @@ import atexit
 import time
 
 from galaxia.agents.model.types import AgentNow, EventPage
-from agent_layer.log import data, events
+from galaxia.agents.log import data, events
 from galaxia.agents.store import db as store
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -40,7 +40,7 @@ OWN = ("version", "_took")
 def agent_now(conn, channel: str, session: Optional[dict], at: float, group: str = "g") -> dict:
     """The agent's own now, as AgentAPI's agent_now (data.py's `_with_state` of its record) makes it -- of the reducer
     replayed over `conn` (follow.py's `replayed`) and what is seen of its process, the session's row `session`."""
-    from agent_layer.state import follow
+    from galaxia.agents.state import follow
     state = follow.replayed(conn, [channel]).get(channel) if conn is not None and data.CHANNEL in \
         data._columns(conn, "events") else None
     if conn is None:

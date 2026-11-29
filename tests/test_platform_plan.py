@@ -9,7 +9,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from agent_layer.log import data  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
 
 FIXTURE = os.path.join(ROOT, "frontend", "packages", "ui", "src", "harness-info.json")
 

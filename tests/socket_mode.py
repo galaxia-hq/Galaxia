@@ -2,7 +2,7 @@
 (galaxia/agents/service.py), another process. What a test fakes or reads of the agent side in its own process -- a function
 patched, an environment changed after the daemon started, the agent side's own objects -- is not the daemon's: such a
 test, or the rest of it, is skipped then, saying what it reaches. (Reaching the agent side's objects through
-agent_layer.api.local.testing skips a test so by itself.)
+galaxia.agents.api.local.testing skips a test so by itself.)
 
     ON                  whether the suite runs in socket mode
     in_process(what)    a test's decorator: skipped in socket mode
@@ -16,7 +16,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from agent_layer.api import client  # noqa: E402
+from galaxia.agents.api import client  # noqa: E402
 
 ON = os.environ.get(client.ENV, "").strip().lower() == client.SOCKET
 

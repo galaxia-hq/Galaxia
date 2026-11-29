@@ -35,8 +35,8 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
 
 from galaxia.agents import harnesses
-from agent_layer.log import data, readings
-from agent_layer.runtime import sessions
+from galaxia.agents.log import data, readings
+from galaxia.agents.runtime import sessions
 from galaxia.agents.store import home, db as store
 
 CHANNEL = data.CHANNEL

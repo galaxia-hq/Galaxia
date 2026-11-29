@@ -1,4 +1,4 @@
-"""The log's events in row order, after a row: what `state` follows (agent_layer/state/follow.py) -- read as data.py
+"""The log's events in row order, after a row: what `state` follows (galaxia/agents/state/follow.py) -- read as data.py
 reads ag's tables, each database opened read-only.
 
     sources()                  the databases the home's events are in: [source] -- "" for the home's one database

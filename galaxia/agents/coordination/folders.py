@@ -61,8 +61,8 @@ from datetime import datetime, timezone
 from typing import Dict, Iterable, List, Optional
 
 from galaxia.agents.model.application import Application
-from agent_layer.coordination import placement
-from agent_layer.runtime import actions, sessions
+from galaxia.agents.coordination import placement
+from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.store import db as store
 
 FOLDER_CHARS = 60               # the longest name a folder takes
@@ -499,7 +499,7 @@ def close(gatherer: str, fid: int, started: "sessions.Sessions", home: dict, app
     marked closed.
     -> the actors in it left open, each {channel, why}: one no process of the platform's runs for (a terminal outside
     it has it, say), or one whose end failed. FolderError for no such folder."""
-    from agent_layer.log import data                    # here: data.py imports this module
+    from galaxia.agents.log import data                    # here: data.py imports this module
     tree = of(gatherer)
     try:
         want = int(fid)

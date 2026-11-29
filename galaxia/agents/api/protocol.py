@@ -1,5 +1,5 @@
 """AgentAPI: the one interface the application layer uses to reach agents (DESIGN.md, "AgentAPI"), described as data --
-data/agent_api.json, definition.py -- and generated from it (calls.py, `python -m agent_layer.api.generate`): named
+data/agent_api.json, definition.py -- and generated from it (calls.py, `python -m galaxia.agents.api.generate`): named
 here, as the application has always imported it.
 
 In-process (local/); and, the agent layer in its own process, the same calls as JSON lines over the home's agent.sock,

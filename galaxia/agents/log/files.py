@@ -12,7 +12,7 @@ import json
 import sqlite3
 from typing import Dict, List, Optional, Tuple
 
-from agent_layer.log import data
+from galaxia.agents.log import data
 from galaxia.agents.store import db as store
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 

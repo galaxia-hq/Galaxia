@@ -1,5 +1,5 @@
 """For tests only: the agent side behind the AgentAPI a platform holds -- a LocalAgentAPI, or the one a Loopback
-reaches through JSON (agent_layer/api/loopback.py). No module of the application reaches it (tests/test_layers.py):
+reaches through JSON (galaxia/agents/api/loopback.py). No module of the application reaches it (tests/test_layers.py):
 the application has AgentAPI's calls alone. Over the socket the agent side runs in the daemon's process: a test that
 reaches it there is skipped.
 
@@ -17,7 +17,7 @@ IN_THE_DAEMON = ("it reaches the agent side's own objects, which run in the agen
 
 
 def local(api) -> LocalAgentAPI:
-    """The LocalAgentAPI behind `api`. Over the socket (agent_layer/api/client.py) there is none in this process: the
+    """The LocalAgentAPI behind `api`. Over the socket (galaxia/agents/api/client.py) there is none in this process: the
     test reaching it is skipped (IN_THE_DAEMON)."""
     from ..client import SocketAgentAPI
     if isinstance(api, SocketAgentAPI):

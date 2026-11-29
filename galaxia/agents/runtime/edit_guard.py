@@ -25,7 +25,7 @@ def command(url: str, harness: str) -> str:
 
 
 def main() -> int:
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(HERE))))     # harness_kit, at the top
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(HERE)))))   # galaxia's, at the top
     from galaxia.agents import harnesses
     try:
         rules = harnesses.get(sys.argv[2] if len(sys.argv) > 2 else harnesses.DEFAULT)

@@ -79,7 +79,7 @@ what it asked to be told, with what the target was asked and said last. A watche
 then -- a dialog or a question open in its terminal, something typed there and not sent (sessions.py's NotAtBox) -- is
 told at each later look until it can be, of the end it missed, whatever its target does meanwhile.
 
-THE APPLICATION'S SIDE (agent_layer.api.application), handed to Coordination (`application`): what it reads of the
+THE APPLICATION'S SIDE (galaxia.agents.api.application), handed to Coordination (`application`): what it reads of the
 records the application keeps -- which actors are saved, the groups' titles, the tasks, the apps and their instances --
 and asks of it -- an actor saved or not, an app's actor started; the changes of groups it makes tell it what moved
 (groups.py's `Groups`). None given: the agent layer alone (NoApplication), nothing saved and no apps.
@@ -98,9 +98,9 @@ from galaxia.agents import harnesses
 from galaxia.agents.model import roles
 from galaxia.agents.model.application import Application, NoApplication
 from galaxia.agents.model.errors import AgentAPIError
-from agent_layer.coordination import coordinators, folders, groups, naming
-from agent_layer.log import data, events, files, readings
-from agent_layer.runtime import actions, sessions
+from galaxia.agents.coordination import coordinators, folders, groups, naming
+from galaxia.agents.log import data, events, files, readings
+from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.model.records import Watch
 from galaxia.agents.store import home, own, watches, db as store
 

@@ -1,4 +1,4 @@
-"""AgentAPI's calls, typed: GENERATED from data/agent_api.json by `python -m agent_layer.api.generate` -- not edited by
+"""AgentAPI's calls, typed: GENERATED from data/agent_api.json by `python -m galaxia.agents.api.generate` -- not edited by
 hand (`--check`, and tests/test_agent_api.py, fail when it is stale). What the data says, as Python takes it
 (definition.py):
 
@@ -158,7 +158,7 @@ class AgentAPI(Protocol):
                limit: int = 2000, preview: Optional[int] = 4000, stored: bool = False,
                reads_after: Optional[int] = None, cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None
                ) -> EventPage:
-        """A page of the agent's events (`EventPage`; agent_layer/log/events.py): after row `after` (its cursor) and
+        """A page of the agent's events (`EventPage`; galaxia/agents/log/events.py): after row `after` (its cursor) and
         before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`, `limit` at most --
         or from the `turns`-th newest message that opens a turn (a long session's first read: its latest turns' rows),
         where that is later. Each event as it was stored, a conversation's as its harness's rules read it (`parts`; its
@@ -382,7 +382,7 @@ class Calls:
                limit: int = 2000, preview: Optional[int] = 4000, stored: bool = False,
                reads_after: Optional[int] = None, cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None
                ) -> EventPage:
-        """A page of the agent's events (`EventPage`; agent_layer/log/events.py): after row `after` (its cursor) and
+        """A page of the agent's events (`EventPage`; galaxia/agents/log/events.py): after row `after` (its cursor) and
         before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`, `limit` at most --
         or from the `turns`-th newest message that opens a turn (a long session's first read: its latest turns' rows),
         where that is later. Each event as it was stored, a conversation's as its harness's rules read it (`parts`; its

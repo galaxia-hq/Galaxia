@@ -23,9 +23,9 @@ Transitional calls (DESIGN.md's table), what today's routes answer until the sta
 import contextlib
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from agent_layer.coordination import folders, gatherer_folders, group_admin, groups as today_groups
-from agent_layer.log import data
-from agent_layer.runtime import sessions
+from galaxia.agents.coordination import folders, gatherer_folders, group_admin, groups as today_groups
+from galaxia.agents.log import data
+from galaxia.agents.runtime import sessions
 
 from galaxia.agents.model.errors import Invalid, Refused
 from galaxia.agents.model.types import AgentId, NodeKind, Version

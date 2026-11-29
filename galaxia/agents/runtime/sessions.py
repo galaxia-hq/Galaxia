@@ -124,12 +124,12 @@ from galaxia.agents import harnesses
 from galaxia.agents.model.records import Agent
 from galaxia.agents.model import roles
 from galaxia.agents.store import agents
-from agent_layer.runtime.errors import NotAtBox, SessionError  # noqa: F401 - the runtime's errors, by these names
-from agent_layer.runtime.launch import (  # noqa: F401 - how an agent is launched, by the names its callers use
-    ACTOR_VAR, PLATFORM_VAR, PARENT_SESSION, actor_env, agent_env, channel_of, contributed_args, entry_env, home_command,
-    instructions, picks_id, taken_tools, trusts_folders)
+from galaxia.agents.runtime.errors import NotAtBox, SessionError  # noqa: F401 - the runtime's errors, by these names
+from galaxia.agents.runtime.launch import (ACTOR_VAR, PLATFORM_VAR, PARENT_SESSION, actor_env, agent_env, channel_of,
+                                           contributed_args, entry_env, home_command, instructions, picks_id,
+                                           taken_tools, trusts_folders)
 from galaxia.agents.store import home, own, db as store
-from agent_layer.runtime import ptys
+from galaxia.agents.runtime import ptys
 
 TERMINALS = ptys.AVAILABLE                      # a terminal needs a pseudo-terminal: Unix only
 HARNESSES = tuple(harnesses.runnable())     # the harnesses a session can be started on here (harness_kit's)
@@ -246,7 +246,7 @@ def takes_back(harness: Optional[str]) -> bool:
 def _session_harness(gatherer: str, session_id: str) -> str:
     """The harness a session of the gatherer runs on, as its hook recorded it (data.py's `harness_of`): harness_kit's
     DEFAULT when none says."""
-    from agent_layer.log.data import harness_of  # data imports this module: asked here, once it is loaded
+    from galaxia.agents.log.data import harness_of  # data imports this module: asked here, once it is loaded
     got = harness_of(gatherer, session_id)
     return got if got in HARNESSES else harnesses.DEFAULT
 
@@ -407,7 +407,7 @@ def took_back(gatherer: str, channel: str, stopped: float) -> bool:
     begun (data.py's `withdrawn_reads`)."""
     if not stopped:
         return False
-    from agent_layer.log import data                   # data imports this module
+    from galaxia.agents.log import data                   # data imports this module
     conn = store.gatherer(gatherer)
     if conn is None:
         return False
@@ -431,6 +431,6 @@ def __getattr__(name: str):
     """`Sessions`, the registry of the sessions started from the page (registry.py), loaded once asked: it imports this
     module, which its callers import it from."""
     if name == "Sessions":
-        from agent_layer.runtime.registry import Sessions
+        from galaxia.agents.runtime.registry import Sessions
         return Sessions
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

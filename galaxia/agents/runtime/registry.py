@@ -23,12 +23,12 @@ from galaxia.agents import harnesses
 from galaxia.agents.model import roles
 from galaxia.agents.model.contributions import NO_CONTRIBUTIONS, ContributionsProvider
 from galaxia.agents.model.records import Agent
-from agent_layer.runtime import actions, facts, launch, sessions
-from agent_layer.runtime.drivers import held
-from agent_layer.runtime.drivers.terminal import STOP_KEYS
-from agent_layer.runtime.errors import SessionError
-from agent_layer.runtime.runner import Runner
-from agent_layer.runtime.sessions import ALONE, GATHERER, PERMISSION_MODES, SESSION_ID, SENT_KEPT
+from galaxia.agents.runtime import actions, facts, launch, sessions
+from galaxia.agents.runtime.drivers import held
+from galaxia.agents.runtime.drivers.terminal import STOP_KEYS
+from galaxia.agents.runtime.errors import SessionError
+from galaxia.agents.runtime.runner import Runner
+from galaxia.agents.runtime.sessions import ALONE, GATHERER, PERMISSION_MODES, SESSION_ID, SENT_KEPT
 from galaxia.agents.store import agents, db as store
 
 CLOSE_WAIT = 5.0                   # the platform's end: how long the commands still running are waited for, all told

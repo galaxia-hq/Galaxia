@@ -1,4 +1,4 @@
-// A turn's files and commands (agent_layer/log/files.py's `_pass` for one turn, ported: DESIGN.md "Step 11b: the plan",
+// A turn's files and commands (galaxia/agents/log/files.py's `_pass` for one turn, ported: DESIGN.md "Step 11b: the plan",
 // phase 3): for each file the turn's calls touched, the calls that touched it and what each did -- the lines it read,
 // the matches it found, what it changed, at the lines where -- and every call it made, in order, with the files it
 // touched. Made of the turn's events as the agent layer reads them (agents.events with the session's directory, `cwd`):

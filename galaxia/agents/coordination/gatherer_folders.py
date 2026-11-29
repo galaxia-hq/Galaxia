@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from typing import Iterable, Optional
 
 from galaxia.agents.store import db as store
-from agent_layer.coordination.folders import FolderError, folder_name
+from galaxia.agents.coordination.folders import FolderError, folder_name
 
 SCHEMA = (
     """CREATE TABLE IF NOT EXISTS gatherer_folders (

@@ -7,7 +7,7 @@ classes, everything Galaxia knows of each harness and how it is started (`galaxi
 It is organized in two layers, described in [DESIGN.md](DESIGN.md):
 
 - **The agent layer** (`agent_layer/`) runs agents, keeps what each one is doing, coordinates them, and reads ag's
-  event log. Everything else reaches it through one interface, `agent_layer.api`.
+  event log. Everything else reaches it through one interface, `galaxia.agents.api`.
 - **The application layer** (`application_layer/`, `frontend/`) is the platform, its apps' host and the tools agents
   call. Galaxia comes with no app but its own, first party (apps/: parts of its screen, such as the Launcher, a new
   tab's page): its apps -- Files, Notes, the Browser, the LaTeX editor, DocWriter, Paper news, Slack
@@ -27,7 +27,7 @@ ag/                  ag, the context manager: the `ag` command, the hook server 
                      pollers, what every harness's integration shares (ag/integrations/tools/)
 galaxia/agents/harnesses/  a folder and a class per harness: its facts (its calls, its own text, its tools), its
                      adaptor and hook, its launch -- the one launch path (launching.py) -- and the stub for tests
-agent_layer/         the agent layer: runs agents, keeps what each is doing, coordinates them; agent_layer.api is
+agent_layer/         the agent layer: runs agents, keeps what each is doing, coordinates them; galaxia.agents.api is
                      the one way in
 application_layer/   the application layer:
   server/              the platform's server: its routes and views, the apps' host, the page it serves

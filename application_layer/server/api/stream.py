@@ -12,7 +12,7 @@ import threading
 import time
 from typing import Optional
 
-from agent_layer.api import Refused
+from galaxia.agents.api import Refused
 from fastapi import APIRouter
 from sse_starlette import EventSourceResponse
 from starlette.responses import Response

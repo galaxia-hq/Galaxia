@@ -46,7 +46,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from agent_layer.api import AgentAPI, AgentAPIError
+from galaxia.agents.api import AgentAPI, AgentAPIError
 
 from . import chat_turns, livedocs
 from .app_backend import AppError

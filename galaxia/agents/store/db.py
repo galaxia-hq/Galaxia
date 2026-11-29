@@ -60,9 +60,9 @@ class Table:
 
 #: The modules that declare tables (a test checks it is all of them): each imported before a move, a merge or a
 #: discard, so every table is there to follow it, whatever the process has loaded so far.
-OWNERS = ("galaxia.agents.store.agents", "galaxia.agents.store.merged", "galaxia.agents.store.watches", "agent_layer.coordination.gatherer_folders",
-          "agent_layer.coordination.folders", "agent_layer.log.git_found",
-          "agent_layer.state.follow", "agent_layer.runtime.facts", "agent_layer.log.home_index")
+OWNERS = ("galaxia.agents.store.agents", "galaxia.agents.store.merged", "galaxia.agents.store.watches", "galaxia.agents.coordination.gatherer_folders",
+          "galaxia.agents.coordination.folders", "galaxia.agents.log.git_found",
+          "galaxia.agents.state.follow", "galaxia.agents.runtime.facts", "galaxia.agents.log.home_index")
 TABLES: Dict[str, Table] = {}
 # (database file) -> (its schema's version then, the tables made and given their columns at it), in this process: a
 # change to its schema since (another process's, or a table dropped and made again) has them looked at again. The file

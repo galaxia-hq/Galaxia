@@ -1,4 +1,4 @@
-"""A turn that stopped where ag does not see it, as the home lists it (agent_layer/state/step.py's rules): model
+"""A turn that stopped where ag does not see it, as the home lists it (galaxia/agents/state/step.py's rules): model
 calls that failed, as the hook recorded them (`failing`); the harness giving up on them, by Claude Code's record of
 the session (`stopped`) or, with none, by time -- ERROR; and the user's interruption in the terminal -- IDLE."""
 import json
@@ -13,9 +13,9 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import schema  # noqa: E402
-from agent_layer.log import data  # noqa: E402
-from agent_layer.state import live  # noqa: E402
-from agent_layer.state import step as reducer  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.state import live  # noqa: E402
+from galaxia.agents.state import step as reducer  # noqa: E402
 from followed import Followed  # noqa: E402
 from test_platform_answers import GathererBase, event  # noqa: E402
 
@@ -164,7 +164,7 @@ class HungUpTest(ErrorsBase):
         self.assertIsNone(self.failing())
 
     def test_claude_code_has_the_message_back_only_after_the_key_that_stopped_it(self):
-        from agent_layer.runtime import sessions
+        from galaxia.agents.runtime import sessions
         now = time.time()
         self.read(now - 5)
         self.assertFalse(sessions.took_back("g", SESSION, now - 2))             # the call not hung up on

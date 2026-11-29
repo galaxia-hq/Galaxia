@@ -1,5 +1,5 @@
 """The platform's own actions on a session, kept in its gatherer as events of the session -- put in with ag's own code
-in this process (agent_layer/log/writer.py: what `ag home insert` did), as naming.py keeps a name -- so what the
+in this process (galaxia/agents/log/writer.py: what `ag home insert` did), as naming.py keeps a name -- so what the
 harness then did can be checked against what the reader did:
 
     chat_sent        text, cid: a message sent from Chat (typed into the session's terminal, or held for its next
@@ -30,7 +30,7 @@ import time
 import uuid
 from typing import Dict, List, Optional, Tuple
 
-from agent_layer.log import writer
+from galaxia.agents.log import writer
 from galaxia.agents.store import home
 
 CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT = "chat_sent", "answer_given", "terminal_input"
@@ -55,7 +55,7 @@ def insert(gatherer: str, events: List[dict]) -> List[Optional[int]]:
     `properties` name ({"channel": ...}; none: no channel's), under the group ag runs the gatherer's writes under -> each
     one's row (None: stored already). RuntimeError if ag did not take them, in its words: what keeps state in the
     gatherer (folders.py's records) needs to know."""
-    from agent_layer.coordination import groups
+    from galaxia.agents.coordination import groups
     try:
         return writer.insert(groups.runs_under(gatherer), events)
     except (writer.NoLog, writer.NotWritten, ValueError) as exc:
@@ -68,7 +68,7 @@ def record(gatherer: Optional[str], channel: Optional[str], events: List[dict], 
     NEW_GATHERER_SECONDS, while its home is there; any other failure a line in the log."""
     if not ENABLED or not gatherer or not channel or not events:
         return
-    from agent_layer.coordination import groups
+    from galaxia.agents.coordination import groups
     end, root = time.time() + NEW_GATHERER_SECONDS, home.HOME
 
     def failed(error: Optional[BaseException]) -> bool:

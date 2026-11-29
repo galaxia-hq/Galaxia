@@ -1,6 +1,6 @@
 """The runtime starts each agent through its harness's class -- the one launch path, `ag <harness>`'s too
 (galaxia/agents/harnesses/launching.py) -- with no `ag` process before it: its process made first, in its terminal or
-with its pipes, waiting for its launch (agent_layer/runtime/drivers/later.py), then exec'd as the harness, so the
+with its pipes, waiting for its launch (galaxia/agents/runtime/drivers/later.py), then exec'd as the harness, so the
 launch knows the process the harness runs as and the terminal is there before the launch is done. And the stub in
 every harness's place where GALAXIA_STUB_HARNESS is set: nothing real started there, no hook server, no session
 claimed -- a copied home's safety."""
@@ -19,10 +19,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses import launching, stub  # noqa: E402
 from galaxia.agents.harnesses.hook_servers import HookServers  # noqa: E402
-from agent_layer.runtime import sessions  # noqa: E402
-from agent_layer.runtime.drivers.later import Later  # noqa: E402
+from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.runtime.drivers.later import Later  # noqa: E402
 from galaxia.agents.store import home as platform_home
-from agent_layer.runtime import ptys  # noqa: E402
+from galaxia.agents.runtime import ptys  # noqa: E402
 
 # A stand-in Claude Code, on the PATH as `claude`: says what it was run as -- its pid, arguments, the API it was
 # pointed at -- on $FAKE_CLAUDE_LOG, then waits on its terminal; `-p /context` (a launch's probe of its limit) fails.

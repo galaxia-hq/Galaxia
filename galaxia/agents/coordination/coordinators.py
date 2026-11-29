@@ -27,8 +27,8 @@ node (`reads`): the policy shows it their work, and none of them its."""
 
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
-from agent_layer.coordination import folders, gatherer_folders
-from agent_layer.log import data
+from galaxia.agents.coordination import folders, gatherer_folders
+from galaxia.agents.log import data
 
 ALL = "all"
 GROUPS = "groups:"
@@ -78,7 +78,7 @@ def parse(text: str) -> str:
 class Tree:
     """The list's tree, read once (the groups, their folders, the folders of groups): what a question about places asks
     of it. `groups`: the home's groups (data.py's `gatherer_names`), else read. `titles`: the user's titles for groups,
-    {group: title}, as the application has them (agent_layer.api.application's `group_titles`), where a name is asked
+    {group: title}, as the application has them (galaxia.agents.api.application's `group_titles`), where a name is asked
     for (`title`); none, each group by its name."""
 
     def __init__(self, groups: Optional[Sequence[str]] = None, titles: Optional[Dict[str, str]] = None):

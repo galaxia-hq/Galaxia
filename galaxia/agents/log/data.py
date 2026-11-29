@@ -18,7 +18,7 @@ An agent is a channel of a gatherer: one harness session (codex's thread, Claude
 session, ...), some of them started from the page (sessions.py); which harness, as its hook recorded it with each call
 (`model_call`; a session from before, as its gatherer's old tables were copied: `harness`).
 
-Its STATUS is agent_layer/state's: the reducer's state of it (step.py), read with the home (`_with_states`) -- with its
+Its STATUS is galaxia/agents/state's: the reducer's state of it (step.py), read with the home (`_with_states`) -- with its
 session's row, and what is seen of its process (the one that made its newest call, `_reads.pid`, or holds it open,
 `_open`: `alive`, `since`, `holder`) and of the platform's terminal of it -- in the page's words (WORDS: CLOSED,
 IDLE, RUNNING, BACKGROUND, ASKING, ERROR), with what it came of: `turn_over`, how its turn `stopped` (Esc, or its
@@ -69,10 +69,10 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from galaxia.agents.store import home as paths
-from agent_layer.coordination import folders, gatherer_folders, placement
-from agent_layer.runtime import answers, sessions
+from galaxia.agents.coordination import folders, gatherer_folders, placement
+from galaxia.agents.runtime import answers, sessions
 from galaxia.agents.store import merged as merges
-from agent_layer.state import live
+from galaxia.agents.state import live
 from galaxia.agents.store import db as store
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import USERS, Kind
@@ -506,7 +506,7 @@ def gatherer_actors(gatherer: str, started: List[dict]) -> List[dict]:
 def _indexed(conn, now: float, only: Optional[set]) -> List[dict]:
     """The agents `only` of `conn`'s database (None: every one), as `_agents` reads them: from its index (home_index.py),
     caught up first -- what the database's size no longer costs."""
-    from agent_layer.log import home_index
+    from galaxia.agents.log import home_index
     return home_index.of(conn).agents(conn, only, now)
 
 
@@ -524,13 +524,13 @@ class Kept:
         """Something of `gatherer` (its directory's name; None: any) changed, for `channel` (None: not named) -- `what`
         ag wrote, `row` its row (ag/ag_tools/notify.py's)."""
         if what == "counts":
-            from agent_layer.log import home_index
+            from galaxia.agents.log import home_index
             home_index.counted(paths.db_path(gatherer) if gatherer else None, channel, row)
 
     def agents(self, conn, gatherer: str, now: float) -> List[dict]:
         """The gatherer's agents as `_agents` reads them, newest created first: the caller's to change. sqlite3.Error:
         its database could not be read."""
-        from agent_layer.log import home_index
+        from galaxia.agents.log import home_index
         return home_index.of(conn).agents(conn, members(conn, gatherer), now)
 
 
@@ -545,7 +545,7 @@ def _with_started(gatherers: List[dict], started: List[dict], now: Optional[floa
     read for it (`_answer_given`)."""
     now = time.time() if now is None else now
     by_name = {g["name"]: g for g in gatherers}
-    from agent_layer.coordination import coordinators  # here: it reads this module's
+    from galaxia.agents.coordination import coordinators  # here: it reads this module's
     crews = coordinators.names(started, GROUP_TITLES() or {})    # each coordinator agent named after its node:
     #                                                               "Figures coordinator"; over a group, its title
     for s in started:
@@ -588,17 +588,17 @@ def _with_started(gatherers: List[dict], started: List[dict], now: Optional[floa
         g["agents"].sort(key=lambda a: a.get("created") or 0, reverse=True)
 
 
-#: The page's word for each status of the reducer's (agent_layer/state/step.py): a session starting is at work, a turn
+#: The page's word for each status of the reducer's (galaxia/agents/state/step.py): a session starting is at work, a turn
 #: stopped (Esc, cut off) or a session that could not start is idle -- `stopped` says how.
 WORDS = {"starting": RUNNING, "running": RUNNING, "background": BACKGROUND, "asking": ASKING, "idle": IDLE,
          "stopped": IDLE, "failed": IDLE, "error": ERROR, "closed": CLOSED}
 
 
 def _with_states(gatherers: List[dict], now: float) -> None:
-    """Each agent's status, as the reducer has it (agent_layer/state: its state read now, with its session's row and
+    """Each agent's status, as the reducer has it (galaxia/agents/state: its state read now, with its session's row and
     what is seen of its process and terminal -- step.py's `as_read`), in the words the page reads (`_with_state`). The
     states of each database's agents read once."""
-    from agent_layer.state import follow
+    from galaxia.agents.state import follow
     merged = paths.merged()
     by_source: Dict[str, List[Tuple[str, dict]]] = {}
     for g in gatherers:
@@ -625,7 +625,7 @@ def _with_states(gatherers: List[dict], now: float) -> None:
                 opened[0].close()
 
 
-HOME_SOURCE = ""                                     # the home's one database, as agent_layer/log/tail.py names it
+HOME_SOURCE = ""                                     # the home's one database, as galaxia/agents/log/tail.py names it
 _SAID: Dict[str, float] = {}                         # a line said -> when: each said at most once a minute
 
 
@@ -636,7 +636,7 @@ def _say(line: str) -> None:
 
 
 def _with_state(a: dict, state, now: float, database: Callable[[], Optional[sqlite3.Connection]]) -> None:
-    """The agent's status fields from its state (agent_layer/state/step.py's; None: nothing of it read): `status` (in
+    """The agent's status fields from its state (galaxia/agents/state/step.py's; None: nothing of it read): `status` (in
     the page's words, WORDS), `turn_over`, `stopped` (how its turn stopped: {kind "interrupted" or "error", at, text,
     status}), `failing` (its calls failing: {at, first, attempts, status, error, retrying}), `asking` (what it waits
     on the user for, as `ask_view` or `shown_ask` has it), `background` (its tasks that still run, each with `active`,
@@ -647,7 +647,7 @@ def _with_state(a: dict, state, now: float, database: Callable[[], Optional[sqli
     stop (how its record says the turn stopped, where that ended it), takes_back (its harness puts a message Esc stopped
     before any of its answer back in its box: `esc_takes_back`), queue_ends (the messages its harness holds go with
     its process: `queue_ends_with_process`)} -- of the harness its calls named, None where none did."""
-    from agent_layer.state import step as reducer
+    from galaxia.agents.state import step as reducer
     s = a.get("session")
     outside = reducer.Outside(alive=a.get("alive"), since=a.get("since"),
                               dialog=shown_ask(s.get("shown"), s.get("harness"), now) if s else None,
@@ -1059,9 +1059,9 @@ def shown_ask(shown: Optional[dict], harness: Optional[str], now: Optional[float
 
 def asking_of(gatherer: str, channel: str, cwd: Optional[str] = None) -> Optional[dict]:
     """What the agent waits on the user for now, as its hook recorded it -- what its turn waits on, or a question asked
-    as it goes on; its turn over, the plan it proposed (agent_layer/state/step.py's `asking`) -- as `ask_view` has it,
+    as it goes on; its turn over, the plan it proposed (galaxia/agents/state/step.py's `asking`) -- as `ask_view` has it,
     None if nothing; `cwd`, where the session runs (no longer needed)."""
-    from agent_layer.state import follow, step as reducer
+    from galaxia.agents.state import follow, step as reducer
     source = HOME_SOURCE if paths.merged() else gatherer
     state = follow.states(source, {channel}).get(channel)
     if state is None:
@@ -1085,7 +1085,7 @@ RECORDED_KEPT = 4096                               # the most kept (the oldest l
 
 def _newest_row(gatherer: str, channel: str) -> Optional[int]:
     """The channel's newest row, as the home's index has it (home_index.py's `newest`): caught up by the read asking."""
-    from agent_layer.log import home_index
+    from galaxia.agents.log import home_index
     return home_index.newest(paths.db_path(gatherer), channel)
 
 
@@ -1099,7 +1099,7 @@ def answer_result(gatherer: str, channel: str, call: Optional[str], newest: Opti
     channel has a newer one (both come as rows of the channel), and then among the tools' results stored since alone:
     a permission's answer, which no result ever carries, searched every tool's result of its channel on each read of
     the home."""
-    from agent_layer.log import home_index
+    from galaxia.agents.log import home_index
     if not call:
         return None
     key = (paths.db_path(gatherer), channel, call)
@@ -1315,7 +1315,7 @@ def _newest_reads(conn, channel: str, n: int) -> Optional[List[dict]]:
 class Record:
     """What the harness's own record of a session says (FACTS: as the hook recorded it, following the record), from its
     newest facts (`record_of`) -- what an answer became, what a subagent reported; what it says of the agent's status is
-    agent_layer/state's.
+    galaxia/agents/state's.
 
         followed          whether the hook follows the session's record: what it says is known as it is written
         settled(call)     how an asking call ended there: "answered", "dismissed" (Esc; codex: its turn ended first),

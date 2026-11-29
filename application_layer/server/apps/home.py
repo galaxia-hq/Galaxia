@@ -20,7 +20,7 @@ import sys
 import time
 from typing import Any, Dict, List, Optional
 
-from agent_layer.api import Refused
+from galaxia.agents.api import Refused
 from galaxia_interface.protocol import Streamed
 
 from application_layer.server.app_backend import AppError

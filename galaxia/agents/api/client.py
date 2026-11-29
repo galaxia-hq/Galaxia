@@ -97,10 +97,10 @@ def chosen(home: str, live_updates: bool, contributions=None, application=None, 
 
 
 def start_daemon(home: str, live_updates: bool = True) -> subprocess.Popen:
-    """The home's daemon started, detached (module doc): from the code this process runs (the folder agent_layer is in
+    """The home's daemon started, detached (module doc): from the code this process runs (the folder galaxia is in
     first on its PYTHONPATH), in this process's working directory and environment -- that directory not on its path
     (-P), which may hold another ag's packages (a `galaxia start` in a checkout of actor-gatherer's)."""
-    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join([root] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p])
     env["GALAXIA_HOME"] = home                        # as its --home: Galaxia's, ag's in it

@@ -12,7 +12,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import chat_backend  # noqa: E402
-from agent_layer.log import data, files, git_found, readings  # noqa: E402
+from galaxia.agents.log import data, files, git_found, readings  # noqa: E402
 from galaxia.agents.harnesses import shell  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
