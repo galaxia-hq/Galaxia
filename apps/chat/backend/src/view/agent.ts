@@ -27,26 +27,13 @@ import { meanwhile, unstored, view, WINDOW, type ViewAsk } from "./chat.ts";
 import { FACT_TYPES, Store, type Fact, type UserMessage } from "./store.ts";
 import { strip } from "./text.ts";
 import { TESTS_FAILED } from "./work.ts";
-import type { FilesPlan } from "./files.ts";
+import type { FilesPlan } from "./files-read.ts";
 import { Kind, type Event, type Obj, type Page, type PageAsk, type Part, type Source } from "./types.ts";
+import { lighter } from "./disk.ts";
+import { isRecord, REPLIES, SKIP_FIRST, SKIP_FOLLOW, TOLD, valueAt, type Reply } from "./kinds.ts";
 
-/** The records (agent_layer/log/data.py's RECORDS and APP_RECORDS; an app's own types are named `<app>.<what>`): never
- * the conversation. */
-export const RECORDS = new Set([
-  "model_call", "reply_part", "reply_end", "call_failed", "recap", "name", "harness", "session_file", "asked",
-  "ask_settled", "turn_stopped", "task_started", "task_ended", "task_activity", "message_queued", "message_sent",
-  "message_withdrawn", "file_touched", "chat_sent", "answer_given", "terminal_input", "actor_message", "role",
-  "group", "folder", "filed", "session_made", "session_state", "session_discarded",
-  "app_opened", "app_closed", "app_attached", "app_detached", "app_call", "app_notified", "app_notice_settled",
-  "app_named", "app_regrouped", "app_access",
-]); // prettier-ignore
-export const isRecord = (type: string): boolean => RECORDS.has(type) || type.includes(".");
-/** What the agent is told, not what it says or is asked (data.py's TOLD): no call carrying an answer back. */
-export const TOLD = new Set(["environment_update", "context_stream"]);
-/** What the view reads none of: most of a long session's rows (the model calls, but after the conversation's newest). */
-export const SKIP_FIRST = ["file_touched", "model_call", "task_activity"];
-export const SKIP_FOLLOW = ["file_touched", "task_activity"];
-export const REPLIES = ["reply_part", "reply_end", "model_call"];
+export { isRecord, RECORDS, SKIP_FIRST, SKIP_FOLLOW, TOLD } from "./kinds.ts";
+
 /** How many turns more than the view's window a first read reads (a held message or a note ahead of a message can
  * make the first of them part of the one before). */
 export const MORE_TURNS = 4;
@@ -54,19 +41,6 @@ export const LIMIT = 5000;
 export const MOST = 20000;
 /** What is kept on disk changes in a way nothing else would tell. */
 export const FORMAT = 2;
-/** What of a head its lighter form on disk keeps (`toJSON`): its message, what came with it, and when it ended. */
-const BARE_HEAD = ["n", "row_id", "at", "text", "kind", "more", "end", "stopped", "sent"];
-
-interface Reply {
-  row: number;
-  type: string;
-  at: number | null;
-  answer: unknown;
-  parts?: Part[];
-  piece?: string;
-  stop?: unknown;
-  turn?: boolean;
-}
 
 /** What is kept no longer holds: the session's events are to be read again from its start (`refill`). */
 export class NeedsRefill extends Error {}
@@ -620,32 +594,6 @@ export class AgentView {
     for (const id of (o.tests as string[]) || []) v.tests.add(id);
     return v;
   }
-}
-
-/** What is kept is lighter on disk (`toJSON`): of the earlier turns carried, all but the latest WINDOW hold their
- * messages alone (BARE_HEAD), as a first read's bare carry does -- most of a long session's kept bytes are its earlier
- * turns' replies -- and are read again from the events once the view is made (keep.ts's `fill`). */
-function lighter(carry: Carry | null): Carry | null {
-  if (!carry || carry.bare) return carry;
-  const k = Math.max(carry.bareBefore ?? 0, carry.heads.length - WINDOW);
-  if (k <= 0) return carry;
-  const heads = carry.heads.map((h, n) => {
-    if (n >= k) return h;
-    const out: Record<string, unknown> = { replies: [], now: null, last: null, calls: 0 };
-    for (const key of BARE_HEAD) if (key in h) out[key] = (h as Record<string, unknown>)[key];
-    if (!("more" in out)) out.more = [];
-    return out as Head;
-  });
-  return { ...carry, heads, bareBefore: k };
-}
-
-function valueAt(x: unknown, path: (string | number)[]): unknown {
-  let v = x;
-  for (const k of path) {
-    if (v === null || typeof v !== "object") return undefined;
-    v = (v as Record<string | number, unknown>)[k];
-  }
-  return v;
 }
 
 export { strip };

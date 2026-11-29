@@ -20,7 +20,7 @@ import os from "node:os";
 
 import { AgentView, SKIP_FOLLOW } from "./agent.ts";
 import { windowed } from "./chat.ts";
-import { fileChanges, turnFiles, type Read } from "./files.ts";
+import { fileChanges, turnFiles, type Read } from "./files-read.ts";
 import type { AgentNow, Obj, Page, Source } from "./types.ts";
 
 export const FOLDER = "chats";

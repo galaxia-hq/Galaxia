@@ -25,7 +25,7 @@ import fs from "node:fs";
 import { createInterface } from "node:readline";
 import { AgentView } from "./agent.ts";
 import { steps } from "./heads.ts";
-import { fileChanges, turnFiles, type Read } from "./files.ts";
+import { fileChanges, turnFiles, type Read } from "./files-read.ts";
 import { windowed } from "./chat.ts";
 import os from "node:os";
 import type { AgentNow, Obj, Page, PageAsk, Source } from "./types.ts";

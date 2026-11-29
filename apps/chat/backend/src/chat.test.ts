@@ -246,13 +246,13 @@ describe("Chat's backend's views of agents", () => {
   });
 
   it("reads back the latest views it kept as it starts, before any is asked for", async () => {
-    let fake = await start();
+    const fake = await start();
     await view(fake);
     await chats!.close();
     await fake.close();
     started.length = 0;
     log.asked.length = 0;
-    fake = await start(); // (its setup reads back what it kept: `warm`)
+    await start(); // (its setup reads back what it kept: `warm`)
     const until = Date.now() + 5000;
     while (!log.asked.some((a) => a.after === 7) && Date.now() < until) await new Promise((r) => setTimeout(r, 10));
     assert.ok(log.asked.some((a) => a.after === 7)); // followed from its cursor, unasked
