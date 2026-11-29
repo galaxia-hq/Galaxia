@@ -1,4 +1,4 @@
-// Esc in Chat (features/page/main-view.js): the agent's turn interrupted -- the key typed into the terminal the platform runs
+// Esc in Chat (features/layout/main-view.ts): the agent's turn interrupted -- the key typed into the terminal the platform runs
 // for it: agents.interrupt, over the page's own connection (its `galaxia`) -- from the message box, and from anywhere
 // else on the page that nothing else takes it. The same while the agent asks: the question dismissed, as an Esc on it in
 // its terminal.

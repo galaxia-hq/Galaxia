@@ -32,7 +32,7 @@ export interface PageState {
   paused: boolean;
 }
 
-/** An actor's pane (features/page/pane-view.ts's record, core/page/types.ts's Pane): its parts, its actor, and what it
+/** An actor's pane (features/layout/pane-view.ts's record, core/page/types.ts's Pane): its parts, its actor, and what it
  * shows of it -- and its head watched for its height (heads.ts). */
 export interface Pane extends PagePane {
   watch?: ResizeObserver;

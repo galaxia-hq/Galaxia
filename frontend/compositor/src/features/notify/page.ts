@@ -16,7 +16,7 @@ import { failure } from "@galaxia/protocol";
 import { galaxia } from "../../core/features";
 import { apps } from "../apps/provide";
 import { home, layout } from "../layout/provide";
-import { shell } from "../page/provide";
+import { shell } from "../layout/shell";
 import * as prefs from "../../core/prefs";
 import { SNAPSHOT, state } from "../../core/page/state";
 import { frames } from "../../core/page/frames";

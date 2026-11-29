@@ -4,7 +4,7 @@
 
 import { openOverlay, warmOverlay } from "./slots";
 import { paneNote } from "./heads";
-import * as pageData from "../page/data";
+import * as pageData from "./page-data";
 
 /** Groups' app, as the overlay slot has it (its manifest's name). */
 const GROUPS = "groups";

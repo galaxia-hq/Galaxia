@@ -9,7 +9,7 @@ import type { Pane } from "./types";
 import { placeIfShown, placeWork, workPlacer } from "./work-area";
 import { framedMin } from "./chat-frames";
 import { markSeen } from "./seen";
-import * as mainView from "../page/main-view";
+import * as mainView from "./main-view";
 
 /** Whether the top row shows any app's panel. */
 export const topShown = (): boolean => !!frames.apps && frames.apps.some((p) => !p.held);

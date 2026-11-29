@@ -10,18 +10,18 @@ import { layoutState } from "../../core/store/layout";
 import { clock } from "@galaxia/ui/format";
 import { signature } from "../../core/page/dom";
 import type { PageHome, Pane } from "../../core/page/types";
-import { link } from "./link";
-import { startLook } from "./look";
+import { startLook } from "./page-look";
 import { drawPane } from "./main-view";
 import { allPanes, paneSel } from "./pane-view";
+import { home as homeCalls, layout } from "./provide";
 
 let hidingMoved = false;
 /** The home taken: the groups this browser hid, kept here before the server kept them, moved there once. */
 async function took(home: PageHome): Promise<void> {
-  link.home.takeHome(home);
+  homeCalls.takeHome(home);
   if (!hidingMoved) {
     hidingMoved = true;
-    await link.home.moveHidingToServer();
+    await homeCalls.moveHidingToServer();
   }
 }
 /** The home read now (the system tier's home.read: one made a moment ago, which the follow has not brought yet), and
@@ -47,8 +47,8 @@ export const listSignature = (): string => {
     h.tasks,
     h.seen,
     h.harnesses,
-    link.layout.paneSig(),
-    link.home.staleNames(),
+    layout.paneSig(),
+    homeCalls.staleNames(),
   ]);
 };
 /** The home and the page's own pane's actor loaded again, and drawn (`userAction`: dimmed while it loads, and drawn
@@ -74,28 +74,28 @@ export function firstHome(home: PageHome): void {
 /** The home taken drawn: what the page kept restored, the first actor shown if none is, its tab as it was left. */
 function shown(userAction: boolean): void {
   const home = state.home as PageHome;
-  if (!layoutState().checked) link.layout.restorePanes();
+  if (!layoutState().checked) layout.restorePanes();
   if (!state.selected) {
     const first =
-      home.gatherers.find((g) => g.agents.length && !link.home.isHidden(g)) ||
+      home.gatherers.find((g) => g.agents.length && !homeCalls.isHidden(g)) ||
       home.gatherers.find((g) => g.agents.length);
     if (first) {
-      state.selected = [first.name, link.home.firstAgent(first)!.channel];
-      link.layout.setAutoShown(link.layout.taskKey(...state.selected)); // shown by itself: the tab's as if empty (features/layout/panes.js's viaTabs)
+      state.selected = [first.name, homeCalls.firstAgent(first)!.channel];
+      layout.setAutoShown(layout.taskKey(...state.selected)); // shown by itself: the tab's as if empty (features/layout/panes.js's viaTabs)
     }
   }
-  if (state.selected) link.layout.showActorsApp(...state.selected); // an app's actor (features/apps/app-actors.ts): its panel above
-  link.layout.startTabs(); // the tab shown as it was left (features/layout/panes.js)
+  if (state.selected) layout.showActorsApp(...state.selected); // an app's actor (features/apps/app-actors.ts): its panel above
+  layout.startTabs(); // the tab shown as it was left (features/layout/panes.js)
   render(userAction);
 }
 /** What changed since the last draw drawn (everything, for what the reader asked for). */
 export function render(userAction = false): void {
   if (!state.home) return;
-  if (userAction || listSignature() !== drawn.agents) link.home.renderAgents();
+  if (userAction || listSignature() !== drawn.agents) homeCalls.renderAgents();
   for (const p of allPanes()) {
     // each pane, drawn again if what it shows changed
     if (userAction || mainSignature(p) !== p.drawn.main) drawPane(p);
-    link.layout.drawWho(p);
+    layout.drawWho(p);
   }
   setLive(
     SNAPSHOT
@@ -112,7 +112,6 @@ export function render(userAction = false): void {
 /** What a pane shows, as its panel is told it: drawn again (told again) only when it changed -- its actor, its view,
  * minimized or not, able to be or not, which pane is in focus (Chat's panel draws the rest itself, from its own). */
 export const mainSignature = (p: Pane): string => {
-  const { layout } = link;
   return signature([paneSel(p), p.view, layout.chatMin(p), layout.canMinimize(p), layout.focusedPane() === p]);
 };
 /** The page's state, in the settings panel: its dot green while live, amber paused, red on an error; the logo's title
@@ -128,4 +127,4 @@ export function start(): void {
   startLook(); // the page's look, as kept, and the settings panel's buttons
 }
 
-export { earlierTurns, setAbout, setAvatarMode, setEarlierTurns, setTheme } from "./look";
+export { earlierTurns, setAbout, setAvatarMode, setEarlierTurns, setTheme } from "./page-look";

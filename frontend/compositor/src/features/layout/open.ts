@@ -5,7 +5,7 @@
 // Ctrl+click is a right click) opens it in a new pane at that one's right, up to MAX_PANES. An actor open in a pane
 // already is not opened twice: its pane is focused. A click in a pane focuses it; its × closes it; the bar between two
 // resizes them. The first pane is this page's own (state.selected, frames.here); each other is a pane of this page too
-// (pane.ts, features/page/pane-view.js's record), showing its own actor in its own view, drawn from the page's one stream
+// (pane.ts, features/layout/pane-view.ts's record), showing its own actor in its own view, drawn from the page's one stream
 // and store.
 import { framesChanged } from "./chat-frames";
 import { key, parse as parseKey, taskId, taskNumber } from "../../core/model/keys";
@@ -18,7 +18,7 @@ import { placeWork, workPlacer } from "./work-area";
 import type { AppPanel, At, OtherPane, Pane } from "./types";
 import * as H from "./home";
 import { markSeen } from "./seen";
-import * as paneView from "../page/pane-view";
+import * as paneView from "./pane-view";
 
 export { isAt };
 /** Every pane, this page's own first; every pane beside it (each an actor's: the apps' panels are apart). */
@@ -33,7 +33,7 @@ export function focusedActor(): At | null {
   const p = focusedPane();
   return p === frames.here || !frames.others.includes(p as OtherPane) ? state.selected : [p.g!, p.c!];
 }
-/** What the panes show and which is in focus, for the page's check of what changed (features/page/data.js). */
+/** What the panes show and which is in focus, for the page's check of what changed (features/layout/page-data.ts). */
 export const paneSig = () => [
   state.selected,
   frames.others.map((p) => [p.g, p.c]),
@@ -175,7 +175,7 @@ export const isAway = (): boolean => {
 };
 export const isShut = (): boolean => !!store.layout().away?.shut && isAway();
 
-/** The task of the actor the page opened on by itself (core/model/layout.ts's auto), set where it is opened (features/page/data.js's
+/** The task of the actor the page opened on by itself (core/model/layout.ts's auto), set where it is opened (features/layout/page-data.ts's
  * refresh, features/settings/panel.js's restore): a click on another task shows it in its place, not in a new tab. */
 export const autoShown = (): string | null => store.layout().auto || null;
 export function setAutoShown(k: string | null): void {

@@ -7,7 +7,7 @@
 // Settings installing or uninstalling one or not.
 import { galaxia } from "../../core/features";
 import { home, layout } from "../layout/provide";
-import { shell } from "../page/provide";
+import { shell } from "../layout/shell";
 import { SNAPSHOT } from "../../core/page/state";
 import { frames } from "../../core/page/frames";
 import * as appHost from "./host";

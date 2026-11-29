@@ -6,7 +6,7 @@ import "./features/apps/apps.css";
 import "./features/layout/place.css";
 import "@galaxia/tokens/theme.css";
 import "./core/page/base.css";
-import "./features/page/layout.css";
+import "./features/layout/page.css";
 import "./features/layout/panes.css";
 import "./features/layout/menus.css";
 import "./features/layout/top.css";

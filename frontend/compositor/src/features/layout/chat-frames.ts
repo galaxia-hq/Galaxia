@@ -6,7 +6,7 @@
 // ui.pane), minimized by the layout's rules as any panel is (its own small form: ui.mode, ui.compact_height). What the
 // panel asks of the page -- its pane closed, minimized, its view picked, a link opened, the keyboard -- comes back here.
 // With no such app found (its panel not built: found broken), or in a snapshot (no server: no app), the page says so in
-// the pane (features/page/main-view.ts).
+// the pane (features/layout/main-view.ts).
 import { CHAT_VIEW_KEY } from "./show";
 import * as prefs from "../../core/prefs";
 import { layoutState, setLayoutState, useLayout } from "../../core/store/layout";

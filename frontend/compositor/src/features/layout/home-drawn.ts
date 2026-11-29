@@ -9,7 +9,7 @@ import { refreshNewTab } from "./new-tab";
 import { shownChanged } from "./shown";
 import { drawTotals } from "./Totals";
 import { placeIfShown, workPlacer } from "./work-area";
-import * as pageData from "../page/data";
+import * as pageData from "./page-data";
 
 /** The page's parts that read the home drawn again. */
 export function homeDrawn(): void {

@@ -6,7 +6,7 @@ import { type Offered } from "../../core/features";
 import { contributions } from "../contributions/provide";
 
 import { popShown, showPop, type Pop, type PopItem, type PopMenu } from "./Pops";
-import * as pageData from "../page/data";
+import * as pageData from "./page-data";
 
 export type { PopItem, PopMenu };
 /** What a button opens: a menu (popMenu). */

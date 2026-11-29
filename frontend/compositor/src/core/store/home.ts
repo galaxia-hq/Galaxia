@@ -1,5 +1,5 @@
 // THE PAGE'S HOME, its store (zustand): the home the page draws from, whether live updates are paused, the page's follow
-// of it (features/page/stream.ts) -- a view in React follows it with its hook; the page's modules read and set it as
+// of it (features/layout/page-stream.ts) -- a view in React follows it with its hook; the page's modules read and set it as
 // core/page/state.ts's `state.<field>`. (What the page lays out is the layout's store: ./layout.ts.)
 //
 // The home as the page follows it (home.watch, its changes made into it by @galaxia/kit/home's followHome), handed to the

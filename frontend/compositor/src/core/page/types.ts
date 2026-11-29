@@ -80,7 +80,7 @@ export interface AppPane {
   panel: { intent(kind: string, what: unknown): void; refresh?(): void };
 }
 
-/** The page's follow of its home (features/page/stream.ts): open (EventSource.OPEN) once a home has come on it. */
+/** The page's follow of its home (features/layout/page-stream.ts): open (EventSource.OPEN) once a home has come on it. */
 export interface PageStream {
   readonly readyState: number;
   close(): void;

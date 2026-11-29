@@ -13,7 +13,7 @@ import { isAt, frames, renderAgents, snap, state } from "./common";
 import { isAway, openActors } from "./open";
 import { placeSlots } from "./slots";
 import type { Actor, PageHome } from "./types";
-import * as pageData from "../page/data";
+import * as pageData from "./page-data";
 import * as appOwnActors from "../apps/app-actors";
 import * as settingsApp from "../apps/settings-app";
 

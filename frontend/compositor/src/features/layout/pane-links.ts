@@ -18,7 +18,7 @@ import { SETTINGS, showSettings } from "./settings-page";
 import type { Actor, AppManifest, AppPanel, Gatherer, Instance, Pane } from "./types";
 import * as H from "./home";
 import * as I from "./items";
-import * as paneView from "../page/pane-view";
+import * as paneView from "./pane-view";
 import * as appHost from "../apps/host";
 import * as appLinks from "../apps/links";
 

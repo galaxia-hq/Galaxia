@@ -6,19 +6,19 @@
 import { SNAPSHOT, state } from "../../core/page/state";
 import { el } from "../../core/page/dom";
 import type { Pane } from "../../core/page/types";
-import { mainSignature } from "./data";
-import { link } from "./link";
+import { mainSignature } from "./page-data";
+import { layout } from "./provide";
+import { apps } from "../apps/provide";
 
 /** Pane `p`'s view drawn: Chat's panel told it, or a word of the page's own where there is no panel to draw it. */
 export function renderPane(p: Pane): void {
-  const { layout } = link;
   layout.topMount();
   if (layout.framedPane(p)) return; // drawn by Chat's panel (features/layout/chat-frames.ts)
   // no panel: no actor in it yet (its home not come), or no Chat here to draw it
   p.controls.replaceChildren();
   const why = SNAPSHOT
     ? "A snapshot keeps the list alone: open the platform to see an actor's conversation."
-    : !state.home || !link.apps.readYet()
+    : !state.home || !apps.readYet()
       ? "Loading…"
       : !p.c
         ? "No actors yet. Run a harness through ag and it appears here."

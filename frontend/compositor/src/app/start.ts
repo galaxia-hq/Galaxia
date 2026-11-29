@@ -13,7 +13,7 @@ import { galaxia, provide } from "../core/features";
 import { markdown } from "@galaxia/ui/md";
 import "../core/page/state";
 import { start as startLostPress } from "../core/page/lost-press";
-import { start as startPageData } from "../features/page/data";
+import { start as startPageData } from "../features/layout/page-data";
 import { start as startLayoutSeen } from "../features/layout/seen";
 import { start as startLayoutManage } from "../features/layout/manage";
 import { start as startLayoutSide } from "../features/layout/side";
@@ -21,8 +21,8 @@ import { start as startLayoutPanes } from "../features/layout/panes";
 import { start as startLayoutNewTab } from "../features/layout/new-tab";
 import { start as startAppsSettings } from "../features/apps/settings-app";
 import { start as startNotifyNotify } from "../features/notify/page";
-import { start as startPageStart } from "../features/page/start";
-import { connectionGone } from "../features/page/stream";
+import { start as startPageStart } from "../features/layout/page-start";
+import { connectionGone } from "../features/layout/page-stream";
 import { start as startContributions } from "../features/contributions/contributions";
 
 /** What the page's tests, and a reader at the console, reach: its `galaxia` and its markdown (app-links, notes-links,

@@ -39,7 +39,7 @@ import { setViewHere } from "./show";
 import type { OtherPane, Pane } from "./types";
 import { placeWork, workClosed, workPlacer } from "./work-area";
 import * as I from "./items";
-import * as mainView from "../page/main-view";
+import * as mainView from "./main-view";
 
 /** A plan being rendered: a task of apps alone shown by it, its panels still opening, is not left (appsOnlyLeft). */
 export let laying = false;

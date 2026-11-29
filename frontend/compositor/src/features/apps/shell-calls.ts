@@ -13,7 +13,7 @@ import { check, failure, SYSTEM, type GalaxiaError } from "@galaxia/protocol";
 import { type Keys, type StartPlace } from "../../core/features";
 import { layout } from "../layout/provide";
 import { notify } from "../notify/provide";
-import { shell } from "../page/provide";
+import { shell } from "../layout/shell";
 import type { AppInfo, AppPane } from "./host";
 
 type Args = Record<string, unknown>;

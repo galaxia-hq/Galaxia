@@ -102,7 +102,7 @@ function drawButtons() {
 // Out over the panes, it floats over them (class "floats": features/apps/native.ts). In the ag app, a Browser's own page
 // there is drawn over everything of the platform's, the list too, till the app has put it out of sight under a picture
 // of it. So the list slides out once the pages under where it goes are out of sight (COVER_WAIT at the most), and they
-// stay so till it has slid back (SLIDE_MS: its slide's time, features/page/layout.css). `peekAt`: "in"; "covering"
+// stay so till it has slid back (SLIDE_MS: its slide's time, features/layout/page.css). `peekAt`: "in"; "covering"
 // (floating, the pages being put out of sight, it not out yet); "out" (list-peek); "back" (sliding back, the pages
 // under it still covered).
 const HIDE_KEY = "ag-platform-list-hidden",

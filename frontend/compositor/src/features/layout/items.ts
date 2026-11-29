@@ -14,7 +14,7 @@ import { frames, renderAgents, snap, state } from "./common";
 import * as P from "./panes";
 import { foldersToOpen } from "./shown";
 import type { Actor, AppItem, AppPanel, Gatherer } from "./types";
-import * as pageData from "../page/data";
+import * as pageData from "./page-data";
 import * as appHost from "../apps/host";
 
 type Ev = { altKey?: boolean; shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; inTabs?: boolean } | null;

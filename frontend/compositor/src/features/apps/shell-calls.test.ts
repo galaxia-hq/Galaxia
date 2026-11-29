@@ -7,13 +7,13 @@ import { SYSTEM } from "@galaxia/protocol";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { layout } from "../layout/provide";
 import { notify } from "../notify/provide";
-import { shell } from "../page/provide";
+import { shell } from "../layout/shell";
 import type { AppInfo, AppPane } from "./host";
 import { ANSWERS, SYSTEM_UI } from "./calls";
 // the features' parts this test stands in for, filled by each test as it needs them (the layout's whole graph not loaded)
 vi.mock("../layout/provide", () => ({ layout: {}, home: {} }));
 vi.mock("../notify/provide", () => ({ notify: {} }));
-vi.mock("../page/provide", () => ({ shell: {} }));
+vi.mock("../layout/shell", () => ({ shell: {} }));
 import { checked, isShell, SHELL, SHELL_STREAMS, shellServed } from "./shell-calls";
 
 const app = (o: { capabilities?: Record<string, unknown>; first_party?: boolean } = {}): AppInfo =>

@@ -1,7 +1,7 @@
 // An actor's pane: its head -- whose it is, its view's controls, its × -- and its main view under it. The page's own pane
 // is index.html's (#pane-here: its parts by id, which the page's tests and the reader's own views know it by); each pane
 // beside it is made here, the same by class, in the same page: no frame, no second copy of the page (application_layer/server/
-// DESIGN.md, A6). What each shows is the old page's to draw (features/page/main-view.js's renderPane), for the actor and
+// DESIGN.md, A6). What each shows is the old page's to draw (features/layout/main-view.ts's renderPane), for the actor and
 // view the pane is given.
 
 /** A pane's parts, as the page draws into them. */

@@ -11,8 +11,8 @@ import { galaxia } from "../../core/features";
 import { HomeCopies } from "../../core/store";
 import { SNAPSHOT, state } from "../../core/page/state";
 import type { PageHome } from "../../core/page/types";
-import { firstHome, render, setLive } from "./data";
-import { link } from "./link";
+import { firstHome, render, setLive } from "./page-data";
+import { home as homeCalls, layout } from "./provide";
 
 let follow: HomeFollow<PageHome> | null = null;
 let came = false; // a home has come on the follow since it (or the page's connection) last began
@@ -67,18 +67,18 @@ function take(home: PageHome): void {
       firstHome(home);
       return;
     }
-    link.home.takeHome(home);
+    homeCalls.takeHome(home);
     if (!state.selected) {
       // the first agent to appear: shown
       const g = home.gatherers.find((x) => x.agents.length);
       if (g) {
-        state.selected = [g.name, link.home.firstAgent(g)!.channel];
-        link.layout.setAutoShown(link.layout.taskKey(...state.selected)); // shown by itself: the tab's as if empty (features/layout/panes.js's viaTabs)
-        link.layout.showActorsApp(...state.selected); // an app's actor: its panel above (features/apps/app-actors.ts)
+        state.selected = [g.name, homeCalls.firstAgent(g)!.channel];
+        layout.setAutoShown(layout.taskKey(...state.selected)); // shown by itself: the tab's as if empty (features/layout/panes.js's viaTabs)
+        layout.showActorsApp(...state.selected); // an app's actor: its panel above (features/apps/app-actors.ts)
         render(true);
       }
     }
-    link.layout.startTabs(); // the tab shown as it was left (features/layout/panes.js)
+    layout.startTabs(); // the tab shown as it was left (features/layout/panes.js)
     render();
   } catch (err) {
     setLive(`Not updated: ${(err as Error).message}`);

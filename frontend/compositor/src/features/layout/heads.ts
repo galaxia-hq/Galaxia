@@ -8,7 +8,7 @@ import { allPanes } from "./open";
 import type { Pane } from "./types";
 import * as dom from "../../core/page/dom";
 import * as harness from "../../core/page/harness";
-import * as paneView from "../page/pane-view";
+import * as paneView from "./pane-view";
 import * as appOwnActors from "../apps/app-actors";
 
 /** A phone's width: nothing placed, the panes one under another. */
