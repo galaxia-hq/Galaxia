@@ -11,9 +11,12 @@ import { panelRouted } from "./panel-as";
 
 // What Chat follows of each actor comes on its panel's own connection -- every agent pane is Chat's panel (apps/chat), in
 // a frame of its own, each with its connection (/_galaxia/ws?gatherer=&instance=: an agent pane's, bound to no
-// instance) -- the system tier's agents.view: its items {chat} (what Chat shows of the actor: chat_view.py's view),
-// {actor} (the actor as the home lists it), {harnesses} -- and what it asks (agents.files, agents.send, ...) goes on it
-// too; the page's stream (/api/ws) carries the home. One route of those connections for a page (`galaxiaRouted`: each
+// instance) -- the system tier's agents.view: its items {actor} (the actor as the home lists it), {harnesses},
+// {detail} -- and Chat's backend's view of its conversation (`chat/<agent>/watch`: frames over the same connection,
+// requests.stream), which the routes here name as agents.view's {chat} items (`{channel, group}` its args), as they
+// were before Chat's backend made it; what it asks goes on it too (agents.send, ...), but a turn's files, which Chat's
+// backend answers over HTTP (`chat/<agent>/files`: named here the call agents.files, {channel, group, turn?, cwd});
+// the page's stream (/api/ws) carries the home. One route of those connections for a page (`galaxiaRouted`: each
 // agent pane's, and the page's own, /_galaxia/ws), which each helper below adds to: calls taken here (answered, held,
 // passed on later), items changed on their way (dropped, sent later), answers changed on their way back.
 //
@@ -45,7 +48,10 @@ export interface GalaxiaRouted {
   replies: ((call: string, args: Args, value: unknown) => unknown)[];
   /** the streams open on the routed connections now: their connection, call, args, and the last item of each kind the
    * platform sent -- what `again` sends again, changed as the changes change it now */
-  open: Map<string, { socket: WebSocketRoute; id: number; call: string; args: Args; last: Map<string, Item> }>;
+  open: Map<
+    string,
+    { socket: WebSocketRoute; id: number; call: string; args: Args; last: Map<string, Item>; wrap?: (i: Item) => Item }
+  >;
   /** the connection routed last */
   socket: WebSocketRoute | null;
 }
@@ -66,6 +72,14 @@ const changedItem = (r: GalaxiaRouted, call: string, args: Args, item: Item, lat
 
 /** What the routes take: each agent pane's connection (Chat's panel's: bound to no instance), and the page's own. */
 const AGENT_PANES = /\/_galaxia\/ws(?:$|\?gatherer=&instance=$)/;
+/** Chat's backend's view of an agent, as its panel follows it: requests.stream's path. */
+const CHAT_WATCH = /^chat\/([^/]+)\/watch$/;
+/** Its backend's frames of the view as agents.view's {chat} items, and back. */
+const asChat = (item: Item): Item | null =>
+  item.head && typeof item.head === "object" && "view" in (item.head as Item)
+    ? { chat: (item.head as Item).view }
+    : null;
+const asFrame = (item: Item): Item => ("chat" in item ? { head: { view: item.chat }, data: null } : item);
 let routed = 0;
 
 /** The agent panes' connections (and the page's own) routed through the test: once for the page, each helper adding
@@ -75,6 +89,32 @@ export async function galaxiaRouted(page: Page): Promise<GalaxiaRouted> {
   if (had) return had;
   const r: GalaxiaRouted = { made: {}, calls: [], changes: [], replies: [], open: new Map(), socket: null };
   routes.set(page, r);
+  // a turn's files, Chat's backend's over HTTP (its panel's galaxia.request): named here the call agents.files
+  await page.route(/\/api\/chat\/[^/?]+\/files(?:\?|$)/, async (route) => {
+    const u = new URL(route.request().url());
+    const q = u.searchParams;
+    const args: Args = {
+      channel: decodeURIComponent(u.pathname.split("/").slice(-2)[0]),
+      group: q.get("group") ?? "",
+      ...(q.has("turn") ? { turn: Number(q.get("turn")) } : {}),
+      cwd: q.get("cwd") ?? "",
+    };
+    (r.made["agents.files"] ||= []).push(args);
+    const go: CallGo = {
+      // passed on: the platform's answer changed on its way back, as a call's (`replies`)
+      pass: () =>
+        void (async () => {
+          if (!r.replies.length) return route.continue();
+          const res = await route.fetch();
+          const value = r.replies.reduce((v, change) => change("agents.files", args, v), (await res.json()) as unknown);
+          await route.fulfill({ response: res, json: value });
+        })().catch(() => {}),
+      answer: (value) => void route.fulfill({ json: value ?? null }).catch(() => {}),
+      refuse: (kind, message) => void route.fulfill({ status: 409, json: { error: kind, message } }).catch(() => {}),
+      stream: () => void route.abort().catch(() => {}),
+    };
+    if (!r.calls.some((take) => take("agents.files", args, go, u.href))) go.pass();
+  });
   await page.routeWebSocket(AGENT_PANES, (ws) => {
     const server = ws.connectToServer();
     const asked = new Map<number, { call: string; args: Args }>(); // this connection's calls, by id
@@ -143,7 +183,21 @@ export async function galaxiaRouted(page: Page): Promise<GalaxiaRouted> {
       } | null;
       if (got && got.reply !== undefined && got.stream === true) {
         const c = asked.get(got.reply);
-        if (c) r.open.set(at(got.reply), { socket: ws, id: got.reply, call: c.call, args: c.args, last: new Map() });
+        const watch = c && c.call === "requests.stream" ? CHAT_WATCH.exec(String(c.args.path ?? "")) : null;
+        if (watch && c) {
+          // Chat's backend's view, named as agents.view's {chat}: its channel and group
+          const group = String(((c.args.query as Args | undefined) || {}).group ?? "");
+          const args = { channel: decodeURIComponent(watch[1]), group };
+          r.open.set(at(got.reply), {
+            socket: ws,
+            id: got.reply,
+            call: "agents.view",
+            args,
+            last: new Map(),
+            wrap: asFrame,
+          });
+        } else if (c)
+          r.open.set(at(got.reply), { socket: ws, id: got.reply, call: c.call, args: c.args, last: new Map() });
       } else if (got && got.reply !== undefined && "value" in got && !got.bytes && r.replies.length) {
         const c = asked.get(got.reply);
         if (c) {
@@ -153,13 +207,15 @@ export async function galaxiaRouted(page: Page): Promise<GalaxiaRouted> {
       } else if (got && typeof got.stream === "number" && got.item && typeof got.item === "object" && !got.bytes) {
         const id = got.stream,
           s = r.open.get(at(id));
-        if (s) {
-          for (const k of Object.keys(got.item)) s.last.set(k, { [k]: got.item[k] });
+        const came = s?.wrap ? asChat(got.item) : got.item;
+        if (s && came) {
+          const wrap = s.wrap || ((i: Item) => i);
+          for (const k of Object.keys(came)) s.last.set(k, { [k]: came[k] });
           const later = (item: Item) => {
-            if (r.open.get(at(id)) === s) ws.send(JSON.stringify({ stream: id, item }));
+            if (r.open.get(at(id)) === s) ws.send(JSON.stringify({ stream: id, item: wrap(item) }));
           };
-          const item = changedItem(r, s.call, s.args, got.item, later);
-          if (item) ws.send(JSON.stringify({ ...got, item }));
+          const item = changedItem(r, s.call, s.args, came, later);
+          if (item) ws.send(JSON.stringify({ ...got, item: wrap(item) }));
           return;
         }
       } else if (got && typeof got.stream === "number" && !("item" in got)) r.open.delete(at(got.stream));
@@ -174,13 +230,14 @@ export async function galaxiaRouted(page: Page): Promise<GalaxiaRouted> {
 export function againItems(r: GalaxiaRouted, call: string, kind: string): void {
   for (const s of r.open.values()) {
     const last = s.call === call ? s.last.get(kind) : undefined;
-    const send = (item: Item) => s.socket.send(JSON.stringify({ stream: s.id, item }));
+    const send = (item: Item) =>
+      s.socket.send(JSON.stringify({ stream: s.id, item: (s.wrap || ((i: Item) => i))(item) }));
     const item = last && changedItem(r, s.call, s.args, structuredClone(last), send);
     if (item) send(item);
   }
 }
 
-/** What Chat shows of each actor (agents.view's `chat`: chat_view.py's view) passed through `change` on its way --
+/** What Chat shows of each actor (agents.view's `chat`: Chat's backend's view) passed through `change` on its way --
  * with the stream's args, which say whose it is ({channel, group}); `again()` sends the latest again, changed as
  * `change` changes it now. */
 export async function chatAs(
