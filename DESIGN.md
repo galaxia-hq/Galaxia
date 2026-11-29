@@ -2377,6 +2377,48 @@ frame has the keys (the page gives them as it shows the overlay), kept drawn mea
 the keys in the Sidebar's frame kept as a row of Manage groups is made and taken out -- failed before in WebKit
 (Chromium and Firefox keep a frame out of sight from taking them). rail-move.spec:18 30 of 30 in WebKit since.
 
+As built (step 12, phase 6, the end): **the keyed frame host built in React and measured -- not landed: the frames stay
+made by hand, kept where they are made; no frame's element moved, a test of it; a drag's label in React.**
+- *The frame host, built* (branch frame-host, 6fccc336, not merged): core/ui/FrameHost.tsx -- `hold(place, element)` and
+  its `release` -- draws every panel's frame and the element it is drawn in (an app's panel, each pane's Chat, a pane
+  beside, a slot's app, Settings, a popup's page, the snapshot's Sidebar) by a portal of the page's root into its
+  place (the apps' row, the panes' box, a pane, a slot's box, the box for a tab showing nothing; at the page's own level
+  the root's own box), keyed, in the order made, never reordered; what each element is said once, as it is made, and
+  never drawn again (its owner's classes, hidden and place stay); a panel's own parts in its element; the bars, a
+  move's cover and a drag's label in React too. Every frame test green with it (Chromium's e2e 334 of 334).
+- *Why it is not landed*, measured (origin/main bb59ce69 -> the branch, side by side in Chrome): (1) **the first draw**
+  -- the Sidebar's frame, made as the page starts, before the tab bar, costs a millisecond more made by React (the
+  start's marks, 21 rounds: placeSideAtStart 1.8 -> 3.0 ms, the start 9.9 -> 11.0; the tab bar's medians 70.3 -> 71.3
+  and 72.4 -> 74.9 ms in two runs of 15): React's portal into the list's column -- React listens on each portal's
+  container, ~150 listeners added as it is made -- and React's first making of an iframe, where main makes it with two
+  calls of the DOM; (2) **the page's JS heap after a forced garbage collection**, 0.04-0.05 MB more (5.71 -> 5.76 MB,
+  three runs of 5-9 rounds; main against itself 0.00): React's own code run at load for the seven frames made then
+  (~20 KB more compiled code in a heap snapshot), their fibers and props. Cutting the elements React listens on to
+  main's eleven (a panel's parts drawn in its element, no longer a mount there of their own; what goes at the page's
+  own level in the root's own box, not a portal to the body: 18 -> 11) took the heap from +0.08 to +0.04 MB; the rest
+  is what React costs for any frame it makes. The tab switch (14.6 -> 14.8 ms), a bar's move (13.7 -> 13.8) and every
+  panel open (393.0 -> 388.9 MB, 10 renderers) as main's. So each frame and its box is still made by hand (pane.ts's
+  newPane, host.ts's AppPane, popups.ts, snapshot-side.ts) and put in its place by render.ts, app-panels.ts,
+  chat-frames.ts, slots.ts and settings-page.ts, core/page/frames.ts's records standing for the host; the branch is
+  there to land should the reader take those costs.
+- *The bars, a move's cover*: drawn by React, each is in a portal's container -- the bars' box, the work area -- that
+  React then listens on for every event in it, a drag's every pointer move among them; the bars measured so (three runs
+  of 9 rounds, 324 moves a side: medians 13.5 -> 13.7 ms, means 13.8 either way, under 10 ms 52 -> 46) -- within the
+  runs' spread (main's own 13 to 20 under 10 ms a run), but no faster -- so both stay made by hand (place.ts, move.ts).
+  **A drag's label** (drag.ts) is React's: a mount drawn as a panel's drag starts, gone as it ends, moved by hand as
+  before, in the root's own box (index.html's #app: display contents, no longer hidden), where React listens already.
+- *Kept where they are made*: a pane beside held for its tab and shown again (render.ts's backPane) was put back among
+  the panes by insertBefore when its place among them changed -- its element moved, its Chat's frame loaded again --
+  and a pane opened beside, and an app's panel shown anew for another group (swapAppPane), were put in their place
+  among the others. Each is made after the others now and kept there; CSS's `order`, set with each one's width, puts
+  them in the page's order where its stylesheet lays them out (a phone's width); placed, each is at its spot as before.
+- *The test*: e2e/frames-never-moved.spec.ts -- a MutationObserver of the page sees each frame and each panel's element
+  taken out and put back, the parents it is put in, and a frame made again in a panel that lives on, through a pane
+  opened beside, held for a new tab, shown again and closed by its ×, and through screen tabs, a task's tabs, a chat
+  minimized, a bar dragged, a panel moved by its menu, a new tab, Settings and the Monitor; a third test moves a
+  panel and makes its frame again to show it sees both. Broken on purpose (the held pane put back by hand) it fails --
+  Chat's frame and panel "taken out and put back" -- where frames-kept.spec, which opens no pane beside, passes.
+
 #### Steps 16-21: one repo, the plan
 
 Approved by the user on 2026-11-28 (revision 4 of the plan, written from a design discussion with the user and reviewed twice). The steps are 16-21 of the table above, which number this plan's own build order (section 4 below): its 1-6 are 16-21. Its choices (section 7) are the user's; 6 is decided (the supervisor).
