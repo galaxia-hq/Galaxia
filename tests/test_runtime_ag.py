@@ -98,9 +98,8 @@ class OwnAgTest(OwnAgBase):
         self.assertTrue(os.path.isfile(os.path.join(found["package"], "cli", "main.py")))
         self.assertNotEqual(os.path.realpath(found["package"]),
                             os.path.realpath(os.path.join(self.decoy["checkout"], "ag")))
-        distribution = importlib.metadata.packages_distributions()["ag"][0]
-        self.assertEqual((found["distribution"], found["version"]),
-                         (distribution, importlib.metadata.version(distribution)))
+        self.assertIn(found["distribution"], importlib.metadata.packages_distributions()["ag"])     # "galaxia"
+        self.assertEqual(found["version"], importlib.metadata.version(found["distribution"]))
 
     def test_the_daemon_runs_it_on_this_python_not_the_path_s(self):
         """`ag_command`: this Python's own ag, with no working directory on its path -- run in a checkout of another ag
@@ -130,14 +129,16 @@ class OwnAgTest(OwnAgBase):
     def test_an_agent_s_ag_is_this_one(self):
         """`agent_env`: first on its PATH a folder of `ag` alone (no python or pip of Galaxia's to take for its
         project's), which runs this Python's own; no other ag on its PYTHONPATH -- the checkout, its modules for an
-        agent's Python -- the rest of it kept, in order."""
+        agent's Python -- the rest of it kept, in order. This checkout holds ag too (since step 16): kept where it is
+        this Python's own ag's (Galaxia installed editable from it), another ag where Galaxia is installed apart."""
         env = sessions.agent_env()
         folder = env["PATH"].split(os.pathsep)[0]
         self.assertEqual(folder, own.bin_folder())
         self.assertEqual(os.listdir(folder), ["ag"])
         self.assertEqual(shutil.which("ag", path=env["PATH"]), os.path.join(folder, "ag"))
         self.assertEqual(env["PATH"].split(os.pathsep)[1:], os.environ["PATH"].split(os.pathsep))
-        self.assertEqual(env["PYTHONPATH"], os.pathsep.join([ROOT, self.mine]))
+        ours = os.path.realpath(launch.own_ag()["package"]) == os.path.realpath(os.path.join(ROOT, "ag"))
+        self.assertEqual(env["PYTHONPATH"], os.pathsep.join([ROOT, self.mine] if ours else [self.mine]))
         done = subprocess.run(["sh", "-c", "ag --help"], capture_output=True, text=True, timeout=60,
                               cwd=self.decoy["checkout"], env=env)
         self.assertEqual((done.returncode, done.stdout), (0, self.usage()), done.stderr)
@@ -146,6 +147,14 @@ class OwnAgTest(OwnAgBase):
         self.assertEqual(again["PATH"], env["PATH"])
         actor = sessions.actor_env({"session_id": "a1"}, env)
         self.assertEqual(actor["PATH"], env["PATH"])
+
+    def test_the_folder_of_this_ag_itself_is_no_other(self):
+        """`_another_ag`: the folder holding this Python's own ag -- Galaxia's checkout, installed editable, which the
+        daemon puts first on its PYTHONPATH -- is not another ag's; a checkout holding another ag is."""
+        package = launch.own_ag()["package"]
+        self.assertFalse(launch._another_ag(os.path.dirname(package), package))
+        self.assertTrue(launch._another_ag(self.decoy["checkout"], package))
+        self.assertTrue(launch._another_ag(self.decoy["pylib"], package))
 
     def test_its_script_is_written_again_where_it_is_not_this_python_s(self):
         path = os.path.join(launch.ag_folder(), "ag")
