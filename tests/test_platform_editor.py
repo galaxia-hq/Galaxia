@@ -743,6 +743,48 @@ class PutTest(RoomBase):
         room.leave(conn2)
         self.assertEqual(room.state()["hold"], "never")                  # the other page gone: its hold with it
 
+    def test_a_file_no_page_has_open_is_opened_for_an_actor_s_change_and_kept_while_it_waits(self):
+        # an editor in Review covers every file of its folder, open or not: the change to one no page has open is a
+        # proposal too, kept in the file opened for it till a page settles it -- the file on disk as it was
+        os.makedirs(os.path.join(self.root, "src"))
+        other = os.path.join(self.root, "src", "b.py")
+        with open(other, "w") as fh:
+            fh.write("y = 1\n")
+        was = self.disk()
+        seen = self.editors.view(self.path, self.root, "c1")              # no page: opened for it
+        self.assertEqual(seen, was)
+        got = self.editors.put(self.path, self.root, seen, seen.replace("return 1", "return 2"), self.BY, "propose")
+        self.assertEqual(len(got["proposed"]), 1)
+        self.assertEqual(self.disk(), was)
+        self.assertIn("return 2", self.editors.view(self.path, self.root, "c1"))   # its own, in
+        seen = self.editors.view(other, self.root, "c1")
+        self.editors.put(other, self.root, seen, "y = 2\n", self.BY, "propose")
+        # counted in the listing, open by a page or not: a file's own, a folder's of the files in it
+        listed = {e["name"]: e["proposed"] for e in self.editors.listing(self.root, self.root)["entries"]}
+        self.assertEqual(listed, {"src": 1, "notes.py": 1})
+        src = self.editors.listing(os.path.join(self.root, "src"), self.root)["entries"]
+        self.assertEqual([e["proposed"] for e in src], [1])
+        # kept open past LINGER while it waits, no page ever having come
+        room = self.editors.rooms[self.path]
+        room.idle_since = time.time() - 3600
+        self.editors.look()
+        self.assertIn(self.path, self.editors.rooms)
+        (c,) = room.conflicts.values()
+        self.editors.settle(self.path, self.root, c.id, "theirs")          # accepted: written to the file
+        self.assertEqual(self.disk(), was.replace("return 1", "return 2"))
+        self.assertEqual(self.editors.listing(self.root, self.root)["entries"][1]["proposed"], 0)
+        room.idle_since = time.time() - 3600
+        self.editors.look()
+        self.assertNotIn(self.path, self.editors.rooms)                   # nothing waits: closed
+        self.assertIn(os.path.realpath(other), self.editors.rooms)        # the other's still waits
+        clean = os.path.join(self.root, "src", "c.py")                    # opened to be read alone: closed as one
+        with open(clean, "w") as fh:                                      # its last page left
+            fh.write("z = 1\n")
+        self.editors.view(clean, self.root)
+        self.editors.rooms[os.path.realpath(clean)].idle_since = time.time() - 3600
+        self.editors.look()
+        self.assertNotIn(os.path.realpath(clean), self.editors.rooms)
+
 
 class WritersTest(unittest.TestCase):
     """Who changed each listed file, of the actors: what ag's hook found their tool calls did on disk (`file_touched`)."""
