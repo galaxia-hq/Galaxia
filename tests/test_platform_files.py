@@ -10,7 +10,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from agent_layer.log import data, files, git_found  # noqa: E402
+from agent_layer.log import data, files, git_found, readings  # noqa: E402
 from home_kit import store  # noqa: E402
 from home_kit import home as platform_home  # noqa: E402
 
@@ -688,16 +688,16 @@ class FarGitTest(FilesTest):
 
     def setUp(self):
         super().setUp()
-        far, was = files._git_far, files.GIT_FAR
+        far, was = readings._git_far, readings.GIT_FAR
         self.far = []
 
         def counted(*a):
             got = far(*a)
             self.far.append(got is not None)
             return got
-        files._git_far, files.GIT_FAR = counted, -1
-        self.addCleanup(setattr, files, "_git_far", far)
-        self.addCleanup(setattr, files, "GIT_FAR", was)
+        readings._git_far, readings.GIT_FAR = counted, -1
+        self.addCleanup(setattr, readings, "_git_far", far)
+        self.addCleanup(setattr, readings, "GIT_FAR", was)
         files._GIT.clear()
         self.addCleanup(files._GIT.clear)
 

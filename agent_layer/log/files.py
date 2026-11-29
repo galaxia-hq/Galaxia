@@ -60,6 +60,12 @@ from harness_kit.shell import (  # noqa: F401 - python_changes: tested here
     GLOB, GREP_PATH_LINE, READ_LINE, _patch_files, _resolve, python_changes, runs_git, shell_changes, shell_reads,
     worktrees_added)
 
+from agent_layer.log.readings import (  # noqa: F401 - moved there (step 11b, phase 3), named here as they were
+    GIT_FAR, HARNESS_FOLDERS, MCP_TOOL, MEMORY, NO_GIT, TEMPORARY, TOUCH_ID, _GIT, _GIT_LOCK, _GitRead, _ags, _git_calls,
+    _git_far, _git_near, _git_take, _git_tree, ags, says_writes, short_path, temporary, tool_name)
+from agent_layer.log.readings import command as _command, git as _git, label as _label, opened as _opened  # noqa: F401
+from agent_layer.log.readings import shown as _shown, under as _under, view as _view  # noqa: F401
+
 MAX_ROWS = 4000            # the most lines one file shows in a turn
 HELD_SECONDS = 30          # a message held until its turn ended: stored this close to when Claude Code sent it
 LINE_CHARS = 400           # the most of one line's text sent
@@ -69,27 +75,6 @@ GIT_WINDOW = 600.0         # seconds: how long ag's watcher keeps a change it sa
                            # a call of another session's stored this close to one running git may have been found to
                            # make git's changes
 SAME_ANSWER = 1.0          # seconds: calls of one session stored this close were made in one answer, run side by side
-def _view(part: dict) -> dict:
-    """How a call is shown, as its harness's rules read it (data.parts' `view`: harness_kit's ToolCall.view); {} where
-    no rules read it."""
-    v = part.get("view")
-    return v if isinstance(v, dict) else {}
-
-
-def _command(part: dict) -> tuple:
-    """A shell call's command and the directory it runs in (None: the session's), as its harness's rules read it; ("",
-    None) for any other call."""
-    v = _view(part)
-    if v.get("shape") != Shape.SHELL:
-        return "", None
-    return str(v.get("command") or ""), v["cwd"] if isinstance(v.get("cwd"), str) and v["cwd"] else None
-
-
-def _shown(result: Optional[dict]) -> str:
-    """A call's output as it printed it: its harness's own lines about the run taken off (data.parts' `shown`)."""
-    result = result or {}
-    return str(result.get("shown", result.get("text")) or "")
-
 
 def _unsplit(shell: bool, text: str) -> dict:
     """A file a call read whose lines can't be told apart from the rest of its output (`cat a; cat b`),
@@ -101,62 +86,6 @@ def _unsplit(shell: bool, text: str) -> dict:
             if shell else "the call's full output, without line numbers")
     return {"t": "output", "note": note, "lines": text.split("\n")}
 
-
-def _temporary_roots() -> tuple:
-    roots = set()
-    for r in ("/tmp", "/private/tmp", "/var/tmp", "/var/folders", tempfile.gettempdir(), os.environ.get("TMPDIR") or ""):
-        if r:                                                          # macOS's /tmp is /private/tmp: named
-            roots |= {os.path.normpath(r), os.path.realpath(r)}        # either way, on any system
-    return tuple(sorted(roots))
-
-
-TEMPORARY = _temporary_roots()   # the temporary folders: /tmp, macOS's per-user /var/folders/..., $TMPDIR
-
-
-def _harness_folders() -> tuple:
-    """Every harness's own folders and files (harness_kit's `own_folders`), as given and resolved."""
-    return tuple(sorted({p for h in harness_kit.HARNESSES.values() for f in h.own_folders()
-                         for p in (os.path.abspath(f), os.path.realpath(f))}))
-
-
-# the harnesses' own folders -- the sessions' transcripts, plans, memory -- and their settings files
-HARNESS_FOLDERS = _harness_folders()
-
-
-def _under(path: str, roots) -> bool:
-    return any(path == r or path.startswith(r.rstrip("/") + "/") for r in roots)
-
-
-def ags(path: str) -> bool:
-    """Whether `path` is in ag's home (<Galaxia's home>/ag: home_kit's home.HOME), whose files ag itself writes as
-    calls run: its databases at every model call, its logs."""
-    return _ags(path, paths.HOME)
-
-
-@functools.lru_cache(maxsize=16384)
-def _ags(path: str, home: str) -> bool:
-    """`ags`, worked out once a path and home: a long turn's calls touch the same files again and again."""
-    return _under(path, {home, os.path.realpath(home)})
-
-
-def says_writes(part: dict, cwd: str) -> set:
-    """The files a call says it changes, as its harness's rules show it (its view): a write's or an edit's file, a
-    patch's, or a shell command's that says so."""
-    v = _view(part)
-    shape = v.get("shape")
-    if shape == Shape.SHELL:
-        command, workdir = _command(part)
-        return {p for p, _, _ in shell_changes(command, _resolve(workdir, cwd) if workdir else cwd)[0]}
-    if shape in (Shape.WRITE, Shape.EDIT):
-        return {_resolve(v["path"], cwd)} if isinstance(v.get("path"), str) and v["path"] else set()
-    if shape == Shape.PATCH:
-        return {_resolve(p, cwd) for p, _, _ in _patch_files(str(v.get("patch") or ""))}
-    return set()
-
-
-def temporary(path: str) -> bool:
-    """Whether `path` is in a temporary folder: a scratchpad's, a test's -- not the work itself."""
-    return _under(path, TEMPORARY)
 
 
 
@@ -298,83 +227,6 @@ def _sent(conn, channel: str, after: int = 0, before: Optional[int] = None, dens
     return out
 
 
-class _GitRead:
-    """What `_git` has of one database, in this process: what it found up to row `last`; `waiting`, of that, found
-    since row `kept` (what git_found.py keeps up to), not kept yet -- `fresh`: in place of what is kept."""
-
-    def __init__(self, last: int = 0, found=(), fresh: bool = True):
-        self.got: dict = {"calls": {}, "changed": {}, "trees": []}
-        self.last = self.kept = last
-        self.waiting: list = []
-        self.fresh = fresh
-        for f in found:
-            _git_take(self.got, f)
-
-
-_GIT: Dict[str, _GitRead] = {}   # a gatherer's database -> what `_git` has of it
-_GIT_LOCK = threading.Lock()
-
-
-def _git_take(got: dict, f) -> None:
-    """One thing `_git` found (git_found.Found) taken into what it has (`got`)."""
-    _, kind, cid, at, session, path, how = f
-    if kind == git_found.CALL:
-        got["calls"][cid] = (at, session)
-    elif kind == git_found.CHANGED:
-        got["changed"].setdefault(path, []).append((at, session, cid, how))
-    elif kind == git_found.TREE:
-        got["trees"].append({"root": path, "call": cid, "at": at})
-
-
-#: ag's hook's id of a file touched (file_touches' `touched`): the call, how, the file -- what `_git`'s first read of a
-#: database reads its touches by, from the index of ids alone (`_git_far`), not their records.
-TOUCH_ID = re.compile(r"^file_touched:(.*?):(read|hit|created|modified|deleted|-):(.*)$", re.S)
-#: Rows `_git` reads on by their records, as before; more (a database read first, or long unread): by the touches' ids.
-GIT_FAR = 50_000
-NO_GIT = {"calls": {}, "changed": {}, "trees": []}
-
-
-def _git(conn) -> dict:
-    """What git did to files in any of the gatherer's sessions, as ag's hook found it: {calls: {id: (when stored,
-    session)} -- the calls that ran git so as to change a checkout's files (`runs_git`: a pull, a merge, a checkout,
-    `git worktree add` ...); changed: {path: [(when, session, call, how)]} -- the files they changed, and how (created,
-    modified, deleted); trees: [{root, call, at}] -- the work trees `git worktree add` made, each told by the `.git` file
-    it writes at the root ("gitdir: <repository>/.git/worktrees/<name>"), which the hook found a call (`call`: the one
-    that made it, or one running then, of any session) created, recorded at `at`}. Kept, and read on from the last row
-    read: a gatherer's calls and what they did to files are many, what git did far fewer. Kept on disk too
-    (git_found.py): a platform started again reads on from where it was kept up to, not from the database's start.
-    Of every session, as another's git changes the files a session's calls find changed. Read only where a turn's change
-    is weighed (`_pass`'s `by_git`): never for Chat's view."""
-    types = dict(conn.execute("SELECT name, event_type_id FROM event_types WHERE name IN ('tool_call', 'file_touched')"))
-    if "file_touched" not in types:
-        return NO_GIT
-    path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
-    top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
-    with _GIT_LOCK:
-        held = _GIT.get(path)
-        if held is None:                             # not read in this process: as kept
-            last, found = git_found.load(conn, path)
-            held = _GIT[path] = _GitRead(last, found, fresh=not last)
-        if top < held.last:                          # not the database read before: made again since
-            held = _GIT[path] = _GitRead()
-        if top == held.last:
-            return held.got
-        call, touch = types.get("tool_call", -1), types["file_touched"]
-        found = _git_calls(conn, call, held.last, top)
-        calls = dict.fromkeys(held.got["calls"], 0)                  # each, by the row it was found at
-        for f in found:
-            calls.setdefault(f[2], f[0])
-        far = _git_far(conn, touch, held.last, top, calls) if top - held.last > GIT_FAR else None
-        found = sorted(found + (far if far is not None else _git_near(conn, touch, held.last, top, calls)),
-                       key=lambda f: f[0])
-        for f in found:
-            _git_take(held.got, f)
-        held.last = top
-        held.waiting += found
-        if held.waiting or held.fresh or top - held.kept >= git_found.KEEP_ROWS:
-            if git_found.save(conn, path, top, held.waiting, held.fresh):
-                held.waiting, held.fresh, held.kept = [], False, top
-        return held.got
 
 
 def _lazy_git(conn, touched: bool):
@@ -386,93 +238,6 @@ def _lazy_git(conn, touched: bool):
             got.append(_git(conn) if touched else NO_GIT)
         return got[0]
     return git
-
-
-def _git_calls(conn, call: int, last: int, top: int) -> list:
-    """The calls of rows `last` to `top` that ran git so as to change files (`_git`), as found: [git_found.Found]."""
-    harnesses: Dict[str, Optional[str]] = {}         # each channel's harness, as its calls recorded it
-    out = []
-    for row_id, session, inserted, raw in conn.execute(
-            "SELECT row_id, p_channel, inserted_at, payload_json FROM events WHERE event_type_id = ? AND row_id > ? "
-            "AND row_id <= ? AND (text IS NULL OR text LIKE '%git%') ORDER BY row_id", (call, last, top)):
-        session = session or ""
-        if session not in harnesses:                 # whether it ran git, read by its channel's harness's rules
-            harnesses[session] = data._harness(conn, session)
-        for part in data.parts("tool_call", raw, None, None, harnesses[session]):
-            ran = [part] + list(part.get("calls") or [])                       # a script's calls, each
-            if part.get("kind") == "call" and part.get("id") and any(runs_git(_command(q)[0]) for q in ran):
-                out.append((row_id, git_found.CALL, part["id"], data._seconds(inserted), session, None, None))
-    return out
-
-
-def _git_tree(raw, cid, path, how) -> Optional[str]:
-    """The root of the work tree a touch (its record `raw`) found made, by the `.git` file created there; else None."""
-    t = data._json(raw) if raw else None
-    lines = t["detail"].get("lines") if isinstance(t, dict) and isinstance(t.get("detail"), dict) else None
-    if lines and how == "created" and cid and isinstance(path, str) and path.endswith("/.git") \
-            and str(lines[0]).startswith("gitdir: "):
-        return path[:-len("/.git")]
-    return None
-
-
-def _git_near(conn, touch: int, last: int, top: int, calls: Dict[str, int]) -> list:
-    """What git did as found in the files touched of rows `last` to `top`, read by their records -- `calls`, those that
-    ran git, by the row each was found at: [git_found.Found]."""
-    of = lambda key: f"json_extract(payload_json, '$.{key}')"      # noqa: E731
-    out = []
-    for row_id, session, inserted, cid, at_path, how, gitdir in conn.execute(
-            f"SELECT row_id, p_channel, inserted_at, {of('call')}, {of('path')}, {of('how')}, "
-            "CASE WHEN payload_json LIKE '%gitdir: %' THEN payload_json END "
-            "FROM events WHERE event_type_id = ? AND row_id > ? AND row_id <= ? ORDER BY row_id", (touch, last, top)):
-        at, session = data._seconds(inserted), session or ""
-        if calls.get(cid, row_id) < row_id and how in ("created", "modified", "deleted") and isinstance(at_path, str):
-            out.append((row_id, git_found.CHANGED, cid, at, session, at_path, how))
-        root = _git_tree(gitdir, cid, at_path, how)
-        if root is not None:
-            out.append((row_id, git_found.TREE, cid, at, session, root, None))
-    return out
-
-
-def _git_far(conn, touch: int, last: int, top: int, calls: Dict[str, int]) -> Optional[list]:
-    """`_git_near`'s, read by the touches' ids (TOUCH_ID) from the index of ids alone -- the records of those git changed
-    and of the `.git` files made read, no other: their records are the most of a database (every line a call read).
-    None where a touch of those rows has no such id (not stored by ag's hook): read by their records then."""
-    if not any(r[1] == "events_id" for r in conn.execute("PRAGMA index_list(events)")):
-        return None
-    ids, kept = [], 0
-    for session, eid, row_id in conn.execute(
-            "SELECT ifnull(p_channel, ''), event_id, row_id FROM events INDEXED BY events_id "
-            "WHERE event_id >= 'file_touched:' AND event_id < 'file_touched;'"):
-        if last < row_id <= top:
-            m = TOUCH_ID.match(eid)
-            if m is None:
-                return None
-            kept += 1
-            cid, how, path = m.group(1), m.group(2), m.group(3)
-            changed = calls.get(cid, row_id) < row_id and how in ("created", "modified", "deleted") and path != "-"
-            tree = how == "created" and bool(cid) and path.endswith("/.git")
-            if changed or tree:
-                ids.append((row_id, session, cid, how, path, changed, tree))
-    count = conn.execute("SELECT count(*) FROM events WHERE event_type_id = ? AND row_id > ? AND row_id <= ?",
-                         (touch, last, top)).fetchone()[0]
-    if count != kept:                                # a touch with another id, or none: by the records
-        return None
-    out = []
-    for k in range(0, len(ids), 500):
-        part = ids[k:k + 500]
-        got = {r[0]: r[1:] for r in conn.execute(
-            f"SELECT row_id, inserted_at, CASE WHEN event_type_id = ? AND payload_json LIKE '%gitdir: %' "
-            f"THEN payload_json END FROM events WHERE row_id IN ({', '.join('?' * len(part))})",
-            (touch, *[p[0] for p in part]))}
-        for row_id, session, cid, how, path, changed, tree in part:
-            inserted, raw = got[row_id]
-            at = data._seconds(inserted)
-            if changed:
-                out.append((row_id, git_found.CHANGED, cid, at, session, path, how))
-            root = _git_tree(raw, cid, path, how) if tree else None
-            if root is not None:
-                out.append((row_id, git_found.TREE, cid, at, session, root, None))
-    return out
 
 
 TOUCH_KINDS = {"read": "read", "hit": "hit", "created": "write", "modified": "edit", "deleted": "delete"}
@@ -593,86 +358,6 @@ class _Turn:
         else:
             blocks.append(b)
 
-
-def _label(part: dict, cwd: str) -> str:
-    """A call in a line, as its harness's rules show it (its view): a script's calls; its own description; a shell
-    command's line; a subagent by its name; a question by what it asks; a skill loaded; the harness's own line for it;
-    else its tool and what it worked on."""
-    v, name = _view(part), part.get("name") or ""
-    inp = part.get("input") if isinstance(part.get("input"), dict) else {}
-    shape = v.get("shape")
-    if part.get("calls"):                            # a script, as the calls it makes
-        return " · ".join(_label(c, cwd) or c.get("name") or "" for c in part["calls"])[:200]
-    if shape == Shape.SCRIPT:                        # a script that calls no tool: its first line
-        first = next((x.strip() for x in str(v.get("code") or "").split("\n") if x.strip()), "")
-        return f"Script {first}".strip()[:200]
-    said = v.get("description") or inp.get("description")
-    if isinstance(said, str) and said.strip():
-        return said.strip()[:200]
-    if shape == Shape.SHELL:
-        return re.sub(r"^cd \S+ && ", "", _command(part)[0].strip().split("\n")[0])[:200]
-    if shape == Shape.AGENT and v.get("name"):
-        return f"Agent {v['name']}"[:200]
-    if shape == Shape.ASK and v.get("arg"):
-        return f"Ask: {v['arg']}"[:200]
-    if shape == Shape.SKILL and v.get("name"):
-        return f"Load skill {v['name']}{' ' + v['args'] if str(v.get('args') or '').strip() else ''}"[:200]
-    if isinstance(v.get("label"), str) and v["label"]:
-        return v["label"][:200]
-    path = v.get("path") if shape in (Shape.READ, Shape.WRITE, Shape.EDIT) else inp.get("file_path") or inp.get("notebook_path")
-    target = path if isinstance(path, str) and path else v.get("pattern") or v.get("query") or v.get("url") \
-        or inp.get("pattern") or inp.get("query") or inp.get("url") or inp.get("skill") or inp.get("prompt") or ""
-    if isinstance(target, str) and target == path:
-        target = short_path(target, cwd)
-    elif isinstance(target, str) and cwd and target.startswith(cwd.rstrip("/") + "/"):
-        target = target[len(cwd.rstrip("/")) + 1:]
-    return f"{tool_name(name)} {target if isinstance(target, str) else ''}".strip()[:200]
-
-
-MCP_TOOL = re.compile(r"^mcp__([^_]+(?:_[^_]+)*)__(.+)$")                # an MCP server's tool: mcp__<server>__<tool>
-# where a harness keeps its memory of a directory (harness_kit's `memory_folder`), and a file in it
-MEMORY = re.compile("|".join(f"(?:{h.memory_folder})(?P<in{i}>/.*)?$" for i, h in enumerate(harness_kit.HARNESSES.values())
-                             if h.memory_folder) or r"(?!)")
-
-
-def tool_name(name: str) -> str:
-    """A tool's name as read: an MCP server's as "server · tool"."""
-    m = MCP_TOOL.match(name or "")
-    return f"{m.group(1)} · {m.group(2)}" if m else name
-
-
-def short_path(path: str, cwd: str) -> str:
-    """A file's path in a call's line: from the session's directory; a file of a harness's memory of a directory as
-    memory/<file>; else from the home folder (~), or whole."""
-    if cwd and path.startswith(cwd.rstrip("/") + "/"):
-        return path[len(cwd.rstrip("/")) + 1:]
-    m = MEMORY.search(path)
-    if m:
-        return "memory" + next((v for v in m.groupdict().values() if v), "")
-    home = os.path.expanduser("~")
-    return "~" + path[len(home):] if path.startswith(home + "/") else path
-
-
-def _opened(rules, part: dict, result: Optional[dict]) -> List[tuple]:
-    """[(call, its result)]: a script's calls (codex's code mode), each with its own result, as its harness's rules
-    split them (`script_results`) and the hook server checked them -- the last also with what the script printed
-    (`printed`), shown as its output; any other call as it is."""
-    inner, printed = rules.script_results(ToolCall(part.get("id"), part.get("name") or "", part.get("input")),
-                                          None if result is None else (result.get("text") or "", bool(result.get("error")))) \
-        if part.get("calls") and rules is not None else ([], "")
-    if not inner:
-        return [(part, result)]
-    views = list(part.get("calls") or [])
-    out = []
-    for n, (iid, name, inp, got) in enumerate(inner, 1):
-        own = views[n - 1] if n - 1 < len(views) else {}
-        q = {k: v for k, v in part.items() if k != "calls"}
-        q.update(id=iid, name=name, input=inp, view=own.get("view") or {}, action=own.get("action"))
-        r = None if got is None else {k: v for k, v in dict(result, text=got[0], error=got[1],
-                                                               printed=printed if n == len(inner) else got[0]).items()
-                                      if k not in ("shown", "exit", "took")}       # the script's, not this call's
-        out.append((q, r))
-    return out
 
 
 def _call_view(part: dict) -> dict:

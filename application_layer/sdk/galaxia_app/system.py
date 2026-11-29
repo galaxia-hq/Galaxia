@@ -159,6 +159,7 @@ class SystemAgents(parts.Part):
         preview: Optional[int] = None,
         stored: Optional[bool] = None,
         reads_after: Optional[int] = None,
+        cwd: Optional[str] = None,
     ) -> Dict[str, Any]:
         """a page of the agent's events (AgentAPI's events: its EventPage) -- after row `after` (its cursor), before
         row `before`, of `types` alone and none of `skip`, `limit` at most (2000), or from its `turns`-th newest
@@ -169,7 +170,9 @@ class SystemAgents(parts.Part):
         than `preview` characters (4000; 0: none cut) cut to it -- the user's and the model's words and its
         thinking never -- where, its `cut`; `next` the cursor to read on from; `withdrawn`, the agent's events
         withdrawn now; `reads`, its model calls after read `reads_after` (-1: from the one before the page's first
-        row) (capability `chat`)"""
+        row); read in the session's directory `cwd`, each call's reading of files too -- a call's and its result's
+        `files` in their parts (what it says it does to files, what its result says of them), a file touch's
+        `reading` (what git did then) (capability `chat`)"""
         return self._call("agents.events", {
             "channel": channel,
             "group": group,
@@ -182,6 +185,7 @@ class SystemAgents(parts.Part):
             "preview": preview,
             "stored": stored,
             "reads_after": reads_after,
+            "cwd": cwd,
         })
 
     def watch_events(

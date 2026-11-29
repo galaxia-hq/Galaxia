@@ -40,7 +40,7 @@ from typing import Any, List, Optional, Sequence, Tuple
 import harness_kit
 from harness_kit import Kind
 
-from . import data
+from . import data, readings
 
 #: The most of a body sent (characters), unless asked otherwise: as much of a command's output as Chat shows.
 PREVIEW = 4000
@@ -138,20 +138,26 @@ class _Calls:
     def take(self, part: dict) -> None:
         if not part.get("id"):
             return
+        v = part.get("view") if isinstance(part.get("view"), dict) else {}
+        own = {"id": part["id"], "name": part.get("name") or "", "input": part.get("input"),
+               "action": part.get("action"), "view": {k: v[k] for k in CALL_VIEW if k in v}}
+        if part.get("calls"):                        # a script's calls (codex's code mode): as its result reads them
+            own["calls"] = part["calls"]
         with _CALLS_LOCK:
             kept = _CALLS.get(self.key)
             if kept is None:
                 kept = _CALLS[self.key] = collections.OrderedDict()
             _CALLS.move_to_end(self.key)
-            kept[part["id"]] = (part.get("name") or "", part.get("input"))
+            kept[part["id"]] = own
             kept.move_to_end(part["id"])
             while len(kept) > KEPT_CALLS:
                 kept.popitem(last=False)
             while len(_CALLS) > KEPT_CHANNELS:
                 _CALLS.popitem(last=False)
 
-    def find(self, cid: str, row: int) -> Optional[tuple]:
-        """(name, input) of the call `cid`, made before row `row`; None: none found."""
+    def find(self, cid: str, row: int) -> Optional[dict]:
+        """The call `cid`, made before row `row`, as kept ({id, name, input, action, view: what a result's reading
+        reads of it, calls}); None: none found."""
         with _CALLS_LOCK:
             got = (_CALLS.get(self.key) or {}).get(cid)
         if got is not None:
@@ -167,7 +173,8 @@ class _Calls:
             for p in data.parts(typ or "?", raw, text, None, self.harness, k):
                 if p.get("kind") == "call" and p.get("id") == cid:
                     self.take(p)
-                    return p.get("name") or "", p.get("input")
+                    with _CALLS_LOCK:
+                        return (_CALLS.get(self.key) or {}).get(cid)
         return None
 
 
@@ -176,40 +183,49 @@ _CALLS_LOCK = threading.Lock()
 #: Calls kept for each channel (`_Calls`), the latest read last; channels kept; and how many rows (of every channel)
 #: before a result its call is looked for, where it is kept nowhere.
 KEPT_CALLS, KEPT_CHANNELS, CALL_SPAN = 512, 64, 200_000
+#: What of a call's view is kept for its result's reading (readings.py's `result_reading`): its shape, a command and its
+#: directory, a file's or a search's path -- not a write's content.
+CALL_VIEW = ("shape", "command", "cwd", "path")
 
 
 def _read(typ: str, parts: List[dict], properties: dict, text: Optional[str], harness: Optional[str],
-          calls: Optional[_Calls], row: int) -> None:
+          calls: Optional[_Calls], row: int, cwd: Optional[str] = None) -> None:
     """What the harness's rules (and the agent layer's reading of a call) say of an event beside its parts, put in them,
     so that a reader of the events (Chat's backend) reads neither a harness's format nor its rules: each call's line
-    (`label`, files.py's, from no directory) and the kind of work it does (`doing`, work.py's); a result, the subagent
-    its call started (`spawned` {id, name, later}: the harness's `spawned`); a user's message stored before ag kept
-    its kind and words, those as its harness's rules read its text (its `kind` and `words` properties, as if stored)."""
-    from agent_layer.log import files, work      # (files imports this module's neighbours: not at import)
+    (`label`, readings.py's, from no directory) and the kind of work it does (`doing`, work.py's); a result, the
+    subagent its call started (`spawned` {id, name, later}: the harness's `spawned`); a user's message stored before ag
+    kept its kind and words, those as its harness's rules read its text (its `kind` and `words` properties, as if
+    stored). Read in the session's directory `cwd` (None: not), what a call says it does to files and what its result
+    says of them (readings.py's `call_reading`, `result_reading`): each part's `files`."""
     rules = harness_kit.get(harness or harness_kit.DEFAULT)
     for p in parts:
         if p.get("kind") == "call":
-            p["label"] = files._label(p, "")
-            p["doing"] = work.doing(p.get("action"), files._view(p))
+            p["label"] = readings.label(p, "")
+            p["doing"] = readings.doing(p.get("action"), readings.view(p))
+            if cwd is not None:
+                p["files"] = readings.call_reading(p, cwd, rules)
             if calls is not None:
                 calls.take(p)
         elif p.get("kind") == "result" and p.get("id") and rules is not None and calls is not None:
             started = calls.find(p["id"], row)
-            made = rules.spawned(harness_kit.ToolCall(p["id"], started[0], started[1]), p.get("text") or "") \
+            made = rules.spawned(harness_kit.ToolCall(p["id"], started["name"], started["input"]), p.get("text") or "") \
                 if started is not None else None
             if made and made.get("id"):
                 p["spawned"] = {"id": made["id"], "name": made.get("name") or "", "later": bool(made.get("later"))}
+            if cwd is not None:
+                p["files"] = readings.result_reading(p, started, cwd, rules)
     if typ == "user_message" and not (properties.get("kind") and properties.get("words") is not None):
         kind, words = harness_kit.words(text or "", harness)
         properties["kind"], properties["words"] = kind, words
 
 
 def _event(r, cols: _Columns, channel: str, harness: Optional[str], preview: Optional[int], stored: bool,
-           calls: Optional[_Calls] = None) -> dict:
+           calls: Optional[_Calls] = None, cwd: Optional[str] = None) -> dict:
     """One row (`_Columns.select`'s) as an event (module doc), its bodies cut to `preview` (None: none); a
     conversation's event with its text and payload as stored (`stored`), else its parts alone. A record's parts are
     none -- but an answer's piece recorded as it came (`reply_part`): that piece's, as the conversation's event of its
-    type would have them (data.py's `replies`). Each with what `_read` puts in."""
+    type would have them (data.py's `replies`). Each with what `_read` puts in -- and, read in the session's directory
+    `cwd`, a file touch with what readings.py's `touch_reading` says beside it (its `reading`)."""
     typ = cols.names.get(r[1]) or "?"
     raw, text = r[4], r[3]
     properties = {c[2:]: r[5 + i] for i, c in enumerate(cols.props) if r[5 + i] is not None}
@@ -224,7 +240,9 @@ def _event(r, cols: _Columns, channel: str, harness: Optional[str], preview: Opt
     if typ == "reply_part" and isinstance(payload, dict):
         parts = data.parts(str(payload.get("type") or "?"), json.dumps(payload.get("payload")), payload.get("text"),
                            None, harness)
-    _read(typ, parts, properties, text, harness, calls, r[0])
+    _read(typ, parts, properties, text, harness, calls, r[0], cwd)
+    reading = readings.touch_reading(calls.conn, payload, channel, cwd, harness) \
+        if typ == "file_touched" and cwd is not None and calls is not None and isinstance(payload, dict) else {}
     if not (record or stored):
         text = None
     cuts: List[dict] = []
@@ -234,7 +252,7 @@ def _event(r, cols: _Columns, channel: str, harness: Optional[str], preview: Opt
         payload = cut(payload, preview, ["payload"], cuts)
         parts = [p if _words(p) else cut(p, preview, ["parts", i], cuts) for i, p in enumerate(parts)]
     return {"row": r[0], "type": typ, "at": data._seconds(r[2]), "agent": channel, "text": text, "payload": payload,
-            "properties": properties, "parts": parts, "cut": cuts}
+            "properties": properties, "parts": parts, "cut": cuts, "reading": reading}
 
 
 def _rows(conn, cols: _Columns, channel: str, first: int, upper: int, ids: Optional[List[int]], skip: List[int],
@@ -368,14 +386,16 @@ def reads(conn, channel: str, after: int, first: int, limit: int) -> Tuple[List[
 
 def page(conn, channel: str, after: int = 0, before: Optional[int] = None, types: Optional[Sequence[str]] = None,
          skip: Optional[Sequence[str]] = None, turns: Optional[int] = None, limit: int = LIMIT,
-         preview: Optional[int] = PREVIEW, stored: bool = False, reads_after: Optional[int] = None) -> dict:
+         preview: Optional[int] = PREVIEW, stored: bool = False, reads_after: Optional[int] = None,
+         cwd: Optional[str] = None) -> dict:
     """A page of the channel's events (module doc): those after row `after` and before row `before` (None: to the
     newest), of `types` alone (None: any) and none of `skip`, `limit` at most -- from the `turns`-th newest message
     that opens a turn (`openings`), where that is later; a conversation's event its parts alone, or with its text and
     payload as stored too (`stored`). {events, first, next, more, newest, remade, withdrawn, reads,
     reads_next, reads_more}: `next` the cursor -- every event of the channel from `first` to it is in this page --,
     `more` whether events past `limit` come before `before`; `reads` the channel's model calls after `reads_after`
-    (`reads`; None: none read)."""
+    (`reads`; None: none read). Read in the session's directory `cwd` (None: not), each call's reading of files too
+    (`_read`, `_event`)."""
     after = max(0, int(after or 0))
     limit = max(1, min(int(limit), MOST))
     preview = None if preview is not None and preview <= 0 else preview      # (0: none cut, as with None)
@@ -400,8 +420,8 @@ def page(conn, channel: str, after: int = 0, before: Optional[int] = None, types
     rows = rows[:limit]
     harness = harness_of(conn, channel, rows, cols)
     calls = _Calls(conn, channel, harness, cols)
-    out.update(events=[_event(r, cols, channel, harness, preview, stored, calls) for r in rows], first=first, more=more,
-               next=rows[-1][0] if more else max(after, upper), withdrawn=withdrawn(conn, channel))
+    out.update(events=[_event(r, cols, channel, harness, preview, stored, calls, cwd) for r in rows], first=first,
+               more=more, next=rows[-1][0] if more else max(after, upper), withdrawn=withdrawn(conn, channel))
     if reads_after is not None:
         out["reads"], out["reads_next"], out["reads_more"] = reads(conn, channel, int(reads_after), first, limit)
     return out

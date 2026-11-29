@@ -347,6 +347,7 @@ class Event(Base):
     properties: Dict[str, Any] = field(default_factory=dict)   # kept beside it by ag: its channel, an app's own, ...
     parts: List[Dict[str, Any]] = field(default_factory=list)  # a conversation's event as its harness's rules read it
     cut: List[Cut] = field(default_factory=list)               # where `events` cut its bodies to a preview
+    reading: Dict[str, Any] = field(default_factory=dict)      # a record's, read with `events`' cwd: a file touch's
 
 
 @dataclass
