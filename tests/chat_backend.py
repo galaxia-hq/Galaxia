@@ -1,6 +1,6 @@
 """Chat's backend's view and a turn's files (apps/chat/backend/src/view: DESIGN.md "Step 11b: the plan") of a database
 at a moment, for the tests: the backend run in Node (its driver.ts), its pages and bodies answered here from the
-database by the agent layer's own reading (galaxia/agents/log/events.py, as AgentAPI's `events` and the system tier answer
+database by the agent layer's own reading (galaxia/agents/view/events.py, as AgentAPI's `events` and the system tier answer
 them, through JSON), and the agent's own now made as the home makes it (`agent_now`: data.py's `_with_state` of the
 reducer replayed over the database and what is seen of the process).
 
@@ -26,7 +26,8 @@ import atexit
 import time
 
 from galaxia.agents.model.types import AgentNow, EventPage
-from galaxia.agents.log import data, events
+from galaxia.agents.log import data
+from galaxia.agents.view import events
 from galaxia.agents.store import db as store
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

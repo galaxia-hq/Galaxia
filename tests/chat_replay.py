@@ -274,7 +274,8 @@ def forget(conn: sqlite3.Connection) -> None:
     """What the agent layer keeps of the database `conn`, read on from its newest row, forgotten (data.py's newest
     facts, readings.py's git found): a replay puts a source stored late in below the newest rows, with their own rows,
     which ag never does."""
-    from galaxia.agents.log import data, readings
+    from galaxia.agents.log import data
+    from galaxia.agents.view import calls as readings
     path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
     data.forget_newest(path)
     with readings._GIT_LOCK:

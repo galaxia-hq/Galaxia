@@ -1,4 +1,4 @@
-// What a turn's files and commands are made into (galaxia/agents/log/files.py's _Turn and the end of its `_pass`,
+// What a turn's files and commands are made into (galaxia/agents/view/files.py's _Turn and the end of its `_pass`,
 // ported): each file the turn's calls touched, its sources -- the calls, each with what it did to it -- and every call
 // in order; each change's lines counted, each file's lines cut to MAX_ROWS.
 import { changed, plus, temporary } from "./file-lines.ts";

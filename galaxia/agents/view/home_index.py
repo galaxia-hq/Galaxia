@@ -48,7 +48,7 @@ from galaxia.agents import harnesses
 from galaxia.agents.store import home as paths
 from galaxia.agents.store import db as store
 
-from . import data
+from galaxia.agents.log import data
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 STATE, CHANNELS = "home_index", "home_index_channels"

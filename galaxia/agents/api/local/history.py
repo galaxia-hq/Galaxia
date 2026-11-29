@@ -11,8 +11,9 @@ reads it. Where the page reads a shape of today's that is not a call's, a transi
 import contextlib
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from galaxia.agents.log import data, files, history
+from galaxia.agents.log import history
 from galaxia.agents.runtime import saves
+from galaxia.agents.view import events as view_events, files, parts
 
 from galaxia.agents.model.errors import NotFound, Refused
 from .parts import AgentParts
@@ -34,19 +35,19 @@ class HistoryCalls:
     parts: AgentParts
 
     def detail(self, agent: str, *, group: str) -> Dict[str, Any]:
-        """data.agent: its calls and reads, what is pending, its tasks, builds and checks, the group's model calls for
-        it (the Server's call log, when it keeps one)."""
+        """Its calls and reads, its tasks, builds and checks, the group's model calls for it (the view's
+        events.detail; the Server's call log, when it keeps one)."""
         calls = self.parts.calls.get() if self.parts.calls is not None else None
-        return data.agent(group, agent, calls)
+        return view_events.detail(group, agent, calls)
 
     def read(self, read_id: int, *, group: str) -> Dict[str, Any]:
-        """data.context: every item the read put in the context, in order, each one's text clipped."""
-        return data.context(group, read_id)
+        """Every item the read put in the context, in order (the view's events.read)."""
+        return view_events.read(group, read_id)
 
     def transcript(self, agent: str, *, group: str, after: Optional[int] = None,
                    before: Optional[int] = None) -> Dict[str, Any]:
-        """data.transcript: its conversation, after row `after` or before row `before`."""
-        return data.transcript(group, agent, after, before)
+        """Its conversation, after row `after` or before row `before` (the view's events.transcript)."""
+        return view_events.transcript(group, agent, after, before)
 
     def search(self, group: str, query: str, *, agent: Optional[str] = None) -> Dict[str, Any]:
         """history.search: the events (the agent's only, with one) whose words hold the query."""
@@ -82,14 +83,13 @@ class HistoryCalls:
     # -- transitional: today's shapes, as the page reads them (DESIGN.md, "Transitional calls") --------------------------
 
     def read_by_kind(self, read_id: int, *, group: str) -> Dict[str, Any]:
-        """data.read: what the read put in the context, by kind -- each group's and each name's tokens and items."""
-        return data.read(group, read_id)
+        """What the read put in the context, by kind (the view's events.read_by_kind)."""
+        return view_events.read_by_kind(group, read_id)
 
     def agent_history(self, agent: str, first_row: int, last_row: Optional[int] = None, *,
                       group: str) -> Dict[str, Any]:
-        """data.history: the agent's own events from row `first_row` (to `last_row`), each clipped; to its newest,
-        what its model answered that no call has stored yet."""
-        return data.history(group, agent, first_row, last_row)
+        """The agent's own events from row `first_row` (to `last_row`) (the view's events.agent_history)."""
+        return view_events.agent_history(group, agent, first_row, last_row)
 
     def outline(self, group: str, *, agent: Optional[str] = None, after: int = 0) -> Dict[str, Any]:
         """history.outline: the group's events after row `after` (the agent's only, with one), light; ag's tasks of
@@ -97,8 +97,8 @@ class HistoryCalls:
         return history.outline(group, agent, after)
 
     def event_parts(self, row: int, *, group: str) -> Dict[str, Any]:
-        """history.event: one event as the transcript shows it, in parts."""
-        return history.event(group, row)
+        """One event as the transcript shows it, in parts (the view's parts.event_parts)."""
+        return parts.event_parts(group, row)
 
     def history_text(self, group: str, rows: Sequence[Any]) -> str:
         """history.render, whole: the events `rows` as one Markdown transcript, by agent, task and turn."""
@@ -106,9 +106,9 @@ class HistoryCalls:
             return history.render(group, rows, None)[0]
 
     def stored_events(self, group: str, rows: Sequence[Any]) -> List[Dict[str, Any]]:
-        """history.stored: the events `rows` as stored, each payload parsed."""
+        """The events `rows` as stored, each payload parsed (the view's events.stored_events)."""
         with _history_errors():
-            return history.stored(group, rows)
+            return view_events.stored_events(group, rows)
 
     def job(self, job_id: str, *, wait: float = 0) -> Dict[str, Any]:
         """A `complete` job as it is once it is over, or `wait` seconds have passed (0: now): {id, rows, messages,

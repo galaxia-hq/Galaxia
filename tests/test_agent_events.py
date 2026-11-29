@@ -1,4 +1,4 @@
-"""An agent's events as AgentAPI's `events` answers them (DESIGN.md, "Step 11b: the plan"; galaxia/agents/log/events.py):
+"""An agent's events as AgentAPI's `events` answers them (DESIGN.md, "Step 11b: the plan"; galaxia/agents/view/events.py):
 a page from a cursor, a range, some types, from its latest turns on; every event once, in order, as rows are stored
 between pages; each body past the preview cut, where told, and fetched whole by `event_body`; the events withdrawn and
 the model calls beside them; the first read of a long session its latest turns' rows, whatever else the database
@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "pro
 
 from galaxia.agents.model.types import AgentNow, EventPage, StatusCode  # noqa: E402
 from galaxia.agents.log import data  # noqa: E402
-from galaxia.agents.log import events  # noqa: E402
+from galaxia.agents.view import events  # noqa: E402
 from application_layer.testing import HomeBase  # noqa: E402
 
 

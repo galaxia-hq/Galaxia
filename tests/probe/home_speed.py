@@ -91,7 +91,7 @@ def reads(home: str, group: str = "", write: bool = False) -> dict:
     if refresh is not None:
         out["background_whole_read_s"], _ = _timed(refresh, group)
     try:
-        from galaxia.agents.log import home_index
+        from galaxia.agents.view import home_index
     except ImportError:
         home_index = None
     if home_index is not None:                         # a restart: the index read on from its snapshot in agent.db

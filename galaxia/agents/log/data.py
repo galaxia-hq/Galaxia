@@ -506,7 +506,7 @@ def gatherer_actors(gatherer: str, started: List[dict]) -> List[dict]:
 def _indexed(conn, now: float, only: Optional[set]) -> List[dict]:
     """The agents `only` of `conn`'s database (None: every one), as `_agents` reads them: from its index (home_index.py),
     caught up first -- what the database's size no longer costs."""
-    from galaxia.agents.log import home_index
+    from galaxia.agents.view import home_index
     return home_index.of(conn).agents(conn, only, now)
 
 
@@ -524,13 +524,13 @@ class Kept:
         """Something of `gatherer` (its directory's name; None: any) changed, for `channel` (None: not named) -- `what`
         ag wrote, `row` its row (ag/ag_tools/notify.py's)."""
         if what == "counts":
-            from galaxia.agents.log import home_index
+            from galaxia.agents.view import home_index
             home_index.counted(paths.db_path(gatherer) if gatherer else None, channel, row)
 
     def agents(self, conn, gatherer: str, now: float) -> List[dict]:
         """The gatherer's agents as `_agents` reads them, newest created first: the caller's to change. sqlite3.Error:
         its database could not be read."""
-        from galaxia.agents.log import home_index
+        from galaxia.agents.view import home_index
         return home_index.of(conn).agents(conn, members(conn, gatherer), now)
 
 
@@ -1085,7 +1085,7 @@ RECORDED_KEPT = 4096                               # the most kept (the oldest l
 
 def _newest_row(gatherer: str, channel: str) -> Optional[int]:
     """The channel's newest row, as the home's index has it (home_index.py's `newest`): caught up by the read asking."""
-    from galaxia.agents.log import home_index
+    from galaxia.agents.view import home_index
     return home_index.newest(paths.db_path(gatherer), channel)
 
 
@@ -1099,7 +1099,7 @@ def answer_result(gatherer: str, channel: str, call: Optional[str], newest: Opti
     channel has a newer one (both come as rows of the channel), and then among the tools' results stored since alone:
     a permission's answer, which no result ever carries, searched every tool's result of its channel on each read of
     the home."""
-    from galaxia.agents.log import home_index
+    from galaxia.agents.view import home_index
     if not call:
         return None
     key = (paths.db_path(gatherer), channel, call)

@@ -189,7 +189,8 @@ TOY = textwrap.dedent(r'''
             return out
 
     harnesses.register(Toy())
-    from galaxia.agents.log import data, readings                    # only now: as it loads with the harness there
+    from galaxia.agents.log import data                              # only now: as it loads with the harness there
+    from galaxia.agents.view import calls as readings
     import galaxia
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(galaxia.__file__)), "tests"))
     import chat_backend                                           # (a turn's files: Chat's backend's, its pages read here)

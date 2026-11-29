@@ -1,5 +1,7 @@
-"""An agent's events as AgentAPI's `events` answers them (DESIGN.md, "Step 11b: the plan"): ag's log read for one
-channel, a page at a time from a cursor -- no conversation made of them: Chat's backend makes its view of them.
+"""An agent's events (the view, DESIGN.md "Step 19b"; "Step 11b: the plan"): ag's log read for one channel, a page
+at a time from a cursor -- no conversation made of them: Chat's backend makes its view of them. AgentAPI's reads of
+events are this module's last functions -- events, event_body, app_events, agent_history, transcript, stored_events --
+and its model calls' (the read log's): detail, read, read_by_kind.
 
     page(conn, channel, ...)       the agent's events after a row (its cursor), before a row, of some types, or from
                                    its latest turns on, `limit` at most, their bodies cut to a preview -- with what ag
@@ -34,14 +36,19 @@ deletes one, so every row a later read finds is after it -- a database made agai
 
 import collections
 import json
+import re
 import threading
-from typing import Any, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Kind
-
-from . import data, readings
+from galaxia.agents.log import data
+from galaxia.agents.model.errors import Invalid, NotFound
+from galaxia.agents.model.types import Event, EventPage
+from galaxia.agents.store import db as store
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
+
+from . import calls as readings
 
 #: The most of a body sent (characters), unless asked otherwise: as much of a command's output as Chat shows.
 PREVIEW = 4000
@@ -450,3 +457,128 @@ def empty(after: int = 0, reads_after: Optional[int] = None) -> dict:
     return {"events": [], "first": max(0, after) + 1, "next": max(0, after), "more": False, "newest": 0,
             "remade": False, "withdrawn": [], "reads": [], "reads_next": max(reads_after or 0, 0), "reads_more": False}
 
+
+
+# ---------------------------------------------------------------- AgentAPI's reads of events (the view's)
+
+PROPERTY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")   # a property's name, as ag's column for it (p_<name>) takes it
+
+
+def events(group: str, agent: str, after: int = 0, before: Optional[int] = None,
+           types: Optional[Sequence[str]] = None, skip: Optional[Sequence[str]] = None, turns: Optional[int] = None,
+           limit: int = LIMIT, preview: Optional[int] = PREVIEW, stored: bool = False,
+           reads_after: Optional[int] = None, cwd: Optional[str] = None,
+           calls: Optional[Sequence[str]] = None) -> EventPage:
+    """`page` of the group's database (store.py's: in the home's one database, every group's); a group with no
+    database yet, an empty page."""
+    conn = store.gatherer(group)
+    if conn is None:
+        return EventPage.from_dict(empty(after, reads_after))
+    try:
+        got = page(conn, agent, after=after, before=before, types=types, skip=skip, turns=turns, limit=limit,
+                   preview=preview, stored=stored, reads_after=reads_after, cwd=cwd, calls=calls)
+    finally:
+        conn.close()
+    return EventPage.from_dict(got)
+
+
+def event_body(group: str, agent: str, row: int, path: Sequence[Any]) -> Any:
+    """`body`: NotFound as it says."""
+    conn = store.gatherer(group)
+    if conn is None:
+        raise NotFound(f"no database for {group}")
+    try:
+        return body(conn, agent, row, list(path))
+    except NoSuch as exc:
+        raise NotFound(str(exc)) from exc
+    finally:
+        conn.close()
+
+
+def _marks(values) -> str:
+    return ", ".join("?" for _ in values)
+
+
+def app_events(group: str, types: Sequence[str], after: int = 0, agent: Optional[str] = None,
+               agents: Optional[Sequence[str]] = None, properties: Optional[Dict[str, str]] = None,
+               limit: Optional[int] = None) -> List[Event]:
+    """The group's database's events (store.py's: in the home's one database, every group's) of `types`, each with
+    every property ag keeps beside it. A property `properties` names that the database keeps for no event: none."""
+    wanted = dict(properties or {})
+    if any(not PROPERTY.fullmatch(str(name)) for name in wanted):
+        raise Invalid(f"not a property's name: {', '.join(sorted(str(n) for n in wanted))}")
+    if not types or (agents is not None and not agents):
+        return []
+    conn = store.gatherer(group)
+    if conn is None:
+        return []
+    try:
+        columns = query.columns(conn)
+        names = {r[0]: r[1] for r in conn.execute(
+            f"SELECT event_type_id, name FROM event_types WHERE name IN ({_marks(types)})", list(types))}
+        if not names or any(f"p_{name}" not in columns for name in wanted):
+            return []
+        where, args = ["e.row_id > ?", f"e.event_type_id IN ({_marks(names)})"], [after, *names]
+        for name, value in wanted.items():
+            where.append(f"e.p_{name} = ?")
+            args.append(value)
+        if agents is not None:
+            where.append(f"e.{data.CHANNEL} IN ({_marks(agents)})")
+            args += list(agents)
+        if agent is not None:
+            where.append(f"e.{data.CHANNEL} = ?")
+            args.append(agent)
+        if limit is not None:
+            args.append(limit)
+        kept = [c for c in sorted(columns) if c.startswith("p_")]
+        rows = conn.execute(
+            f"SELECT e.row_id, e.event_type_id, e.payload_json, e.text, e.inserted_at"
+            f"{''.join(', e.' + c for c in kept)} FROM events e WHERE {' AND '.join(where)} ORDER BY e.row_id"
+            + (" LIMIT ?" if limit is not None else ""), args).fetchall()
+    finally:
+        conn.close()
+    out = []
+    for r in rows:
+        try:
+            payload = json.loads(r["payload_json"])
+        except (TypeError, ValueError):
+            payload = None
+        beside = {c[2:]: r[c] for c in kept if r[c] is not None}
+        out.append(Event(row=r["row_id"], type=names[r["event_type_id"]], at=r["inserted_at"],
+                         agent=beside.get("channel"), text=r["text"], payload=payload, properties=beside))
+    return out
+
+
+def agent_history(group: str, agent: str, first_row: int, last_row: Optional[int] = None) -> Dict[str, Any]:
+    """data.history: the agent's own events from row `first_row` (to `last_row`), each clipped; to its newest."""
+    return data.history(group, agent, first_row, last_row)
+
+
+def transcript(group: str, agent: str, after: Optional[int] = None, before: Optional[int] = None) -> Dict[str, Any]:
+    """data.transcript: its conversation, after row `after` or before row `before`."""
+    return data.transcript(group, agent, after, before)
+
+
+def stored_events(group: str, rows: Sequence[Any]) -> List[Dict[str, Any]]:
+    """The events `rows` as stored, each payload parsed: given each as a row, or a run of them as [first, last]
+    (history.py's `stored`). ValueError for none, or more than one request may pick."""
+    from galaxia.agents.log import history
+    return history.stored(group, rows)
+
+
+# ---- its model calls (the read log)
+
+def detail(group: str, agent: str, llm: Optional[List[dict]] = None) -> Dict[str, Any]:
+    """data.agent: its calls and reads, what is pending, its tasks, builds and checks, the group's model calls for
+    it, the tokens it was sent by kind, what the user wrote as it worked."""
+    return data.agent(group, agent, llm)
+
+
+def read(group: str, read_id: int) -> Dict[str, Any]:
+    """data.context: every item the read put in the context, in order, each one's text clipped."""
+    return data.context(group, read_id)
+
+
+def read_by_kind(group: str, read_id: int) -> Dict[str, Any]:
+    """data.read: what the read put in the context, by kind -- each group's and each name's tokens and items."""
+    return data.read(group, read_id)

@@ -13,23 +13,14 @@ agents until the stage that removes them:
     writers(directories, since)   the agents that changed files under the directories since then (stage 6)
 """
 
-import json
-import os
-import re
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from galaxia.agents.coordination import groups
-from galaxia.agents.log import data, files, writer
-from galaxia.agents.runtime import sessions
-from galaxia.agents.store import home, db as store
-
-from galaxia.agents.model.errors import Invalid, NotFound
+from galaxia.agents.model.errors import NotFound
 from galaxia.agents.model.types import AgentId, Event, Version
-from .parts import AgentParts
-from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
+from galaxia.agents.view import agents as view_agents, events as view_events, files
 
-NO_LOG = writer.NO_LOG                             # what is said of a group with no log yet
-PROPERTY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")   # a property's name, as ag's column for it (p_<name>) takes it
+from .parts import AgentParts
+
 
 
 class AppEventsCalls:
@@ -41,62 +32,20 @@ class AppEventsCalls:
     def app_events(self, group: str, types: Sequence[str], *, after: int = 0, agent: Optional[AgentId] = None,
                    agents: Optional[Sequence[AgentId]] = None, properties: Optional[Dict[str, str]] = None,
                    limit: Optional[int] = None) -> List[Event]:
-        """The group's database's events (store.py's: in the home's one database, every group's), each with every
-        property ag keeps beside it. A property `properties` names that the database keeps for no event: none."""
-        wanted = dict(properties or {})
-        if any(not PROPERTY.fullmatch(str(name)) for name in wanted):
-            raise Invalid(f"not a property's name: {', '.join(sorted(str(n) for n in wanted))}")
-        if not types or (agents is not None and not agents):
-            return []
-        conn = store.gatherer(group)
-        if conn is None:
-            return []
-        try:
-            columns = query.columns(conn)
-            names = {r[0]: r[1] for r in conn.execute(
-                f"SELECT event_type_id, name FROM event_types WHERE name IN ({_marks(types)})", list(types))}
-            if not names or any(f"p_{name}" not in columns for name in wanted):
-                return []
-            where, args = ["e.row_id > ?", f"e.event_type_id IN ({_marks(names)})"], [after, *names]
-            for name, value in wanted.items():
-                where.append(f"e.p_{name} = ?")
-                args.append(value)
-            if agents is not None:
-                where.append(f"e.{data.CHANNEL} IN ({_marks(agents)})")
-                args += list(agents)
-            if agent is not None:
-                where.append(f"e.{data.CHANNEL} = ?")
-                args.append(agent)
-            if limit is not None:
-                args.append(limit)
-            kept = [c for c in sorted(columns) if c.startswith("p_")]
-            rows = conn.execute(
-                f"SELECT e.row_id, e.event_type_id, e.payload_json, e.text, e.inserted_at"
-                f"{''.join(', e.' + c for c in kept)} FROM events e WHERE {' AND '.join(where)} ORDER BY e.row_id"
-                + (" LIMIT ?" if limit is not None else ""), args).fetchall()
-        finally:
-            conn.close()
-        out = []
-        for r in rows:
-            try:
-                payload = json.loads(r["payload_json"])
-            except (TypeError, ValueError):
-                payload = None
-            beside = {c[2:]: r[c] for c in kept if r[c] is not None}
-            out.append(Event(row=r["row_id"], type=names[r["event_type_id"]], at=r["inserted_at"],
-                             agent=beside.get("channel"), text=r["text"], payload=payload, properties=beside))
-        return out
+        """The group's events of `types`, each with every property ag keeps beside it (the view's
+        events.app_events)."""
+        return view_events.app_events(group, types, after=after, agent=agent, agents=agents, properties=properties,
+                                      limit=limit)
 
     # -- transitional (module doc) -------------------------------------------------------------------------------------
 
     def runs_under(self, group: str) -> str:
-        """The group ag runs a write of `group`'s under (groups.py's `runs_under`): `group` -- or, an agent on its own's
-        (`self:<id>`), the group it left: ag keeps a log for the home's groups alone."""
-        return groups.runs_under(group)
+        """The group ag runs a write of `group`'s under (the view's agents.runs_under)."""
+        return view_agents.runs_under(group)
 
     def has_calls(self, agent: AgentId, *, group: str) -> bool:
-        """Whether the agent has made a model call (sessions.py's `_has_calls`): its harness has saved it then."""
-        return sessions._has_calls(group, agent)
+        """Whether the agent has made a model call (the view's agents.has_calls)."""
+        return view_agents.has_calls(group, agent)
 
     def set_role(self, agent: AgentId, role: Optional[str]) -> Version:
         """The role of an agent the platform started (sessions.py's `set_role`): an app's own agent's, the app and
@@ -107,9 +56,8 @@ class AppEventsCalls:
         return self._version()
 
     def group_names(self) -> List[str]:
-        """The home's groups, by name (data.py's `gatherer_names`): each with a log or a config of its own, but those
-        merged into another."""
-        return data.gatherer_names()
+        """The home's groups, by name (the view's agents.group_names)."""
+        return view_agents.group_names()
 
     def writers(self, directories: Sequence[str], since: float) -> Dict[str, List[Dict[str, Any]]]:
         """The agents that changed a file under any of the directories since `since` (seconds), by the file's path from
@@ -117,6 +65,3 @@ class AppEventsCalls:
         `writers`)."""
         return files.writers(list(directories), since)
 
-
-def _marks(values) -> str:
-    return ", ".join("?" for _ in values)

@@ -15,7 +15,8 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import server  # noqa: E402
-from galaxia.agents.log import data, files, history  # noqa: E402
+from galaxia.agents.log import data, history
+from galaxia.agents.view import files  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 from galaxia.agents.api import NotFound, Refused  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402

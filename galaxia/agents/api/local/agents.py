@@ -11,15 +11,14 @@ Transitional calls (DESIGN.md's table), what today's routes and modules read unt
 """
 
 import contextlib
-import sqlite3
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from galaxia.agents import harnesses
 from galaxia.agents.coordination import coordination, groups, naming
 from galaxia.agents.log import data
-from galaxia.agents.runtime import sessions
+from galaxia.agents.view import agents as view_agents
 
-from galaxia.agents.model.errors import NotFound, Refused
+from galaxia.agents.model.errors import Refused
 from galaxia.agents.model.types import COORDINATOR, AgentId, Harness, Renamed, Sent, StartSpec, Started, Version
 from .parts import AgentParts
 from .today import today_errors
@@ -167,40 +166,26 @@ class AgentsCalls:
     # -- queries -------------------------------------------------------------------------------------------------------
 
     def harnesses(self) -> List[Harness]:
-        """Those a new session can run on here (sessions.py's `available`), as harness_kit knows each: its label,
-        whether it runs in a terminal and headless; harness_kit's DEFAULT first, the one `start` takes for none."""
-        out = []
-        for name in sorted(sessions.available(), key=lambda n: n != harnesses.DEFAULT):
-            h = harnesses.get(name)
-            if h is not None:
-                out.append(Harness(name=name, label=h.label or name, default=name == harnesses.DEFAULT,
-                                   terminal=h.runs_in_terminal, headless=bool(h.headless)))
-        return out
+        """What a new agent can run on here (the view's agents.harnesses)."""
+        return view_agents.harnesses()
 
     def models(self, harness: str) -> Dict[str, Any]:
-        """As the harness lists them (sessions.py's `models`)."""
-        return sessions.models(harness)
+        """As the harness lists them (the view's agents.models)."""
+        return view_agents.models(harness)
 
     # -- transitional (module doc) -------------------------------------------------------------------------------------
 
     def sessions(self) -> List[Dict[str, Any]]:
-        """Every session started from the platform, newest first, as its table has it (sessions.py's `list`)."""
-        return self.parts.sessions.list()
+        """Every session started from the platform, newest first (the view's agents.sessions)."""
+        return view_agents.sessions(self.parts.sessions)
 
     def session(self, agent: AgentId) -> Dict[str, Any]:
-        """The agent's session, as `sessions` lists it."""
-        row = next((x for x in self.parts.sessions.list() if x["session_id"] == agent), None)
-        if row is None:
-            raise NotFound(f"no session {agent} started from the platform")
-        return row
+        """The agent's session, as `sessions` lists it (the view's agents.session)."""
+        return view_agents.session(self.parts.sessions, agent)
 
     def home_records(self, group: str, agents: Sequence[AgentId]) -> List[Dict[str, Any]]:
-        """The records of those agents of the group, each with its session, as the home lists them (data.py's
-        `actors`): read for them alone."""
-        try:
-            return data.actors(group, set(agents), self.parts.sessions.list())
-        except sqlite3.Error as exc:
-            raise Refused(f"{group}'s records were not read: {exc}") from exc
+        """Those agents of the group as the home lists them (the view's agents.home_records)."""
+        return view_agents.home_records(self.parts.sessions, group, agents)
 
     def put_away(self, agent: AgentId, unused_since: float) -> bool:
         """The platform's own process for the agent ended as the platform's own end ends it, kept -- shown Idle, and

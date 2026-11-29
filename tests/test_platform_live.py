@@ -19,7 +19,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from ag.ag_harness.store import operations as store  # noqa: E402
 from application_layer.server import models, server, sync  # noqa: E402
 from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
-from galaxia.agents.log import data, home_index  # noqa: E402
+from galaxia.agents.log import data
+from galaxia.agents.view import home_index  # noqa: E402
 from galaxia.agents.state import live  # noqa: E402
 from channels import ch  # noqa: E402
 from scripted import user  # noqa: E402

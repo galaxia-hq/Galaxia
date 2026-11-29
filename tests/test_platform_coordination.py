@@ -24,7 +24,8 @@ from ag.cli import actors as cli  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from application_layer.server import application_side, livedocs, saved, server, tasks, tool_gateway  # noqa: E402
 from galaxia.agents.coordination import coordination, coordinators, folders, gatherer_folders, groups  # noqa: E402
-from galaxia.agents.log import data, files  # noqa: E402
+from galaxia.agents.log import data
+from galaxia.agents.view import files  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from test_platform_sessions import FAKE_AG, SessionsBase  # noqa: E402

@@ -19,17 +19,15 @@ pages are sent patches (stage 6). Each answers what JSON holds: nothing live -- 
                              the agents' part of the home as a page shows it without a server
 """
 
-import sqlite3
 import sys
 import threading
 from typing import Any, Dict, Iterator, Optional, Sequence
 
-from galaxia.agents.coordination import groups
-from galaxia.agents.log import data, home_index
-from galaxia.agents.runtime import actions, launch, migrating, sessions
+from galaxia.agents.log import data
+from galaxia.agents.runtime import actions, launch, migrating
 from galaxia.agents.state import live
+from galaxia.agents.view import agents as view_agents, home as view_home, home_index
 
-from galaxia.agents.model.errors import Refused
 from galaxia.agents.model.types import Ring, Version
 from .parts import AgentParts
 from .today import today_errors
@@ -101,18 +99,9 @@ class LifecycleCalls:
             parts.sessions.close()
 
     def home_agents(self, app_record_types: Sequence[str] = ()) -> Dict[str, Any]:
-        """Every group and its agents (data.py's `home`), as the agent layer reads them, with no change of groups half
-        made (groups.py's `settled`: one being made waited for, up to SETTLE_SECONDS): what the application folds its
-        own records into, which a change of groups brings along once it has told the application. With each group
-        read, the records of `app_record_types` the app host kept of its instances, oldest first (`app_records`). Then
-        a name held for an agent's terminal is typed there, once its turn is over (`_renames_due`). Refused: the
-        platform's database stayed locked (sqlite's OperationalError), the home not read now."""
-        started = self.parts.sessions
-        try:
-            with groups.settled():
-                home = data.home(started.list() if started is not None else [], self.parts.known, app_record_types)
-        except sqlite3.OperationalError as exc:
-            raise Refused(str(exc)) from exc
+        """Every group and its agents (the view's home.agents); then a name held for an agent's terminal typed there,
+        once its turn is over (`_renames_due`)."""
+        home = view_home.agents(self.parts.sessions, self.parts.known, app_record_types)
         self._renames_due(home)
         return home
 
@@ -124,14 +113,12 @@ class LifecycleCalls:
                                if agent.get("turn_over") and agent.get("status") not in (data.ASKING, data.RUNNING))
 
     def start_options(self) -> Dict[str, Any]:
-        return {"permission_modes": list(sessions.PERMISSION_MODES), "terminals": sessions.TERMINALS,
-                "harnesses": sessions.available()}
+        return view_agents.start_options()
 
     def tree_text(self, actor: str, where: str) -> str:
         with today_errors():
             return self.parts.crew.tree_text(actor, where)
 
     def snapshot(self, app_record_types: Sequence[str] = ()) -> Optional[Dict[str, Any]]:
-        """The agents' part of a page with no server (data.py's `snapshot`): `home_agents`, every agent over time, its
-        last read's contents. The application folds in its own (application_layer/server/views/home.py)."""
-        return data.snapshot(app_record_types)
+        """The agents' part of a page with no server (the view's home.snapshot)."""
+        return view_home.snapshot(app_record_types)

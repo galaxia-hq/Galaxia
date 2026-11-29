@@ -27,7 +27,8 @@ from galaxia.agents.api.local import app_events as local_app_events  # noqa: E40
 from application_layer.server import (access, app_agents, app_catalog, app_docs, app_host, app_schedules, livedocs,  # noqa: E402
                           server, task_links, tool_gateway)
 from galaxia.agents.coordination import groups  # noqa: E402
-from galaxia.agents.log import data, files  # noqa: E402
+from galaxia.agents.log import data
+from galaxia.agents.view import files  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
 from application_layer.server.app_backend import AppError, Instance  # noqa: E402
 from application_layer.testing.home import HomeBase  # noqa: E402

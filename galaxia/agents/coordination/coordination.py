@@ -99,7 +99,8 @@ from galaxia.agents.model import roles
 from galaxia.agents.model.application import Application, NoApplication
 from galaxia.agents.model.errors import AgentAPIError
 from galaxia.agents.coordination import coordinators, folders, groups, naming
-from galaxia.agents.log import data, events, files, readings
+from galaxia.agents.log import data
+from galaxia.agents.view import events, files, calls as readings
 from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.model.records import Watch
 from galaxia.agents.store import home, own, watches, db as store

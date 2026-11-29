@@ -11,14 +11,15 @@ A SessionError (no terminal open, no pseudo-terminals here, another process hold
 today_errors makes it.
 """
 
-from typing import Optional, Tuple
+from typing import Optional
 
 from galaxia.agents.model.errors import Invalid
 from galaxia.agents.model.types import AgentId
+from galaxia.agents.runtime.ptys import Printed      # output_after's: the bytes, their end, a start over, an exit code
+from galaxia.agents.view import terminal as view_terminal
+
 from .parts import AgentParts
 from .today import today_errors
-
-Printed = Tuple[bytes, int, bool, Optional[int]]     # output_after's: the bytes, their end, a start over, an exit code
 
 
 class TerminalCalls:
@@ -55,12 +56,5 @@ class TerminalCalls:
     # -- transitional (module doc) -------------------------------------------------------------------------------------
 
     def output_after(self, terminal: str, since: int, wait: float = 0.0) -> Optional[Printed]:
-        """What the terminal printed after byte `since`, waiting up to `wait` seconds for something (sessions.py's
-        `output`): (those bytes, where they end, whether they start further back than asked -- all that is kept --,
-        its exit code or None). None: it has no terminal. A reading that starts over has a full screen drawn all
-        again by its process (sessions.py's `redraw`), as what is kept may not hold all of it."""
-        started = self.parts.sessions
-        got = started.output(terminal, since, wait)
-        if got is not None and got[2]:
-            started.redraw(terminal)
-        return got
+        """What the terminal printed after byte `since` (the view's terminal.output_after)."""
+        return view_terminal.output_after(self.parts.sessions, terminal, since, wait)

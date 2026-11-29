@@ -39,7 +39,7 @@ Beside them:
 
 A new harness is a folder here with its class, and its line in HARNESSES (or a class of the user's own, named by its
 section of config.toml, `class = "file.py:Class"`: launching.py's `harness_of`). Each class's `own_folders` are what
-the agent layer leaves out of a session's work (galaxia/agents/log/readings.py's HARNESS_FOLDERS).
+the agent layer leaves out of a session's work (galaxia/agents/view/calls.py's HARNESS_FOLDERS).
 
 | harness | type | what the launch does | gatherer | channel | the Gatherer's own messages arrive as | turned off | token counts |
 |---|---|---|---|---|---|---|---|

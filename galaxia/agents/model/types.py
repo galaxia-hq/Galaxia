@@ -361,7 +361,7 @@ class Read(Base):
 
 @dataclass
 class EventPage(Base):
-    """A page of an agent's events (`events`; galaxia/agents/log/events.py): from row `first` on, oldest first; `next` the
+    """A page of an agent's events (`events`; galaxia/agents/view/events.py): from row `first` on, oldest first; `next` the
     cursor -- every event of the agent from `first` to it is in this page -- and `more` whether more came before the
     page's end (past its limit: read on from `next`); `newest` the database's newest row as it was read, which bounds
     it; `remade` a database with fewer rows than the cursor (made again: read it from its start). With them what

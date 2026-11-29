@@ -9,10 +9,10 @@ still to come.
 
 from typing import List, Optional
 
-from galaxia.agents.state.follow import Follower
-
-from galaxia.agents.model.errors import NotFound
 from galaxia.agents.model.types import ActorState, Change
+from galaxia.agents.state.follow import Follower
+from galaxia.agents.view import status
+
 from .parts import AgentParts
 
 
@@ -21,18 +21,14 @@ class FeedsCalls:
     state_follower: Optional[Follower] = None       # the follower started with the platform (lifecycle.py)
 
     def state(self, agent: str) -> ActorState:
-        got = self._followed().state(agent)
-        if got is None:
-            raise NotFound(f"no agent {agent}")
-        return got
+        return status.state(self._follower(), agent)
 
     def changes(self, since: Optional[int] = None) -> List[Change]:
-        return self._followed().changes(since)
+        return status.changes(self._follower(), since)
 
-    def _followed(self) -> Follower:
-        """The follower, caught up: the platform's, else this API's own."""
+    def _follower(self) -> Follower:
+        """The follower: the platform's, else this API's own (the view catches it up)."""
         follower = self.state_follower
         if follower is None:
             follower = self.__dict__.setdefault("_own_follower", Follower(keep=False))
-        follower.catch_up()
         return follower

@@ -158,7 +158,7 @@ class AgentAPI(Protocol):
                limit: int = 2000, preview: Optional[int] = 4000, stored: bool = False,
                reads_after: Optional[int] = None, cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None
                ) -> EventPage:
-        """A page of the agent's events (`EventPage`; galaxia/agents/log/events.py): after row `after` (its cursor) and
+        """A page of the agent's events (`EventPage`; galaxia/agents/view/events.py): after row `after` (its cursor) and
         before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`, `limit` at most --
         or from the `turns`-th newest message that opens a turn (a long session's first read: its latest turns' rows),
         where that is later. Each event as it was stored, a conversation's as its harness's rules read it (`parts`; its
@@ -382,7 +382,7 @@ class Calls:
                limit: int = 2000, preview: Optional[int] = 4000, stored: bool = False,
                reads_after: Optional[int] = None, cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None
                ) -> EventPage:
-        """A page of the agent's events (`EventPage`; galaxia/agents/log/events.py): after row `after` (its cursor) and
+        """A page of the agent's events (`EventPage`; galaxia/agents/view/events.py): after row `after` (its cursor) and
         before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`, `limit` at most --
         or from the `turns`-th newest message that opens a turn (a long session's first read: its latest turns' rows),
         where that is later. Each event as it was stored, a conversation's as its harness's rules read it (`parts`; its

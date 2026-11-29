@@ -142,7 +142,8 @@ class PlatformTest(unittest.TestCase):
 
     def test_a_subagents_message_a_report_and_its_calls_labelled(self):
         from galaxia.agents.harnesses import Kind
-        from galaxia.agents.log import data, readings
+        from galaxia.agents.log import data
+        from galaxia.agents.view import calls as readings
         note = lambda event: data.parts("context", json.dumps(event), None, None, "antigravity")[0]   # noqa: E731
         said = note(REPORT)["said"]                     # (Chat's view shows a report by this: its backend's `note`)
         self.assertEqual((said["kind"], said["detail"]["from"], said["detail"]["text"]),
