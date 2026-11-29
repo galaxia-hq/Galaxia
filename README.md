@@ -90,7 +90,7 @@ The Python suite runs on homes of its own unless GALAXIA_HOME and AG_HOME name o
 (ag_tests/_suite_home).
 
 The platform on a scratch home, never your own `~/.galaxia`. Its agents run in the home's agent daemon, which it starts
-and which outlives it (`GALAXIA_AGENT_API=in-process` keeps them in the platform's process; `python -m agent_layer.daemon
+and which outlives it (`GALAXIA_AGENT_API=in-process` keeps them in the platform's process; `python -m galaxia.agents.service
 --home H --stop` stops the daemon and its agents):
 
 ```

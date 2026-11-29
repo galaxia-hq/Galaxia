@@ -36,9 +36,10 @@ APPLICATION = ("application_layer",)                 # the server, the installer
 APPLICATION_PACKAGES = {"cli", "server", "installer", "interface", "sdk", "testing"}
 GALAXIA = AGENT_LAYER + HOME_KIT + APPLICATION
 
-# Imports still allowed, (the importing file, the package it imports): none since stage 8 (ag starts no platform; the
-# apps' pollers reach it through its entry points, `ag.pollers`).
-AG_STILL_IMPORTS = set()
+# Imports still allowed, (the importing file, the package it imports): none of ag's since stage 8 (ag starts no
+# platform; the apps' pollers reach it through its entry points, `ag.pollers`); the agent service, moved into galaxia/
+# at step 18, serves the agent layer that is still in agent_layer/ until it moves too (3.4).
+AG_STILL_IMPORTS = {("galaxia/agents/service.py", "agent_layer")}
 # What the agent layer still imports of the application, (the importing file, the module it imports): none since stage
 # 3. It reaches the application only through what it is given at build (contributions, the application's side:
 # agent_layer/api/).
@@ -190,16 +191,16 @@ class LayersTest(unittest.TestCase):
         self.assertOnly(_crossings(APPLICATION, AG), APPLICATION_STILL_IMPORTS_AG)     # (application_layer whole)
 
     def test_the_daemon_is_the_agent_layer_s_and_its_client_agentapi_s(self):
-        """The agent layer's daemon (agent_layer/daemon.py) is agent layer: the application starts it as a process, and
+        """The agent layer's daemon (galaxia/agents/service.py) is agent layer: the application starts it as a process, and
         reaches it through agent_layer.api's client (client.py), which imports neither the daemon nor the
         application."""
-        daemon = os.path.join(ROOT, "agent_layer", "daemon.py")
+        daemon = os.path.join(ROOT, "galaxia", "agents", "service.py")
         self.assertEqual({m for m in _imported(daemon) if _top(m) in APPLICATION}, set())
         client = os.path.join(ROOT, "agent_layer", "api", "client.py")
-        self.assertEqual({m for m in _imported(client) if _top(m) in APPLICATION or m.startswith("agent_layer.daemon")},
+        self.assertEqual({m for m in _imported(client) if _top(m) in APPLICATION or m.startswith("galaxia.agents.service")},
                          set())
         found = {(os.path.relpath(path, ROOT), module) for package in APPLICATION for path in _files(package)
-                 for module in _imported(path) if module.startswith("agent_layer.daemon")}
+                 for module in _imported(path) if module.startswith("galaxia.agents.service")}
         self.assertEqual(found, set())
 
     def test_the_application_never_reaches_the_agent_side_behind_agent_api(self):

@@ -1,5 +1,5 @@
 """The suite with GALAXIA_AGENT_API=socket: each test's platform reaches its agents through the agent layer's daemon
-(agent_layer/daemon.py), another process. What a test fakes or reads of the agent side in its own process -- a function
+(galaxia/agents/service.py), another process. What a test fakes or reads of the agent side in its own process -- a function
 patched, an environment changed after the daemon started, the agent side's own objects -- is not the daemon's: such a
 test, or the rest of it, is skipped then, saying what it reaches. (Reaching the agent side's objects through
 agent_layer.api.local.testing skips a test so by itself.)

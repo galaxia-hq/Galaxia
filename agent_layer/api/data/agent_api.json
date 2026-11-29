@@ -3396,7 +3396,7 @@
   }
  },
  "daemon": {
-  "doc": "the daemon's own calls, which the application asks of it besides AgentAPI's (agent_layer/daemon.py)",
+  "doc": "the daemon's own calls, which the application asks of it besides AgentAPI's (galaxia/agents/service.py)",
   "calls": {
    "leave": {
     "doc": "this connection no longer counted: how many others are left (a platform that stops the daemon with it, as the tests' do, stops it only when none is)",

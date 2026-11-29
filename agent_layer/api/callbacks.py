@@ -1,5 +1,5 @@
 """What the agent layer calls back over its socket (DESIGN.md, "The socket"): the services the application registers as
-it connects (client.py), each a named interface whose calls the daemon makes of it (agent_layer/daemon.py), and what
+it connects (client.py), each a named interface whose calls the daemon makes of it (galaxia/agents/service.py), and what
 each call does while no application is connected.
 
     SERVICES             {name: Service}: "contributions" (contributions.py's ContributionsProvider) and

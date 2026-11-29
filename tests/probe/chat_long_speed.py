@@ -63,6 +63,6 @@ finally:
         server.wait(30)
     except subprocess.TimeoutExpired:
         server.kill()
-    subprocess.run([sys.executable, "-m", "agent_layer.daemon", "--home", home, "--stop"], cwd=W, env=env,
+    subprocess.run([sys.executable, "-m", "galaxia.agents.service", "--home", home, "--stop"], cwd=W, env=env,
                    capture_output=True, timeout=60)
     shutil.rmtree(tmp, ignore_errors=True)

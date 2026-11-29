@@ -11,7 +11,7 @@ as the tests hold the page's, so every run draws the same page. What a Playwrigh
 The platform is the server under test, in a process of its own, as the harness's Platform starts it (platform.py's
 `SERVER_ENV`: GALAXIA_TEST_SERVER names another), its clock held (--clock-behind) and stopped with this process (its
 standard input watched: --watch-stdin). Its agents run in the home's agent daemon, as a platform's do (unless
-GALAXIA_AGENT_API says otherwise): started here, on the same clock (`python -m agent_layer.daemon --clock-behind`), and
+GALAXIA_AGENT_API says otherwise): started here, on the same clock (`python -m galaxia.agents.service --clock-behind`), and
 stopped before the folder is removed. Its apps' processes keep that clock too (GALAXIA_CLOCK_BEHIND in their
 environment: galaxia_app's held_clock). `--home DIR`: build it there instead (kept after); `--empty`: a home
 as a first run finds it, no group and no model set."""
@@ -85,7 +85,7 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
         if agent_client.mode(agent_client.SOCKET) == agent_client.SOCKET:   # as the platform's own process has it
             os.environ.setdefault(agent_client.STOPS_WITH_PLATFORM, "1")    # a test's: stopped with it, killed or not
             # (run as the server is: this Galaxia's on its PYTHONPATH, `server_env`, no working directory on its path)
-            daemon = subprocess.Popen([sys.executable, "-P", "-m", "agent_layer.daemon", "--home", where,
+            daemon = subprocess.Popen([sys.executable, "-P", "-m", "galaxia.agents.service", "--home", where,
                                        "--clock-behind", repr(shift)], stdin=subprocess.DEVNULL,
                                       start_new_session=True, env=server_env())
             end = time.time() + 60                      # the agent layer's daemon, on the same clock: the platform

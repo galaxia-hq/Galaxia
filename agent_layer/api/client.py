@@ -1,5 +1,5 @@
 """AgentAPI over the agent layer's socket (DESIGN.md, "The socket"): the application as a client of the home's agent
-daemon (agent_layer/daemon.py), which runs the agents and outlives the platform.
+daemon (galaxia/agents/service.py), which runs the agents and outlives the platform.
 
     mode(default)       how the platform reaches its agents: GALAXIA_AGENT_API if set -- "socket", "in-process"
                         or "loopback" -- else `default` (the platform's own process passes "socket": __main__.py;
@@ -15,7 +15,7 @@ daemon (agent_layer/daemon.py), which runs the agents and outlives the platform.
                         and feeds, not the daemon -- unless STOPS_WITH_PLATFORM is set and no other connection is left
                         to it.
     start_daemon(home, live_updates)
-                        `python -P -m agent_layer.daemon --home H`, detached: in a session of its own, its output in
+                        `python -P -m galaxia.agents.service --home H`, detached: in a session of its own, its output in
                         its log, so it outlives the process that started it
 
 The services are the application's (callbacks.py): {"contributions": its ContributionsProvider, "application": its
@@ -92,7 +92,7 @@ def start_daemon(home: str, live_updates: bool = True) -> subprocess.Popen:
     os.makedirs(os.path.dirname(log), exist_ok=True)
     with open(log, "ab") as out:
         started = subprocess.Popen(
-            [sys.executable, "-P", "-m", "agent_layer.daemon", "--home", home]
+            [sys.executable, "-P", "-m", "galaxia.agents.service", "--home", home]
             + ([] if live_updates else ["--no-live-updates"]),
             stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env, cwd=os.getcwd(),
             start_new_session=True, close_fds=True)
@@ -321,7 +321,7 @@ class SocketAgentAPI(Calls):
             wire.stop(self._home)
 
     def _daemon(self, call: str) -> Any:
-        """One of the daemon's own calls (agent_layer/daemon.py's service "daemon"), not AgentAPI's."""
+        """One of the daemon's own calls (galaxia/agents/service.py's service "daemon"), not AgentAPI's."""
         return self._connected().call("daemon", call, {})
 
     # -- what the daemon calls of the application

@@ -1,4 +1,4 @@
-"""`python -m agent_layer.daemon [--home H] [--no-live-updates] [--stop]`: the agent layer in its own process (DESIGN.md,
+"""`python -m galaxia.agents.service [--home H] [--no-live-updates] [--stop]`: the agent layer in its own process (DESIGN.md,
 "The daemon"), so that restarting the platform leaves its agents running.
 
 It builds the agent side (agent_layer/api/local/side.py's `build`) with the application's callbacks made over the socket
@@ -304,7 +304,7 @@ class Daemon:
         if call == "start_watching":
             return None                             # ag followed since the daemon started
         if call == "shutdown":
-            raise Refused("the agent layer's daemon stops with SIGTERM, or python -m agent_layer.daemon --stop")
+            raise Refused("the agent layer's daemon stops with SIGTERM, or python -m galaxia.agents.service --stop")
         if call == "serve_at":
             connection.url = arguments.get("url")
             self._platform_url()
@@ -433,7 +433,7 @@ def _log_to(path: str) -> None:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m agent_layer.daemon",
+    ap = argparse.ArgumentParser(prog="python -m galaxia.agents.service",
                                  description="The agent layer in its own process: it runs the agents, and serves "
                                              "AgentAPI to the platform on <home>/agent.sock.")
     ap.add_argument("--home", help="Galaxia's home (default: GALAXIA_HOME, or ~/.galaxia); ag's is its ag/")
