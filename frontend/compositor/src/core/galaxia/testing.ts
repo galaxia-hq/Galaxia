@@ -5,7 +5,7 @@ import { FakeGalaxia, type FakeOptions } from "@galaxia/kit/testing";
 import { TYPED } from "@galaxia/protocol";
 import { galaxia, provide, type PageGalaxia } from "../features";
 import { PAGE_CALLS } from "./galaxia";
-import type * as api from "./types";
+import type * as api from "../model/types";
 
 /** An app found, as the host lists it: one per group, joining the task it is added to, giving agents nothing. */
 export const appListedOf = (name: string, more: Partial<api.AppListed> = {}): api.AppListed => ({

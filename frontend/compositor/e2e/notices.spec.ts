@@ -5,8 +5,8 @@
 // front of them or they turned actors' pop-ups off; and what apps offer on a notification (the point `notice`). The
 // app is Notepad (tests/apps/notepad/, `notify`), sent its notifications through the route its panel's SDK calls.
 import type { FrameLocator, Locator, Page, WebSocketRoute } from "@playwright/test";
-import { applyHomePatch } from "../src/core/api/home-patch";
-import type { HomeChange } from "../src/core/api/types";
+import { applyHomePatch } from "@galaxia/protocol";
+import type { HomeChange } from "../src/core/model/types";
 import { appOrigin, attachTo, closePanel, expect, galaxiaRouted, homeAs, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, openActor } from "./home";
 import { popupPage, side } from "./sidebar";

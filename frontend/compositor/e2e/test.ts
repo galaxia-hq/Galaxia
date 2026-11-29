@@ -15,8 +15,8 @@ import {
   type Routed,
   type StreamAs,
 } from "../../../application_layer/testing/e2e/test";
-import { applyHomePatch } from "../src/core/api/home-patch";
-import type { HomeChange } from "../src/core/api/types";
+import { applyHomePatch } from "@galaxia/protocol";
+import type { HomeChange } from "../src/core/model/types";
 
 export * from "../../../application_layer/testing/e2e/test";
 import { panelRouted } from "./panel-as";
@@ -124,7 +124,7 @@ export async function chatAs(
 /** What a function of galaxiaAs's answers returns to pass its call on to the platform after all. */
 export const PASS = Symbol("passed on");
 
-/** The page's own connection (/_galaxia/ws: its `galaxia`, core/api/galaxia.ts) passed through to the server, but each
+/** The page's own connection (/_galaxia/ws: its `galaxia`, core/galaxia/galaxia.ts) passed through to the server, but each
  * call `answers` names (as the definition does: "agents.interrupt") answered here -- fn(args) -> its value, or PASS:
  * passed on after all; thrown, refused (a Refusal: by its kind) -- and every call's args kept, in order (`made(call)`). */
 export async function galaxiaAs(page: Page, answers: Record<string, (args: Args) => unknown>) {

@@ -2,7 +2,7 @@
 // open apps as the apps' host last listed them (its instances, the agents attached to each) and when, and when each
 // group's tasks were last read on the server -- a home, the apps' list and a change's answer each carry tasks, read at
 // their `now`: those read before the ones the page has not taken (newerTasks).
-import type { Instance, Tasks } from "../api/types";
+import type { Instance, Tasks } from "./types";
 
 /** What the page knows of a group's apps: its instances, and the agents attached to each. */
 export interface Known {

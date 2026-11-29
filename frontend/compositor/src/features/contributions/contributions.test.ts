@@ -2,7 +2,7 @@
 // contributions.watch, offered at a menu point where a `when` holds of its facts, run through commands.run with what
 // they were picked on alone, the palette's commands found by what is typed, the top bar's items drawn.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fakeGalaxia } from "../../core/api/testing";
+import { fakeGalaxia } from "../../core/galaxia/testing";
 import { layout } from "../../core/features";
 import { closePalette, isOpen, isPaletteKey, matching, openPalette } from "./palette";
 import { offeredAt, paletteCommands } from "./points";

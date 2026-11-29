@@ -16,7 +16,7 @@
 import { MARK, PROTOCOL } from "@galaxia/protocol";
 import type { JSONObject } from "@galaxia/kit/galaxia";
 import { contributions, galaxia, layout, type Offered } from "../../core/features";
-import type { AppListed, Instance } from "../../core/api/types";
+import type { AppListed, Instance } from "../../core/model/types";
 import { glyph } from "@galaxia/ui/glyphs";
 import "./apps.css";
 import { ANSWERS, isCall, uiServed } from "./calls";
@@ -31,9 +31,9 @@ import type { PaneHooks, PaneSaid, Selection } from "./hooks";
 export { theme, type AgTheme };
 
 /** An app found, as the host lists it (apps.list), and its open instance: as generated from the server's schema
- * (core/api/types.ts). */
+ * (core/model/types.ts). */
 export type AppInfo = AppListed;
-export type { Instance } from "../../core/api/types";
+export type { Instance } from "../../core/model/types";
 export type { Actors, AgentState, PaneHooks, PaneSaid, Selection } from "./hooks";
 /** A panel's own small form's height (ui.compact_height), the least and the most the page gives it, and before it says. */
 export const COMPACT = { least: 28, most: 240, first: 48 } as const;

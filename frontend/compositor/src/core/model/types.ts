@@ -3,7 +3,7 @@
 // reads fails `tsc` where it is read (application_layer/server/DESIGN.md, B2). Each type's fields, and what each is, are the
 // model's: a field always there is required, one sometimes left out optional, one perhaps null `| null`. Only what the
 // page reads is named here: the home and the apps (an actor's own views are Chat's: apps/chat).
-import type { components } from "./types.gen";
+import type { components } from "./schema.gen";
 
 type Schemas = components["schemas"];
 
@@ -16,7 +16,7 @@ export type Failed = Schemas["Failed"];
  * is, and what a new session starts from here. */
 export type Home = Schemas["Home"];
 /** The stream's `home-patch`: the changes that make the home of its base's version the home of its own
- * (application_layer/server/sync; core/api/home-patch.ts makes it). */
+ * (application_layer/server/sync; @galaxia/protocol's home-patch.ts makes it). */
 export type HomePatch = Schemas["HomePatch"];
 /** A record of the home changed, by its kind and id: some of its fields set or unset, put whole, or deleted. */
 export type HomeChange = Schemas["HomeChange"];

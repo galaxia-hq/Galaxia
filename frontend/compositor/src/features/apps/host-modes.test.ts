@@ -3,8 +3,8 @@
 // in its frame's place -- the app's mark, its name, its notices' count -- its frame kept, not drawn; the way back and
 // its × beside either. Its minimize button only where the layout lets it be minimized; its own ask goes to the layout.
 import { describe, expect, it, vi } from "vitest";
-import { appListedOf } from "../../core/api/testing";
-import type { Instance } from "../../core/api/types";
+import { appListedOf } from "../../core/galaxia/testing";
+import type { Instance } from "../../core/model/types";
 import { AppPane, COMPACT, type PaneHooks } from "./host";
 
 const inst: Instance = {

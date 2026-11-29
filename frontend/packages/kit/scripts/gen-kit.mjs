@@ -4,7 +4,7 @@
 //
 //   frontend/packages/protocol/src/definition.gen.ts   the calls a panel makes and the handlers it registers, and the
 //                                               system tier's calls: what the kit binds (src/galaxia.js), the page's
-//                                               own client binds (the compositor's core/api/galaxia.ts) and the page
+//                                               own client binds (the compositor's core/galaxia/galaxia.ts) and the page
 //                                               answers (the compositor's features/apps/calls.ts); and every call of
 //                                               both tiers with its parameters' types, as the capability check reads
 //                                               them (the protocol's capabilities.ts)

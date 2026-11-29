@@ -1,7 +1,7 @@
 """What the routes the page reads return, as Pydantic models: the home (/api/home, and the stream's `home`), one actor
 (/api/agent), its transcript, history, files and context, Chat's view of it (the stream's `chat`), the History view's
 outline and records, the apps (/api/apps, the Apps page's catalog) and the settings. They describe the JSON for
-FastAPI's schema (each route's `response_model`), which generates the page's types (frontend/compositor/src/core/api/types.gen.ts:
+FastAPI's schema (each route's `response_model`), which generates the page's types (frontend/compositor/src/core/model/schema.gen.ts:
 `pnpm gen:types`), and are checked against real answers in the tests (test_platform_app.py: each validates, and gives
 back exactly what it was given); the routes do not serialize through them -- they send the JSON json.dumps writes, as
 the page has always read it.

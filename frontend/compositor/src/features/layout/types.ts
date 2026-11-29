@@ -2,7 +2,7 @@
 // shown and the start boxes read it, the page's state, and the records the page keeps of its panes and the apps' panels.
 // Declared here, not imported, as a feature's TypeScript may import only core/ and its own folder (application_layer/server/
 // DESIGN.md's Rules); what fills them is handed over through link.ts.
-import type { AppListed, Instance } from "../../core/api/types";
+import type { AppListed, Instance } from "../../core/model/types";
 import type { PageActor, PageGatherer, PageHome as Home, Pane as PagePane } from "../../core/page/types";
 
 /** An actor's place: its gatherer and channel. */
@@ -10,9 +10,9 @@ export type At = [string, string];
 /** A status as the list says it: [its class, its word] ("running", "Running"). */
 export type Status = readonly [cls: string, label: string];
 
-// What the server sends of the home, as generated from its schema (core/api/types.ts) and as the page has it
+// What the server sends of the home, as generated from its schema (core/model/types.ts) and as the page has it
 // (core/page/types.ts): a session, what an actor asks, a gatherer, folders, tasks.
-export type { Ask as Asking, Folder, Tasks } from "../../core/api/types";
+export type { Ask as Asking, Folder, Tasks } from "../../core/model/types";
 export type { PageSession as Session } from "../../core/page/types";
 
 /** An actor of a gatherer, as the home has it (core/page/types.ts) -- and, read by app-hooks.ts, fields the server does
@@ -44,10 +44,10 @@ export interface OtherPane extends Pane {
 }
 
 /** An app as its manifest says (the app host's /api/apps), a path of `ag://<app>/...` links it opens, an open instance
- * of it: as generated from the server's schema (core/api/types.ts). */
+ * of it: as generated from the server's schema (core/model/types.ts). */
 export type AppManifest = AppListed;
 export type AppLinkForm = AppListed["links"][number];
-export type { Instance } from "../../core/api/types";
+export type { Instance } from "../../core/model/types";
 
 /** An app's panel's bridge to its frame (features/apps/host.ts's AppPane), as the layout calls it. */
 export interface AppFrame {
