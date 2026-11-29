@@ -263,6 +263,10 @@ class Server:
                 self.app_host.backend(chat_turns.CHAT)
         except Exception as exc:  # noqa: BLE001 - started on first need after all, as before
             print(f"platform: Chat's backend not started with the platform ({exc})", file=sys.stderr, flush=True)
+        try:                                     # and the home read once now, as the page would read it first: what
+            self.home_view(False)                # each view's agent's status (agents.now) is read from
+        except Exception as exc:  # noqa: BLE001 - read as the page reads it, then
+            print(f"platform: the home not read as it started ({exc})", file=sys.stderr, flush=True)
 
     # -- what the routes share (api/)
 

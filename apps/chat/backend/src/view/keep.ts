@@ -54,7 +54,8 @@ class Entry {
   opened: Promise<void> | null = null;
   readonly listeners = new Set<() => void>();
   watching = 0;
-  filling = false;
+  /** The earlier turns being read (`#fill`): one read for all who wait on it. */
+  filling: Promise<void> | null = null;
   used = Date.now();
   saveTimer: ReturnType<typeof setTimeout> | null = null;
   wakeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -277,7 +278,10 @@ export class Chats {
     for (const [g, a] of kept.slice(0, n)) {
       const e = this.#entry(decodeURIComponent(a), decodeURIComponent(g));
       out.push(e.key);
-      void this.#open(e).catch(() => {}); // (read back, followed from its cursor)
+      void this.#open(e).then(
+        () => this.#fill(e), // (read back, followed from its cursor -- its earlier turns read again)
+        () => {},
+      );
     }
     return out;
   }
@@ -305,31 +309,34 @@ export class Chats {
     return got;
   }
 
-  /** The earlier turns read, once a view of the latest was made (a first read's: its earlier turns by their messages
-   * alone) -- read apart, the rest going on meanwhile, then taken in in turn. */
-  /** The earlier turns read now (`#fill`'s, waited on). */
+  /** The earlier turns read now: `#fill`'s, waited on. */
   async #filled(e: Entry): Promise<void> {
-    const v = e.view;
-    if (!v || !(v.bare || v.partial)) return;
-    const got = await v.earlier(this.source(e.agent, e.group));
-    await e.locked(async () => v.takeEarlier(got));
+    this.#fill(e);
+    await e.filling;
   }
 
+  /** The earlier turns read, once a view of the latest was made (a first read's: its earlier turns by their messages
+   * alone; or a view read back in its lighter form, as soon as it is followed) -- read apart, the rest going on
+   * meanwhile, then taken in in turn. One read at a time, for all who wait on it. */
   #fill(e: Entry): void {
     const v = e.view;
     if (e.filling || !(v?.bare || v?.partial)) return;
-    e.filling = true;
-    void v
+    e.filling = v
       .earlier(this.source(e.agent, e.group))
       .then((got) =>
         e.locked(async () => {
           v.takeEarlier(got);
+          try {
+            v.turns(); // (passed over once now, what is kept moved on: the next view finds them made)
+          } catch {
+            // (made again at the next view: NeedsRefill read there)
+          }
           this.#saveSoon(e);
           e.changed();
         }),
       )
       .catch(() => {})
-      .finally(() => (e.filling = false));
+      .finally(() => (e.filling = null));
   }
 
   /** The time alone changes the view at `wake`: its watchers told then. */

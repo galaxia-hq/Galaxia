@@ -125,8 +125,10 @@ class Backend:
                 return m.get("value")
 
     def view(self, conn, channel: str, session: Optional[dict], at: float, mode: str = "follow",
-             start: Optional[int] = None, stop: Optional[int] = None) -> dict:
-        now = agent_now(conn, channel, session, at)
+             start: Optional[int] = None, stop: Optional[int] = None, now: Optional[dict] = None) -> dict:
+        """The backend's view (driver.ts's modes); `now`, the agent's own now (AgentNow, JSON) where it was made
+        already, else made here (`agent_now`: the reducer replayed over the channel)."""
+        now = agent_now(conn, channel, session, at) if now is None else now
         return self.request(conn, channel, {"op": "view", "at": at, "now": now, "mode": mode, "from": start,
                                             "to": stop})
 
