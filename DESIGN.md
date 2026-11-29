@@ -3497,6 +3497,25 @@ As built (step 19b, phases 1-2: the model and the store):
   it by a pull is harmless: no module imports it). agent_layer/runtime/edit_guard.py stays where it is: running Claude
   Code agents attached to an app run it by its path (their --settings), before every edit.
 
+As built (step 19b, phase 3 begun: the view):
+
+- *The agent layer is galaxia/agents/ whole*: its parts moved there with `git mv` in a commit of renames alone --
+  api, runtime, state, coordination, log (what is left of it) -- every import and path made `galaxia.agents.*`'s. The
+  application imports `galaxia.agents.api` (AgentAPI) and `galaxia.core` alone (tests/test_layers.py). agent_layer/
+  holds one script, runtime/edit_guard.py: the Claude Code agents launched before this run it by that path before
+  every edit (their --settings name it), and a path that ran nothing would refuse every edit (Python's exit 2 is a
+  hook's refusal); it runs the guard where it is now, galaxia/agents/runtime/edit_guard.py. Delete it once no agent
+  launched before 19b runs (step 21 at the latest).
+- *The view* (`galaxia/agents/view/`): agents.py (the sessions, the groups, what an agent can run on), status.py (the
+  reducer's state, the feed of changes, an agent's now), events.py (log/events.py's pages and bodies, and AgentAPI's
+  reads of events: apps' records, the rows picked whole, the model calls of the read log), parts.py (one event in
+  parts), calls.py (log/readings.py: a call's label, its kind, its files) with work.py, files.py (log/files.py: who
+  changed which files lately), terminal.py (output after a byte), home.py (the home's agents at once) with
+  home_index.py (log/home_index.py). It only reads and keeps none of the parts it reads: each function is given them
+  (the registry, the follower). Every AgentAPI read is one call of a view function, but the History view's layout
+  (`outline`, `search`, `history_text`), still its own until it moves to Chat's backend, and the folders' (phase 4).
+  A name typed into a terminal once the home's read shows its turn over is the api's, apart from the read.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
