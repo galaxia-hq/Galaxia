@@ -1883,6 +1883,79 @@ they need what the backend has no reading of -- harness_kit's shell (what a comm
 codex's scripts' own results, git's changes across every session (`_git`), difflib's counts -- phase 3's to give it
 (the agent layer's readings of each call, as `_read` gives `doing`) before files.py goes.
 
+As built (step 11b, phase 3: switched and removed): **Chat's panel takes its view from Chat's backend, and the agent
+layer knows no turn.** Decided 2026-11-28 for it: a turn's files and commands are the backend's too, the agent layer
+giving each call's reading of files in the call's own parts, as phase 2 gave `doing`; 55b81804 kept (the capabilities
+section above); Chat's backend started with the platform, a lighter form kept on disk. **The readings**
+(agent_layer/log/readings.py, what files.py read inside its pass, moved out as facts about events): AgentAPI's `events`
+takes `cwd`, the session's directory as the reader names it -- each call's part then has `files` (readings.py's
+`call_reading`: its line from that directory, a Read's file, a write's, an edit's or a patch's changes resolved,
+harness_kit.shell's reading of a command -- `shell_changes`, and `shell_reads` with no output yet --, whether it runs
+git, the work trees it adds, the files it says it writes, a codex script's calls each read as itself), each result's
+`files` (`result_reading`: a Read's numbered lines, a command's `shell_reads` of its output, a search's hits, a
+script's calls each with its own result), each file touch the event's `reading` (`touch_reading`: in ag's home,
+git's changes of the same kind to the file by other calls with when and whether in this session, the work trees git
+made it is in -- by this call, the session's own -- from `git`, files.py's `_git` moved there with git_found.py);
+and `calls`: a call's file touches by their ids, wherever stored (an older gatherer's, copied in after the rest).
+**The backend's files** (apps/chat/backend/src/view/files.ts, files.py's `_pass` for one turn): the turn's events
+read with the session's directory, the notes stored ahead of its message, the touches of its calls by their ids,
+results that came after its end looked for through LATE_TURNS (2) turns, the answer's pieces not stored yet (the
+latest turn); then the pass -- the lines known of each file, an edit not checked placed among them, a change counted
+as difflib counts it (its matching blocks, ported), git's changes told apart, each file's lines cut to MAX_ROWS --
+served at `chat/<agent>/files` (`turn`, `cwd`) and `chat/<agent>/changes` (`path`, `since`, `cwd`: files.py's
+`changes`). What a file's lines were, for an edit ag's hook did not check, is what its turn read and wrote of it, and
+the KNOWN_TURNS (8) turns before where such a change needs them (files.py carried every file's lines over the whole
+session: the coordinator's chat_kept pickles were 140 MB). **Compared** with files.py's, event for event
+(tests/chat_backend.py's `files`; scratch probes files_diff.py, shadow_files.py, real_files.py in scratchpad/11b-events):
+every recorded run's every turn at every moment (450 reads, none different); every files read the test suite made of
+files.py (test_platform_files, test_chat_long, test_app_chat and ten more: 321, 6 different -- 2 a fixture's that
+reuses call ids across turns, where files.py showed the session's last result of an id; 4 test_chat_long's, an edit
+placed by lines read more than KNOWN_TURNS turns before it); on the copy of the user's home, every turn of 60
+sessions picked at random (242) and the latest 12 of the 6 longest (72): none different. **The switch**: watch.ts
+follows each actor shown by Chat's backend's `chat/<agent>/watch` (frames now: galaxia.stream over the panel's own
+connection, requests.stream serving an agent pane's panel bound to no instance) beside agents.view for the actor,
+the harnesses' facts and its detail; earlier.ts asks `chat/<agent>?from=&to=`, files.ts `chat/<agent>/files`. What the
+platform answers of a turn besides Chat's panel it asks Chat's backend through the app host, bound to no instance
+(application_layer/server/chat_turns.py): GET /api/chat (new: the view, its ChatView model the page's types),
+/api/files, /api/files/changes, docs.changes (the file editors' "what this actor changed": app_docs.py) and
+home.monitor (monitor.py). Esc's "at work" (apps/calls.py) takes a message sent to the terminal in the last 15 s as
+opening a turn, as the state counts one, not Chat's view; coordination's latest turn of an actor (`ag actors show`,
+a watch's update) is read from its events (its latest opening message, what was said and called since, the files the
+hook found changed or an unchecked call says it writes). **Removed**: agent_layer/log/chat_view.py; files.py's
+turn-building and chat_kept (files.py keeps `image` and `writers`, 2,082 lines to 160); AgentAPI's `chat_view`,
+`files`, `file_changes`, the planned `turns` and `Turn` (ActorState's `turn`: the reducer keeps its turn in its own
+memory); the system tier's agents.files, agents.turns, agents.file_changes and agents.view's `chat`; the page
+stream's `chat`; registry.py's `chat_row`; work.py's `summary` and `ok` (Chat's work.ts); data.py's `meanwhile` -- in
+all 2,832 lines of the agent layer removed, 705 added (readings.py's 520 most of them). AgentAPI's protocol is 3.
+The tests that held Chat's view to chat_view.py's hold it to itself: kept from a cursor, read first and filled, read
+back from what it wrote (whole, and in its lighter form unfilled), what is kept moved on every turn, each the same as
+the view read fresh (test_chat_backend.py); those of chat_view's and files.py's views read the backend's
+(tests/chat_backend.py's `view`, `of`, `files`, `changes`, a `Host` for the platform's asks); the unit checks of
+chat_view's `_took` and `_stop_on` and of work.py's `summary` and `ok` are the backend's own tests (esc.test.ts,
+work.test.ts); test_chat_long.py is test_data_long.py, data.py's checks alone. **The restart**: Chat's backend
+started with the platform (`galaxia`'s, and the e2e's: `serve(warm=)`), the home read once then; what it keeps of an
+agent written in a lighter form (its earlier turns but the latest WINDOW by their messages alone, as a first read's
+bare carry: `bareBefore`), read again from the events once the view is made, an earlier turn asked for waiting on
+that one read; as it starts it reads back the latest WARM (8) views it kept and follows them from their cursors.
+**Measured** on a copy of the user's home (`.backup`, 3.6 GB, deleted after; session c66d4911, 169 turns, its newest
+3,000 rows held back and stored again 150 at a time; Python answering the pages as AgentAPI does, the agent's now
+made apart, as the home's follower keeps it; scratchpad/11b-events/measure3.py, real3.json): the first view, nothing
+kept, 1.84 s (phase 1's chat_view: 8.4 s; the copy's pages read cold), its earlier turns read after it 1.4 s; warm 5-6
+ms (0.05-0.08 s); after a restart, its lighter form read back (1.8 MB, 6 ms) and the view 29 ms (0.57 s), its earlier
+turns read again after it 1.4 s; a follow-up 8.5 ms median, 16 ms at most (0.05-0.09 s); an earlier page 6-7 ms; the
+latest turn's files 21 ms (0.14 s the first ever: git's found read first, as files.py's), an earlier turn's 48 ms;
+Node's memory 213 MB at most (heap 75 MB). **Through a live platform** (tests/probe's long session, 94k rows, 375
+turns, in a scratch home; platform_probe3.py, platform3c.json): first ever 1.03 s; warm 3-14 ms; the latest turn's
+files 0.40 s first, 0.06-0.15 s after; and after a restart, **Chat's first view 0.037 s asked as soon as the platform
+listens, 0.028 s after the home's first read, 0.032 s 15 s on, 0.071 s 2 s on** (its earlier turns being read again
+then) -- phase 2's 0.19-0.27 s, chat_view's 0.04-0.05 s. **Slower**: an earlier turn asked for within the first
+seconds after a restart waits for the earlier turns' read (2-4 s on that session); after it, 2 ms. **Different on
+purpose**: an edit ag's hook did not check is placed among the lines its turn and the 8 before it saw (files.py: the
+whole session's); a call's result looked for at most 2 turns after its turn's end; the turns of /api/files the view's
+(their calls' lines from no directory, where files.py's were from the session's); the Monitor's card of an agent of a
+group with no log yet `{turns: 0}`, no error; coordination's turns are its opening messages (files.py's folded a
+message the harness held into the turn before).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
@@ -2016,7 +2089,13 @@ Two tiers, both in the definition:
   `agents.send`: the user's own message, with its send's id, to any agent of the home). A hello lists the system
   calls to the apps that may make them, so `galaxia.has` says them there alone. Its first capability is `chat` (an
   agent's pane: "Apps: plan" G); later ones (home, organize, layout, config, manage_apps, notifications: step 5a)
-  join it the same way.
+  join it the same way. **A first party app's backend may make a system call bound to no instance** (step 11b:
+  application_layer/server/apps/calls.py's `serve`; `system.of(galaxia)` in both SDKs): it names the call's group
+  (`group`), and the call is checked as any is (capabilities.py: the app first party, its manifest asking the
+  call's capability), with no instance. Chat's backend reads every agent it shows this way (agents.events,
+  agents.watch_events, agents.event_body, agents.now): Chat's panels are bound to none, so its backend has no
+  instance to bind them to. Any other app's call, and a public call but those the definition marks `unbound`, needs
+  its instance as before (none: 400).
 
 The public contract:
 
