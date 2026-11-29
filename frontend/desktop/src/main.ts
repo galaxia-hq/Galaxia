@@ -162,6 +162,7 @@ function open(): void {
     profiles: path.join(app.getPath("userData"), "profiles.json"),
   }, () => (w.isDestroyed() ? 1 : w.webContents.getZoomFactor()));
   pages.onPress = () => !w.isDestroyed() && w.webContents.send("ag:pressed");
+  pages.onRelease = () => !w.isDestroyed() && w.webContents.send("ag:released");
   pages.keysHome(w.webContents); // the keys given back to it from a page that took them unasked (an agent's at work)
   // Closing the window is not quitting (frontend/desktop/DESIGN.md): on a Mac it is hidden, its Browsers' pages kept open (the
   // agent may be using them), until Cmd+Q; its Dock icon shows it again.

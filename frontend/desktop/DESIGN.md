@@ -160,6 +160,14 @@ A native view is drawn above the page's HTML, so anything the platform draws ove
   is covered (a tab switched to under a menu) has nothing drawn to capture, or only an old drawing: its picture is
   Chrome's own (`Page.captureScreenshot`, which draws the page for it). A page that leaves its pane drops its picture,
   so a tab switched back to under the overlay gets its own, not the other tab's.
+- **A bar between panes dragged** (2026-11-28): the panels' frames let the pointer by meanwhile, so a pane's page counts
+  as covered and is pictured. Its pane changing size under the picture, the page is pictured again at each new size
+  (`restill`, at most every 100 ms), so the pane never shows the picture's old size with nothing past it. The drag
+  must end however the button goes up: a release over a native page is that page's, which the platform's page never
+  hears, so the app tells the page of it (`onRelease`, the preload's `agApp.onReleased`), and the page ends any drag of
+  its own then -- and as the window loses the keys, the pointer's capture is lost, or the pointer moves with no button
+  held (frontend/compositor/src/core/page/press-drag.ts). A drag left going had kept the resize cursor, the frames not
+  clickable and the page hidden, until the page was loaded again.
 - **The agent's cues** (its outline, about to act, acting, done or not; its pointer and the ripple of a click; the key
   cap; the scroll arrow): drawn in the page itself by `CUES_JS` (browser.py), which ag adds to each page in a world of
   its own, as UI_JS is in its own Chrome, told what to draw as the Browser's state changes (`_draw_cues`). Its marks are
