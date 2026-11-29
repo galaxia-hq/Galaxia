@@ -90,7 +90,12 @@ the ag app (Electron)                                     the platform server (P
   `/api/home`), and if none is running, starts `galaxia start --no-open` detached, so actors outlive the app as they outlive a
   browser tab today. It needs Galaxia installed (`galaxia` on the PATH); bundling Python comes later, if at all. So
   relaunching the app never restarts the platform: `galaxia restart` does
-  (application_layer/server/restart.py), and the app's link reconnects by itself.
+  (application_layer/server/restart.py), and the app's link reconnects by itself. Its own note, "Starting the
+  platform…", shows meanwhile, and the platform's page loads only once the note's load is over (`src/shown.ts`, since
+  2026-11-28): Electron settles a load by the window's next one finishing or failing, whichever load it is, so the page
+  of a platform found at once, loaded over the note still loading, took the note's cut-off load (ERR_ABORTED, -3) for
+  its own failing and showed "(-3) loading 'data:…'" and "Try again" in its place, in about half of such starts. A load
+  cut off by a newer one is never an error.
 - **The window** loads the page the server serves, not a copy of it, so a platform update needs no app update.
 - **In the app, a Browser is always a native page** (decided 2026-11-04). There is no setting for it, and the app
   never shows a streamed Browser.

@@ -10,6 +10,7 @@ import { connect, DEFAULT_PORT, homeOf, loginEnv } from "./platform.ts";
 import { appMenu } from "./keys.ts";
 import { editItems, spellingItems, tidy } from "./menu.ts";
 import { profileOf } from "./profile.ts";
+import { notePage, show as showPlatform } from "./shown.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const log = (...parts: unknown[]) => console.log(new Date().toISOString(), ...parts);
@@ -115,34 +116,30 @@ function wire(w: BrowserWindow): void {
 
 // ---- the window ----------------------------------------------------------------------------------------------------
 
-/** A short page of the app's own in the window: while the platform starts, or why it couldn't. */
-function note(w: BrowserWindow, text: string, retry = false): void {
-  const dark = nativeTheme.shouldUseDarkColors;
-  const esc = text.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] as string);
-  const html = `<!doctype html><meta charset="utf-8"><title>Galaxia</title><style>
-    body{margin:0;height:100vh;display:grid;place-items:center;font:14px -apple-system,system-ui,sans-serif;
-      background:${dark ? "#1b1b1d" : "#fafafa"};color:${dark ? "#d4d4d8" : "#3f3f46"}}
-    main{max-width:640px;padding:24px} pre{white-space:pre-wrap;font:12px ui-monospace,monospace;opacity:.8}
-    a{color:${dark ? "#93c5fd" : "#2563eb"}}</style>
-    <main><pre>${esc}</pre>${retry ? `<p><a href="${RETRY}">Try again</a></p>` : ""}</main>`;
-  void w.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+/** A short page of the app's own in the window: while the platform starts, or why it couldn't -> once its load is over,
+ * however it ended (cut off by another load: that one's). */
+function note(w: BrowserWindow, text: string, retry = false): Promise<void> {
+  return w.loadURL(notePage(text, nativeTheme.shouldUseDarkColors, retry ? RETRY : undefined)).catch(() => {});
 }
 
-async function show(w: BrowserWindow): Promise<void> {
-  note(w, "Starting the platform…");
-  try {
-    // Opened from the Finder or the Dock, the app has none of the user's shell's environment: a platform it starts
-    // gets the login shell's (PATH, API keys), as one started in a terminal would.
-    const url = await connect(home, port, () => (process.env.SHLVL ? process.env : loginEnv(process.env)));
-    platform = new URL(url);
-    if (!link && pages) {
-      link = new Link(pages, `ws://${platform.host}/api/desktop`, () => appToken(home), log);
-      link.start();
-    }
-    await w.loadURL(url);
-  } catch (err) {
-    note(w, `${err instanceof Error ? err.message : String(err)}\n\nHome: ${home}`, true);
-  }
+/** The platform in the window: its page once it is found -- or started -- and the note shown meanwhile has loaded
+ * (shown.ts: one load at a time). */
+function show(w: BrowserWindow): Promise<void> {
+  return showPlatform({
+    note: (text, retry) => note(w, text, retry),
+    find: async () => {
+      // Opened from the Finder or the Dock, the app has none of the user's shell's environment: a platform it starts
+      // gets the login shell's (PATH, API keys), as one started in a terminal would.
+      const url = await connect(home, port, () => (process.env.SHLVL ? process.env : loginEnv(process.env)));
+      platform = new URL(url);
+      if (!link && pages) {
+        link = new Link(pages, `ws://${platform.host}/api/desktop`, () => appToken(home), log);
+        link.start();
+      }
+      return url;
+    },
+    load: (url) => w.loadURL(url),
+  }, home);
 }
 
 function open(): void {

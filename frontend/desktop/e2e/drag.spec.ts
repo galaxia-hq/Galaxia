@@ -8,12 +8,14 @@
 // ends, frontend/compositor/e2e/layout-drag-ends.spec.ts). The Browser app's clone: GALAXIA_BROWSER_APP (e2e/apps.ts).
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
+import { actorRow, platformShown } from "./page.ts";
+import { portsOf } from "./ports.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(DESKTOP, "..", ".."); // the repository: this folder is its frontend/desktop/
@@ -21,10 +23,7 @@ const PYTHON = process.env.AG_PYTHON || "";
 test.skip(!PYTHON, "AG_PYTHON (a Python with ag's platform packages) is needed to run real platforms");
 test.skip(!BROWSER_APP, NO_BROWSER_APP);
 
-// Ports: AG_E2E_PORT's and the ones after it, if given (the platform's; the test site's, + 1; the apps' panels', + 10
-// on); else free ones the system gives
-const BASE = Number(process.env.AG_E2E_PORT) || 0;
-const APPS = ["browser", "chat", "groups", "launcher", "monitor", "notifications", "settings", "sidebar"];
+const ports = portsOf("drag");
 const PAGE = `<!doctype html><title>Wide</title><body style="margin:0;background:rgb(0,128,255)"><h1>Wide</h1>`;
 
 let scratch = "";
@@ -43,13 +42,6 @@ function env(): Record<string, string> {
   Object.assign(out, appsEnv(true)); // no index of apps; the Browser app (e2e/apps.ts)
   return out;
 }
-const freePort = () =>
-  new Promise<number>((resolve) => {
-    const s = http.createServer().listen(0, "127.0.0.1", () => {
-      const { port: p } = s.address() as AddressInfo;
-      s.close(() => resolve(p));
-    });
-  });
 /** Each app's panel's origin, as the platform lists it. */
 const origins: Record<string, string> = {};
 async function originOf(app: string): Promise<URL> {
@@ -101,7 +93,6 @@ const pagesOf = (app: ElectronApplication) =>
       .filter((v) => (v as Electron.WebContentsView).webContents !== w.webContents)
       .map((v) => ({ url: (v as Electron.WebContentsView).webContents.getURL(), visible: v.getVisible(), bounds: v.getBounds() }));
   });
-const sidebar = (page: Page) => page.frameLocator("#slot-side > .app-pane[data-app=sidebar] > iframe");
 const panel = (page: Page) => page.locator(".app-pane[data-app=browser]");
 /** Where the Browser's screen is in the window: its panel's frame, and the screen in it. */
 async function screenOf(page: Page) {
@@ -150,7 +141,7 @@ test.beforeAll(async () => {
   const root = path.join(scratch, "site");
   mkdirSync(home);
   mkdirSync(root);
-  if (BASE) writeFileSync(path.join(home, "app_ports.json"), JSON.stringify(Object.fromEntries(APPS.map((a, i) => [a, BASE + 10 + i]))));
+  ports.keepApps(home);
   execFileSync(PYTHON, ["-c", [
     "import os",
     "from ag.ag_harness.home import home",
@@ -163,9 +154,9 @@ test.beforeAll(async () => {
     res.setHeader("content-type", "text/html");
     res.end(PAGE);
   });
-  await new Promise<void>((r) => siteServer!.listen(BASE ? BASE + 1 : 0, "127.0.0.1", r));
+  await new Promise<void>((r) => siteServer!.listen(ports.site, "127.0.0.1", r));
   site = `http://127.0.0.1:${(siteServer.address() as AddressInfo).port}/`;
-  port = BASE || (await freePort());
+  port = await ports.platform();
   const withAg = { ...env(), AG_COMMAND: `${PYTHON} -m ag.cli` };
   platform = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
@@ -189,12 +180,8 @@ test("a bar beside a Browser dragged and let go over its native page: the drag o
   if (process.env.AG_E2E_DEBUG) app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
   try {
     const page = await app.firstWindow();
-    const platformPage = `http://127.0.0.1:${port}/`;
-    await page.waitForURL(platformPage, { timeout: 60_000 });
-    // (the app's own "Starting the platform…" note can be left in its place as it loads, the platform found at once)
-    await page.waitForTimeout(500);
-    if (page.url() !== platformPage) await page.goto(platformPage);
-    await sidebar(page).locator("#agents .agent:not(.coordinator)").first().click();
+    await platformShown(page, port);
+    await actorRow(page).click();
     await expect(panel(page)).toHaveCount(1); // the Browser above its actor's pane
     expect((await ask(`/api/w/g/${key}/nav`, { url: site }, "browser")).done).toBe(site);
     // the chat to the left of the Browser (its head's menu): the two side by side, a bar between them
