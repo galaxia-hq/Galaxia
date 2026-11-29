@@ -484,6 +484,16 @@ class PlatformTest(HomeBase):
         self.assertEqual(set(self.item(plain, lambda i: True)), {"chat"})
         self.cancel(plain)
 
+    def test_the_view_lists_the_agent_before_its_conversation(self):
+        # what says it can be messaged (Chat's message box) first: never held behind the read of its conversation, the
+        # slow one of a session's first reads on a big home
+        agent = self.started()
+        sid = self.stream("agents.view", {"channel": agent, "actor": True, "detail": True})
+        firsts = [list(self.item(sid)) for _ in range(4)]
+        self.assertEqual(firsts[:2], [["actor"], ["harnesses"]])
+        self.assertEqual(sorted(k for f in firsts[2:] for k in f), ["chat", "detail"])
+        self.cancel(sid)
+
     def test_the_terminal_its_bytes_resize_keys_and_esc_and_its_start_over(self):
         agent = self.started()
         sid = self.stream("agents.terminal", {"channel": agent, "cols": 80, "rows": 24, "open": True})
