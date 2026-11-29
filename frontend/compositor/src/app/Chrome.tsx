@@ -25,8 +25,24 @@ const X = (
 /** The logo's menu: a title and its ×; Settings (the first party app: the look, ag's settings, the apps) opened from
  * it; this page's own choices it has no call for (Chat's, the notifications'); the hook servers; the groups' and apps'
  * managers; at its foot, whether it is live and the home it shows. */
+/** The page's state, said in the logo's menu: its dot green while live, amber paused, red on an error (drawn alone as it
+ * changes: at each draw of the page, its clock). */
+function LiveSaid() {
+  const live = useChrome((s) => s.live);
+  return (
+    <span className="live">
+      <span className="state-dot" id="state-dot-2" data-state={live ? liveState(live) : undefined}></span>
+      <span id="live" role="status">
+        {live}
+      </span>
+    </span>
+  );
+}
+
 function About() {
-  const { about, live, earlier, heed } = useChrome();
+  const about = useChrome((s) => s.about);
+  const earlier = useChrome((s) => s.earlier);
+  const heed = useChrome((s) => s.heed);
   const pick = (on: boolean) => (on ? "true" : "false");
   const heeds = (what: "actors" | "system", on: boolean) => (heed ? pick(heed[what] === on) : undefined);
   return (
@@ -142,12 +158,7 @@ function About() {
       </section>
       <div className="about-foot">
         <div className="row">
-          <span className="live">
-            <span className="state-dot" id="state-dot-2" data-state={live ? liveState(live) : undefined}></span>
-            <span id="live" role="status">
-              {live}
-            </span>
-          </span>
+          <LiveSaid />
           <button id="pause" type="button" title="Pause live updates (agents keep running)">
             Pause
           </button>
@@ -161,25 +172,10 @@ function About() {
 /** The page's top bar, across it: its mark and name -- a click, its settings -- every actor over the whole page (a
  * button), how many actors do what, then the screen's tabs (tabs.ts puts its bar in #tab-slot), the apps' status. */
 function TopBar() {
-  const about = useChrome((s) => s.about);
-  const live = useChrome((s) => s.live);
   return (
     <div className="topbar" id="topbar">
       <div className="about-wrap">
-        <button
-          className="about-btn brand-btn"
-          id="about-btn"
-          type="button"
-          aria-expanded={about ? "true" : "false"}
-          aria-controls="about"
-          aria-label="Settings"
-          title={live ? `Settings · ${live}` : "Settings"}
-        >
-          <span className="brand-mark" dangerouslySetInnerHTML={{ __html: LOGO }} />
-          <span className="cfg-flag" id="cfg-flag" hidden>
-            No model set
-          </span>
-        </button>
+        <AboutButton />
         <About />
       </div>
       <span className="top-full" id="top-full"></span>
@@ -187,6 +183,28 @@ function TopBar() {
       <div className="tab-slot" id="tab-slot"></div>
       <div className="top-status" id="top-status" role="group" aria-label="Apps' status"></div>
     </div>
+  );
+}
+
+/** The logo, a button: the logo's menu opened and closed by it, its title the page's state. */
+function AboutButton() {
+  const about = useChrome((s) => s.about);
+  const live = useChrome((s) => s.live);
+  return (
+    <button
+      className="about-btn brand-btn"
+      id="about-btn"
+      type="button"
+      aria-expanded={about ? "true" : "false"}
+      aria-controls="about"
+      aria-label="Settings"
+      title={live ? `Settings · ${live}` : "Settings"}
+    >
+      <span className="brand-mark" dangerouslySetInnerHTML={{ __html: LOGO }} />
+      <span className="cfg-flag" id="cfg-flag" hidden>
+        No model set
+      </span>
+    </button>
   );
 }
 
