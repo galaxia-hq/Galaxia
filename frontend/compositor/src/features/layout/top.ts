@@ -3,12 +3,13 @@
 // draws its own small form (chat-frames.ts: its message box, the conversation's last lines, the actor's avatar, its
 // ×); what is above or below it the rest. Offered where something of its task is above or below it; kept in its task's
 // arrangement (the tab shown), so it is minimized again there; moved where nothing is, shown whole.
-import { L, frames, snap } from "./link";
+import { frames, snap } from "./common";
 import { allPanes } from "./open";
 import type { Pane } from "./types";
 import { placeIfShown, placeWork, workPlacer } from "./work-area";
 import { framedMin } from "./chat-frames";
 import { markSeen } from "./seen";
+import * as mainView from "../page/main-view";
 
 /** Whether the top row shows any app's panel. */
 export const topShown = (): boolean => !!frames.apps && frames.apps.some((p) => !p.held);
@@ -22,7 +23,7 @@ export function topChanged(): void {
   if (snap()) return;
   placeWork();
   markSeen(); // an app's panel shown: its notifications seen
-  for (const p of allPanes()) L.mainView.drawPane(p);
+  for (const p of allPanes()) mainView.drawPane(p);
 }
 export const chatMin = (p: Pane | null | undefined): boolean =>
   !snap() && !!p && !!workPlacer && workPlacer.isMin(p.node);

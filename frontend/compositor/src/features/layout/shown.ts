@@ -14,7 +14,7 @@ import { openedKeys } from "./chat-frames";
 import * as M from "../../core/model/layout";
 import { appsOnlyKey, focusedActor, isAway, openActors, selectedTask } from "./open";
 import * as store from "../../core/store/layout";
-import { snap } from "./link";
+import { snap } from "./common";
 
 /** An item of the home as the page keys it: its group, and the actor's channel, "app:<id>" or a task's "t<n>". */
 export interface Item {

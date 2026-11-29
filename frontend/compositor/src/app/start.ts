@@ -3,10 +3,9 @@
 // first, then the page's own (styles.ts), then each feature's as its module loads. The page's state
 // (core/page/state.ts) is the one module that runs as it loads. App.tsx imports this module first, and main.tsx imports
 // App first, so they load in this order still. Then, once the App is drawn (startPage, from its effect): each feature's
-// part of the page's core filled -- what it does for the others (core/features/, each feature's provide.ts) -- and what
-// the layout takes of the others besides handed down (./links/); then each module started (its start(): its listeners,
-// what it sets up and draws at once) in the order the script ran, once every module is there to be called. (The list of
-// actors is the Sidebar's, apps/sidebar: the side slot's app, in its frame.)
+// part of the page's core filled -- what it does for the others (core/features/, each feature's provide.ts); then each
+// module started (its start(): its listeners, what it sets up and draws at once) in the order the script ran, once every
+// module is there to be called. (The list of actors is the Sidebar's, apps/sidebar: the side slot's app, in its frame.)
 import "../features/apps/host";
 import "../features/layout/work";
 import { pageConnection, pageGalaxia } from "../core/galaxia/galaxia";
@@ -31,7 +30,6 @@ import { provideApps } from "../features/apps/provide";
 import { provideNotify } from "../features/notify/provide";
 import { provideContributions } from "../features/contributions/provide";
 import { start as startContributions } from "../features/contributions/contributions";
-import { linkLayout } from "./links/layout";
 
 /** What the page's tests, and a reader at the console, reach: its `galaxia` and its markdown (app-links, notes-links,
  * latex). */
@@ -68,7 +66,6 @@ export function startPage(): void {
   started = true;
   window.agPage = agPage;
   provideParts();
-  linkLayout(); // the layout handed the page around it
   startLostPress(); // (first: its pointerdown, made for a press Safari lost after a drag, before anything hears the press)
   startPageData();
   startLayoutSeen();

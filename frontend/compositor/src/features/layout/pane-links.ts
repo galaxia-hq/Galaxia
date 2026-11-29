@@ -9,7 +9,7 @@
 // (openAppLink, openFileLink).
 import { key } from "../../core/model/keys";
 import { paneNote } from "./heads";
-import { L, frames, snap, state, gathererNamed } from "./link";
+import { frames, snap, state, gathererNamed } from "./common";
 import { webLink, plainClick } from "./link-rules";
 import { selectAppPane, selectedTask, taskKey } from "./open";
 import { instOf, showAppPanel } from "./app-panels";
@@ -18,19 +18,22 @@ import { SETTINGS, showSettings } from "./settings-page";
 import type { Actor, AppManifest, AppPanel, Gatherer, Instance, Pane } from "./types";
 import * as H from "./home";
 import * as I from "./items";
+import * as paneView from "../page/pane-view";
+import * as appHost from "../apps/host";
+import * as appLinks from "../apps/links";
 
 const LINK_INTENT = "open-url"; // what an app takes a web page by
 const linkOpening = new Map<string, Promise<unknown>>(), // per actor: its links, opened one after another; the instance
   linkMade = new Map<string, string>(); // a link made it (attachedTo's read may be a second old)
-const appLink = (href: string) => L.appLinks.isAppHref(href);
-const fileLink = (href: string) => !!L.appLinks.filePath(href); // a file's path (openFileLink)
+const appLink = (href: string) => appLinks.isAppHref(href);
+const fileLink = (href: string) => !!appLinks.filePath(href); // a file's path (openFileLink)
 
 /** Whether the page takes a click on a link to `href` shown with the actor of pane `p` (the one clicked in; this page's
  * own, by default). A link to something in an app (ag://, openAppLink), or to a file -- file://, or a path in what an
  * agent wrote (`path`: one Chat drew from its words, @galaxia/ui's md.ts's data-path; not one of the platform's own, as
  * /api/image?…): openFileLink -- always, whatever key is held: never the browser's to open. */
 export function linkClicked(href: string, ev: MouseEvent | null, path = false, p: Pane | null = null): boolean {
-  const pane = p || L.paneView.paneAt(ev?.target) || frames.here,
+  const pane = p || paneView.paneAt(ev?.target as Node | null | undefined) || frames.here,
     sel = pane.g && pane.c ? [pane.g, pane.c] : [];
   if (appLink(href) || (fileLink(href) && (path || /^file:/i.test(String(href).trim())))) {
     if (ev && ev.button) return true; // another button: nothing opened (nor by the browser)
@@ -54,7 +57,7 @@ function openLink(gname: string, c: string | null, url: string): boolean {
   }
   const g = gathererNamed(gname);
   const a = g && c ? H.actorOf(g, c) : null;
-  const app = L.appHost.handlers(LINK_INTENT)[0];
+  const app = appHost.handlers(LINK_INTENT)[0];
   if (!g || !a || !app || H.isCoordinator(a)) return false;
   const k = key(gname, a.channel);
   const next = (linkOpening.get(k) || Promise.resolve())
@@ -67,12 +70,12 @@ async function linkInApp(g: Gatherer, a: Actor, app: AppManifest, url: string): 
   await I.showItemsTask(g, a.channel);
   const k = key(g.name, a.channel),
     made = linkMade.get(k);
-  const had = (await L.appHost.attachedTo(g.name, a.channel)).filter((i) => i.app === app.name);
+  const had = (await appHost.attachedTo(g.name, a.channel)).filter((i) => i.app === app.name);
   const shown = (id: string | undefined) => frames.apps.find((p) => !p.held && p.instance.id === id);
   let inst: Instance | null = had.find((i) => shown(i.id)) || (made && shown(made)?.instance) || had[0] || null;
   if (!inst) {
     const was = selectedTask();
-    inst = await L.appHost.open(app.name, g.name, cwdOf(a) || null, a.channel);
+    inst = await appHost.open(app.name, g.name, cwdOf(a) || null, a.channel);
     linkMade.set(k, inst.id);
     await H.readApps(g.name, true); // the task it made, as the server has it now
     I.retask(was);
@@ -103,11 +106,11 @@ export async function openAppLink(
   href: string,
   from: { folder?: string | null; item?: string } = {},
 ): Promise<void> {
-  const h = L.appLinks.parseHref(href);
+  const h = appLinks.parseHref(href);
   if (!h) throw new Error(`Not a link to anything in an app: ${href}`);
-  const app = L.appHost.named(h.app);
+  const app = appHost.named(h.app);
   if (!app || app.failed) throw new Error(`No app called ${h.app} here, to open ${href}`);
-  const m = L.appLinks.matchPath(app.links, h.path);
+  const m = appLinks.matchPath(app.links, h.path);
   if (!m) throw new Error(`${app.label}: no such place to open (${h.path || "nothing"})`);
   if (app.name === SETTINGS) return showSettings(href); // (the home's own, in its tab: settings-page.ts)
   const g = gathererNamed(gname);
@@ -119,11 +122,11 @@ export async function openAppLink(
   const folder = (a && cwdOf(a)) || from.folder || null;
   let inst: Instance | null = null;
   if (h.instance) {
-    inst = await L.appHost.instanceOf(app.name, gname, h.instance);
+    inst = await appHost.instanceOf(app.name, gname, h.instance);
     if (!inst) throw new Error(`${app.label}: that one (${h.instance}) is closed`);
   }
   if (!inst && a) {
-    const had = (await L.appHost.attachedTo(gname, a.channel)).filter((i) => i.app === app.name);
+    const had = (await appHost.attachedTo(gname, a.channel)).filter((i) => i.app === app.name);
     inst = had.find((i) => shown(i.id)) || had[0] || null;
   }
   if (!inst) {
@@ -139,7 +142,7 @@ export async function openAppLink(
   }
   let fresh = false;
   if (!inst) {
-    inst = await L.appHost.open(app.name, gname, folder);
+    inst = await appHost.open(app.name, gname, folder);
     fresh = true;
   }
   const id = inst.id;
@@ -170,7 +173,7 @@ export async function openAppLink(
  * of several, one the actor has open, else the first installed. A relative path is from the actor's folder (a panel's:
  * its instance's). None installed: an error saying so. */
 async function openFileLink(gname: string, c: string | null, href: string, from: { folder?: string | null } = {}) {
-  const f = L.appLinks.filePath(href);
+  const f = appLinks.filePath(href);
   if (!f) throw new Error(`Not a file's path: ${href}`);
   const g = gathererNamed(gname);
   if (!g || snap()) return;
@@ -179,18 +182,18 @@ async function openFileLink(gname: string, c: string | null, href: string, from:
   if (!path.startsWith("/")) {
     const base = (a && cwdOf(a)) || from.folder;
     if (!base) throw new Error(`${path}: from which folder isn't known`);
-    path = L.appLinks.joinPath(base, path);
+    path = appLinks.joinPath(base, path);
   }
-  const FORM = L.appLinks.FILE_FORM;
-  const takers = L.appHost.found().filter((x) => !x.failed && (x.links || []).some((l) => l.form === FORM));
+  const FORM = appLinks.FILE_FORM;
+  const takers = appHost.found().filter((x) => !x.failed && (x.links || []).some((l) => l.form === FORM));
   if (!takers.length) throw new Error(`No app here opens files, to open ${path}`);
   const plain = takers.find((x) => (x.links || []).some((l) => l.form === FORM && l.paths));
   let app = plain || takers[0];
   if (!plain && takers.length > 1 && a) {
-    const had = await L.appHost.attachedTo(gname, a.channel);
+    const had = await appHost.attachedTo(gname, a.channel);
     app = takers.find((x) => had.some((i) => i.app === x.name)) || app;
   }
-  await openAppLink(gname, c, L.appLinks.fileHref(app.name, path, f.line), from);
+  await openAppLink(gname, c, appLinks.fileHref(app.name, path, f.line), from);
 }
 
 /** Links clicked in the panes opened so from now on: once, as the page starts. */

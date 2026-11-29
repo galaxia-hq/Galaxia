@@ -12,7 +12,7 @@ import * as prefs from "../../core/prefs";
 import { layoutState, setLayoutState, useLayout } from "../../core/store/layout";
 import { appsSelection } from "./app-panels";
 import { frameHooks } from "./app-hooks";
-import { gathererNamed, L, frames, renderAgents, snap } from "./link";
+import { gathererNamed, frames, renderAgents, snap } from "./common";
 import { NARROW } from "./heads";
 import { allPanes, focusedPane, focusPane, paneKey } from "./open";
 import { linkClicked } from "./pane-links";
@@ -22,10 +22,12 @@ import { canMinimize, chatMin, setChatMin, topShown } from "./top";
 import { closeHerePane, closePane, savePanes } from "./render";
 import type { AppFrame, AppManifest, Instance, Pane } from "./types";
 import * as H from "./home";
+import * as appHost from "../apps/host";
+import { newPanel } from "./common";
 
 /** The app that draws every agent's pane: the one in the agent slot (Chat), if the host found it whole. */
 export const agentApp = (): AppManifest | null => {
-  const app = L.appHost.inSlot("agent");
+  const app = appHost.inSlot("agent");
   return app && !app.failed ? app : null;
 };
 /** Whether the agent panes are Chat's panels. */
@@ -86,7 +88,7 @@ function frameOf(p: Pane): AppFrame | null {
   if (!app) return null;
   const instance = { id: "", app: app.name, gatherer: "", folder: null, title: "", data: {}, name: "" } as Instance;
   const base = frameHooks();
-  const panel = L.newPanel(app, instance, {
+  const panel = newPanel(app, instance, {
     ...base,
     close: () => closeOf(p),
     openLink: (href) => {
@@ -123,7 +125,7 @@ function frameOf(p: Pane): AppFrame | null {
       return carried(p.node, what, x, y, alt);
     },
     appsSaid: () =>
-      (L.appHost.found() as AppManifest[]).map((a) => ({
+      (appHost.found() as AppManifest[]).map((a) => ({
         name: a.name,
         label: a.label,
         mark: a.mark ? `${location.origin}/apps/mark/${encodeURIComponent(a.name)}.svg` : null,

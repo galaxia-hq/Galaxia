@@ -7,10 +7,11 @@
 import { followPress } from "../../core/page/press-drag";
 import * as prefs from "../../core/prefs";
 import * as store from "../../core/store/layout";
-import { L, snap } from "./link";
+import { snap } from "./common";
 import { carriedRow } from "./moves";
 import { drawFullButton, drawHideButton } from "./SideButtons";
 import { closeOverlay, openOverlay, overlayShown, placeSlots, sideShaped } from "./slots";
+import * as native from "../apps/native";
 
 const LIST_KEY = "ag-platform-list";
 type Mode = "list" | "folded";
@@ -134,7 +135,7 @@ function peekList(on: boolean) {
       root.classList.add("list-peek");
     } else {
       peekAt = "covering";
-      peekCancel = L.native.onceUncovered(side, COVER_WAIT, () => {
+      peekCancel = native.onceUncovered(side, COVER_WAIT, () => {
         peekAt = "out";
         root.classList.add("list-peek");
       });

@@ -10,10 +10,12 @@ import { key, parse as parseKey, taskNumber } from "../../core/model/keys";
 import { appInfo, appItem, appTaskOf, isAppItem, readApps, taskActors, taskLead, APP_ITEM } from "./home";
 import { itemTaskOf } from "@galaxia/ui/home/tasks";
 import { CTX } from "./home";
-import { L, frames, renderAgents, snap, state } from "./link";
+import { frames, renderAgents, snap, state } from "./common";
 import * as P from "./panes";
 import { foldersToOpen } from "./shown";
 import type { Actor, AppItem, AppPanel, Gatherer } from "./types";
+import * as pageData from "../page/data";
+import * as appHost from "../apps/host";
 
 type Ev = { altKey?: boolean; shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; inTabs?: boolean } | null;
 const named = (gname: string): Gatherer | null => state.home?.gatherers.find((x) => x.name === gname) || null;
@@ -30,10 +32,10 @@ export async function select(g: string, c: string): Promise<void> {
   P.appsSelected();
   P.showActorsApp(g, c); // an app's actor: its app's panel above it (features/apps/app-actors.ts)
   if (snap() || state.paused) {
-    await L.data.refresh(true);
+    await pageData.refresh(true);
     return;
   }
-  L.data.render(true);
+  pageData.render(true);
 }
 
 /** An app SELECTED, as an actor is (open.ts's selectAppPane): its task entered first, if another is shown -- as a click on
@@ -59,7 +61,7 @@ export async function selectApp(gname: string, o: AppItem, ev: Ev = null): Promi
   if (p)
     p = P.showAppPanel(o.app, p.instance); // (one held out of sight: shown)
   else {
-    const inst = await L.appHost.instanceOf(o.app.name, gname, o.id).catch(() => null);
+    const inst = await appHost.instanceOf(o.app.name, gname, o.id).catch(() => null);
     if (!inst) {
       P.paneNote(`${o.app.label}: closed`);
       void readApps(gname, true);
@@ -185,12 +187,12 @@ export async function showItem(g: string, item: string, keys: Keys, view: string
   const n = taskNumber(item);
   if (n !== null) {
     const known = () => !!state.home?.tasks?.[g]?.tasks.some((t) => t.id === n);
-    if (!known()) await L.data.loadHome(); // (one made a moment ago, the page's follow not come with it yet: read now)
+    if (!known()) await pageData.loadHome(); // (one made a moment ago, the page's follow not come with it yet: read now)
     if (!known()) throw failure("not_found", `${item}: no such task of ${g}`);
     return openTask(g, n, null, ev);
   }
   const has = () => !!named(g)?.agents.some((a) => a.channel === item);
-  if (!has()) await L.data.loadHome(); // (one started a moment ago, the page's follow not come with it yet: read now)
+  if (!has()) await pageData.loadHome(); // (one started a moment ago, the page's follow not come with it yet: read now)
   if (!has()) throw failure("not_found", `${item}: no such actor of ${g}`);
   await P.pick(g, item, ev as never);
   if (view) await P.show(g, item, view);
@@ -208,7 +210,7 @@ export function closeItem(g: string, item: string): Promise<void> {
  * selected selected there, the page drawn again; the folders it says to show open told the Sidebar, whose list they are
  * in (layout.watch's `open_folders`). */
 export async function follow(f: GroupsChange): Promise<void> {
-  await L.data.loadHome();
+  await pageData.loadHome();
   const moved = (f.actors || []).length + (f.apps || []).length + Object.keys(f.joined || {}).length;
   if (f.group && f.to && moved) await followMoved(f.group, f.to, f.actors || [], f.apps || [], f.joined || {});
   if (f.to && f.open && f.open.length) foldersToOpen(f.to, f.open);

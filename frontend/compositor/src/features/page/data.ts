@@ -3,7 +3,7 @@
 // the follow's next, or a snapshot's); and the page drawn from
 // it -- the parts of it that read the home (the top bar's counts, the work area's blocks, the tabs' marks: the layout's
 // home-drawn.ts) and each pane (its panel told what it shows: Chat's draws the rest), only where what each draws from
-// changed (render), and the page's state said in the settings panel (setLive). What it draws is the features' (link.ts).
+// changed (render), and the page's state said in the settings panel (setLive). What it draws is the features' (./link.ts).
 import { galaxia } from "../../core/features";
 import { SNAPSHOT, state } from "../../core/page/state";
 import { layoutState } from "../../core/store/layout";

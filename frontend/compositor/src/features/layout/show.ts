@@ -6,7 +6,7 @@ import { parse as parseKey, taskNumber } from "../../core/model/keys";
 import { showActorsApp } from "./app-hooks";
 import { enterTask, onlyTask, openTaskBeside, outOfAppsOnly } from "./enter";
 import { paneNote } from "./heads";
-import { isAt, L, maxPanes, frames, renderAgents, snap, state } from "./link";
+import { isAt, maxPanes, frames, renderAgents, snap, state } from "./common";
 import * as model from "../../core/model/layout";
 import {
   actorPanes,
@@ -32,6 +32,7 @@ import * as store from "../../core/store/layout";
 import type { OtherPane, Pane } from "./types";
 import { workPlacer } from "./work-area";
 import * as I from "./items";
+import * as dom from "../../core/page/dom";
 
 /** What a click carries that the layout reads: its keys, whether the screen tabs routed it already, its target. */
 export interface Click {
@@ -57,7 +58,7 @@ export async function pick(g: string, c: string, ev?: Click): Promise<void> {
 /** A Mac's Ctrl+click: a right click, no click after it -- opened beside. */
 export function pickBeside(g: string, c: string, ev: MouseEvent): void {
   const t = ev.target instanceof Element ? ev.target : null;
-  if (!L.helpers.MAC || !ev.ctrlKey || snap() || t?.closest(".close-btn, .save-btn")) return;
+  if (!dom.MAC || !ev.ctrlKey || snap() || t?.closest(".close-btn, .save-btn")) return;
   ev.preventDefault();
   void openBeside(g, c);
 }

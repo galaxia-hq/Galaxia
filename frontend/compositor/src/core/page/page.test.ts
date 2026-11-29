@@ -6,7 +6,6 @@ import { useHome } from "../store/home";
 import { useLayout } from "../store/layout";
 import { avatarMode, bareAvatar, keepAvatarMode } from "./avatar";
 import { el, signature, svgEl } from "./dom";
-import * as helpers from "./helpers";
 import { gathererNamed } from "./home";
 import { state } from "./state";
 import { resetFrames } from "./frames";
@@ -47,21 +46,6 @@ describe("the nodes it builds", () => {
     expect(el("span", { text: "<b>" }).innerHTML).toBe("&lt;b&gt;");
     expect(svgEl("path", { d: "M0 0" }).namespaceURI).toBe("http://www.w3.org/2000/svg");
     expect(signature([1, "a"])).toBe('[1,"a"]');
-  });
-
-  it("keeps every name the layout reads of it (features/layout/link.ts's LayoutPage)", () => {
-    for (const k of [
-      "el",
-      "MAC",
-      "ICONS",
-      "strokeIcon",
-      "doneCheck",
-      "harnessLogo",
-      "runsHere",
-      "bareAvatar",
-      "HUE_MAIN",
-    ])
-      expect(helpers).toHaveProperty(k);
   });
 });
 

@@ -4,8 +4,8 @@
 // feature calls another's as `home.renderAgents()`, reading the part when it calls, never before. A test fills what it
 // needs of a part itself (Object.assign).
 //
-// What a feature takes of the others that is not a call -- a module's namespace read as it changes, a view made of two
-// features, a component -- is still handed down by the app (app/links/): the list's, the layout's and Chat's.
+// What a feature takes of the others that is not a call -- a module's namespace read as it changes, a component -- it
+// imports (features/ is one element of the boundary lint: the compositor's own modules import one another).
 
 /** `part` filled with `given`, whole: what its feature does for the others. */
 export function provide<T extends object>(part: T, given: T): void {

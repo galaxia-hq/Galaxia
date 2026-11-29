@@ -9,9 +9,12 @@
 // Ahead of a first open, as the logo's menu opens (`settingsAhead`, features/apps/settings-app.ts): its instance opened
 // -- no frame made -- so the open itself asks the server nothing.
 import { frameHooks } from "./app-hooks";
-import { L, snap } from "./link";
+import { snap } from "./common";
 import { workPlacer } from "./work-area";
 import type { AppFrame, Instance } from "./types";
+import * as appHost from "../apps/host";
+import * as appLinks from "../apps/links";
+import { newPanel } from "./common";
 
 export const SETTINGS = "settings";
 let pane: AppFrame | null = null;
@@ -20,8 +23,8 @@ let making: Promise<AppFrame> | null = null;
 
 /** Settings' instance, the home's own: opened once (the server keeps it, as it keeps any). */
 export function settingsAhead(): Promise<Instance | null> {
-  if (!ahead && !snap() && L.appHost.named(SETTINGS))
-    ahead = L.appHost.open(SETTINGS, "", null).catch(() => {
+  if (!ahead && !snap() && appHost.named(SETTINGS))
+    ahead = appHost.open(SETTINGS, "", null).catch(() => {
       ahead = null; // (asked again at the next open)
       return null;
     });
@@ -32,12 +35,12 @@ export function settingsAhead(): Promise<Instance | null> {
 function frame(): Promise<AppFrame> {
   if (pane) return Promise.resolve(pane);
   making ||= (async () => {
-    const app = L.appHost.named(SETTINGS);
+    const app = appHost.named(SETTINGS);
     if (!app || app.failed)
       throw new Error(`Settings ${app ? "failed to start" : "isn't loaded yet"}: reload the page.`);
     const inst = await settingsAhead();
     if (!inst) throw new Error("Settings couldn't be opened: reload the page.");
-    const p = L.newPanel(app, inst, { ...frameHooks(), close: () => void closeSettings() });
+    const p = newPanel(app, inst, { ...frameHooks(), close: () => void closeSettings() });
     p.node.classList.add("settings-pane");
     p.node.hidden = true;
     workPlacer?.empty.append(p.node); // (its frame loading at once, as its tab is drawn: where it is kept)
@@ -52,9 +55,9 @@ export async function showSettings(href: string): Promise<void> {
   if (snap() || !workPlacer) return;
   const p = await frame();
   await workPlacer.tabs.openPage(SETTINGS); // (its box drawn: drawSettingsPage)
-  const app = L.appHost.named(SETTINGS)!;
-  const h = L.appLinks.parseHref(href),
-    m = h && L.appLinks.matchPath(app.links, h.path);
+  const app = appHost.named(SETTINGS)!;
+  const h = appLinks.parseHref(href),
+    m = h && appLinks.matchPath(app.links, h.path);
   if (h && m) p.intent("link", { href: h.href, path: h.path, part: h.part, values: m.values, form: m.form });
   p.frame.focus();
 }

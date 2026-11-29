@@ -10,7 +10,7 @@
 import { framesChanged } from "./chat-frames";
 import { key, parse as parseKey, taskId, taskNumber } from "../../core/model/keys";
 import { appsSelected } from "./app-panels";
-import { gathererNamed, isAt, L, frames, renderAgents, state } from "./link";
+import { gathererNamed, isAt, frames, renderAgents, state } from "./common";
 import * as model from "../../core/model/layout";
 import * as store from "../../core/store/layout";
 import { savePanes } from "./render";
@@ -18,10 +18,11 @@ import { placeWork, workPlacer } from "./work-area";
 import type { AppPanel, At, OtherPane, Pane } from "./types";
 import * as H from "./home";
 import { markSeen } from "./seen";
+import * as paneView from "../page/pane-view";
 
 export { isAt };
 /** Every pane, this page's own first; every pane beside it (each an actor's: the apps' panels are apart). */
-export const allPanes = (): Pane[] => L.paneView.allPanes();
+export const allPanes = (): Pane[] => paneView.allPanes();
 export const actorPanes = (): readonly OtherPane[] => frames.others;
 /** The actors open in this page's panes, this page's own first. */
 export function openActors(): At[] {

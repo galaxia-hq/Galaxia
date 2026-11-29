@@ -6,8 +6,9 @@
 import type { Apps, Instance } from "../../core/model/types";
 import { appsKnown, appsRead, newerTasks, type Known } from "../../core/model/home-read";
 import type { PageHome } from "../../core/page/types";
-import { L, renderAgents, snap, state } from "./link";
+import { renderAgents, snap, state } from "./common";
 import type { AppItem } from "./types";
+import * as appHost from "../apps/host";
 
 const APPS_READ = 2000;
 
@@ -17,11 +18,11 @@ export function readApps(gname: string, now = false): Promise<void> {
   if (snap()) return Promise.resolve();
   // none found: none installed, or not read yet -- a reload's home can come first, a tab's apps then asked of a group
   // read as having none -- so asked again once they have been read
-  if (!L.appHost.found().length)
-    return L.appHost.loaded().then(() => (L.appHost.found().length ? readApps(gname, now) : undefined));
+  if (!appHost.found().length)
+    return appHost.loaded().then(() => (appHost.found().length ? readApps(gname, now) : undefined));
   if (!now && Date.now() - (appsRead.get(gname) || 0) < APPS_READ) return Promise.resolve();
   appsRead.set(gname, Date.now());
-  return L.appHost
+  return appHost
     .groupApps(gname)
     .then((answer) => {
       if (!answer || !state.home) return;
@@ -95,7 +96,7 @@ export function appsFollowHome(home: PageHome): void {
 /** An open instance as the page has it -- {app (its manifest), id, title, name (the user's), folder, inst} -- null: of an
  * app not found here, or one in a place of the screen's own (its slot, a first party app's: always there, no item). */
 function appOf(i: Instance, gname: string): AppItem | null {
-  const app = L.appHost.named(i.app);
+  const app = appHost.named(i.app);
   return app && ((app as { slot?: string | null }).slot || "panel") === "panel"
     ? ({
         app,

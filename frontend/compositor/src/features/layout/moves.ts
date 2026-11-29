@@ -8,12 +8,13 @@ import { appShown } from "@galaxia/ui/home/tasks";
 import { ITEM_DRAG, ITEM_TYPE } from "../../core/features/contributions";
 import { closeAppPane } from "./app-panels";
 import { appActor } from "./app-hooks";
-import { L, frames, snap } from "./link";
+import { frames, snap } from "./common";
 import { moveChoices, moveHead, short, type MoveChoice } from "./move-choices";
 import { allPanes } from "./open";
 import { openPop, popMenu, type PopItem } from "./popups";
 import type { AppItem } from "./types";
 import { workClosed, workPlacer } from "./work-area";
+import * as dom from "../../core/page/dom";
 
 const MOVE_FROM = "#panes > .pane > .pane-top, .pane .fl-grip, .lay-strip";
 let movePress: EventTarget | null = null; // what the last press was on: a drag starting from a button is none
@@ -164,12 +165,12 @@ export function moveMenu(node: HTMLElement, x: number, y: number, more: More | n
   if (!m && !more) return false;
   let at = document.getElementById("lay-anchor"); // what the menu hangs from: the point pressed
   if (!at) {
-    at = L.helpers.el("span", { id: "lay-anchor", class: "lay-anchor", "data-pop": "lay-move", "aria-hidden": "true" });
+    at = dom.el("span", { id: "lay-anchor", class: "lay-anchor", "data-pop": "lay-move", "aria-hidden": "true" });
     document.body.append(at);
   }
   at.style.left = `${Math.round(x)}px`;
   at.style.top = `${Math.round(y)}px`;
-  const mark = (t: string) => L.helpers.el("span", { class: "lay-mark", "aria-hidden": "true", text: t });
+  const mark = (t: string) => dom.el("span", { class: "lay-mark", "aria-hidden": "true", text: t });
   const w = workPlacer!;
   const choices: MoveChoice[] = m
     ? moveChoices(m, panelName, {

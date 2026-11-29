@@ -12,7 +12,7 @@ import { parse as parseKey, taskNumber } from "../../core/model/keys";
 import { appMinimized, sweepKept } from "./app-panels";
 import { clearWork, closeTaskHere, enterTasks, openTaskBeside, openTaskHereBeside, showTaskItems } from "./enter";
 import { NARROW } from "./heads";
-import { gathererNamed, L, renderAgents, snap, state, statusOf } from "./link";
+import { gathererNamed, renderAgents, snap, state, statusOf } from "./common";
 import * as model from "../../core/model/layout";
 import { carriedRow } from "./moves";
 import { drawNewTab } from "./new-tab";
@@ -26,6 +26,9 @@ import type { Actor, AppItem } from "./types";
 import { work as workLayout, type Old, type Work } from "./work";
 import * as H from "./home";
 import * as I from "./items";
+import * as dom from "../../core/page/dom";
+import * as harness from "../../core/page/harness";
+import * as avatar from "../../core/page/avatar";
 
 /** The work area's placer (work.ts), once the page has started placing (startPlacing). */
 export let workPlacer: Work | null = null;
@@ -190,13 +193,13 @@ function blockName(k: string): string {
 function blockFaces(k: string): HTMLElement[] {
   const { group: g, id } = parseKey(k),
     gg = gathererNamed(g),
-    el = L.helpers.el;
+    el = dom.el;
   if (!gg || id === undefined) return [];
   const face = (a: Actor) => {
     const src = a.avatar && !snap() ? `/avatars/${a.avatar}.svg` : null;
     return src
       ? el("img", { class: "lay-face", src, alt: "", draggable: "false" })
-      : el("span", { class: "lay-face" }, L.helpers.harnessLogo(a.harness));
+      : el("span", { class: "lay-face" }, harness.harnessLogo(a.harness));
   };
   const mark = (o: AppItem) => el("span", { class: "lay-face app" }, H.appMarkOf(o));
   const n = taskNumber(id);
@@ -229,7 +232,7 @@ function cellLook(k: string, item: string) {
   const a = gg.agents.find((x) => x.channel === item);
   return a
     ? {
-        hue: (a.avatar_hue && L.helpers.HUE_MAIN[a.avatar_hue]) || null,
+        hue: (a.avatar_hue && avatar.HUE_MAIN[a.avatar_hue]) || null,
         src: a.avatar && !snap() ? `/avatars/${a.avatar}.svg` : null,
       }
     : null;

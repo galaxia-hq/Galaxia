@@ -2,10 +2,14 @@
 // across: each says how tall it is by itself (`tops`), and all are given the tallest (--top-h). Not where the page is a
 // phone's, its panes one under the other. A head put in its Chat view's bar (the Editor open) is hidden, of no height.
 // Each head says whose pane it is (drawWho); a line over the panes for a moment says why nothing opened (paneNote).
-import { L, frames } from "./link";
+import { frames } from "./common";
 import { layoutState, setLayoutState } from "../../core/store/layout";
 import { allPanes } from "./open";
 import type { Pane } from "./types";
+import * as dom from "../../core/page/dom";
+import * as harness from "../../core/page/harness";
+import * as paneView from "../page/pane-view";
+import * as appOwnActors from "../apps/app-actors";
 
 /** A phone's width: nothing placed, the panes one under another. */
 export const NARROW = matchMedia("(max-width: 760px)");
@@ -43,8 +47,8 @@ export function drawWho(p?: Pane): void {
     return;
   }
   if (p === frames.here && !frames.others.length) return;
-  const el = L.helpers.el;
-  const info = L.paneView.paneInfo(p);
+  const el = dom.el;
+  const info = paneView.paneInfo(p);
   const sig = JSON.stringify([
     p.g,
     p.c,
@@ -56,20 +60,20 @@ export function drawWho(p?: Pane): void {
   p.who.replaceChildren(
     ...(info
       ? [
-          L.appActors.actorLogo(info),
+          appOwnActors.actorLogo(info),
           el("span", { class: "tx", text: named || info.last_user_message || info.channel }),
         ]
       : []),
   );
   p.who.title = info
-    ? [named, info.last_user_message, `${L.helpers.harnessName(info.harness)} · ${p.g} · ${info.channel}`]
+    ? [named, info.last_user_message, `${harness.harnessName(info.harness)} · ${p.g} · ${info.channel}`]
         .filter(Boolean)
         .join("\n")
     : "";
 }
 /** A line over the panes for a moment: why nothing opened. */
 export function paneNote(text: string): void {
-  const n = L.helpers.el("div", { class: "pane-note", role: "status", text });
+  const n = dom.el("div", { class: "pane-note", role: "status", text });
   document.getElementById("panes")!.append(n);
   if (document.querySelector(".work.placed")) n.style.top = `${frames.here.node.offsetTop + 12}px`; // over the actors' panes
   setTimeout(() => n.remove(), 3500);

@@ -7,7 +7,7 @@
 import { frameGone, framesChanged } from "./chat-frames";
 import { renderApps } from "./app-panels";
 import { NARROW, drawWho, topRow, watchTop } from "./heads";
-import { isAt, L, maxPanes, frames, renderAgents, snap, state } from "./link";
+import { isAt, maxPanes, frames, renderAgents, snap, state } from "./common";
 import * as model from "../../core/model/layout";
 import { newPane } from "./pane";
 import { heldGone, paneBack, paneFrame, paneGone, paneHeld } from "../../core/page/frames";
@@ -39,6 +39,7 @@ import { setViewHere } from "./show";
 import type { OtherPane, Pane } from "./types";
 import { placeWork, workClosed, workPlacer } from "./work-area";
 import * as I from "./items";
+import * as mainView from "../page/main-view";
 
 /** A plan being rendered: a task of apps alone shown by it, its panels still opening, is not left (appsOnlyLeft). */
 export let laying = false;
@@ -153,7 +154,7 @@ function addPane(id: string, at: number): OtherPane {
  * "Loading…" till that has come). */
 export async function paneGiven(p: Pane): Promise<void> {
   p.drawn.who = null;
-  L.mainView.drawPane(p);
+  mainView.drawPane(p);
   drawWho(p);
 }
 /** The store told task `k` is closed here once none of its panels is left. */

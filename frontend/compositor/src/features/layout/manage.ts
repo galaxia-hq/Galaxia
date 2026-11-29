@@ -1,9 +1,10 @@
 // MANAGE GROUPS' ENTRY: the settings panel's Groups row (shown in the home's one database only, not in a snapshot:
 // home-drawn.ts), its button opening Groups (apps/groups: a first party app of the overlay slot) over the screen -- who
 // shares context with whom, at a glance, and the switches, each change asked first.
-import { L } from "./link";
+
 import { openOverlay, warmOverlay } from "./slots";
 import { paneNote } from "./heads";
+import * as pageData from "../page/data";
 
 /** Groups' app, as the overlay slot has it (its manifest's name). */
 const GROUPS = "groups";
@@ -13,7 +14,7 @@ const GROUPS = "groups";
  * (slots.ts's warmOverlay). */
 export function start(): void {
   document.getElementById("manage-groups")?.addEventListener("click", () => {
-    L.data.setAbout(false);
+    pageData.setAbout(false);
     if (!openOverlay(GROUPS)) paneNote("Manage groups isn't here yet: Groups has not started");
   });
   const about = document.getElementById("about"),

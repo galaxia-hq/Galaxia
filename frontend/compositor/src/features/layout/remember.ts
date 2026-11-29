@@ -8,7 +8,7 @@
 import { parse as parseKey, taskNumber } from "../../core/model/keys";
 import { instCache, instOf } from "./app-panels";
 import { factsOf, taskKeysNow } from "./facts";
-import { gathererNamed, L, frames, state, statusOf } from "./link";
+import { gathererNamed, frames, state, statusOf } from "./common";
 import * as model from "../../core/model/layout";
 import {
   actorPanes,
@@ -28,6 +28,7 @@ import type { AppWant, TaskFacts } from "./plan";
 import * as store from "../../core/store/layout";
 import type { AppItem, Gatherer, Instance } from "./types";
 import * as H from "./home";
+import * as appHost from "../apps/host";
 
 /** The apps' panels a task opens at most. */
 export const TASK_APPS = 3;
@@ -104,7 +105,7 @@ export function taskAppsFound(
   }
   const found: TaskApp[] = [];
   const add = (k: TaskApp) => {
-    if (L.appHost.named(k.app) && !found.some((f) => f.id === k.id)) found.push(k);
+    if (appHost.named(k.app) && !found.some((f) => f.id === k.id)) found.push(k);
   };
   const id = parseKey(to).id,
     n = taskNumber(id);

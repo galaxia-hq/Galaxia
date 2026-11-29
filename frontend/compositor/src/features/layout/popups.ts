@@ -3,8 +3,9 @@
 // pressed again, a press elsewhere, Esc, the page resizing, or the page or a box holding its button scrolling. `rowPop`:
 // what is open -- its button's key, and its content.
 import { contributions, type Offered } from "../../core/features";
-import { L } from "./link";
+
 import { popShown, showPop, type Pop, type PopItem, type PopMenu } from "./Pops";
+import * as pageData from "../page/data";
 
 export type { PopItem, PopMenu };
 /** What a button opens: a menu (popMenu). */
@@ -76,7 +77,7 @@ export function closePops(): void {
  * focus gone into a frame: what floats over the page and closes on a press elsewhere (Settings, a row's drop-down,
  * History's types) closed, as such a press on the page closes it. */
 export function pressedAway(): void {
-  L.data.setAbout(false);
+  pageData.setAbout(false);
   closePop();
   const types = document.getElementById("hist-types") as HTMLDetailsElement | null;
   if (types && types.open) types.open = false;

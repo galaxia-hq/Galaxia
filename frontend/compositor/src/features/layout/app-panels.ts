@@ -13,7 +13,7 @@ import { appFrame, appGone, appOpened } from "../../core/page/frames";
 import { appActor, frameHooks } from "./app-hooks";
 import { closedInTabs } from "./enter";
 import { keptToDrop, tabHolding } from "./kept";
-import { gathererNamed, L, frames, renderAgents, snap, state, statusOf } from "./link";
+import { gathererNamed, frames, renderAgents, snap, state, statusOf } from "./common";
 import * as model from "../../core/model/layout";
 import {
   appPaneTask,
@@ -33,10 +33,13 @@ import { topChanged } from "./top";
 import type { Actor, AppItem, AppManifest, AppPanel, Instance } from "./types";
 import { placeWork, workClosed, workPlacer } from "./work-area";
 import * as H from "./home";
+import * as dom from "../../core/page/dom";
+import * as appHost from "../apps/host";
+import { newPanel } from "./common";
 
 /** An app's mark, as its menus and boxes show it. */
 export const appMarkNode = (a: AppManifest): HTMLElement =>
-  L.helpers.el("img", {
+  dom.el("img", {
     class: "app-mark",
     src: `/apps/mark/${encodeURIComponent(a.name)}.svg`,
     alt: "",
@@ -56,7 +59,7 @@ function topLayout(): void {
 export function addAppPane(app: AppManifest, instance: Instance, size = 1, held = false, at = -1): AppPanel {
   // its record the frame host's (its panel, its node, its frame); its group, width, held, the tab it is kept for the store's
   const p = appFrame({ app, instance } as AppPanel, instance.id, { app: app.name, g: instance.gatherer, size, held });
-  p.panel = L.newPanel(app, instance, {
+  p.panel = newPanel(app, instance, {
     ...frameHooks(),
     close: () => {
       // its panel asking (ag.close)
@@ -161,7 +164,7 @@ export function renderApps(): void {
       }
       continue;
     }
-    const app = L.appHost.named(w.app);
+    const app = appHost.named(w.app);
     if (!app) continue;
     const inst = instCache.get(w.instance) || instOf(H.appInfo(w.g, w.instance));
     if (inst) {
@@ -171,7 +174,7 @@ export function renderApps(): void {
     }
     if (fetching.has(w.instance)) continue;
     fetching.add(w.instance);
-    void L.appHost
+    void appHost
       .instanceOf(w.app, w.g, w.instance)
       .catch(() => null)
       .then((got) => {
@@ -368,12 +371,12 @@ export async function appsAtWork(): Promise<void> {
     for (const [g, c] of working) {
       let held: Instance[];
       try {
-        held = await L.appHost.attachedTo(g, c);
+        held = await appHost.attachedTo(g, c);
       } catch {
         continue;
       }
       for (const inst of held) {
-        const app = L.appHost.named(inst.app);
+        const app = appHost.named(inst.app);
         if (!app || !panelTools(app) || frames.apps.some((p) => p.instance.id === inst.id)) continue;
         addAppPane(app, inst, 1, true);
       }

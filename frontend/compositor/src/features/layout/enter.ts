@@ -9,7 +9,7 @@ import { plural } from "@galaxia/ui/format";
 import { parse as parseKey, taskNumber } from "../../core/model/keys";
 import { appClosedSince, instCache, instOf, renderApps, wantTaskApp } from "./app-panels";
 import { paneNote } from "./heads";
-import { gathererNamed, isAt, L, maxPanes, frames, snap, state, statusOf } from "./link";
+import { gathererNamed, isAt, maxPanes, frames, snap, state, statusOf } from "./common";
 import * as model from "../../core/model/layout";
 import {
   actorPanes,
@@ -46,6 +46,7 @@ import type { AppItem } from "./types";
 import { workClosed, workPlacer } from "./work-area";
 import * as H from "./home";
 import * as I from "./items";
+import * as appHost from "../apps/host";
 
 /** The apps' panels the task last entered opens (openTaskApps): waited on (the list's openTask). */
 export let taskAppsOpening: Promise<unknown> = Promise.resolve();
@@ -279,7 +280,7 @@ export async function enterTasks(keys: string[], focus: string | null): Promise<
   // its app's task (unknown), its panel then restored beside the actor the page opened on (restoreAppPanes)
   const groups = [...new Set(all.map((k) => parseKey(k).group).filter(Boolean))];
   if (all.some((k) => H.isAppItem(parseKey(k).id || "")) && groups.some((g) => !H.appsKnown.has(g))) {
-    await L.appHost.load();
+    await appHost.load();
     await Promise.all(groups.map((g) => H.readApps(g, true)));
   }
   const mine = (entering = {});
