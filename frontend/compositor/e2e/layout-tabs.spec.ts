@@ -165,10 +165,7 @@ test("reloaded, the page shows the tab shown's actor again, whichever of its fir
   await twoTabs(page);
   await tabs(page).nth(0).click(); // Claude's tab: not the actor the page opens on by itself
   await expect(row(page, CLAUDE).locator(".a-main")).toHaveAttribute("aria-current", "true");
-  await page.route("**/api/home", async (route) => {
-    await new Promise((r) => setTimeout(r, 1500)); // the stream's home first
-    await route.continue();
-  });
+  await galaxiaHeld(page, (call) => call === "home.watch" && 1500); // the apps first, then the home
   await page.reload();
   await expect(row(page, CLAUDE).locator(".a-main")).toHaveAttribute("aria-current", "true");
   await expect(tabs(page).nth(0)).toHaveAttribute("aria-selected", "true");

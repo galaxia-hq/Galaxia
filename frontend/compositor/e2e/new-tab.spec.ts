@@ -5,7 +5,7 @@
 // something typed, the tab stays, and a task clicked in the list goes in a tab of its own. ⌃W closes the tab shown; the
 // only one, emptied, is a new tab again.
 import type { Page } from "@playwright/test";
-import { appFrame, expect, streamsAsRequests, test } from "./test";
+import { appFrame, expect, homeStill, pageHomeRouted, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { launcher, launcherAs, newTabBox } from "./launcher";
 import { panelRouted } from "./panel-as";
@@ -74,11 +74,8 @@ async function newTabHome(page: Page, merged = false) {
     home.merged = merged;
     return home;
   };
-  await page.route("**/api/home", async (route) => {
-    await route.fulfill({ json: made(await (await route.fetch()).json()) });
-  });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
+  (await pageHomeRouted(page)).change.push((h) => made(h as Home));
+  await homeStill(page);
   const list = await panelRouted(page, "sidebar"); // (and as the list follows it: the Sidebar's)
   list.change.push((h) => made(h as Home));
   // (started, filed and its first message sent over the Launcher's own connection: agents.create, folders.file,

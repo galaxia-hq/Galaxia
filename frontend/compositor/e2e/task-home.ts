@@ -1,7 +1,7 @@
 // The test home as the TASKS tests (tasks.spec.ts, task-close.spec.ts) use it: its actors made one task, or each a task
 // of its own, and the ways those tests reach a task -- its row, its card, its "+".
 import type { Page } from "@playwright/test";
-import { expect, listedAs, streamsAsRequests } from "./test";
+import { expect, homeStill, listedAs, pageHomeRouted } from "./test";
 import { GATHERER } from "./home";
 import { panelRouted } from "./panel-as";
 import { popupPage, side } from "./sidebar";
@@ -44,13 +44,10 @@ export async function taskHome(page: Page, together: boolean, running = false) {
     for (const h of home.harnesses) home.harness_info[h] = { ...home.harness_info[h], runs: true };
     return got;
   };
-  await page.route("**/api/home", async (route) => {
-    await route.fulfill({ json: changed(await (await route.fetch()).json()) });
-  });
+  (await pageHomeRouted(page)).change.push(changed);
   await listedAs(page, changed); // and as Chat's own stream lists each actor
   (await panelRouted(page, "sidebar")).change.push(changed); // and as the list (the Sidebar) follows the home
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
+  await homeStill(page);
 }
 // Notepad (the test app, tests/apps/notepad) added from the "+" of `row` (an item's or a task's): its menu's Notepad picked
 export async function addNotepad(page: Page, row: ReturnType<Page["locator"]>) {

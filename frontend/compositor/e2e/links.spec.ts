@@ -12,8 +12,8 @@ import {
   expect,
   fakePanelSocket,
   homeRouted,
+  homeStill,
   opensAs,
-  streamsAsRequests,
   test,
 } from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
@@ -68,8 +68,7 @@ async function host(
     go.answer(made);
     return true;
   });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
+  await homeStill(page);
   await page.route(
     (url) => scribeAsked(url, ""),
     (route) => route.fulfill({ json: {} }),

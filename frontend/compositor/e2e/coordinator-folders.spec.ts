@@ -4,7 +4,7 @@
 // folder's line; one above groups, in a group of one of its own as the server lists it, at its node: the one over
 // everything at the list's top, never as an actor on its own.
 import type { Page } from "@playwright/test";
-import { expect, homeRouted, Refusal, streamsAsRequests, test } from "./test";
+import { expect, homeRouted, homeStill, Refusal, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { side, sidebarAs } from "./sidebar";
 
@@ -41,8 +41,7 @@ async function withEditor(page: Page, crews: { folder?: boolean; all?: boolean }
     for (const h of home.harnesses) home.harness_info[h] = { ...home.harness_info[h], runs: true };
     return home;
   });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
+  await homeStill(page);
 }
 
 const folderLine = (page: Page) => side(page).locator("#agents .folder-line", { hasText: "Editor" });

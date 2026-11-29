@@ -23,7 +23,7 @@ export const sidebarBox = (page: Page) => sidebarPopupPage(page).locator(".start
 /** A home as a test changes it: JSON, read as it comes. */
 type LooseHome = ReturnType<typeof JSON.parse>;
 /** The home the list follows (the Sidebar's home.watch, on its own connection) passed through `change`, as a test
- * changes the page's own (its /api/home): each home the platform sends it -- whole or a change of it -- sent whole
+ * changes the page's own (connection.ts's pageHomeAs): each home the platform sends it -- whole or a change of it -- sent whole
  * instead, the platform's home now (its /api/home, asked by the test) as `change` makes it. Set before the page opens;
  * for apps' own tests, which have no page module to patch a home with. */
 export async function sidebarHomeAs(page: Page, change: (home: LooseHome) => LooseHome): Promise<void> {

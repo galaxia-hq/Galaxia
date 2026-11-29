@@ -4,7 +4,7 @@
 // top is a group, by the default rule -- and a group's row dragged onto another group is merged into it, at once in the
 // list, asked first in Manage groups.
 import type { Page } from "@playwright/test";
-import { expect, homeRouted, test } from "./test";
+import { expect, homeRouted, pageHomeRouted, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
 import { closeManage, groupsCalls, groupsHome, manage, mgRow, question } from "./manage";
@@ -164,7 +164,7 @@ test("a group is not merged into itself, nor dragged at all with a database per 
   await drag(page, groupRow(page, GATHERER), side(page).locator("#agents .agent", { hasText: CLAUDE })); // its own actor
   await expect(question(page)).toHaveCount(0);
   expect(asked).toEqual([]);
-  await page.unroute("**/api/home");
+  (await pageHomeRouted(page)).change.splice(0); // (the page's home as the server has it, from now)
   await homeRouted(page, (home) => {
     home.merged = false;
     return home;

@@ -25,19 +25,19 @@ export async function open(page: Page, url = "/") {
     await expect(sidebar(page).locator("#agents")).toContainText(GATHERER);
 }
 
-/** Once the page's stream has sent its first home: the page settled on what the server says, not only on its first
- * /api/home. The page opens its stream only once its first loads are done, so a test that moves the clock on before then
- * has that home come to a list already moved on. Called before the page is opened. */
+/** Once the page's first home has come (the home.watch it asks as its script starts, on its own connection): the page
+ * settled on what the server says. A test that moves the clock on before then has that home come to a list already
+ * moved on. Called before the page is opened. */
 export function streamHome(page: Page): Promise<void> {
   return new Promise((done) =>
     page.on("websocket", (ws) => {
-      if (!/\/api\/ws$/.test(ws.url())) return;
+      const u = new URL(ws.url());
+      if (u.pathname !== "/_galaxia/ws" || u.search) return;
       ws.on("framereceived", (f) => {
-        if (
-          typeof f.payload === "string" &&
-          f.payload.split("\n", 2)[1] === "home"
-        )
-          done();
+        if (typeof f.payload !== "string" || !f.payload.startsWith('{"stream"'))
+          return;
+        const m = JSON.parse(f.payload) as { item?: { home?: unknown } };
+        if (m.item && m.item.home) done();
       });
     }),
   );

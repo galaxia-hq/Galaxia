@@ -217,7 +217,7 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
    ```
 
    `test` fails a test whose page threw, and closes the apps a test opened after it. `test.ts` also has `appOrigin`,
-   `appFrame`, `closePanel`, `panelMenu`, `attachTo`, `fakePanelSocket`, `streamsAsRequests`, `skipIn` and `fixmeIn`
+   `appFrame`, `closePanel`, `panelMenu`, `attachTo`, `fakePanelSocket`, `skipIn` and `fixmeIn`
    (a test that can't run in an engine, or a bug known there), `oneProcess` (called at a spec file's top: its tests in
    a Chrome that keeps every frame in the page's process, for tests whose own pointer crosses from one frame to another
    -- a row of the Sidebar's hovered, then its card -- which Playwright's pointer does not do across Chrome's processes,
@@ -236,10 +236,13 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
    And the page's own connection (its WebSocket, `/_galaxia/ws`: the system tier's calls, which the compositor makes)
    routed through the test, once for a page, from its start (`connection.ts`'s `pageRouted`, which `test` sets before
    the test runs and `fakePanelSocket` adds to too: two routes of one WebSocket do not combine) -- so a helper called
-   once the page is open takes the connection it has open: `opensAs` (the page's opens of an app's instance, `apps.open`: answered by
+   once the page is open takes the connection it has open: `pageHomeAs` (the home the page follows, `home.watch`, and
+   reads now, `home.read`, as the test makes it -- `{ still: true }`: held still from its first, as a load reads it,
+   the platform's changes not handed on), `opensAs` (the page's opens of an app's instance, `apps.open`: answered by
    the test, passed on with arguments of its own, or as they came) and `appsListedAs` (its lists of the apps found and
    of a group's instances, `apps.list`, changed on their way back) -- or, for any other call, `pageRouted(page)`'s
-   `calls`, `changes` and `replies`:
+   `calls`, `changes` and `replies`. The page reads no route of its own for these (`/api/home`, `/api/stream`,
+   `/api/apps`): a test that faked them fakes the calls.
 
    ```ts
    await opensAs(page, (args, go) => {

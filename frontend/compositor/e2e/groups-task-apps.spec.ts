@@ -6,14 +6,14 @@
 import type { Page } from "@playwright/test";
 import {
   appsListedAs,
+  type CallGo,
   expect,
   homeRouted,
+  homeStill,
   isPageOwn,
   oneProcess,
   pageRouted,
-  streamsAsRequests,
   test,
-  type CallGo,
 } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
@@ -77,8 +77,7 @@ async function taskWithApp(page: Page, state: { moved: boolean; claude: string; 
       ? listed(structuredClone(value) as Record<string, unknown>, typeof args.group === "string" ? args.group : null)
       : value,
   );
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
+  await homeStill(page);
   return list;
 }
 

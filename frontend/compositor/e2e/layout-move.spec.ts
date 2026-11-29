@@ -184,10 +184,7 @@ test("the apps' panels kept in this browser all come back, the page loaded again
   // its instance's word followed before the reload (apps.watch, on the page's connection)
   await expect.poll(() => [...routed.open.values()].some((s) => s.call === "apps.watch")).toBe(true);
   // the home held back: the apps known first, their panels opened again before any task is
-  await page.route("**/api/home", async (route) => {
-    await new Promise((r) => setTimeout(r, 1500));
-    await route.fallback();
-  });
+  await galaxiaHeld(page, (call) => call === "home.watch" && 1500); // (on the page's connection: its follow's)
   await page.reload();
   await expect(notes).toHaveCount(1);
   await expect(side(page).locator("#agents")).toContainText(CLAUDE);

@@ -14,7 +14,7 @@ const crew = (page: Page) => side(page).locator("#agents .gatherer-row .act.crew
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 const panes = (page: Page) => page.locator("#panes > .pane:not(.lay-away)");
 
-// The test home with its Codex actor its group's coordinator agent: as /api/home answers, and as the stream sends it
+// The test home with its Codex actor its group's coordinator agent: as the page follows it
 async function withCoordinator(page: Page) {
   const change = (home: Record<string, unknown>) => {
     const demo = (home.gatherers as Group[]).find((x) => x.name === GATHERER)!;
@@ -22,7 +22,6 @@ async function withCoordinator(page: Page) {
     Object.assign(codex, { role: "coordinator", avatar: "roles/manager" });
     return home;
   };
-  await page.route("**/api/home", async (route) => route.fulfill({ json: change(await (await route.fetch()).json()) }));
   await homeAs(page, change);
   await open(page);
   await expect(row(page, CODEX)).toHaveClass(/coordinator/);

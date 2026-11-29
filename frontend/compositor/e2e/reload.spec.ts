@@ -45,10 +45,7 @@ test("a reload says Loading… till the home has come, then the actor it showed 
   await open(page);
   await row(page, CLAUDE).click();
   await expect(chat(page).locator("#panes .fl-grid")).toBeVisible();
-  await page.route("**/api/home*", async (route) => {
-    await held(1500); // the home slow to come, as a big one is
-    await route.continue();
-  });
+  await galaxiaHeld(page, (call) => call === "home.watch" && 1500); // the home slow to come, as a big one is
   await page.addInitScript(WATCH);
   await page.reload();
   await expect(chat(page).locator("#main .empty")).toHaveText("Loading…");

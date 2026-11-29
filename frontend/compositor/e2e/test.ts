@@ -1,20 +1,22 @@
 // What the browser tests share: Galaxia's Playwright helpers, shipped with it for apps' tests too (application_layer/testing/
 // e2e/test.ts: `test` with its checks, the apps' origins, a panel's faked connection, an app's panel's menu, the engines'
-// skips, one process for a file's frames...), and, the platform's own tests' alone, the page's stream and its own connection changed on their way
-// (chatAs, homeAs, galaxiaAs, galaxiaHeld, galaxiaRouted).
-import type { Frame, FrameLocator, Locator, Page, WebSocketRoute } from "@playwright/test";
+// skips, one process for a file's frames...), and, the platform's own tests' alone, the page's home and its own
+// connection changed on their way (chatAs, homeAs, homeStill, galaxiaAs, galaxiaHeld, galaxiaRouted).
+import type { Frame, FrameLocator, Locator, Page } from "@playwright/test";
 import {
   againItems,
+  pageHome,
   pageRouted,
   routeSocket,
   type Args,
   type CallGo,
   type Item,
+  type PageHome,
   type Routed,
   type StreamAs,
 } from "../../../application_layer/testing/e2e/test";
 import { applyHomePatch } from "../src/core/api/home-patch";
-import type { HomePatch } from "../src/core/api/types";
+import type { HomeChange } from "../src/core/api/types";
 
 export * from "../../../application_layer/testing/e2e/test";
 import { panelRouted } from "./panel-as";
@@ -26,7 +28,7 @@ import { panelRouted } from "./panel-as";
 // requests.stream), which the routes here name as agents.view's {chat} items (`{channel, group}` its args), as they
 // were before Chat's backend made it; what it asks goes on it too (agents.send, ...), but a turn's files, which Chat's
 // backend answers over HTTP (`chat/<agent>/files`: named here the call agents.files, {channel, group, turn?, cwd});
-// the page's stream (/api/ws) carries the home. One route of those connections for a page (`galaxiaRouted`: each
+// the page's own connection carries its home (home.watch: pageHomeRouted, homeAs). One route of those connections for a page (`galaxiaRouted`: each
 // agent pane's, with the same takers as the page's own /_galaxia/ws, which Galaxia's shipped helpers route --
 // application_layer/testing/e2e/connection.ts's pageRouted, which fakePanelSocket adds to too), which each helper below
 // adds to: calls taken here (answered, held, passed on later), items changed on their way (dropped, sent later),
@@ -164,64 +166,49 @@ export async function galaxiaDropped(page: Page, dropped: (call: string, item: I
   r.changes.push((call, _args, item) => (dropped(call, item) ? null : item));
 }
 
-/** A stream's home as the server has sent it so far, with its `v`: its `home`, then each `home-patch` made into it
- * (`had`, the one before it); undefined for another event, or a patch before any home. */
-export function homeSent(
-  had: Record<string, unknown> | undefined,
-  name: string,
-  data: string,
-): Record<string, unknown> | undefined {
-  if (name === "home") return JSON.parse(data);
-  if (name !== "home-patch" || !had) return undefined;
-  const patch = JSON.parse(data) as HomePatch;
-  return { ...applyHomePatch(had, patch.changes), v: patch.v };
-}
-
 type ListedHome = { gatherers?: { name: string; agents: { channel: string }[] }[] };
 
-/** The page's homes as the server sends them, each passed through `change` -- its patches made into the home, and the
- * home sent whole -- the list's (the Sidebar's) the same, and the actor as Chat's stream lists it (agents.view's `actor`) as `change` makes it in that home;
- * `again()` sends the latest again, changed as `change` changes it now -- once the stream has sent one (`sent()`): the
- * page's first home comes from /api/home, and the stream sends one only when the home changes. */
+/** The page's home as a test makes it (Galaxia's shipped pageHome: home.watch and home.read on the page's own
+ * connection), the platform's changes made into the home held by the page's own applyHomePatch. */
+export const pageHomeRouted = (page: Page): Promise<PageHome> =>
+  pageHome(page, { patch: (home, changes) => applyHomePatch(home, changes as HomeChange[]) });
+
+/** The page's homes as the server sends them, each passed through `change` -- its changes made into the home, and the
+ * home sent whole -- the list's (the Sidebar's) the same, and the actor as Chat's stream lists it (agents.view's
+ * `actor`) as `change` makes it in that home; `again()` sends the latest again, changed as `change` changes it now --
+ * once the page's follow has had one (`sent()`). */
 export async function homeAs(page: Page, change: (home: Record<string, unknown>) => Record<string, unknown>) {
-  const last = new Map<string, Record<string, unknown>>();
-  let socket: WebSocketRoute | null = null;
-  await page.routeWebSocket(/\/api\/ws$/, (ws) => {
-    socket = ws;
-    const server = ws.connectToServer();
-    server.onMessage((m) => {
-      const [id, name, ...data] = typeof m === "string" ? m.split("\n") : [];
-      const home = homeSent(last.get(id), name, data.join("\n"));
-      if (!home) return ws.send(m);
-      last.set(id, home);
-      ws.send(`${id}\nhome\n${JSON.stringify(change(structuredClone(home)))}`);
-    });
-  });
-  // the actor and the harnesses as `change` makes them in a home: the latest the stream sent, else one of their own
-  const r = await listedAs(page, change, () => [...last.values()].pop());
+  const h = await pageHomeRouted(page);
+  h.change.push(change);
+  // the actor and the harnesses as `change` makes them in a home: the latest the platform sent, else one of their own
+  const r = await listedAs(page, change, () => h.latest());
   // and the home the list follows (the Sidebar's own home.watch, on its connection: panel-as.ts)
   const side = await panelRouted(page, "sidebar");
   side.change.push(change);
   return {
     again: () => {
-      for (const [id, h] of last) socket?.send(`${id}\nhome\n${JSON.stringify(change(structuredClone(h)))}`);
+      h.again();
       againItems(r, "agents.view", "actor");
       againItems(r, "agents.view", "harnesses");
       side.again();
     },
-    sent: () => last.size > 0,
+    sent: () => h.latest() !== undefined,
   };
 }
 
 /** A home as a test changes it: JSON, read as it comes. */
 type LooseHome = ReturnType<typeof JSON.parse>;
-/** The home as the page reads it first (its /api/home) and as the list follows it (the Sidebar's home.watch, on its own
+/** The home the page follows and reads (pageHomeRouted) and the list follows (the Sidebar's home.watch, on its own
  * connection: panel-as.ts) passed through `change` -- for a test that changes the home the page opens on. */
 export async function homeRouted(page: Page, change: (home: LooseHome) => LooseHome) {
-  await page.route("**/api/home", async (route) => {
-    await route.fulfill({ json: change(await (await route.fetch()).json()) });
-  });
+  (await pageHomeRouted(page)).change.push(change);
   (await panelRouted(page, "sidebar")).change.push(change);
+}
+
+/** The page's home held still from its first, as a load reads it (each watch's first home alone: a reload reads it
+ * anew) -- for a test whose home is as it faked it, never changed by the platform's after. */
+export async function homeStill(page: Page): Promise<void> {
+  (await pageHomeRouted(page)).still = true;
 }
 
 /** What Chat's stream lists of an actor -- agents.view's `actor` (the actor as the home lists it) and `harnesses` (the

@@ -1,29 +1,22 @@
 // Chat's data (apps/chat's chat/data.ts, files.ts): the turns as its stream's view has them (agents.view, on its panel's
 // connection), and a turn's files fetched beside them (agents.files) only when that view says the turns moved on -- not
 // again at each home the page's stream sends.
-import type { Page, WebSocketRoute } from "@playwright/test";
-import { chat, chatAs, expect, galaxiaAs, galaxiaRouted, homeSent, test } from "./test";
+import type { Page } from "@playwright/test";
+import { chat, chatAs, expect, galaxiaAs, galaxiaRouted, pageHomeRouted, test } from "./test";
 import { CLAUDE, openActor } from "./home";
 
-/** The page's stream as the server sends it, each `home` (its patches made into it) kept so `again(change)` sends the
- * latest again, changed. */
+/** The page's home as the server sends it (the home it follows: pageHomeRouted), so `again(change)` sends the latest
+ * again, changed. */
 async function homesAs(page: Page) {
-  let last: [string, Record<string, unknown>] | null = null;
-  let socket: WebSocketRoute | null = null;
-  await page.routeWebSocket(/\/api\/ws$/, (ws) => {
-    socket = ws;
-    const server = ws.connectToServer();
-    server.onMessage((m) => {
-      const [id, name, ...data] = typeof m === "string" ? m.split("\n") : [];
-      const home = homeSent(last?.[1], name, data.join("\n"));
-      if (home) last = [id, home];
-      ws.send(m);
-    });
-  });
+  const h = await pageHomeRouted(page);
+  let now: ((v: Record<string, unknown>) => Record<string, unknown>) | null = null;
+  h.change.push((v) => (now ? now(v) : v));
   return {
-    has: () => last !== null,
+    has: () => h.latest() !== undefined,
     again: (change: (v: Record<string, unknown>) => Record<string, unknown>) => {
-      if (socket && last) socket.send(`${last[0]}\nhome\n${JSON.stringify(change(structuredClone(last[1])))}`);
+      now = change;
+      h.again();
+      now = null;
     },
   };
 }

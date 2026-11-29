@@ -145,12 +145,15 @@ export {
   appsListedAs,
   isPageOwn,
   opensAs,
+  pageHome,
+  pageHomeAs,
   pageRouted,
   routeSocket,
   type Args,
   type CallGo,
   type Item,
   type OpenStream,
+  type PageHome,
   type Routed,
   type StreamAs,
 } from "./connection";
@@ -346,9 +349,3 @@ export async function desktopApp(page: Page) {
       ),
   };
 }
-
-/** The page's streams each its own HTTP request, as before they shared a WebSocket (src/core/api/stream.ts): the socket
- * refused, so the page opens each as an EventSource -- which `page.route` can hold back or answer, as a socket's
- * messages it cannot. */
-export const streamsAsRequests = (page: Page) =>
-  page.routeWebSocket(/\/api\/ws$/, (ws) => ws.close());

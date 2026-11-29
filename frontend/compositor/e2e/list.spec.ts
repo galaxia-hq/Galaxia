@@ -1,7 +1,7 @@
 // The list of actors (page.html: "the agent list", "the list folded, or over the whole page") -- every actor full screen
 // the Monitor's now (apps/monitor: the overlay slot's frame), opened from the top bar.
 import type { Locator, Page } from "@playwright/test";
-import { expect, homeRouted, oneProcess, streamsAsRequests, test } from "./test";
+import { expect, homeRouted, homeStill, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, NOW, masks, open, streamHome } from "./home";
 import { listCalls, Refused } from "./list-calls";
 import { panelRouted } from "./panel-as";
@@ -166,8 +166,7 @@ test("the rail's avatars have the list's bookmark and ×, over their corners: pr
     claude.chattable = true;
     return home;
   });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
+  await homeStill(page);
   const asked = await listCalls(
     page,
     // as the server answers: every actor saved
@@ -239,8 +238,7 @@ test("a row keeps the keyboard's focus as time passes: the list is not drawn aga
 });
 
 test("a bookmark the server refused is taken back, with no home coming to say so", async ({ page }) => {
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort()); // no home after the first: the page's own copy shown
+  await homeStill(page); // no home after the first: the page's own copy shown
   await listCalls(
     page,
     () => {
@@ -368,8 +366,7 @@ test("lists a saved actor with the open ones while open, and in its saved line o
     };
     return home;
   });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
+  await homeStill(page);
   await open(page);
   const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
   await expect(claude).toBeVisible();
@@ -407,8 +404,7 @@ test("keeps each actor in its place whatever its status: the newest first, under
     order = agents.map((a: { channel: string }) => `${GATHERER}/${a.channel}`);
     return home;
   });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
+  await homeStill(page);
   await open(page);
   await expect(side(page).locator("#agents .agent .dot.running")).toHaveCount(1);
   const shown = await side(page)

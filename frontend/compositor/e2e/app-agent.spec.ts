@@ -10,14 +10,11 @@ test("an app set on the Apps page to open on its own: its one menu entry opens i
   request,
 }) => {
   // Claude Code set up here, whether or not it is on this machine (CI has no harness: no app could then open with an
-  // agent of its own) -- in the home read by request and in each the stream sends, which would otherwise replace it
+  // agent of its own) -- in each home the page follows
   const claudeHere = (home: Record<string, unknown>) => {
     const info = home.harness_info as Record<string, Record<string, unknown>>;
     return { ...home, harnesses: ["claude"], harness_info: { ...info, claude: { ...info.claude, runs: true } } };
   };
-  await page.route("**/api/home", async (route) =>
-    route.fulfill({ json: claudeHere(await (await route.fetch()).json()) }),
-  );
   await homeAs(page, claudeHere);
   expect((await request.post("/api/apps/settings", { data: { app: "scribe", agent: false } })).ok()).toBe(true);
   try {

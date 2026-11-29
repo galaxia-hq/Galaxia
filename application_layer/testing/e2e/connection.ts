@@ -43,13 +43,14 @@ export interface Routed {
   /** calls taken here: fn(call, args, go, url) -> true if it took it (and then passes, answers or refuses it, or
    * never); `url`, its connection's (the page's own: `isPageOwn`). Tried in the order they were added. */
   calls: ((call: string, args: Args, go: CallGo, url: string) => boolean)[];
-  /** each stream's item changed on its way to the page: fn(call, args, item, later) -> the item (null: not sent now;
-   * `later(item)` sends one on that stream later) */
+  /** each stream's item changed on its way to the page: fn(call, args, item, later, stream) -> the item (null: not
+   * sent now; `later(item)` sends one on that stream later; `stream`, the stream it is of) */
   changes: ((
     call: string,
     args: Args,
     item: Item,
     later: (item: Item) => void,
+    stream: OpenStream,
   ) => Item | null)[];
   /** the platform's answers changed on their way back: fn(call, args, value, url) -> the value */
   replies: ((
@@ -91,13 +92,12 @@ const parsed = (m: string | Buffer): Item | null => {
 /** An item as the changes make it now: null, not sent. */
 const changedItem = (
   r: Routed,
-  call: string,
-  args: Args,
+  s: OpenStream,
   item: Item,
   later: (i: Item) => void,
 ): Item | null =>
   r.changes.reduce<Item | null>(
-    (got, change) => (got ? change(call, args, got, later) : got),
+    (got, change) => (got ? change(s.call, s.args, got, later, s) : got),
     item,
   );
 
@@ -241,7 +241,7 @@ export function routeSocket(
           if (r.open.get(at(id)) === s)
             ws.send(JSON.stringify({ stream: id, item: wrap(item) }));
         };
-        const item = changedItem(r, s.call, s.args, came, later);
+        const item = changedItem(r, s, came, later);
         if (item) ws.send(JSON.stringify({ ...got, item: wrap(item) }));
         return;
       }
@@ -288,8 +288,7 @@ export function againItems(r: Routed, call: string, kind: string): void {
           item: (s.wrap || ((i: Item) => i))(item),
         }),
       );
-    const item =
-      last && changedItem(r, s.call, s.args, structuredClone(last), send);
+    const item = last && changedItem(r, s, structuredClone(last), send);
     if (item) send(item);
   }
 }
@@ -327,4 +326,137 @@ export async function appsListedAs(
         )
       : value,
   );
+}
+
+/** A home as a test changes it: JSON, read as it comes. */
+type Home = ReturnType<typeof JSON.parse>;
+
+/** The home the page follows (the system tier's home.watch on its own connection) and reads now (home.read), as a
+ * test makes it. */
+export interface PageHome {
+  /** what each home is passed through, in turn (a change that cannot change a home -- it throws -- leaves it as it
+   * came); a test may add one, or take one away */
+  change: ((home: Home) => Home)[];
+  /** held still: the platform's changes to the home not handed on -- each watch's first home alone, as a load read it
+   * (a reload, or the page's follow asked again, reads it anew) */
+  still: boolean;
+  /** each home handed the page, as the changes made it, latest last */
+  homes: Home[];
+  /** the latest home each watch had sent again, as the changes make it now */
+  again(): void;
+  /** the latest home the platform sent, as it sent it (undefined: none yet) */
+  latest(): Home | undefined;
+}
+const homes = new WeakMap<Page, Promise<PageHome>>();
+
+/** The page's home as a test makes it (set before the page opens): once for the page, each helper adding to it. Its
+ * whole homes passed through the changes; a change of the platform's to one -- with `patch` (@galaxia/protocol's
+ * applyHomePatch, where a test has it), made into the home held and the home sent whole; else the platform's home now
+ * (its /api/home, the test's own request) sent whole in its place -- as the changes make it. */
+export function pageHome(
+  page: Page,
+  opts: { patch?: (home: Home, changes: unknown[]) => Home } = {},
+): Promise<PageHome> {
+  const had = homes.get(page);
+  if (had) return had;
+  const made = (async () => {
+    const r = await pageRouted(page);
+    const held = new Map<OpenStream, { home: Home; v: unknown } | null>(); // each watch's home, as the platform sent it
+    let fetched = Promise.resolve();
+    let latest: Home | undefined;
+    const changed = (home: Home): Home =>
+      h.change.reduce((got, change) => {
+        try {
+          return change(structuredClone(got));
+        } catch {
+          return got;
+        }
+      }, structuredClone(home));
+    const handed = (home: Home, v: unknown): Item => {
+      const made = changed(home);
+      h.homes.push(made);
+      return { home: made, v };
+    };
+    const h: PageHome = {
+      change: [],
+      still: false,
+      homes: [],
+      latest: () => latest,
+      again: () => {
+        const open = new Set(r.open.values());
+        for (const [s, got] of held)
+          if (got && open.has(s))
+            s.socket.send(
+              JSON.stringify({ stream: s.id, item: handed(got.home, got.v) }),
+            );
+      },
+    };
+    r.changes.push((call, _args, item, later, s) => {
+      if (call !== "home.watch" || !isPageOwn(s.socket.url())) return item;
+      const had = held.get(s);
+      const first = had === undefined;
+      if (item.home && typeof item.home === "object") {
+        held.set(s, { home: item.home, v: item.v });
+        latest = item.home;
+        if (h.still && !first) return null;
+        return h.change.length ? handed(item.home, item.v) : item;
+      }
+      // a change of the home: made into the one held, where it can be
+      let home: Home | null = null;
+      if (
+        opts.patch &&
+        had &&
+        item.base === had.v &&
+        Array.isArray(item.changes)
+      )
+        try {
+          home = opts.patch(had.home, item.changes);
+        } catch {
+          home = null;
+        }
+      held.set(s, home ? { home, v: item.v } : null);
+      if (home) latest = home;
+      if (h.still) return null;
+      if (!h.change.length) return item;
+      if (home) return handed(home, item.v);
+      if (opts.patch) return item; // (not of the home held: as it came, the home let go of)
+      const v = item.v;
+      fetched = fetched
+        .then(async () => {
+          const now = await (await page.request.get("/api/home")).json();
+          held.set(s, { home: now, v });
+          latest = now;
+          later(handed(now, v));
+        })
+        .catch(() => {
+          /* the test ended, or its page went, while the home was asked: no one left to send it to */
+        });
+      return null;
+    });
+    r.replies.push((call, _args, value, url) =>
+      call === "home.read" &&
+      isPageOwn(url) &&
+      h.change.length &&
+      value &&
+      typeof value === "object"
+        ? changed(value)
+        : value,
+    );
+    return h;
+  })();
+  homes.set(page, made);
+  return made;
+}
+
+/** The home the page follows and reads now passed through `change` (set before the page opens); `still`: held still
+ * from its first, as a load reads it (PageHome's `still`). */
+export async function pageHomeAs(
+  page: Page,
+  change: (home: Home) => Home,
+  opts: { still?: boolean } = {},
+): Promise<PageHome> {
+  const h = await pageHome(page);
+  h.change.push(change);
+  if (opts.still) h.still = true;
+  return h;
 }
