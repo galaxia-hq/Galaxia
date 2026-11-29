@@ -32,8 +32,8 @@ import subprocess
 import time
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
-from harness_kit import Call, Fact, Facts, Harness, Part
-from harness_kit.base import HOOK_PATH
+from galaxia.agents.harnesses import Call, Fact, Facts, Harness, Part
+from galaxia.agents.harnesses.base import HOOK_PATH
 
 from .adaptor import CHANNEL
 from .call_ag import HUNG_UP, READ, call_ag, keep_read, read_of, report_measured

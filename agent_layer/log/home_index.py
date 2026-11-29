@@ -44,7 +44,7 @@ import threading
 import time
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
-import harness_kit
+from galaxia.agents import harnesses
 from home_kit import home as paths
 from home_kit import store
 
@@ -491,7 +491,7 @@ class Index:
                 typed = got[2]
                 text = "" if typed is not None else ((got[0] if got[0] else data.readable(got[1])) or "")
                 stored = data._seconds(got[3])
-        said = typed if typed is not None else harness_kit.words(text, harness)[1]
+        said = typed if typed is not None else harnesses.words(text, harness)[1]
         c["msg"] = [row, harness, " ".join(said.split())[:600] or None, stored]
         return c["msg"][2], c["msg"][3]
 

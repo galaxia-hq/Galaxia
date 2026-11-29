@@ -46,7 +46,7 @@ function newHome(): string {
 function env(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) out[k] = v;
-  for (const k of ["AG_ACTOR", "AG_PLATFORM", "AG_COMMAND", "ANTHROPIC_BASE_URL"]) delete out[k];
+  for (const k of ["AG_ACTOR", "AG_PLATFORM", "GALAXIA_STUB_HARNESS", "ANTHROPIC_BASE_URL"]) delete out[k];
   out.GALAXIA_DAEMON_STOPS_WITH_PLATFORM = "1"; // its agent daemon stopped with the test's platform
   Object.assign(out, appsEnv()); // no index of apps (e2e/apps.ts)
   out.PATH = `${bin}${path.delimiter}${out.PATH}`;

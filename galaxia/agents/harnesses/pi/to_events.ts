@@ -19,7 +19,7 @@
  * ids, timestamps, usage or signatures.
  */
 
-import { contentId, type Event, isObject } from "../../../tools/ag_connection/protocol.ts";
+import { contentId, type Event, isObject } from "../../../../ag/integrations/tools/ag_connection/protocol.ts";
 
 // The event types the policies expect: the standard five, and the model's own reasoning.
 export const USER_MESSAGE = "user_message";

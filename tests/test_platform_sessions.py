@@ -20,7 +20,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from home_kit import store  # noqa: E402
+from home_kit import own, store  # noqa: E402
 from application_layer.server import application_side, avatars, hiding, saved, seen, server, tasks, titles  # noqa: E402
 from application_layer.server import store as application_store  # noqa: E402
 from application_layer.server.apps import organize  # noqa: E402
@@ -35,8 +35,8 @@ from agent_layer.state.live import Hub  # noqa: E402
 from agent_layer.api import Invalid, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.api.types import Contributions, ToolServer  # noqa: E402
-import harness_kit  # noqa: E402
-from harness_kit.base import Box  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.harnesses.base import Box  # noqa: E402
 from home_kit import home as platform_home  # noqa: E402
 import socket_mode  # noqa: E402
 
@@ -101,9 +101,17 @@ class SessionsBase(unittest.TestCase):
             fh.write(FAKE_AG)
         self.log = os.path.join(self.tmp.name, "fake.log")
         self.claude = os.path.join(self.tmp.name, "claude")       # Claude Code's own folder: its records (none, unless put)
-        self.env = unittest.mock.patch.dict(os.environ, {"AG_COMMAND": f"{sys.executable} {fake}", "FAKE_AG_LOG": self.log,
+        self.env = unittest.mock.patch.dict(os.environ, {"GALAXIA_STUB_HARNESS": f"{sys.executable} {fake}", "FAKE_AG_LOG": self.log,
                                                          "FAKE_AG_DELAY": "0", "CLAUDE_CONFIG_DIR": self.claude})
         self.env.start()
+        self.holds = []                           # each `hold` the runtime asks (the context code's, in its process)
+
+        def held(gatherer, session_id, pid, yields):
+            self.holds.append(["hold", gatherer, session_id, "--pid", str(pid), "--yields" if yields else "--keeps"])
+            return True                           # it has the session (where the OS cannot tell a process: always)
+        self.hold = unittest.mock.patch.object(sessions, "hold", side_effect=held)
+        self.hold.start()
+        self.addCleanup(self.hold.stop)
         self.chat("headless")                     # a message to the agent with no screen; ChatTerminalTest: the default
         self.s = sessions.Sessions()
 
@@ -167,11 +175,8 @@ class SessionsBase(unittest.TestCase):
         self.fail("timed out")
 
     def held(self):
-        try:
-            with open(self.log + ".home") as fh:
-                return [json.loads(line) for line in fh]
-        except OSError:
-            return []
+        """What the runtime asked of the context code, `ag home ...`'s way: each `hold`."""
+        return list(self.holds)
 
     def session(self, sid):
         return next(x for x in self.s.list() if x["session_id"] == sid)
@@ -355,9 +360,11 @@ class AgentTest(SessionsBase):
         self.assertNotIn("ANTHROPIC_BASE_URL", env)
         self.assertNotIn("CLAUDECODE", env)
         self.assertNotIn("CLAUDE_CODE_SESSION_ID", env)
-        self.assertEqual((env["PATH"], env["AG_HOME"]), ("/bin", platform_home.HOME))
-        own = sessions.agent_env({"ANTHROPIC_BASE_URL": "https://gateway.example.com"})   # the user's own: kept
-        self.assertEqual(own["ANTHROPIC_BASE_URL"], "https://gateway.example.com")
+        self.assertEqual((env["PATH"], env["AG_HOME"]), (f"{own.bin_folder()}:/bin", platform_home.HOME))  # its ag first
+        mine = sessions.agent_env({"ANTHROPIC_BASE_URL": "https://gateway.example.com"})   # the user's own: kept
+        self.assertEqual(mine["ANTHROPIC_BASE_URL"], "https://gateway.example.com")
+        agy = sessions.agent_env({"GOOGLE_GEMINI_BASE_URL": "http://127.0.0.1:4213/h/g/l/256000"})   # any harness's
+        self.assertNotIn("GOOGLE_GEMINI_BASE_URL", agy)
 
     def test_nor_as_part_of_a_codex_session_it_runs_inside(self):
         inside = {"CODEX_THREAD_ID": "019a", "CODEX_TOOL_CALL_ID": "call_1", "CODEX_SANDBOX": "seatbelt",
@@ -365,7 +372,7 @@ class AgentTest(SessionsBase):
         env = sessions.agent_env(inside)
         for v in ("CODEX_THREAD_ID", "CODEX_TOOL_CALL_ID", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED"):
             self.assertNotIn(v, env)
-        self.assertEqual(env["PATH"], "/bin")
+        self.assertEqual(env["PATH"], f"{own.bin_folder()}:/bin")
 
 
 @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
@@ -415,7 +422,7 @@ class TerminalTest(SessionsBase):
         self.assertIn("fake terminal 100x30 tty=True term=xterm-256color alt=1", self.screen(sid))     # Claude Code's classic screen
         run = self.logged()[0]
         self.assertNotIn("-p", run["argv"])
-        self.assertEqual(run["argv"][:4], ["--quiet", "--gatherer", "g", "claude"])   # ag's notes not on its screen
+        self.assertEqual(run["argv"][:3], ["--gatherer", "g", "claude"])   # its class's launch: notes in its log, not its screen
         self.assertEqual(run["argv"][-2:], ["--session-id", sid])
         self.assertEqual(os.path.realpath(run["cwd"]), os.path.realpath(self.work))   # macOS: /var is /private/var
         self.assertEqual(self.session(sid)["status"], "terminal")
@@ -429,7 +436,7 @@ class TerminalTest(SessionsBase):
         self.s.stop(sid)
         self.started(sid)                                    # no record yet: a new session still
         self.s.stop(sid)
-        record = os.path.join(self.claude, "projects", harness_kit.claude.project_key(self.work), sid + ".jsonl")
+        record = os.path.join(self.claude, "projects", harnesses.claude.facts.project_key(self.work), sid + ".jsonl")
         os.makedirs(os.path.dirname(record))
         with open(record, "w") as fh:
             fh.write(json.dumps({"type": "user", "sessionId": sid}) + "\n")
@@ -446,7 +453,7 @@ class TerminalTest(SessionsBase):
         self.s.send(sid, "hello")                                        # chat is "headless" here
         self.until(lambda: "fake terminal" in self.screen(sid))
         run = self.logged()[0]
-        self.assertEqual(run["argv"][3:6], ["--channel", sid, "antigravity"])
+        self.assertEqual(run["argv"][2:5], ["--channel", sid, "antigravity"])
         self.assertEqual(run["argv"][-1], "--prompt-interactive=hello")  # agy takes no prompt after `--`
         i = run["argv"].index("--add-dir")                               # its directory its workspace, trusted or not
         self.assertEqual(run["argv"][i + 1], self.session(sid)["cwd"])
@@ -454,7 +461,7 @@ class TerminalTest(SessionsBase):
     def test_a_terminal_asked_for_full_screen_runs_the_screen_its_settings_choose(self):
         sid = self.s.create("g", self.work)["session_id"]
         self.assertFalse(self.session(sid)["fullscreen"])
-        classic = harness_kit.get("claude").screen_env(False)                  # the platform's own environment classic
+        classic = harnesses.get("claude").screen_env(False)                  # the platform's own environment classic
         with unittest.mock.patch.dict(os.environ, classic):
             self.s.terminal(sid, 100, 30, fullscreen=True)
         self.until(lambda: "fake terminal" in self.screen(sid))
@@ -806,7 +813,7 @@ class ChatTerminalTest(SessionsBase):
         self.until(lambda: "fake terminal" in self.screen(sid))
         self.assertIn("fake terminal 90x25 tty=True term=xterm-256color alt=None", self.screen(sid))
         [argv] = self.argvs()
-        self.assertEqual(argv[:4], ["--quiet", "--gatherer", "g", "claude"])
+        self.assertEqual(argv[:3], ["--gatherer", "g", "claude"])
         self.assertEqual(argv[-4:], ["--session-id", sid, "--", "-p is not an option\nhere"])   # after --: the prompt
         self.assertIsNone(self.agent(sid))                             # no agent with no screen
         with open(sessions.log_path(sid)) as fh:
@@ -838,7 +845,7 @@ class ChatTerminalTest(SessionsBase):
         self.s.terminal(sid)
         self.until(lambda: len(self.argvs()) == 2)
         self.assertEqual(trusted(), {"hasTrustDialogAccepted": True})
-        self.assertEqual(self.argvs()[1][:4], ["--quiet", "--gatherer", "g", "claude"])   # nothing added to its command
+        self.assertEqual(self.argvs()[1][:3], ["--gatherer", "g", "claude"])   # nothing added to its command
         os.remove(settings)                                              # it could not: started all the same, and said
         self.s.stop(sid)
         self.s.terminal(sid)
@@ -1010,7 +1017,7 @@ class ChatToolsTest(SessionsBase):
     def test_a_harness_that_takes_no_mcp_server_is_not_waited_for(self):
         """A tool server its harness does not take as an MCP server (`taken_tools`: none): nothing to wait for, the
         message on its command line."""
-        with unittest.mock.patch.object(type(sessions.harness_kit.get("claude")), "mcp_args", lambda h, name, url: None):
+        with unittest.mock.patch.object(type(sessions.harnesses.get("claude")), "mcp_args", lambda h, name, url: None):
             sid = self.s.create("g", self.work)["session_id"]
             self.s.send(sid, "hi", 90, 25)
             [argv] = self.until(self.argvs)
@@ -1454,10 +1461,21 @@ class HomeTest(SessionsBase):
 
 
 class GathererTest(SessionsBase):
+    """A new group made by the context code, in the platform's process (what `ag new` does), with the home's catalog's
+    default policy and pollers."""
+
+    def setUp(self):
+        super().setUp()
+        from ag.ag_harness.home import TEMPLATE
+        self.catalog = TEMPLATE + "\n"                     # ag's settings' catalog, as config.toml always has it
+        self.chat("headless")
+
     def test_a_new_gatherer_is_made_by_ag_and_listed_with_no_actors(self):
         self.assertEqual(sessions.new_gatherer("fresh"), {"name": "fresh"})
         g = next(x for x in data.home([])["gatherers"] if x["name"] == "fresh")
-        self.assertEqual((g["policy"], g["agents"]), ("p", []))
+        self.assertEqual((g["policy"], g["agents"]), ("proactive_context_manager", []))
+        with open(os.path.join(platform_home.gatherer_dir("fresh"), "gatherer.toml")) as fh:
+            self.assertIn('pollers = ["file_changes"]', fh.read())       # [pollers] default
 
     def test_what_it_refuses(self):
         sessions.new_gatherer("fresh")
@@ -1598,6 +1616,9 @@ class EndpointTest(SessionsBase):
         self.assertIn("event: none", none)
 
     def test_a_gatherer_made_from_the_page(self):
+        from ag.ag_harness.home import TEMPLATE
+        self.catalog = TEMPLATE + "\n"                     # ag's settings' catalog, as config.toml always has it
+        self.chat("headless")
         self.assertEqual(self.post("/api/gatherers", {"name": "fresh"}), (200, {"name": "fresh"}))
         self.assertEqual(self.post("/api/gatherers", {"name": "fresh"})[0], 400)
         home = json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))

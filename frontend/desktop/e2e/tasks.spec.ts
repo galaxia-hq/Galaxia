@@ -39,7 +39,7 @@ x.putImageData(im, 0, 0);
 function env(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) out[k] = v;
-  for (const k of ["AG_ACTOR", "AG_PLATFORM", "AG_COMMAND", "ANTHROPIC_BASE_URL"]) delete out[k];
+  for (const k of ["AG_ACTOR", "AG_PLATFORM", "GALAXIA_STUB_HARNESS", "ANTHROPIC_BASE_URL"]) delete out[k];
   out.GALAXIA_DAEMON_STOPS_WITH_PLATFORM = "1"; // its agent daemon stopped with the test's platform
   Object.assign(out, appsEnv(true)); // no index of apps; the Browser app (e2e/apps.ts)
   return out;
@@ -183,8 +183,8 @@ test.beforeAll(async () => {
   site = `http://127.0.0.1:${(siteServer.address() as AddressInfo).port}/`;
   port = await ports.platform();
   ports.keepApps(home);
-  const withAg = { ...env(), AG_COMMAND: `${PYTHON} -m ag.cli` };
-  platform = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
+  const stubbed = { ...env(), GALAXIA_STUB_HARNESS: "1" }; // the stub in every harness's place: nothing real run
+  platform = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: stubbed,
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
   await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
   // a Browser with an agent of its own, and a second Browser attached to that agent too
@@ -291,8 +291,8 @@ test("its pages shown again after the page is reloaded, and after the platform r
     const gone = new Promise((r) => platform!.once("exit", r));
     platform!.kill();
     await gone;
-    const withAg = { ...env(), AG_COMMAND: `${PYTHON} -m ag.cli` };
-    platform = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
+    const stubbed = { ...env(), GALAXIA_STUB_HARNESS: "1" }; // the stub in every harness's place: nothing real run
+    platform = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: stubbed,
       stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
     await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
     await page.reload();

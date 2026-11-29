@@ -6,8 +6,8 @@ call that runs a script calling other tools (codex's code mode) is one call to i
 others: `opened` reads them out of it (the harness's `script_results`), for what they do to files."""
 from typing import Dict, List, Optional, Tuple
 
-import harness_kit
-from harness_kit import MODELS, Harness, ToolCall
+from galaxia.agents import harnesses
+from galaxia.agents.harnesses import MODELS, Harness, ToolCall
 
 
 def _parts(harness: Harness, items) -> list:
@@ -19,7 +19,7 @@ def reader(items, harness: Optional[Harness] = None) -> Optional[Harness]:
     or a result among them; None: none does."""
     if harness is not None:
         return harness
-    for h in harness_kit.HARNESSES.values():
+    for h in harnesses.HARNESSES.values():
         try:
             if any(p.tool is not None or p.result is not None for p in _parts(h, items)):
                 return h

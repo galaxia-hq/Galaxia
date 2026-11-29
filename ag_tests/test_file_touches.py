@@ -18,9 +18,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from ag.integrations.tools.ag_orchestrator.file_touches import Files, check as ck, watch  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.file_touches.calls import calls_in, last_results, results_in  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.file_touches.calls import opened  # noqa: E402
-import harness_kit  # noqa: E402
-from harness_kit.claude import tool_call  # noqa: E402
-from harness_kit.shell import (  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.harnesses.claude.facts import tool_call  # noqa: E402
+from galaxia.agents.harnesses.shell import (  # noqa: E402
     opened_script, script_calls, script_output, script_prints_result, shell_changes, shell_reads, read_only)
 
 # As codex 0.164 wrote it live: its code-mode script (`exec`), and what the call gave back
@@ -33,7 +33,7 @@ class CommandsTest(unittest.TestCase):
     """A call read from its words and output alone: what was found wrong in real sessions."""
 
     def test_a_command_is_read_once_each_caller_given_lists_of_its_own(self):
-        from harness_kit import shell
+        from galaxia.agents.harnesses import shell
         command = "cd sub && echo 1 > a.txt; cat <<'EOF' > b.txt\nhi\nEOF"
         shell._parsed.cache_clear()
         first = shell._simple_commands(command)
@@ -250,7 +250,7 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(results_in(ran), {"c1": ("x\n", False)})               # as the command printed it
         said = [{"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "ls"}}]},
                 {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": "x\nShell cwd was reset to /r"}]}]
-        self.assertEqual(results_in(said, harness_kit.get("claude")), {"t": ("x", False)})
+        self.assertEqual(results_in(said, harnesses.get("claude")), {"t": ("x", False)})
 
 
 def until(test, timeout=5.0):
@@ -414,7 +414,7 @@ class HookTest(unittest.TestCase):
         return {(t["call_id"], os.path.basename(t["path"]), t["how"]): t for t in sent[0]["touches"]}
 
     def test_claude_code(self):
-        from ag.integrations.harnesses.claude.ag_orchestrator import context_manager as claude_ag
+        from galaxia.agents.harnesses.claude import hook as claude_ag
         from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients
         server = Server()
         hook = claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda g: server), log=lambda g, l: None, count="off")
@@ -440,7 +440,7 @@ class HookTest(unittest.TestCase):
         self.assertEqual(got["t1", "b.py", "modified"]["detail"]["hunks"][0]["new"], ["z = 4"])
 
     def test_codex(self):
-        from ag.integrations.harnesses.codex.ag_orchestrator import context_manager as codex_ag
+        from galaxia.agents.harnesses.codex import hook as codex_ag
         from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients
         server = Server()
         hook = codex_ag.CodexContextManager(ag_clients=AgClients(lambda g: server), log=lambda g, l: None)
@@ -459,7 +459,7 @@ class HookTest(unittest.TestCase):
         self.assertEqual(set(got), {("c0", "a.py", "hit"), ("c1", "b.py", "modified")})
 
     def test_off(self):
-        from ag.integrations.harnesses.claude.ag_orchestrator import context_manager as claude_ag
+        from galaxia.agents.harnesses.claude import hook as claude_ag
         from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients
         hook = claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda g: Server()), log=lambda g, l: None, files="off")
         self.assertIsNone(hook.files)
@@ -508,7 +508,7 @@ class CodeModeTest(unittest.TestCase):
                  {"type": "custom_tool_call_output", "call_id": "c1", "output": SCRIPT_OUT},
                  {"type": "function_call", "call_id": "f1", "name": "exec_command", "arguments": json.dumps({"cmd": "ls"})},
                  {"type": "function_call_output", "call_id": "f1", "output": "a"}]
-        calls, results = opened(calls_in(items), results_in(items), harness_kit.get("codex"))
+        calls, results = opened(calls_in(items), results_in(items), harnesses.get("codex"))
         self.assertEqual({k: (v.name, v.view["shape"]) for k, v in calls.items()},
                          {"c1": ("exec_command", "shell"), "f1": ("exec_command", "shell")})
         self.assertEqual(results["c1"], ("two\n", False))                    # the output under codex's head

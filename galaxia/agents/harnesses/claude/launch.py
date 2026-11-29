@@ -1,5 +1,5 @@
-"""Claude Code's launcher, ClaudeLauncher, for `ag claude ...`: Claude Code, its Anthropic API pointed at a
-hook server that calls the context manager (its setup, setup.py), for this run only:
+"""How Claude Code is started (its class's `launch`, for the runtime's agents and `ag claude ...` alike): Claude
+Code, its Anthropic API pointed at a hook server that runs its hook (hook.py), for this run only:
 
     ANTHROPIC_BASE_URL = "http://127.0.0.1:<port>[/h/<gatherer>][/l/<limit>]<path>"
 
@@ -54,12 +54,11 @@ import threading
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
-from ag.cli.launch import Launch, Launcher, LaunchError, Run
-from harness_kit.base import HOOK_PATH
-from harness_kit.claude import permission_hook_settings
-from .hook_servers import HookServers, config_part
+from ..base import HOOK_PATH
+from ..hook_servers import HookServers, config_part
+from ..launching import Launch, LaunchError, Run
+from .facts import permission_hook_settings
 
-SETUP = "ag.integrations.harnesses.claude.setup.setup"     # Claude Code's setup: the hook server with its hook
 DEFAULT_API = "https://api.anthropic.com"
 FIRST_PARTY = ("api.anthropic.com",)                    # hosts Claude Code's tool search works with
 SESSION_HEADER = "x-claude-code-session-id"             # the trace files each call under its session
@@ -348,72 +347,53 @@ def harness_limit(args: List[str], env: Dict[str, str], settings: Dict[str, Any]
     return at, source
 
 
-class ClaudeLauncher(Launcher):
-    defaults = {"command": ["claude"], "upstream": "", "port": 4113, "log_dir": "", "trace_root": "", "system_messages": "", "env": {},
-                "permission_hook": True}
+def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
+    """Claude Code, ANTHROPIC_BASE_URL pointed at the hook server -- started if none with its upstream is running (not
+    in a dry run)."""
+    args, session = session_args(run.args, run.env, run.cwd or os.getcwd())   # before anything starts
+    origin, path = upstream_of(settings, run.env)
+    log_dir = os.path.expanduser(str(settings.get("log_dir") or ""))
+    trace_root = os.path.expanduser(str(settings.get("trace_root") or ""))
+    port = int(settings["port"])
+    options = {"adaptor": run.adaptor} if run.adaptor else {}
+    first_party = urlsplit(origin).hostname in FIRST_PARTY
+    if settings.get("system_messages"):                 # else the hook's own: by the request's model
+        options["system_messages"] = str(settings["system_messages"])
+    notes = [f"model trace: {trace_root}"] if trace_root else []
+    server_url, runs = HookServers(home).serving(
+        h.hook, origin, port, run.dry_run, f"Claude Code's API already points at a hook server ag started ({origin}); "
+        f"run Claude Code through ag with its own API address", log_dir, options, trace_root=trace_root,
+        thread_headers=(SESSION_HEADER,))
+    if run.dry_run:
+        notes.append(f"hook server: {server_url}{'' if runs else ' (not started: dry run)'} -> {origin}")
+    command = list(run.command)
+    limit, how = harness_limit(args, run.env, claude_settings(run.env),
+                               lambda: probe(command, args, run.env))
+    config = run.env.get("CLAUDE_CONFIG_DIR") or os.environ.get("CLAUDE_CONFIG_DIR")
+    folder = os.path.abspath(os.path.expanduser(config)) if config else None
+    # its run, the process it runs as (`run.pid`): a call it drops is the hook's to tell an Esc from its process ending
+    # (its terminal closed), which keeps the message (the hook's `failed`)
+    url = base_url(server_url, run.gatherer, path, limit, folder, None if run.dry_run or not run.pid else str(run.pid))
+    notes.append(f"ANTHROPIC_BASE_URL={url} -> {origin}{path}")
+    if settings.get("permission_hook", True) not in (False, "off", "false", 0):
+        hook = base_url(server_url, run.gatherer, HOOK_PATH, None, folder)
+        args, refused = with_settings(args, permission_hook_settings(hook))
+        notes.append(refused or f"its permission prompts reported to {hook} (the permission_hook setting)")
+    notes.append(f"Claude Code's own limit: {limit} tokens, {how}; the context manager keeps under it")
+    if options.get("system_messages"):
+        notes.append(f"system messages: {options['system_messages']} (the system_messages setting)")
+    env = {**run.env, "ANTHROPIC_BASE_URL": url}
+    if first_party and "ENABLE_TOOL_SEARCH" not in run.env:
+        env["ENABLE_TOOL_SEARCH"] = "true"
+        notes.append("ENABLE_TOOL_SEARCH=true (the hook server forwards to Anthropic's API)")
+    if HINT_HEADERS not in run.env:
+        env[HINT_HEADERS] = "true"
+    return Launch([*run.command, *args], env, notes, session)
 
-    def __init__(self, settings: Dict[str, Any], home: str):
-        super().__init__(settings, home)
-        self.servers = HookServers(home)
 
-    def launch(self, run: Run) -> Launch:
-        """Claude Code, ANTHROPIC_BASE_URL pointed at the hook server -- started if none with its upstream
-        is running (not in a dry run)."""
-        args, session = session_args(run.args, run.env, getattr(run, "cwd", None) or os.getcwd())   # before anything starts
-        origin, path = upstream_of(self.settings, run.env)
-        log_dir = os.path.expanduser(str(self.settings.get("log_dir") or ""))
-        trace_root = os.path.expanduser(str(self.settings.get("trace_root") or ""))
-        port = int(self.settings["port"])
-        options = {"adaptor": run.adaptor} if run.adaptor else {}
-        first_party = urlsplit(origin).hostname in FIRST_PARTY
-        if self.settings.get("system_messages"):            # else the hook's own: by the request's model
-            options["system_messages"] = str(self.settings["system_messages"])
-        notes = [f"model trace: {trace_root}"] if trace_root else []
-        server_url, runs = self.servers.serving(
-            SETUP, origin, port, run.dry_run, f"Claude Code's API already points at a hook server ag started ({origin}); "
-            f"run Claude Code through ag with its own API address", log_dir, options, trace_root=trace_root,
-            thread_headers=(SESSION_HEADER,))
-        if run.dry_run:
-            notes.append(f"hook server: {server_url}{'' if runs else ' (not started: dry run)'} -> {origin}")
-        command = list(run.command)
-        limit, how = harness_limit(args, run.env, claude_settings(run.env),
-                                   lambda: probe(command, args, run.env))
-        config = run.env.get("CLAUDE_CONFIG_DIR") or os.environ.get("CLAUDE_CONFIG_DIR")
-        folder = os.path.abspath(os.path.expanduser(config)) if config else None
-        # its run, this process, which Claude Code is once ag execs it: a call it drops is the hook's to tell an Esc
-        # from its process ending (its terminal closed), which keeps the message (the hook's `failed`)
-        url = base_url(server_url, run.gatherer, path, limit, folder, None if run.dry_run else str(os.getpid()))
-        notes.append(f"ANTHROPIC_BASE_URL={url} -> {origin}{path}")
-        if self.settings.get("permission_hook", True) not in (False, "off", "false", 0):
-            hook = base_url(server_url, run.gatherer, HOOK_PATH, None, folder)
-            args, refused = with_settings(args, permission_hook_settings(hook))
-            notes.append(refused or f"its permission prompts reported to {hook} (the permission_hook setting)")
-        notes.append(f"Claude Code's own limit: {limit} tokens, {how}; the context manager keeps under it")
-        if options.get("system_messages"):
-            notes.append(f"system messages: {options['system_messages']} (the system_messages setting)")
-        env = {**run.env, "ANTHROPIC_BASE_URL": url}
-        if first_party and "ENABLE_TOOL_SEARCH" not in run.env:
-            env["ENABLE_TOOL_SEARCH"] = "true"
-            notes.append("ENABLE_TOOL_SEARCH=true (the hook server forwards to Anthropic's API)")
-        if HINT_HEADERS not in run.env:
-            env[HINT_HEADERS] = "true"
-        return Launch([*run.command, *args], env, notes, session)
-
-    def describe(self, env: Dict[str, str]) -> List[str]:
-        try:
-            origin, path = upstream_of(self.settings, env)
-        except LaunchError as exc:
-            return [f"API: {exc}"]
-        return [f"API: {origin}{path}"]
-
-    def status(self) -> List[str]:
-        """The hook servers ag started for Claude Code, one line each."""
-        return self.servers.status(SETUP)
-
-    def stop(self) -> List[str]:
-        """Stop the hook servers ag started for Claude Code."""
-        return self.servers.stop_all(SETUP)
-
-    def serving(self) -> List[str]:
-        """The addresses of the hook servers ag started for Claude Code."""
-        return [s.url for s in self.servers.of(SETUP)]
+def describe(settings: Dict[str, Any], env: Dict[str, str]) -> List[str]:
+    try:
+        origin, path = upstream_of(settings, env)
+    except LaunchError as exc:
+        return [f"API: {exc}"]
+    return [f"API: {origin}{path}"]

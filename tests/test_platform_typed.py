@@ -1,6 +1,6 @@
 """What the user writes to Claude Code while it works (data.py's `typed` and `meanwhile`): read from the queue Claude
 Code writes to its own record of the session the moment it changes -- which ag's hook follows, recording what it says
-as events (harness_kit.claude's Record; ag's session_files.py, played here by followed.py) -- long before ag stores the
+as events (galaxia.agents.harnesses.claude.facts's Record; ag's session_files.py, played here by followed.py) -- long before ag stores the
 message with the turn's next call; and in the Chat view, part of the turn it was written in."""
 import json
 import os
@@ -17,8 +17,8 @@ import chat_backend  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from home_kit import home as platform_home  # noqa: E402
 from followed import Followed, insert, schema  # noqa: E402
-from harness_kit import claude as claude_rules  # noqa: E402
-from harness_kit.base import Follower, follow  # noqa: E402
+from galaxia.agents.harnesses.claude import facts as claude_rules  # noqa: E402
+from galaxia.agents.harnesses.base import Follower, follow  # noqa: E402
 from test_platform_files import asked, call, note, result, said  # noqa: E402
 
 SESSION = "0e1d2c3b-0000-4000-8000-000000000002"

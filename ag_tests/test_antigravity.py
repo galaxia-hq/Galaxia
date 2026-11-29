@@ -1,5 +1,5 @@
 """The antigravity harness: Antigravity's CLI (agy) on its Gemini API route -- its calls and contents as harness_kit
-reads them (harness_kit/antigravity.py), its contents as the context manager's events and back (adaptor/), a Gemini
+reads them (galaxia/agents/harnesses/agy/facts.py), its contents as the context manager's events and back (adaptor/), a Gemini
 stream's answer as the hook server reads it (trace.py's `gemini_response`), and the launcher's arguments. The shapes
 are agy 1.4.12's, from a live run, trimmed."""
 
@@ -9,15 +9,15 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import harness_kit  # noqa: E402
-from harness_kit import Action, CallKind, Kind  # noqa: E402
-from ag.cli.launch import LaunchError  # noqa: E402
-from ag.integrations.harnesses.antigravity.adaptor.adaptor import AntigravityAdaptor  # noqa: E402
-from ag.integrations.harnesses.antigravity.adaptor.to_messages import ag_message  # noqa: E402
-from ag.integrations.harnesses.antigravity.setup.launch import instructions_of, session_args  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.harnesses import Action, CallKind, Kind  # noqa: E402
+from galaxia.agents.harnesses.launching import LaunchError  # noqa: E402
+from galaxia.agents.harnesses.agy.adaptor import AntigravityAdaptor  # noqa: E402
+from galaxia.agents.harnesses.agy.adaptor import ag_message  # noqa: E402
+from galaxia.agents.harnesses.agy.launch import instructions_of, session_args  # noqa: E402
 from ag.integrations.tools.hook_server.trace import response_of, streamed_of  # noqa: E402
 
-AGY = harness_kit.get("antigravity")
+AGY = harnesses.get("antigravity")
 CONVERSATION = "73dbf702-17a8-4782-a076-b522c70d64ff"
 SYSTEM = ("<identity>\nYou are Antigravity.\n</identity>\n<user_information>\nThe USER's OS version is linux.\n"
           "Command Working Directory: /work/here\nConversation ID: " + CONVERSATION + "\n</user_information>")
@@ -76,7 +76,7 @@ class ReadTest(unittest.TestCase):
         self.assertEqual([p.kind for p in AGY.read(items)], [Kind.REASONING, Kind.AGENT])
 
     def test_words_unwrapped_by_any_harness(self):
-        self.assertEqual(harness_kit.words(USER["parts"][0]["text"]), (Kind.USER, "Create hello.txt"))
+        self.assertEqual(harnesses.words(USER["parts"][0]["text"]), (Kind.USER, "Create hello.txt"))
 
     def test_command(self):
         self.assertEqual(AGY.command("s1", resume=True, model="m", permission_mode="acceptEdits"),
@@ -89,7 +89,7 @@ class ReadTest(unittest.TestCase):
                          ["--add-dir", "/w/new folder", "--conversation", "s1"])
         self.assertNotIn("--add-dir", AGY.command("s1"))
         for name in ("claude", "codex"):                     # theirs: as they were, the directory not an option
-            h = harness_kit.get(name)
+            h = harnesses.get(name)
             self.assertEqual(h.command("s1", model="m", cwd="/w"), h.command("s1", model="m"))
 
 
@@ -268,7 +268,7 @@ class DerivedTest(unittest.TestCase):
         self.assertEqual(got[0][2]["label"], "Math Calculator")
 
     def test_where_a_calls_new_pieces_begin(self):
-        from harness_kit.antigravity import answer_start
+        from galaxia.agents.harnesses.agy.facts import answer_start
         items = AGY.items([USER, ASK, ANSWERED, NOTICE])
         self.assertEqual(answer_start(items), 1)
         self.assertEqual(answer_start(AGY.items([USER])), 0)
@@ -293,7 +293,7 @@ class AnswerTest(unittest.TestCase):
 
 def agy_screen(box_row, cursor=True):
     """agy's screen as its message box shows (its prompt row between two rules), the cursor in it or hidden."""
-    from harness_kit.screen import Screen
+    from galaxia.agents.harnesses.screen import Screen
     screen = Screen(60, 8)
     rule_ = "─" * 60
     rows = ["  Antigravity CLI 1.4.12", "> earlier message", "  answer", rule_, box_row, rule_, "? for shortcuts"]
@@ -303,9 +303,9 @@ def agy_screen(box_row, cursor=True):
 
 class BoxTest(unittest.TestCase):
     def test_its_message_box(self):
-        self.assertEqual(AGY.box(agy_screen(">")), harness_kit.Box.EMPTY)
-        self.assertEqual(AGY.box(agy_screen("> half a messa")), harness_kit.Box.HOLDS)
-        self.assertEqual(AGY.box(agy_screen(">", cursor=False)), harness_kit.Box.AWAY)     # a dialog has the keys
+        self.assertEqual(AGY.box(agy_screen(">")), harnesses.Box.EMPTY)
+        self.assertEqual(AGY.box(agy_screen("> half a messa")), harnesses.Box.HOLDS)
+        self.assertEqual(AGY.box(agy_screen(">", cursor=False)), harnesses.Box.AWAY)     # a dialog has the keys
 
 
 def varint(n):
@@ -392,7 +392,7 @@ class RecordTest(unittest.TestCase):
         AGY.rename(CONVERSATION, "New  name", env={"HOME": os.path.join(self.dir, "home")})
         with open(os.path.join(base, "annotations", f"{CONVERSATION}.pbtxt")) as fh:
             self.assertEqual(fh.read(), 'title:"New name"\n')
-        with self.assertRaises(harness_kit.RenameError):
+        with self.assertRaises(harnesses.RenameError):
             AGY.rename("0" * 36, "x", env={"HOME": os.path.join(self.dir, "home")})
         self.assertEqual(AGY.rename_command("New\nname"), "/rename New name")
         del home
@@ -406,8 +406,8 @@ class InstructionsTest(unittest.TestCase):
 
     def test_kept_by_the_run_and_read_by_the_hook(self):
         import tempfile
-        from ag.integrations.harnesses.antigravity.ag_orchestrator import told as read
-        from ag.integrations.harnesses.antigravity.setup import told
+        from galaxia.agents.harnesses.agy import hook as read
+        from galaxia.agents.harnesses.agy import launch as told
         home = tempfile.mkdtemp()
         self.assertEqual(told.path(home, "1"), read.path(home, "1"))          # each side's copy of where it is
         told.keep(home, "12345", "be brief")
@@ -419,8 +419,8 @@ class InstructionsTest(unittest.TestCase):
 
     def test_the_runs_directory_kept_beside_them(self):
         import tempfile
-        from ag.integrations.harnesses.antigravity.ag_orchestrator import told as read
-        from ag.integrations.harnesses.antigravity.setup import told
+        from galaxia.agents.harnesses.agy import hook as read
+        from galaxia.agents.harnesses.agy import launch as told
         home = tempfile.mkdtemp()
         self.assertEqual(told.path(home, "1", "cwd"), read.path(home, "1", "cwd"))
         told.keep(home, "12345", "/w/proj", "cwd")
@@ -438,18 +438,44 @@ class InstructionsTest(unittest.TestCase):
         import tempfile
         from types import SimpleNamespace
         from unittest import mock
-        from ag.cli.launch import Run
-        from ag.integrations.harnesses.antigravity.ag_orchestrator import told as read
-        from ag.integrations.harnesses.antigravity.setup.launch import AntigravityLauncher
+        from galaxia.agents import harnesses
+        from galaxia.agents.harnesses.hook_servers import HookServers
+        from galaxia.agents.harnesses.launching import Run
+        from galaxia.agents.harnesses.agy import hook as read
         home, work = tempfile.mkdtemp(), tempfile.mkdtemp()
-        launcher = AntigravityLauncher({"command": ["agy"], "port": 4213, "env": {}}, home)
-        with mock.patch.object(launcher.servers, "running", return_value=[]), \
-                mock.patch.object(launcher.servers, "start", return_value=SimpleNamespace(url="http://127.0.0.1:9")):
-            got = launcher.launch(Run(["--add-dir", work, "--mode", "auto"], ["agy"], {"GEMINI_API_KEY": "k"}, "g", work))
+        agy = harnesses.get("antigravity")
+        with mock.patch.object(HookServers, "running", return_value=[]), \
+                mock.patch.object(HookServers, "start", return_value=SimpleNamespace(url="http://127.0.0.1:9")):
+            got = agy.launch(Run(["--add-dir", work, "--mode", "auto"], ["agy"], {"GEMINI_API_KEY": "k"}, "g", work,
+                                 pid=os.getpid()), {**agy.defaults}, home)
         self.assertIn(f"/r/{os.getpid()}", got.env["GOOGLE_GEMINI_BASE_URL"])
         self.assertEqual(got.argv[-4:], ["--add-dir", work, "--mode", "auto"])        # agy's own: passed on
         reader = read.Told(home)
         self.assertEqual((reader.cwd(str(os.getpid())), reader.of(str(os.getpid()))), (work, None))
+
+    def test_its_own_limit_is_stated_for_the_context_manager_to_keep_under(self):
+        """agy compacts by itself at 256,000 tokens whatever its model's window (its class's OWN_LIMIT): its launch
+        states that in the hook's URL (/l/), as Claude Code's and codex's do, and the hook server reads it as the run's
+        limit, for the context manager to keep its contexts under it."""
+        import tempfile
+        from types import SimpleNamespace
+        from unittest import mock
+        from galaxia.agents import harnesses
+        from galaxia.agents.harnesses.hook_servers import HookServers
+        from galaxia.agents.harnesses.launching import Run
+        from ag.integrations.tools.hook_server.hook_server import actor_of, limit_of, route_of, run_of
+        agy = harnesses.get("antigravity")
+        self.assertEqual(agy.OWN_LIMIT, 256_000)
+        with mock.patch.object(HookServers, "running", return_value=[]), \
+                mock.patch.object(HookServers, "start", return_value=SimpleNamespace(url="http://127.0.0.1:9")):
+            got = agy.launch(Run([], ["agy"], {"GEMINI_API_KEY": "k"}, "g", tempfile.mkdtemp(), channel="c1", pid=77),
+                             {**agy.defaults}, tempfile.mkdtemp())
+        path = got.env["GOOGLE_GEMINI_BASE_URL"].split("127.0.0.1:9", 1)[1] + "/v1beta/models/m:generateContent"
+        label, path = route_of(path)
+        run, path = run_of(path)
+        actor, path = actor_of(path)
+        limit, path = limit_of(path)
+        self.assertEqual((label, run, actor, limit, path), ("g", "77", "c1", 256_000, "/v1beta/models/m:generateContent"))
 
 
 class FakeClient:
@@ -473,17 +499,17 @@ class FakeClient:
 
 class SetupOptionsTest(unittest.TestCase):
     def test_the_options_setup_offers_build_the_hook(self):
-        # setup.py's `--option factory=... --option path=...`, as the hook server builds the hook with them
-        from ag.integrations.harnesses.antigravity.setup import setup
+        # the hook server's `--option factory=... --option path=...`, as it builds the class's hook with them
+        from galaxia.agents import harnesses
         from ag.integrations.tools.hook_server.hook_server import load_hook
-        hook = load_hook(setup.HOOK, {"factory": "my.module:make", "path": os.pathsep.join(["/a", "/b"]), "files": "off"})
+        hook = load_hook(harnesses.get("antigravity").hook, {"factory": "my.module:make", "path": os.pathsep.join(["/a", "/b"]), "files": "off"})
         self.assertEqual(hook.ag_clients.make("g").args, ["--factory", "my.module:make", "--path", "/a", "--path", "/b"])
 
 
 class HookTest(unittest.TestCase):
     def setUp(self):
         import tempfile
-        from ag.integrations.harnesses.antigravity.ag_orchestrator import context_manager as agy_ag
+        from galaxia.agents.harnesses.agy import hook as agy_ag
         from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients
         self.home = tempfile.mkdtemp()
         self.clients = {}
@@ -521,7 +547,7 @@ class HookTest(unittest.TestCase):
         self.assertEqual(got["contents"][0]["parts"][0]["text"].count("MANAGED"), 1)
 
     def test_a_runs_instructions_after_the_system_instruction(self):
-        from ag.integrations.harnesses.antigravity.setup import told
+        from galaxia.agents.harnesses.agy import launch as told
         told.keep(self.home, "77", "You coordinate the actors.")
         got, _ = self.call([USER], run="77")
         self.assertEqual(got["systemInstruction"]["parts"][-1], {"text": "\n\nYou coordinate the actors."})
@@ -530,7 +556,7 @@ class HookTest(unittest.TestCase):
 
     def test_a_call_naming_no_directory_has_the_runs(self):
         # agy in a folder it does not trust, its first message given: no workspace, no `Command Working Directory`
-        from ag.integrations.harnesses.antigravity.setup import told
+        from galaxia.agents.harnesses.agy import launch as told
         told.keep(self.home, "77", "/started/here", "cwd")
         none_named = SYSTEM.replace("Command Working Directory: /work/here\n",
                                     "The user does not have any active workspace.\n")

@@ -1,12 +1,13 @@
-"""The hook servers ag starts (for codex, and for Claude Code through its own hook_servers.py): a
-harness's setup run as `python -m <setup> --port P --upstream U`, each relaying to one upstream,
-detached so that it outlives the run that started it and later runs share it.
+"""The hook servers a harness's launch starts (Claude Code's, codex's, agy's: a harness class's `hook`): ag's hook
+server (ag/integrations/tools/hook_server/hook_server.py) running the harness's hook, `python -m
+ag.integrations.tools.hook_server.hook_server --hook <its hook> --port P --upstream U`, each relaying to one upstream,
+detached so that it outlives the run that started it and later runs share it: one per harness kind and upstream, on
+the first free port from the harness's `port` setting.
 
-Each is recorded in <home>/hook_server/<port>.json (<home> the context manager's:
-its pid, port, upstream and setup), its output in
-<home>/logs/hook_servers/<port>.log. A run finds the live one with
-its setup and upstream, or starts one on the first free port from the one
-asked for.
+Each is recorded in <home>/hook_server/<port>.json (<home> the context manager's: its pid, port, upstream and hook),
+its output in <home>/logs/hook_servers/<port>.log. A run finds the live one with its hook and upstream, or starts one.
+A record that is not one of these (an older ag's, which named a module to run, `setup`) is not read: its server is
+neither found nor stopped here.
 """
 
 import base64
@@ -20,8 +21,11 @@ import time
 from dataclasses import asdict, dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from harness_kit.processes import running
-from ag.cli.launch import REPO, LaunchError
+from .launching import REPO, LaunchError
+from .processes import running
+
+#: What a hook server runs: ag's, given the harness's hook.
+SERVER = "ag.integrations.tools.hook_server.hook_server"
 
 
 @dataclass
@@ -29,7 +33,7 @@ class HookServer:
     port: int
     pid: int
     upstream: str
-    setup: str                      # the module run, e.g. ag.integrations.harnesses.codex.setup.setup
+    hook: str                       # the hook it runs, e.g. galaxia.agents.harnesses.codex.hook:CodexContextManager
     log_dir: str = ""
     options: Dict[str, str] = field(default_factory=dict)   # its --option KEY=VALUE, e.g. the adaptor
     trace_root: str = ""            # its --trace-root: every model call traced there (hook_server/trace.py)
@@ -111,59 +115,59 @@ class HookServers:
         return found
 
 
-    def of(self, setup: str) -> List[HookServer]:
-        """The running hook servers one harness's `setup` started. Every harness's are recorded in the same directory,
+    def of(self, hook: str) -> List[HookServer]:
+        """The running hook servers one harness's `hook` started. Every harness's are recorded in the same directory,
         so a launcher's `ag status` and `ag stop` take only these."""
-        return [s for s in self.running() if s.setup == setup]
+        return [s for s in self.running() if s.hook == hook]
 
-    def status(self, setup: str) -> List[str]:
-        """`ag status`: `setup`'s hook servers, one line each."""
+    def status(self, hook: str) -> List[str]:
+        """`ag status`: `hook`'s hook servers, one line each."""
         return [f"hook server :{s.port}  pid {s.pid}  -> {s.upstream}"
                 + (f"  logs {s.log_dir}" if s.log_dir else "")
                 + f"  output {self.log(s.port)}"
-                for s in self.of(setup)]
+                for s in self.of(hook)]
 
-    def serving(self, setup: str, upstream: str, port: int, dry_run: bool, looped: str, log_dir: str = "",
+    def serving(self, hook: str, upstream: str, port: int, dry_run: bool, looped: str, log_dir: str = "",
                 options: Optional[Dict[str, str]] = None, **start) -> Tuple[str, bool]:
-        """A launcher's hook server for `setup` relaying to `upstream` -> (its URL, whether it runs): in a dry run, the
+        """A launcher's hook server for `hook` relaying to `upstream` -> (its URL, whether it runs): in a dry run, the
         one found, else where one would start (`port`), none started; otherwise the one found or started (`start`'s
         other arguments: trace_root, thread_headers). LaunchError (`looped`, what to say) when `upstream` is itself a
         hook server ag started -- the harness pointed at one already -- or when it does not start."""
         if dry_run:
-            found = self.find(setup, upstream, log_dir, options, start.get("trace_root", ""))
+            found = self.find(hook, upstream, log_dir, options, start.get("trace_root", ""))
             return (found.url, True) if found else (f"http://127.0.0.1:{port}", False)
         if any(upstream == s.url for s in self.running()):
             raise LaunchError(looped)
         try:
-            return self.start(setup, upstream, port, log_dir, options, **start).url, True
+            return self.start(hook, upstream, port, log_dir, options, **start).url, True
         except RuntimeError as exc:
             raise LaunchError(str(exc)) from exc
 
-    def stop_all(self, setup: str) -> List[str]:
-        """`ag stop`: `setup`'s hook servers stopped, one line each."""
+    def stop_all(self, hook: str) -> List[str]:
+        """`ag stop`: `hook`'s hook servers stopped, one line each."""
         stopped = []
-        for s in self.of(setup):
+        for s in self.of(hook):
             self.stop(s)
             stopped.append(f"stopped the hook server :{s.port} (-> {s.upstream})")
         return stopped
 
-    def find(self, setup: str, upstream: str, log_dir: str = "",
+    def find(self, hook: str, upstream: str, log_dir: str = "",
              options: Optional[Dict[str, str]] = None, trace_root: str = "") -> Optional[HookServer]:
         for server in self.running():
-            if (server.setup, server.upstream, server.log_dir, server.options, server.trace_root) == \
-                    (setup, upstream, log_dir, dict(options or {}), trace_root) and _listening(server.port):
+            if (server.hook, server.upstream, server.log_dir, server.options, server.trace_root) == \
+                    (hook, upstream, log_dir, dict(options or {}), trace_root) and _listening(server.port):
                 return server
         return None
 
 
-    def start(self, setup: str, upstream: str, port: int, log_dir: str = "",
+    def start(self, hook: str, upstream: str, port: int, log_dir: str = "",
               options: Optional[Dict[str, str]] = None, timeout: float = 15.0,
               trace_root: str = "", thread_headers: Sequence[str] = ("thread-id", "session-id")) -> HookServer:
-        """The live hook server `setup` runs, relaying to `upstream`, started if
+        """The live hook server `hook` runs, relaying to `upstream`, started if
         there is none. With `trace_root`, it traces every model call there, each under the thread
         the first of `thread_headers` it carries names (codex's, by default)."""
         options = dict(options or {})
-        server = self.find(setup, upstream, log_dir, options, trace_root)
+        server = self.find(hook, upstream, log_dir, options, trace_root)
         if server:
             return server
         taken = {s.port for s in self.running()}
@@ -172,7 +176,8 @@ class HookServers:
         os.makedirs(self.directory, exist_ok=True)
         os.makedirs(self.logs, exist_ok=True)
         log = self.log(port)
-        argv = [os.environ.get("AG_PYTHON") or sys.executable, "-m", setup, "--port", str(port), "--upstream", upstream]
+        argv = [os.environ.get("AG_PYTHON") or sys.executable, "-m", SERVER, "--hook", hook, "--port", str(port),
+                "--upstream", upstream]
         if log_dir:
             argv += ["--log-dir", log_dir]
         if trace_root:
@@ -187,7 +192,7 @@ class HookServers:
             except PermissionError:          # Windows: a job that may not be left
                 proc = subprocess.Popen(argv, cwd=REPO, env=env, stdin=subprocess.DEVNULL, stdout=out,
                                         stderr=subprocess.STDOUT, **_detached(breakaway=False))
-        server = HookServer(port, proc.pid, upstream, setup, log_dir, options, trace_root)
+        server = HookServer(port, proc.pid, upstream, hook, log_dir, options, trace_root)
         with open(os.path.join(self.directory, f"{port}.json"), "w", encoding="utf-8") as fh:
             json.dump(asdict(server), fh)
         deadline = time.time() + timeout

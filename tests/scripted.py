@@ -15,7 +15,7 @@ from ag.ag_harness.server import serve
 from ag.ag_harness.server.__main__ import server_for
 from ag.ag_harness.store import paths
 from ag.ag_interface import LLM
-from ag.integrations.harnesses.codex.adaptor import to_events as codex
+from galaxia.agents.harnesses.codex import adaptor as codex
 
 DEV = {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": "instructions"}]}
 

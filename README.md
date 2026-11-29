@@ -2,7 +2,7 @@
 
 Galaxia runs coding agents (Claude Code, Codex, Antigravity, OpenCode, Pi) and the applications around them: the
 platform, its apps, and the tools agents call. It is built on ag, the context manager (`ag/`), and harness_kit, what
-is known of each harness (`harness_kit/`).
+is known of each harness (`galaxia/agents/harnesses/`).
 
 It is organized in two layers, described in [DESIGN.md](DESIGN.md):
 
@@ -24,7 +24,7 @@ agent layer and core (DESIGN.md, "Steps 16-21: one repo, the plan").
 ```
 ag/                  ag, the context manager: the `ag` command, the hook servers and the store, the policies and
                      pollers, each harness's integration (ag/integrations/)
-harness_kit/         what is true of each harness without ag: its calls, its own text, its tools (harness_kit/DESIGN.md)
+galaxia/agents/harnesses/         what is true of each harness without ag: its calls, its own text, its tools (galaxia/agents/harnesses/DESIGN.md)
 agent_layer/         the agent layer: runs agents, keeps what each is doing, coordinates them; agent_layer.api is
                      the one way in
 application_layer/   the application layer:

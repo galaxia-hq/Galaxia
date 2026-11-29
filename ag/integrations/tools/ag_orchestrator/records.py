@@ -42,7 +42,7 @@ import time
 import uuid
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from harness_kit.base import Fact, Facts
+from galaxia.agents.harnesses.base import Fact, Facts
 
 from .adaptor import CHANNEL
 

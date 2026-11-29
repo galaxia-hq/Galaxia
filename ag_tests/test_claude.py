@@ -1,6 +1,6 @@
 """The claude harness: Claude Code's Anthropic Messages API messages as the context manager's
-events and back (`ag/integrations/harnesses/claude/adaptor/`), and the hook that routes its model
-calls (`ag/integrations/harnesses/claude/ag_orchestrator/context_manager.py`). Behind the hook, a fake
+events and back (`galaxia/agents/harnesses/claude/adaptor.py`), and the hook that routes its model
+calls (`galaxia/agents/harnesses/claude/hook.py`). Behind the hook, a fake
 server client; nothing of the context manager is imported here."""
 
 import asyncio
@@ -12,11 +12,13 @@ from unittest import mock
 from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from ag.integrations.harnesses.claude.adaptor import to_events as claude  # noqa: E402
-from ag.integrations.harnesses.codex.setup.hook_servers import HookServers  # noqa: E402
-from ag.integrations.harnesses.claude.adaptor import to_messages as back  # noqa: E402
-from ag.integrations.harnesses.claude.adaptor.adaptor import ClaudeAdaptor  # noqa: E402
-from ag.integrations.harnesses.claude.ag_orchestrator import context_manager as claude_ag  # noqa: E402
+from galaxia.agents.harnesses.claude import adaptor as claude  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.harnesses.hook_servers import HookServers  # noqa: E402
+from galaxia.agents.harnesses.launching import Run  # noqa: E402
+from galaxia.agents.harnesses.claude import adaptor as back  # noqa: E402
+from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
+from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients  # noqa: E402
 
 USER_MESSAGE, AGENT_MESSAGE, TOOL_CALL, TOOL_OUTPUT, CONTEXT, AGENT_REASONING = claude.OUTPUTS
@@ -1070,7 +1072,7 @@ class GatewayTest(unittest.TestCase):
             claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda gatherer: FakeClient()), system_messages="x")
 
     def test_the_launcher_passes_the_setting_only_when_set(self):
-        from ag.integrations.harnesses.claude.setup import launch
+        from galaxia.agents.harnesses.claude import launch as launch
         seen = []
 
         class Servers:
@@ -1079,16 +1081,16 @@ class GatewayTest(unittest.TestCase):
             def running(self):
                 return []
 
-            def start(self, setup, upstream, port, log_dir, options, **kw):
+            def start(self, hook, upstream, port, log_dir, options, **kw):
                 seen.append(dict(options))
                 return SimpleNamespace(url="http://127.0.0.1:4113")
+        claude = harnesses.get("claude")
         for setting, want in (("", None), ("keep", "keep"), ("user", "user")):
-            launcher = launch.ClaudeLauncher({**launch.ClaudeLauncher.defaults, "upstream": "http://127.0.0.1:4011",
-                                              "system_messages": setting}, "/tmp/home")
-            launcher.servers = Servers()
-            with mock.patch.object(launch, "probe", lambda *a: None):       # no Claude Code to ask
-                launcher.launch(SimpleNamespace(args=[], command=["claude"], env={}, gatherer="h", adaptor="",
-                                                dry_run=False))
+            with mock.patch.object(launch, "probe", lambda *a: None), \
+                    mock.patch.object(launch, "HookServers", lambda home: Servers()):   # no Claude Code to ask
+                launch.launch(claude, Run([], ["claude"], {}, "h", "/tmp"),
+                              {**claude.defaults, "upstream": "http://127.0.0.1:4011", "system_messages": setting},
+                              "/tmp/home")
             self.assertEqual(seen[-1].get("system_messages"), want, setting)
 
 
@@ -1135,7 +1137,7 @@ class TraceAnswerTest(unittest.TestCase):
 
 class LauncherTraceTest(unittest.TestCase):
     def test_trace_root_is_handed_to_the_hook_server_with_claude_codes_session_header(self):
-        from ag.integrations.harnesses.claude.setup import launch
+        from galaxia.agents.harnesses.claude import launch as launch
         seen = {}
 
         class Servers:
@@ -1147,18 +1149,18 @@ class LauncherTraceTest(unittest.TestCase):
             def start(self, *args, **kwargs):
                 seen.update(args=args, kwargs=kwargs)
                 return SimpleNamespace(url="http://127.0.0.1:4113")
-        launcher = launch.ClaudeLauncher({**launch.ClaudeLauncher.defaults, "trace_root": "/tmp/tr",
-                                          "upstream": "https://api.anthropic.com"}, "/tmp/home")
-        launcher.servers = Servers()
-        run = SimpleNamespace(args=["-p", "hi"], command=["claude"], env={}, gatherer="h", adaptor="", dry_run=False)
-        with mock.patch.object(launch, "probe", lambda *a: None):           # no Claude Code to ask
-            out = launcher.launch(run)
+        claude = harnesses.get("claude")
+        run = Run(["-p", "hi"], ["claude"], {}, "h", "/tmp")
+        with mock.patch.object(launch, "probe", lambda *a: None), \
+                mock.patch.object(launch, "HookServers", lambda home: Servers()):   # no Claude Code to ask
+            out = launch.launch(claude, run, {**claude.defaults, "trace_root": "/tmp/tr",
+                                              "upstream": "https://api.anthropic.com"}, "/tmp/home")
         self.assertEqual(seen["kwargs"]["trace_root"], "/tmp/tr")
         self.assertEqual(seen["kwargs"]["thread_headers"], ("x-claude-code-session-id",))
         self.assertIn("model trace: /tmp/tr", out.notes)
 
     def test_claude_code_is_asked_to_say_what_each_call_is(self):
-        from ag.integrations.harnesses.claude.setup import launch
+        from galaxia.agents.harnesses.claude import launch as launch
 
         class Servers:
             serving = HookServers.serving                  # the real one, over these
@@ -1171,11 +1173,11 @@ class LauncherTraceTest(unittest.TestCase):
         for upstream, env, want in (("https://api.anthropic.com", {}, "true"),
                                     ("http://127.0.0.1:4011", {}, "true"),          # any upstream
                                     ("http://127.0.0.1:4011", {launch.HINT_HEADERS: "0"}, "0")):   # the user's own
-            launcher = launch.ClaudeLauncher({**launch.ClaudeLauncher.defaults, "upstream": upstream}, "/tmp/home")
-            launcher.servers = Servers()
-            run = SimpleNamespace(args=[], command=["claude"], env=env, gatherer="h", adaptor="", dry_run=False)
-            with mock.patch.object(launch, "probe", lambda *a: None):       # no Claude Code to ask
-                out = launcher.launch(run)
+            claude = harnesses.get("claude")
+            run = Run([], ["claude"], env, "h", "/tmp")
+            with mock.patch.object(launch, "probe", lambda *a: None), \
+                    mock.patch.object(launch, "HookServers", lambda home: Servers()):   # no Claude Code to ask
+                out = launch.launch(claude, run, {**claude.defaults, "upstream": upstream}, "/tmp/home")
             self.assertEqual(out.env["CLAUDE_CODE_GATEWAY_HINT_HEADERS"], want, (upstream, env))
 
 

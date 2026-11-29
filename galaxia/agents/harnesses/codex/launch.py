@@ -1,5 +1,5 @@
-"""codex's launcher, CodexLauncher, for `ag codex ...`: codex, its model provider pointed at a hook server that
-calls the context manager (its setup, setup.py), for this run only. ag finds the provider codex would use
+"""How codex is started (its class's `launch`, for the runtime's agents and `ag codex ...` alike): codex, its model
+provider pointed at a hook server that runs its hook (hook.py), for this run only. ag finds the provider codex would use
 and where it points, and overrides the one setting codex takes that provider's base_url from:
 
     "http://127.0.0.1:<port>[/h/<gatherer>][/r/<run>][/a/<channel>][/l/<limit>]<path>"
@@ -70,10 +70,9 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
-from ag.cli.launch import Launch, Launcher, LaunchError, Run
-from .hook_servers import HookServers, config_part
+from ..hook_servers import HookServers, config_part
+from ..launching import Launch, LaunchError, Run
 
-SETUP = "ag.integrations.harnesses.codex.setup.setup"      # codex's setup: the hook server with codex's hook
 OSS_URL = "CODEX_OSS_BASE_URL"
 COMPACT_LIMIT = "model_auto_compact_token_limit"        # the context size at which codex compacts by itself
 NO_COMPACTION = 10 ** 15                                # a limit no context reaches: codex never compacts by itself
@@ -372,57 +371,36 @@ def harness_limit(p: Plan, models: Callable[[], Dict[str, dict]]) -> Tuple[int, 
     return limit, f"{int(WINDOW_SHARE * 100)}% of {window} ({source})"
 
 
-class CodexLauncher(Launcher):
-    defaults = {"command": ["codex"], "provider": "", "port": 4013, "log_dir": "", "env": {}}
-    names_channel = True              # its thread's id is its own, known at its first call: /a/<channel>/
-    environment = (("AG_CODEX_AG_ROLE", "developer", "`user`: send the Gatherer's messages to Codex as user "
-                                                     "messages instead of developer messages."),)
+def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
+    """codex, its provider pointed at the hook server -- started if none with its upstream is running (not in a dry
+    run)."""
+    p = plan(run.args, settings, run.env)
+    p.limit, how = harness_limit(p, lambda: catalog(list(run.command), {**os.environ, **run.env,
+                                                                        "CODEX_HOME": p.codex_home}))
+    log_dir = os.path.expanduser(str(settings.get("log_dir") or ""))
+    port = int(settings["port"])
+    options = {"adaptor": run.adaptor} if run.adaptor else {}                  # the hook builds it
+    notes = list(p.notes)
+    p.run = None if run.dry_run or not run.pid else str(run.pid)               # the process codex runs as
+    p.actor = run.channel                                                      # its thread's channel, chosen
+    p.daemonless = takes(list(run.command), {**os.environ, **run.env}, NO_DAEMON)
+    p.home_set = bool(run.env.get("CODEX_HOME") or os.environ.get("CODEX_HOME"))
+    server_url, runs = HookServers(home).serving(
+        h.hook, p.upstream, port, run.dry_run, f"codex's provider {p.provider!r} already points at a hook server ag "
+        f"started ({p.upstream}); run codex through ag with its own provider", log_dir, options)
+    if run.dry_run:
+        notes.append(f"hook server: {server_url}{'' if runs else ' (not started: dry run)'} -> {p.upstream}")
+    notes.append(f"codex provider {p.provider}: {p.base_url(server_url, run.gatherer)} -> {p.upstream}{p.path}")
+    if p.compaction_off:
+        notes.append(f"codex's own automatic compaction: off for the run ({COMPACT_LIMIT}={NO_COMPACTION})")
+    notes.append(f"codex's own limit: {p.limit} tokens, {how}; the context manager keeps under it")
+    return Launch(p.argv(run.command, server_url, run.gatherer), p.env(run.env, server_url, run.gatherer), notes,
+                  p.session)
 
-    def __init__(self, settings: Dict[str, Any], home: str):
-        super().__init__(settings, home)
-        self.servers = HookServers(home)
 
-    def launch(self, run: Run) -> Launch:
-        """codex, its provider pointed at the hook server -- started if none
-        with its upstream is running (not in a dry run)."""
-        p = plan(run.args, self.settings, run.env)
-        p.limit, how = harness_limit(p, lambda: catalog(list(run.command), {**os.environ, **run.env,
-                                                                            "CODEX_HOME": p.codex_home}))
-        log_dir = os.path.expanduser(str(self.settings.get("log_dir") or ""))
-        port = int(self.settings["port"])
-        options = {"adaptor": run.adaptor} if run.adaptor else {}                  # the hook builds it
-        notes = list(p.notes)
-        p.run = None if run.dry_run else str(os.getpid())                          # codex's, once exec'd
-        p.actor = getattr(run, "channel", None)                                     # its thread's channel, chosen
-        p.daemonless = takes(list(run.command), {**os.environ, **run.env}, NO_DAEMON)
-        p.home_set = bool(run.env.get("CODEX_HOME") or os.environ.get("CODEX_HOME"))
-        server_url, runs = self.servers.serving(
-            SETUP, p.upstream, port, run.dry_run, f"codex's provider {p.provider!r} already points at a hook server ag "
-            f"started ({p.upstream}); run codex through ag with its own provider", log_dir, options)
-        if run.dry_run:
-            notes.append(f"hook server: {server_url}{'' if runs else ' (not started: dry run)'} -> {p.upstream}")
-        notes.append(f"codex provider {p.provider}: {p.base_url(server_url, run.gatherer)} -> {p.upstream}{p.path}")
-        if p.compaction_off:
-            notes.append(f"codex's own automatic compaction: off for the run ({COMPACT_LIMIT}={NO_COMPACTION})")
-        notes.append(f"codex's own limit: {p.limit} tokens, {how}; the context manager keeps under it")
-        return Launch(p.argv(run.command, server_url, run.gatherer), p.env(run.env, server_url, run.gatherer), notes,
-                      p.session)
-
-    def describe(self, env: Dict[str, str]) -> List[str]:
-        try:
-            p = plan([], self.settings, env)
-        except LaunchError as exc:
-            return [f"provider: {exc}"]
-        return [f"provider: {p.provider} ({p.codex_home}) -> {p.upstream}{p.path}"]
-
-    def status(self) -> List[str]:
-        """The hook servers ag started for codex, one line each."""
-        return self.servers.status(SETUP)
-
-    def stop(self) -> List[str]:
-        """Stop the hook servers ag started for codex."""
-        return self.servers.stop_all(SETUP)
-
-    def serving(self) -> List[str]:
-        """The addresses of the hook servers ag started for codex."""
-        return [s.url for s in self.servers.of(SETUP)]
+def describe(settings: Dict[str, Any], env: Dict[str, str]) -> List[str]:
+    try:
+        p = plan([], settings, env)
+    except LaunchError as exc:
+        return [f"provider: {exc}"]
+    return [f"provider: {p.provider} ({p.codex_home}) -> {p.upstream}{p.path}"]

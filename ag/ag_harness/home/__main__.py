@@ -54,7 +54,7 @@ import sys
 
 from ag.ag_interface import EventType, Property, property_column
 from ..store import paths, schema
-from . import CLI_MODELS, ConfigError, GathererConfig, home
+from . import CLI_MODELS, ConfigError, home
 
 
 def cmd_list(h) -> int:
@@ -150,22 +150,11 @@ def cmd_show(h, gatherer: str) -> int:
 
 
 def cmd_new(h, gatherer: str, policy, pollers, force: bool, none: bool = False) -> int:
-    path = h.gatherer_path(gatherer)
-    if os.path.exists(path) and not force:
-        print(f"{path} exists (--force to replace it)", file=sys.stderr)
+    try:
+        print(h.new_gatherer(gatherer, policy, pollers, force, none))
+    except ConfigError as exc:
+        print(exc, file=sys.stderr)
         return 1
-    policy = policy or h.default_policy()
-    spec = h.policies().get(policy)
-    if spec is None:
-        print(f"no policy {policy!r}; `list` shows them", file=sys.stderr)
-        return 1
-    chosen = [] if none else (list(pollers) if pollers else h.default_pollers())
-    unknown = [p for p in chosen if p not in h.pollers()]
-    if unknown:
-        print(f"no poller {', '.join(unknown)}; `list` shows them", file=sys.stderr)
-        return 1
-    h.write_gatherer(GathererConfig(gatherer, policy, chosen, {}, path))
-    print(path)
     return 0
 
 

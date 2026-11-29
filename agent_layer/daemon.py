@@ -474,6 +474,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         for name in ("SIGTERM", "SIGINT", "SIGHUP"):
             signal.signal(getattr(signal, name), lambda signum, frame: daemon.stopping.set())
         say(f"started on {home} (protocol {wire.hello()['protocol']})")
+        from galaxia.agents.harnesses import launching
+        for problem in launching.config_problems(os.path.join(home, "ag")):   # no agent of it starts until it is fixed
+            say(f"no agent of this harness can start: {problem}")
         daemon.run()
         return 0
     finally:

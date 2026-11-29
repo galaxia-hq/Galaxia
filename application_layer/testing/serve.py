@@ -31,7 +31,7 @@ from galaxia_app.app import CLOCK_ENV
 
 from . import home as homes
 from .apps import installed
-from .platform import SERVER_ENV, ag_command, server_env
+from .platform import SERVER_ENV, STUB_ENV, server_env
 
 STOP_WAIT = 30.0                # seconds the platform has to stop, its apps with it, before it is killed
 
@@ -56,7 +56,7 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
     group, no actor, no config.toml (no model set) -- in place of the test home."""
     for name in ("ANTHROPIC_BASE_URL", "AG_ACTOR", "AG_PLATFORM"):     # never the session's own it was started in
         os.environ.pop(name, None)
-    os.environ.setdefault("AG_COMMAND", ag_command())
+    os.environ.setdefault(STUB_ENV, "1")                         # its agents the stub: no real harness, no real session
     tmp = tempfile.mkdtemp(prefix="galaxia-test-home-")
     os.environ["AG_APPS_PATH"] = os.pathsep.join(
         p for p in (installed(apps, os.path.join(tmp, "apps")), os.environ.get("AG_APPS_PATH", "")) if p)

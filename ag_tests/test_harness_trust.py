@@ -12,8 +12,8 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import harness_kit  # noqa: E402
-from harness_kit.claude import trust_folder  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.harnesses.claude.facts import trust_folder  # noqa: E402
 
 TRUSTED = {"hasTrustDialogAccepted": True}
 
@@ -23,7 +23,7 @@ class CodexTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             folder = os.path.join(tmp, 'a "quoted" földer')
             os.makedirs(folder)
-            flag, value = harness_kit.get("codex").trust(folder)
+            flag, value = harnesses.get("codex").trust(folder)
         self.assertEqual(flag, "-c")
         self.assertTrue(value.startswith("projects={"), value)          # a table: the dotted key form does not count
         self.assertEqual(tomllib.loads(value), {"projects": {os.path.realpath(folder): {"trust_level": "trusted"}}})
@@ -31,7 +31,7 @@ class CodexTest(unittest.TestCase):
 
 class AntigravityTest(unittest.TestCase):
     def test_nothing_more_than_its_command_s_add_dir(self):
-        agy = harness_kit.get("antigravity")
+        agy = harnesses.get("antigravity")
         self.assertEqual(agy.trust("/w"), [])
         self.assertEqual(agy.command("s", cwd="/w")[:2], ["--add-dir", "/w"])
 
@@ -99,7 +99,7 @@ class ClaudeSettingsTest(unittest.TestCase):
     def test_its_lock_waited_for_and_never_broken(self):
         lock = self.path + ".lock"
         os.mkdir(lock)                                                       # a Claude Code writing it
-        with self.assertRaisesRegex(harness_kit.TrustError, "locked"):
+        with self.assertRaisesRegex(harnesses.TrustError, "locked"):
             trust_folder(self.path, self.sub, wait=0.2)
         self.assertTrue(os.path.isdir(lock))                                 # left to its holder
         self.assertNotIn(self.sub, self.read()["projects"])
@@ -111,18 +111,18 @@ class ClaudeSettingsTest(unittest.TestCase):
 
     def test_a_missing_or_unreadable_file_is_left_as_it_is(self):
         os.remove(self.path)
-        with self.assertRaisesRegex(harness_kit.TrustError, "no settings file"):
+        with self.assertRaisesRegex(harnesses.TrustError, "no settings file"):
             trust_folder(self.path, self.sub)
         self.assertFalse(os.path.exists(self.path))                          # Claude Code makes it, on its first run
         with open(self.path, "w") as fh:
             fh.write("{not json")
-        with self.assertRaises(harness_kit.TrustError):
+        with self.assertRaises(harnesses.TrustError):
             trust_folder(self.path, self.sub)
         with open(self.path) as fh:
             self.assertEqual(fh.read(), "{not json")
 
     def test_the_harness_trusts_it_in_the_file_its_environment_names_not_the_home_folder(self):
-        claude = harness_kit.get("claude")
+        claude = harnesses.get("claude")
         self.assertEqual(claude.trust(self.sub, {"CLAUDE_CONFIG_DIR": self.root, "HOME": "/nowhere"}), [])
         self.assertEqual(self.read()["projects"][self.sub], TRUSTED)
         os.rename(self.path, os.path.join(self.root, "home.json"))
@@ -132,7 +132,7 @@ class ClaudeSettingsTest(unittest.TestCase):
         claude.trust(self.repo, {"HOME": home})                              # ~/.claude.json, of its HOME
         with open(os.path.join(home, ".claude.json")) as fh:
             self.assertEqual(json.load(fh)["projects"][self.repo], TRUSTED)
-        with self.assertRaisesRegex(harness_kit.TrustError, "home folder"):
+        with self.assertRaisesRegex(harnesses.TrustError, "home folder"):
             claude.trust(home, {"HOME": home})                               # it trusts that for a session at a time
 
 

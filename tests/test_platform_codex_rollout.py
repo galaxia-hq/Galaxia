@@ -1,5 +1,5 @@
 """Codex's own record of a thread, its rollout -- followed by ag's hook, what it says recorded as events
-(harness_kit.codex's Rollout; ag's session_files.py, played here by followed.py) -- and what the platform makes of it: a turn over, interrupted or
+(galaxia.agents.harnesses.codex.facts's Rollout; ag's session_files.py, played here by followed.py) -- and what the platform makes of it: a turn over, interrupted or
 stopped on an error where ag heard nothing; a question asked in its terminal, answered or dismissed there; one asked
 as the turn goes on; the plan a Plan-mode turn proposed, which its terminal asks whether to implement; the subagents
 and commands it left running -- and the keys that answer each from the page (answers.py), typed into the platform's
@@ -29,7 +29,7 @@ from agent_layer.state import follow  # noqa: E402
 from agent_layer.state import step as reducer  # noqa: E402
 from home_kit import home as platform_home  # noqa: E402
 from followed import Followed, schema as bare_db  # noqa: E402
-from harness_kit import codex as codex_rules  # noqa: E402
+from galaxia.agents.harnesses.codex import facts as codex_rules  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 
 THREAD = "01a17625-344f-7ce2-8c1e-dd7931e0e2d3"

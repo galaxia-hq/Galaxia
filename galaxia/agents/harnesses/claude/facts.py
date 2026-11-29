@@ -30,10 +30,10 @@ import unicodedata
 import zlib
 from typing import Dict, List, Optional, Tuple
 
-from .base import (Action, AnswerError, Box, Call, CallKind, Fact, Facts, Follower, Harness, Kind, Part, RenameError,
+from ..base import (Action, AnswerError, Box, Call, CallKind, Fact, Facts, Follower, Harness, Kind, Part, RenameError,
                    SaveError, Shape, ToolCall, ToolResult, TrustError, ask_arg, one_line, other_view, output_of, picked,
                    seconds, tool_title, typed_in)
-from .base import AT_DENY, menu_of, permission_choice, rule
+from ..base import AT_DENY, menu_of, permission_choice, rule
 
 # ---------------------------------------------------------------- Claude Code's own text, in the user's name
 

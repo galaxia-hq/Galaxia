@@ -1,24 +1,21 @@
 """ag's command line; see the package's docstring (`ag --help`)."""
 
-import json
 import os
 import re
 import shlex
 import shutil
-import sqlite3
 import subprocess
 import sys
 from typing import Dict, List, Optional
 
+from galaxia.agents.harnesses import launching
+from galaxia.agents.harnesses.launching import LaunchError, Run
+
 from . import __doc__ as USAGE
 from . import config, usage
-from .launch import LaunchError, Run, adaptor_declarations, load_launcher, resolve_adaptor
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the directory that holds ag/
 GATHERER = re.compile(r"^[A-Za-z0-9._-]+$")
-#: The modules an agent's own Python imports (ag/cli/pylib: agapps, the apps from a script), on PYTHONPATH in every
-#: session ag starts -- after what PYTHONPATH already holds, so nothing of the agent's project is shadowed.
-PYLIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pylib")
 #: `--gatherer .` (or `[cli] gatherer = "."`): no shared gatherer, one per harness session, named as the harness names it.
 PER_SESSION = "."
 
@@ -64,12 +61,6 @@ def parse(argv: List[str]):
     return opts, "help", []
 
 
-def with_pylib(pythonpath: Optional[str]) -> str:
-    """`pythonpath` with PYLIB at its end, once."""
-    held = [p for p in (pythonpath or "").split(os.pathsep) if p]
-    return os.pathsep.join(held if PYLIB in held else [*held, PYLIB])
-
-
 def python_env() -> Dict[str, str]:
     return {"AG_HOME": config.home(),
             "PYTHONPATH": os.pathsep.join(p for p in (REPO, os.environ.get("PYTHONPATH")) if p)}
@@ -110,85 +101,10 @@ def prepare_gatherer(gatherer: str, policy: Optional[str], pollers: List[str], n
                       f"edit {config_path} to change them")
 
 
-def launcher(harness: str, settings):
-    """The harness's launcher, from its entry in config.toml ([cli.harnesses.<harness>]),
-    built with its settings."""
-    entry = settings["harnesses"][harness]
-    if not entry.get("launcher"):
-        raise AgError(f"[cli.harnesses.{harness}] names no launcher in {config.path()}")
-    cls = load_launcher(str(entry["launcher"]))
-    return cls(config.harness(settings, harness, cls.defaults), config.home())
-
-
-def shown(event_type: dict) -> str:
-    """An event type as a problem shows it: its name, and its properties
-    (`!`: required, `*`: identifying)."""
-    props = [p["name"] + ("!" if p.get("required") else "") + ("*" if p.get("identifies") else "")
-             for p in event_type.get("properties", [])]
-    return event_type["name"] + (f" ({', '.join(props)})" if props else "")
-
-
-def contract_problems(harness: str, adaptor: str, gatherer: Optional[str], opts) -> List[str]:
-    """Why the policy this run would use cannot take what the adaptor and the
-    gatherer's pollers output -- nothing, if it can. It takes an event type it
-    declares, with the properties it declares, and every one it requires:
-    an adaptor's or a poller's events carry the properties it sets
-    (`properties`)."""
-    args = ["contract", *(["--gatherer", gatherer] if gatherer else []),
-            *(["--policy", opts["policy"]] if opts["policy"] else []),
-            *poller_args(opts["pollers"], opts["no_pollers"])]
-    got = home_cli(args, capture=True)
-    if got.returncode != 0:
-        raise AgError((got.stderr or got.stdout).strip() or "the home could not say what this run takes")
-    contract = json.loads(got.stdout)
-    if contract.get("llm_problem"):
-        raise AgError(contract["llm_problem"])
-    if not contract.get("model", True):
-        say("no LLM model set: the Gatherer's calls will fail until one is -- "
-            "`ag model gemini/gemini-3.8-flash`, say (or AG_LLM_MODEL)")
-    types = {t["name"]: t for t in contract["event_types"]}
-    declared = adaptor_declarations(adaptor)
-    adaptor_name = declared.get("name") or adaptor
-    problems, mismatched = [], []
-    extra = sorted(set(declared["outputs"]) - set(types))
-    if extra:
-        problems.append(f"adaptor {adaptor_name} outputs: {', '.join(extra)}")
-    for poller, outputs in contract["pollers"].items():
-        extra = sorted(set(outputs) - set(types))
-        if extra:
-            problems.append(f"poller {poller} outputs: {', '.join(extra)}")
-    sources = [(f"adaptor {adaptor_name}", declared["outputs"], declared.get("properties") or [])]
-    sets = contract.get("poller_properties", {})
-    sources += [(f"poller {poller}", outputs, sets.get(poller, [])) for poller, outputs in contract["pollers"].items()]
-    for source, outputs, sets in sources:
-        for name in outputs:
-            if name not in types:
-                continue
-            props = {p["name"]: p.get("required") for p in types[name].get("properties", [])}
-            undeclared = sorted(set(sets) - set(props))
-            missing = sorted(p for p, required in props.items() if required and p not in sets)
-            if undeclared:
-                mismatched.append(f"{source} sets {', '.join(undeclared)} on {name}, which declares "
-                                  f"{', '.join(props) or 'no property'}")
-            if missing:
-                mismatched.append(f"{source} does not set {', '.join(missing)}, which {name} requires")
-    if mismatched:
-        problems = problems + mismatched
-    if problems:
-        where = {"default": "the pollers are [pollers] default: choose others with --poller (or --no-pollers), or change it",
-                 "gatherer": f"the pollers are the gatherer's: edit its gatherer.toml (`ag home show {gatherer}`)",
-                 "given": "the pollers are the ones --poller named"}.get(contract.get("pollers_from"), "")
-        problems = [f"the policy {contract['policy']} does not take what this run would send it:",
-                    *(f"  {p}" + ("" if p in mismatched else f"   (not among {contract['policy']}'s event types)")
-                      for p in problems),
-                    f"{contract['policy']} takes: {', '.join(shown(t) for t in contract['event_types'])}",
-                    *([where] if contract["pollers"] and where else [])]
-    return problems
-
-
 def launch(harness: str, args: List[str], opts, settings) -> int:
-    """Run the harness as its launcher says, once the policy is known to take
-    what its adaptor and pollers output."""
+    """Run the harness through the one launch path (galaxia/agents/harnesses/launching.py) -- its class, its settings,
+    the policy known to take what its adaptor and pollers output, its own launch, its session claimed for this process
+    -- then exec it: this process becomes the harness."""
     gatherer = opts["gatherer"] or settings["defaults"].get("gatherer") or config.DEFAULT_GATHERER
     gatherer = None if gatherer == PER_SESSION else gatherer
     if gatherer and not GATHERER.match(gatherer):
@@ -197,44 +113,24 @@ def launch(harness: str, args: List[str], opts, settings) -> int:
         raise AgError("--no-pollers and --poller: one or the other")
     if (opts["policy"] or opts["pollers"] or opts["no_pollers"]) and not gatherer:
         raise AgError("--policy, --poller and --no-pollers make a named gatherer, not one per session (--gatherer .)")
-    entry = settings["harnesses"][harness]
-    if not entry.get("adaptor"):
-        raise AgError(f"[cli.harnesses.{harness}] names no adaptor in {config.path()}")
-    adaptor = resolve_adaptor(str(entry["adaptor"]))
-    try:
-        the_launcher = launcher(harness, settings)
-        problems = contract_problems(harness, adaptor, gatherer, opts)
-    except LaunchError as exc:
-        raise AgError(str(exc)) from exc
-    if problems:
-        raise AgError("\n    ".join(problems))
-
-    section = the_launcher.settings
-    env = {**os.environ, **extra_env(section), "AG_HOME": config.home()}
-    env["PYTHONPATH"] = with_pylib(env.get("PYTHONPATH"))
-    if env.pop("AG_GATHERER", None):
-        # The harness's setup falls back on it; with ag, the gatherer is --gatherer's or [cli] gatherer's alone.
-        say("AG_GATHERER is ignored under ag (it is not passed on): use --gatherer, or [cli] gatherer")
-    run = Run(args, [os.path.expanduser(str(c)) for c in section["command"]], env, gatherer, os.getcwd(),
-              opts["dry_run"], adaptor, opts["channel"])
-    if gatherer and (opts["policy"] or opts["pollers"] or opts["no_pollers"]) and not run.dry_run:
+    dry = opts["dry_run"]
+    if gatherer and (opts["policy"] or opts["pollers"] or opts["no_pollers"]) and not dry:
         prepare_gatherer(gatherer, opts["policy"], opts["pollers"], opts["no_pollers"], opts["quiet"])
+    run = Run(args, [], dict(os.environ), gatherer, os.getcwd(), dry, channel=opts["channel"],
+              pid=None if dry else os.getpid())                  # the harness, once exec'd, runs as this process
     try:
-        out = the_launcher.launch(run)
-        if not run.channel and out.session and gatherer and the_launcher.names_channel:
-            kept = paired_channel(gatherer, out.session)          # a session a platform kept under its own id,
-            if kept and kept != out.session:                      # resumed here: kept there still
-                run.channel = kept
-                out = the_launcher.launch(run)
+        out = launching.launch(harness, run, config.home(), settings["harnesses"][harness], policy=opts["policy"],
+                               pollers=opts["pollers"], no_pollers=opts["no_pollers"])
     except LaunchError as exc:
         raise AgError(str(exc)) from exc
-    if not opts["quiet"]:                    # what ag set up; its problems and warnings print either way
+    for warning in out.warnings:             # its warnings and problems print either way
+        say(warning)
+    if not opts["quiet"]:                    # what was set up
         for note in out.notes:
             say(note)
         if gatherer:
             say(f"gatherer {gatherer}")
-
-    if run.dry_run:
+    if dry:
         changed = {k: v for k, v in out.env.items() if os.environ.get(k) != v}
         print(" ".join([*(f"{k}={shlex.quote(v)}" for k, v in sorted(changed.items())), *map(shlex.quote, out.argv)]))
         return 0
@@ -242,9 +138,6 @@ def launch(harness: str, args: List[str], opts, settings) -> int:
     if not program:
         raise AgError(f"no {out.argv[0]} to run; install {harness} or set [cli.harnesses.{harness}] command "
                       f"in {config.path()}")
-    own = run.channel or out.session                     # the channel the run's session is kept in, where known
-    if own:
-        claim(gatherer or own, own, opts["quiet"])
     migrations(opts["quiet"])
     if os.name == "nt":
         return run_child([program, *out.argv[1:]], out.env)
@@ -266,62 +159,6 @@ def run_child(argv: List[str], env: Dict[str, str]) -> int:
             continue
 
 
-def paired_channel(gatherer: str, session: str) -> Optional[str]:
-    """The channel the harness's own session `session` is kept in where that is not its own id -- a run a platform
-    started kept it under the platform's (`--channel`), its turns' `model_call` events naming the session -- as the
-    gatherer's database says; None: none such (it is kept under its own id), or no database to read."""
-    root = config.home()
-    path = next((p for p in (os.path.join(root, "context.db"), os.path.join(root, "gatherers", gatherer, "context.db"))
-                 if os.path.isfile(p)), None)
-    if path is None:
-        return None
-    try:
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
-        try:
-            row = conn.execute("SELECT e.p_channel FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
-                               "WHERE t.name = 'model_call' AND e.p_channel IS NOT NULL "
-                               "AND json_extract(e.payload_json, '$.session') = ? ORDER BY e.row_id DESC LIMIT 1",
-                               (session,)).fetchone()
-        finally:
-            conn.close()
-    except sqlite3.Error:
-        return None
-    return row[0] if row else None
-
-
-def claim(gatherer: str, session: str, quiet: bool = False) -> None:
-    """This process -- the harness, once exec'd: the same pid -- opens `session`, unless another
-    process that still runs has it open (another terminal, the platform's chat mid-turn): then refused.
-    The platform's chat agent between its turns yields: it is stopped, and the session taken over
-    (`quiet`: without saying so)."""
-    got = home_cli(["claim", gatherer, session, "--pid", str(os.getpid()), "--by", "launcher"], capture=True)
-    try:
-        answer = json.loads(got.stdout)
-    except ValueError:
-        raise AgError((got.stderr or got.stdout).strip() or f"could not claim session {session}") from None
-    if answer.get("claimed") is False:
-        held = answer.get("holder") or {}
-        raise AgError(f"session {session} is open in another process, {held.get('pid')}"
-                      f"{shown_process(held.get('pid'))}, since {held.get('opened_at')}: close it there first "
-                      f"(the platform's chat gives it up once its turn is over)")
-    if answer.get("took_over") and not quiet:
-        say(f"session {session}: took it over from the platform's idle agent ({answer['took_over'].get('pid')})")
-
-
-def shown_process(pid) -> str:
-    """` (its command line)`, as /proc has it; "" when it cannot be read."""
-    try:
-        with open(f"/proc/{int(pid)}/cmdline", "rb") as fh:
-            line = fh.read().replace(b"\0", b" ").decode(errors="replace").strip()
-    except (OSError, ValueError, TypeError):
-        return ""
-    return f" ({line[:160]})" if line else ""
-
-
-def extra_env(section) -> Dict[str, str]:
-    return {str(k): os.path.expanduser(str(v)) for k, v in (section.get("env") or {}).items()}
-
-
 def show_config(settings) -> int:
     print(f"home:       {config.home()}")
     print(f"config:     {config.path()}  ([cli]: ag's; [policies], [pollers]: `ag home list`)")
@@ -329,53 +166,44 @@ def show_config(settings) -> int:
     print(f"gatherer:   {'(one per harness session)' if gatherer == PER_SESSION else gatherer}")
     for harness, entry in settings["harnesses"].items():
         print(f"\n[cli.harnesses.{harness}]")
-        print(f"  launcher: {entry.get('launcher') or '(none)'}")
-        try:
-            declared = adaptor_declarations(resolve_adaptor(str(entry.get("adaptor") or "")))
-            print(f"  adaptor:  {entry.get('adaptor')}  outputs: {', '.join(declared['outputs'])}"
-                  f"  sets: {', '.join(declared.get('properties') or []) or '-'}")
-            the_launcher = launcher(harness, settings)
-        except (LaunchError, AgError) as exc:
-            print(f"  problem:  {exc}")
-            continue
-        print(f"  command:  {' '.join(the_launcher.settings['command'])}")
-        if the_launcher.settings.get("env"):
-            print(f"  env:      {the_launcher.settings['env']}")
-        for line in the_launcher.describe({**os.environ, **extra_env(the_launcher.settings)}):
+        for line in launching.describe(harness, config.home(), entry):
             print(f"  {line}")
     return 0
 
 
-def each_launcher(settings):
-    for name in settings["harnesses"]:
+def each_harness(settings):
+    """(name, its class, its settings) of each harness config.toml has; a problem said and that one left out."""
+    for name, entry in settings["harnesses"].items():
         try:
-            yield name, launcher(name, settings)
-        except (LaunchError, AgError) as exc:
+            h = launching.harness_of(name, entry, config.home())
+            yield name, h, launching.settings(h, entry, name, config.path())
+        except LaunchError as exc:
             say(f"{name}: {exc}")
 
 
 def status(settings) -> int:
-    """What each harness's launcher keeps running."""
-    lines = [f"{name}: {line}" for name, the_launcher in each_launcher(settings) for line in the_launcher.status()]
+    """What each harness's launch keeps running (its hook servers)."""
+    lines = [f"{name}: {line}" for name, h, section in each_harness(settings)
+             for line in h.status(section, config.home())]
     print("\n".join(lines) or "nothing ag started is running")
     return 0
 
 
 def stop(settings, args: List[str]) -> int:
-    """`ag stop [--force]`: the hook servers each harness's launcher started, stopped. A session that calls its model
-    through one has its calls refused until ag next starts a harness (which starts the server again), so the server
+    """`ag stop [--force]`: the hook servers each harness's launch started, stopped. A session that calls its model
+    through one has its calls refused until a harness is started again (which starts the server again), so the server
     the shell this runs in calls through -- an actor's own -- is not stopped without --force: it would cut that
     session off mid-turn, with nothing to tell ag its turn ended."""
     if any(a != "--force" for a in args):
         raise AgError(f"ag stop takes only --force, not {' '.join(a for a in args if a != '--force')}")
-    launchers = list(each_launcher(settings))
+    found = list(each_harness(settings))
     if "--force" not in args:
-        own = calling_through([url for _, the_launcher in launchers for url in the_launcher.serving()])
+        own = calling_through([url for _, h, section in found for url in h.serving(section, config.home())])
         if own:
             raise AgError(f"not stopped: this shell runs in a session that calls its model through {', '.join(own)}, "
                           "which ag stop would stop, cutting that session off mid-turn (its calls refused until ag "
                           "starts a harness again). Run ag stop from a terminal outside it, or ag stop --force.")
-    lines = [f"{name}: {line}" for name, the_launcher in launchers for line in the_launcher.stop()]
+    lines = [f"{name}: {line}" for name, h, section in found for line in h.stop(section, config.home())]
     print("\n".join(lines) or "nothing ag started is running")
     return 0
 

@@ -73,9 +73,9 @@ from agent_layer.coordination import folders, gatherer_folders, placement
 from agent_layer.runtime import answers, merges, sessions
 from agent_layer.state import live
 from home_kit import store
-import harness_kit
-from harness_kit import USERS, Kind
-from harness_kit.base import output_of as _output  # noqa: F401 - a tool result's words, as files.py reads them
+from galaxia.agents import harnesses
+from galaxia.agents.harnesses import USERS, Kind
+from galaxia.agents.harnesses.base import output_of as _output  # noqa: F401 - a tool result's words, as files.py reads them
 
 RUNNING_SECONDS = 120          # (no longer decides anything; kept for the page's older copies)
 RUNNING, IDLE, CLOSED, BACKGROUND, ASKING, ERROR = "running", "idle", "closed", "background", "asking", "error"
@@ -317,7 +317,7 @@ def home(started: Optional[List[dict]] = None, kept: Optional["Kept"] = None,
     gatherers.sort(key=lambda g: g.get("created") or 0, reverse=True)
     return {"home": paths.GALAXIA, "merged": paths.merged(), "now": now, "running_seconds": RUNNING_SECONDS, "gatherers": gatherers,
             "hook_servers": _hook_servers(), "folders": folders.stored(), "gatherer_folders": gatherer_folders.stored(),
-            "places": folders.places(), "harness_info": harness_info(), "harness_default": harness_kit.DEFAULT}
+            "places": folders.places(), "harness_info": harness_info(), "harness_default": harnesses.DEFAULT}
 
 
 class _Reading:
@@ -409,7 +409,7 @@ _HARNESS_INFO: Optional[Dict[str, dict]] = None
 def harness_info() -> Dict[str, dict]:
     """What the page shows of each harness harness_kit knows, by its name -- the page names none itself:
         label       its name, for a person
-        mark        its mark, an SVG (harness_kit/marks/<name>.svg); None: it has none
+        mark        its mark, an SVG (galaxia/agents/harnesses/<folder>/mark.svg); None: it has none
         runs        whether a session can be started on it from here (its `command`): Chat may message one
         fullscreen  the screen its terminal runs in: its full screen, else its classic one, scrolled by the page
         stopped     how its terminal says a turn stopped short (`stopped_says`)
@@ -428,7 +428,7 @@ def harness_info() -> Dict[str, dict]:
                              "asks_shown_again": h.asks_shown_again,
                              "reply_block": h.reply_block, "mcp": h.mcp_args("x", "http://x") is not None,
                              "memory_folder": h.memory_folder, "saves": dict(h.saves)}
-                         for n, h in harness_kit.HARNESSES.items()}
+                         for n, h in harnesses.HARNESSES.items()}
     return _HARNESS_INFO
 
 
@@ -652,7 +652,7 @@ def _with_state(a: dict, state, now: float, database: Callable[[], Optional[sqli
                               queued=bool(s and s.get("queued")))
     got, why = reducer.as_read(state, a["channel"], now, s, outside)
     a["status"] = WORDS[got.status.value]
-    runs_on = harness_kit.get(a.get("harness") or "")             # (its harness's, where its calls named one)
+    runs_on = harnesses.get(a.get("harness") or "")             # (its harness's, where its calls named one)
     a["state"] = {"code": got.status.value, "cut_off": got.stopped, "cut": why.cut,
                   "stop": dict(why.stop) if why.stop else None,
                   "takes_back": bool(runs_on and runs_on.esc_takes_back),
@@ -671,7 +671,7 @@ def _with_state(a: dict, state, now: float, database: Callable[[], Optional[sqli
                         "written": t.get("written"), "active": t.get("active")} for key, t in why.tasks]
     a["running"] = bool(a.get("building")) or a["status"] in (RUNNING, BACKGROUND)
     a["taken_back"], wake = None, got.due
-    h = harness_kit.get(a.get("harness") or harness_kit.DEFAULT)
+    h = harnesses.get(a.get("harness") or harnesses.DEFAULT)
     conn = database() if why.cut is not None and h and h.esc_takes_back else None
     if conn is not None:
         try:
@@ -781,7 +781,7 @@ def _agents(conn, now: float, only: Optional[set] = None) -> List[dict]:
     for ch, a in out.items():
         a["harness"] = _harness(conn, ch)
         typed, text = last_user.get(ch, (None, ""))
-        said = typed if typed is not None else harness_kit.words(text, a["harness"])[1]   # as the user typed it
+        said = typed if typed is not None else harnesses.words(text, a["harness"])[1]   # as the user typed it
         a["last_user_message"] = " ".join(said.split())[:600] or None
         a["recap"] = recaps.get(ch)
         a["name"] = names.get(ch)
@@ -1193,7 +1193,7 @@ def sent_again(conn, channel: str, row: int, words: str) -> bool:
     messages = _rows_of(conn, channel, "user_message")         # (kept, read on)
     after = [m for m in messages[bisect.bisect_right([m[ROW_ID] for m in messages], row):][:AGAIN_READ]]
     for kind, w, text in ((m[ROW_KIND], m[ROW_WORDS], m[ROW_TEXT]) if said else (None, None, m[ROW_TEXT]) for m in after):
-        k, w = (kind, w) if kind and w is not None else harness_kit.words(text or "", harness)
+        k, w = (kind, w) if kind and w is not None else harnesses.words(text or "", harness)
         if k == Kind.USER and _said(w) == _said(words):
             return True
     return False
@@ -1228,7 +1228,7 @@ def withdrawn_reads(conn, channel: str, tables: set, stops: List[float], read_id
         r = out.setdefault(read, {"said": None, "said_row": None, "reached": None, "kept": False, "queued": False,
                                   "again": False, "failed": False})
         if typ == "user_message":
-            k, w = (kind, said) if kind and said is not None else harness_kit.words(text or "", harness)
+            k, w = (kind, said) if kind and said is not None else harnesses.words(text or "", harness)
             if k == Kind.USER and w.strip():                 # the newest: the turns before it come first
                 r["said"], r["said_row"] = w.strip(), row
     failed_at: Dict[int, float] = {}
@@ -2069,7 +2069,7 @@ def parts(event_type: str, payload_json: Optional[str], text: Optional[str],
     except ValueError:
         p = None
     role = ROLES.get(event_type)
-    h = harness_kit.get(harness or harness_kit.DEFAULT)
+    h = harnesses.get(harness or harnesses.DEFAULT)
     if role is None:                         # not the conversation: a system message, the harness's or ag's notices
         out = [{"kind": "note", "name": event_type, "text": text or readable(payload_json)}]
         said = next(iter(_read(h, p, kind)), None)
@@ -2093,7 +2093,7 @@ def parts(event_type: str, payload_json: Optional[str], text: Optional[str],
     return out
 
 
-def _read(h: Optional["harness_kit.Harness"], payload, kind: Optional[str] = None) -> List["harness_kit.Part"]:
+def _read(h: Optional["harnesses.Harness"], payload, kind: Optional[str] = None) -> List["harnesses.Part"]:
     """A stored piece as `h`'s rules read it on its own ([] where there are none, or it is no piece of theirs)."""
     if h is None or not isinstance(payload, dict):
         return []
@@ -2103,12 +2103,12 @@ def _read(h: Optional["harness_kit.Harness"], payload, kind: Optional[str] = Non
         return []
 
 
-def _reading(x: "harness_kit.Part") -> dict:
+def _reading(x: "harnesses.Part") -> dict:
     """What a harness's rules read of a note: its Kind, and what that kind says besides (Part.detail)."""
     return {"kind": x.kind, "detail": {k: v for k, v in x.detail.items() if k != "block"}}
 
 
-def _view(x: "harness_kit.Part", role: str) -> List[dict]:
+def _view(x: "harnesses.Part", role: str) -> List[dict]:
     """A piece, as its harness's rules read it (harness_kit's Part), as the transcript draws it -- the same for every
     harness: a tool call (and the calls of a script), a result, thinking, an attachment, the user's or the model's
     words in the role they came in (a system message's as the system's), and the harness's own text a note."""

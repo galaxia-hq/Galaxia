@@ -20,8 +20,8 @@
  */
 
 import type { ExtensionAPI, ExtensionContext } from "@mariozechner/pi-coding-agent";
-import { loadAdaptor } from "../../../tools/ag_orchestrator/adaptor.ts";
-import { PiContextManager } from "../ag_orchestrator/context_manager.ts";
+import { loadAdaptor } from "../../../../ag/integrations/tools/ag_orchestrator/adaptor.ts";
+import { PiContextManager } from "./context_manager.ts";
 
 const TIMEOUT_MS = Number(process.env.AG_PI_TIMEOUT_MS) || undefined;
 const STATUS = "context-manager";

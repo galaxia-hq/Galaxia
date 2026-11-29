@@ -1,39 +1,50 @@
-"""Launchers: how a harness is started with the context manager set up in it,
-for one run -- what `ag <harness> ...` runs.
+"""How a harness is started with the context manager set up in it: the ONE launch path, for an agent the runtime starts
+(agent_layer/runtime/launch.py) and for `ag <harness>` in a terminal (ag/cli/main.py) alike.
 
-ag knows a harness only from its entry in config.toml, which names its
-launcher class and its adaptor class:
+    launch(name, run, home)       the harness `name`'s class (`harness_of`: a built-in one by its name, a harness of
+                                  the user's own by its `class`; the stub in its place where GALAXIA_STUB_HARNESS is
+                                  set), its settings ([cli.harnesses.<name>] over the class's defaults: `settings`),
+                                  what the group's policy takes checked against what its adaptor and the group's
+                                  pollers send it (`contract_problems`), then the class's own launch -- its hook server
+                                  started if none is listening, the command and environment for the run -- and the
+                                  session it opens claimed for the run's process (`claim`) -> a `Launch`
+    Run                           what one start is given: the harness's arguments, the environment, the group, the
+                                  directory, the channel, and the process it will run as (`pid`: the run's id in its
+                                  hook's URL, /r/<pid>/)
+    Launch                        what it comes to: the command, its environment, notes, the session it opens
 
-    [cli.harnesses.mine]
-    launcher = "pkg.mine.launch:MineLauncher"     # a Launcher subclass, "module:Class"
-    adaptor  = "pkg.mine.adaptor:MineAdaptor"     # Python "module:Class", or TypeScript "path.ts:Export"
-    command  = ["mine"]                           # and the launcher's own settings
+The class does what is its harness's own (a probe of its limit, its provider, its plugin, its hook server: its
+folder's launch.py); this does what every harness's start does, and names none of them. A launch changes nothing the harness reads on disk: what it adds (a flag, a variable, a hook server) is
+for the run alone.
 
-    class MineLauncher(Launcher):
-        defaults = {"command": ["mine"], "env": {}}   # a setting the entry leaves out
-        def launch(self, run: Run) -> Launch: ...
-
-The launcher is imported from its entry at run time -- ag imports nothing of
-a harness otherwise -- and given its settings (the entry over its
-`defaults`), the home, and each run: the harness's arguments, the command,
-the environment, the gatherer, and the adaptor, which it hands on to the
-harness's setup. A launcher changes nothing the harness reads: what it adds
-(a flag, a variable, a hook server) is for the run alone. Of the harness side
-it knows its harness's setup and nothing else.
+The process the harness runs as is there before its launch, so that the launch knows its id: `ag <harness>` is that
+process itself, which execs the harness once launched; the runtime starts a process that waits for its launch and
+then execs it (agent_layer/runtime/drivers/later.py), so that what a launch takes (a probe, a hook server's start)
+is not waited for before the agent's terminal is there.
 """
 
 import importlib
+import importlib.util
 import json
 import os
+import sqlite3
 import subprocess
-from abc import ABC, abstractmethod
+import tomllib
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Dict, List, Optional, Tuple, Type
+from typing import Any, Dict, List, Optional, Tuple
+
+from .base import Harness
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-#: The directory that holds ag/ (the clone, or site-packages): what a launcher's own processes need on their PYTHONPATH, and
-#: what a TypeScript adaptor's path is relative to.
-REPO = os.path.dirname(os.path.dirname(HERE))
+#: The folder that holds galaxia/ and ag/ (the checkout, or site-packages): what a launch's own processes need on
+#: their PYTHONPATH, and what a TypeScript adaptor's path and an old class path are relative to.
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+#: The modules an agent's own Python imports (ag/cli/pylib: agapps, the apps from a script), on PYTHONPATH in every
+#: session started -- after what PYTHONPATH already holds, so nothing of the agent's project is shadowed.
+PYLIB = os.path.join(REPO, "ag", "cli", "pylib")
+#: Keys of a harness's section no longer read: a built-in harness's launcher and adaptor come from its class, by its
+#: name (before step 17 config.toml named their modules).
+GONE = ("launcher", "adaptor")
 
 
 class LaunchError(Exception):
@@ -42,16 +53,18 @@ class LaunchError(Exception):
 
 @dataclass
 class Run:
-    args: List[str]                 # the harness's arguments, as given to ag
-    command: List[str]              # the harness's command (its settings', expanded)
+    args: List[str]                 # the harness's arguments
+    command: List[str]              # the harness's command (its settings', expanded): `launch` sets it
     env: Dict[str, str]             # the environment it runs in (with AG_HOME)
-    gatherer: Optional[str]             # the named gatherer, if any: each launcher passes it its own way
+    gatherer: Optional[str]         # the group it files into, if one is named: each harness passes it its own way
     cwd: str
     dry_run: bool = False           # nothing may be started
-    adaptor: str = ""               # the adaptor, as its entry names it (a TypeScript path made absolute)
+    adaptor: str = ""               # its adaptor, as its class names it (a TypeScript path made absolute)
     channel: Optional[str] = None   # the channel its own session is kept in, as its starter chose it (`--channel`): a
-                                    # launcher of a harness that picks its session's id at its first call names it in
-                                    # the hook's URL (/a/<channel>/); None: the session's own id
+                                    # harness that picks its session's id at its first call names it in the hook's URL
+                                    # (/a/<channel>/); None: the session's own id
+    pid: Optional[int] = None       # the process it runs as once exec'd: the run's id in its hook's URL (/r/<pid>/),
+                                    # and what its session is claimed for; None in a dry run
 
 
 @dataclass
@@ -59,102 +72,146 @@ class Launch:
     argv: List[str]
     env: Dict[str, str]
     notes: List[str] = field(default_factory=list)
-    session: Optional[str] = None   # the harness's session the run opens, when it is known: ag claims it, so
-                                    # no other process runs it at once (a launcher that cannot tell: None)
+    session: Optional[str] = None   # the harness's session the run opens, when it is known: claimed for the run's
+                                    # process, so no other runs it at once (a harness that cannot tell: None)
+    warnings: List[str] = field(default_factory=list)   # no problem, but to be said even where its notes are not
 
 
-class Launcher(ABC):
-    r"""One harness's launcher, built with its settings (its entry in config.toml over its
-    `defaults`) and the context manager's home.
-
-    `ag` calls `launch` with a `Run`: the harness's arguments, its command, the environment, the
-    gatherer (`None` for one per session), the working directory, whether this is a dry run, and
-    the adaptor named in the entry. `launch` returns the command and environment to run. A
-    launcher may also implement `describe` (for `ag config`), and `status` and `stop` (for
-    anything it keeps running, such as a proxy). It changes nothing the harness reads on disk:
-    everything is passed for this run only, through flags or the environment.
-
-    **A sketch**, for a harness that loads a plugin given by a flag:
-
-    ```python
-    from ag.cli.launch import Launch, Launcher
+# ---------------------------------------------------------------- which class, with which settings
 
 
-    class MyLauncher(Launcher):
-        defaults = {"command": ["mine"], "env": {}}
-
-        def launch(self, run):
-            env = {**run.env, "AG_ADAPTOR": run.adaptor}          # the plugin loads the adaptor ag checked
-            flags = ["--plugin", "/path/to/my_plugin"] + (["--ag-gatherer", run.gatherer] if run.gatherer else [])
-            return Launch([*run.command, *flags, *run.args], env)
-    ```
-
-    **Registering the harness** in config.toml:
-
-    ```toml
-    [cli.harnesses.mine]
-    launcher = "my_pkg.launch:MyLauncher"
-    adaptor  = "my_pkg.adaptor:MyAdaptor"        # or "path/to/adaptor.ts:MyAdaptor"
-    command  = ["mine"]
-    ```
-
-    Then `ag mine` runs it. Before every run, `ag` checks that the gatherer's policy accepts
-    what the adaptor and the pollers output, and `ag --dry-run mine` shows the command it would
-    run. A harness cannot be named after one of `ag`'s own commands.
-
-    Working launchers: each shipped harness's, in `ag/integrations/harnesses/<name>/setup/launch.py`.
-    """
-
-    defaults: ClassVar[Dict[str, Any]] = {"command": [], "env": {}}
-    #: The environment variables this harness's side reads: (name, default, what it does).
-    environment: ClassVar[Tuple[Tuple[str, str, str], ...]] = ()
-    #: Whether it names the run's channel (`Run.channel`) in the hook's URL: a harness that picks its session's id only
-    #: at its first call, whose session a platform keeps under an id of its own.
-    names_channel: ClassVar[bool] = False
-
-    def __init__(self, settings: Dict[str, Any], home: str):
-        self.settings = settings
-        self.home = home
-
-    @abstractmethod
-    def launch(self, run: Run) -> Launch:
-        """The command and environment for this run; LaunchError when the
-        harness cannot be set up."""
-
-    def describe(self, env: Dict[str, str]) -> List[str]:
-        """For `ag config`: what it would resolve to."""
-        return []
-
-    def status(self) -> List[str]:
-        """For `ag status`: what it started and keeps running."""
-        return []
-
-    def stop(self) -> List[str]:
-        """For `ag stop`: stop that; what was stopped."""
-        return []
-
-    def serving(self) -> List[str]:
-        """For `ag stop`: the address of each server `stop` would stop that harnesses call their model through
-        ("http://127.0.0.1:<port>"), so that `ag stop` can tell when it would cut off the session it runs in."""
-        return []
+def config_path(home: str) -> str:
+    return os.path.join(home, "config.toml")
 
 
-def _import(spec: str, what: str):
-    module, _, attr = spec.partition(":")
-    if not module or not attr:
-        raise LaunchError(f"{what} {spec!r} is not \"module:Class\"")
+def entries(home: str) -> Optional[Dict[str, dict]]:
+    """[cli.harnesses] of the home's config.toml, {name: its section}; None where it has no [cli] yet (none written:
+    every built-in harness with its defaults). LaunchError for a file that cannot be read as TOML."""
+    path = config_path(home)
     try:
-        return getattr(importlib.import_module(module), attr)
-    except (ImportError, AttributeError) as exc:
-        raise LaunchError(f"{what} {spec!r} cannot be imported: {exc}") from exc
+        with open(path, "rb") as fh:
+            cli = tomllib.load(fh).get("cli")
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
+        raise LaunchError(f"{path}: {exc}") from exc
+    if not isinstance(cli, dict):
+        return None
+    harnesses = cli.get("harnesses") or {}
+    if not isinstance(harnesses, dict) or not all(isinstance(e, dict) for e in harnesses.values()):
+        raise LaunchError(f"{path}: [cli.harnesses] is not a table of tables")
+    return {name: dict(entry) for name, entry in harnesses.items()}
 
 
-def load_launcher(spec: str) -> Type[Launcher]:
-    """The launcher class `spec` ("module:Class") names."""
-    cls = _import(spec, "launcher")
-    if not (isinstance(cls, type) and issubclass(cls, Launcher)):
-        raise LaunchError(f"launcher {spec!r} is not a Launcher")
-    return cls
+def _named_file(value: str) -> str:
+    """The file a launcher's or adaptor's old class path names: a module's ("pkg.mod:Class" -> <REPO>/pkg/mod.py), or
+    a TypeScript path's ("path.ts:Export", relative to REPO)."""
+    spec = str(value).rpartition(":")[0] or str(value)
+    if spec.endswith((".ts", ".js", ".mjs", ".py")):
+        return os.path.normpath(os.path.join(REPO, os.path.expanduser(spec)))
+    return os.path.join(REPO, *spec.split(".")) + ".py"
+
+
+def check_entry(name: str, entry: Dict[str, Any], path: str = "config.toml") -> None:
+    """LaunchError for a section that names a launcher or an adaptor (GONE): before step 17 config.toml named a
+    harness's classes by their modules; a built-in harness's are its class's now, found by its name, and the modules
+    those keys named are gone -- the error names the key and the file it names."""
+    for key in GONE:
+        if key not in entry:
+            continue
+        named = _named_file(str(entry[key]))
+        there = os.path.exists(named) or os.path.exists(os.path.join(named[:-3], "__init__.py"))
+        raise LaunchError(f"{path}: [cli.harnesses.{name}] {key} = {entry[key]!r} names {named}, "
+                          f"{'which is not read' if there else 'which does not exist'}: a harness's launcher and "
+                          f"adaptor are its class's (galaxia/agents/harnesses/<harness>/), found by its name; take the "
+                          f"key out (a harness of your own is named by `class = \"file.py:Class\"`)")
+
+
+def config_problems(home: str) -> List[str]:
+    """What of the home's config.toml no harness can be started with, a line each: each section's key no longer read
+    (`check_entry`), or a file that cannot be read -- said as a process that starts harnesses starts (the agent
+    layer's daemon), as well as at each launch."""
+    try:
+        found = entries(home) or {}
+    except LaunchError as exc:
+        return [str(exc)]
+    problems = []
+    for name, entry in found.items():
+        try:
+            check_entry(name, entry, config_path(home))
+        except LaunchError as exc:
+            problems.append(str(exc))
+    return problems
+
+
+def _load_class(spec: str, home: str):
+    """The class `spec` names: "path.py:Class" (relative to the home, ~ expanded) or "module:Class"."""
+    target, _, attr = spec.rpartition(":")
+    if not target or not attr:
+        raise LaunchError(f"class {spec!r} is not \"file.py:Class\" or \"module:Class\"")
+    try:
+        if target.endswith(".py"):
+            path = os.path.join(home, os.path.expanduser(target))
+            if not os.path.isfile(path):
+                raise LaunchError(f"class {spec!r}: no file {path}")
+            module_spec = importlib.util.spec_from_file_location(f"galaxia_harness_{attr}", path)
+            module = importlib.util.module_from_spec(module_spec)
+            module_spec.loader.exec_module(module)
+        else:
+            module = importlib.import_module(target)
+        return getattr(module, attr)
+    except LaunchError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - the user's own code: what it raised, said
+        raise LaunchError(f"class {spec!r} cannot be loaded: {exc}") from exc
+
+
+def harness_of(name: str, entry: Optional[Dict[str, Any]] = None, home: str = "", stand_in: bool = True) -> Harness:
+    """The class that starts harness `name`: a built-in harness's by its name (galaxia/agents/harnesses/<folder>/), a
+    harness of the user's own by its section's `class` (a Harness subclass, `file.py:Class` relative to the home or
+    `module:Class`; what reads harnesses knows it only once registered: the package's `register`); in its place, where
+    GALAXIA_STUB_HARNESS is set and `stand_in`, the stub standing in for it (stub/: nothing real runs). LaunchError for
+    a name neither is."""
+    from . import HARNESSES, stub
+    entry = entry or {}
+    h = HARNESSES.get(name)
+    if entry.get("class"):
+        cls = _load_class(str(entry["class"]), home)
+        if not (isinstance(cls, type) and issubclass(cls, Harness)):
+            raise LaunchError(f"[cli.harnesses.{name}] class {entry['class']!r} is not a Harness")
+        h = cls()
+        h.name = h.name or name
+    if h is None:
+        raise LaunchError(f"no harness {name!r}: a built-in one ({', '.join(HARNESSES)}), or one of your own named by "
+                          f"[cli.harnesses.{name}] class")
+    return stub.standing_in(h) if stand_in and stub.on() else h
+
+
+def settings(h: Harness, entry: Optional[Dict[str, Any]], name: str = "", path: str = "config.toml") -> Dict[str, Any]:
+    """A harness's settings: its section of config.toml over its class's defaults, without `class` (LaunchError for a
+    key no longer read: `check_entry`)."""
+    entry = dict(entry or {})
+    check_entry(name or h.name, entry, path)
+    out = {**h.defaults, **{k: v for k, v in entry.items() if k != "class"}}
+    if isinstance(out.get("command"), str):
+        out["command"] = [out["command"]]
+    if "env" in out and not isinstance(out["env"], dict):
+        raise LaunchError(f"{path}: [cli.harnesses.{name or h.name}] env is not a table")
+    return out
+
+
+def extra_env(section: Dict[str, Any]) -> Dict[str, str]:
+    """The environment a harness's settings set for it alone (`env`), ~ expanded."""
+    return {str(k): os.path.expanduser(str(v)) for k, v in (section.get("env") or {}).items()}
+
+
+def with_pylib(pythonpath: Optional[str]) -> str:
+    """`pythonpath` with PYLIB at its end, once."""
+    held = [p for p in (pythonpath or "").split(os.pathsep) if p]
+    return os.pathsep.join(held if PYLIB in held else [*held, PYLIB])
+
+
+# ---------------------------------------------------------------- what the policy takes
 
 
 def is_typescript(spec: str) -> bool:
@@ -162,24 +219,36 @@ def is_typescript(spec: str) -> bool:
 
 
 def resolve_adaptor(spec: str) -> str:
-    """`spec`, a TypeScript adaptor's path made absolute (relative to the clone)."""
+    """`spec`, a TypeScript adaptor's path made absolute (relative to REPO)."""
     if not is_typescript(spec):
         return spec
     path, _, export = spec.rpartition(":")
     return f"{os.path.join(REPO, os.path.expanduser(path))}:{export}"
 
 
+_DECLARED: Dict[Tuple[str, float], Dict[str, Any]] = {}     # a TypeScript adaptor's declarations, by (spec, mtime)
+
+
 def adaptor_declarations(spec: str) -> Dict[str, Any]:
-    """{"name", "outputs", "accepts", "properties"} of the adaptor class `spec` names:
-    imported, if Python ("module:Class"); read by node, if TypeScript
-    ("path.ts:Export")."""
+    """{"name", "outputs", "accepts", "properties"} of the adaptor class `spec` names: imported, if Python
+    ("module:Class"); read by node, if TypeScript ("path.ts:Export") -- once for each version of its file."""
     if not is_typescript(spec):
-        cls = _import(spec, "adaptor")
+        module, _, attr = spec.partition(":")
+        try:
+            cls = getattr(importlib.import_module(module), attr)
+        except (ImportError, AttributeError) as exc:
+            raise LaunchError(f"adaptor {spec!r} cannot be imported: {exc}") from exc
         if not all(hasattr(cls, a) for a in ("outputs", "accepts")):
             raise LaunchError(f"adaptor {spec!r} is not an Adaptor (outputs, accepts)")
         return {"name": getattr(cls, "name", "") or spec, "outputs": list(cls.outputs), "accepts": list(cls.accepts),
                 "properties": list(getattr(cls, "properties", ()))}
     path, _, export = resolve_adaptor(spec).rpartition(":")
+    try:
+        key = (resolve_adaptor(spec), os.path.getmtime(path))
+    except OSError as exc:
+        raise LaunchError(f"adaptor {spec!r}: {exc}") from exc
+    if key in _DECLARED:
+        return _DECLARED[key]
     script = ("const m = await import(process.argv[1]); const c = m[process.argv[2]];"
               "if (!c || !Array.isArray(c.outputs) || !Array.isArray(c.accepts)) { console.error('not an adaptor class"
               " (static adaptorName, outputs, accepts)'); process.exit(2); }"
@@ -193,4 +262,229 @@ def adaptor_declarations(spec: str) -> Dict[str, Any]:
         raise LaunchError(f"adaptor {spec!r}: node could not read it: {exc}") from exc
     if out.returncode != 0:
         raise LaunchError(f"adaptor {spec!r}: {(out.stderr or out.stdout).strip().splitlines()[-1:] or ['node failed']}")
-    return json.loads(out.stdout)
+    _DECLARED[key] = json.loads(out.stdout)
+    return _DECLARED[key]
+
+
+def shown(event_type: dict) -> str:
+    """An event type as a problem shows it: its name, and its properties (`!`: required, `*`: identifying)."""
+    props = [p["name"] + ("!" if p.get("required") else "") + ("*" if p.get("identifies") else "")
+             for p in event_type.get("properties", [])]
+    return event_type["name"] + (f" ({', '.join(props)})" if props else "")
+
+
+def contract(home: str, gatherer: Optional[str], policy: Optional[str] = None, pollers=(), none: bool = False) -> dict:
+    """What a run takes, as the home says (ag's `contract`, in this process): the policy, its event types, the outputs
+    of each poller and the properties each sets, where the pollers come from, the model. LaunchError for a policy or
+    poller the home does not know."""
+    from ag.ag_harness.home import ConfigError, home as ag_home
+    from ag.ag_harness.home.__main__ import contract as asked
+    from ag.ag_harness.store import paths
+    with paths.at(home):
+        try:
+            return asked(ag_home(home), gatherer, policy, list(pollers), none)
+        except ConfigError as exc:
+            raise LaunchError(str(exc)) from exc
+
+
+def contract_problems(adaptor: str, gatherer: Optional[str], home: str, policy: Optional[str] = None, pollers=(),
+                      none: bool = False, warn=None) -> List[str]:
+    """Why the policy this run would use cannot take what the adaptor and the group's pollers output -- nothing, if it
+    can. It takes an event type it declares, with the properties it declares, and every one it requires: an adaptor's
+    or a poller's events carry the properties it sets (`properties`). `warn` is told what is no problem but worth
+    saying (no model set)."""
+    asked = contract(home, gatherer, policy, pollers, none)
+    if asked.get("llm_problem"):
+        raise LaunchError(asked["llm_problem"])
+    if not asked.get("model", True) and warn:
+        warn("no LLM model set: the Gatherer's calls will fail until one is -- "
+             "`ag model gemini/gemini-3.8-flash`, say (or AG_LLM_MODEL)")
+    types = {t["name"]: t for t in asked["event_types"]}
+    declared = adaptor_declarations(adaptor)
+    adaptor_name = declared.get("name") or adaptor
+    problems, mismatched = [], []
+    extra = sorted(set(declared["outputs"]) - set(types))
+    if extra:
+        problems.append(f"adaptor {adaptor_name} outputs: {', '.join(extra)}")
+    for poller, outputs in asked["pollers"].items():
+        extra = sorted(set(outputs) - set(types))
+        if extra:
+            problems.append(f"poller {poller} outputs: {', '.join(extra)}")
+    sources = [(f"adaptor {adaptor_name}", declared["outputs"], declared.get("properties") or [])]
+    sets = asked.get("poller_properties", {})
+    sources += [(f"poller {poller}", outputs, sets.get(poller, [])) for poller, outputs in asked["pollers"].items()]
+    for source, outputs, props_set in sources:
+        for name in outputs:
+            if name not in types:
+                continue
+            props = {p["name"]: p.get("required") for p in types[name].get("properties", [])}
+            undeclared = sorted(set(props_set) - set(props))
+            missing = sorted(p for p, required in props.items() if required and p not in props_set)
+            if undeclared:
+                mismatched.append(f"{source} sets {', '.join(undeclared)} on {name}, which declares "
+                                  f"{', '.join(props) or 'no property'}")
+            if missing:
+                mismatched.append(f"{source} does not set {', '.join(missing)}, which {name} requires")
+    problems = problems + mismatched
+    if problems:
+        where = {"default": "the pollers are [pollers] default: choose others with --poller (or --no-pollers), or change it",
+                 "gatherer": f"the pollers are the gatherer's: edit its gatherer.toml (`ag home show {gatherer}`)",
+                 "given": "the pollers are the ones --poller named"}.get(asked.get("pollers_from"), "")
+        problems = [f"the policy {asked['policy']} does not take what this run would send it:",
+                    *(f"  {p}" + ("" if p in mismatched else f"   (not among {asked['policy']}'s event types)")
+                      for p in problems),
+                    f"{asked['policy']} takes: {', '.join(shown(t) for t in asked['event_types'])}",
+                    *([where] if asked["pollers"] and where else [])]
+    return problems
+
+
+# ---------------------------------------------------------------- the session it opens
+
+
+def paired_channel(home: str, gatherer: str, session: str) -> Optional[str]:
+    """The channel the harness's own session `session` is kept in where that is not its own id -- a run a platform
+    started kept it under the platform's (`--channel`), its turns' `model_call` events naming the session -- as the
+    gatherer's database says; None: none such (it is kept under its own id), or no database to read."""
+    path = next((p for p in (os.path.join(home, "context.db"), os.path.join(home, "gatherers", gatherer, "context.db"))
+                 if os.path.isfile(p)), None)
+    if path is None:
+        return None
+    try:
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
+        try:
+            row = conn.execute("SELECT e.p_channel FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
+                               "WHERE t.name = 'model_call' AND e.p_channel IS NOT NULL "
+                               "AND json_extract(e.payload_json, '$.session') = ? ORDER BY e.row_id DESC LIMIT 1",
+                               (session,)).fetchone()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return None
+    return row[0] if row else None
+
+
+def shown_process(pid) -> str:
+    """` (its command line)`, as /proc has it; "" when it cannot be read."""
+    try:
+        with open(f"/proc/{int(pid)}/cmdline", "rb") as fh:
+            line = fh.read().replace(b"\0", b" ").decode(errors="replace").strip()
+    except (OSError, ValueError, TypeError):
+        return ""
+    return f" ({line[:160]})" if line else ""
+
+
+def claim(home: str, gatherer: str, session: str, pid: int) -> Optional[str]:
+    """Process `pid` -- the harness, once exec'd -- opens `session`, unless another process that still runs has it
+    open (another terminal, the platform's agent mid-turn): then LaunchError. The platform's agent between its turns
+    yields: it is stopped, and the session taken over (what is said of it, returned). Where a process cannot be told
+    (no /proc: macOS), nothing is recorded."""
+    from ag.ag_harness.store import operations, paths, schema
+    from ag.ag_harness.store.notify import notify
+    from ag.ag_harness.store.processes import identity
+    process = identity(pid)
+    if process is None:
+        return None
+    with paths.at(home):
+        got = operations.claim(schema.connect(gatherer), session, process, "launcher")
+        if got["claimed"]:
+            notify(gatherer, "open")
+    if got.get("claimed") is False:
+        held = got.get("holder") or {}
+        raise LaunchError(f"session {session} is open in another process, {held.get('pid')}"
+                          f"{shown_process(held.get('pid'))}, since {held.get('opened_at')}: close it there first "
+                          f"(the platform's chat gives it up once its turn is over)")
+    if got.get("took_over"):
+        return f"session {session}: took it over from the platform's idle agent ({got['took_over'].get('pid')})"
+    return None
+
+
+# ---------------------------------------------------------------- the one launch path
+
+
+def launch(name: str, run: Run, home: str, entry: Optional[Dict[str, Any]] = None, *, check: bool = True,
+           policy: Optional[str] = None, pollers=(), no_pollers: bool = False) -> Launch:
+    """The harness `name` started for `run` (module doc): its class and settings, the contract checked (`check`; with
+    the policy and pollers a new group is made with, where given), the environment it runs in (its settings' `env`, the
+    home, the agent's own Python modules), the class's launch -- again in the channel a platform keeps its session in,
+    where it resumes one so kept -- and the session claimed for `run.pid` (not in a dry run). `entry`: its section of
+    config.toml, else read from the home's. LaunchError where it cannot be started; the notes say what was set up."""
+    path = config_path(home)
+    if entry is None:
+        entry = (entries(home) or {}).get(name) or {}
+    h = harness_of(name, entry, home)
+    section = settings(h, entry, name, path)
+    notes: List[str] = []
+    warnings: List[str] = []
+    stand_in = getattr(h, "stand_in", False)              # the stub's: nothing real runs, nothing to check
+    if not h.adaptor and not stand_in:
+        raise LaunchError(f"[cli.harnesses.{name}]: its class, {type(h).__name__}, names no adaptor")
+    run.adaptor = resolve_adaptor(h.adaptor) if h.adaptor else ""
+    if check and not stand_in:
+        problems = contract_problems(run.adaptor, run.gatherer, home, policy, pollers, no_pollers, warn=warnings.append)
+        if problems:
+            raise LaunchError("\n    ".join(problems))
+    env = {**run.env, **extra_env(section), "AG_HOME": home}
+    env["PYTHONPATH"] = with_pylib(env.get("PYTHONPATH"))
+    if env.pop("AG_GATHERER", None):
+        # The harness's setup falls back on it; launched here, the group is the run's alone.
+        notes.append("AG_GATHERER is ignored here (it is not passed on): use --gatherer, or [cli] gatherer")
+    run.env = env
+    run.command = [os.path.expanduser(str(c)) for c in section["command"]]
+    if not run.command:
+        raise LaunchError(f"[cli.harnesses.{name}] command is empty in {path}")
+    out = h.launch(run, section, home)
+    if not run.channel and out.session and run.gatherer and h.picks_session_id:
+        kept = paired_channel(home, run.gatherer, out.session)     # a session a platform kept under its own id,
+        if kept and kept != out.session:                             # resumed here: kept there still
+            run.channel = kept
+            out = h.launch(run, section, home)
+    out.notes = [*notes, *out.notes]
+    out.warnings = [*warnings, *out.warnings]
+    own = run.channel or out.session                     # the channel the run's session is kept in, where known
+    if own and run.pid and not run.dry_run:
+        said = claim(home, run.gatherer or own, own, run.pid)
+        if said:
+            out.notes.append(said)
+    return out
+
+
+def describe(name: str, home: str, entry: Optional[Dict[str, Any]] = None) -> List[str]:
+    """For `ag config`: a harness's class, settings and what they resolve to, a line each; a problem as its line."""
+    try:
+        h = harness_of(name, entry, home, stand_in=False)
+        section = settings(h, entry, name, config_path(home))
+    except LaunchError as exc:
+        return [f"problem:  {exc}"]
+    lines = [f"class:    {type(h).__module__}:{type(h).__name__}" + ("" if (entry or {}).get("class") else " (built in)")]
+    if h.adaptor:
+        try:
+            declared = adaptor_declarations(resolve_adaptor(h.adaptor))
+            lines.append(f"adaptor:  {h.adaptor}  outputs: {', '.join(declared['outputs'])}"
+                         f"  sets: {', '.join(declared.get('properties') or []) or '-'}")
+        except LaunchError as exc:
+            lines.append(f"problem:  {exc}")
+    lines.append(f"command:  {' '.join(map(str, section['command']))}")
+    if section.get("env"):
+        lines.append(f"env:      {sorted(section['env'])}")
+    return lines + h.describe(section, {**os.environ, **extra_env(section)})
+
+
+def template_section(h: Harness) -> str:
+    """A built-in harness's section of config.toml, its defaults written out, each with its note: as `ag` first writes
+    [cli] (ag/cli/config.py)."""
+    def value(v):
+        if isinstance(v, bool):
+            return "true" if v else "false"
+        if isinstance(v, (int, float)):
+            return str(v)
+        if isinstance(v, (list, tuple)):
+            return "[" + ", ".join(value(x) for x in v) + "]"
+        if isinstance(v, dict):
+            return "{" + ", ".join(f"{k} = {value(x)}" for k, x in v.items()) + "}"
+        return json.dumps(str(v))
+    lines = [f"[cli.harnesses.{h.name}]"]
+    for key, v in h.defaults.items():
+        line = f"{key:<8} = {value(v)}"
+        note = h.setting_notes.get(key)
+        lines.append(f"{line:<28}# {note}" if note else line)
+    return "\n".join(lines) + "\n"

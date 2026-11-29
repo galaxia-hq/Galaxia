@@ -37,8 +37,8 @@ import json
 import threading
 from typing import Any, List, Optional, Sequence, Tuple
 
-import harness_kit
-from harness_kit import Kind
+from galaxia.agents import harnesses
+from galaxia.agents.harnesses import Kind
 
 from . import data, readings
 
@@ -197,7 +197,7 @@ def _read(typ: str, parts: List[dict], properties: dict, text: Optional[str], ha
     kept its kind and words, those as its harness's rules read its text (its `kind` and `words` properties, as if
     stored). Read in the session's directory `cwd` (None: not), what a call says it does to files and what its result
     says of them (readings.py's `call_reading`, `result_reading`): each part's `files`."""
-    rules = harness_kit.get(harness or harness_kit.DEFAULT)
+    rules = harnesses.get(harness or harnesses.DEFAULT)
     for p in parts:
         if p.get("kind") == "call":
             p["label"] = readings.label(p, "")
@@ -208,7 +208,7 @@ def _read(typ: str, parts: List[dict], properties: dict, text: Optional[str], ha
                 calls.take(p)
         elif p.get("kind") == "result" and p.get("id") and rules is not None and calls is not None:
             started = calls.find(p["id"], row)
-            made = rules.spawned(harness_kit.ToolCall(p["id"], started["name"], started["input"]), p.get("text") or "") \
+            made = rules.spawned(harnesses.ToolCall(p["id"], started["name"], started["input"]), p.get("text") or "") \
                 if started is not None else None
             if made and made.get("id"):
                 p["spawned"] = {"id": made["id"], "name": made.get("name") or "", "later": bool(made.get("later"))}
@@ -216,7 +216,7 @@ def _read(typ: str, parts: List[dict], properties: dict, text: Optional[str], ha
                 p["files"] = readings.result_reading(p, started, cwd, rules)
     if typ == "user_message" and not (properties.get("kind") and properties.get("words") is not None):
         said = next((p.get("text") or "" for p in parts if p.get("kind") == "text" and p.get("role") == "user"), None)
-        kind, words = harness_kit.words(said if said is not None else text or "", harness)   # (its words as sent)
+        kind, words = harnesses.words(said if said is not None else text or "", harness)   # (its words as sent)
         properties["kind"], properties["words"] = kind, words
 
 
@@ -364,7 +364,7 @@ def openings(conn, channel: str) -> List[int]:
                                           f"ORDER BY e.row_id", args):
         if not stored:
             harness = harness or harness_of(conn, channel) or ""
-        if (stored or harness_kit.words(text or "", harness or None)[0]) in OPENS:
+        if (stored or harnesses.words(text or "", harness or None)[0]) in OPENS:
             out.append(row)
     return out
 

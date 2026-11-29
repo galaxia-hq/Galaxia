@@ -18,7 +18,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import harness_kit  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.api import Invalid, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
@@ -59,7 +59,7 @@ class TerminalCallsTest(TerminalBase):
 
     def test_full_screen_it_runs_the_screen_its_settings_choose(self):
         agent = self.s.create("g", self.work)["session_id"]
-        with unittest.mock.patch.dict(os.environ, harness_kit.get("claude").screen_env(False)):
+        with unittest.mock.patch.dict(os.environ, harnesses.get("claude").screen_env(False)):
             self.api.open_terminal(agent, 100, 30, fullscreen=True)
         self.until(lambda: "fake terminal" in self.screen(agent))
         self.assertIn("fake terminal 100x30 tty=True term=xterm-256color alt=None", self.screen(agent))

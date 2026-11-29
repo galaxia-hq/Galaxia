@@ -72,7 +72,7 @@ class DaemonBase(unittest.TestCase):
         with open(os.path.join(self.home, "ag", "config.toml"), "w") as fh:
             fh.write('[platform]\nchat = "headless"\n')        # a message runs the agent headless: its process stays
         self.env = {**os.environ, "GALAXIA_HOME": self.home, "AG_HOME": os.path.join(self.home, "ag"),
-                    "AG_COMMAND": f"{PYTHON} {fake}", "FAKE_AG_LOG": self.log,
+                    "GALAXIA_STUB_HARNESS": f"{PYTHON} {fake}", "FAKE_AG_LOG": self.log,
                     "GALAXIA_APPS_INDEX": "",                       # its platforms' first run: nothing to install
                     "FAKE_AG_DELAY": "0", "CLAUDE_CONFIG_DIR": os.path.join(self.tmp.name, "claude"),
                     "AG_APPS_PATH": os.path.join(self.tmp.name, "no-apps"), client.ENV: client.SOCKET,
@@ -207,7 +207,7 @@ class RestartTest(DaemonBase):
         self.assertFalse(os.path.exists(wire.paths(self.home)["socket"]))
 
     def test_the_platform_connects_again_when_the_daemon_restarts(self):
-        env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "AG_COMMAND": self.env["AG_COMMAND"]})
+        env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "GALAXIA_STUB_HARNESS": self.env["GALAXIA_STUB_HARNESS"]})
         env.start()
         self.addCleanup(env.stop)
         api = client.SocketAgentAPI(self.home, {}, live_updates=False)
@@ -225,7 +225,7 @@ class RestartTest(DaemonBase):
 
 
     def test_a_platform_whose_home_was_removed_starts_no_daemon_for_it(self):
-        env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "AG_COMMAND": self.env["AG_COMMAND"]})
+        env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "GALAXIA_STUB_HARNESS": self.env["GALAXIA_STUB_HARNESS"]})
         env.start()
         self.addCleanup(env.stop)
         api = client.SocketAgentAPI(self.home, {}, live_updates=False)
@@ -238,9 +238,9 @@ class RestartTest(DaemonBase):
 
 
 class OwnAgTest(DaemonBase):
-    """The daemon runs its own Python's ag -- Galaxia's own, installed with it -- not the `ag` first on the PATH, which
-    may be another ag's (the user's ~/.local/bin/ag, actor-gatherer's): with no AG_COMMAND, what it asks ag is done by
-    that one, and its log says which (launch.py's `ag_command`; an agent's `ag`: test_runtime_ag.py)."""
+    """The daemon asks its own Python's ag -- Galaxia's own, installed with it -- in its own process (a new group made:
+    the context code, called directly), never the `ag` first on the PATH, which may be another ag's (the user's
+    ~/.local/bin/ag, actor-gatherer's). An agent's `ag`: test_runtime_ag.py."""
 
     def test_a_decoy_ag_first_on_the_path_is_not_the_one_it_runs(self):
         decoy = os.path.join(self.tmp.name, "decoy")
@@ -253,16 +253,12 @@ class OwnAgTest(DaemonBase):
                                            "PATH": decoy + os.pathsep + os.environ.get("PATH", "")})
         env.start()
         self.addCleanup(env.stop)
-        os.environ.pop("AG_COMMAND", None)
         os.remove(os.path.join(self.home, "ag", "config.toml"))          # ag's own, with its policies, made by it
         api = client.SocketAgentAPI(self.home, {}, live_updates=False)
         self.addCleanup(api.shutdown)
-        self.assertEqual(api.make_group("work")["group"], "work")          # `ag new work`, in the daemon
+        self.assertEqual(api.make_group("work")["group"], "work")          # what `ag new work` does, in the daemon
         self.assertTrue(os.path.isfile(os.path.join(self.home, "ag", "gatherers", "work", "gatherer.toml")))
         self.assertFalse(os.path.exists(ran), "the decoy ran")
-        own = launch.own_ag()
-        self.until(lambda: f"runs ag {own['version']} from {own['package']}, this Python's own" in self.daemon_log(),
-                   what="the daemon's log to say which ag it runs")
 
     def test_a_daemon_started_in_a_checkout_of_another_ag_imports_nothing_of_it(self):
         """Started from a folder holding another ag's packages -- `galaxia start` in a checkout of actor-gatherer's --
@@ -277,7 +273,6 @@ class OwnAgTest(DaemonBase):
         env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "AG_HOME": os.path.join(self.home, "ag")})
         env.start()
         self.addCleanup(env.stop)
-        os.environ.pop("AG_COMMAND", None)
         os.remove(os.path.join(self.home, "ag", "config.toml"))          # ag's own, with its policies, made by it
         was = os.getcwd()
         os.chdir(other)                                                   # the daemon started here, in this folder
@@ -322,7 +317,7 @@ class LongHomeTest(DaemonBase):
         code, made = self.post(url, "/api/sessions", {"gatherer": "g", "cwd": self.work})    # through the daemon
         self.assertEqual(code, 200, made)
         self.assertIn(made["session_id"], [s["session_id"] for s in self.get(url, "/api/sessions")])
-        with mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "AG_COMMAND": self.env["AG_COMMAND"]}):
+        with mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "GALAXIA_STUB_HARNESS": self.env["GALAXIA_STUB_HARNESS"]}):
             api = client.SocketAgentAPI(os.path.join(short, "home"), {}, live_updates=False, start=False)
             try:                                            # another, by the other spelling: the same daemon
                 self.assertEqual(api._link.hello["pid"], daemon)
@@ -354,7 +349,7 @@ class OneDaemonTest(DaemonBase):
         self.assertEqual(kept[0].wait(30), 0)
 
     def test_two_platforms_starting_at_once_share_one_daemon(self):
-        env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "AG_COMMAND": self.env["AG_COMMAND"]})
+        env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "GALAXIA_STUB_HARNESS": self.env["GALAXIA_STUB_HARNESS"]})
         env.start()
         self.addCleanup(env.stop)
         made, failed = [], []

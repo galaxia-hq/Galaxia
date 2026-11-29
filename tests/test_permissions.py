@@ -19,15 +19,16 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from harness_kit import AnswerError, ClaudeCode, Codex  # noqa: E402
-from harness_kit.codex import approval_shown  # noqa: E402
-from harness_kit.base import AT_DENY, HOOK_PATH, permission_summary  # noqa: E402
-from harness_kit.claude import (permission_asked, permission_dialog_keys, permission_hook_settings,  # noqa: E402
+from galaxia.agents.harnesses import AnswerError, Codex  # noqa: E402
+from galaxia.agents.harnesses.claude.facts import ClaudeCode  # noqa: E402
+from galaxia.agents.harnesses.codex.facts import approval_shown  # noqa: E402
+from galaxia.agents.harnesses.base import AT_DENY, HOOK_PATH, permission_summary  # noqa: E402
+from galaxia.agents.harnesses.claude.facts import (permission_asked, permission_dialog_keys, permission_hook_settings,  # noqa: E402
                                 permission_shown)
-from harness_kit.screen import Screen  # noqa: E402
-from ag.integrations.harnesses.claude.ag_orchestrator import context_manager as claude_ag  # noqa: E402
-from ag.integrations.harnesses.claude.setup import launch  # noqa: E402
-from ag.integrations.harnesses.codex.setup.hook_servers import HookServers  # noqa: E402
+from galaxia.agents.harnesses.screen import Screen  # noqa: E402
+from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
+from galaxia.agents.harnesses.claude import launch as launch  # noqa: E402
+from galaxia.agents.harnesses.hook_servers import HookServers  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients  # noqa: E402
 from ag.integrations.tools.hook_server.hook_server import Answer  # noqa: E402
 from application_layer.server import server  # noqa: E402
@@ -198,13 +199,15 @@ class LauncherTest(unittest.TestCase):
 
             def start(self, *args, **kwargs):
                 return SimpleNamespace(url="http://127.0.0.1:4113")
-        launcher = launch.ClaudeLauncher({**launch.ClaudeLauncher.defaults, "upstream": "https://api.anthropic.com",
-                                          **settings}, "/tmp/home")
-        launcher.servers = Servers()
-        run = SimpleNamespace(args=["--", "hi"], command=["claude"], env={}, gatherer="g", adaptor="", dry_run=False)
+        from galaxia.agents import harnesses
+        from galaxia.agents.harnesses.launching import Run
+        claude = harnesses.get("claude")
+        run = Run(["--", "hi"], ["claude"], {}, "g", "/tmp")
         env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}     # no /c/<folder>/ in its URLs
-        with mock.patch.object(launch, "probe", lambda *a: None), mock.patch.dict(os.environ, env, clear=True):
-            return launcher.launch(run)
+        with mock.patch.object(launch, "probe", lambda *a: None), mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(launch, "HookServers", lambda home: Servers()):
+            return launch.launch(claude, run, {**claude.defaults, "upstream": "https://api.anthropic.com", **settings},
+                                 "/tmp/home")
 
     def test_the_run_reports_to_its_hook_server(self):
         out = self.launched()

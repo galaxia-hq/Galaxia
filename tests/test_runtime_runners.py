@@ -13,7 +13,7 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from harness_kit.base import Box  # noqa: E402
+from galaxia.agents.harnesses.base import Box  # noqa: E402
 from agent_layer.runtime import registry, runner, sessions  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 

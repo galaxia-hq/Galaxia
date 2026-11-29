@@ -23,11 +23,11 @@ from ag.ag_harness.server.__main__ import server_for  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from home_kit import home as platform_home  # noqa: E402
-from ag.integrations.harnesses.codex.adaptor import to_events as codex  # noqa: E402
+from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.call_ag import preamble_of  # noqa: E402
 
 if web is not None:
-    from ag.integrations.harnesses.codex.ag_orchestrator import context_manager as codex_ag  # noqa: E402
+    from galaxia.agents.harnesses.codex import hook as codex_ag  # noqa: E402
     from ag.integrations.tools.hook_server import hook_server  # noqa: E402
 
 DEV = {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": "instructions"}]}

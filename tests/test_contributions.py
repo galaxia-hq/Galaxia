@@ -11,7 +11,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import harness_kit  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
 from agent_layer.api import Contributions, Hook, ToolServer  # noqa: E402
 from agent_layer.api import local as agent_side  # noqa: E402
 from agent_layer.api.contributions import EDIT, NO_CONTRIBUTIONS  # noqa: E402
@@ -30,17 +30,17 @@ class ArgsTest(unittest.TestCase):
     """What a session is started with for what it is given: each harness's own options for it, as harness_kit says."""
 
     def test_a_harness_that_takes_an_mcp_server_gets_it_the_instructions_and_the_guard(self):
-        claude = harness_kit.get("claude")
+        claude = harnesses.get("claude")
         s = {"session_id": "c1", "gatherer": "g", "harness": "claude"}
         self.assertEqual(sessions.contributed_args(GIVEN, s),
                          [*claude.mcp_args("tools", URL), *claude.instruction_args("Use the tools."),
                           *claude.edit_guard_args(GUARD)])
         self.assertEqual(sessions.taken_tools(GIVEN, s), GIVEN.tools)
         default = sessions.contributed_args(GIVEN, {**s, "harness": None})     # none named: harness_kit's default
-        self.assertEqual(default, sessions.contributed_args(GIVEN, {**s, "harness": harness_kit.DEFAULT}))
+        self.assertEqual(default, sessions.contributed_args(GIVEN, {**s, "harness": harnesses.DEFAULT}))
 
     def test_one_that_takes_none_is_told_what_to_do_instead(self):
-        agy = harness_kit.get("antigravity")
+        agy = harnesses.get("antigravity")
         s = {"session_id": "c3", "gatherer": "g", "harness": "antigravity"}
         self.assertIsNone(agy.mcp_args("tools", URL))
         self.assertEqual(sessions.contributed_args(GIVEN, s),
@@ -49,7 +49,7 @@ class ArgsTest(unittest.TestCase):
         self.assertEqual(sessions.taken_tools(GIVEN, s), [])                  # nothing for a first message to wait on
 
     def test_an_agent_with_instructions_of_its_own_is_not_given_these_as_its_own(self):
-        claude = harness_kit.get("claude")
+        claude = harnesses.get("claude")
         s = {"session_id": "c1", "gatherer": "g", "harness": "claude", "role": "coordinator"}
         self.assertEqual(sessions.contributed_args(GIVEN, s), [*claude.mcp_args("tools", URL),
                                                                *claude.edit_guard_args(GUARD)])
@@ -62,7 +62,7 @@ class ArgsTest(unittest.TestCase):
         from agent_layer.runtime import edit_guard
         given = Contributions(hooks=[Hook(EDIT, "http://127.0.0.1:9/guard?gatherer=g&channel=c1")])
         for name in ("claude", "antigravity"):
-            h = harness_kit.get(name)
+            h = harnesses.get(name)
             s = {"session_id": "c1", "gatherer": "g", "harness": name}
             guard = edit_guard.command("http://127.0.0.1:9/guard?gatherer=g&channel=c1", name)
             self.assertEqual(sessions.contributed_args(given, s), list(h.edit_guard_args(guard)))

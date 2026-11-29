@@ -3,8 +3,8 @@
  * and the context back as pi's messages (to_messages.ts).
  */
 
-import type { ContextEntry, Event } from "../../../tools/ag_connection/protocol.ts";
-import { type Adaptor, CHANNEL, AG, CWD } from "../../../tools/ag_orchestrator/adaptor.ts";
+import type { ContextEntry, Event } from "../../../../ag/integrations/tools/ag_connection/protocol.ts";
+import { type Adaptor, CHANNEL, AG, CWD } from "../../../../ag/integrations/tools/ag_orchestrator/adaptor.ts";
 import { AGENT_MESSAGE, AGENT_REASONING, CONTEXT, type Message, TOOL_CALL, TOOL_OUTPUT, toEvents, USER_MESSAGE } from "./to_events.ts";
 import { toMessages } from "./to_messages.ts";
 

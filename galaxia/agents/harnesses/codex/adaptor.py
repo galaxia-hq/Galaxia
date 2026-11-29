@@ -1,10 +1,13 @@
-"""codex's request items as the context manager's events -- the policy-
+"""codex's adaptor: its Responses API input items as the context manager's
+events (to_events.py), and the context back as input items (to_messages.py).
+
+codex's request items as the context manager's events -- the policy-
 specific half of the codex harness, with `to_messages.py` (the way back).
 
     events = to_events(items)            # what the hook's routing sends in a `rewrite`
 
 An event is `{"type", "id", "payload", "tokens"?, "text"?}` (ag/ag_harness/server):
-the item is the payload, as it is; what it is, codex's rules say (harness_kit/codex.py:
+the item is the payload, as it is; what it is, codex's rules say (galaxia/agents/harnesses/codex/facts.py:
 a Part of a Kind), and the event type each Kind becomes, the adaptor
 (`HarnessAdaptor.event_types`: the standard five, and `agent_reasoning`); its id
 is codex's own, else a hash of its content; its text is what the model reads of
@@ -16,23 +19,39 @@ an encrypted blob, sent back to the model as it is, but nothing to read or count
 After codex compacts its history, it starts its input again: its preamble re-sent
 under new ids, the user messages it kept, and its summary (an encrypted
 `compaction` item; compacted on codex's own side, with a provider other than
-OpenAI's, a user message opening with harness_kit.codex.LOCAL_SUMMARY), then what
+OpenAI's, a user message opening with galaxia.agents.harnesses.codex.facts.LOCAL_SUMMARY), then what
 comes after. None of that up to the summary is an event: the gatherer holds the
 history the summary stands for, and built in its place (the hook's `compaction`).
 Nor is the compaction call's own trigger (a `compaction_trigger`, or the prompt
-its input ends with, as harness_kit.codex.compaction_split finds it).
+its input ends with, as galaxia.agents.harnesses.codex.facts.compaction_split finds it).
 
 Nothing of the context manager is imported here.
+
+The context manager's answer as codex's input items -- the policy-
+specific half of the codex harness, with `to_events.py` (the way in).
+
+    items = to_messages(answer["context"], items)   # what codex's model gets as `input`
+
+The context is the events the policy kept, as they were sent, and the
+context manager's own messages, `{"type": "ag", "name", "text"}`
+(ag/ag_harness/server). An event comes back as its payload, as it was
+sent; an `ag` message as a developer message (or, with AG_CODEX_AG_ROLE=user,
+a user message marked <contextual_information>). Nothing of the context manager
+is imported here.
 """
 
 import hashlib
 import json
 from typing import Dict, List
-
-from harness_kit import Kind, codex as rules
+from galaxia.agents.harnesses import Kind
+from galaxia.agents.harnesses.codex import facts as rules
 from ag.integrations.tools.ag_orchestrator.adaptor import part_properties
-from harness_kit.codex import (COMPACTED, PREAMBLE_MARKERS, TRIGGER, is_harness_context,  # noqa: F401 - the rules, as
+from galaxia.agents.harnesses.codex.facts import (COMPACTED, PREAMBLE_MARKERS, TRIGGER, is_harness_context,  # noqa: F401 - the rules, as
                                text_of)                                                    # this module had them
+import os
+from typing import Optional
+from ag.integrations.tools.ag_orchestrator.adaptor import CHANNEL, AG, CWD, HarnessAdaptor
+
 
 USER_MESSAGE, AGENT_MESSAGE, TOOL_CALL, TOOL_OUTPUT, CONTEXT = (
     "user_message", "agent_message", "tool_call", "tool_output", "context")
@@ -56,7 +75,7 @@ ROLE_TYPES = {role: EVENT_TYPES.get(k, CONTEXT) for role, k in rules.ROLES.items
 
 
 def classify(item, event_types: Dict[str, str] = EVENT_TYPES) -> str:
-    """The name of a codex item's event type: its Kind's (`harness_kit.codex.kind_of`). Never raises: anything it does
+    """The name of a codex item's event type: its Kind's (`galaxia.agents.harnesses.codex.facts.kind_of`). Never raises: anything it does
     not know is CONTEXT -- carried as it is, never conversation, and always one of the types the adaptor declares."""
     return event_types.get(rules.kind_of(item), CONTEXT)
 
@@ -107,3 +126,52 @@ def to_events(items: list, event_types: Dict[str, str] = EVENT_TYPES) -> List[di
     parts = HARNESS.read(items)
     keep = rules.after_compaction(items)[1]
     return [event(items[i], event_types.get(parts[i].kind, CONTEXT), parts[i]) for i in keep]
+
+
+AG = "ag"
+
+# The role the context manager's messages are sent in: developer (the default), or user -- for an
+# endpoint that moves developer messages out of the history (into a top-level system instruction), so
+# a notice loses its place. A user message stays in place, marked as context, not the user's words.
+ROLE_ENV = "AG_CODEX_AG_ROLE"
+USER_MARKER = ("<contextual_information>", "</contextual_information>")
+
+
+def ag_message(text: str) -> dict:
+    """The context manager's text as an input item: a developer message, or -- with AG_CODEX_AG_ROLE=user
+    -- a user message with the text inside <contextual_information></contextual_information>."""
+    if os.environ.get(ROLE_ENV, "developer").strip().lower() == "user":
+        return {"type": "message", "role": "user",
+                "content": [{"type": "input_text", "text": f"{USER_MARKER[0]}\n{text}\n{USER_MARKER[1]}"}]}
+    return {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": text}]}
+
+
+def to_messages(context: list, items: Optional[list] = None) -> list:
+    """The context as codex's input items: each event's payload as it was
+    sent, each `ag` message as `ag_message` makes it. (`items`, this call's,
+    are not needed: codex's items come back whole.)"""
+    out = []
+    for entry in context:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("type") == AG:
+            out.append(ag_message(str(entry.get("text") or "")))
+        elif "payload" in entry:
+            out.append(entry["payload"])
+    return out
+
+
+class CodexAdaptor(HarnessAdaptor):
+    name = "codex"
+    harness = HARNESS
+    outputs = OUTPUTS
+    event_types = EVENT_TYPES
+    other = CONTEXT
+    accepts = OUTPUTS + (AG,)
+    properties = (CHANNEL, CWD)
+
+    def to_events(self, messages: list):
+        return to_events(messages, self.event_types)
+
+    def to_messages(self, context: list, messages: list):
+        return to_messages(context, messages)

@@ -5,7 +5,7 @@
 # own (github.com/szeighami/galaxia-<app>, Galaxia's index: application_layer/installer/index.toml), whose own workflow
 # runs its tests against Galaxia.
 #
-# ag, the context manager, and harness_kit are packages of Galaxia's (ag/, harness_kit/: back in since step 16, with their
+# ag, the context manager, and harness_kit are packages of Galaxia's (ag/, galaxia/agents/harnesses/: back in since step 16, with their
 # history); their tests, ag_tests/, are a job of their own (ag), on Linux and macOS as ag runs on both.
 #
 # The browser tests run in Chromium, Firefox and WebKit (Safari's engine), each engine on platforms of its own

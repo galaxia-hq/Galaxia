@@ -1,6 +1,6 @@
 /**
  * The context manager as pi's hook: given pi's messages before a model call,
- * the messages the model gets instead. setup/setup.ts registers it with pi's
+ * the messages the model gets instead. setup.ts registers it with pi's
  * extension API.
  *
  *   const ag = new PiContextManager();
@@ -8,7 +8,7 @@
  *   const messages = await ag.context(event.messages, where, cwd);   // null: send pi's own
  *
  * The gatherer is pi's session id, and so is the channel; a `named` gatherer
- * (setup/setup.ts takes it from --ag-gatherer or AG_GATHERER) is the gatherer
+ * (setup.ts takes it from --ag-gatherer or AG_GATHERER) is the gatherer
  * instead, each pi session a channel in it.
  *
  * One model call goes through routing (ag/integrations/tools/ag_orchestrator/call_ag.ts) with pi's
@@ -17,11 +17,11 @@
  * manager's home (~/.ag, or AG_HOME). Its stderr goes to <home>/logs/pi_server.log.
  */
 
-import { type Answer, AgClient } from "../../../tools/ag_connection/ag_client.ts";
-import { type Preamble, type Requester, answered_ag, call_ag, called } from "../../../tools/ag_orchestrator/call_ag.ts";
-import { type Adaptor, CHANNEL } from "../../../tools/ag_orchestrator/adaptor.ts";
-import { Measurements, n } from "../../../tools/ag_orchestrator/measured.ts";
-import { PiAdaptor } from "../adaptor/adaptor.ts";
+import { type Answer, AgClient } from "../../../../ag/integrations/tools/ag_connection/ag_client.ts";
+import { type Preamble, type Requester, answered_ag, call_ag, called } from "../../../../ag/integrations/tools/ag_orchestrator/call_ag.ts";
+import { type Adaptor, CHANNEL } from "../../../../ag/integrations/tools/ag_orchestrator/adaptor.ts";
+import { Measurements, n } from "../../../../ag/integrations/tools/ag_orchestrator/measured.ts";
+import { PiAdaptor } from "./adaptor.ts";
 
 /** pi's default compaction reserve (its settings' compaction.reserveTokens): pi compacts past window - reserve. */
 export const PI_RESERVE_TOKENS = 16384;

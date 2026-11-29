@@ -1,8 +1,9 @@
 """The layers' import rules (DESIGN.md, "Two layers"), checked on every module's imports, at any depth -- an import
 inside a function counts as much as one at the top.
 
-    ag, harness_kit       import nothing of Galaxia: agent_layer, home_kit, application_layer (a dependency in steps
-                          14-15, its own repository's; back in since step 16, until steps 17-19 move them)
+    ag, galaxia           import nothing of Galaxia's older packages: agent_layer, home_kit, application_layer (ag a
+                          dependency in steps 14-15, its own repository's; back in since step 16, until steps 18-21
+                          move it into galaxia/, which holds the harnesses' classes since step 17)
     home_kit              imports nothing of either layer (agent_layer, application_layer): the agent layer's kit
                           for the home, which the application layer never imports (step 13a: its data its own, at
                           the top of Galaxia's home; where the home is, AgentAPI's agent_layer.api.where); nor does it
@@ -10,9 +11,9 @@ inside a function counts as much as one at the top.
     agent_layer           imports nothing of the application layer: application_layer
     the application layer imports of agent_layer only agent_layer.api, and of it never the tests' way to the agent
                           side behind it (agent_layer.api.local.testing), nor reaches its parts (`.parts`); and nothing
-                          of ag or harness_kit, which lie beneath the agent layer -- in every one of its packages
+                          of ag or galaxia, which lie beneath the agent layer -- in every one of its packages
                           (cli, server, installer, interface, sdk, testing), at any depth
-    the top level         holds no Python package of Galaxia's but ag, harness_kit, agent_layer, application_layer,
+    the top level         holds no Python package of Galaxia's but ag, galaxia, agent_layer, application_layer,
                           home_kit, tests and ag_tests (ag's): what is added goes into one of them (Galaxia comes with
                           no app: each is a repository of its own)
 
@@ -27,7 +28,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-AG = ("ag", "harness_kit")
+AG = ("ag", "galaxia")
 HOME_KIT = ("home_kit",)
 AGENT_LAYER = ("agent_layer",)
 APPLICATION = ("application_layer",)                 # the server, the installer, galaxia_app's folder, the harness
@@ -44,22 +45,24 @@ AG_STILL_IMPORTS = set()
 AGENT_LAYER_STILL_IMPORTS = set()
 # What the application layer still imports of agent_layer besides its api, (the importing file, the module it imports).
 APPLICATION_STILL_IMPORTS = set()
-# What the application layer still imports of ag and harness_kit, (the importing file, the package it imports): the
+# What the application layer still imports of ag and galaxia, (the importing file, the package it imports): the
 # test harness alone, which stays so. The server knows harnesses through AgentAPI (`harnesses`, `start` with none named,
 # an EDIT hook the agent layer runs as each harness takes one).
 APPLICATION_STILL_IMPORTS_AG = {
     # the harness builds a test's home with ag's own code -- its hooks' server, its adaptors, its paths and keys -- and
     # does `ag home insert` in the test's process (insert_here)
     ("application_layer/testing/home.py", "ag"),
+    ("application_layer/testing/home.py", "galaxia"),          # the harnesses' adaptors (galaxia/agents/harnesses/)
     ("application_layer/testing/apps.py", "ag"),
 }
 # The agent side's parts (agent_layer/api/local/parts.py): a route reaches agents through `srv.agent_api`, never
 # these, which the Server no longer holds. (The hub, `srv.hub`, is the application's own: hub.py.)
 SERVER_PARTS = {"sessions", "crew", "known", "calls", "listener", "fallback"}
 ROUTES_STILL_USE = set()
-# The Python packages at the top level: the two layers, the agent layer's kit for the home, ag and harness_kit (until
-# steps 17-19 move them), and the tests: Galaxia's and ag's (ag_tests, its CI job of their own).
-TOP_LEVEL = {"ag", "harness_kit", "agent_layer", "application_layer", "home_kit", "tests", "ag_tests"}
+# The Python packages at the top level: the two layers, the agent layer's kit for the home, ag (until steps 18-21 move
+# it), galaxia (the code as it moves there: its harnesses since step 17), and the tests: Galaxia's and ag's (ag_tests,
+# its CI job of their own).
+TOP_LEVEL = {"ag", "galaxia", "agent_layer", "application_layer", "home_kit", "tests", "ag_tests"}
 # Folders that hold no Python of the repository's: made by a tool (an install, a build), never committed.
 MADE = ("node_modules", "__pycache__", "build", "dist")
 
@@ -178,7 +181,7 @@ class LayersTest(unittest.TestCase):
                         APPLICATION_STILL_IMPORTS)
 
     def test_the_application_layer_imports_nothing_of_ag(self):
-        """Every package of the application layer, walked to any depth: none imports ag or harness_kit (but the known
+        """Every package of the application layer, walked to any depth: none imports ag or galaxia (but the known
         exceptions above). Its packages are found, not assumed, so a package added -- or one gone -- is seen."""
         top = os.path.join(ROOT, "application_layer")
         found = {name for name in os.listdir(top) if os.path.isdir(os.path.join(top, name)) and not _made(name)

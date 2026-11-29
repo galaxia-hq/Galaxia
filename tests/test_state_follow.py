@@ -22,14 +22,14 @@ from ag.ag_harness import home as ag_home  # noqa: E402
 from ag.ag_harness.server import serve  # noqa: E402
 from ag.ag_harness.server.__main__ import server_for  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
-from ag.integrations.harnesses.claude.adaptor.adaptor import ClaudeAdaptor  # noqa: E402
+from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
 from ag.integrations.tools.ag_orchestrator import records  # noqa: E402
 from agent_layer.api import NotFound  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.api.types import StatusCode  # noqa: E402
 from agent_layer.log import data, tail  # noqa: E402
 from agent_layer.state import follow, live, replay  # noqa: E402
-from harness_kit.base import Fact, Facts  # noqa: E402
+from galaxia.agents.harnesses.base import Fact, Facts  # noqa: E402
 from home_kit import home as platform_home  # noqa: E402
 from home_kit import store  # noqa: E402
 

@@ -103,9 +103,9 @@ class HistoryTest(HistoryBase):
         class Done:
             returncode, stdout, stderr = 0, '{"few": 4}\n', ""
         with unittest.mock.patch.object(history.subprocess, "run", return_value=Done()) as run, \
-                unittest.mock.patch.object(history.sessions, "ag_command", return_value=["ag"]):
+                unittest.mock.patch.object(history.sessions, "home_command", return_value=["home"]):
             self.assertEqual(history.build("g", "c1"), {"few": 4})
-        self.assertEqual(run.call_args[0][0], ["ag", "home", "build", "g", "--properties", '{"channel": "c1"}', "--min-messages", "10"])
+        self.assertEqual(run.call_args[0][0], ["home", "build", "g", "--properties", '{"channel": "c1"}', "--min-messages", "10"])
         with self.assertRaises(history.HistoryError):
             history.build("g", "")
 

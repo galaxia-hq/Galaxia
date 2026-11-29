@@ -1,4 +1,4 @@
-"""Gemini's own counts of Antigravity's calls (ag/integrations/harnesses/antigravity/ag_orchestrator/counting.py, on the
+"""Gemini's own counts of Antigravity's calls (galaxia/agents/harnesses/agy/hook.py, on the
 shared counter, ag/integrations/tools/ag_orchestrator/counting.py), against a stand-in for Gemini's
 models/<model>:countTokens whose every count is known: each part costs what its content says, and 2 more; a thought
 signature costs nothing to it, though the call itself is charged a token per 8 of its characters (`own_count`), as
@@ -20,12 +20,12 @@ try:
 except ImportError:
     web = None
 
-from ag.integrations.harnesses.antigravity.adaptor import to_events as agy  # noqa: E402
-from ag.integrations.harnesses.antigravity.adaptor.adaptor import AntigravityAdaptor  # noqa: E402
-from ag.integrations.harnesses.antigravity.adaptor.to_messages import ag_message  # noqa: E402
-from ag.integrations.harnesses.antigravity.ag_orchestrator import context_manager as agy_ag  # noqa: E402
-from ag.integrations.harnesses.antigravity.ag_orchestrator import counting  # noqa: E402
-from ag.integrations.harnesses.antigravity.ag_orchestrator.counting import Counter, signature_chars  # noqa: E402
+from galaxia.agents.harnesses.agy import adaptor as agy  # noqa: E402
+from galaxia.agents.harnesses.agy.adaptor import AntigravityAdaptor  # noqa: E402
+from galaxia.agents.harnesses.agy.adaptor import ag_message  # noqa: E402
+from galaxia.agents.harnesses.agy import hook as agy_ag  # noqa: E402
+from galaxia.agents.harnesses.agy import hook as counting  # noqa: E402
+from galaxia.agents.harnesses.agy.hook import Counter, signature_chars  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients  # noqa: E402
 
 MODEL = "gemini-4-argon"

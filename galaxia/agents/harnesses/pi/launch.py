@@ -1,5 +1,5 @@
-"""pi's launcher, PiLauncher, for `ag pi ...`: pi, with the context manager's extension (ag/integrations/harnesses/pi/setup/setup.ts)
-loaded for this run by `-e` -- pi's settings, its other extensions and
+"""How pi is started (its class's `launch`, for `ag pi ...`): pi, with the context manager's extension (setup.ts, beside
+this) loaded for this run by `-e` -- pi's settings, its other extensions and
 packages, stay as they are.
 
 When pi's settings already install this package (the global
@@ -17,7 +17,7 @@ import json
 import os
 from typing import Any, Dict, List, Optional
 
-from ag.cli.launch import REPO, Launch, Launcher, Run
+from ..launching import REPO, Launch, Run
 
 EXTENSION = os.path.join(os.path.dirname(os.path.abspath(__file__)), "setup.ts")   # pi's setup
 COMMANDS = ("install", "remove", "update", "list", "config")
@@ -63,20 +63,16 @@ def argv(command: List[str], args: List[str], cwd: str, env: Dict[str, str],
     return [*command, *extension, *(["--ag-gatherer", gatherer] if gatherer else []), *args]
 
 
-class PiLauncher(Launcher):
-    defaults = {"command": ["pi"], "env": {}}
-    environment = (("AG_PI_TIMEOUT_MS", "300000", "How long a model call waits for the Gatherer."),
-                   ("AG_PI_COMPACTION", "off", "`allow`: keep Pi's own compaction on."))
+def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
+    notes = []
+    if not (run.args and run.args[0] in COMMANDS):
+        where = installed_in(run.cwd, run.env)
+        if where:
+            notes.append(f"the extension is installed by {where}; pi loads it itself")
+    env = {**run.env, "AG_ADAPTOR": run.adaptor} if run.adaptor else run.env      # setup.ts loads it
+    return Launch(argv(run.command, run.args, run.cwd, run.env, run.gatherer), env, notes)
 
-    def launch(self, run: Run) -> Launch:
-        notes = []
-        if not (run.args and run.args[0] in COMMANDS):
-            where = installed_in(run.cwd, run.env)
-            if where:
-                notes.append(f"the extension is installed by {where}; pi loads it itself")
-        env = {**run.env, "AG_ADAPTOR": run.adaptor} if run.adaptor else run.env      # setup.ts loads it
-        return Launch(argv(run.command, run.args, run.cwd, run.env, run.gatherer), env, notes)
 
-    def describe(self, env: Dict[str, str]) -> List[str]:
-        where = installed_in(os.getcwd(), env)
-        return [f"extension: {'installed by ' + where + ' (pi without ag runs it too)' if where else 'added by -e'}"]
+def describe(settings: Dict[str, Any], env: Dict[str, str]) -> List[str]:
+    where = installed_in(os.getcwd(), env)
+    return [f"extension: {'installed by ' + where + ' (pi without ag runs it too)' if where else 'added by -e'}"]

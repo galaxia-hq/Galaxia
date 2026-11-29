@@ -35,12 +35,12 @@ other actor -- and the agent layer's own table, `sessions` in its database (home
     over             a coordinator agent's NODE, the part of the list it is over (coordinators.py): "all", "groups:<id>",
                      "group:<name>" or "folder:<id>"; NULL, its group's
 
-The agent is one long-running process, `ag --gatherer G claude -p --input-format stream-json
---output-format stream-json ...`: each message is a line on its stdin, a turn, and each turn
-ends with a `result` line on its stdout. A message sent while a turn runs waits for it. Between
-turns it gives way (`ag home hold ... --yields`): another process opening the session -- a terminal
-resuming it -- stops it and takes the session over; before the next turn it stops giving way
-(`--keeps`), and if it was taken meanwhile the message is refused. A process that is gone (taken
+The agent is one long-running process, `claude -p --input-format stream-json --output-format stream-json ...` as
+its harness's class launches it (launch.py's `launched`: the one launch path, `ag claude`'s too): each message is a
+line on its stdin, a turn, and each turn ends with a `result` line on its stdout. A message sent while a turn runs
+waits for it. Between turns it gives way (`hold`, yielding): another process opening the session -- a terminal
+resuming it -- stops it and takes the session over; before the next turn it stops giving way, and if it was taken
+meanwhile the message is refused. A process that is gone (taken
 over, exited, the platform restarted) is started again on the next message, resuming the session
 (`--resume`) once it has had a turn, or its harness has saved it (`resumes`).
 
@@ -48,14 +48,14 @@ Any Claude Code session of a gatherer can be messaged so, not only one started h
 joins the table, to be resumed in the directory its calls named) -- while no other process has it
 open. ag records which process has each session open (`_open` in the gatherer's database: its
 launcher's claim, and each call's), and refuses a second one; the platform asks the same before
-it starts one (`holder`), and its own agent, run through ag, is refused like any other. The
+it starts one (`holder`), and its own agent, claimed as it is launched, is refused like any other. The
 platform never takes a session from another live process, idle or not: only once it has ended. What the agent said is not kept here:
 the page reads it from the gatherer, like every actor's history. Its stderr, and every line it
 printed, go to its log in the agent layer's own folder, <home>/agent_layer/logs/<session_id>.log.
 
 A session can be opened in a TERMINAL instead (`terminal`): Claude Code's own interactive UI,
-`ag --quiet --gatherer G claude ...` with no `-p`, in a pseudo-terminal the page draws (xterm.js) --
-the same process a terminal outside would run, less ag's notes on what it set up, so it shows and
+`claude ...` with no `-p` as its class launches it, in a pseudo-terminal the page draws (xterm.js) --
+the same process `ag claude` in a terminal outside would run, less its notes on what it set up, so it shows and
 asks what it would there (the trust dialog, permission prompts) and its keys are its own. The page
 gets what it prints (`output`, kept the last TERM_KEEP bytes so a page that comes back redraws it) and sends what is typed (`type`) and
 the window's size (`resize`). A full screen draws only what changed, so once what is kept no longer holds the
@@ -80,11 +80,11 @@ A session that NEVER STARTED -- made (`create`), but no process of it ever had a
 nothing of it -- can be DISCARDED (`discard`): its row deleted, with every row the platform keeps of it as an
 actor (store.py's `discard_actor`), so it is listed nowhere, as if it had never been made.
 
-CODEX runs the same ways, through `ag ... codex`: in a terminal, its own interactive UI (`codex
+CODEX runs the same ways, launched by its class: in a terminal, its own interactive UI (`codex
 [resume <id>]`); headless, a process per turn, `codex exec --json
 [resume <id>] -` with the message on its stdin, ending with the turn. Codex chooses its thread's id,
 at its first call; a codex session started here is kept under the platform's id all the same, from that
-call on: ag is told it (`ag --channel <id>`) and keeps the run's own thread in that channel. The id is the
+call on: its launch is given it (the run's channel, `ag --channel <id>`'s) and keeps the run's own thread there. The id is the
 session's for good. Codex's own (`harness_id`, `own_id`) is what the platform resumes it by and finds its
 records by, and it comes with that first call: in the gatherer, its turns' `model_call` events name it,
 and `codex exec`'s `thread.started` names it too.
@@ -93,38 +93,39 @@ ANTIGRAVITY (agy) runs in a terminal only, its own interactive UI, whatever `cha
 mode is not built): it chooses its conversation's id too, so it is kept under the platform's id as a codex
 session is.
 
-A new gatherer, with no session yet, is made by `ag new <name>` (`new_gatherer`).
+A new gatherer, with no session yet, is made by the context code, here (`new_gatherer`: what `ag new <name>` does).
 
 A plain SHELL is no session: the Terminal app's (github.com/szeighami/galaxia-terminal).
 
 The runtime's modules: this one keeps the table, and what is known of a session from it and from its gatherer
 (`stored`, `holder`, `resumes`, `own_id`, `took_back`, ...); launch.py how an agent is launched (its names here too:
-`ag_command`, `agent_env`, `contributed_args`, ...); errors.py what the runtime refuses (`SessionError`, `NotAtBox`);
-drivers/ what holds an agent's process -- its terminal (drivers/terminal.py) or headless (drivers/headless.py); and
-registry.py `Sessions`, importable from here as before.
+`agent_env`, `contributed_args`, ...), by its harness's class (galaxia/agents/harnesses/); errors.py what the runtime
+refuses (`SessionError`, `NotAtBox`); drivers/ what holds an agent's process -- its terminal (drivers/terminal.py) or
+headless (drivers/headless.py), each started first and launched after (drivers/later.py); and registry.py `Sessions`,
+importable from here as before.
 
-ag is run as a command (AG_COMMAND, else this Python's own ag, else `ag` on the PATH), never imported."""
+The context code (ag's home and store) is called here directly: a new group made, a session held. What still runs as
+a process of its own until the context server has its socket (step 18) -- a build, the Gatherer's model asked or set --
+runs the context code's command line, on this Python (launch.py's `home_command`)."""
 
 import os
 import re
 import shutil
 import sqlite3
-import subprocess
 import time
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
-import harness_kit
-
+from galaxia.agents import harnesses
 from agent_layer.api import roles
 from agent_layer.runtime.errors import NotAtBox, SessionError  # noqa: F401 - the runtime's errors, by these names
 from agent_layer.runtime.launch import (  # noqa: F401 - how an agent is launched, by the names its callers use
-    ACTOR_VAR, PLATFORM_VAR, PARENT_SESSION, actor_env, ag_command, agent_env, channel_args, contributed_args, entry_env,
+    ACTOR_VAR, PLATFORM_VAR, PARENT_SESSION, actor_env, agent_env, channel_of, contributed_args, entry_env, home_command,
     instructions, picks_id, taken_tools, trusts_folders)
 from home_kit import home, own, ptys, store
 
 TERMINALS = ptys.AVAILABLE                      # a terminal needs a pseudo-terminal: Unix only
-HARNESSES = tuple(harness_kit.runnable())     # the harnesses a session can be started on here (harness_kit's)
+HARNESSES = tuple(harnesses.runnable())     # the harnesses a session can be started on here (harness_kit's)
 PERMISSION_MODES = ("auto", "acceptEdits", "plan", "bypassPermissions", "dontAsk", "manual")
 CHAT_MODES = ("terminal", "headless")          # what a message opens for a session with no terminal (`chat_mode`)
 COORDINATOR = "coordinator"                    # the role of a coordinator agent (coordination.py)
@@ -216,7 +217,7 @@ def resumes(s: dict) -> bool:
     ("Session ID ... is already in use"): one closed before its first call was recorded is resumed so."""
     if s["turns"] or _has_calls(s["gatherer"], s["session_id"]):
         return True
-    h = harness_kit.get(s["harness"])
+    h = harnesses.get(s["harness"])
     try:
         return bool(h and h.record_path(own_id(s), s.get("cwd")))
     except OSError:
@@ -272,14 +273,14 @@ def _session_cwd(gatherer: str, session_id: str) -> Optional[str]:
 def _headless_of(harness: Optional[str]) -> Optional[str]:
     """How `harness` runs headless (harness_kit's `headless`: "session", "turn"), None where it cannot: a message to a
     session of it then opens its terminal, whatever `chat_mode` says."""
-    h = harness_kit.get(harness)
+    h = harnesses.get(harness)
     return h.headless if h is not None else None
 
 
 def takes_back(harness: Optional[str]) -> bool:
     """Whether `harness`, stopped (Esc) before any of its answer came, puts the message back in its message box
     (harness_kit's `esc_takes_back`): `took_back` then asks whether it has."""
-    h = harness_kit.get(harness)
+    h = harnesses.get(harness)
     return bool(h and h.esc_takes_back)
 
 
@@ -288,7 +289,7 @@ def _session_harness(gatherer: str, session_id: str) -> str:
     DEFAULT when none says."""
     from agent_layer.log.data import harness_of  # data imports this module: asked here, once it is loaded
     got = harness_of(gatherer, session_id)
-    return got if got in HARNESSES else harness_kit.DEFAULT
+    return got if got in HARNESSES else harnesses.DEFAULT
 
 
 def _named_id(gatherer: str, channel: str) -> Optional[str]:
@@ -339,21 +340,41 @@ def known_role(role: str) -> bool:
 
 
 def new_gatherer(name: str) -> dict:
-    """A new gatherer named `name`, made by `ag new` with ag's default policy and pollers: {name}.
-    Refused when one has the name already."""
+    """A new gatherer named `name`, made by the context code (ag's home, here: what `ag new` does) with the home's
+    default policy and pollers: {name}. Refused when one has the name already."""
     name = (name or "").strip()
     if not GATHERER.fullmatch(name):
         raise SessionError("a gatherer name can only contain letters, digits, '.', '_' and '-'")
     if os.path.isdir(home.gatherer_dir(name)):
         raise SessionError(f"there is a gatherer {name} already")
+    from ag.ag_harness.home import ConfigError, home as ag_home
+    from ag.ag_harness.store import paths
     try:
-        done = subprocess.run([*ag_command(), "new", name], env=agent_env(), capture_output=True, text=True,
-                              timeout=60, stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise SessionError(f"could not run ag: {exc}") from exc
-    if done.returncode != 0:
-        raise SessionError((done.stderr or done.stdout).strip() or f"ag new exited {done.returncode}")
+        with paths.at(home.HOME):
+            ag_home(home.HOME).new_gatherer(name)
+    except (ConfigError, OSError) as exc:
+        raise SessionError(str(exc) or f"could not make gatherer {name}") from exc
     return {"name": name}
+
+
+def hold(gatherer: str, session_id: str, pid: int, yields: bool) -> Optional[bool]:
+    """The process `pid`, which has the session open, gives way to another's claim (`yields`: idle, it may be stopped)
+    or stops giving way (a turn begins), by the context code (ag's store, here: what `ag home hold` does): whether it
+    still has the session -- False once another took it (or it never had it); None where that cannot be told."""
+    from ag.ag_harness.store import operations, paths, schema
+    from ag.ag_harness.store.notify import notify
+    from ag.ag_harness.store.processes import identity
+    process = identity(pid)
+    try:
+        with paths.at(home.HOME):
+            if process is None or not os.path.exists(paths.db_path(gatherer)):
+                return False
+            kept = operations.hold(schema.connect(gatherer), session_id, process, yields)
+            if kept:
+                notify(gatherer, "open")
+    except sqlite3.Error:
+        return None
+    return kept
 
 
 def available(environ: Optional[Dict[str, str]] = None) -> List[str]:
@@ -409,7 +430,7 @@ def models(harness: str) -> dict:
     """The models a new session of `harness` can run on, as the harness says (harness_kit's `models`): {"models":
     [{slug, name, description}], "default": the one its config names, if any}. Codex's from its catalog; none for
     Claude Code, which runs its own default. Kept MODELS_KEEP once a harness has listed some."""
-    h = harness_kit.get(harness)
+    h = harnesses.get(harness)
     if h is None:
         return {"models": [], "default": None}
     kept = _models.get(harness)

@@ -19,7 +19,7 @@ from ag.ag_harness import home as ag_home  # noqa: E402
 from ag.ag_harness.server import Server, serve  # noqa: E402
 from ag.ag_harness.server.__main__ import server_for  # noqa: E402
 from ag.ag_harness.store import paths, schema  # noqa: E402
-from ag.integrations.harnesses.codex.adaptor import to_events as codex  # noqa: E402
+from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
 
 WAIT = 10        # seconds: how long a test waits for what should come at once
 

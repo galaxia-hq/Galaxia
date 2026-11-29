@@ -7,7 +7,7 @@
     "pi-package"
   ],
   "files": [
-    "ag/integrations/harnesses/",
+    "galaxia/agents/harnesses/",
     "ag/ag_harness/",
     "pyproject.toml",
     "README.md"
@@ -23,7 +23,7 @@
   },
   "pi": {
     "extensions": [
-      "./ag/integrations/harnesses/pi/setup/setup.ts"
+      "./galaxia/agents/harnesses/pi/setup.ts"
     ],
     "skills": [],
     "prompts": [],

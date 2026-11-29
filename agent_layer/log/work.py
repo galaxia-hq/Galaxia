@@ -20,8 +20,8 @@ import os
 import re
 from typing import List, Optional
 
-from harness_kit import Action, Shape
-from harness_kit.shell import _simple_commands, shell_changes
+from galaxia.agents.harnesses import Action, Shape
+from galaxia.agents.harnesses.shell import _simple_commands, shell_changes
 
 KINDS = ("test", "ship", "run", "edit", "wait", "search", "read")    # most first: what a command of several is
 #: A tool call's kind by what it does (harness_kit's Action); a shell command's, by what it runs.

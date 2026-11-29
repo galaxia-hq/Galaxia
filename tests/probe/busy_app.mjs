@@ -112,7 +112,7 @@ async function desktop(url) {
   for (const k of [
     "AG_ACTOR",
     "AG_PLATFORM",
-    "AG_COMMAND",
+    "GALAXIA_STUB_HARNESS",
     "ANTHROPIC_BASE_URL",
   ])
     delete env[k];

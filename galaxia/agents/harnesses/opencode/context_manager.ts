@@ -1,6 +1,6 @@
 /**
  * The context manager as opencode's hook: given the messages opencode is about
- * to send, the messages the model gets instead. setup/setup.ts registers it as
+ * to send, the messages the model gets instead. setup.ts registers it as
  * opencode's `experimental.chat.messages.transform`.
  *
  *   const ag = new OpencodeContextManager({ named });
@@ -8,7 +8,7 @@
  *
  * The gatherer is opencode's session id -- on every message, since opencode's
  * hook is given no other input -- and so is the channel; a `named` gatherer
- * (setup/setup.ts takes it from the plugin's `gatherer` option or AG_GATHERER)
+ * (setup.ts takes it from the plugin's `gatherer` option or AG_GATHERER)
  * is the gatherer instead, each opencode session a channel in it.
  *
  * One model call goes through routing (ag/integrations/tools/ag_orchestrator/call_ag.ts) with
@@ -18,12 +18,12 @@
  * to <home>/logs/opencode_server.log.
  */
 
-import { AgClient } from "../../../tools/ag_connection/ag_client.ts";
-import { type Preamble, type Requester, answered_ag, call_ag, called } from "../../../tools/ag_orchestrator/call_ag.ts";
-import type { Message } from "../adaptor/to_events.ts";
-import { type Adaptor, CHANNEL } from "../../../tools/ag_orchestrator/adaptor.ts";
-import { Measurements, n } from "../../../tools/ag_orchestrator/measured.ts";
-import { OpencodeAdaptor } from "../adaptor/adaptor.ts";
+import { AgClient } from "../../../../ag/integrations/tools/ag_connection/ag_client.ts";
+import { type Preamble, type Requester, answered_ag, call_ag, called } from "../../../../ag/integrations/tools/ag_orchestrator/call_ag.ts";
+import type { Message } from "./to_events.ts";
+import { type Adaptor, CHANNEL } from "../../../../ag/integrations/tools/ag_orchestrator/adaptor.ts";
+import { Measurements, n } from "../../../../ag/integrations/tools/ag_orchestrator/measured.ts";
+import { OpencodeAdaptor } from "./adaptor.ts";
 
 /** opencode's own limit for a call with this model (its `limit`): the window less the output it reserves; null if unknown. */
 export function opencodeLimit(model: any): number | null {

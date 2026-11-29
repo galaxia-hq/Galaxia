@@ -18,8 +18,8 @@ from contextlib import redirect_stderr, redirect_stdout
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import harness_kit  # noqa: E402
-from harness_kit.base import Box  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.harnesses.base import Box  # noqa: E402
 from ag.cli import actors as cli  # noqa: E402
 from home_kit import store  # noqa: E402
 from application_layer.server import application_side, livedocs, saved, server, tasks, tool_gateway  # noqa: E402
@@ -92,7 +92,7 @@ class EnvelopeTest(unittest.TestCase):
 
 class InstructionsTest(unittest.TestCase):
     def test_each_harness_takes_instructions_for_a_run(self):
-        claude, codex = harness_kit.get("claude"), harness_kit.get("codex")
+        claude, codex = harnesses.get("claude"), harnesses.get("codex")
         self.assertEqual(claude.command("s1", instructions="Be the gatherer agent."),
                          ["--append-system-prompt", "Be the gatherer agent.", "--session-id", "s1"])
         self.assertEqual(claude.command("s1", resume=True), ["--resume", "s1"])      # none: nothing added
@@ -326,7 +326,7 @@ class CoordinationTest(CoordinationBase):
             toml = fh.read().replace('name = "scribe"', 'name = "quill"').replace('label = "Scribe"', 'label = "Quill"')
         with open(os.path.join(quill, "app.toml"), "w") as fh:
             fh.write(toml.replace("scribe.wrote", "quill.wrote"))
-        # AG_APPS_PATH alone put back after (the whole environment, as it was here, would bring back the fake AG_COMMAND
+        # AG_APPS_PATH alone put back after (the whole environment, as it was here, would bring back the fake GALAXIA_STUB_HARNESS
         # SessionsBase's tearDown took away: the next tests' platforms would write through it)
         was = os.environ.get(app_host.PATH_ENV)
         os.environ[app_host.PATH_ENV] = os.pathsep.join([os.path.join(ROOT, "tests", "apps"), more])

@@ -1,38 +1,40 @@
-"""How an agent is launched (DESIGN.md, "The agent layer": the runtime): the command that runs it through ag, the
-environment it runs in, and what the application contributes to it (agent_layer/api/contributions.py), as its harness
-takes each (harness_kit). Each session a row of the runtime's table (sessions.py).
+"""How an agent is launched (DESIGN.md, "The agent layer": the runtime): what its harness's class is given to start it
+-- its arguments, the environment it runs in, its group and channel -- and what the application contributes to it
+(agent_layer/api/contributions.py), as its harness takes each; the launch itself is the harness class's, through the
+one launch path (galaxia/agents/harnesses/launching.py) that `ag <harness>` takes too. Each session a row of the
+runtime's table (sessions.py).
 
-    ag_command(), own_ag(), ag_folder()  how ag is run: AG_COMMAND, else this Python's own ag (OWN_AG), else `ag` on
-                                         the PATH; that own ag, where this Python's installation has one; the folder of
-                                         it alone that an agent finds first on its PATH
     agent_env(environ), actor_env(s, env), entry_env(harness)
-                                         the environment an agent runs in, who it is there, ag's config's for a harness
-    launch_group(s), channel_args(s), picks_id(harness)
-                                         the group a session runs under, and the channel ag keeps it in
+                                         the environment an agent runs in, who it is there, config.toml's for a harness
+    launch_group(s), channel_of(s), picks_id(harness)
+                                         the group a session runs under, and the channel it is kept in
     instructions(s), taken_tools(given, s), contributed_args(given, s)
                                          what it is told besides its harness's own, and what it is given at launch
     trusts_folders()                     whether a terminal starts with its folder trusted
     headless_command(s, resume, own, extra), terminal_command(s, resume, fullscreen, prompt, typed_later, own, extra)
-                                         the command line that runs it headless, or in a terminal (with its environment)
+                                         its harness's arguments headless, or in a terminal (with its environment)
+    launched(s, args, env, pid)          the harness's class's launch of them, for the process it will run as: the
+                                         command and environment it is exec'd with (drivers/later.py)
+    own_ag(), ag_folder()                this Python's own ag, where its installation has one, and the folder of it
+                                         alone that an agent finds first on its PATH (`ag actors`, until step 21)
+    home_command()                       the context code's own command line, for what is not run in this process
+                                         until the context server has a socket of its own (step 18): a build, the
+                                         Gatherer's model asked, its model set
     unsaid(argv, told)                   a command line as its log has it
-
-ag is run as a command, never imported: this Python's own (Galaxia's, its ag/ package since step 16), not whichever
-`ag` the PATH has.
 """
 
 import contextlib
 import json
 import os
 import shlex
-import shutil
 import subprocess
 import sys
 import tempfile
 from typing import Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
-import harness_kit
-
+from galaxia.agents import harnesses
+from galaxia.agents.harnesses import launching
 from agent_layer.api import environment
 from agent_layer.api.contributions import EDIT
 from agent_layer.api.types import COORDINATOR, Contributions, ToolServer
@@ -47,13 +49,18 @@ from home_kit.own import bin_folder
 #: for the application to leave out of a process it starts from an agent's shell.
 ACTOR_VAR, PLATFORM_VAR = environment.ACTOR_VAR, environment.PLATFORM_VAR
 PLATFORM: Optional[str] = None                # this platform's address, as its server set it (lifecycle.py's `serve_at`)
-# What says the platform itself runs inside a harness's session (harness_kit's `session_env`); its agents are sessions
+# What says the platform itself runs inside a harness's session (its class's `session_env`); its agents are sessions
 # of their own.
-PARENT_SESSION = tuple(sorted({v for h in harness_kit.HARNESSES.values() for v in h.session_env}))
-#: How this Python's own ag is run, after the Python (`ag_command`, `ag_folder`): its module, with no working directory
-#: put first on its path (-P) -- an agent's folder may be a checkout of another ag (actor-gatherer's), whose `ag`
-#: `python -m` would import first.
+PARENT_SESSION = tuple(sorted({v for h in harnesses.HARNESSES.values() for v in h.session_env}))
+#: What points a harness at a hook server (its class's `hooked_env`): set in the platform's own environment, pointing
+#: at one, it is the session's the platform runs inside, not its agents'.
+HOOKED = tuple(sorted({v for h in harnesses.HARNESSES.values() for v in h.hooked_env}))
+#: How this Python's own ag is run, after the Python (`ag_folder`): its module, with no working directory put first on
+#: its path (-P) -- an agent's folder may be a checkout of another ag (actor-gatherer's), whose `ag` `python -m` would
+#: import first.
 OWN_AG = ("-P", "-m", "ag.cli")
+#: The context code's command line (`home_command`): ag's home, on this Python, with no working directory on its path.
+HOME = ("-P", "-m", "ag.ag_harness.home")
 _OWN: Dict[str, Optional[Dict[str, str]]] = {}      # this Python -> its own ag (`own_ag`), asked once
 _SAID: set = set()                                  # what was said of which ag runs (`_say_once`)
 # What `own_ag` asks a Python of its own: where it finds ag's command, and the distribution that installed it (Galaxia's
@@ -97,30 +104,16 @@ def own_ag() -> Optional[Dict[str, str]]:
     return _OWN[sys.executable]
 
 
-def ag_command() -> List[str]:
-    """How ag is run: AG_COMMAND (split as a shell would); else this Python's own ag (`own_ag`), as OWN_AG on this
-    Python -- whatever `ag` comes first on the PATH, which may be another ag's (the user's own ~/.local/bin/ag); else,
-    where this Python has none, `ag` on the PATH. Which one runs is said in the log once."""
-    given = os.environ.get("AG_COMMAND")
-    if given:
-        return shlex.split(given)
-    found = own_ag()
-    if found:
-        command = [sys.executable, *OWN_AG]
-        _say_once(f"runs ag {found['version'] or '(no version)'} from {found['package']}, this Python's own: "
-                  f"{shlex.join(command)}")
-        return command
-    on_path = shutil.which("ag")
-    if not on_path:
-        raise SessionError(f"no ag installed for {sys.executable}, and no `ag` on the PATH to run the agent with "
-                           "(set AG_COMMAND)")
-    _say_once(f"no ag installed for {sys.executable}: runs the PATH's, {on_path} ({os.path.realpath(on_path)})")
-    return [on_path]
+def home_command() -> List[str]:
+    """The context code's own command line, on this Python (HOME): what the runtime runs as a process of its own until
+    step 18 gives the context server its socket -- a build of a history, with its LLM calls and the policy's code
+    (`home build`), the Gatherer's model asked (`home complete`), its model set (`home model`)."""
+    return [sys.executable, *HOME]
 
 
 def ag_folder() -> Optional[str]:
-    """The folder an agent finds `ag` in first, on its PATH: one of that alone -- this Python's own ag run as
-    `ag_command` runs it, a script the agent layer writes in its folder of the home (own.py's `bin_folder`), and writes
+    """The folder an agent finds `ag` in first, on its PATH: one of that alone -- this Python's own ag (OWN_AG), a
+    script the agent layer writes in its folder of the home (own.py's `bin_folder`), and writes
     again where it is not this Python's -- not this Python's own folder of scripts, whose python and pip an agent would
     take for its project's. None where it could not be written (said in the log), or on Windows (no such script)."""
     if os.name == "nt":
@@ -167,24 +160,28 @@ def _another_ag(folder: str, own: str) -> bool:
 
 
 def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
-    """The environment an agent runs in: the platform's, less what says the platform runs inside
-    a Claude Code session -- that session's own variables, and its API pointed at a hook server ag
-    started, which ag refuses to hook again -- and with ag's home Galaxia's (<galaxia home>/ag: AG_HOME), and Galaxia's
-    named (GALAXIA_HOME), so that `ag` and `galaxia` run in it are on the platform's home. Where Galaxia runs its own
-    ag (no AG_COMMAND, and `own_ag` has one), that ag is the agent's too: first on its PATH (`ag_folder`), and nothing
-    of another ag's on its PYTHONPATH (`_another_ag`), which the agent's ag would import first -- the rest of it kept,
-    the daemon's own folder first (client.py's `start_daemon`: what ag's process imports of Galaxia's: the apps'
-    pollers), which holds this ag itself where Galaxia is installed editable."""
+    """The environment an agent runs in: the platform's, less what says the platform runs inside a harness's session
+    -- that session's own variables (PARENT_SESSION), and its API pointed at a hook server (HOOKED), which a launch
+    refuses to hook again -- and with ag's home Galaxia's (<galaxia home>/ag: AG_HOME), and Galaxia's named
+    (GALAXIA_HOME), so that `ag` and `galaxia` run in it are on the platform's home. Where Galaxia has its own ag
+    (`own_ag`), that ag is the agent's too: first on its PATH (`ag_folder`), and nothing of another ag's on its
+    PYTHONPATH (`_another_ag`), which the agent's ag would import first -- the rest of it kept, the daemon's own folder
+    first (client.py's `start_daemon`: what ag's process imports of Galaxia's: the apps' pollers), which holds this ag
+    itself where Galaxia is installed editable."""
     env = {k: v for k, v in (os.environ if environ is None else environ).items() if k not in PARENT_SESSION}
-    url = env.get("ANTHROPIC_BASE_URL")
-    if url:
+    ports = None
+    for name in HOOKED:
+        url = env.get(name)
+        if not url:
+            continue
         parts = urlsplit(url)
-        ports = {s.get("port") for s in home.hook_servers()}
+        if ports is None:
+            ports = {s.get("port") for s in home.hook_servers()}
         if parts.hostname in ("127.0.0.1", "localhost") and (parts.port in ports or "/h/" in parts.path):
-            env.pop("ANTHROPIC_BASE_URL")
+            env.pop(name)
     env["AG_HOME"] = home.HOME
     env["GALAXIA_HOME"] = home.GALAXIA
-    own = None if os.environ.get("AG_COMMAND") else own_ag()
+    own = own_ag()
     if not own:
         return env
     held = [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p]
@@ -208,31 +205,28 @@ def actor_env(s: dict, env: Dict[str, str]) -> Dict[str, str]:
 
 
 def entry_env(harness: str) -> Dict[str, str]:
-    """The environment ag's config.toml sets for `harness` alone ([cli.harnesses.<name>] env: agy's GEMINI_API_KEY),
-    {} where it sets none: what the harness lists its models with, as ag runs it."""
+    """The environment config.toml sets for `harness` alone ([cli.harnesses.<name>] env: agy's GEMINI_API_KEY), {}
+    where it sets none (or cannot be read): what the harness lists its models with, as its launch runs it."""
     try:
-        import tomllib
-        with open(os.path.join(home.HOME, "config.toml"), "rb") as fh:
-            entry = ((tomllib.load(fh).get("cli") or {}).get("harnesses") or {}).get(harness)
-    except (OSError, ValueError, AttributeError):
+        entry = (launching.entries(home.HOME) or {}).get(harness)
+    except launching.LaunchError:
         return {}
-    env = entry.get("env") if isinstance(entry, dict) else None
-    return {str(k): os.path.expanduser(str(v)) for k, v in env.items()} if isinstance(env, dict) else {}
+    return launching.extra_env(entry) if isinstance(entry, dict) and isinstance(entry.get("env"), dict) else {}
 
 
 def picks_id(harness: Optional[str]) -> bool:
-    """Whether `harness` picks its session's id itself, at its first call (harness_kit's `picks_session_id`: codex's
-    thread, agy's conversation): a session started here is kept under one of ours all the same (`ag --channel`), its
-    harness's own id named by that call (sessions.py's `own_id`)."""
-    h = harness_kit.get(harness)
+    """Whether `harness` picks its session's id itself, at its first call (its class's `picks_session_id`: codex's
+    thread, agy's conversation): a session started here is kept under one of ours all the same (its launch's channel),
+    its harness's own id named by that call (sessions.py's `own_id`)."""
+    h = harnesses.get(harness)
     return bool(h and h.picks_session_id)
 
 
-def channel_args(s: dict) -> List[str]:
-    """ag's options naming the channel the session `s` (a row) is kept in (`ag --channel`): for a harness that picks its
-    session's id only at its first call (codex's thread, agy's conversation), the session's id, from that call on; none
-    for one that is given its id (Claude Code's --session-id), which is the channel already."""
-    return ["--channel", s["session_id"]] if picks_id(s.get("harness")) else []
+def channel_of(s: dict) -> Optional[str]:
+    """The channel the session `s` (a row) is kept in, as its launch names it (`Run.channel`, `ag --channel`): for a
+    harness that picks its session's id only at its first call (codex's thread, agy's conversation), the session's id,
+    from that call on; None for one that is given its id (Claude Code's --session-id), which is the channel already."""
+    return s["session_id"] if picks_id(s.get("harness")) else None
 
 
 def launch_group(s: dict) -> str:
@@ -253,7 +247,7 @@ def instructions(s: dict) -> Optional[str]:
 def taken_tools(given: Contributions, s: dict) -> List[ToolServer]:
     """The tool servers the session `s` (a row of the table) is given (`given`) that its harness takes, as MCP servers
     (harness_kit's `mcp_args`)."""
-    h = harness_kit.get(s.get("harness") or harness_kit.DEFAULT)
+    h = harnesses.get(s.get("harness") or harnesses.DEFAULT)
     if h is None:
         return []
     return [server for server in given.tools if h.mcp_args(server.name, server.url) is not None]
@@ -267,7 +261,7 @@ def contributed_args(given: Contributions, s: dict) -> List[str]:
     is given before its own file edits (EDIT), as its harness runs one (`edit_guard_args`): its command, or, given a
     url alone, the agent layer's guard asking that url (edit_guard.py). [] for a harness harness_kit has no rules
     for."""
-    h = harness_kit.get(s.get("harness") or harness_kit.DEFAULT)
+    h = harnesses.get(s.get("harness") or harnesses.DEFAULT)
     if h is None:
         return []
     out: List[str] = []
@@ -311,27 +305,25 @@ def unsaid(argv: List[str], told: Optional[str]) -> List[str]:
 
 
 def headless_command(s: dict, resume: bool, own: Callable[[dict], str], extra: Callable[[dict], List[str]]) -> List[str]:
-    """ag's command line that runs the session `s` (a row) headless, as its harness says (harness_kit's
+    """The arguments its harness's class launches the session `s` (a row) headless with, as its harness says (its
     `headless_args`): resuming it (`resume`), by the harness's own id for it (`own(s)`), with what the application
     gives it (`extra(s)`). SessionError for a harness with no headless mode."""
-    h = harness_kit.get(s["harness"])
+    h = harnesses.get(s["harness"])
     if h is None or not h.headless:
         raise SessionError(f"{s['harness']} has no headless mode. Open it in a terminal.")
-    return [*ag_command(), "--gatherer", launch_group(s), *channel_args(s), s["harness"],
-            *h.headless_args(own(s), resume=resume, model=s.get("model"), permission_mode=s["permission_mode"],
-                             instructions=instructions(s), extra=tuple(extra(s)))]
+    return list(h.headless_args(own(s), resume=resume, model=s.get("model"), permission_mode=s["permission_mode"],
+                                instructions=instructions(s), extra=tuple(extra(s))))
 
 
 def terminal_command(s: dict, resume: bool, fullscreen: bool, prompt: Optional[str], typed_later: bool,
                      own: Callable[[dict], str], extra: Callable[[dict], List[str]]
                      ) -> Tuple[List[str], Dict[str, str], List[str], Optional[str], Optional[str]]:
-    """What runs the session `s` (a row) in a terminal, its harness's own interactive UI, `ag --quiet ...` (ag's notes
-    not on its screen): in its classic screen, or with `fullscreen` the screen its settings choose; resuming it
-    (`resume`); `prompt` its first message on its command line, unless it is typed in later (`typed_later`); its folder
-    trusted ahead where the config says to (`trusts_folders`). -> (argv, the environment, the part of argv that is its
-    first message, what its role tells it, why its folder could not be trusted ahead). SessionError for a harness
-    harness_kit does not know."""
-    h = harness_kit.get(s["harness"])               # its own options: the harness's (harness_kit's `command`)
+    """What its harness's class launches the session `s` (a row) in a terminal with, its own interactive UI: in its
+    classic screen, or with `fullscreen` the screen its settings choose; resuming it (`resume`); `prompt` its first
+    message on its command line, unless it is typed in later (`typed_later`); its folder trusted ahead where the config
+    says to (`trusts_folders`). -> (its arguments, the environment, the part of them that is its first message, what its
+    role tells it, why its folder could not be trusted ahead). SessionError for a harness there is no class for."""
+    h = harnesses.get(s["harness"])               # its own options: the harness's (its class's `command`)
     if h is None:
         raise SessionError(f"unknown harness {s['harness']!r}")
     first = h.first_prompt(prompt) if prompt and not typed_later else []   # its first message, never read as an option
@@ -343,10 +335,21 @@ def terminal_command(s: dict, resume: bool, fullscreen: bool, prompt: Optional[s
     if trusts_folders():
         try:
             trusted = h.trust(s["cwd"], env)
-        except (harness_kit.TrustError, OSError) as exc:
+        except (harnesses.TrustError, OSError) as exc:
             untrusted = str(exc)
-    argv = [*ag_command(), "--quiet", "--gatherer", launch_group(s), *channel_args(s),   # quiet: ag's notes not on its
-            s["harness"], *trusted, *extra(s), *h.command(own(s), resume=resume, model=s.get("model"),       # screen
-                                                         permission_mode=s["permission_mode"], fullscreen=fullscreen,
-                                                         instructions=told, cwd=s["cwd"]), *first]
-    return argv, env, first, told, untrusted
+    args = [*trusted, *extra(s), *h.command(own(s), resume=resume, model=s.get("model"),
+                                            permission_mode=s["permission_mode"], fullscreen=fullscreen,
+                                            instructions=told, cwd=s["cwd"]), *first]
+    return args, env, first, told, untrusted
+
+
+def launched(s: dict, args: List[str], env: Dict[str, str], pid: int) -> launching.Launch:
+    """The session `s` (a row) launched by its harness's class, the one launch path (launching.py's `launch`): its
+    arguments `args` in the environment `env`, under its group and in its channel, for the process `pid` it will run as
+    (drivers/later.py, which execs what this returns) -- its hook server started where none listens, its session
+    claimed for that process. SessionError (the launch's words) where it cannot be started."""
+    run = launching.Run(list(args), [], dict(env), launch_group(s), s["cwd"], channel=channel_of(s), pid=pid)
+    try:
+        return launching.launch(s["harness"], run, home.HOME)
+    except launching.LaunchError as exc:
+        raise SessionError(str(exc)) from exc

@@ -68,7 +68,7 @@ Not detected yet: the actor shows as Running while Claude Code waits.
 ### Codex
 
 Codex asks in three ways, all read from its own record of the thread (`<CODEX_HOME>/sessions/.../rollout-<time>-<thread>.jsonl`,
-written as codex goes; followed by ag's hook, harness_kit.codex's `Rollout`, what it says recorded as events) and answered by keys typed into the platform's terminal (answers.py):
+written as codex goes; followed by ag's hook, galaxia.agents.harnesses.codex.facts's `Rollout`, what it says recorded as events) and answered by keys typed into the platform's terminal (answers.py):
 
 - **A question** (`request_user_input`, Plan mode's; its turn waits): from ag's pending answer, as Claude Code's
   are, until the record has its output -- answered, or "aborted by user" (Esc). Single choice only: codex adds "None
@@ -86,7 +86,7 @@ Not covered yet:
 - [ ] **"Yes, clear context and implement"** (the plan's choice 2) starts another thread: left to the terminal.
 - [x] **Codex's wrappers in the Chat view**: a `<proposed_plan>` is drawn as a card headed "Proposed plan"
   (the page's `markdown`), and the answers to what codex asked as it worked as "question → answer" (`asked`), part
-  of the turn that asked (files.py, harness_kit.codex's `replies`).
+  of the turn that asked (files.py, galaxia.agents.harnesses.codex.facts's `replies`).
 - [ ] **A question in a codex terminal outside the platform** is shown but not answerable, as Claude Code's are.
 - The keys are codex 0.164's. As for Claude Code, what codex records is checked against what was picked
   (`recorded`), so a change shows up as a warning.

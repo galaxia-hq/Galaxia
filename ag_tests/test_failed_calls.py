@@ -16,10 +16,10 @@ try:
 except ImportError:
     web = None
 
-from ag.integrations.harnesses.codex.adaptor import to_events as codex  # noqa: E402
+from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
 
 if web is not None:
-    from ag.integrations.harnesses.codex.ag_orchestrator import context_manager as codex_ag  # noqa: E402
+    from galaxia.agents.harnesses.codex import hook as codex_ag  # noqa: E402
     from ag.integrations.tools.hook_server import hook_server  # noqa: E402
 
 DEV = {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": "instructions"}]}

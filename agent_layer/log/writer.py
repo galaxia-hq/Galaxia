@@ -31,13 +31,12 @@ insert, so nothing of ag's database is held open between them -- a migration, `a
 One asked on the writing thread itself (from a `then`) is done there and then.
 """
 
-import contextlib
 import json
 import os
 import queue
 import sys
 import threading
-from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from home_kit import home
 
@@ -165,21 +164,12 @@ def _write(asked: _Insert) -> List[Optional[int]]:
             schema.release()                # this thread's connections: none held between inserts
 
 
-@contextlib.contextmanager
-def _ag_at(root: str) -> Iterator[None]:
-    """ag's paths at the home `root` while the insert is done (a module's attributes, as ag lets a test point them):
-    what it reads and writes, and the doorbell it rings, that home's -- as AG_HOME pointed the command at it. As they
-    were after, where they named another: the process's other users of ag (a test's) keep theirs."""
+def _ag_at(root: str):
+    """ag's paths at the home `root` while the insert is done (ag's store's `paths.at`): what it reads and writes, and
+    the doorbell it rings, that home's -- as AG_HOME pointed the command at it; one thread's at a time, so the
+    runtime's launches, which ask ag's code too, never find the writer's home moved under them."""
     from ag.ag_harness.store import paths
-    was = paths.AG_HOME, paths.TRACE_DIR
-    moved = was != (root, os.path.join(root, "gatherers"))
-    if moved:
-        paths.AG_HOME, paths.TRACE_DIR = root, os.path.join(root, "gatherers")
-    try:
-        yield
-    finally:
-        if moved:
-            paths.AG_HOME, paths.TRACE_DIR = was
+    return paths.at(root)
 
 
 def _event_type(t: Any, event_type, prop):

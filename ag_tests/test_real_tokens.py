@@ -29,14 +29,14 @@ from ag.ag_harness.store import paths, schema  # noqa: E402
 from ag.ag_policies.proactive_context_manager import ProactiveContextManager, ProactiveContextManagerConfig  # noqa: E402
 from ag.ag_policies.proactive_context_manager.db import tables  # noqa: E402
 from ag.ag_harness import Manager  # noqa: E402
-from ag.integrations.harnesses.codex.adaptor import to_events as codex  # noqa: E402
+from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.call_ag import call_ag, keep_read, report_measured  # noqa: E402
 from channels import ch  # noqa: E402
 from test_core import PREAMBLE, SMALL, Recording, ScriptedLLM, conversation, long_turn  # noqa: E402
 import codex_items  # noqa: E402
 
 if web is not None:
-    from ag.integrations.harnesses.codex.ag_orchestrator import context_manager as codex_ag  # noqa: E402
+    from galaxia.agents.harnesses.codex import hook as codex_ag  # noqa: E402
     from ag.integrations.tools.hook_server import hook_server  # noqa: E402
 
 DEV = {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": "instructions"}]}

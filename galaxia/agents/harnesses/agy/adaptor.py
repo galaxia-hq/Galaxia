@@ -1,24 +1,40 @@
-"""Antigravity's request contents as the context manager's events -- the policy-specific half of the antigravity
+"""Antigravity's adaptor: its Gemini API contents as the context manager's events (to_events.py), and the context back
+as contents (to_messages.py).
+
+Antigravity's request contents as the context manager's events -- the policy-specific half of the antigravity
 harness, with `to_messages.py` (the way back).
 
     events = to_events(contents)            # what the hook's routing sends in a `rewrite`
 
 An event is `{"type", "id", "payload", "tokens"?, "text"?}` (ag/ag_harness/server): one per part, its payload the
 part as a content of its own (`{"role", "parts": [part]}`, as agy sends them back); what it is, Antigravity's rules
-say (harness_kit/antigravity.py: a Part of a Kind), and the event type each Kind becomes, the adaptor
+say (galaxia/agents/harnesses/agy/facts.py: a Part of a Kind), and the event type each Kind becomes, the adaptor
 (`HarnessAdaptor.event_types`); its id is the function call's own (a response's: `<id>:result`), else a hash of its
 content; its text what the model reads of it (`text_of`).
 
 Nothing of the context manager is imported here.
+
+The context manager's answer as Antigravity's contents -- the policy-specific half of the antigravity harness, with
+`to_events.py` (the way in).
+
+    contents = to_messages(answer["context"])     # what agy's model gets as `contents`
+
+The context is the events the policy kept, as they were sent, and the context manager's own messages, `{"type":
+"ag", "name", "text"}` (ag/ag_harness/server). An event comes back as its payload, a content of one part; an `ag`
+message as a content in the user's role, in the wrapper agy puts its own system messages in -- the Gemini API has no
+system message but the one at the top, and a note moved there would lose its place. Nothing of the context manager is
+imported here.
 """
 
 import hashlib
 import json
 from typing import Dict, List
-
-from harness_kit import Kind
-from harness_kit.antigravity import Antigravity, part_of, text_of
+from galaxia.agents.harnesses import Kind
+from galaxia.agents.harnesses.agy.facts import Antigravity, part_of, text_of
 from ag.integrations.tools.ag_orchestrator.adaptor import part_properties
+from typing import Optional
+from ag.integrations.tools.ag_orchestrator.adaptor import CHANNEL, AG, CWD, HarnessAdaptor
+
 
 USER_MESSAGE, AGENT_MESSAGE, TOOL_CALL, TOOL_OUTPUT, CONTEXT = (
     "user_message", "agent_message", "tool_call", "tool_output", "context")
@@ -64,3 +80,43 @@ def to_events(contents: list, event_types: Dict[str, str] = EVENT_TYPES) -> List
             event["properties"] = found
         out.append(event)
     return out
+
+
+AG = "ag"
+SYSTEM_MESSAGE = ("The following is a <SYSTEM_MESSAGE> not actually sent by the user. It is provided by the system "
+                  "as important information to pay attention to.\n\n<SYSTEM_MESSAGE>\n{}\n</SYSTEM_MESSAGE>")
+
+
+def ag_message(text: str) -> dict:
+    """The context manager's text as a content: a user-role SYSTEM_MESSAGE, as agy sends its own."""
+    return {"role": "user", "parts": [{"text": SYSTEM_MESSAGE.format(text)}]}
+
+
+def to_messages(context: list, contents: Optional[list] = None) -> list:
+    """The context as agy's contents: each event's payload as it was sent, each `ag` message as `ag_message` makes it.
+    (`contents`, this call's, are not needed: each part comes back whole.)"""
+    out = []
+    for entry in context:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("type") == AG:
+            out.append(ag_message(str(entry.get("text") or "")))
+        elif "payload" in entry:
+            out.append(entry["payload"])
+    return out
+
+
+class AntigravityAdaptor(HarnessAdaptor):
+    name = "antigravity"
+    harness = HARNESS
+    outputs = OUTPUTS
+    event_types = EVENT_TYPES
+    other = CONTEXT
+    accepts = OUTPUTS + (AG,)
+    properties = (CHANNEL, CWD)
+
+    def to_events(self, messages: list):
+        return to_events(messages, self.event_types)
+
+    def to_messages(self, context: list, messages: list):
+        return to_messages(context, messages)

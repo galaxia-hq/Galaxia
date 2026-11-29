@@ -1,4 +1,4 @@
-"""Claude's own counts of Claude Code's calls (ag/integrations/harnesses/claude/ag_orchestrator/
+"""Claude's own counts of Claude Code's calls (galaxia/agents/harnesses/claude/hook.py
 counting.py), against a stand-in for the API's count_tokens whose every count is known: each block
 costs what its content says, each message 2 more, and a thinking block counts only after a history
 the model wrote it in -- here, when no `SUMMARY` (a build's section) comes before it. And the
@@ -29,11 +29,11 @@ from ag.ag_harness.store import operations as store_ops  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from ag.ag_interface.policy import Context  # noqa: E402
 from ag.ag_interface.store import Ref  # noqa: E402
-from ag.integrations.harnesses.claude.adaptor import to_events as claude  # noqa: E402
-from ag.integrations.harnesses.claude.ag_orchestrator import context_manager as claude_ag  # noqa: E402
-from ag.integrations.harnesses.claude.ag_orchestrator.counting import Counter, fresh_thinking  # noqa: E402
+from galaxia.agents.harnesses.claude import adaptor as claude  # noqa: E402
+from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
+from galaxia.agents.harnesses.claude.hook import Counter, fresh_thinking  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients  # noqa: E402
-from ag.integrations.harnesses.codex.adaptor import to_events as codex  # noqa: E402
+from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
 
 SYSTEM, TOOLS = "You are Claude Code." * 4, [{"name": "Bash", "input_schema": {"type": "object"}}]
 THINK = {"type": "thinking", "thinking": "", "signature": "sig-1"}

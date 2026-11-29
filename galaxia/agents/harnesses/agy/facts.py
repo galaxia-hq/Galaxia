@@ -57,7 +57,7 @@ import zlib
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import quote
 
-from .base import (Action, AnswerError, Box, Call, CallKind, Fact, Facts, Follower, Harness, Kind, Part, RenameError,
+from ..base import (Action, AnswerError, Box, Call, CallKind, Fact, Facts, Follower, Harness, Kind, Part, RenameError,
                    Shape, ToolCall, ToolResult, ask_arg, menu_of, other_view, output_of, picked, rule, typed_in)
 
 MODEL_CALL = re.compile(r"/models/([^/:]+):(?:stream)?[gG]enerateContent$")

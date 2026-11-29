@@ -15,7 +15,7 @@
  *
  * Load it from opencode's config (opencode.json):
  *
- *   "plugin": ["file:///path/to/clone/integrations/harnesses/opencode/setup/setup.ts"]
+ *   "plugin": ["file:///path/to/clone/galaxia/agents/harnesses/opencode/setup.ts"]
  *   "plugin": [["file:///…/setup.ts", { "gatherer": "demo" }]]      a named gatherer (or AG_GATHERER)
  *
  * Environment: AG_PYTHON, AG_HOME, AG_GATHERER, AG_OPENCODE_TIMEOUT_MS (how long
@@ -23,9 +23,9 @@
  * each call came to goes to the gatherer's server.log.
  */
 
-import { loadAdaptor } from "../../../tools/ag_orchestrator/adaptor.ts";
-import { OpencodeContextManager } from "../ag_orchestrator/context_manager.ts";
-import type { Message } from "../adaptor/to_events.ts";
+import { loadAdaptor } from "../../../../ag/integrations/tools/ag_orchestrator/adaptor.ts";
+import { OpencodeContextManager } from "./context_manager.ts";
+import type { Message } from "./to_events.ts";
 
 const TIMEOUT_MS = Number(process.env.AG_OPENCODE_TIMEOUT_MS) || undefined;
 

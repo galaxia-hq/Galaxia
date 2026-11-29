@@ -1,5 +1,5 @@
 """ag's own settings: the home's config.toml (<home>/config.toml), which ag makes and reads -- never imported, ag
-is run as a command (sessions.py's `ag_command`). Read (`read`: AgentAPI's `config`) and written here, as the
+is run as a command (the context code's, launch.py's `home_command`). Read (`read`: AgentAPI's `config`) and written here, as the
 application's Settings page shows and edits them through AgentAPI:
 
     [policies.llm]      the Gatherer's model: set through `ag model`, as from the command line (`set_model`: AgentAPI's
@@ -21,7 +21,7 @@ import subprocess
 import tomllib
 from typing import Any, Dict, List, Optional
 
-from agent_layer.runtime import sessions
+from agent_layer.runtime import launch, sessions
 from home_kit import home
 
 #: The environment variables that override the model's settings in the file, for the processes that have them.
@@ -185,18 +185,17 @@ def save_text(text: str, version: str) -> Dict[str, Any]:
 
 
 def set_model(model: str, api_base: Optional[str] = None, key_env: Optional[str] = None) -> str:
-    """[policies.llm] set by `ag model` -- which makes config.toml if there is none -- run as the agent layer runs ag
-    for its agents (sessions.py's `ag_command`, `agent_env`): what ag says the model now runs on. `api_base` /
-    `key_env` None: left as they are; "": removed. ConfigError: ag could not be run, or would not set it (its words);
-    sessions.SessionError: no ag to run."""
+    """[policies.llm] set by the context code's `model` (`ag model`'s) -- which makes config.toml if there is none --
+    run on this Python (launch.py's `home_command`), in its agents' environment (`agent_env`): what it says the model
+    now runs on. `api_base` / `key_env` None: left as they are; "": removed. ConfigError: it could not be run, or would
+    not set it (its words)."""
     arguments = [model]
     for flag, value in (("--api-base", api_base), ("--key-env", key_env)):
         if value is not None:
             arguments += [flag, value.strip()]
-    command = sessions.ag_command()
     try:
-        done = subprocess.run([*command, "model", *arguments], env=sessions.agent_env(), capture_output=True,
-                              text=True, timeout=60, stdin=subprocess.DEVNULL)
+        done = subprocess.run([*launch.home_command(), "model", *arguments], env=launch.agent_env(),
+                              capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError) as exc:
         raise ConfigError(f"could not run ag: {exc}") from exc
     if done.returncode != 0:

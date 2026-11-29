@@ -43,9 +43,9 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 AG_TESTS = os.path.join(ROOT, "ag_tests")           # ag's tests: the fixtures, and what reads them
 sys.path[:0] = [HERE, os.path.join(AG_TESTS, "probe"), ROOT]
 
-import harness_kit  # noqa: E402
-from harness_kit import CallKind  # noqa: E402
-from harness_kit.claude import PLAN_FILE  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.harnesses import CallKind  # noqa: E402
+from galaxia.agents.harnesses.claude.facts import PLAN_FILE  # noqa: E402
 
 import fixtures  # noqa: E402
 from drive import Platform, Term  # noqa: E402
@@ -93,8 +93,7 @@ def child_env(scratch: str, home: str) -> dict:
     under (its hook server's address, its Claude Code's variables, its ag's)."""
     env = {k: v for k, v in os.environ.items()
            if not (k.startswith(("CLAUDE_CODE_", "AG_")) or k in ("CLAUDECODE", "CLAUDE_PID", "ANTHROPIC_BASE_URL"))}
-    return {**env, "AG_HOME": home, "PYTHONPATH": ROOT, "AG_COMMAND": f"{sys.executable} -m ag.cli",
-            "PROBE_DIR": scratch, "PROBE_FAIL": MARK}
+    return {**env, "AG_HOME": home, "PYTHONPATH": ROOT, "PROBE_DIR": scratch, "PROBE_FAIL": MARK}
 
 
 def config(harness: str, home: str) -> None:
@@ -107,6 +106,7 @@ def config(harness: str, home: str) -> None:
         raise SystemExit(f"no [cli.harnesses.{harness}] in ~/.ag/config.toml")
     wrapped = json.dumps([sys.executable, os.path.join(HERE, "wrap.py"), *command])
     body = re.sub(r"(?m)^command\s*=.*$", lambda _: f"command = {wrapped}", section.group(0), count=1)
+    body = re.sub(r"(?m)^(launcher|adaptor)\s*=.*\n", "", body)     # a harness's class is found by its name (step 17)
     os.makedirs(home, exist_ok=True)
     with open(os.path.join(home, "config.toml"), "w", encoding="utf-8") as fh:
         fh.write(text[:section.start()] + body + text[section.end():])
@@ -366,7 +366,7 @@ class Run:
         path = os.path.join(self.scratch, "calls.jsonl")
         if not os.path.exists(path):
             return []
-        h, out = harness_kit.get(self.harness), []
+        h, out = harnesses.get(self.harness), []
         with open(path, "rb") as fh:
             fh.seek(getattr(self, "read_to", 0))
             for line in fh:
@@ -462,7 +462,7 @@ class Run:
     # ---- what came of it
 
     def record(self):
-        h = harness_kit.get(self.harness)
+        h = harnesses.get(self.harness)
         return h.record_path(self.sid, self.cwd) if self.sid else None
 
 

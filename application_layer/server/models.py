@@ -393,7 +393,7 @@ class ReplyBlock(Model):
 
 
 class HarnessInfo(Model):
-    """What the page shows of a harness (data.py's `harness_info`, from harness_kit)."""
+    """What the page shows of a harness (data.py's `harness_info`, from galaxia.agents.harnesses)."""
 
     label: str
     mark: Optional[str]

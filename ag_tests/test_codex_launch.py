@@ -1,4 +1,4 @@
-"""codex's launcher (ag/integrations/harnesses/codex/setup/launch.py): the provider codex would use and where
+"""codex's launcher (galaxia/agents/harnesses/codex/launch.py): the provider codex would use and where
 it relays, what codex is started with -- and nothing codex reads written --
 and the hook servers it starts."""
 
@@ -7,9 +7,10 @@ import os
 import unittest
 from unittest import mock
 
-from ag.integrations.harnesses.codex.setup import launch as codex
-from ag.integrations.harnesses.codex.setup.hook_servers import HookServers, _listening, config_part
-from ag.cli.launch import LaunchError
+from galaxia.agents import harnesses
+from galaxia.agents.harnesses.codex import launch as codex
+from galaxia.agents.harnesses.hook_servers import HookServers, _listening, config_part
+from galaxia.agents.harnesses.launching import LaunchError
 from cli_home import Home
 
 
@@ -138,17 +139,26 @@ class Plan(Home):
             self.assertIsNone(codex.plan(args, {}, env).session, args)
 
     def test_a_run_names_itself_in_the_url_and_a_dry_run_does_not(self):
-        from ag.cli.launch import Run
+        from unittest import mock
+        from galaxia.agents.harnesses.launching import Run
         self.codex_config(GEMINI)
-        launcher = codex.CodexLauncher(dict(codex.CodexLauncher.defaults), self.home)
-        launcher.servers.start = lambda *a, **k: type("Server", (), {"url": "http://127.0.0.1:4013"})()
-        launcher.servers.running = lambda: []
-        run = lambda dry: Run(["exec", "hi"], ["codex"], dict(os.environ), "demo", "/w", dry_run=dry)
+        h = harnesses.get("codex")
+
+        class Servers(HookServers):
+            def start(self, *a, **k):
+                return type("Server", (), {"url": "http://127.0.0.1:4013"})()
+
+            def running(self):
+                return []
+        run = lambda dry: Run(["exec", "hi"], ["codex"], dict(os.environ), "demo", "/w", dry_run=dry,
+                              pid=None if dry else 4321)
         url = 'model_providers.gemini.base_url="http://127.0.0.1:4013/h/demo{}' + config_part(self.codex_home) + '/l/244800/v1"'
-        self.assertIn(url.format(f"/r/{os.getpid()}"), launcher.launch(run(False)).argv)   # codex's process, once exec'd;
-        self.assertIn(url.format(""), launcher.launch(run(True)).argv)                     # its home, where its rollouts are
-        mine = Run(["exec", "hi"], ["codex"], dict(os.environ), "demo", "/w", channel="dash-1")
-        self.assertIn(url.format(f"/r/{os.getpid()}/a/dash-1"), launcher.launch(mine).argv)   # its thread's channel, chosen
+        with mock.patch.object(codex, "HookServers", Servers):
+            launched = lambda r: codex.launch(h, r, dict(h.defaults), self.home)
+            self.assertIn(url.format("/r/4321"), launched(run(False)).argv)    # the process codex runs as (`Run.pid`);
+            self.assertIn(url.format(""), launched(run(True)).argv)             # its home, where its rollouts are
+            mine = Run(["exec", "hi"], ["codex"], dict(os.environ), "demo", "/w", channel="dash-1", pid=4321)
+            self.assertIn(url.format("/r/4321/a/dash-1"), launched(mine).argv)  # its thread's channel, chosen
 
     def test_codex_runs_without_its_background_server_where_it_can(self):
         self.codex_config(GEMINI)
@@ -187,8 +197,8 @@ class Plan(Home):
 class Lifecycle(Home):
     def test_one_started_with_another_adaptor_is_not_shared(self):
         port = 46000 + os.getpid() % 1000
-        setup, servers = codex.SETUP, HookServers(self.home)
-        mine = {"adaptor": "ag.integrations.harnesses.codex.adaptor.adaptor:CodexAdaptor"}
+        setup, servers = harnesses.get("codex").hook, HookServers(self.home)
+        mine = {"adaptor": "galaxia.agents.harnesses.codex.adaptor:CodexAdaptor"}
         server = servers.start(setup, "http://127.0.0.1:9", port, options=mine)
         self.addCleanup(servers.stop, server)
         self.assertEqual(server.options, mine)
@@ -199,7 +209,7 @@ class Lifecycle(Home):
 
     def test_started_once_shared_then_stopped(self):
         port = 47000 + os.getpid() % 1000
-        setup, servers = codex.SETUP, HookServers(self.home)
+        setup, servers = harnesses.get("codex").hook, HookServers(self.home)
         server = servers.start(setup, "http://127.0.0.1:9", port)
         self.addCleanup(servers.stop, server)
         self.assertTrue(_listening(server.port))
@@ -208,7 +218,7 @@ class Lifecycle(Home):
         self.addCleanup(servers.stop, other)
         self.assertNotEqual(other.port, server.port)
         self.assertEqual({s.port for s in servers.running()}, {server.port, other.port})
-        self.assertEqual(len(codex.CodexLauncher({}, self.home).status()), 2)
+        self.assertEqual(len(harnesses.get("codex").status({}, self.home)), 2)
         code, out, _ = self.run_ag("stop")
         self.assertEqual(code, 0)
         self.assertEqual(servers.running(), [])
@@ -216,7 +226,7 @@ class Lifecycle(Home):
     def test_not_stopped_from_a_session_that_calls_through_it_unless_forced(self):
         port = 48000 + os.getpid() % 1000
         servers = HookServers(self.home)
-        server = servers.start(codex.SETUP, "http://127.0.0.1:9", port)
+        server = servers.start(harnesses.get("codex").hook, "http://127.0.0.1:9", port)
         self.addCleanup(servers.stop, server)
         with mock.patch.dict(os.environ, {"OPENAI_BASE_URL": f"{server.url}/h/g/r/1"}):
             code, out, err = self.run_ag("stop")
@@ -232,18 +242,25 @@ class Lifecycle(Home):
     def test_a_launcher_lists_and_stops_only_its_own_harness_servers(self):
         port = 45000 + os.getpid() % 1000
         servers = HookServers(self.home)
-        server = servers.start(codex.SETUP, "http://127.0.0.1:9", port)
+        h = harnesses.get("codex")
+        server = servers.start(h.hook, "http://127.0.0.1:9", port)
         self.addCleanup(servers.stop, server)
         # another harness's, recorded in the same directory (this process's pid: alive, and never signalled)
         other = os.path.join(servers.directory, "1.json")
         with open(other, "w", encoding="utf-8") as fh:
             json.dump({"port": 1, "pid": os.getpid(), "upstream": "http://127.0.0.1:11",
-                       "setup": "ag.integrations.harnesses.claude.setup.setup"}, fh)
+                       "hook": harnesses.get("claude").hook}, fh)
         self.addCleanup(lambda: os.path.exists(other) and os.remove(other))
-        launcher = codex.CodexLauncher({}, self.home)
-        self.assertEqual([line.split()[2] for line in launcher.status()], [f":{server.port}"])
-        self.assertEqual(launcher.stop(), [f"stopped the hook server :{server.port} (-> http://127.0.0.1:9)"])
+        # and an older ag's (before step 17: the module it ran, `setup`): not read, so neither listed nor stopped
+        older = os.path.join(servers.directory, "2.json")
+        with open(older, "w", encoding="utf-8") as fh:
+            json.dump({"port": 2, "pid": os.getpid(), "upstream": "http://127.0.0.1:9",
+                       "setup": "ag.integrations.harnesses.codex.setup.setup"}, fh)
+        self.addCleanup(lambda: os.path.exists(older) and os.remove(older))
+        self.assertEqual([line.split()[2] for line in h.status({}, self.home)], [f":{server.port}"])
+        self.assertEqual(h.stop({}, self.home), [f"stopped the hook server :{server.port} (-> http://127.0.0.1:9)"])
         self.assertEqual([s.port for s in servers.running()], [1])                     # the other harness's, kept
+        self.assertTrue(os.path.exists(older))                                         # the older ag's, untouched
 
     def test_one_that_fails_to_start_says_why(self):
         with self.assertRaisesRegex(RuntimeError, "did not start"):

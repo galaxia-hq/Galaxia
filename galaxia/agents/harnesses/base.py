@@ -27,6 +27,7 @@ each line it cares about giving `Fact`s (`follow`).
 import json
 import os
 import re
+import sys
 import zlib
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -366,7 +367,7 @@ def menu_of(lines: List[str], marker: str, foot: "re.Pattern") -> Optional[dict]
 
 
 def typed_in(screen, first: int, last: int, start: int = 0) -> str:
-    """What is typed in rows `first`..`last` of `screen` (harness_kit.screen's), from column `start` of the first: a
+    """What is typed in rows `first`..`last` of `screen` (galaxia.agents.harnesses.screen's), from column `start` of the first: a
     box's placeholder, drawn faint, left out."""
     out = []
     for r in range(max(0, first), min(last, screen.rows - 1) + 1):
@@ -375,7 +376,7 @@ def typed_in(screen, first: int, last: int, start: int = 0) -> str:
     return "".join(out).replace("\xa0", " ")
 
 
-MARKS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "marks")
+MARK = "mark.svg"                   # a harness's mark: its folder's (galaxia/agents/harnesses/<folder>/mark.svg)
 
 
 class Harness(ABC):
@@ -393,13 +394,20 @@ class Harness(ABC):
     # ---- how a person tells it apart, and how its terminal behaves: what a reader of its sessions shows of it
 
     def mark(self) -> Optional[str]:
-        """Its mark: an SVG of its logo on its colour, 24x24, as `marks/<name>.svg` has it (shown on its actors'
-        avatars and on what starts one); None where it has none."""
-        try:
-            with open(os.path.join(MARKS, f"{self.name}.svg"), encoding="utf-8") as fh:
-                return fh.read()
-        except OSError:
-            return None
+        """Its mark: an SVG of its logo on its colour, 24x24, as its folder's `mark.svg` has it -- the folder of the
+        module its class is in, or of one it is made from (shown on its actors' avatars and on what starts one); None
+        where it has none."""
+        for cls in type(self).__mro__:
+            module = sys.modules.get(cls.__module__)
+            folder = os.path.dirname(os.path.abspath(module.__file__)) if getattr(module, "__file__", None) else None
+            if folder is None or cls is Harness:
+                continue
+            try:
+                with open(os.path.join(folder, MARK), encoding="utf-8") as fh:
+                    return fh.read()
+            except OSError:
+                continue
+        return None
 
     #: The screen it runs in, in a terminal a reader's page draws: its full screen (True), redrawn by it as the page
     #: scrolls; or its classic one (False), what it prints going into the terminal's own scrollback.
@@ -454,6 +462,59 @@ class Harness(ABC):
     #: A block its model writes in a reply that its own terminal draws apart: {open, close (each on a line of its own;
     #: the closing one perhaps not streamed yet), title (the card's head)} -- codex's proposed plan. None: none.
     reply_block: Optional[Dict[str, str]] = None
+
+    # ---- how it is started: its settings, its adaptor and hook, its launch (launching.py: the one launch path)
+
+    #: Its settings, as [cli.harnesses.<name>] in config.toml sets them over these (launching.py's `settings`): its
+    #: command, the environment it alone runs in, and its launch's own (a hook server's port, its upstream, ...).
+    defaults: Dict[str, Any] = {"command": [], "env": {}}
+    #: What each of its settings is, a line each: the comments of its section as config.toml is first written.
+    setting_notes: Dict[str, str] = {}
+    #: The environment variables its side of the context manager reads: (name, default, what it does).
+    environment: Tuple[Tuple[str, str, str], ...] = ()
+    #: Its adaptor: Python "module:Class", or TypeScript "path.ts:Export" (relative to the folder that holds galaxia/):
+    #: what its calls become as events, and the context back as its calls; "" for none.
+    adaptor: str = ""
+    #: The hook its hook server runs on each of its model calls ("module:Class"), for a harness whose calls go through
+    #: one (hook_servers.py: one per harness kind and upstream, on its port); None: it has none (pi and opencode run
+    #: the context manager inside themselves).
+    hook: Optional[str] = None
+    #: The environment variables its launch points at its hook server (its API's base URL): one a process's own
+    #: environment has pointing at a hook server is a session's of it, not passed on to an agent the platform starts.
+    hooked_env: Tuple[str, ...] = ()
+
+    def launch(self, run, settings: Dict[str, Any], home: str):
+        """The command and environment that run it once (launching.py's `Run` -> `Launch`), with what it is told
+        to start first (its hook server) started; launching.LaunchError where it cannot be set up. A harness this has
+        no launch for cannot be started here."""
+        from .launching import LaunchError
+        raise LaunchError(f"{self.label or self.name} cannot be started here: it has no launch")
+
+    def describe(self, settings: Dict[str, Any], env: Dict[str, str]) -> List[str]:
+        """For `ag config`: what its settings resolve to."""
+        return []
+
+    def status(self, settings: Dict[str, Any], home: str) -> List[str]:
+        """For `ag status`: what its launch started that still runs (its hook servers), a line each."""
+        if not self.hook:
+            return []
+        from .hook_servers import HookServers
+        return HookServers(home).status(self.hook)
+
+    def stop(self, settings: Dict[str, Any], home: str) -> List[str]:
+        """For `ag stop`: what `status` lists, stopped; a line each."""
+        if not self.hook:
+            return []
+        from .hook_servers import HookServers
+        return HookServers(home).stop_all(self.hook)
+
+    def serving(self, settings: Dict[str, Any], home: str) -> List[str]:
+        """For `ag stop`: the address of each server `stop` would stop that its sessions call their model through
+        ("http://127.0.0.1:<port>"), so `ag stop` can tell when it would cut off the session it runs in."""
+        if not self.hook:
+            return []
+        from .hook_servers import HookServers
+        return [s.url for s in HookServers(home).of(self.hook)]
 
     @property
     def runs_in_terminal(self) -> bool:
@@ -652,7 +713,7 @@ class Harness(ABC):
         return []
 
     def box(self, screen) -> Optional[str]:
-        """Where a message typed into its terminal now would go, as `screen` -- harness_kit.screen's Screen, fed what
+        """Where a message typed into its terminal now would go, as `screen` -- galaxia.agents.harnesses.screen's Screen, fed what
         the terminal printed -- shows it: a Box. None by default: the harness does not say (typed in, as it is)."""
         return None
 
@@ -707,7 +768,7 @@ class Harness(ABC):
         raise AnswerError(f"{self.label or self.name or 'this harness'}'s permissions can't be answered from here")
 
     def permission_shown(self, screen) -> Optional[dict]:
-        """The permission dialog its terminal's screen (harness_kit.screen's) shows now: {title (its head: "Bash
+        """The permission dialog its terminal's screen (galaxia.agents.harnesses.screen's) shows now: {title (its head: "Bash
         command"), question ("Do you want to proceed?"), lines (what it shows between them), options (their labels, in
         order), cursor (the place of the option the cursor is on), deny (the place of the option that denies)}; None
         where it shows none -- or the harness has no rule for it. What a reader goes by where no hook reported it."""

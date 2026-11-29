@@ -88,18 +88,18 @@ test("a context entry the adaptor does not accept is noted", async () => {
 
 test("an adaptor ag names is loaded from its path, and one without declarations refused", async () => {
 	const { loadAdaptor } = await import("../../ag/integrations/tools/ag_orchestrator/adaptor.ts");
-	const { PiAdaptor } = await import("../../ag/integrations/harnesses/pi/adaptor/adaptor.ts");
+	const { PiAdaptor } = await import("../../galaxia/agents/harnesses/pi/adaptor.ts");
 	const { join } = await import("node:path");
 	const here = new URL(".", import.meta.url).pathname;
-	const loaded = await loadAdaptor(join(here, "../../ag/integrations/harnesses/pi/adaptor/adaptor.ts:PiAdaptor"));
+	const loaded = await loadAdaptor(join(here, "../../galaxia/agents/harnesses/pi/adaptor.ts:PiAdaptor"));
 	assert.ok(loaded instanceof PiAdaptor);
 	await assert.rejects(loadAdaptor(join(here, "../../ag/integrations/tools/ag_orchestrator/adaptor.ts:declarations")),
 		/not an adaptor class/);
 });
 
 test("each shipped adaptor emits only what it declares", async () => {
-	const { PiAdaptor } = await import("../../ag/integrations/harnesses/pi/adaptor/adaptor.ts");
-	const { OpencodeAdaptor } = await import("../../ag/integrations/harnesses/opencode/adaptor/adaptor.ts");
+	const { PiAdaptor } = await import("../../galaxia/agents/harnesses/pi/adaptor.ts");
+	const { OpencodeAdaptor } = await import("../../galaxia/agents/harnesses/opencode/adaptor.ts");
 	const pi = [{ role: "user", content: "hi", timestamp: 1 }, { role: "assistant", content: [{ type: "text", text: "x" },
 		{ type: "toolCall", id: "c", name: "read", arguments: {} }, { type: "hologram" }] },
 		{ role: "toolResult", toolCallId: "c", content: [] }, { role: "robot" }, {}];

@@ -6,12 +6,12 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import harness_kit  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
 from agent_layer.log import work  # noqa: E402
 
 
 def shell(command):
-    return work.doing(harness_kit.Action.SHELL, {"shape": "shell", "command": command})
+    return work.doing(harnesses.Action.SHELL, {"shape": "shell", "command": command})
 
 
 def tool(harness, name, inp=None):
@@ -22,7 +22,7 @@ def tool(harness, name, inp=None):
         item = {"type": "function_call", "call_id": "t", "name": name, "arguments": "{}"}
     else:
         item = {"role": "model", "parts": [{"functionCall": {"id": "t", "name": name, "args": inp or {}}}]}
-    [p] = harness_kit.get(harness).read_one(item)
+    [p] = harnesses.get(harness).read_one(item)
     return work.doing(p.tool.action, p.tool.view)
 
 

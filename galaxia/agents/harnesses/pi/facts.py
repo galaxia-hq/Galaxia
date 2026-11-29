@@ -1,7 +1,7 @@
 """Pi (pi.dev), known here by its name and its look alone: its rules are in its TypeScript adaptor
-(ag/integrations/harnesses/pi), which ag runs inside it. Its sessions record `model_call`s as "pi"."""
+(galaxia/agents/harnesses/pi), which ag runs inside it. Its sessions record `model_call`s as "pi"."""
 
-from .base import Named
+from ..base import Named
 
 
 class Pi(Named):

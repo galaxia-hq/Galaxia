@@ -47,7 +47,7 @@ def agent_terminal(test) -> str:
     with open(fake, "w") as fh:
         fh.write(FAKE_AG)
     test.enterContext(unittest.mock.patch.dict(os.environ, {
-        "AG_COMMAND": f"{sys.executable} {fake}", "FAKE_AG_LOG": os.path.join(test.tmp.name, "fake.log"),
+        "GALAXIA_STUB_HARNESS": f"{sys.executable} {fake}", "FAKE_AG_LOG": os.path.join(test.tmp.name, "fake.log"),
         "FAKE_AG_DELAY": "0", "CLAUDE_CONFIG_DIR": os.path.join(test.tmp.name, "claude")}))
     code, made = test.post("/api/sessions", {"gatherer": "g", "cwd": test.work})
     test.assertEqual(code, 200, made)

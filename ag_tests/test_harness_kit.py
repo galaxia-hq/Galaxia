@@ -8,11 +8,11 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import harness_kit  # noqa: E402
-from harness_kit import Action, CallKind, Kind  # noqa: E402
-from harness_kit.claude import RETRY_NOTES  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.harnesses import Action, CallKind, Kind  # noqa: E402
+from galaxia.agents.harnesses.claude.facts import RETRY_NOTES  # noqa: E402
 
-CLAUDE, CODEX = harness_kit.get("claude"), harness_kit.get("codex")
+CLAUDE, CODEX = harnesses.get("claude"), harnesses.get("codex")
 
 
 def user(text):
@@ -29,19 +29,48 @@ def item(role, text):
 
 
 class SeparateTest(unittest.TestCase):
+    #: The modules of a harness's folder that run the context manager: in its hook server, or as a policy reads its
+    #: adaptor. All else of the harnesses -- each one's facts, its class, its launch, the one launch path, the stub --
+    #: is the standard library's and its own alone (the launch path asks the context code, ag's, only inside functions,
+    #: never as it is imported).
+    CONTEXT_SIDE = ("adaptor.py", "hook.py")
+
     def test_it_imports_nothing_but_the_standard_library_and_itself(self):
-        root = os.path.dirname(harness_kit.__file__)
-        for name in os.listdir(root):
-            if not name.endswith(".py"):
+        root = os.path.dirname(harnesses.__file__)
+        for folder, dirs, files in os.walk(root):
+            dirs[:] = [d for d in dirs if d != "__pycache__"]
+            for name in files:
+                if not name.endswith(".py") or name in self.CONTEXT_SIDE:
+                    continue
+                path = os.path.join(folder, name)
+                with open(path) as fh:
+                    tree = ast.parse(fh.read())
+                top_level = {id(n) for n in tree.body}
+                for node in ast.walk(tree):
+                    mods = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                        [node.module or ""] if isinstance(node, ast.ImportFrom) and not node.level else []
+                    for m in mods:
+                        rel = os.path.relpath(path, root)
+                        if m.startswith("galaxia.agents.harnesses"):
+                            continue
+                        if m.split(".")[0] == "ag" and id(node) not in top_level and name == "launching.py":
+                            continue                    # the context code, asked as a run is launched
+                        self.assertIn(m.split(".")[0], sys.stdlib_module_names, f"{rel} imports {m}")
+
+    def test_facts_are_their_own(self):
+        """Each harness's facts.py, today's harness_kit/<h>.py: the standard library and the harnesses' own shared
+        modules (base, shell, screen, processes) alone -- never its adaptor, hook or launch."""
+        root = os.path.dirname(harnesses.__file__)
+        for folder in sorted(os.listdir(root)):
+            path = os.path.join(root, folder, "facts.py")
+            if not os.path.isfile(path):
                 continue
-            with open(os.path.join(root, name)) as fh:
+            with open(path) as fh:
                 tree = ast.parse(fh.read())
             for node in ast.walk(tree):
-                mods = [a.name for a in node.names] if isinstance(node, ast.Import) else \
-                    [node.module or ""] if isinstance(node, ast.ImportFrom) and not node.level else []
-                for m in mods:
-                    self.assertNotEqual(m.split(".")[0], "ag", f"{name} imports {m}")
-                    self.assertIn(m.split(".")[0], sys.stdlib_module_names, f"{name} imports {m}")
+                if isinstance(node, ast.ImportFrom) and node.level:
+                    self.assertEqual(node.level, 2, f"{folder}/facts.py imports .{node.module} of its own folder")
+                    self.assertIn(node.module, ("base", "shell", "screen", "processes", None), f"{folder}/facts.py")
 
 
 class ClaudeCodeTest(unittest.TestCase):
@@ -109,9 +138,9 @@ class ClaudeCodeTest(unittest.TestCase):
         self.assertEqual({k: got[-1].detail[k] for k in ("name", "args", "instructions", "call")},
                          {"name": "artifact-diagramming", "args": "a map",
                           "instructions": "Draw as the engineer ...\n\n## What to draw", "call": "t1"})
-        self.assertEqual(harness_kit.claude.note_detail(got[-1].text, Kind.SKILL),       # read again, stored as a skill's
+        self.assertEqual(harnesses.claude.facts.note_detail(got[-1].text, Kind.SKILL),       # read again, stored as a skill's
                          {"kind": Kind.SKILL, "name": "", "args": "a map", "instructions": "Draw as the engineer ...\n\n## What to draw"})
-        self.assertIsNone(harness_kit.claude.note_detail(got[-1].text))                  # its words alone don't say so
+        self.assertIsNone(harnesses.claude.facts.note_detail(got[-1].text))                  # its words alone don't say so
 
     def test_skills_loaded_together_each_in_the_order_of_their_results(self):
         message = self.results("Launching skill: keybindings-help", "Launching skill: greet", "Launching skill: draw")
@@ -210,7 +239,7 @@ class CodexTest(unittest.TestCase):
         self.assertEqual([p.kind for p in got], [Kind.COMPACTION_REPEAT, Kind.COMPACTION_SUMMARY, Kind.USER])
 
     def test_compacted_on_its_own_side_its_summary_is_a_user_message_and_its_prompt_the_trigger(self):
-        from harness_kit.codex import LOCAL_SUMMARY
+        from galaxia.agents.harnesses.codex.facts import LOCAL_SUMMARY
         summary = item("user", LOCAL_SUMMARY + " Here is the summary produced by the other language model:\nDid x.")
         got = CODEX.read([item("user", "kept"), summary, item("user", "new")])
         self.assertEqual([p.kind for p in got], [Kind.COMPACTION_REPEAT, Kind.COMPACTION_SUMMARY, Kind.USER])
@@ -338,22 +367,22 @@ class LookTest(unittest.TestCase):
 
     def test_every_harness_has_a_name_for_a_person_and_a_mark(self):
         import xml.etree.ElementTree as ET
-        self.assertEqual(list(harness_kit.HARNESSES), ["claude", "codex", "antigravity", "pi", "opencode"])
-        for name, h in harness_kit.HARNESSES.items():
+        self.assertEqual(list(harnesses.HARNESSES), ["claude", "codex", "antigravity", "pi", "opencode"])
+        for name, h in harnesses.HARNESSES.items():
             self.assertEqual(h.name, name)
             self.assertTrue(h.label, name)
             root = ET.fromstring(h.mark())                       # an SVG, whole
             self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg", name)
             self.assertEqual(root.get("viewBox"), "0 0 24 24", name)
-        self.assertEqual(harness_kit.DEFAULT, "claude")
+        self.assertEqual(harnesses.DEFAULT, "claude")
 
     def test_the_harnesses_a_session_starts_on_say_how_to_run_them(self):
-        self.assertEqual(harness_kit.runnable(), ["claude", "codex", "antigravity"])
-        self.assertFalse(harness_kit.get("pi").runs_in_terminal)                       # its rules are its adaptor's
-        self.assertEqual(harness_kit.get("pi").read_one({"role": "user", "content": "hi"})[0].kind, Kind.OTHER)
+        self.assertEqual(harnesses.runnable(), ["claude", "codex", "antigravity"])
+        self.assertFalse(harnesses.get("pi").runs_in_terminal)                       # its rules are its adaptor's
+        self.assertEqual(harnesses.get("pi").read_one({"role": "user", "content": "hi"})[0].kind, Kind.OTHER)
 
     def test_each_terminal_s_screen_its_ids_and_its_esc(self):
-        agy = harness_kit.get("antigravity")
+        agy = harnesses.get("antigravity")
         self.assertEqual((CLAUDE.fullscreen, CODEX.fullscreen, agy.fullscreen), (True, False, True))
         self.assertEqual(CLAUDE.screen_env(False), {"CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN": "1"})
         self.assertEqual(CLAUDE.screen_env(True), {"CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN": None})   # unset
@@ -364,7 +393,7 @@ class LookTest(unittest.TestCase):
     def test_how_its_terminal_says_a_turn_stopped_short(self):
         self.assertEqual(CLAUDE.stopped_says["error_status"].format(status=529), "API Error: 529")
         self.assertEqual(CODEX.stopped_says["reasons"]["budget_limited"], "Goal budget reached - the turn was stopped.")
-        for h in harness_kit.HARNESSES.values():
+        for h in harnesses.HARNESSES.values():
             self.assertTrue({"lead", "interrupted", "error"} <= set(h.stopped_says), h.name)
 
 
@@ -390,7 +419,7 @@ class ReadOneTest(unittest.TestCase):
 
 class WordsTest(unittest.TestCase):
     def test_a_message_s_words_whichever_harness_s_wrapper(self):
-        self.assertEqual(harness_kit.words("<bash-input>ls</bash-input>"), (Kind.USER_COMMAND, "! ls"))
+        self.assertEqual(harnesses.words("<bash-input>ls</bash-input>"), (Kind.USER_COMMAND, "! ls"))
 
 
 if __name__ == "__main__":
