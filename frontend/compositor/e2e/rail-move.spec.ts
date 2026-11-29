@@ -47,6 +47,9 @@ test("in the rail, an actor dragged onto a folder's name goes in it, onto its ga
     await drag(page, tile(CLAUDE), rail.locator(".r-gname").first()); // onto its gatherer's name: at its top
     await expect.poll(async () => (await treeOf(page)).filed).toEqual({});
     await expect(folder("Later")).toHaveCount(0); // empty again: left out again
+    // (the move's own change of the home come to the Sidebar before the next press: one taken in the moment between a
+    // press and the drag it starts draws the rail anew under it, the press then on a tile gone -- seen in WebKit)
+    await page.waitForTimeout(500);
 
     // a drag let go of over nothing: the rail as it was, at once
     const c = await centre(tile(CLAUDE));
