@@ -1,5 +1,5 @@
 """Which ag the agent layer runs (agent_layer/runtime/launch.py's `ag_command`, `own_ag`, `ag_folder`, `agent_env`):
-this Python's own -- the one its installation has, Galaxia's dependency -- whatever `ag` comes first on the PATH, and
+this Python's own -- the one its installation has, Galaxia's own (its ag/) -- whatever `ag` comes first on the PATH, and
 whatever ag's checkout the working directory or PYTHONPATH hold (the user's ~/.local/bin/ag, actor-gatherer's checkout:
 another ag); and an agent's `ag` the same one, first on its PATH, no other ag on its PYTHONPATH. AG_COMMAND, where set,
 says how ag runs, and nothing is changed for it. The daemon's own: test_daemon.py's OwnAgTest."""
@@ -91,14 +91,16 @@ class OwnAgBase(unittest.TestCase):
 
 class OwnAgTest(OwnAgBase):
     def test_it_is_this_python_s_own_whatever_its_path_holds(self):
-        """`own_ag`: ag as this Python's installation has it -- its folder and its distribution's version -- not the
-        checkout PYTHONPATH names first."""
+        """`own_ag`: ag as this Python's installation has it -- its folder, the distribution that installed it
+        (Galaxia's, since ag is one of its packages) and its version -- not the checkout PYTHONPATH names first."""
         found = launch.own_ag()
         self.assertIsNotNone(found)
         self.assertTrue(os.path.isfile(os.path.join(found["package"], "cli", "main.py")))
         self.assertNotEqual(os.path.realpath(found["package"]),
                             os.path.realpath(os.path.join(self.decoy["checkout"], "ag")))
-        self.assertEqual(found["version"], importlib.metadata.version("ag"))
+        distribution = importlib.metadata.packages_distributions()["ag"][0]
+        self.assertEqual((found["distribution"], found["version"]),
+                         (distribution, importlib.metadata.version(distribution)))
 
     def test_the_daemon_runs_it_on_this_python_not_the_path_s(self):
         """`ag_command`: this Python's own ag, with no working directory on its path -- run in a checkout of another ag

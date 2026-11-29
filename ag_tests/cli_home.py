@@ -1,4 +1,4 @@
-"""What the tests of ag (tests/test_cli.py, test_*_launch.py) share: a context
+"""What the tests of ag (ag_tests/test_cli.py, test_*_launch.py) share: a context
 manager home, a codex home and a pi agent directory of their own -- never the
 real ones, which may already install this clone -- and ag run in-process."""
 

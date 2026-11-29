@@ -1,11 +1,11 @@
-"""Each harness version's fixtures (tests/fixtures/harnesses/<harness>/<version>/), read by harness_kit's rules as they
-were when the fixtures were made (expected.json): what each model call is, what each piece of a conversation is, what
-ag's hook derives from the answers and calls, what the follower reads in the harness's own record, and how what it asks
-is answered. The fixtures are real, captured from a live session by the probe (tests/probe/probe.py), which writes a
-new version's folder; an older version's stays, and its harness must still be read as it was.
+"""Each harness version's fixtures (ag_tests/fixtures/harnesses/<harness>/<version>/), read by harness_kit's rules as
+they were when the fixtures were made (expected.json): what each model call is, what each piece of a conversation is,
+what ag's hook derives from the answers and calls, what the follower reads in the harness's own record, and how what it
+asks is answered. The fixtures are real, captured from a live session by the probe (tests/probe/probe.py), which writes
+a new version's folder; an older version's stays, and its harness must still be read as it was.
 
 A failure here is a rule that now reads one of them otherwise: a fix, or a break. A fix that is meant: write the
-reading again (`python tests/probe/rewrite.py <folder>`) and look over the change before committing it."""
+reading again (`python ag_tests/probe/rewrite.py <folder>`) and look over the change before committing it."""
 import json
 import os
 import sys

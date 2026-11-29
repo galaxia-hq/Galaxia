@@ -1,6 +1,6 @@
 """harness_kit: what each agent harness is, apart from ag -- how it shapes its model calls, which of the text
 it sends is its own, what its tools do, what its own records of a session hold. Standard library only; it
-imports nothing of ag (tests/test_harness_kit.py), so ag's integrations and the platform both read
+imports nothing of ag (ag_tests/test_harness_kit.py), so ag's integrations and the platform both read
 harnesses through it.
 
     harness_kit.get("claude")        a harness's rules (ClaudeCode, Codex): `call`, `items`, `read`; a session's

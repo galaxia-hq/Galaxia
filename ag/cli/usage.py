@@ -1,5 +1,5 @@
 """ag's options and commands, as data: `ag --help` lists them, the parser accepts exactly
-these options (tests/test_cli.py holds it to that), and the docs' tables are made from
+these options (ag_tests/test_cli.py holds it to that), and the docs' tables are made from
 them (docs_build/hooks.py)."""
 
 #: (option, what it does), in the order `ag --help` and the docs list them.

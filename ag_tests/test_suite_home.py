@@ -1,5 +1,5 @@
-"""The suite never writes the user's own home (tests/_suite_home): with AG_HOME unset, or naming a folder that is not a
-temporary one, it runs on a home of its own; and the guard runs before any test module is imported."""
+"""The suite never writes the user's own home (ag_tests/_suite_home): with AG_HOME unset, or naming a folder that is not
+a temporary one, it runs on a home of its own; and the guard runs before any test module is imported."""
 
 import os
 import subprocess

@@ -1,4 +1,4 @@
-"""What a harness's rules (harness_kit) read of one version's fixtures -- tests/fixtures/harnesses/<harness>/<version>/
+"""What a harness's rules (harness_kit) read of one version's fixtures -- ag_tests/fixtures/harnesses/<harness>/<version>/
 -- as the probe writes it beside them (expected.json) and test_harness_fixtures.py checks it:
 
     calls.json         [{name, method, path, headers, body}]: model calls of each kind, as the harness sent them

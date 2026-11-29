@@ -6,7 +6,7 @@ running on. So as the suite starts, if AG_HOME is unset or names a folder that
 is not a temporary one, it is set to a fresh home in the temporary folder, removed as the process exits, and said so
 once; a temporary AG_HOME (`mktemp -d`) is kept as it is.
 
-It runs first: `python -m unittest discover` in tests/ -- CI's command, and the usual one, with `-t .` or without --
+It runs first: `python -m unittest discover` in ag_tests/ -- CI's command, and the usual one, with `-t .` or without --
 imports this folder's packages and test modules in sorted order, packages whatever their name, and `_` sorts before
 them all (test_suite_home.py checks that nothing comes before it). So it is set before any module that reads the home
 is imported, and every process the tests start inherits it.
@@ -44,7 +44,8 @@ def _guard() -> None:
         return
     early = [m for m in READ_AS_IMPORTED if m in sys.modules]
     if early:
-        raise RuntimeError(f"tests: {', '.join(early)} read the home before the suite's guard ran (tests/_suite_home)")
+        raise RuntimeError(f"tests: {', '.join(early)} read the home before the suite's guard ran "
+                           "(ag_tests/_suite_home)")
     home = tempfile.mkdtemp(prefix="ag-tests-home-")
     atexit.register(shutil.rmtree, home, True)
     os.environ["AG_HOME"] = home

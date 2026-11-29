@@ -25,7 +25,7 @@ Code's and Codex's session files itself (`queued.py`, `rollout.py`).
 
 | Layer | Where | Holds | Imports |
 |---|---|---|---|
-| Harness module | `harness_kit/` (top level, beside `ag/`) | facts true without ag: what each call is, which text is the harness's own, what each tool does, the shell parser | the standard library only (`tests/test_harness_kit.py`) |
+| Harness module | `harness_kit/` (top level, beside `ag/`) | facts true without ag: what each call is, which text is the harness's own, what each tool does, the shell parser | the standard library only (`ag_tests/test_harness_kit.py`) |
 | ag integration | `ag/integrations/harnesses/<name>/`, `ag/integrations/tools/ag_orchestrator/` | event ids, `to_messages`, the hook flow (`ProxyHook`), the records it inserts | `harness_kit`, ag |
 | Policy binding | attributes of the harness's adaptor | which event type each `Kind` becomes (`event_types`, `other`), `outputs`, `accepts`, `properties`, `event_properties` | ag |
 | Platform | a package of its own, outside this repository (actor-gatherer's `ag_dashboard/`; Galaxia's agent layer) | reads events, draws them, sends actions | `harness_kit`; of ag, what its own rules allow |
@@ -319,11 +319,11 @@ The doc planned a PR per step. Steps 1–3 went into one PR: they were built tog
    platform writes its own action events itself (decided 2026-10-26).
 6. **Built.** Old tables copied into records once (above); the platform's fallbacks, `Harness.owns` and
    `harness_of`, and the old ops gone; Pi's and OpenCode's plugins record their calls and answers.
-7. **Built.** Fixtures per harness version: `tests/fixtures/harnesses/<harness>/<version>/` holds a live session's
+7. **Built.** Fixtures per harness version: `ag_tests/fixtures/harnesses/<harness>/<version>/` holds a live session's
    model calls (one of each kind, headers and trimmed bodies), its longest conversation and the harness's own record,
    with what harness_kit reads of them (`expected.json`: calls, parts and `words`, derived facts as the hook runs
-   `derive`, the follower's facts, answer keys). `tests/test_harness_fixtures.py` checks every version; a new version
-   is a new folder, and older ones must still read as they did (`tests/probe/rewrite.py` rewrites a reading on
+   `derive`, the follower's facts, answer keys). `ag_tests/test_harness_fixtures.py` checks every version; a new version
+   is a new folder, and older ones must still read as they did (`ag_tests/probe/rewrite.py` rewrites a reading on
    purpose). `tests/probe/probe.py <harness>` makes a folder from a live run: the harness's command wrapped so a tap
    records each call as sent, the session driven through the platform's API through every feature, the API error by
    the tap refusing a message's calls, and what it did not trigger said. Claude Code 2.1.311 and Codex 0.164.0 are

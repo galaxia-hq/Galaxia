@@ -1,11 +1,11 @@
 """The probe: a live session of a harness, each feature harness_kit reads triggered in it, and what came of it written as
 that harness version's fixtures, with what the rules now read of them (expected.json) for a person to look over before
-committing. The fixtures are ag's (its repository's tests/fixtures/harnesses/<harness>/<version>/, which its
-test_harness_fixtures.py checks), and so is what reads them (its tests/probe/reading.py): AG_CHECKOUT names a clone of
-ag, whose ag and harness_kit the run uses too; the session runs on this checkout's platform.
+committing. The fixtures are ag's (ag_tests/fixtures/harnesses/<harness>/<version>/, which ag_tests/
+test_harness_fixtures.py checks), and so is what reads them (ag_tests/probe/reading.py); the session runs on this
+checkout's platform and its ag.
 
-    AG_CHECKOUT=<ag clone> <Galaxia's venv python> tests/probe/probe.py claude [--model sonnet] [--out DIR] [--force] [--keep] [--only STEP,...]
-    AG_CHECKOUT=<ag clone> <Galaxia's venv python> tests/probe/probe.py codex  [--model gpt-6-luna] ...
+    <Galaxia's venv python> tests/probe/probe.py claude [--model sonnet] [--out DIR] [--force] [--keep] [--only STEP,...]
+    <Galaxia's venv python> tests/probe/probe.py codex  [--model gpt-6-luna] ...
 
 (PROBE_SCREEN=1: the terminal's last text logged after each step.)
 
@@ -40,11 +40,8 @@ import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-AG = os.environ.get("AG_CHECKOUT") or ""
-if not os.path.isfile(os.path.join(AG, "tests", "probe", "reading.py")):
-    raise SystemExit("AG_CHECKOUT: a clone of ag (github.com/szeighami/ag), whose fixtures the probe writes")
-AG = os.path.abspath(AG)
-sys.path[:0] = [HERE, os.path.join(AG, "tests", "probe"), AG, ROOT]
+AG_TESTS = os.path.join(ROOT, "ag_tests")           # ag's tests: the fixtures, and what reads them
+sys.path[:0] = [HERE, os.path.join(AG_TESTS, "probe"), ROOT]
 
 import harness_kit  # noqa: E402
 from harness_kit import CallKind  # noqa: E402
@@ -57,7 +54,7 @@ from reading import features  # noqa: E402
 PORTS = range(4750, 4760)
 BASE = f"/private/tmp/claude-{os.getuid()}" if os.path.isdir(f"/private/tmp/claude-{os.getuid()}") else "/tmp"
 MARK = "PROBE-API-ERROR"
-FIXTURES = os.path.join(AG, "tests", "fixtures", "harnesses")
+FIXTURES = os.path.join(AG_TESTS, "fixtures", "harnesses")
 T0 = time.time()
 #: What a run is meant to trigger, by `reading.features`' names: what it did not is said at the end.
 TARGETS = {
@@ -96,7 +93,7 @@ def child_env(scratch: str, home: str) -> dict:
     under (its hook server's address, its Claude Code's variables, its ag's)."""
     env = {k: v for k, v in os.environ.items()
            if not (k.startswith(("CLAUDE_CODE_", "AG_")) or k in ("CLAUDECODE", "CLAUDE_PID", "ANTHROPIC_BASE_URL"))}
-    return {**env, "AG_HOME": home, "PYTHONPATH": os.pathsep.join([AG, ROOT]), "AG_COMMAND": f"{sys.executable} -m ag.cli",
+    return {**env, "AG_HOME": home, "PYTHONPATH": ROOT, "AG_COMMAND": f"{sys.executable} -m ag.cli",
             "PROBE_DIR": scratch, "PROBE_FAIL": MARK}
 
 
@@ -481,7 +478,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("harness", choices=("claude", "codex"))
     ap.add_argument("--model")
-    ap.add_argument("--out", help="where the fixtures go (default: AG_CHECKOUT's tests/fixtures/harnesses/<harness>/<version>)")
+    ap.add_argument("--out", help="where the fixtures go (default: ag_tests/fixtures/harnesses/<harness>/<version>)")
     ap.add_argument("--force", action="store_true", help="write over fixtures already there")
     ap.add_argument("--keep", action="store_true", help="keep the scratch home and the harness's record after")
     ap.add_argument("--only", help="only these steps (comma separated), after 'first'")

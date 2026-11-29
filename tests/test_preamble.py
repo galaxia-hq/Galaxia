@@ -1,6 +1,6 @@
 """What a harness sends besides its messages -- its system prompt, its tool definitions -- as the platform shows it:
 first, with what the provider counted beyond it all. ag's own tests of the preamble (stated with each call, kept once
-per distinct text, named by the read) are in ag's repository (github.com/szeighami/ag)."""
+per distinct text, named by the read) are ag's own suite's (ag_tests/test_preamble.py)."""
 import io
 import json
 import os

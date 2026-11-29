@@ -1,7 +1,7 @@
 """A version's fixtures read again by the rules as they are now: its expected.json (and probe.json's features) written
 anew, and what changed said -- for a rule changed on purpose, the change to look over before committing it.
 
-    python tests/probe/rewrite.py tests/fixtures/harnesses/claude/2.1.311 [...]"""
+    python ag_tests/probe/rewrite.py ag_tests/fixtures/harnesses/claude/2.1.311 [...]"""
 
 import json
 import os
