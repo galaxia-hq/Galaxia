@@ -13,7 +13,7 @@ the messages waiting for a turn (`agent.queue`), what is held for it (`answered`
 around each change; the threads that read its process take it to record what they read -- a turn's end, the next
 message sent, the process's end -- as sessions.py's one lock was taken before. What a command waits for (its terminal's
 message box, the agent it ends to open a terminal, a terminal's end) it waits for without it, so its readers go on
-meanwhile. What the page reads of it (the registry's `list`, `chat_row`) is read without it, each field as it is then.
+meanwhile. What the page reads of it (the registry's `list`) is read without it, each field as it is then.
 `_waiting` guards the queue of commands alone, never held while one runs.
 
 Its thread starts with its first command and ends after IDLE_SECONDS with none; the next starts another. Closed (the
@@ -69,7 +69,7 @@ class Runner:
         self.answered: Optional[dict] = None     # the last answer typed from the page (`answer`)
         self.rename_held: Optional[str] = None   # the command naming it, held for its turn's end (`rename`)
         self.sent: List[dict] = []               # its latest messages from Chat ({cid, text, at}), kept as each came,
-        #                                          before it was typed: Chat's view (chat_view.py) knows them at once
+        #                                          before it was typed: Chat's view (agents.now's sent) knows them at once
         self.closing = False                     # the platform's end: commands refused
         self.ending: Tuple[Optional[Terminal], Optional[HeadlessAgent]] = (None, None)   # what it ended (`begin_close`)
         self._commands: "collections.deque[_Command]" = collections.deque()

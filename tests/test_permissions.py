@@ -31,7 +31,8 @@ from ag.integrations.harnesses.codex.setup.hook_servers import HookServers  # no
 from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients  # noqa: E402
 from ag.integrations.tools.hook_server.hook_server import Answer  # noqa: E402
 from application_layer.server import server  # noqa: E402
-from agent_layer.log import chat_view, data  # noqa: E402
+import chat_backend  # noqa: E402
+from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import answers, sessions  # noqa: E402
 from agent_layer.runtime.drivers import terminal  # noqa: E402
 from home_kit import store  # noqa: E402
@@ -338,10 +339,10 @@ class ViewTest(GathererBase):
         conn = store.gatherer("g")
         self.addCleanup(conn.close)
         session = {"shown": {**dialog(), "since": time.time() - 5}, "harness": "claude"}
-        got = chat_view._state(conn, [{"n": 1, "began": time.time() - 9}], None, [], *chat_view._status(conn, "s1", session, time.time()))
-        self.assertEqual((got["state"], got["asking"]["kind"]), (chat_view.ASKING, "dialog"))
+        got = chat_backend.view(conn, "s1", session)["current"]          # (Chat's backend's view)
+        self.assertEqual((got["state"], got["asking"]["kind"]), ("asking", "dialog"))
         self.key = self.asked()                                          # its hook reported one: that one
-        got = chat_view._state(conn, [{"n": 1, "began": time.time() - 9}], None, [], *chat_view._status(conn, "s1", session, time.time()))
+        got = chat_backend.view(conn, "s1", session)["current"]
         self.assertEqual(got["asking"]["kind"], "permission")
 
 

@@ -24,6 +24,7 @@ import json
 import os
 import re
 import socket
+import sys
 import threading
 import time
 from typing import Optional
@@ -34,7 +35,7 @@ from agent_layer.api import AgentAPIError, client as agent_client, where
 
 from .app_backend import AppError
 from . import (access, app_agents, app_docs, app_host, app_notices, app_ports, app_requests, app_schedules,
-               application_side, galaxia_home, livedocs, page_build, saved, sync, task_links, tool_gateway)
+               application_side, chat_turns, galaxia_home, livedocs, page_build, saved, sync, task_links, tool_gateway)
 from .hub import AgentChanges, Hub
 from .views import home as views_home
 
@@ -183,7 +184,7 @@ class Server:
     (Ctrl-C, or a signal made one); `server_close()` stops it all."""
 
     def __init__(self, address, live_updates: bool = True, agents: str = agent_client.IN_PROCESS,
-                 first_run: bool = False, test_control: bool = False):
+                 first_run: bool = False, test_control: bool = False, warm: bool = False):
         self.test_control = test_control                               # the test harness's routes (api/test_control.py)
         self.test_schedules = None                                     # the schedules a test looks at (the same)
         self.docs = livedocs.LiveDocs()                                # the files shared live (apps: app_docs.py)
@@ -211,7 +212,7 @@ class Server:
             self.app_ports = app_ports.Ports(listening=True)          # each app's panel on a port of its own
             self.app_host = app_host.AppHost(self.server_port,       # the apps (app_backend.py's): their backends, events
                                              agents=self.agent_api, ports=self.app_ports)
-            self.app_host.docs = app_docs.HostDocs(self.docs, agents=self.agent_api)
+            self.app_host.docs = app_docs.HostDocs(self.docs, agents=self.agent_api, host=self.app_host)
             self.hub.listen(self.app_host.rung)                       # and instances
             self.app_host.hub = self.hub                              # (an agent's pane's stream: apps/pane.py)
             self.app_host.home_view = self.home_view                  # (its `actor`: the agent as the home lists it)
@@ -243,6 +244,8 @@ class Server:
                              name="ag-apps-adopt", daemon=True).start()
         self.schedules = app_schedules.Schedules(self.app_host).start() if live_updates else None   # the apps'
                                                                        # [[schedules]], run as they come due
+        if warm:                                                      # Chat's backend started with the platform, not
+            threading.Thread(target=self._chat_started, name="ag-chat-backend", daemon=True).start()   # on first need
         self.agent_api.start_watching()                               # ag followed, now that its listeners are set
         self.rest = saved.Rest(self.agent_api, self.hub.shown)
         if live_updates:                     # where actors' `ag actors` reach it: its own, told; any other, by the file
@@ -251,6 +254,15 @@ class Server:
             self.agent_api.serve_at(self.url)
             self.address_file = galaxia_home.write_address(self.url, host)
             self.platform_file = where.serving(self.url)               # and as ag finds it (<home>/ag/platform.json)
+
+    def _chat_started(self) -> None:
+        """Chat's backend started now (app_host.py's `backend`), so that the first pane after a restart waits for no
+        process to start: it reads back the views it kept as it starts (apps/chat/backend: view/keep.ts's `warm`)."""
+        try:
+            if chat_turns.CHAT in self.app_host.apps:                 # (found: a system slot's too)
+                self.app_host.backend(chat_turns.CHAT)
+        except Exception as exc:  # noqa: BLE001 - started on first need after all, as before
+            print(f"platform: Chat's backend not started with the platform ({exc})", file=sys.stderr, flush=True)
 
     # -- what the routes share (api/)
 
@@ -402,12 +414,14 @@ def _finish(loop: asyncio.AbstractEventLoop) -> None:
 
 
 def serve(host: str = "127.0.0.1", port: int = 4200, live_updates: bool = True,
-          agents: str = agent_client.IN_PROCESS, first_run: bool = False, test_control: bool = False) -> Server:
+          agents: str = agent_client.IN_PROCESS, first_run: bool = False, test_control: bool = False,
+          warm: bool = False) -> Server:
     """The server, bound and ready (`serve_forever()` runs it); `server_close()` stops it, its
     listener and its sessions' agents. Without `live_updates`, streams are woken by nothing but
     their keep-alive (and the sessions' own changes). `agents`: how it reaches its agents unless GALAXIA_AGENT_API says
     (agent_layer/api/client.py's `mode`): the platform's own process, over the home's daemon (__main__.py).
     `first_run`: the home's first run (the installer's first_run.py) -- the apps of Galaxia's index it starts with
     installed in the background, unless they were -- as `galaxia` serves; never a test's. `test_control`: the test
-    harness's control routes (api/test_control.py), on a test's server alone."""
-    return Server((host, port), live_updates, agents, first_run, test_control)
+    harness's control routes (api/test_control.py), on a test's server alone. `warm`: Chat's backend started with it
+    (`galaxia`'s), not on its first need."""
+    return Server((host, port), live_updates, agents, first_run, test_control, warm)

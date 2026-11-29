@@ -4,7 +4,7 @@ from .errors import AgentAPIError, Gone, Invalid, NotFound, Refused
 from .protocol import PROTOCOL_VERSION, AgentAPI
 from .types import (COORDINATOR, ActorState, AgentId, AgentSummary, Ask, AskKind, Change, ContextSize, Contributions,
                     Driver, Event, EventTypeSpec, Failing, Harness, Hook, ModelSet, Node, NodeKind, Option, PollerSpec,
-                    PropertySpec, Renamed, Ring, Sent, StartSpec, Started, StatusCode, Task, ToolServer, Turn, Version)
+                    PropertySpec, Renamed, Ring, Sent, StartSpec, Started, StatusCode, Task, ToolServer, Version)
 
 __all__ = [
     "AgentAPI", "PROTOCOL_VERSION",
@@ -12,5 +12,5 @@ __all__ = [
     "ActorState", "AgentId", "AgentSummary", "Ask", "AskKind", "Change", "ContextSize", "Contributions",
     "Driver", "Event", "EventTypeSpec", "Failing", "Harness", "Hook", "ModelSet", "Node", "NodeKind", "Option",
     "PollerSpec", "PropertySpec", "Renamed", "Ring", "Sent", "StartSpec", "Started", "StatusCode", "Task", "ToolServer",
-    "Turn", "Version", "COORDINATOR",
+    "Version", "COORDINATOR",
 ]

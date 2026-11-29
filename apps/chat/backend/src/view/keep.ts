@@ -17,24 +17,10 @@ import path from "node:path";
 import type { GalaxiaStream } from "@galaxia/app";
 import type { SystemAgents } from "@galaxia/app/system";
 import os from "node:os";
-/** A path followed through its links, as Python's os.path.realpath: the part that exists resolved, the rest as given. */
-function real(p: string): string {
-  const abs = path.resolve(p);
-  for (let at = abs, rest = ""; ;) {
-    try {
-      return path.join(fs.realpathSync(at), rest);
-    } catch {
-      const up = path.dirname(at);
-      if (up === at) return abs;
-      rest = path.join(path.basename(at), rest);
-      at = up;
-    }
-  }
-}
-const CHANGED = new Set(["edit", "write", "delete"]);
+
 import { AgentView, SKIP_FOLLOW } from "./agent.ts";
 import { windowed } from "./chat.ts";
-import { turnFiles, type Read } from "./files.ts";
+import { fileChanges, turnFiles, type Read } from "./files.ts";
 import type { AgentNow, Obj, Page, Source } from "./types.ts";
 
 export const FOLDER = "chats";
@@ -262,22 +248,8 @@ export class Chats {
       await e.locked(async () => e.view!.takeEarlier(got));
     }
     const all = await e.locked(() => e.view!.filesPlanOf(source, null));
-    const home = os.homedir();
-    const out: Obj[] = [];
-    if (!all.plan) return { path: file, changes: out, home };
-    const same = new Set([path.resolve(file), real(file)]);
     const read: Read = async (ask) => (await this.#agents.events(agent, { group, ...ask } as never)) as never;
-    for (const [n, t] of all.turns.entries()) {
-      if (((t.end as number) || (t.at as number) || 0) < since) continue; // over before then
-      const got = await turnFiles(read, { ...all.plan, pick: n }, cwd);
-      for (const f of got.files) {
-        if (!same.has(f.path as string) && !same.has(real(f.path as string))) continue;
-        for (const src of f.sources as Obj[])
-          if ((src.kinds as string[]).some((k) => CHANGED.has(k)) && ((src.at as number) || 0) >= since)
-            out.push({ ...src, turn: t.n, asked: t.text });
-      }
-    }
-    return { path: file, changes: out, home };
+    return { path: file, changes: await fileChanges(read, all, file, since, cwd), home: os.homedir() };
   }
 
   /** The agent's view now (module doc). */

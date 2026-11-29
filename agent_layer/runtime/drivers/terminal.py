@@ -140,7 +140,7 @@ class Terminal(ptys.Pty):
 
     def follow(self) -> int:
         """What it prints, until it exits: kept, its screen drawn, the pages watching it woken -- and, a stop key typed
-        lately, Chat's view told what its box now shows (chat_view.py). Then its end: -> its exit code. Its reader's."""
+        lately, Chat's view told what its box now shows (agents.now's terminal). Then its end: -> its exit code. Its reader's."""
         while True:
             chunk = self.read()
             if not chunk:

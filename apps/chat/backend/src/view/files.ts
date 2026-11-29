@@ -995,3 +995,46 @@ export async function turnFiles(read: Read, plan: FilesPlan, cwd: string): Promi
 const aheadFirst = (ahead: PageEvent[], start: number): number => (ahead.length ? ahead[0].row : start);
 
 const callOf = (e: PageEvent, id: string): boolean => e.parts.some((p) => p.kind === "call" && p.id === id);
+
+/** A path followed through its links, as Python's os.path.realpath: the part that exists resolved, the rest as given. */
+function real(p: string): string {
+  const abs = path.resolve(p);
+  for (let at = abs, rest = ""; ;) {
+    try {
+      return path.join(fs.realpathSync(at), rest);
+    } catch {
+      const up = path.dirname(at);
+      if (up === at) return abs;
+      rest = path.join(path.basename(at), rest);
+      at = up;
+    }
+  }
+}
+const CHANGED = new Set(["edit", "write", "delete"]);
+
+/** What the agent did to the file `file` since `since` (seconds; files.py's `changes`), of its turns (`all`: the plan
+ * of its latest and the turns): the calls that wrote, edited or deleted it since then, the oldest first, each a source
+ * of a turn's files with its turn's `turn` (n) and `asked` (what the user asked in it). The file is the same by its
+ * path as given or followed through links (/tmp, /private/tmp). */
+export async function fileChanges(
+  read: Read,
+  all: { plan: FilesPlan | null; turns: Obj[] },
+  file: string,
+  since: number,
+  cwd: string,
+): Promise<Obj[]> {
+  const out: Obj[] = [];
+  if (!all.plan) return out;
+  const same = new Set([path.resolve(file), real(file)]);
+  for (const [n, t] of all.turns.entries()) {
+    if (((t.end as number) || (t.at as number) || 0) < since) continue; // over before then
+    const got = await turnFiles(read, { ...all.plan, pick: n }, cwd);
+    for (const f of got.files) {
+      if (!same.has(f.path as string) && !same.has(real(f.path as string))) continue;
+      for (const src of f.sources as Obj[])
+        if ((src.kinds as string[]).some((k) => CHANGED.has(k)) && ((src.at as number) || 0) >= since)
+          out.push({ ...src, turn: t.n, asked: t.text });
+    }
+  }
+  return out;
+}

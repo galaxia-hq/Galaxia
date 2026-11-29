@@ -1,6 +1,6 @@
 {
  "$schema": "./agent_api.schema.json",
- "protocol": 2,
+ "protocol": 3,
  "groups": {
   "agents": "Agents",
   "terminal": "An agent's terminal",
@@ -173,60 +173,6 @@
     }
    ]
   },
-  "Turn": {
-   "doc": "One turn of an agent's conversation: from the message that began it to its end.",
-   "fields": [
-    {
-     "name": "n",
-     "type": "integer"
-    },
-    {
-     "name": "began",
-     "type": "number"
-    },
-    {
-     "name": "ended",
-     "type": {
-      "optional": "number"
-     },
-     "default": null
-    },
-    {
-     "name": "message",
-     "type": "string",
-     "default": "",
-     "doc": "the words that began it"
-    },
-    {
-     "name": "rows",
-     "type": {
-      "tuple": [
-       "integer",
-       "integer"
-      ]
-     },
-     "default": [
-      0,
-      0
-     ],
-     "doc": "its first and last rows in ag's log"
-    },
-    {
-     "name": "calls",
-     "type": "integer",
-     "default": 0,
-     "doc": "its model calls"
-    },
-    {
-     "name": "stopped",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
-     "doc": "how it was cut off: \"esc\", \"closed\", ..."
-    }
-   ]
-  },
   "Failing": {
    "doc": "Why an agent's model calls fail now, and when it tries again.",
    "fields": [
@@ -287,13 +233,6 @@
     {
      "name": "status",
      "type": "StatusCode"
-    },
-    {
-     "name": "turn",
-     "type": {
-      "optional": "Turn"
-     },
-     "default": null
     },
     {
      "name": "asking",
@@ -2175,28 +2114,6 @@
    ],
    "returns": "Event"
   },
-  "turns": {
-   "group": "history",
-   "served": false,
-   "doc": "The agent's turns, oldest first, those after turn `after`.",
-   "params": [
-    {
-     "name": "agent",
-     "type": "AgentId"
-    },
-    {
-     "name": "after",
-     "type": {
-      "optional": "integer"
-     },
-     "default": null,
-     "keyword": true
-    }
-   ],
-   "returns": {
-    "list": "Turn"
-   }
-  },
   "transcript": {
    "group": "history",
    "doc": "data.transcript: its conversation, after row `after` or before row `before`.",
@@ -2263,66 +2180,6 @@
       "optional": "AgentId"
      },
      "default": null,
-     "keyword": true
-    }
-   ],
-   "returns": "object"
-  },
-  "files": {
-   "group": "history",
-   "doc": "The files the agent's calls touched, by turn; relative paths taken from `cwd`.",
-   "params": [
-    {
-     "name": "agent",
-     "type": "AgentId"
-    },
-    {
-     "name": "group",
-     "type": "string",
-     "keyword": true
-    },
-    {
-     "name": "turn",
-     "type": {
-      "optional": "integer"
-     },
-     "default": null,
-     "keyword": true
-    },
-    {
-     "name": "cwd",
-     "type": "string",
-     "default": "",
-     "keyword": true
-    }
-   ],
-   "returns": "object"
-  },
-  "file_changes": {
-   "group": "history",
-   "doc": "Its calls that changed the file since then: {path, changes, home}.",
-   "params": [
-    {
-     "name": "agent",
-     "type": "AgentId"
-    },
-    {
-     "name": "path",
-     "type": "string"
-    },
-    {
-     "name": "since",
-     "type": "number"
-    },
-    {
-     "name": "group",
-     "type": "string",
-     "keyword": true
-    },
-    {
-     "name": "cwd",
-     "type": "string",
-     "default": "",
      "keyword": true
     }
    ],
@@ -3212,39 +3069,6 @@
      "list": "object"
     }
    }
-  },
-  "chat_view": {
-   "group": "lifecycle",
-   "transitional": "stage 6",
-   "doc": "What Chat shows of an agent (`chat_view.of`): of its turns, those from `turns_from` to `turns_to` (None: the latest files.WINDOW, to the end), its `turns_from` and `turns_count` saying which",
-   "params": [
-    {
-     "name": "agent",
-     "type": "string"
-    },
-    {
-     "name": "group",
-     "type": "string",
-     "keyword": true
-    },
-    {
-     "name": "turns_from",
-     "type": {
-      "optional": "integer"
-     },
-     "default": null,
-     "keyword": true
-    },
-    {
-     "name": "turns_to",
-     "type": {
-      "optional": "integer"
-     },
-     "default": null,
-     "keyword": true
-    }
-   ],
-   "returns": "object"
   },
   "home_agents": {
    "group": "lifecycle",

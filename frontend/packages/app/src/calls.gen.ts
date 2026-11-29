@@ -237,10 +237,10 @@ export interface SystemAgents {
   state(channel: string): Promise<JSONObject>;
   /** what any agent of the home said and did after a row, or before one: {items: [{row_id, type, parts}]} (capability `chat`) */
   transcript(channel: string, options?: { after?: number; before?: number; group?: string }): Promise<JSONObject>;
-  /** what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening, its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; `chat` false: no {chat} (the Details view's: {detail} alone); and, `actor`, {actor} -- the agent as the home lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info, default, terminals}: the harnesses' facts, as the home has them, and whether the platform runs agents' terminals) at once and as the home changes (capability `chat`) */
+  /** the agent as it changes: `detail`, {detail} (agents.detail's) at once and as the agent changes; and, `actor`, {actor} -- the agent as the home lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info, default, terminals}: the harnesses' facts, as the home has them, and whether the platform runs agents' terminals) at once and as the home changes -- what Chat shows of its conversation is Chat's backend's, of agents.events and agents.now (capability `chat`) */
   view(
     channel: string,
-    options?: { group?: string; detail?: boolean; chat?: boolean; actor?: boolean },
+    options?: { group?: string; detail?: boolean; actor?: boolean },
     each?: (item: JSONObject) => void,
   ): GalaxiaStream<JSONObject>;
   view(channel: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
@@ -261,8 +261,6 @@ export interface SystemAgents {
   type(channel: string, data: Uint8Array): Promise<void>;
   /** the agent's terminal's new size (capability `chat`) */
   resize(channel: string, cols: number, rows: number): Promise<void>;
-  /** the agent's latest turns and the files and commands of one -- `turn`'s, paths relative to `cwd`: {turns, turns_from, turns_count, turn, files, commands, home} (capability `chat`) */
-  files(channel: string, options?: { group?: string; turn?: number; cwd?: string }): Promise<JSONObject>;
   /** a page of the agent's events (AgentAPI's events: its EventPage) -- after row `after` (its cursor), before row `before`, of `types` alone and none of `skip`, `limit` at most (2000), or from its `turns`-th newest message that opens a turn: {events, first, next, more, newest, remade, withdrawn, reads, reads_next, reads_more}; each event {row, type, at, agent, text, payload, properties, parts, cut}, a conversation's as its harness's rules read it (`parts`, an answer's piece as it came too: `reply_part`'s; a call's `label` and `doing`, a result's `spawned`; its text and payload as stored too with `stored`), every body longer than `preview` characters (4000; 0: none cut) cut to it -- the user's and the model's words and its thinking never -- where, its `cut`; `next` the cursor to read on from; `withdrawn`, the agent's events withdrawn now; `reads`, its model calls after read `reads_after` (-1: from the one before the page's first row); read in the session's directory `cwd`, each call's reading of files too -- a call's and its result's `files` in their parts (what it says it does to files, what its result says of them), a file touch's `reading` (what git did then); `calls`: the file touches of these calls alone, wherever they were stored (capability `chat`) */
   events(
     channel: string,
@@ -303,15 +301,6 @@ export interface SystemAgents {
   /** what is the agent's now and not an event, as the home lists it -- the record home.watch carries to the Sidebar, as AgentAPI's AgentNow: items {now} at once and each time it changes -- {agent, group, status (the page's word), code (the state's own), turn_over, running, stopped, cut_off, cut, stop, failing, asking, background, taken_back, queued (the runtime's queue for its terminal), sent (the messages sent from Chat, as each came), ended, terminal: {open, shown, box, stopped_at, typed}, harness, esc_takes_back, queue_ends_with_process} -- null: the home lists no such agent (capability `chat`) */
   now(channel: string, options?: { group?: string }, each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
   now(channel: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
-  /** the agent's turns `start` to `stop` (not including it), as its view (agents.view's `chat`) has them -- that view has the latest alone: {turns, turns_from, turns_count} (capability `chat`) */
-  turns(channel: string, start: number, stop: number, options?: { group?: string }): Promise<JSONObject>;
-  /** the agent's changes to the file since then (epoch seconds): {path, changes, home} (capability `chat`) */
-  fileChanges(
-    channel: string,
-    path: string,
-    since: number,
-    options?: { group?: string; cwd?: string },
-  ): Promise<JSONObject>;
   /** the image a call's result holds, as stored in event `row`: {type, data (bytes)} (capability `chat`) */
   image(row: number, call: string, options?: { group?: string }): Promise<JSONObject>;
   /** the agent's own events from row `first` (to `last`), each clipped -- to its newest, what its model answered that no call has stored yet (the Messages view's) (capability `chat`) */

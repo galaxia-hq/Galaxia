@@ -49,7 +49,7 @@ function follow(actor: string): Followed {
 
 function listen(actor: string, f: Followed): void {
   const { group, id: channel } = parse(actor);
-  const s = galaxia.system.agents.view(channel, { group, detail: true, chat: false });
+  const s = galaxia.system.agents.view(channel, { group, detail: true });
   f.stream = s;
   const mine = () => followed.get(actor) === f && f.stream === s;
   s.on((item) => {

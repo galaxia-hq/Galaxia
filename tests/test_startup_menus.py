@@ -15,10 +15,10 @@ from harness_kit import AnswerError  # noqa: E402
 from harness_kit.base import at_option, menu_of  # noqa: E402
 from harness_kit.claude import MENU_FOOT as CLAUDE_FOOT  # noqa: E402
 from harness_kit.screen import Screen  # noqa: E402
-from agent_layer.log import chat_view, data  # noqa: E402
+import chat_backend  # noqa: E402
+from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.runtime.drivers import terminal  # noqa: E402
-from agent_layer.state import step as reducer  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "menus")
@@ -151,14 +151,11 @@ class AskTest(unittest.TestCase):
     def test_chat_waits_on_it_with_the_message_it_holds_back(self):
         session = {"shown": {**menu(), "since": time.time() - 5}, "harness": "codex",
                    "sent": [{"cid": "c1", "text": "hi", "at": time.time() - 6}]}
-        got = chat_view.unstored(session)
+        got = chat_backend.view(None, "c", session)                                  # (Chat's backend's view)
         self.assertEqual((got["current"]["state"], got["current"]["turn"], got["current"]["asking"]["title"], got["opening"]["text"]),
-                         (chat_view.ASKING, "opening", menu()["title"], "hi"))
-        got = chat_view.unstored(dict(session, shown=None))
-        self.assertEqual(got["current"]["state"], chat_view.OPENING)
-        state, why = reducer.as_read(None, "c", time.time(), session, chat_view._outside(session, {}, time.time()))
-        got = chat_view._state(None, [{"n": 3}], None, [], state, why)              # a terminal opened again later
-        self.assertEqual((got["state"], got["turn"]), (chat_view.ASKING, 3))
+                         ("asking", "opening", menu()["title"], "hi"))
+        got = chat_backend.view(None, "c", dict(session, shown=None))
+        self.assertEqual(got["current"]["state"], "opening")
 
 
 class WatchTest(SessionsBase):

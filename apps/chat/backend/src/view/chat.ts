@@ -144,7 +144,7 @@ const wordsOf = (s: Store, row: number | null): string | null => {
   return u ? (u.words ?? "") : null;
 };
 
-function took(
+export function took(
   b: Omit<Back, "took">,
   words: string | null,
   shown: Message[],
@@ -232,7 +232,7 @@ function asked(s: Store, asking: Obj | null): Obj | null {
   return { call: asking.id ?? null, kind: asking.kind ?? null, at: asking.at ?? null };
 }
 
-function stopOn(opening: Obj | null, now: AgentNow | null): [Obj | null, Obj | null] {
+export function stopOn(opening: Obj | null, now: AgentNow | null): [Obj | null, Obj | null] {
   const stop = now?.terminal?.stopped_at ?? null,
     box = now?.terminal?.box ?? null;
   if (opening === null || opening.seen || !stop || stop <= (opening.began as number)) return [opening, null];

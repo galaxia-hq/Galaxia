@@ -115,9 +115,11 @@ class PageSocketTest(HomeBase):
         self.fail(f"no {wanted!r} in {b''.join(seen)!r}")
 
     def chat(self, channel):
-        """What Chat shows of the agent as the page's stream sends it now (/api/stream's `chat`)."""
-        with self.d.stream(f"/api/stream?gatherer=g&channel={channel}") as s:
-            return s.next("chat")[1]
+        """What Chat shows of the agent now: Chat's backend's view (tests/chat_backend.py) of the home's log and its
+        session as the platform lists it."""
+        import chat_backend
+        session = next((x for x in self.d.get("/api/sessions") if x["session_id"] == channel), None)
+        return chat_backend.of("g", channel, session)
 
     def started(self):
         return self.d.post("/api/sessions", {"gatherer": "g", "cwd": self.work, "harness": "claude"})["session_id"]
@@ -204,8 +206,8 @@ class PageSocketTest(HomeBase):
     def test_an_agent_not_started_here_is_named_by_its_group(self):
         got = self.error("agents.view", {"channel": "c2"})                     # no session, no instance: which group?
         self.assertEqual(got["error"], "invalid")
-        sid = self.stream("agents.view", {"channel": "c2", "group": "g"})
-        self.assertTrue(self.p.item(sid)["chat"]["turns"])
+        sid = self.stream("agents.view", {"channel": "c2", "group": "g", "detail": True})
+        self.assertIn("reads", self.p.item(sid)["detail"])
         self.p.say({"cancel": sid})
         state = self.value("agents.state", {"channel": "c2"})                  # found wherever the home lists it
         self.assertEqual((state["status"], state["turn_over"]), ("idle", True))

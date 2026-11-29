@@ -19,7 +19,8 @@ from ag.ag_harness.server.__main__ import server_for  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from ag.integrations.harnesses.claude.adaptor.adaptor import ClaudeAdaptor  # noqa: E402
 from ag.integrations.tools.ag_orchestrator import migrate  # noqa: E402
-from agent_layer.log import data, files  # noqa: E402
+import chat_backend  # noqa: E402
+from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import migrating  # noqa: E402
 from home_kit import store  # noqa: E402
 from home_kit import home as platform_home  # noqa: E402
@@ -140,7 +141,7 @@ class MigrateTest(unittest.TestCase):
         finally:
             conn.close()
         self.assertEqual((newest["error_status"], newest["error"]), (529, "overloaded_error: Overloaded"))
-        got = files.files("g", "s", None, "/w")
+        got = chat_backend.files("g", "s", None, "/w")
         self.assertEqual([(f["path"], f["kinds"]) for f in got["files"]], [("/w/rows.csv", ["read"])])
         self.assertTrue(got["files"][0]["sources"][0]["checked"])                # as the hook found it on disk
 

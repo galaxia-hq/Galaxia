@@ -219,7 +219,7 @@ class LoopbackRoutesTest(test_local_api_organization.RoutesTest):
                 line = r.readline().decode()
                 if line.startswith("event: "):
                     names.append(line[len("event: "):].strip())
-            self.assertEqual(names[0], "chat")
+            self.assertEqual(names[0], "agent")
             before = self.httpd.hub.version
             agent_parts(self.httpd.agent_api).hub.ring("a", "c1", "events")           # as ag's notification would
             self.assertTrue(self.httpd.agent_changes.caught_up(agent_version(self.httpd.agent_api)))

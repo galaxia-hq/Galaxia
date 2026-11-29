@@ -100,7 +100,7 @@ from agent_layer.api import roles
 from agent_layer.api.application import Application, NoApplication
 from agent_layer.api.errors import AgentAPIError
 from agent_layer.coordination import coordinators, folders, groups, naming
-from agent_layer.log import data, files
+from agent_layer.log import data, events, files, readings
 from agent_layer.runtime import actions, sessions
 from home_kit import home, own, store
 
@@ -122,7 +122,6 @@ DUE = "due "                     # a watch's outcome while its watcher's box cou
 ACTOR_MESSAGE = "actor_message"
 ROLE = "role"                                       # the record that makes the gatherer agent's channel private
 ALONE = "self:"                                     # an actor on its own's group of one (groups.py): no coordinator
-CHANGES = {"edit", "write", "delete"}               # what a file in a turn's list was, when the turn changed it
 INSTRUCTIONS_FILE = "gatherer_agent.md"             # what the gatherer agent is told (`instructions`), beside this module
 INSTRUCTIONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), INSTRUCTIONS_FILE)
 
@@ -1439,16 +1438,56 @@ def _kept_as(a: dict, keys: dict) -> Optional[str]:
 
 
 def _latest(gatherer: str, channel: str, cwd: Optional[str]) -> dict:
-    """Of the actor's latest turn (files.py's `files`): {turns (how many), asked (its message), said (the last it said),
-    now (what it is doing), changed (the files it changed, not in a temporary folder)}; {turns: 0} before its first."""
-    got = files.files(gatherer, channel, None, cwd or "")
-    turns = got.get("turns") or []
-    if "error" in got or not turns:
-        return {"turns": len(turns)}
-    t = turns[-1]
-    return {"turns": got.get("turns_count", len(turns)), "asked": t.get("text"), "now": t.get("now"),
-            "said": next((r["text"] for r in reversed(t.get("replies") or []) if r.get("kind") == "text"), None),
-            "changed": [f["path"] for f in got.get("files") or [] if not f.get("temporary") and set(f.get("kinds") or []) & CHANGES]}
+    """Of the actor's latest turn, read from its events (events.py: the agent layer knows no turn -- its latest message
+    that opens one, and what came after it): {turns (how many of its messages opened one), asked (that message's
+    words), said (the last it said since), now (what it is doing: {kind: "call", id, text} for its latest call with no
+    result yet, {kind: "thinking"}; None: neither), changed (the files its calls since changed, as ag's hook found them
+    or, a call it did not check, as the call says: not in a temporary folder)}; {turns: 0} before its first."""
+    conn = store.gatherer(gatherer)
+    if conn is None:
+        return {"turns": 0}
+    try:
+        opens = events.openings(conn, channel)
+        if not opens:
+            return {"turns": 0}
+        got = events.page(conn, channel, after=opens[-1] - 1, skip=LATEST_SKIP, limit=events.MOST, preview=None,
+                          cwd=cwd or "")
+    finally:
+        conn.close()
+    asked = said = now = None
+    changed: Dict[str, None] = {}
+    touched, written = set(), []
+    for e in got["events"]:
+        if e["type"] == "file_touched":
+            t = e["payload"] if isinstance(e["payload"], dict) else {}
+            touched.add(t.get("call"))
+            if t.get("how") in ("created", "modified", "deleted") and isinstance(t.get("path"), str) \
+                    and not (e.get("reading") or {}).get("ags"):
+                changed.setdefault(t["path"])
+            continue
+        if asked is None and e["row"] == opens[-1]:
+            asked = e["properties"].get("words")
+        for p in e["parts"]:
+            kind = p.get("kind")
+            if kind == "call":
+                now = {"kind": "call", "id": p.get("id"), "text": (p.get("files") or {}).get("label") or p.get("label")}
+                written.append((p.get("id"), (p.get("files") or {}).get("writes") or []))
+            elif kind == "result" and (now or {}).get("id") == p.get("id"):
+                now = None
+            elif kind == "text" and p.get("role") == "assistant" and (p.get("text") or "").strip():
+                said, now = p["text"], None
+            elif kind == "thinking":
+                now = {"kind": "thinking"}
+    for cid, paths in written:                       # a call ag's hook did not check: the files it says it writes
+        if cid not in touched:
+            for path in paths:
+                changed.setdefault(path)
+    return {"turns": len(opens), "asked": asked, "now": now, "said": said,
+            "changed": [p for p in changed if not readings.temporary(p)]}
+
+
+#: What `_latest` reads none of: the model calls, the tasks' activity, an answer's pieces as they came.
+LATEST_SKIP = ("model_call", "task_activity", "reply_part", "reply_end")
 
 
 def _unwrapped(text: Optional[str]) -> Optional[str]:

@@ -1,6 +1,7 @@
-"""The platform's Files view (agent_layer/log/files.py): a turn's files, each with the lines the
-agent saw -- by Read, or by a shell command that only prints part of a file -- and its edits
-in place among them, by an edit tool or by a shell command whose change can be read from it."""
+"""Chat's Files view (Chat's backend's: apps/chat/backend/src/view/files.ts, of the calls' readings, readings.py): a
+turn's files, each with the lines the agent saw -- by Read, or by a shell command that only prints part of a file --
+and its edits in place among them, by an edit tool or by a shell command whose change can be read from it; what git
+did as calls ran (readings.py's `git`); and harness_kit's reading of a shell command, which those are made of."""
 import json
 import os
 import sqlite3
@@ -10,7 +11,9 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import chat_backend  # noqa: E402
 from agent_layer.log import data, files, git_found, readings  # noqa: E402
+from harness_kit import shell  # noqa: E402
 from home_kit import store  # noqa: E402
 from home_kit import home as platform_home  # noqa: E402
 
@@ -21,31 +24,31 @@ class ShellReadsTest(unittest.TestCase):
     """What a shell command read, told from its output."""
 
     def test_reads_are_split_out_of_one_output(self):
-        found, other = files.shell_reads("sed -n 3,4p a.py; grep -n x b.py | head -3; sed -n 10,11p c.py",
+        found, other = shell.shell_reads("sed -n 3,4p a.py; grep -n x b.py | head -3; sed -n 10,11p c.py",
                                          "L3\nL4\n5:x\n9:xx\nL10\nL11", "/w")
         self.assertEqual(found, [("/w/a.py", "lines", 3, ["L3", "L4"]), ("/w/b.py", "hit", 5, "x"),
                                  ("/w/b.py", "hit", 9, "xx"), ("/w/c.py", "lines", 10, ["L10", "L11"])])
         self.assertTrue(other)                                   # a search is not only reading
 
     def test_cd_sets_the_directory_and_a_command_of_unknown_size_is_split_from_the_back(self):
-        found, other = files.shell_reads("cd /r && git status --short; cat d.txt | head -2; sed -n 1,2p e.py",
+        found, other = shell.shell_reads("cd /r && git status --short; cat d.txt | head -2; sed -n 1,2p e.py",
                                          " M f\n?? g\nd1\nd2\ne1\ne2", "/w")
         self.assertEqual(found, [("/r/d.txt", "lines", 1, ["d1", "d2"]), ("/r/e.py", "lines", 1, ["e1", "e2"])])
         self.assertTrue(other)
 
     def test_a_read_between_two_of_unknown_size_is_not_guessed(self):
-        found, _ = files.shell_reads("ls; cat a.py; git log", "x\ny\nz", "/w")
+        found, _ = shell.shell_reads("ls; cat a.py; git log", "x\ny\nz", "/w")
         self.assertEqual(found, [("/w/a.py", "unsplit", None, [])])
 
     def test_numbered_and_recursive_searches(self):
-        self.assertEqual(files.shell_reads("cat -n a.py", "     7\tseven", "/w")[0], [("/w/a.py", "lines", 7, ["seven"])])
-        self.assertEqual(files.shell_reads("grep -rn foo src", "src/a.py:3:foo", "/w")[0], [("/w/src/a.py", "hit", 3, "foo")])
-        only_reads = files.shell_reads("sed -n 1p a.py", "one", "/w")
+        self.assertEqual(shell.shell_reads("cat -n a.py", "     7\tseven", "/w")[0], [("/w/a.py", "lines", 7, ["seven"])])
+        self.assertEqual(shell.shell_reads("grep -rn foo src", "src/a.py:3:foo", "/w")[0], [("/w/src/a.py", "hit", 3, "foo")])
+        only_reads = shell.shell_reads("sed -n 1p a.py", "one", "/w")
         self.assertEqual(only_reads, ([("/w/a.py", "lines", 1, ["one"])], False))
 
     def test_what_cannot_be_read_plainly_is_left_as_a_command(self):
-        self.assertEqual(files.shell_reads("cat $(ls)", "x", "/w"), ([], True))
-        self.assertEqual(files.shell_reads("python3 - <<'EOF'\nprint(1)\nEOF", "1", "/w"), ([], True))
+        self.assertEqual(shell.shell_reads("cat $(ls)", "x", "/w"), ([], True))
+        self.assertEqual(shell.shell_reads("python3 - <<'EOF'\nprint(1)\nEOF", "1", "/w"), ([], True))
 
 
 class ShellChangesTest(unittest.TestCase):
@@ -55,29 +58,29 @@ class ShellChangesTest(unittest.TestCase):
         for command in ("git pull -q origin main", "cd /r && git status; git merge origin/main 2>&1 | tail -2",
                         "git -C ../wt checkout -- a.py", "GIT_EDITOR=true git rebase --continue", "(cd /r && git stash pop)",
                         "git worktree add -b x ../x origin/main", "gh pr checkout 12"):
-            self.assertTrue(files.runs_git(command), command)
+            self.assertTrue(shell.runs_git(command), command)
         for command in ("git status --short", "git log --oneline -5 > log.txt", "git commit -qm 'x'", "git diff | cat",
                         "echo git pull", "gh pr view 12", "cat > notes.md <<'EOF'\ngit pull\nEOF"):
-            self.assertFalse(files.runs_git(command), command)
+            self.assertFalse(shell.runs_git(command), command)
 
     def test_the_work_trees_git_worktree_add_makes_are_told(self):
-        self.assertEqual(files.worktrees_added("cd /r && git worktree add -q -b x ../wt origin/main && cd ../wt && git log", "/w"),
+        self.assertEqual(shell.worktrees_added("cd /r && git worktree add -q -b x ../wt origin/main && cd ../wt && git log", "/w"),
                          ["/wt"])
-        self.assertEqual(files.worktrees_added("git -C /r worktree add --reason 'a b' -B y wt2; WT=/tmp/x; git worktree add $WT",
+        self.assertEqual(shell.worktrees_added("git -C /r worktree add --reason 'a b' -B y wt2; WT=/tmp/x; git worktree add $WT",
                                                "/w"), ["/r/wt2", "/tmp/x"])
         for command in ("git worktree list", "git worktree remove ../wt", "echo git worktree add x", "git worktree add $NOT_SET"):
-            self.assertEqual(files.worktrees_added(command, "/w"), [], command)
+            self.assertEqual(shell.worktrees_added(command, "/w"), [], command)
 
     def test_a_heredoc_or_echo_into_a_file_writes_it(self):
-        self.assertEqual(files.shell_changes("cat > n.txt <<'EOF'\nhello\nworld\nEOF", "/w"),
+        self.assertEqual(shell.shell_changes("cat > n.txt <<'EOF'\nhello\nworld\nEOF", "/w"),
                          ([("/w/n.txt", "write", "hello\nworld")], True))
-        self.assertEqual(files.shell_changes("cd sub && cat >> log <<EOF\nmore\nEOF\necho done", "/w"),
+        self.assertEqual(shell.shell_changes("cd sub && cat >> log <<EOF\nmore\nEOF\necho done", "/w"),
                          ([("/w/sub/log", "append", "more")], True))
-        self.assertEqual(files.shell_changes("S=/tmp/x; echo 1 > $S/id", "/w"), ([("/tmp/x/id", "write", "1")], True))
-        self.assertEqual(files.shell_changes("ls 2>err.log >/dev/null", "/w"), ([], False))   # stderr, and nowhere
+        self.assertEqual(shell.shell_changes("S=/tmp/x; echo 1 > $S/id", "/w"), ([("/tmp/x/id", "write", "1")], True))
+        self.assertEqual(shell.shell_changes("ls 2>err.log >/dev/null", "/w"), ([], False))   # stderr, and nowhere
 
     def test_sed_in_place_changes_files_it_cannot_say_where(self):
-        self.assertEqual(files.shell_changes("sed -i 's/a/b/' x.py y.py && git diff", "/w"),
+        self.assertEqual(shell.shell_changes("sed -i 's/a/b/' x.py y.py && git diff", "/w"),
                          ([("/w/x.py", "changed", "sed -i s/a/b/"), ("/w/y.py", "changed", "sed -i s/a/b/")], False))
 
     def test_a_python_script_s_replacements_go_to_the_file_it_writes(self):
@@ -94,10 +97,10 @@ open(p, "w").write(s)
 from pathlib import Path
 Path("c.txt").write_text("hi")
 EOF"""
-        self.assertEqual(files.shell_changes(script, "/w"), ([
+        self.assertEqual(shell.shell_changes(script, "/w"), ([
             ("/r/a/b.py", "pairs", [("x = 1", "x = 2"), ("foo", "bar"), ("two\nlines", "one")]),
             ("/r/c.txt", "changed", "a Python script")], False))
-        self.assertEqual(files.python_changes("s = open('a').read().replace(x, 'y')\nopen('a', 'w').write(s)", "/w"),
+        self.assertEqual(shell.python_changes("s = open('a').read().replace(x, 'y')\nopen('a', 'w').write(s)", "/w"),
                          [("/w/a", [])])                    # a replacement not made of constants: changed, lines unknown
 
 
@@ -186,12 +189,12 @@ class FilesTest(unittest.TestCase):
         self.add(("model_call", {"kind": "turn", "harness": "codex"}), asked("make notes"),           # a codex thread
                  ("tool_call", {"type": "custom_tool_call", "call_id": "x1", "name": "exec", "input": SCRIPT}),
                  ("tool_output", {"type": "custom_tool_call_output", "call_id": "x1", "output": SCRIPT_OUT}), channel="cx")
-        got = files.files("g", "cx", cwd="/w")
+        got = chat_backend.files("g", "cx", cwd="/w")
         self.add(asked("the same, run directly"),
                  ("tool_call", {"type": "function_call", "call_id": "f1", "name": "exec_command", "arguments": json.dumps(
                      {"cmd": "printf 'one\\n' > notes.txt && printf 'two\\n' > notes.txt && cat notes.txt"})}),
                  ("tool_output", {"type": "function_call_output", "call_id": "f1", "output": "two\n"}), channel="cx")
-        direct = files.files("g", "cx", cwd="/w")
+        direct = chat_backend.files("g", "cx", cwd="/w")
         self.assertEqual([f["path"] for f in got["files"]], ["/w/notes.txt"])
         blocks = lambda g: [b for f in g["files"] for s in f["sources"] for b in s["blocks"]]
         self.assertEqual(blocks(got), blocks(direct))                      # read as its call would be on its own
@@ -203,7 +206,7 @@ class FilesTest(unittest.TestCase):
         self.assertEqual([c["name"] for c in part["calls"]], ["exec_command"])  # the Chat view titles it by its call
 
     def test_the_turns_and_the_latest_by_default(self):
-        got = files.files("g", "c1", cwd="/w")
+        got = chat_backend.files("g", "c1", cwd="/w")
         self.assertEqual([t["text"] for t in got["turns"]], ["look at a.py", "change g"])
         self.assertEqual(got["turn"], 1)
         self.assertEqual([t["replies"] for t in got["turns"]],              # what the agent thought and said back
@@ -211,7 +214,7 @@ class FilesTest(unittest.TestCase):
                            {"kind": "text", "text": "It returns 1.", "after": 1}], []])
         self.assertEqual([t["now"] for t in got["turns"]], [None, None])    # done: nothing under way
         self.assertEqual([f["path"] for f in got["files"]], ["/w/a.py", "/w/b.py", "/w/new.py", "/w/notes.md", "/w/shot.png"])
-        self.assertIn("error", files.files("nope", "c1"))
+        self.assertEqual(chat_backend.files("nope", "c1")["turns"], [])          # a group with no database yet: none
 
     def test_each_reply_says_how_many_of_its_turn_s_calls_came_before_it(self):
         # the order the agent spoke and worked in, which the turns' replies and their commands, listed apart, lose
@@ -220,19 +223,19 @@ class FilesTest(unittest.TestCase):
                  thought("Odd."), call("x2", "Bash", {"command": "cat a.py", "description": "Show a.py"}), result("x2", "x = 1"),
                  said("Found it."), call("x3", "Edit", {"file_path": "/w/a.py", "old_string": "x = 1", "new_string": "x = 2"}),
                  result("x3", "ok"), said("Fixed."))
-        got = files.files("g", "c1", cwd="/w")
+        got = chat_backend.files("g", "c1", cwd="/w")
         t = got["turns"][-1]
         self.assertEqual([(r["kind"], r["after"]) for r in t["replies"]],
                          [("text", 0), ("thinking", 1), ("text", 2), ("text", 3)])
         self.assertEqual([c["text"] for c in got["commands"]], ["List", "Show a.py", "Edit a.py"])   # the 1st, 2nd and 3rd
-        earlier = files.files("g", "c1", 0, cwd="/w")["turns"][0]["replies"]                  # an earlier turn's, the same
+        earlier = chat_backend.files("g", "c1", 0, cwd="/w")["turns"][0]["replies"]                  # an earlier turn's, the same
         self.assertEqual([r["after"] for r in earlier], [0, 1])
 
     def test_a_turn_ends_at_its_last_event(self):
         self.add(asked("and now?"), at="2026-10-24 09:00:00")
         self.add(said("Thinking it over."), at="2026-10-24 09:00:20")
         self.add(said("Done."), at="2026-10-24 09:01:05")
-        t = files.files("g", "c1")["turns"][-1]
+        t = chat_backend.files("g", "c1")["turns"][-1]
         self.assertEqual(t["end"] - t["at"], 65)                         # how long it took: its message to its last word
 
     def test_what_it_changed_of_a_file_since_a_time(self):
@@ -244,63 +247,63 @@ class FilesTest(unittest.TestCase):
         self.add(call("r1", "Read", {"file_path": "/w/b.py"}), at="2026-10-24 09:06:00")
         self.add(result("r1", "x = 3"), at="2026-10-24 09:06:01")
         since = data._seconds("2026-10-24 09:01:00")
-        got = files.changes("g", "c1", "/w/b.py", since, cwd="/w")["changes"]
+        got = chat_backend.changes("g", "c1", "/w/b.py", since, cwd="/w")["changes"]
         self.assertEqual([c["call"]["input"]["new_string"] for c in got], ["x = 3"])   # the edit since then; not the read
         self.assertEqual((got[0]["asked"], got[0]["at"]), ("fix b", data._seconds("2026-10-24 09:05:00")))
-        both = files.changes("g", "c1", "/w/b.py", data._seconds("2026-10-24 08:59:00"), cwd="/w")["changes"]
+        both = chat_backend.changes("g", "c1", "/w/b.py", data._seconds("2026-10-24 08:59:00"), cwd="/w")["changes"]
         self.assertEqual([c["call"]["input"]["new_string"] for c in both], ["x = 2", "x = 3"])
-        self.assertEqual(files.changes("g", "c1", "/w/b.py", data._seconds("2026-10-24 09:10:00"), cwd="/w")["changes"], [])
+        self.assertEqual(chat_backend.changes("g", "c1", "/w/b.py", data._seconds("2026-10-24 09:10:00"), cwd="/w")["changes"], [])
 
     def test_what_the_agent_is_doing_while_its_turn_runs(self):
         self.add(asked("and now?"), thought(""))
-        self.assertEqual(words(files.files("g", "c1")["turns"][-1]["replies"]), [{"kind": "thinking", "texts": []}])   # encrypted
-        self.assertEqual(files.files("g", "c1")["turns"][-1]["now"], {"kind": "thinking"})
+        self.assertEqual(words(chat_backend.files("g", "c1")["turns"][-1]["replies"]), [{"kind": "thinking", "texts": []}])   # encrypted
+        self.assertEqual(chat_backend.files("g", "c1")["turns"][-1]["now"], {"kind": "thinking"})
         self.add(call("b9", "Bash", {"command": "make", "description": "Build it"}))
-        self.assertEqual(files.files("g", "c1")["turns"][-1]["now"], {"kind": "call", "id": "b9", "text": "Build it"})
+        self.assertEqual(chat_backend.files("g", "c1")["turns"][-1]["now"], {"kind": "call", "id": "b9", "text": "Build it"})
         self.add(result("b9", "ok"))
-        self.assertIsNone(files.files("g", "c1")["turns"][-1]["now"])        # its result in: the model's turn again
+        self.assertIsNone(chat_backend.files("g", "c1")["turns"][-1]["now"])        # its result in: the model's turn again
 
     def test_the_latest_call_is_kept_while_nothing_readable_follows_it(self):
-        got = files.files("g", "c1", cwd="/w")["turns"]
+        got = chat_backend.files("g", "c1", cwd="/w")["turns"]
         self.assertIsNone(got[0]["last"])                                   # a reply after its call
         self.assertEqual({k: got[1]["last"][k] for k in ("id", "running", "error")}, {"id": "i1", "running": False, "error": False})
         self.add(asked("and now?"), thought(""), call("b9", "Bash", {"command": "make", "description": "Build it"}))
-        last = files.files("g", "c1")["turns"][-1]["last"]
+        last = chat_backend.files("g", "c1")["turns"][-1]["last"]
         self.assertEqual((last["text"], last["running"], last["call"]["input"]["command"]), ("Build it", True, "make"))
         self.add(result("b9", "make: *** failed", True), thought(""))        # encrypted thinking: nothing to show after it
-        last = files.files("g", "c1")["turns"][-1]["last"]
+        last = chat_backend.files("g", "c1")["turns"][-1]["last"]
         self.assertEqual((last["running"], last["error"], last["output"]), (False, True, "make: *** failed"))
         self.add(thought("Try again."))                                     # thinking shown after it: no longer the last
-        self.assertIsNone(files.files("g", "c1")["turns"][-1]["last"])
+        self.assertIsNone(chat_backend.files("g", "c1")["turns"][-1]["last"])
         self.add(call("b10", "Bash", {"command": "make"}), result("b10", "ok"), said("Built."))
-        self.assertIsNone(files.files("g", "c1")["turns"][-1]["last"])     # a reply after it
+        self.assertIsNone(chat_backend.files("g", "c1")["turns"][-1]["last"])     # a reply after it
 
     def test_what_its_calls_are_doing_and_how_they_ended(self):
-        work = files.files("g", "c1")["turns"][-1]["work"]                  # the edits, the failed tests, then the reads
+        work = chat_backend.files("g", "c1")["turns"][-1]["work"]                  # the edits, the failed tests, then the reads
         self.assertEqual((work["doing"], work["last"], work["failed"]), (None, "read", 0))
         self.assertEqual({k: work["ended"][k] for k in ("id", "kind", "ok")}, {"id": "i1", "kind": "read", "ok": True})
         self.add(asked("again"), call("t2", "Bash", {"command": "cd tests && python -m unittest"}))
-        work = files.files("g", "c1")["turns"][-1]["work"]
+        work = chat_backend.files("g", "c1")["turns"][-1]["work"]
         self.assertEqual((work["doing"], work["last"], work["ended"]), ("test", "test", None))
         self.add(result("t2", "Ran 3 tests\n\nFAILED (failures=1)"))       # exits 0 through a pipe, all the same failed
-        work = files.files("g", "c1")["turns"][-1]["work"]
+        work = chat_backend.files("g", "c1")["turns"][-1]["work"]
         self.assertEqual((work["doing"], work["last"], work["ended"]["ok"], work["failed"]), (None, "test", False, 1))
         self.add(call("g1", "Grep", {"pattern": "x"}), result("g1", "nothing", True), call("a1", "Agent", {"prompt": "p"}),
                  call("a2", "Agent", {"prompt": "q"}))
-        work = files.files("g", "c1")["turns"][-1]["work"]
+        work = chat_backend.files("g", "c1")["turns"][-1]["work"]
         self.assertEqual((work["doing"], work["helpers"], work["failed"]), ("team", 2, 2))
         self.add(result("a1", "done"), said("Both helpers are working."))
-        work = files.files("g", "c1")["turns"][-1]["work"]
+        work = chat_backend.files("g", "c1")["turns"][-1]["work"]
         self.assertEqual((work["doing"], work["last"], work["failed"]), ("team", None, 0))   # a reply after: no last call
 
     def test_a_read_shows_its_lines_at_their_numbers(self):
-        a = files.files("g", "c1", 0)["files"][0]
+        a = chat_backend.files("g", "c1", 0)["files"][0]
         self.assertEqual(a["kinds"], ["read"])
         self.assertEqual(a["sources"][0]["blocks"][0]["start"], 1)
         self.assertEqual(a["sources"][0]["blocks"][0]["lines"][:2], ["def f():", "    return 1"])
 
     def test_each_call_shows_what_it_did_to_the_file(self):
-        got = files.files("g", "c1", 1, cwd="/w")
+        got = chat_backend.files("g", "c1", 1, cwd="/w")
         a = got["files"][0]
         self.assertEqual(a["kinds"], ["edit", "read"])
         read, edit, script = a["sources"]
@@ -317,14 +320,14 @@ class FilesTest(unittest.TestCase):
         self.assertEqual(new["sources"][0]["blocks"][0]["lines"], ["print(1)", ""])
 
     def test_a_shell_command_s_changes_show_on_its_files_not_as_commands(self):
-        got = files.files("g", "c1", 1, cwd="/w")
+        got = chat_backend.files("g", "c1", 1, cwd="/w")
         a = got["files"][0]
         self.assertEqual([s["via"] for s in a["sources"]], ["Show g", "Edit", "Shorten the comment"])
         notes = got["files"][3]
         self.assertEqual((notes["kinds"], notes["created"], notes["sources"][0]["blocks"][0]["lines"]), (["write"], True, ["# notes"]))
 
     def test_an_image_read_is_shown_from_where_it_is_stored(self):
-        shot = files.files("g", "c1", 1, cwd="/w")["files"][4]
+        shot = chat_backend.files("g", "c1", 1, cwd="/w")["files"][4]
         self.assertEqual(shot["kinds"], ["read"])                       # an image is read like any file
         b = shot["sources"][0]["blocks"][0]
         self.assertEqual((b["t"], b["id"]), ("image", "i1"))
@@ -345,7 +348,7 @@ class FilesTest(unittest.TestCase):
         self.found_there()
 
     def found_there(self):
-        got = files.files("g", "c1", 1, cwd="/w")
+        got = chat_backend.files("g", "c1", 1, cwd="/w")
         by = {f["path"]: f for f in got["files"]}
         read, edit, script = by["/w/a.py"]["sources"]
         self.assertEqual((read["checked"], read["blocks"][0]["start"]), (False, 4))      # not as on disk
@@ -363,7 +366,7 @@ class FilesTest(unittest.TestCase):
                  result("q1", "1"), call("n1", "Bash", {"command": f"echo hi > {notes}", "description": "Note"}), result("n1", ""))
         self.add(*[("file_touched", {"call": call_id, "path": path, "how": "modified", "checked": None, "named": True,
                                      "detail": {}}) for call_id, path in [("q1", db), ("n1", notes)]])   # as the hook records them
-        got = files.files("g", "c1", 2, cwd="/w")
+        got = chat_backend.files("g", "c1", 2, cwd="/w")
         self.assertEqual([f["path"] for f in got["files"]], [notes])        # the query's: ag's own write
         self.assertEqual([(c["text"], c["files"]) for c in got["commands"]], [("Query", []), ("Note", [notes])])
         self.assertEqual(got["home"], os.path.expanduser("~"))
@@ -391,7 +394,7 @@ class FilesTest(unittest.TestCase):
                      ("k2", "/wt2/c.py", "created", False, None), ("k2", "/wt2/notes.txt", "created", True, {"lines": ["hi"]}),
                      ("k3", "/w/a.py", "modified", False, {"hunks": [{"at": 2, "old": ["x = 1"], "new": ["x = 2"]}]}),
                      ("k3", "/w/new.md", "created", False, {"lines": ["# new"]}), ("k4", "/w/b.py", "modified", True, {}))
-        got = files.files("g", "c1", 2, cwd="/w")
+        got = chat_backend.files("g", "c1", 2, cwd="/w")
         self.assertEqual(self.kinds(got), {
             "/wt/a.py": (["hit"], ["write"]), "/wt/b.py": ([], ["write"]), "/wt2/.git": ([], ["write"]), "/wt2/c.py": ([], ["write"]),
             "/wt2/notes.txt": (["write"], []), "/w/a.py": ([], ["edit"]), "/w/new.md": ([], ["write"]), "/w/b.py": ([], ["edit"])})
@@ -406,8 +409,8 @@ class FilesTest(unittest.TestCase):
         self.add(asked("draw it"), call("k5", "Bash", {"command": "python3 draw.py", "description": "Draw"}), result("k5", ""),
                  at="2026-10-24 08:02:00")                  # the session's later work, where its git wrote: its own
         self.touched(("k5", "/wt/out.svg", "created", False, None), ("k5", "/w/a.py", "modified", False, {}), at="2026-10-24 08:02:00")
-        self.assertEqual(self.kinds(files.files("g", "c1", 3, cwd="/w")), {"/wt/out.svg": (["write"], []), "/w/a.py": (["edit"], [])})
-        self.assertEqual([(s["turn"], s.get("git")) for s in files.changes("g", "c1", "/w/a.py", 0, cwd="/w")["changes"]
+        self.assertEqual(self.kinds(chat_backend.files("g", "c1", 3, cwd="/w")), {"/wt/out.svg": (["write"], []), "/w/a.py": (["edit"], [])})
+        self.assertEqual([(s["turn"], s.get("git")) for s in chat_backend.changes("g", "c1", "/w/a.py", 0, cwd="/w")["changes"]
                           if s["turn"] >= 2], [(2, True), (3, None)])   # the Editor's: every change, git's too
 
     def test_what_git_changes_as_another_session_s_calls_run_is_git_s(self):
@@ -429,17 +432,17 @@ class FilesTest(unittest.TestCase):
                      channel="c3", at="2026-10-24 08:05:00")
         self.touched(("o3", "/wt/late.py", "created", False, None), ("o3", "/w/x.py", "modified", False, {}),
                      channel="c4", at="2026-10-24 09:00:00")
-        self.assertEqual(self.kinds(files.files("g", "c1", 2, cwd="/w")), {"/wt/a.py": ([], ["write"]), "/w/x.py": ([], ["edit"]),
+        self.assertEqual(self.kinds(chat_backend.files("g", "c1", 2, cwd="/w")), {"/wt/a.py": ([], ["write"]), "/w/x.py": ([], ["edit"]),
                                                                            "/w/y.py": ([], ["edit"])})
-        got = files.files("g", "c2", 0, cwd="/w")
+        got = chat_backend.files("g", "c2", 0, cwd="/w")
         self.assertEqual(self.kinds(got), {"/wt/.git": ([], ["write"]), "/wt/a.py": ([], ["write"]), "/w/out.log": (["write"], []),
                                            "/w/x.py": ([], ["edit"])})
         x = next(f for f in got["files"] if f["path"] == "/w/x.py")
         self.assertEqual(x["sources"][0]["blocks"][0]["text"], "changed by git in another call while this ran")
-        self.assertEqual(self.kinds(files.files("g", "c3", 0, cwd="/w")), {"/wt/a.py": ([], ["write"]), "/w/x.py": ([], ["edit"]),
+        self.assertEqual(self.kinds(chat_backend.files("g", "c3", 0, cwd="/w")), {"/wt/a.py": ([], ["write"]), "/w/x.py": ([], ["edit"]),
                                                                            "/w/out.log": (["edit"], []), "/wt/b.py": (["edit"], []),
                                                                            "/w/y.py": (["delete"], [])})
-        self.assertEqual(self.kinds(files.files("g", "c4", 0, cwd="/w")),   # an hour on: its own
+        self.assertEqual(self.kinds(chat_backend.files("g", "c4", 0, cwd="/w")),   # an hour on: its own
                          {"/wt/late.py": (["write"], []), "/w/x.py": (["edit"], [])})
 
     def test_what_git_did_is_kept_for_a_platform_started_again(self):
@@ -450,13 +453,13 @@ class FilesTest(unittest.TestCase):
                  channel="c2")
         self.touched(("o1", "/w/x.py", "modified", False, {}), channel="c2")     # git's, as the pull ran
         theirs = {"/w/x.py": ([], ["edit"])}
-        self.assertEqual(self.kinds(files.files("g", "c2", 0, cwd="/w")), theirs)
+        self.assertEqual(self.kinds(chat_backend.files("g", "c2", 0, cwd="/w")), theirs)
         with store.reading() as kept:
             self.assertEqual(kept.execute("SELECT kind, call, session, path, how FROM git_found ORDER BY row_id").fetchall(),
                              [("call", "k1", "c1", None, None), ("changed", "k1", "c1", "/w/x.py", "modified")])
 
         def restart():
-            files._GIT.clear()                       # a platform started again: nothing read in this process
+            readings._GIT.clear()                       # a platform started again: nothing read in this process
 
         def pull_is(command):                        # the pull's record changed under what is kept: read again or not
             conn = sqlite3.connect(self.db)
@@ -469,33 +472,33 @@ class FilesTest(unittest.TestCase):
 
         restart()
         pull_is("echo pull")
-        self.assertEqual(self.kinds(files.files("g", "c2", 0, cwd="/w")), theirs)       # as kept: not read again
+        self.assertEqual(self.kinds(chat_backend.files("g", "c2", 0, cwd="/w")), theirs)       # as kept: not read again
         self.add(asked("pull again"), call("k2", "Bash", {"command": "git pull --rebase", "description": "Pull"}),
                  result("k2", ""), call("o2", "Bash", {"command": "python3 -m unittest", "description": "Again"}),
                  result("o2", "OK"), channel="c3")
         self.touched(("k2", "/w/y.py", "created", False, None), ("o2", "/w/y.py", "created", False, None), channel="c3")
-        self.assertEqual(self.kinds(files.files("g", "c3", 0, cwd="/w")), {"/w/y.py": ([], ["write"])})   # read on
+        self.assertEqual(self.kinds(chat_backend.files("g", "c3", 0, cwd="/w")), {"/w/y.py": ([], ["write"])})   # read on
         restart()
-        self.assertEqual(self.kinds(files.files("g", "c3", 0, cwd="/w")), {"/w/y.py": ([], ["write"])})   # kept, too
+        self.assertEqual(self.kinds(chat_backend.files("g", "c3", 0, cwd="/w")), {"/w/y.py": ([], ["write"])})   # kept, too
 
         restart()
         rules, git_found.RULES = git_found.RULES, git_found.RULES + 1   # other rules: read again from the start
         self.addCleanup(setattr, git_found, "RULES", rules)
-        self.assertEqual(self.kinds(files.files("g", "c2", 0, cwd="/w")), {"/w/x.py": (["edit"], [])})
+        self.assertEqual(self.kinds(chat_backend.files("g", "c2", 0, cwd="/w")), {"/w/x.py": (["edit"], [])})
         pull_is("git pull")
         restart()
-        self.assertEqual(self.kinds(files.files("g", "c2", 0, cwd="/w")), {"/w/x.py": (["edit"], [])})   # as kept again
+        self.assertEqual(self.kinds(chat_backend.files("g", "c2", 0, cwd="/w")), {"/w/x.py": (["edit"], [])})   # as kept again
 
         restart()
         conn = sqlite3.connect(self.db)              # the database replaced at its path: its last row read is another
         conn.execute("UPDATE events SET inserted_at = '2026-10-25 09:00:00' WHERE row_id = (SELECT max(row_id) FROM events)")
         conn.commit()
         conn.close()
-        self.assertEqual(self.kinds(files.files("g", "c2", 0, cwd="/w")), theirs)       # read again: the pull is git's
+        self.assertEqual(self.kinds(chat_backend.files("g", "c2", 0, cwd="/w")), theirs)       # read again: the pull is git's
 
     def test_matches_of_files_searched_one_after_another_are_not_guessed(self):
         self.add(asked("find them"), call("g1", "Bash", {"command": "grep -n f a.py; grep -n x b.py"}), result("g1", "1:def f():\n7:x = 1"))
-        got = files.files("g", "c1", 2, cwd="/w")
+        got = chat_backend.files("g", "c1", 2, cwd="/w")
         for f in got["files"]:
             self.assertEqual([b["t"] for b in f["sources"][0]["blocks"]], ["note"])
 
@@ -504,7 +507,7 @@ class FilesTest(unittest.TestCase):
                  result("u1", "def f():\n    return 1\nx = 1\nShell cwd was reset to /r"),
                  call("u2", "Bash", {"command": "cat c.py; cat d.py"}), result("u2", "def c():\n    pass\n"),
                  call("u3", "Bash", {"command": "cat e.py; cat f.py"}), result("u3", "\n"))
-        got = files.files("g", "c1", 2, cwd="/w")
+        got = chat_backend.files("g", "c1", 2, cwd="/w")
         by = {f["path"]: f["sources"][0]["blocks"] for f in got["files"]}
         for path in ("/w/a.py", "/w/b.py"):                             # which lines are whose: not known
             out, = by[path]
@@ -513,21 +516,21 @@ class FilesTest(unittest.TestCase):
         self.assertEqual(by["/w/e.py"], [{"t": "note", "text": "read, but the output was empty"}])
         self.add(*[("file_touched", {"call": "u2", "path": path, "how": "read", "checked": None, "named": True,   # checked on
                                      "detail": {"unsplit": True}}) for path in ("/w/c.py", "/w/d.py")])         # disk: the same
-        got = files.files("g", "c1", 2, cwd="/w")
+        got = chat_backend.files("g", "c1", 2, cwd="/w")
         by = {f["path"]: f["sources"][0]["blocks"] for f in got["files"]}
         self.assertEqual([(b["t"], b["lines"]) for b in by["/w/d.py"]], [("output", ["def c():", "    pass"])])
 
     def test_files_in_temporary_folders_are_marked_and_every_command_is_listed(self):
-        tmp = os.path.join(files.TEMPORARY[0], "scratch", "x.txt")
+        tmp = os.path.join(readings.TEMPORARY[0], "scratch", "x.txt")
         self.add(asked("scratch"), call("s1", "Bash", {"command": f"cat {tmp}", "description": "Read scratch"}), result("s1", "hi"),
                  call("s2", "Bash", {"command": f"cat {tmp}; sed -n 1p a.py", "description": "Both"}), result("s2", "hi\ndef f():"))
-        got = files.files("g", "c1", 2, cwd="/w")
+        got = chat_backend.files("g", "c1", 2, cwd="/w")
         self.assertEqual({f["path"]: f["temporary"] for f in got["files"]}, {tmp: True, "/w/a.py": False})
         self.assertEqual([c["text"] for c in got["commands"]], ["Read scratch", "Both"])
-        self.assertTrue(files.temporary("/tmp/x") and files.temporary("/private/tmp/x") and not files.temporary("/tmpx/y"))
+        self.assertTrue(readings.temporary("/tmp/x") and readings.temporary("/private/tmp/x") and not readings.temporary("/tmpx/y"))
 
     def test_every_call_is_listed_in_order_with_its_files(self):
-        cmds = files.files("g", "c1", 1, cwd="/w")["commands"]
+        cmds = chat_backend.files("g", "c1", 1, cwd="/w")["commands"]
         self.assertEqual([(c["text"], c["error"], c["files"]) for c in cmds], [
             ("Show g", False, ["/w/a.py"]), ("Edit a.py", False, ["/w/a.py"]), ("Edit b.py", False, ["/w/b.py"]),
             ("Write new.py", False, ["/w/new.py"]), ("Run the tests", True, []),
@@ -535,7 +538,7 @@ class FilesTest(unittest.TestCase):
             ("Read shot.png", False, ["/w/shot.png"])])
 
     def test_each_change_counts_the_lines_it_added_and_removed_and_each_command_says_what_it_did_to_each_file(self):
-        got = files.files("g", "c1", 1, cwd="/w")
+        got = chat_backend.files("g", "c1", 1, cwd="/w")
         self.assertEqual([(c["text"], c.get("did"), c.get("changed")) for c in got["commands"]], [
             ("Show g", {"/w/a.py": ["read"]}, None), ("Edit a.py", {"/w/a.py": ["edit"]}, [2, 1]),
             ("Edit b.py", {"/w/b.py": ["edit"]}, [1, 1]), ("Write new.py", {"/w/new.py": ["write"]}, [1, 0]),
@@ -558,7 +561,7 @@ class FilesTest(unittest.TestCase):
         conn.execute("UPDATE events SET p_kind = 'user_command', p_words = '/deploy now' WHERE row_id = (SELECT max(row_id) FROM events)")
         conn.commit()
         conn.close()
-        last = files.files("g", "c1", cwd="/w")["turns"][-1]
+        last = chat_backend.files("g", "c1", cwd="/w")["turns"][-1]
         self.assertEqual((last["text"], last["kind"]), ("/deploy now", "user_command"))     # as kept, not read again
 
     def test_claude_code_s_notes_show_among_the_messages(self):
@@ -580,15 +583,15 @@ class FilesTest(unittest.TestCase):
                  note("<local-command-stdout> \x1b[1mContext Usage\x1b[22m\n⛀ ⛁</local-command-stdout>"),
                  note("## Context Usage\n\n**Model:** claude-haiku-5-5\n"),
                  note("<local-command-stdout>Login successful</local-command-stdout>"))
-        turns = files.files("g", "c1", cwd="/w")["turns"][2:]
+        turns = chat_backend.files("g", "c1", cwd="/w")["turns"][2:]
         self.assertEqual([t["text"][:16] for t in turns], ["Greet Alice. Use", "/greet Bob", "! echo hi", "Count the files "])
         self.assertEqual([t["kind"] for t in turns], ["user", "user_command", "user_command", "user"])   # as typed
         alice, bob, bang, count = [words(t["replies"]) for t in turns]
         self.assertEqual((alice, bob), ([{"kind": "text", "text": "Ahoy, Alice!"}], [{"kind": "text", "text": "Ahoy, Bob!"}]))
         instructions = "# Greeting\n\nReply with exactly: \"Ahoy, <name>!\""             # a skill loaded: among the commands
-        self.assertEqual([(c["text"], c["output"]) for c in files.files("g", "c1", 2, cwd="/w")["commands"]],
+        self.assertEqual([(c["text"], c["output"]) for c in chat_backend.files("g", "c1", 2, cwd="/w")["commands"]],
                          [("Load skill greet Alice", instructions)])           # its Skill call
-        self.assertEqual([(c["text"], c["output"]) for c in files.files("g", "c1", 3, cwd="/w")["commands"]],
+        self.assertEqual([(c["text"], c["output"]) for c in chat_backend.files("g", "c1", 3, cwd="/w")["commands"]],
                          [("Load skill greet Bob", instructions)])             # the user's /greet: a call of its own
         self.assertEqual((turns[2]["output"], bang), ("hi", [{"kind": "text", "text": "It printed hi."}]))
         self.assertEqual(count[1], {"kind": "report", "name": "List files", "text": "Ran ls.\n\n- a.py"})
@@ -607,7 +610,7 @@ class FilesTest(unittest.TestCase):
         conn.execute("UPDATE events SET p_kind = 'skill', p_call_id = 'k1' WHERE row_id = (SELECT max(row_id) - 1 FROM events)")
         conn.commit()
         conn.close()
-        got = files.files("g", "c1", cwd="/w")
+        got = chat_backend.files("g", "c1", cwd="/w")
         self.assertEqual(got["turns"][-1]["text"], "Draw the pipeline.")         # not a turn of the user's own
         self.assertEqual(words(got["turns"][-1]["replies"]), [{"kind": "text", "text": "Drawn."}])
         self.assertEqual([(c["text"], c["output"]) for c in got["commands"]],
@@ -622,17 +625,17 @@ class FilesTest(unittest.TestCase):
                  said("There is a.py."),
                  asked("<command-message>greet</command-message>\n<command-name>/greet</command-name>\n<command-args>Bob</command-args>\n"),
                  note(self.SKILL.format("Bob")), said("Ahoy, Bob!"))          # the user's /greet: a command of its own
-        turns = files.files("g", "c1", cwd="/w")["turns"]
+        turns = chat_backend.files("g", "c1", cwd="/w")["turns"]
         self.assertEqual([t["calls"] for t in turns[2:]], [2, 1])
         for t in turns:
-            self.assertEqual(t["calls"], len(files.files("g", "c1", t["n"], cwd="/w")["commands"]))
+            self.assertEqual(t["calls"], len(chat_backend.files("g", "c1", t["n"], cwd="/w")["commands"]))
 
     def test_another_session_s_message_shows_among_the_messages_by_its_sender(self):
         peer = ('Another Claude session sent a message:\n<cross-session-message from="uds:/tmp/cc-socks/81007.sock" '
                 'from-name="ucbepic-actor-gatherer-6c" from-mode="prompting">\nYour branch predates #108.\n\nMerge main.\n'
                 "</cross-session-message>\n\nThis came from another Claude session \u2014 not typed by your user ...")
         self.add(asked("Build the hamster."), said("Building it."), note(peer), said("The other session is right."))
-        replies = files.files("g", "c1", cwd="/w")["turns"][-1]["replies"]
+        replies = chat_backend.files("g", "c1", cwd="/w")["turns"][-1]["replies"]
         self.assertEqual(words(replies), [{"kind": "text", "text": "Building it."},
                                    {"kind": "peer", "name": "ucbepic-actor-gatherer-6c", "text": "Your branch predates #108.\n\nMerge main."},
                                    {"kind": "text", "text": "The other session is right."}])
@@ -644,7 +647,7 @@ class FilesTest(unittest.TestCase):
                    "rather than as a separate conversation turn. Address the message above as you continue this turn.")
         self.add(asked(long("Read this")), thought(long("Thinking")), call("b8", "Bash", {"command": "ls"}),
                  result("b8", "a.py"), asked(midturn), said(long("Here")))
-        turn = files.files("g", "c1", cwd="/w")["turns"][-1]
+        turn = chat_backend.files("g", "c1", cwd="/w")["turns"][-1]
         got = [turn["text"], *(m["text"] for m in turn["more"]), *turn["replies"][0]["texts"], turn["replies"][1]["text"]]
         self.assertEqual([len(t) for t in got], [len(long(w)) for w in ("Read this", "Also", "Thinking", "Here")])
         self.assertEqual(got, [long(w) for w in ("Read this", "Also", "Thinking", "Here")])
@@ -658,14 +661,14 @@ class FilesTest(unittest.TestCase):
         self.add(note(start), note(mention, "system"), asked("@facts.txt What is the number?"), said("42."),
                  asked("Read sub/notes.txt"), call("n1", "Read", {"file_path": "/w/sub/notes.txt"}), result("n1", "1\tThursday."),
                  note("<system-reminder>\nContents of /w/sub/CLAUDE.md:\n\n# Notes\n\nQuote them.\n</system-reminder>"), said("Thursday."))
-        got = files.files("g", "c1", 2, cwd="/w")                           # the message they came with
+        got = chat_backend.files("g", "c1", 2, cwd="/w")                           # the message they came with
         by = {f["path"]: f for f in got["files"]}
         self.assertEqual(list(by), ["/w/CLAUDE.md", "/h/.claude/projects/-w/memory/MEMORY.md", "/w/facts.txt"])
         self.assertEqual(by["/w/facts.txt"]["sources"][0]["blocks"], [{"t": "lines", "start": 1, "lines": ["The number is 42.", ""], "cut": 0}])
         self.assertEqual((by["/w/CLAUDE.md"]["kinds"], by["/w/CLAUDE.md"]["sources"][0]["call"]), (["read"], None))
         self.assertEqual(by["/w/CLAUDE.md"]["sources"][0]["blocks"][0]["lines"], ["# Project", "", "Be brief."])
         self.assertEqual(got["commands"], [])                               # none of the agent's calls
-        got = files.files("g", "c1", 3, cwd="/w")
+        got = chat_backend.files("g", "c1", 3, cwd="/w")
         self.assertEqual([(f["path"], f["sources"][-1]["via"]) for f in got["files"]],
                          [("/w/sub/notes.txt", "Read"), ("/w/sub/CLAUDE.md", "loaded into the context by Claude Code")])
 
@@ -676,14 +679,14 @@ class FilesTest(unittest.TestCase):
                  call("m1", "mcp__calc__add", {"a": 2, "b": 3}), result("m1", "5"),
                  call("w1", "Write", {"file_path": os.path.expanduser("~/.claude/projects/-w/memory/food.md"), "content": "ramen"}),
                  result("w1", "ok"), call("r1", "Read", {"file_path": os.path.expanduser("~/notes/todo.md")}), result("r1", "1\tx"))
-        cmds = files.files("g", "c1", 2, cwd="/w")["commands"]
+        cmds = chat_backend.files("g", "c1", 2, cwd="/w")["commands"]
         self.assertEqual([(c["text"], c["output"]) for c in cmds], [("Load calc · add", "Loaded mcp__calc__add"), ("calc · add", "5"),
                                                                     ("Write memory/food.md", "ok"), ("Read ~/notes/todo.md", "1\tx")])
 
 
 
 class FarGitTest(FilesTest):
-    """FilesTest's, what git did read by the touches' ids (files.py's `_git_far`), as a database read first is: the
+    """FilesTest's, what git did read by the touches' ids (readings.py's `_git_far`), as a database read first is: the
     same."""
 
     def setUp(self):
@@ -698,8 +701,8 @@ class FarGitTest(FilesTest):
         readings._git_far, readings.GIT_FAR = counted, -1
         self.addCleanup(setattr, readings, "_git_far", far)
         self.addCleanup(setattr, readings, "GIT_FAR", was)
-        files._GIT.clear()
-        self.addCleanup(files._GIT.clear)
+        readings._GIT.clear()
+        self.addCleanup(readings._GIT.clear)
 
     def test_by_the_touches_ids_what_the_records_read_finds(self):
         self.test_what_git_changes_as_another_session_s_calls_run_is_git_s()
@@ -708,16 +711,16 @@ class FarGitTest(FilesTest):
         self.addCleanup(conn.close)
         types = dict(conn.execute("SELECT name, event_type_id FROM event_types"))
         top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0]
-        calls = {f[2]: f[0] for f in files._git_calls(conn, types["tool_call"], 0, top)}
-        self.assertEqual(files._git_far(conn, types["file_touched"], 0, top, calls),
-                         files._git_near(conn, types["file_touched"], 0, top, calls))
+        calls = {f[2]: f[0] for f in readings._git_calls(conn, types["tool_call"], 0, top)}
+        self.assertEqual(readings._git_far(conn, types["file_touched"], 0, top, calls),
+                         readings._git_near(conn, types["file_touched"], 0, top, calls))
         w = sqlite3.connect(self.db)                           # a touch stored by another than ag's hook: no such id
         w.execute("INSERT INTO events (inserted_at, event_type_id, payload_json, tokens, p_channel) SELECT inserted_at, "
                   "event_type_id, payload_json, 1, p_channel FROM events WHERE event_type_id = ? ORDER BY row_id LIMIT 1",
                   (types["file_touched"],))
         w.commit()
         w.close()
-        self.assertIsNone(files._git_far(conn, types["file_touched"], 0, top + 1, calls))   # by the records, then
+        self.assertIsNone(readings._git_far(conn, types["file_touched"], 0, top + 1, calls))   # by the records, then
 
 
 if __name__ == "__main__":

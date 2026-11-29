@@ -13,7 +13,8 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from agent_layer.log import data, files  # noqa: E402
+import chat_backend  # noqa: E402
+from agent_layer.log import data  # noqa: E402
 from home_kit import home as platform_home  # noqa: E402
 from followed import Followed, insert, schema  # noqa: E402
 from harness_kit import claude as claude_rules  # noqa: E402
@@ -32,6 +33,30 @@ def wrapped(text):
     return ("The user sent a new message while you were working:\n" + text + "\n\nThis is how Claude Code surfaces "
             "messages the user sends mid-turn — within the running turn, often alongside the next tool result, rather "
             "than as a separate conversation turn. Address the message above as you continue this turn.")
+
+
+
+def meanwhile(conn, channel: str) -> list:
+    """(What the harness's record says of messages held, as Chat's view reads it -- its backend's `meanwhile`, chat.ts.)
+    The messages written while a turn ran that the harness held until it ended, and sent then, unwrapped, as the next
+    request's -- part of that turn too: [{text (as the harness sent it), words (as the user wrote it: a long one without
+    the tags of what was pasted), sent, written (when it was queued)}], in order; then those it holds now, queued and
+    neither sent nor taken out ({text, words, sent: None, joins_after}): sent after
+    `joins_after` (its record's), one joins its turn -- the message stored then is one of them before its record says
+    it was sent."""
+    out: list = []
+    pending: dict = {}
+    for t, f in data._facts(conn, channel, ("message_queued", "message_sent", "message_withdrawn"), data.MESSAGES_READ):
+        q = f.get("queued")
+        if t == "message_queued" and q:
+            pending[q] = {"text": f.get("text") or f.get("words") or "", "words": f.get("words") or f.get("text") or "",
+                          "sent": None, "joins_after": f.get("joins_after")}
+        elif t in ("message_sent", "message_withdrawn"):
+            pending.pop(q, None)
+            if t == "message_sent" and f.get("how") == "next" and f.get("joins") and f.get("at") is not None:
+                out.append({"text": f.get("text") or "", "words": f.get("words") or f.get("text") or "",
+                            "sent": f.get("at"), "written": f.get("written")})
+    return out + [q for q in pending.values() if isinstance(q["joins_after"], (int, float))]
 
 
 class RecordBase(unittest.TestCase):
@@ -117,7 +142,7 @@ class TypedTest(RecordBase):
         self.op("dequeue", ago=1)
         self.prompt("<task-notification>\n<task-id>b3</task-id>", ago=1, origin="task-notification")
         self.assertEqual([(q["text"], q["joins"]) for q in self.got()], [("show me", True)])
-        [m] = data.meanwhile(self.db, SESSION)
+        [m] = meanwhile(self.db, SESSION)
         self.assertEqual(m["text"], "show me")
         self.assertAlmostEqual(m["sent"], self.now - 5, delta=0.002)                # sent when it was, once
 
@@ -129,7 +154,7 @@ class TypedTest(RecordBase):
         self.op("dequeue", ago=1)
         self.prompt("<task-notification>\n<task-id>b1</task-id>", ago=1, origin="task-notification")
         self.assertEqual([(q["text"], q["joins"]) for q in self.got()], [("and b too", True)])
-        [m] = data.meanwhile(self.db, SESSION)
+        [m] = meanwhile(self.db, SESSION)
         self.assertEqual(m["text"], "and b too")
         self.assertAlmostEqual(m["sent"], self.now - 2, delta=0.002)
         # its event is the user line's, the one ag recorded it by before (as a message sent between turns): read again
@@ -207,7 +232,7 @@ class TypedTest(RecordBase):
         self.op("dequeue", ago=0.5)                                         # nothing running: sent at once
         self.assertEqual([(q["text"], q["joins"]) for q in self.got()],   # part of the turn, or the next's
                          [("and cook's theorem?", True), ("and karp's problems?", True), ("next thing", False)])
-        self.assertEqual([q["text"] for q in data.meanwhile(self.db, SESSION)], ["and cook's theorem?", "and karp's problems?"])
+        self.assertEqual([q["text"] for q in meanwhile(self.db, SESSION)], ["and cook's theorem?", "and karp's problems?"])
 
     def test_sent_between_turns_opens_the_next(self):
         self.prompt("look at a.py", ago=3)
@@ -301,10 +326,10 @@ class TurnTest(RecordBase):
             self.follow(conn)
         finally:
             conn.close()
-        return [(t["text"], [m["text"] for m in t["more"]]) for t in files.files("g", SESSION, 0, cwd="/w")["turns"]]
+        return [(t["text"], [m["text"] for m in t["more"]]) for t in chat_backend.files("g", SESSION, 0, cwd="/w")["turns"]]
 
     def test_one_turn_with_both_messages_and_both_calls(self):
-        got = files.files("g", SESSION, 0, cwd="/w")
+        got = chat_backend.files("g", SESSION, 0, cwd="/w")
         self.assertEqual(self.turns()[:2], [("look at a.py", ["and b.py"]), ("now c.py", [])])
         self.assertEqual(got["turns"][0]["replies"], [{"kind": "text", "text": "Both read.", "after": 2}])   # after both calls
         self.assertEqual([f["path"] for f in got["files"]], ["/w/a.py", "/w/b.py"])
@@ -350,7 +375,7 @@ class StoppedTest(RecordBase):
             self.follow(conn)
         finally:
             conn.close()
-        return [(t["text"], t["stopped"]) for t in files.files("g", SESSION, cwd="/w")["turns"]]
+        return [(t["text"], t["stopped"]) for t in chat_backend.files("g", SESSION, cwd="/w")["turns"]]
 
     def test_interrupted_as_the_next_turn_tells_the_model(self):
         self.assertEqual(self.stopped(), [("look at a.py", {"kind": "interrupted", "at": None, "text": None, "status": None,
@@ -422,7 +447,7 @@ class StoppedWithOneQueuedTest(RecordBase):
             self.follow(conn)
         finally:
             conn.close()
-        return files.files("g", SESSION, cwd="/w")["turns"]
+        return chat_backend.files("g", SESSION, cwd="/w")["turns"]
 
     def test_one_turn_the_message_in_it_not_stopped(self):
         [turn] = self.turns()

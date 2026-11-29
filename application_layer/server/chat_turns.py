@@ -3,6 +3,8 @@ no turn, only events, and Chat's backend (apps/chat/backend: view/keep.ts) makes
 and commands -- so what the platform answers of a turn besides Chat's panel, it asks Chat's backend, through the app
 host, bound to no instance (as Chat's panels are):
 
+    view(host, group, channel, start=None, stop=None)   Chat's view of its conversation (of its turns `start` to
+                                                        `stop`; None: the latest WINDOW) -- GET /api/chat
     files(host, group, channel, turn=None, cwd="")      a turn's files and commands (None: the latest): {turns (the
                                                         latest WINDOW), turn, files, commands, home, turns_from,
                                                         turns_count} -- the Monitor's cards (monitor.py)
@@ -21,6 +23,8 @@ CHAT = "chat"
 
 def ask(host: Any, path: str, query: Dict[str, Any]) -> dict:
     """GET Chat's backend's `path` with `query` (None values left out): its JSON answer, or {"error": why}."""
+    if host is None:
+        return {"error": f"{CHAT}: this platform hosts no apps"}
     try:
         r = host.request(CHAT, None, "GET", path, {k: str(v) for k, v in query.items() if v is not None}, b"")
     except Exception as exc:  # noqa: BLE001 - an app's failure (AppError, a backend gone) is said, not raised
@@ -35,9 +39,17 @@ def ask(host: Any, path: str, query: Dict[str, Any]) -> dict:
     return got if isinstance(got, dict) else {"error": f"{CHAT}: not an answer"}
 
 
-def _path(channel: str, what: str) -> str:
+def _quoted(channel: str) -> str:
     from urllib.parse import quote
-    return f"chat/{quote(channel, safe='')}/{what}"
+    return quote(channel, safe="")
+
+
+def _path(channel: str, what: str) -> str:
+    return f"chat/{_quoted(channel)}/{what}"
+
+
+def view(host: Any, group: str, channel: str, start: Optional[int] = None, stop: Optional[int] = None) -> dict:
+    return ask(host, f"chat/{_quoted(channel)}", {"group": group, "from": start, "to": stop})
 
 
 def files(host: Any, group: str, channel: str, turn: Optional[int] = None, cwd: str = "") -> dict:

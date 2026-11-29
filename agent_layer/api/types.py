@@ -3,7 +3,6 @@ the same values go over the agent layer's socket once it runs as its own process
 
     StatusCode     what an agent is doing, as the agent layer knows it
     Ask            what an agent is waiting on the person for: a question, a plan, a permission, a menu
-    Turn           one turn of an agent's conversation
     ActorState     what one agent is doing now, and the version it was at
     AgentSummary   an agent as a list shows it
     Harness        a harness an agent can run on here
@@ -103,17 +102,6 @@ class Ask(Base):
 
 
 @dataclass
-class Turn(Base):
-    n: int
-    began: float
-    ended: Optional[float] = None
-    message: str = ""                          # the words that began it
-    rows: Tuple[int, int] = (0, 0)             # its first and last rows in ag's log
-    calls: int = 0                             # its model calls
-    stopped: Optional[str] = None              # how it was cut off: "esc", "closed", ...
-
-
-@dataclass
 class Failing(Base):
     error: str
     retry_at: Optional[float] = None
@@ -136,7 +124,6 @@ class ActorState(Base):
     agent: AgentId
     v: Version
     status: StatusCode
-    turn: Optional[Turn] = None
     asking: Optional[Ask] = None
     failing: Optional[Failing] = None
     stopped: Optional[str] = None

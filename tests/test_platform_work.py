@@ -1,5 +1,5 @@
 """What an actor at work is doing, for its avatar to act out (agent_layer/log/work.py): each call's kind, from its
-tool or the programs its shell command runs, and how a turn's calls ended."""
+tool or the programs its shell command runs (how a turn's calls ended: Chat's backend's, its work.test.ts)."""
 import os
 import sys
 import unittest
@@ -55,24 +55,6 @@ class DoingTest(unittest.TestCase):
         self.assertEqual(shell("sleep 20; gh pr checks 75"), "wait")
         self.assertEqual(shell("S=/tmp/x; node $S/driver.mjs 9222 steps.json"), "run")
         self.assertEqual(shell("export A=1; # a note\ncd /r"), "run")      # nothing of its own: nothing tells
-
-    def test_how_a_call_went(self):
-        self.assertTrue(work.ok("test", False, "Ran 3 tests in 0.1s\n\nOK"))
-        self.assertFalse(work.ok("test", False, "Ran 3 tests\n\nFAILED (failures=1)"))
-        self.assertFalse(work.ok("test", False, "=== 2 failed, 9 passed in 1.2s ==="))
-        self.assertTrue(work.ok("read", False, "FAILED (this is only text)"))   # only a test run's words count
-        self.assertFalse(work.ok("read", True, ""))
-
-
-class SummaryTest(unittest.TestCase):
-
-    def test_the_newest_running_the_newest_ended_and_the_failures_in_a_row(self):
-        calls = [{"id": "a", "kind": "edit", "ended": 1, "ok": True}, {"id": "b", "kind": "test", "ended": 3, "ok": False},
-                 {"id": "c", "kind": "team", "ended": None, "ok": True}, {"id": "d", "kind": "read", "ended": 4, "ok": False},
-                 {"id": "e", "kind": "team", "ended": None, "ok": True}]
-        self.assertEqual(work.summary(calls), {"doing": "team", "last": "team", "helpers": 2,
-                                               "ended": {"id": "d", "kind": "read", "ok": False, "at": 4}, "failed": 2})
-        self.assertEqual(work.summary([]), {"doing": None, "last": None, "helpers": 0, "ended": None, "failed": 0})
 
 
 if __name__ == "__main__":

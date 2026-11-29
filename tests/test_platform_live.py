@@ -308,11 +308,11 @@ class StreamTest(HomeBase):
         self.addCleanup(events.close)
         return events
 
-    def test_chat_the_agent_and_home_at_once_then_each_change_as_it_is_stored(self):
+    def test_the_agent_and_home_at_once_then_each_change_as_it_is_stored(self):
         httpd = self.start()
         s = self.open(httpd, "?gatherer=g&channel=c1")
-        first = [s.next()[0], s.next()[0], s.next()[0]]
-        self.assertEqual(first, ["chat", "agent", "home"])     # Chat first: an actor just picked waits for no other read
+        first = [s.next()[0], s.next()[0]]
+        self.assertEqual(first, ["agent", "home"])             # the agent first: one just picked waits for no other read
         top = store.high_water(self.m._conn("g"))
         self.m._context("g", top, ch("c1"))                    # a read: a new call on the chart
         got = s.until(lambda name, a: name == "agent" and len(a["reads"]) == 4, 2)
@@ -321,59 +321,44 @@ class StreamTest(HomeBase):
         got = s.until(lambda name, a: name == "agent" and a["pending"], 2)
         self.assertEqual(got[1]["pending"][-1]["text"], "Done.")
 
-    def test_chat_comes_while_the_home_is_still_being_read(self):
+    def test_the_agent_comes_while_the_home_is_still_being_read(self):
         httpd = self.start()
         go, real = threading.Event(), httpd.home_view
         httpd.home_view = lambda *a, **k: go.wait(5) and real(*a, **k)  # a slow read of the home
         self.addCleanup(go.set)
         s = self.open(httpd, "?gatherer=g&channel=c1")
-        self.assertEqual(s.next(2)[0], "chat")                          # while the home is still being read
-        self.assertEqual(s.next(2)[0], "agent")
+        self.assertEqual(s.next(2)[0], "agent")                         # while the home is still being read
         self.assertFalse(go.is_set())
         go.set()
         self.assertEqual(s.next(2)[0], "home")
 
     def test_a_pane_s_actor_comes_while_the_home_is_still_being_read(self):
-        """A pane opened beside the actor shown (a task's other actors): its Chat waits for no read of the whole home."""
+        """A pane opened beside the actor shown (a task's other actors): its agent waits for no read of the whole home."""
         httpd = self.start()
         go, real = threading.Event(), httpd.home_view
         httpd.home_view = lambda *a, **k: go.wait(5) and real(*a, **k)  # a slow read of the home
         self.addCleanup(go.set)
         also = urllib.parse.quote(json.dumps([["g", "c2"]]))
         s = self.open(httpd, f"?gatherer=g&channel=c1&also={also}")
-        self.assertEqual([s.next(2)[0] for _ in range(3)], ["chat", "agent", "actor"])   # while the home is still read
+        self.assertEqual([s.next(2)[0] for _ in range(2)], ["agent", "actor"])   # while the home is still read
         self.assertFalse(go.is_set())
         go.set()
         self.assertEqual(s.next(2)[0], "home")
 
-    def test_chat_s_view_at_once_then_as_a_message_is_stored(self):
-        httpd = self.start()
-        s = self.open(httpd, "?gatherer=g&channel=c1")
-        first = s.until(lambda name, v: name == "chat", 2)
-        self.assertIsNotNone(first)
-        self.assertEqual(set(first[1]), {"turns", "turns_from", "turns_count", "opening", "current", "waiting",
-                                          "taken_back", "version"})
-        n = len(first[1]["turns"])
-        codex_items.CodexItems(self.m).insert("g", user("one more", 93), channel_id="c1")
-        got = s.until(lambda name, v: name == "chat" and len(v["turns"]) == n + 1, 2)
-        self.assertIsNotNone(got)
-        self.assertEqual(got[1]["turns"][-1]["text"], "one more")
-        self.assertEqual(got[1]["current"]["turn"], got[1]["turns"][-1]["n"])
-
     def test_chat_s_view_of_an_actor_with_no_gatherer_yet_is_its_sends(self):
-        from agent_layer.log import chat_view
-        self.assertEqual(chat_view.of("none-yet", "c9")["current"]["state"], "idle")
+        import chat_backend                                      # (Chat's backend's view)
+        self.assertEqual(chat_backend.of("none-yet", "c9")["current"]["state"], "idle")
         sent = {"sent": [{"cid": "p1", "text": "hello", "at": 100.0}, {"cid": "p2", "text": "and", "at": 101.0}]}
-        got = chat_view.of("none-yet", "c9", sent, now=103.0)
+        got = chat_backend.of("none-yet", "c9", sent, now=103.0)
         self.assertEqual((got["turns"], got["current"]["state"], got["opening"]["cid"], got["opening"]["unseen"]),
                          ([], "opening", "p1", False))
         self.assertEqual([(w["cid"], w["how"]) for w in got["waiting"]], [("p2", "chat")])
-        self.assertTrue(chat_view.of("none-yet", "c9", sent, now=200.0)["opening"]["unseen"])
+        self.assertTrue(chat_backend.of("none-yet", "c9", sent, now=200.0)["opening"]["unseen"])
 
     def test_another_channel_s_change_sends_its_agent_nothing(self):
         httpd = self.start()
         s = self.open(httpd, "?gatherer=g&channel=c1")
-        s.next(), s.next(), s.next()                             # home, agent, chat
+        s.next(), s.next()                                       # home, agent
         codex_items.CodexItems(self.m).insert("g", user("for c2", 92), channel_id="c2")
         got = s.until(lambda name, v: True, 1)
         self.assertIn(got and got[0], ("home-patch", None))     # the home may change; c1 does not
@@ -383,8 +368,8 @@ class StreamTest(HomeBase):
         httpd = self.start()
         also = urllib.parse.quote(json.dumps([["g", "c2"], ["g", "nope"], "not a pair", ["", "c1"]]))
         s = self.open(httpd, f"?gatherer=g&channel=c1&also={also}")
-        got = [s.next() for _ in range(5)]                     # home, the actor picked, its Chat, and each other, at once
-        self.assertEqual(sorted(n for n, _ in got), ["actor", "actor", "agent", "chat", "home"])
+        got = [s.next() for _ in range(4)]                     # home, the actor picked, and each other, at once
+        self.assertEqual(sorted(n for n, _ in got), ["actor", "actor", "agent", "home"])
         actors = {v["channel"]: v for n, v in got if n == "actor"}
         self.assertEqual(set(actors), {"c2", "nope"})          # what is not a [gatherer, channel] is left out
         self.assertEqual(actors["c2"]["gatherer"], "g")
@@ -397,10 +382,10 @@ class StreamTest(HomeBase):
         self.assertIsNone(s.until(lambda name, v: name == "agent", 0.5))
 
     def test_the_page_s_own_stream_leaves_chat_to_chat(self):
-        # the page's (chat=0): Chat follows its actors itself (agents.view), so no `chat`, and each other actor's agent
+        # no `chat` (Chat's backend makes its view), and each other actor's agent
         httpd = self.start()
         also = urllib.parse.quote(json.dumps([["g", "c2"]]))
-        s = self.open(httpd, f"?gatherer=g&channel=c1&also={also}&chat=0")
+        s = self.open(httpd, f"?gatherer=g&channel=c1&also={also}")
         got = [s.next() for _ in range(3)]
         self.assertEqual(sorted(n for n, _ in got), ["actor", "agent", "home"])
         actor = next(v for n, v in got if n == "actor")
@@ -409,7 +394,7 @@ class StreamTest(HomeBase):
         self.assertIsNotNone(s.until(lambda name, v: name == "agent", 3))
         self.assertIsNone(s.until(lambda name, v: name == "chat", 0.5))
         # and agent=0 too (Details follows each agent itself): the home alone, no actor's event
-        s = self.open(httpd, f"?gatherer=g&channel=c1&also={also}&chat=0&agent=0")
+        s = self.open(httpd, f"?gatherer=g&channel=c1&also={also}&agent=0")
         self.assertEqual(s.next()[0], "home")
         codex_items.CodexItems(self.m).insert("g", user("for c2", 95), channel_id="c2")
         self.assertIsNone(s.until(lambda name, v: name in ("chat", "agent", "actor"), 1.5))

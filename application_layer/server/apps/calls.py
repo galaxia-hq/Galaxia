@@ -322,9 +322,9 @@ def _send(c: _Ctx, a: dict) -> dict:
     return {"channel": channel}
 
 
-#: What Chat's view says of a turn under way (agent_layer/log/chat_view.py): opening (sent, not stored yet), working,
-#: asking -- when Esc stops it, as Chat's own Esc is sent (frontend/compositor/src/features/chat/esc.ts's canInterrupt).
-AT_WORK = ("opening", "working", "asking")
+#: How long a message sent from Chat to an agent's terminal opens a turn its state does not have yet: as long as its
+#: state counts it at work (agent_layer/state/step.py's UNSEEN_SECONDS, `_sent_pending`).
+OPENING_SECONDS = 15.0
 
 
 def _interrupt(c: _Ctx, a: dict) -> None:
@@ -342,21 +342,21 @@ def _interrupt(c: _Ctx, a: dict) -> None:
     if row.get("status") == "starting":
         raise AppError(f"{channel} is starting: Esc would answer its harness's menu, not stop a turn", 409,
                        kind="busy")
-    if not _at_work(c, channel, str(row.get("gatherer") or "")):
+    if not _at_work(c, channel, row):
         raise AppError(f"{channel} is not at work: no turn to stop", 409)
     c.agents.type(sid, ESC)
 
 
-def _at_work(c: _Ctx, channel: str, group: str) -> bool:
-    """Whether the agent works or asks (its state), or Chat's view of it has a turn under way: one a message just
-    opened, which its state does not have yet."""
+def _at_work(c: _Ctx, channel: str, row: dict) -> bool:
+    """Whether the agent works or asks (its state), or a message sent to its terminal (`row`: its session's, as the
+    runtime lists it) opened a turn its state does not have yet -- as Chat's own Esc is sent (apps/chat's esc.ts)."""
     try:
         if _value(c.agents.state(channel).status) in ("running", "asking"):
             return True
     except AgentAPIError:
         pass
-    view = c.agents.chat_view(channel, group=group or pane.group_of(c, {"channel": channel}))
-    return ((view or {}).get("current") or {}).get("state") in AT_WORK
+    now = time.time()
+    return any(isinstance(s, dict) and now - float(s.get("at") or 0) < OPENING_SECONDS for s in row.get("sent") or ())
 
 
 def _start(c: _Ctx, a: dict) -> str:

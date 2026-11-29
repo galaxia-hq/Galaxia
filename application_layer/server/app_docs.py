@@ -35,8 +35,8 @@ What a stream of an open file sends (Joined.take), each (name, value):
     failed   {error}: it could not be opened
 
 The server's (HostDocs): livedocs.py's documents, and of the agents -- an agent's changes to a file and who changed
-which -- what AgentAPI answers (`file_changes`, `writers`), for an app whose manifest asks `docs`, run in the server's
-own process (app_host.py's Bound.docs). Each refusal of theirs an AppError; the same calls the page made of the
+which -- what Chat's backend makes (an actor's changes: chat_turns.py) and AgentAPI answers (`writers`), for an app
+whose manifest asks `docs`, run in the server's own process (app_host.py's Bound.docs). Each refusal of theirs an AppError; the same calls the page made of the
 platform's routes before the Editor became an app.
 """
 
@@ -47,7 +47,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from agent_layer.api import AgentAPI, AgentAPIError
 
-from . import livedocs
+from . import chat_turns, livedocs
 from .app_backend import AppError
 
 
@@ -164,10 +164,11 @@ def _app_error(exc: Exception) -> AppError:
 
 
 class HostDocs(Docs):
-    """The platform's (module doc): over its LiveDocs and AgentAPI (None: the server reaches no agents)."""
+    """The platform's (module doc): over its LiveDocs and AgentAPI (None: the server reaches no agents) -- an actor's
+    changes to a file Chat's backend's, asked through the app host (`host`; None: none to ask)."""
 
-    def __init__(self, docs: "livedocs.LiveDocs", agents: Optional[AgentAPI] = None):
-        self._docs, self._agents = docs, agents
+    def __init__(self, docs: "livedocs.LiveDocs", agents: Optional[AgentAPI] = None, host: Any = None):
+        self._docs, self._agents, self._host = docs, agents, host
 
     def _call(self, f, *args):
         try:
@@ -260,9 +261,12 @@ class HostDocs(Docs):
     # -- the actors
 
     def changes(self, gatherer: str, channel: str, path: str, since: float, cwd: str = "") -> dict:
-        if self._agents is None:
-            raise AppError("this platform reaches no agents", 404)
-        return self._call(lambda: self._agents.file_changes(channel, path, since, group=gatherer, cwd=cwd))
+        if self._host is None:
+            raise AppError("this platform hosts no Chat to ask an actor's changes of", 404)
+        got = chat_turns.changes(self._host, gatherer, channel, path, since, cwd)      # (a turn's: Chat's backend's)
+        if set(got) == {"error"}:
+            raise AppError(str(got["error"]), 502)
+        return got
 
     def writers(self, directories: List[str], since: float) -> Dict[str, List[dict]]:
         if self._agents is None:

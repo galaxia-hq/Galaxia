@@ -151,20 +151,15 @@ class StreamsTest(HomeBase):
         return r.status, json.loads(r.read())
 
     def test_asked_for_no_agent_it_sends_none(self):
-        """The page follows each agent's detail through its `galaxia` (agents.view, `chat` false): not read twice."""
+        """The page follows each agent's detail through its `galaxia` (agents.view), and Chat's backend its
+        conversation: the stream asked for no agent sends the home alone."""
         also = urllib.parse.quote(json.dumps([["g", "c2"]]))
         s = self.open(f"/api/stream?gatherer=g&channel=c1&also={also}&agent=0")
-        events = []
-        while len(events) < 3:
-            events.append(s.event())
-            if events[-1] == "actor":
-                data = json.loads(s.fp.readline().decode()[len("data: "):])
-                self.assertEqual(sorted(data), ["channel", "chat", "gatherer"])
-        self.assertEqual(sorted(events), ["actor", "chat", "home"])
+        self.assertEqual(s.event(), "home")
 
     def test_the_home_stream_lets_go_of_its_watch_and_its_thread_once_its_page_goes(self):
         s = self.open("/api/stream?gatherer=g&channel=c1")
-        self.assertEqual([s.event(), s.event(), s.event()], ["chat", "agent", "home"])
+        self.assertEqual([s.event(), s.event()], ["agent", "home"])
         self.assertTrue(until(lambda: waiting("next_events", "api/stream.py")))   # waits, in a thread, for a change
         self.assertEqual(len(self.httpd.hub.watches), 1)
         s.close()
@@ -237,7 +232,7 @@ class StreamsTest(HomeBase):
 
 
 #: The GET routes whose answers the page reads, each checked against the model it declares (its `response_model`).
-DESCRIBED = ("/api/home", "/api/agent", "/api/files", "/api/transcript", "/api/history", "/api/context", "/api/outline",
+DESCRIBED = ("/api/home", "/api/agent", "/api/chat", "/api/files", "/api/transcript", "/api/history", "/api/context", "/api/outline",
              "/api/search", "/api/event", "/api/apps",
              "/api/apps/catalog", "/api/stream")
 
@@ -274,11 +269,11 @@ class Described:
         return value
 
     def stream(self, query: str) -> dict:
-        """The stream's first events -- `chat`, `agent`, `home` -- each checked as its event's field of the stream's model."""
+        """The stream's first events -- `agent`, `home` -- each checked as its event's field of the stream's model."""
         s = Stream(self.httpd.server_port, "/api/stream?" + query)
         got, name = {}, None
         try:
-            while len(got) < 3:
+            while len(got) < 2:
                 line = s.fp.readline().decode()
                 if line.startswith("event: "):
                     name = line[7:].strip()
@@ -304,6 +299,7 @@ class Described:
             if agent["reads"]:
                 read = True
                 self.get(f"/api/context?gatherer={gatherer}&read_id={agent['reads'][-1]['read_id']}")
+            self.get(f"/api/chat?{at}")                    # (Chat's backend's, through the app host)
             files = self.get(f"/api/files?{at}")
             if files["turns"]:
                 turned = True
@@ -312,10 +308,10 @@ class Described:
             self.get(f"/api/history?{at}&from=1")
             self.get(f"/api/outline?{at}")
             self.get(f"/api/search?{at}&q=the")
-            self.assertEqual(set(self.stream(at)), {"chat", "agent", "home"})
+            self.assertEqual(set(self.stream(at)), {"agent", "home"})
         self.assertTrue(read and turned)                 # a call's context, and a turn's files, among them
         self.get(f"/api/event?gatherer={gatherer}&row_id=1")
-        for path in ("/api/agent", "/api/files", "/api/transcript", "/api/history", "/api/outline"):
+        for path in ("/api/agent", "/api/transcript", "/api/history", "/api/outline"):
             self.assertIn("error", self.get(f"{path}?gatherer=nope&channel=c1&from=1"))
         self.get(f"/api/apps?gatherer={gatherer}")
         self.get("/api/apps")

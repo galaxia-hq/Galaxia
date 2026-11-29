@@ -99,7 +99,7 @@ def app(root: str, name: str, caps: str = "chat = true") -> str:
 class DefinitionTest(unittest.TestCase):
     def test_the_pane_s_calls_are_the_system_tier_s_both_sides_behind_chat(self):
         self.assertLessEqual({"agents.view", "agents.terminal", "agents.type", "agents.resize", "agents.upload",
-                              "agents.files", "agents.turns", "agents.file_changes", "agents.image", "agents.history",
+                              "agents.image", "agents.history",
                               "agents.context", "agents.detail", "agents.rename", "agents.close", "agents.reopen",
                               "agents.discard", "history.outline", "history.event", "history.search",
                               "history.build", "history.export", "history.complete", "history.job", "history.stop",
@@ -264,18 +264,16 @@ class FakeTest(unittest.TestCase):
         self.here = self.fake.galaxia.at(self.inst)
 
     def test_the_view_as_it_changes(self):
-        self.fake.set_view("c9", {"turns": [], "version": [1]}, {"calls": []})
+        self.fake.set_detail("c9", {"calls": []})
         self.assertTrue(self.fake.galaxia.has("agents.view"))                       # served to it (its hello)
         pane = system.at(self.here)
         stream = pane.agents.view("c9", detail=True)
-        got = [stream.get(5), stream.get(5)]
-        self.assertIn({"chat": {"turns": [], "version": [1]}}, got)
-        self.assertIn({"detail": {"calls": []}}, got)
-        self.fake.set_view("c9", {"turns": [1], "version": [2]})
-        self.assertEqual(stream.get(5), {"chat": {"turns": [1], "version": [2]}})
+        self.assertEqual(stream.get(5), {"detail": {"calls": []}})
+        self.fake.set_detail("c9", {"calls": [1]})
+        self.assertEqual(stream.get(5), {"detail": {"calls": [1]}})
         stream.close()
-        again = pane.agents.view("c9")
-        self.assertEqual(again.get(5), {"chat": {"turns": [1], "version": [2]}})     # subscribed again: all of it
+        again = pane.agents.view("c9", detail=True)
+        self.assertEqual(again.get(5), {"detail": {"calls": [1]}})                  # subscribed again: all of it
         again.close()
 
     def test_the_terminal_its_bytes_and_its_end(self):
@@ -306,7 +304,6 @@ class FakeTest(unittest.TestCase):
             self.assertEqual(fh.read(), b"\x89PNG")
         self.fake.answers["history.save"] = lambda args: {"plan": args["kind"]}
         self.assertEqual(pane.history.save("agents", {"output": "x"}, "user"), {"plan": "agents"})
-        self.assertEqual(pane.agents.files("c9"), {})
         self.assertIsNone(pane.agents.close("c9"))
 
     def test_an_app_not_first_party_is_refused(self):
@@ -373,9 +370,11 @@ class PlatformTest(HomeBase):
         self.p.say({"cancel": sid})
 
     def page_chat(self, channel):
-        """What Chat shows of the agent as the page's stream sends it now (/api/stream: its `chat`, read as it opens)."""
-        with self.d.stream(f"/api/stream?gatherer=g&channel={channel}") as s:
-            return s.next("chat")[1]
+        """What Chat shows of the agent now: Chat's backend's view (tests/chat_backend.py) of the home's log and its
+        session as the platform lists it."""
+        import chat_backend
+        session = next((x for x in self.d.get("/api/sessions") if x["session_id"] == channel), None)
+        return chat_backend.of("g", channel, session)
 
     def kept_sends(self, channel):
         """The ids of the sends from Chat the group's log keeps for the agent (its `chat_sent` events)."""
@@ -417,57 +416,39 @@ class PlatformTest(HomeBase):
 
     # -- Chat
 
-    def test_the_view_of_any_agent_is_the_page_s(self):
+    def test_the_detail_of_any_agent_is_the_page_s(self):
         self.assertIn("agents.view", self.p.hello["hello"]["calls"])                  # served to Galaxia's own app
         sid = self.stream("agents.view", {"channel": "c2", "detail": True})
-        seen = {}
-        while True:                          # (one changed between the two reads, a record of the panel's: told next)
-            seen.update(self.p.item(sid))
-            page = self.page_chat("c2")
-            if "detail" in seen and seen.get("chat", {}).get("version") == page["version"]:
-                break
-        first = seen["chat"]
-        self.assertEqual(json.dumps(first["turns"]), json.dumps(page["turns"]))     # the page's stream's, the same
-        self.assertTrue(first["turns"])                                              # c2's conversation, not attached
+        first = self.item(sid, lambda i: "detail" in i)                              # c2's, not attached
         self.assertEqual(self.d.agents_of(self.inst), [])
-        self.assertEqual(sorted(seen["detail"]), sorted(self.d.get("/api/agent?gatherer=g&channel=c2")))
+        self.assertEqual(sorted(first["detail"]), sorted(self.d.get("/api/agent?gatherer=g&channel=c2")))
         self.cancel(sid)
 
     def test_the_detail_alone_for_the_details_view(self):
-        sid = self.stream("agents.view", {"channel": "c2", "detail": True, "chat": False})
+        sid = self.stream("agents.view", {"channel": "c2", "detail": True})
         first = self.item(sid)
-        self.assertEqual(list(first), ["detail"])                                   # what Chat shows not read for it
+        self.assertEqual(list(first), ["detail"])                                   # what Chat shows: its backend's
         self.assertEqual(sorted(first["detail"]), sorted(self.d.get("/api/agent?gatherer=g&channel=c2")))
         self.cancel(sid)
-        self.assertEqual(self.error("agents.view", {"channel": "c2", "chat": False})["error"], "invalid")  # nothing
-        listed = self.stream("agents.view", {"channel": "c2", "chat": False, "actor": True})     # the agent listed alone
+        self.assertEqual(self.error("agents.view", {"channel": "c2"})["error"], "invalid")       # nothing asked
+        listed = self.stream("agents.view", {"channel": "c2", "actor": True})                    # the agent listed alone
         self.assertEqual(sorted(self.item(listed)) + sorted(self.item(listed)), ["actor", "harnesses"])
         self.cancel(listed)
 
-    def test_the_view_tells_each_change_by_its_version_and_chat_s_send(self):
+    def test_chat_s_send_opens_a_turn_as_chat_s_view_has_it(self):
         agent = self.started()
-        sid = self.stream("agents.view", {"channel": agent})
-        first = self.item(sid, lambda i: "chat" in i)["chat"]
         sent = self.value("agents.send", {"channel": agent, "text": "one more thing", "cid": "k-1", "cols": 100,
                                           "rows": 30})
         self.assertEqual((sent["channel"], sent["terminal"]), (agent, True))         # a terminal it opened
-        now = self.item(sid, lambda i: "chat" in i and i["chat"]["version"] != first["version"])["chat"]
+        now = self.page_chat(agent)                                                  # (Chat's backend's view)
         self.assertEqual(((now.get("opening") or {}).get("cid"), now["current"]["state"]), ("k-1", "opening"))
         self.assertTrue(until(lambda: self.kept_sends(agent) == ["k-1"]         # what a send writes: its chat_sent, and
                               and "terminal" in self.kept_states(agent)))       # the runtime's fact of its terminal
-        settled = self.page_chat(agent)["version"]
-        if now["version"] != settled:                                           # (kept after the view had the send)
-            now = self.item(sid, lambda i: "chat" in i and i["chat"]["version"] == settled)["chat"]
-        self.assertEqual(now["version"], self.page_chat(agent)["version"])
-        self.cancel(sid)
-        again = self.stream("agents.view", {"channel": agent})                        # subscribed again: all of it
-        self.assertEqual(self.item(again, lambda i: "chat" in i)["chat"]["version"], now["version"])
-        self.cancel(again)
 
     def test_the_view_lists_the_agent_as_the_home_does_as_it_changes(self):
         sid = self.stream("agents.view", {"channel": "c2", "actor": True})
         seen = {}
-        while not {"chat", "actor", "harnesses"} <= set(seen):
+        while not {"actor", "harnesses"} <= set(seen):
             seen.update(self.p.item(sid))
         home = self.d.get("/api/home")                                                # the page's, the same read
         listed = next(a for g in home["gatherers"] if g["name"] == "g" for a in g["agents"] if a["channel"] == "c2")
@@ -488,18 +469,14 @@ class PlatformTest(HomeBase):
         none = self.stream("agents.view", {"channel": "nope", "group": "g", "actor": True})
         self.assertIsNone(self.item(none, lambda i: "actor" in i)["actor"])           # the home lists no such agent
         self.cancel(none)
-        plain = self.stream("agents.view", {"channel": "c2"})                          # not asked: none
-        self.assertEqual(set(self.item(plain, lambda i: True)), {"chat"})
-        self.cancel(plain)
+        self.assertEqual(self.error("agents.view", {"channel": "c2"})["error"], "invalid")   # not asked: none
 
-    def test_the_view_lists_the_agent_before_its_conversation(self):
-        # what says it can be messaged (Chat's message box) first: never held behind the read of its conversation, the
-        # slow one of a session's first reads on a big home
+    def test_the_view_lists_the_agent_before_its_detail(self):
+        # what says it can be messaged (Chat's message box) first: never held behind another read
         agent = self.started()
         sid = self.stream("agents.view", {"channel": agent, "actor": True, "detail": True})
-        firsts = [list(self.item(sid)) for _ in range(4)]
-        self.assertEqual(firsts[:2], [["actor"], ["harnesses"]])
-        self.assertEqual(sorted(k for f in firsts[2:] for k in f), ["chat", "detail"])
+        firsts = [list(self.item(sid)) for _ in range(3)]
+        self.assertEqual(firsts, [["actor"], ["harnesses"], ["detail"]])
         self.cancel(sid)
 
     # -- its events, and what is its own beside them (step 11b: what Chat's backend makes its view of)
@@ -611,20 +588,13 @@ class PlatformTest(HomeBase):
     def test_its_reads_are_the_page_s_routes(self):
         g = "g"
         for call, args, route in (
-                ("agents.files", {"channel": "c2"}, f"/api/files?gatherer={g}&channel=c2"),
                 ("agents.history", {"channel": "c2", "first": 1}, f"/api/history?gatherer={g}&channel=c2&from=1"),
                 ("agents.transcript", {"channel": "c2", "after": 2}, f"/api/transcript?gatherer={g}&channel=c2&after=2"),
                 ("history.outline", {"channel": "c2"}, f"/api/outline?gatherer={g}&channel=c2"),
                 ("history.event", {"row": 2}, f"/api/event?gatherer={g}&row_id=2"),
-                ("history.search", {"q": "the"}, f"/api/search?gatherer={g}&q=the"),
-                ("agents.file_changes", {"channel": "c2", "path": "x.py", "since": 0},
-                 f"/api/files/changes?gatherer={g}&channel=c2&path=x.py&since=0")):
+                ("history.search", {"q": "the"}, f"/api/search?gatherer={g}&q=the")):
             with self.subTest(call):
                 self.assertEqual(self.value(call, args), self.d.get(route))
-        latest = self.value("agents.files", {"channel": "c2"})          # its latest turns: a short one's, all
-        some = self.value("agents.turns", {"channel": "c2", "start": 0, "stop": 1})
-        self.assertEqual((some["turns_from"], some["turns_count"]), (0, latest["turns_count"]))
-        self.assertEqual([t["text"] for t in some["turns"]], [t["text"] for t in latest["turns"][:1]])
         detail = self.value("agents.detail", {"channel": "c1"})
         self.assertEqual(sorted(detail), sorted(self.d.get(f"/api/agent?gatherer={g}&channel=c1")))
         reads = [r for r in (detail.get("reads") or detail.get("calls") or []) if isinstance(r, dict)

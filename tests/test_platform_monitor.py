@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from home_kit import home as platform_home  # noqa: E402
 from application_layer.server import monitor  # noqa: E402
-from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+import chat_backend  # noqa: E402
 from test_platform_files import asked, call, result, said, thought  # noqa: E402
 
 
@@ -24,7 +24,7 @@ class MonitorTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.saved = platform_home.point_at(self.tmp.name)   # Galaxia's home; ag's its ag/
         self.addCleanup(setattr, platform_home, "HOME", self.saved)
-        self.agents = LocalAgentAPI(AgentParts(sessions=None, hub=None))      # its files call needs no session
+        self.host = chat_backend.Host()                  # (a turn's files: Chat's backend's, its pages read here)
         os.makedirs(os.path.join(platform_home.HOME, "gatherers", "g"))
         self.db = os.path.join(platform_home.HOME, "gatherers", "g", "context.db")
         conn = sqlite3.connect(self.db)
@@ -54,7 +54,7 @@ class MonitorTest(unittest.TestCase):
         conn.close()
 
     def test_an_actor_at_work(self):
-        got = monitor.actor(self.agents, "g", "c1", "/w")
+        got = monitor.actor(self.host, "g", "c1", "/w")
         self.assertEqual((got["turns"], got["asked"], got["more"]), (2, "make g return 3", 0))
         self.assertEqual(got["now"], {"kind": "call", "text": "Run the tests again"})
         self.assertEqual(got["said"], "A test fails; fixing it.")          # the last it said in this turn
@@ -68,19 +68,19 @@ class MonitorTest(unittest.TestCase):
         self.assertEqual(got["work"]["doing"], "test")
 
     def test_an_actor_done_and_one_with_nothing_yet(self):
-        got = monitor.actor(self.agents, "g", "c2")
+        got = monitor.actor(self.host, "g", "c2")
         self.assertIsNone(got["now"])
         self.assertTrue(got["said"].startswith("Hi! word") and got["said"].endswith("…"))
         self.assertLessEqual(len(got["said"]), monitor.SAID_CHARS + 1)
         self.assertEqual((got["steps"], got["calls"], got["files"]), ([], 0, {}))
-        self.assertEqual(monitor.actor(self.agents, "g", "nobody"), {"turns": 0})
-        self.assertIn("error", monitor.actor(self.agents, "nope", "c1"))
+        self.assertEqual(monitor.actor(self.host, "g", "nobody"), {"turns": 0})
+        self.assertEqual(monitor.actor(self.host, "nope", "c1"), {"turns": 0})   # a group with no log yet
 
     def test_several_at_once_each_named(self):
-        got = monitor.actors(self.agents, [("g", "c1", "/w"), ("g", "c2", ""), ("nope", "c1", "")])
+        got = monitor.actors(self.host, [("g", "c1", "/w"), ("g", "c2", ""), ("nope", "c1", "")])
         self.assertEqual([(a["gatherer"], a["channel"]) for a in got], [("g", "c1"), ("g", "c2"), ("nope", "c1")])
         self.assertEqual(got[1]["asked"], "hello")
-        self.assertIn("error", got[2])
+        self.assertEqual(got[2]["turns"], 0)
 
 
 if __name__ == "__main__":

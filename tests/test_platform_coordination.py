@@ -137,6 +137,10 @@ class InstructionsTest(unittest.TestCase):
         self.assertIn('sandbox_permissions "require_escalated" from the first try', guide)     # Codex's sandbox
 
 
+#: coordination's latest turn of an actor, as it reads it (the tests' own fake stands for it)
+REAL_LATEST = coordination._latest
+
+
 class CoordinationBase(SessionsBase):
     """Two actors of gatherer g started here, A and B (headless: each message a line on its fake agent's stdin); the
     gatherer's actors as the test sets them (`status`, `names`), and the coordination, its watches looked at by hand."""
@@ -150,8 +154,8 @@ class CoordinationBase(SessionsBase):
         self.status, self.names = {}, {self.a: "Fix the editor", self.b: "Write the docs"}
         self.kept = []
         for target, fake in ((data, "gatherer_actors"), (data, "gatherer_names"), (data, "actors"),
-                             (coordination.actions, "record"), (files, "files")):
-            p = unittest.mock.patch.object(target, fake, getattr(self, "_" + fake))
+                             (coordination.actions, "record"), (coordination, "_latest")):
+            p = unittest.mock.patch.object(target, fake, getattr(self, "_" + fake.lstrip("_")))
             p.start()
             self.addCleanup(p.stop)
         self.side = application_side.ApplicationSide()                 # the application's, as the server's
@@ -174,9 +178,9 @@ class CoordinationBase(SessionsBase):
         if events[0]["type"] == "actor_message":        # not each message's chat_sent, which sessions.py keeps
             self.kept.append((gatherer, channel, events))
 
-    def _files(self, g, channel, turn=None, cwd=""):
-        return {"turns": [{"text": "write the docs", "replies": [{"kind": "text", "text": "The docs are written."}], "now": None}],
-                "files": [{"path": "/w/README.md", "kinds": {"edit"}}, {"path": "/w/notes.md", "kinds": {"read"}}]}
+    def _latest(self, g, channel, cwd=""):
+        return {"turns": 1, "asked": "write the docs", "said": "The docs are written.", "now": None,
+                "changed": ["/w/README.md"]}
 
     def messages(self, sid):
         """What the fake agent of the session `sid` was sent."""
@@ -932,7 +936,8 @@ class AvatarTest(unittest.TestCase):
 
 
 class RealGathererTest(unittest.TestCase):
-    """data.py and files.py on a real gatherer: its gatherer agent named by its role, and the messages an actor sent."""
+    """data.py and coordination.py on a real gatherer: its gatherer agent named by its role, the messages an actor
+    sent, its latest turn."""
 
     def setUp(self):
         from test_platform import HomeBase
@@ -952,14 +957,25 @@ class RealGathererTest(unittest.TestCase):
         self.assertEqual((got["c1"]["role"], got["c1"]["name"]), (sessions.COORDINATOR, {"text": "g coordinator", "by": "platform"}))
         self.assertNotIn("role", got["c2"])
 
-    def test_chat_shows_what_an_actor_sent_in_the_turn_it_sent_it(self):
+    def test_what_an_actor_sent_stays_out_of_its_transcript(self):
         from replies import insert
         insert(self.home.m, "g", {"channel": "c1"}, [{"type": "actor_message", "id": "actor_message:1",
                                                        "payload": {"kind": "send", "to": "c2", "to_name": "Docs", "text": "hi", "at": 1}}])
-        turns = files.files("g", "c1")["turns"]
-        self.assertEqual(turns[-1].get("sent"), [{"kind": "send", "to": "c2", "to_name": "Docs", "text": "hi", "at": 1}])
-        self.assertTrue(all("sent" not in t for t in turns[:-1]))
         self.assertNotIn("actor_message", [e["type"] for e in data.transcript("g", "c1").get("events", [])])
+
+    def test_an_actor_s_latest_turn_is_read_from_its_events(self):
+        from replies import insert
+        user = lambda text: {"type": "user_message", "payload": {"role": "user", "content": [{"type": "text", "text": text}]}}  # noqa: E731
+        call = {"type": "tool_call", "payload": {"role": "assistant", "content": [
+            {"type": "tool_use", "id": "w1", "name": "Write", "input": {"file_path": "/w/README.md", "content": "# Docs"}},
+            {"type": "tool_use", "id": "w2", "name": "Write", "input": {"file_path": "/tmp/scratch.md", "content": "x"}}]}}
+        said = {"type": "agent_message", "payload": {"role": "assistant", "content": [{"type": "text", "text": "Written."}]}}
+        made = {"type": "model_call", "payload": {"kind": "turn", "harness": "claude"}}        # (its harness: Claude Code)
+        insert(self.home.m, "g", {"channel": "c9"}, [made, user("hello"), said, user("write the docs"), call, said])
+        got = REAL_LATEST("g", "c9", "/w")
+        self.assertEqual((got["turns"], got["asked"], got["said"], got["changed"]), (2, "write the docs", "Written.", ["/w/README.md"]))
+        self.assertIsNone(got["now"])
+        self.assertEqual(REAL_LATEST("g", "nobody", "/w"), {"turns": 0})
 
 
 if __name__ == "__main__":

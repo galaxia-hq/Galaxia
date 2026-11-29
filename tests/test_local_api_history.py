@@ -215,13 +215,11 @@ class FilesCallsTest(unittest.TestCase):
         self.image_row = 5
         self.agents = local_api()
 
-    def test_files_and_changes_are_files_py_s(self):
-        self.assertEqual(self.agents.files("c1", group="g", cwd="/w"), files.files("g", "c1", None, "/w"))
-        self.assertEqual(self.agents.files("c1", group="g", turn=0), files.files("g", "c1", 0, ""))
-        changed = self.agents.file_changes("c1", "/w/b.py", 0, group="g", cwd="/w")
-        self.assertEqual(changed, files.changes("g", "c1", "/w/b.py", 0, "/w"))
+    def test_a_file_s_changes_are_chat_s_backend_s_of_the_events(self):
+        import chat_backend                                  # (AgentAPI's `files` and `file_changes`: gone, step 11b)
+        changed = chat_backend.changes("g", "c1", "/w/b.py", 0, "/w")
         self.assertEqual([c["call"]["input"]["new_string"] for c in changed["changes"]], ["x = 2"])
-        self.assertIn("error", self.agents.files("c1", group="nope"))
+        self.assertFalse(hasattr(self.agents, "files") or hasattr(self.agents, "file_changes"))
 
     def test_an_image_or_none(self):
         self.assertEqual(self.agents.image(self.image_row, "i1", group="g"), ("image/png", b"\x89PNG\r\n\x1a\n"))
@@ -240,11 +238,6 @@ class FilesCallsTest(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as caught:
             urllib.request.urlopen(f"{url}/api/image?gatherer=g&row_id={self.image_row}&id=other", timeout=10)
         self.assertEqual((caught.exception.code, caught.exception.read()), (404, b"no image"))
-        self.assertEqual(json.load(urllib.request.urlopen(f"{url}/api/files?gatherer=g&channel=c1&cwd=/w", timeout=10)),
-                         json.loads(json.dumps(files.files("g", "c1", None, "/w"))))
-        changes = json.load(urllib.request.urlopen(
-            f"{url}/api/files/changes?gatherer=g&channel=c1&path=/w/b.py&since=0&cwd=/w", timeout=10))
-        self.assertEqual(len(changes["changes"]), 1)
         self.assertEqual(json.load(urllib.request.urlopen(f"{url}/api/event?gatherer=g&row_id=2", timeout=10)),
                          json.loads(json.dumps(history.event("g", 2))))
         build = urllib.request.Request(f"{url}/api/history/build", method="POST", headers={"Content-Type": "application/json"},

@@ -22,7 +22,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import schema  # noqa: E402
 from application_layer.server import server  # noqa: E402
-from agent_layer.log import data, files  # noqa: E402
+import chat_backend  # noqa: E402
+from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import answers, sessions  # noqa: E402
 from agent_layer.state import follow  # noqa: E402
 from agent_layer.state import step as reducer  # noqa: E402
@@ -401,7 +402,7 @@ class TurnsTest(StatusBase):
             put(self.conn, THREAD, "user_message", said("user", r))
         put(self.conn, THREAD, "agent_message", said("assistant", "Mango and coffee."))
         put(self.conn, THREAD, "user_message", said("user", "thanks"))
-        got = files.files("g", THREAD)
+        got = chat_backend.files("g", THREAD)
         self.assertEqual([t["text"] for t in got["turns"]], ["ask me", "thanks"])
         self.assertEqual([m["text"] for m in got["turns"][0]["more"]],                # as the answers they are
                          ["Which fruit? → mango please", "Which drink? → Coffee"])
@@ -433,13 +434,13 @@ class TurnsTest(StatusBase):
         self.write(started("t1"), item("t1", {"type": "SubAgentActivity", "kind": "started", "agent_thread_id": sub,
                                               "agent_path": "/root/count_b"}),
                    item("t1", {"type": "SubAgentActivity", "kind": "completed", "agent_thread_id": sub}))
-        got = files.files("g", THREAD)
+        got = chat_backend.files("g", THREAD)
         self.assertEqual([t["text"] for t in got["turns"]], ["ask me", "and now?"])
         first = [(r["kind"], r.get("name"), r.get("text")) for r in got["turns"][0]["replies"]]
         self.assertEqual(first, [("text", None, "Started two subagents."), ("report", "count_a", "1, 2, 3"),
                                  ("report", "count_b", "1, 2, 3, 4")])
         self.assertEqual([r["text"] for r in got["turns"][1]["replies"]], ["One is done."])
-        self.assertEqual([c["text"] for c in files.files("g", THREAD, turn=0)["commands"]], ["Agent count_a", "Agent count_b"])
+        self.assertEqual([c["text"] for c in chat_backend.files("g", THREAD, turn=0)["commands"]], ["Agent count_a", "Agent count_b"])
         note = data.parts("agent_message", json.dumps(report("/root/x", "done")), None, harness="codex")   # stored before codex's were context
         self.assertEqual([p["kind"] for p in note], ["note"])
 

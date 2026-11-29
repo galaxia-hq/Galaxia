@@ -238,12 +238,12 @@ class AgentTest(SessionsBase):
         with unittest.mock.patch.object(actions, "chat_sent") as kept, \
                 unittest.mock.patch.object(self.s, "_send", wraps=self.s._send) as typed:
             def seen(*a, **k):
-                self.assertEqual([x["text"] for x in self.s.chat_row(sid)["sent"]], ["hello"])   # kept before
+                self.assertEqual([x["text"] for x in self.s.listed(sid)["sent"]], ["hello"])   # kept before
                 return {"session_id": sid, "gatherer": "g"}
             typed.side_effect = seen
             self.s.send(sid, "hello", cid="page-1")
         self.assertIn(("g", sid), rang)                                     # Chat's view has it at once
-        [x] = self.s.chat_row(sid)["sent"]
+        [x] = self.s.listed(sid)["sent"]
         self.assertEqual((x["cid"], x["text"]), ("page-1", "hello"))
         self.assertEqual(kept.call_args.args, ("g", sid, "hello", x["at"], "page-1"))
         self.assertEqual(self.session(sid)["sent"], [x])                    # in the home's row of it too
@@ -254,7 +254,7 @@ class AgentTest(SessionsBase):
                 unittest.mock.patch.object(actions, "chat_sent") as kept:
             with self.assertRaises(sessions.SessionError):
                 self.s.send(sid, "hello")
-        self.assertEqual(self.s.chat_row(sid)["sent"], [])
+        self.assertEqual(self.s.listed(sid)["sent"], [])
         kept.assert_not_called()
 
     def test_an_idle_agent_closed_from_the_page_ends_and_the_next_message_resumes_it(self):
@@ -623,7 +623,7 @@ class TerminalTest(SessionsBase):
     def test_a_stop_key_after_a_message_waits_until_the_harness_has_taken_it(self):
         """Esc from the page just after a message from Chat: while its message box holds the message still (the harness
         not started on it: it would let the key go by), the key waits; once the box is empty, it goes in. Chat's view
-        is told the box after it (`chat_row`'s `stopped_at`, `box`)."""
+        is told the box after it (the session as `listed` has it: `stopped_at`, `box`)."""
         sid = self.s.create("g", self.work)["session_id"]
         self.started(sid)
         self.s.send(sid, "hello")
@@ -633,7 +633,7 @@ class TerminalTest(SessionsBase):
             self.until(lambda: "[got ESC]" in self.screen(sid))
             self.assertEqual("".join(self.chunks()), "\x1b[200~hello\x1b[201~\r\x1b")
             self.assertEqual(next(boxes, "spent"), "spent")                 # it waited on every read of the box
-            row = self.s.chat_row(sid)
+            row = self.s.listed(sid)
         self.assertEqual((row["box"], row["stopped_at"] is not None), (Box.EMPTY, True))
 
     def test_a_stop_key_waits_for_the_box_no_longer_than_its_hold(self):

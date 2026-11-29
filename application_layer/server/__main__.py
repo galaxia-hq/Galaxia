@@ -111,7 +111,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         httpd = server.serve(args.host, args.port, live_updates=args.live_updates,
                              agents=args.agents,                 # its agents in the home's daemon (a test's: here);
                              first_run=args.first_run,           # the apps a home starts with installed, if never
-                             test_control=args.test_control)
+                             test_control=args.test_control,
+                             warm=args.live_updates)             # Chat's backend started with it (step 11b)
     except AgentAPIError as exc:                   # its agent layer's daemon not reached, or of another protocol
         print(f"galaxia: {exc}", file=sys.stderr)
         return 1

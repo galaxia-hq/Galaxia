@@ -84,7 +84,6 @@ describe("Chat's own streams", () => {
       group: "g",
       actor: true,
       detail: true,
-      chat: false,
     });
     expect(fake.stream("stream").args).toEqual({ path: "chat/a/watch", query: { group: "g" } });
     const record = actorOf("a", { status: "running", session: sessionOf({ session_id: "a", terminal: true }) });

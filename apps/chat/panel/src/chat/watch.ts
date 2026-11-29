@@ -107,7 +107,7 @@ function open(actor: string): void {
   const { group, id } = parse(actor);
   // (its detail too: Details' and the Messages view's, one stream for both)
   const f: Followed = {
-    actor: galaxia.system.agents.view(id, { group, actor: true, detail: true, chat: false }) as GalaxiaStream<ViewItem>,
+    actor: galaxia.system.agents.view(id, { group, actor: true, detail: true }) as GalaxiaStream<ViewItem>,
     chat: chatStream(group, id),
   };
   followed.set(actor, f);
@@ -162,7 +162,7 @@ export function settle(): void {
 export function readOnce(actor: string): Promise<void> {
   if (followed.has(actor)) return Promise.resolve();
   const { group, id } = parse(actor);
-  const s = galaxia.system.agents.view(id, { group, actor: true, chat: false }) as GalaxiaStream<ViewItem>;
+  const s = galaxia.system.agents.view(id, { group, actor: true }) as GalaxiaStream<ViewItem>;
   const record = new Promise<void>((done) => {
     s.on((item) => {
       takeItem(actor, item);

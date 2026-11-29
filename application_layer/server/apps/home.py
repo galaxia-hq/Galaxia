@@ -148,7 +148,7 @@ def monitored(c: Any, a: dict) -> dict:
                 and (len(p) == 2 or p[2] is None or isinstance(p[2], str))):
             raise AppError("actors: [[group, channel, cwd?], ...]", 400)
         wanted.append((p[0], p[1], (p[2] if len(p) == 3 else None) or ""))
-    return {"actors": monitor.actors(c.agents, wanted)}
+    return {"actors": monitor.actors(c.host, wanted)}
 
 
 def looked(c: Any, a: dict) -> Dict[str, Dict[str, float]]:

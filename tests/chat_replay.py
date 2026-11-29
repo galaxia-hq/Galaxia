@@ -9,7 +9,7 @@ process). Not ag's conversation, its reads and its withdrawals: ag writes them i
 and the hook records how a call ended after them -- one read of the gatherer finds them as they were.
 
 A replay is made in a home of its own (`own_home`, which a module of replayed tests enters as it is set up): the agent
-layer keeps what it finds of a gatherer as it makes Chat's view -- files.py's `_git`, what git did, in its home's
+layer keeps what it finds of a gatherer as it reads a turn's files -- readings.py's `git`, what git did, in its home's
 agent.db (git_found.py), by the database's path -- and a replay's database is a file of the replays' scratch
 folder, gone as the process exits. Kept in the home the suite runs on, or the user's, its rows would name files that
 are gone, a run's worth each time.
@@ -107,7 +107,7 @@ def own_home() -> Iterator[str]:
 
 def empty(run: dict) -> sqlite3.Connection:
     """A gatherer with the run's schema and event types, and no rows: in a file of its own, which a cache kept by
-    database file (files.py's `_git`) tells from any other replay's. Made in `own_home` only (RuntimeError else)."""
+    database file (readings.py's `git`) tells from any other replay's. Made in `own_home` only (RuntimeError else)."""
     if os.path.realpath(where.home()) != os.path.realpath(home()):
         raise RuntimeError("a replay is made in the replays' own home, never the one the agent layer is pointed at: "
                            "enter chat_replay.own_home() (unittest.enterModuleContext, in setUpModule)")
@@ -245,7 +245,7 @@ def _seconds(stamp) -> float:
 def _sent(run: dict, types: Dict[int, str]) -> List[tuple]:
     """The sends from Chat as the platform knows them in memory (sessions.py's `send`: kept as each came, before it is
     typed), with when it came to know each: [(at, {cid, text, at})] -- each `chat_sent` the run stored, from the page's
-    Enter that sent it (the latest before the time it has), its id as chat_view's `send_id` makes it from that time. In
+    Enter that sent it (the latest before the time it has), its id as Chat's view's `sendId` makes it from that time. In
     memory, never late: what the harness then does comes after it."""
     return [x for _, x in _sent_rows(run, types)]
 
@@ -272,13 +272,13 @@ def _sent_rows(run: dict, types: Dict[int, str]) -> List[tuple]:
 
 def forget(conn: sqlite3.Connection) -> None:
     """What the agent layer keeps of the database `conn`, read on from its newest row, forgotten (data.py's newest
-    facts, files.py's earlier turns, chat_view.py's reducer memories): a replay puts a source stored late in below the
-    newest rows, with their own rows, which ag never does."""
-    from agent_layer.log import chat_view, data, files
+    facts, readings.py's git found): a replay puts a source stored late in below the newest rows, with their own rows,
+    which ag never does."""
+    from agent_layer.log import data, readings
     path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
     data.forget_newest(path)
-    files.forget(path)
-    chat_view.forget(path)
+    with readings._GIT_LOCK:
+        readings._GIT.pop(path, None)
 
 
 def at_end(run: dict) -> sqlite3.Connection:

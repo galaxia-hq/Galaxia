@@ -1,6 +1,7 @@
 """The recorded runs of actors (tests/chat_runs/*.json), replayed (tests/chat_replay.py): each rebuilds the gatherer as
-it stood, moment by moment, in time and with a source late; and Chat's view, made at each moment, passes the checks
-(tests/chat_check.py); and so do the views the platform sent as each was recorded."""
+it stood, moment by moment, in time and with a source late; and Chat's view, made at each moment by Chat's backend as
+it follows the agent (kept from its cursor: tests/chat_backend.py), passes the checks (tests/chat_check.py); and so do
+the views the platform sent as each was recorded."""
 
 import os
 import sys
@@ -9,6 +10,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import chat_backend  # noqa: E402
 import chat_replay  # noqa: E402
 from chat_check import check  # noqa: E402
 
@@ -18,6 +20,20 @@ LATE = 0.4
 
 def setUpModule():
     unittest.enterModuleContext(chat_replay.own_home())     # what Chat's view keeps of a replay: in the replays' home
+
+
+def views(run, **how) -> list:
+    """The run's view at each moment of it (`how`: chat_replay.moments'), as Chat's backend follows the agent: [(at,
+    view)]."""
+    be, out = chat_backend.backend(), []
+    be.forget(run["channel"])
+    for m in chat_replay.moments(run, **how):
+        if m.below:                                    # (a row stored below the newest: ag never does)
+            be.forget(run["channel"])
+        v = be.view(m.conn, run["channel"], (m.session or {}).get("session"), m.at, mode="follow")
+        v.pop("_took", None)
+        out.append((m.at, v))
+    return out
 
 
 def count(conn, table: str) -> int:
@@ -59,31 +75,26 @@ class RecordedRunsTest(unittest.TestCase):
         self.assertEqual(len(sends), 3)
 
     def test_chat_s_view_of_each_passes_the_checks(self):
-        from agent_layer.log import chat_view
         for name in chat_replay.names():
             run = chat_replay.load(name)
             sends = tuple(a["at"] for a in run["actions"] if a["what"] == "key Enter")
             for late in [{}] + [{s: LATE} for s in chat_replay.SOURCES]:
                 with self.subTest(name, late=late):
-                    views = [(m.at, chat_view.view(m.conn, run["channel"], (m.session or {}).get("session"), m.at))
-                             for m in chat_replay.moments(run, late=late)]
-                    self.assertEqual(check(views, sends=sends), [])
+                    self.assertEqual(check(views(run, late=late), sends=sends), [])
 
     def test_each_typed_into_its_terminal_passes_the_checks_and_ends_as_sent_from_chat(self):
         """Each run as if its messages had been typed into its terminal (no send from Chat kept): what the harness's
         record says alone -- a message Esc took back and typed again among them, ag keeping its old row."""
-        from agent_layer.log import chat_view
         for name in chat_replay.names():
             run = chat_replay.load(name)
             sends = tuple(a["at"] for a in run["actions"] if a["what"] == "key Enter")
             ends = []
             for typed in (False, True):
-                views = [(m.at, chat_view.view(m.conn, run["channel"], (m.session or {}).get("session"), m.at))
-                         for m in chat_replay.moments(run, typed=typed)]
-                v = views[-1][1]
+                got = views(run, typed=typed)
+                v = got[-1][1]
                 ends.append((v["current"]["state"], [t["text"] for t in v["turns"]], v["opening"]))
             with self.subTest(name):
-                self.assertEqual(check(views, sends=sends), [])
+                self.assertEqual(check(got, sends=sends), [])
                 self.assertEqual(ends[1], ends[0])
 
     def test_what_the_platform_streamed_passes_the_checks(self):

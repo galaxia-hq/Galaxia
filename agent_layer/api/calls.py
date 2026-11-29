@@ -19,9 +19,9 @@ from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence, Tupl
 from .application import App, AppAgent, AppInstance, GroupChange
 from .definition import Call, Param
 from .types import (ActorState, AgentId, AgentNow, AgentSummary, Change, Contributions, Event, EventPage, EventTypeSpec,
-                    Harness, ModelSet, Node, Renamed, Ring, Sent, StartSpec, Started, ToolServer, Turn, Version)
+                    Harness, ModelSet, Node, Renamed, Ring, Sent, StartSpec, Started, ToolServer, Version)
 
-PROTOCOL_VERSION = 2
+PROTOCOL_VERSION = 3
 
 
 class AgentAPI(Protocol):
@@ -173,9 +173,6 @@ class AgentAPI(Protocol):
     def event(self, row: int) -> Event:
         """One event of ag's log, by its row. NotFound: none. (Not served yet.)"""
 
-    def turns(self, agent: AgentId, *, after: Optional[int] = None) -> List[Turn]:
-        """The agent's turns, oldest first, those after turn `after`. (Not served yet.)"""
-
     def transcript(self, agent: AgentId, *, group: str, after: Optional[int] = None, before: Optional[int] = None
                    ) -> Dict[str, Any]:
         """data.transcript: its conversation, after row `after` or before row `before`."""
@@ -185,12 +182,6 @@ class AgentAPI(Protocol):
 
     def search(self, group: str, query: str, *, agent: Optional[AgentId] = None) -> Dict[str, Any]:
         """The events whose words hold the query: {hits: [{row_id, snippet}], more (there are others)}."""
-
-    def files(self, agent: AgentId, *, group: str, turn: Optional[int] = None, cwd: str = "") -> Dict[str, Any]:
-        """The files the agent's calls touched, by turn; relative paths taken from `cwd`."""
-
-    def file_changes(self, agent: AgentId, path: str, since: float, *, group: str, cwd: str = "") -> Dict[str, Any]:
-        """Its calls that changed the file since then: {path, changes, home}."""
 
     def image(self, row: int, call_id: str, *, group: str) -> Tuple[str, bytes]:
         """The image a call's result holds: its media type and its bytes. NotFound: none."""
@@ -427,14 +418,6 @@ class Calls:
         """The events whose words hold the query: {hits: [{row_id, snippet}], more (there are others)}."""
         return self._call("search", {"group": group, "query": query, "agent": agent})
 
-    def files(self, agent: AgentId, *, group: str, turn: Optional[int] = None, cwd: str = "") -> Dict[str, Any]:
-        """The files the agent's calls touched, by turn; relative paths taken from `cwd`."""
-        return self._call("files", {"agent": agent, "group": group, "turn": turn, "cwd": cwd})
-
-    def file_changes(self, agent: AgentId, path: str, since: float, *, group: str, cwd: str = "") -> Dict[str, Any]:
-        """Its calls that changed the file since then: {path, changes, home}."""
-        return self._call("file_changes", {"agent": agent, "path": path, "since": since, "group": group, "cwd": cwd})
-
     def image(self, row: int, call_id: str, *, group: str) -> Tuple[str, bytes]:
         """The image a call's result holds: its media type and its bytes. NotFound: none."""
         return self._call("image", {"row": row, "call_id": call_id, "group": group})
@@ -656,12 +639,6 @@ class Calls:
         `writers`)."""
         return self._call("writers", {"directories": directories, "since": since})
 
-    def chat_view(self, agent: str, *, group: str, turns_from: Optional[int] = None, turns_to: Optional[int] = None
-                  ) -> Dict[str, Any]:
-        """What Chat shows of an agent (`chat_view.of`): of its turns, those from `turns_from` to `turns_to` (None: the
-        latest files.WINDOW, to the end), its `turns_from` and `turns_count` saying which"""
-        return self._call("chat_view", {"agent": agent, "group": group, "turns_from": turns_from, "turns_to": turns_to})
-
     def home_agents(self, app_record_types: Sequence[str] = ()) -> Dict[str, Any]:
         """Every group and its agents (data.py's `home`), as the agent layer reads them, with no change of groups half
         made (groups.py's `settled`: one being made waited for, up to SETTLE_SECONDS): what the application folds its
@@ -856,19 +833,6 @@ CALLS: Dict[str, Call] = {
         Param("query", str),
         Param("agent", Optional[AgentId], None, keyword=True),
     ), Dict[str, Any]),
-    "files": Call("files", (
-        Param("agent", AgentId),
-        Param("group", str, keyword=True),
-        Param("turn", Optional[int], None, keyword=True),
-        Param("cwd", str, "", keyword=True),
-    ), Dict[str, Any]),
-    "file_changes": Call("file_changes", (
-        Param("agent", AgentId),
-        Param("path", str),
-        Param("since", float),
-        Param("group", str, keyword=True),
-        Param("cwd", str, "", keyword=True),
-    ), Dict[str, Any]),
     "image": Call("image", (
         Param("row", int),
         Param("call_id", str),
@@ -1034,12 +998,6 @@ CALLS: Dict[str, Call] = {
         Param("directories", Sequence[str]),
         Param("since", float),
     ), Dict[str, List[Dict[str, Any]]]),
-    "chat_view": Call("chat_view", (
-        Param("agent", str),
-        Param("group", str, keyword=True),
-        Param("turns_from", Optional[int], None, keyword=True),
-        Param("turns_to", Optional[int], None, keyword=True),
-    ), Dict[str, Any]),
     "home_agents": Call("home_agents", (
         Param("app_record_types", Sequence[str], ()),
     ), Dict[str, Any]),

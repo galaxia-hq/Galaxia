@@ -141,13 +141,16 @@ class PlatformTest(unittest.TestCase):
                          [{"kind": "thinking", "text": "hmm"}])
 
     def test_a_subagents_message_a_report_and_its_calls_labelled(self):
-        from agent_layer.log import data, files
+        from harness_kit import Kind
+        from agent_layer.log import data, readings
         note = lambda event: data.parts("context", json.dumps(event), None, None, "antigravity")[0]   # noqa: E731
-        self.assertEqual(files._note(note(REPORT)), {"kind": "report", "from": CHILD, "text": "The numerical answer is 391."})
-        self.assertIsNone(files._note(note(FINISHED)))                                # a task's notice: no report
+        said = note(REPORT)["said"]                     # (Chat's view shows a report by this: its backend's `note`)
+        self.assertEqual((said["kind"], said["detail"]["from"], said["detail"]["text"]),
+                         (Kind.AGENT_REPORT, CHILD, "The numerical answer is 391."))
+        self.assertNotEqual((note(FINISHED).get("said") or {}).get("kind"), Kind.AGENT_REPORT)   # a task's notice
         call = lambda event: data.parts("tool_call", json.dumps(event), None, None, "antigravity")[0]   # noqa: E731
-        self.assertEqual(files._label(call(INVOKE), ""), "Agent Math Calculator")
-        self.assertEqual(files._label(call(ASK), ""), "Ask: Which color do you like? + 1 more")
+        self.assertEqual(readings.label(call(INVOKE), ""), "Agent Math Calculator")
+        self.assertEqual(readings.label(call(ASK), ""), "Ask: Which color do you like? + 1 more")
 
     def test_what_it_asks_is_answered_by_its_own_dialog(self):
         from agent_layer.log import data

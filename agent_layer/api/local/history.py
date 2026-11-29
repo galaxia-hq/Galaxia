@@ -1,4 +1,4 @@
-"""History: events, event, turns, transcript, read, search, files, file_changes, image, build, complete,
+"""History: events, event, transcript, read, search, image, build, complete,
 save_for_harness (DESIGN.md, "AgentAPI"), done with today's code until stage 3 moves it into the agent layer: the reads
 of a group's log (ag_dashboard's data.py, history.py, files.py), its model run over picked events as a job
 (history.py's), and what it made saved where a harness reads it (runtime/saves.py).
@@ -51,14 +51,6 @@ class HistoryCalls:
     def search(self, group: str, query: str, *, agent: Optional[str] = None) -> Dict[str, Any]:
         """history.search: the events (the agent's only, with one) whose words hold the query."""
         return history.search(group, agent, query)
-
-    def files(self, agent: str, *, group: str, turn: Optional[int] = None, cwd: str = "") -> Dict[str, Any]:
-        """files.files: its turns, and the files and commands of one (the latest, without `turn`)."""
-        return files.files(group, agent, turn, cwd)
-
-    def file_changes(self, agent: str, path: str, since: float, *, group: str, cwd: str = "") -> Dict[str, Any]:
-        """files.changes: its calls that changed the file `path` since `since` (seconds)."""
-        return files.changes(group, agent, path, since, cwd)
 
     def image(self, row: int, call_id: str, *, group: str) -> Tuple[str, bytes]:
         """files.image: the image the call's result holds, as stored in event `row`."""

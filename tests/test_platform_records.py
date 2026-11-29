@@ -17,7 +17,8 @@ from ag.ag_harness.server.__main__ import server_for  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from ag.integrations.harnesses.claude.adaptor.adaptor import ClaudeAdaptor  # noqa: E402
 from ag.integrations.tools.ag_orchestrator import records  # noqa: E402
-from agent_layer.log import data, files  # noqa: E402
+import chat_backend  # noqa: E402
+from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from home_kit import store  # noqa: E402
 from harness_kit.base import Fact, Facts  # noqa: E402
@@ -92,7 +93,7 @@ class RecordsTest(unittest.TestCase):
                                                       "agent_message"])        # no record among them; the reply once
         self.assertEqual(items[-1]["row_id"], None)                            # still pending: no call has carried it
         self.assertEqual(self.agent()["status"], data.IDLE)                    # it ended its turn
-        turns = files.files("g", "s", cwd="/w")["turns"]
+        turns = chat_backend.files("g", "s", cwd="/w")["turns"]
         self.assertEqual([r["text"] for r in turns[0]["replies"] if r["kind"] == "text"], ["Counting.", "There are 42 rows."])
 
     def test_what_an_app_tells_the_agent_after_its_answer_leaves_its_turn_over(self):
@@ -153,10 +154,10 @@ class RecordsTest(unittest.TestCase):
         a message taken back (none) from a turn stopped (its words came). Until then, the message is as it was."""
         self.record(records.session_file("claude", "/c/s.jsonl"))
         read = self.hang_up([user("count the rows")], failed=False)
-        self.assertEqual([t["text"] for t in files.files("g", "s")["turns"]], ["count the rows"])
+        self.assertEqual([t["text"] for t in chat_backend.files("g", "s")["turns"]], ["count the rows"])
         self.assertIsNone(self.agent()["taken_back"])
         self.fail_call(read, "nothing")
-        self.assertEqual(files.files("g", "s")["turns"], [])
+        self.assertEqual(chat_backend.files("g", "s")["turns"], [])
         self.assertEqual(self.agent()["taken_back"]["text"], "count the rows")
 
     def test_a_message_stopped_before_its_answer_is_taken_back(self):
@@ -180,7 +181,7 @@ class RecordsTest(unittest.TestCase):
         with unittest.mock.patch.object(data, "TAKEN_SECONDS", 0.0):
             a = self.agent()
         self.assertEqual(a["taken_back"]["text"], "and the columns?")
-        turns = files.files("g", "s", cwd="/w")["turns"]
+        turns = chat_backend.files("g", "s", cwd="/w")["turns"]
         self.assertEqual([t["text"] for t in turns], ["count the rows"])     # in no turn; the steps before it still shown
         self.assertEqual([r["text"] for r in turns[0]["replies"] if r["kind"] == "text"], ["Counting.", "There are 42 rows."])
         self.turn(nxt)                                                       # sent again (Enter on it)
@@ -204,7 +205,7 @@ class RecordsTest(unittest.TestCase):
         with unittest.mock.patch.object(data, "TAKEN_SECONDS", 0.0):
             self.assertIsNone(self.agent()["taken_back"])
         self.assertFalse(sessions.took_back("g", "s", time.time()))         # nothing in its box to empty
-        turns = files.files("g", "s", cwd="/w")["turns"]
+        turns = chat_backend.files("g", "s", cwd="/w")["turns"]
         self.assertEqual([(t["text"], t["stopped"] and t["stopped"]["kind"]) for t in turns],
                          [("count the rows", None), ("and the columns?", "interrupted")])
 
@@ -224,7 +225,7 @@ class RecordsTest(unittest.TestCase):
             a = self.agent()
         self.assertEqual(a["taken_back"]["text"], "and the columns?")
         self.assertTrue(sessions.took_back("g", "s", time.time()))          # its box emptied before a message from Chat
-        turns = files.files("g", "s", cwd="/w")["turns"]
+        turns = chat_backend.files("g", "s", cwd="/w")["turns"]
         self.assertEqual([(t["text"], t["stopped"] and t["stopped"]["kind"]) for t in turns], [("count the rows", "interrupted")])
 
     def test_what_reached_the_harness_says_at_once_whether_the_message_was_taken_back(self):
@@ -239,7 +240,7 @@ class RecordsTest(unittest.TestCase):
         self.hang_up(nxt + [said({"type": "text", "text": "The columns"}), INTERRUPT, user("and the rows?")], "text")
         self.assertIsNone(self.agent()["taken_back"])
         self.assertFalse(sessions.took_back("g", "s", time.time()))
-        self.assertEqual([t["text"] for t in files.files("g", "s", cwd="/w")["turns"]],
+        self.assertEqual([t["text"] for t in chat_backend.files("g", "s", cwd="/w")["turns"]],
                          ["count the rows", "and the columns?", "and the rows?"])   # kept: its turn shown
 
     def test_a_call_carrying_a_message_written_mid_turn_takes_nothing_back(self):

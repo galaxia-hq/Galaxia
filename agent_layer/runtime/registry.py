@@ -5,7 +5,7 @@ the page's answers are as they were. Two sessions' commands run at once; one ses
 
 LOCKING. `lock` guards the table of runners alone (`runners`), and is never held across anything else: not a command,
 not a read of the table in agent.db, not a runner's own lock. A runner's lock is held across its own steps and its
-readers' records (runner.py); `list` and `chat_row` read each runner's state without it.
+readers' records (runner.py); `list` reads each runner's state without it.
 
 A runner is made for a session the table has, as a command first comes for it (`_runner_of`); for one taken in
 (`adopt`), before it is there. What only reads -- a terminal's output, the list, Chat's row -- waits for no command:
@@ -156,24 +156,6 @@ class Sessions:
 
     # -- what the page reads: no runner waited for
 
-    def chat_row(self, session_id: str) -> Optional[dict]:
-        """What Chat's view (chat_view.py) takes of a session the table has: {ended, queued (its messages waiting), sent
-        (its latest messages from Chat, as each came), stopped_at (when a key that stops a turn was the last typed into
-        its terminal; None: something else was), box (since then, what its message box shows: a Box, or None), shown (the
-        permission dialog its terminal shows: its driver's `watch_shown`), harness} -- None for one it does not have."""
-        s = self._row(session_id)
-        if s is None:
-            return None
-        runner = self._runner(session_id, make=False)
-        a, t = (runner.agent, runner.terminal) if runner is not None else (None, None)
-        got = {"ended": s.get("ended") or 0, "queued": list(a.queue) if a else [],
-               "sent": list(runner.sent) if runner is not None else [],
-               "stopped_at": (t.stopped or None) if t else None, "box": None, "shown": t.shown if t else None,
-               "harness": s.get("harness")}
-        if t is not None and t.stopped:                  # what its box shows since the stop key, as its screen has it
-            got["box"] = t.box()
-        return got
-
     def list(self) -> List[dict]:
         """Every session the table has, newest first, each with `queued` (its messages waiting), `pid` (the
         platform's process for it), `since` (when that started), `terminal` (whether that is a terminal) and
@@ -181,7 +163,7 @@ class Sessions:
         `answer`), `typed` (when anything was last typed into its terminal) and `stopped_at` (when what was last typed
         there was a key that stops a turn alone; None: something else was -- after its call before, its message taken
         back is still in Claude Code's input box untouched: data.py's `taken_back`'s `since`, `took_back`), `box` (since
-        that key, what its message box shows, as `chat_row` has it) and `sent` (its latest messages from Chat, {cid,
+        that key, what its message box shows) and `sent` (its latest messages from Chat, {cid,
         text, at}, as each came: `send`)."""
         with self.lock:
             runners = dict(self.runners)

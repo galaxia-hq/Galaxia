@@ -3,9 +3,9 @@
 // or, where they can't be, the stream opened again for the home whole. It reconnects by itself, as an EventSource
 // does, and a new stream starts with both again, so nothing is missed while it was down. Closed while paused. It goes
 // on the page's one WebSocket with its other streams (src/core/api/stream.ts), not on one of the six connections a
-// browser keeps open to a server. The home alone (`chat=0`, `agent=0`): what an actor's pane shows -- its conversation,
-// what ag recorded of its calls -- Chat's panel follows itself (apps/chat: agents.view), so the stream is the same
-// whichever actors the panes show, and is not opened again as they change.
+// browser keeps open to a server. The home alone (`agent=0`): what an actor's pane shows -- its conversation (Chat's
+// backend's), what ag recorded of its calls (agents.view) -- Chat's panel follows itself (apps/chat), so the stream is
+// the same whichever actors the panes show, and is not opened again as they change.
 import { stream } from "../../core/api/stream";
 import { SyncedHome } from "../../core/store";
 import { SNAPSHOT, panes, state } from "../../core/page/state";
@@ -21,7 +21,7 @@ export function connect(fresh = false): void {
     state.stream = null;
   }
   if (SNAPSHOT || state.paused) return;
-  const es = stream("/api/stream?chat=0&agent=0");
+  const es = stream("/api/stream?agent=0");
   state.stream = es;
   const mine = () => state.stream === es;
   const data = (ev: Event) => (ev as MessageEvent<string>).data;

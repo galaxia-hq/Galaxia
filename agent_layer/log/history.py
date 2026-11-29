@@ -36,7 +36,7 @@ from typing import Dict, List, Optional, Tuple
 
 import harness_kit
 
-from agent_layer.log import data, files
+from agent_layer.log import data, readings
 from agent_layer.runtime import sessions
 from home_kit import store
 
@@ -66,7 +66,7 @@ class HistoryError(ValueError):
 def _call_label(payload: Optional[str], text: Optional[str], cwd: str, harness: Optional[str]) -> str:
     """A tool call in a line, as the Files view names it: its own description, else its command, else its tool
     and what it worked on; "" when the event holds no call. `harness`: its channel's (data.py's `_harness`)."""
-    labels = [files._label(p, cwd) for p in data.parts("tool_call", payload, text, chars=None, harness=harness)
+    labels = [readings.label(p, cwd) for p in data.parts("tool_call", payload, text, chars=None, harness=harness)
               if p.get("kind") == "call"]
     return "; ".join(x for x in labels if x)[:PREVIEW]
 

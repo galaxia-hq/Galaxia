@@ -3,8 +3,6 @@ where the page's route does more than make one AgentAPI call: each one function 
 and the Chat app's call (apps/pane.py, behind the capability `chat`) both use, so the page and an app get the same
 thing. Where a route is one AgentAPI call, the app's call makes that same call (apps/pane.py says which).
 
-    chat_of(agents, group, channel)      what Chat shows of the agent (AgentAPI's `chat_view`), or {error}: the
-                                         page's stream's `chat`, the app's agents.view's
     detail_of(agents, group, channel)    what ag recorded of its calls (AgentAPI's `detail`), or {error}: the stream's
                                          `agent`, agents.view's `detail`
     signature(value)                     what a stream compares to send only a change: the value, less its `now`
@@ -24,15 +22,6 @@ from typing import Any, Callable, Iterator, Optional, Sequence, Tuple
 from agent_layer.api import AgentAPI
 
 WAIT = 1.0                       # the longest one look at a terminal's output waits for something
-
-
-def chat_of(agents: AgentAPI, group: str, channel: str) -> dict:
-    """What Chat shows of the agent (agent_layer/log/chat_view.py's view: its `version` the same, the view the same), or
-    {error} -- read again at the next change."""
-    try:
-        return agents.chat_view(channel, group=group)
-    except Exception as exc:  # noqa: BLE001 - the pane shows it; its stream stays up
-        return {"error": f"{type(exc).__name__}: {exc}"}
 
 
 def detail_of(agents: AgentAPI, group: str, channel: str) -> dict:

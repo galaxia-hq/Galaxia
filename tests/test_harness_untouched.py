@@ -187,7 +187,10 @@ TOY = textwrap.dedent(r'''
             return out
 
     harness_kit.register(Toy())
-    from agent_layer.log import data, files                       # only now: as it loads with the harness there
+    from agent_layer.log import data, readings                    # only now: as it loads with the harness there
+    import agent_layer
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(agent_layer.__file__)), "tests"))
+    import chat_backend                                           # (a turn's files: Chat's backend's, its pages read here)
     from agent_layer.runtime import sessions
     from home_kit import home
 
@@ -202,8 +205,8 @@ TOY = textwrap.dedent(r'''
         fh.write(f'[platform]\nchat = "headless"\n\n[cli.harnesses.toy]\ncommand = ["{cli}"]\n')
     out = {"listed": {"runnable": "toy" in sessions.HARNESSES, "available": sessions.available(),
                       "info": {k: data.harness_info()["toy"][k] for k in ("label", "runs")}},
-           "own": {"folder": os.path.join(tmp, ".toy") in files.HARNESS_FOLDERS, "env": "TOY_SESSION" in sessions.PARENT_SESSION,
-                   "memory": files.short_path("/x/.toy/memory/long-key/notes.md", "/w")}}
+           "own": {"folder": os.path.join(tmp, ".toy") in readings.HARNESS_FOLDERS, "env": "TOY_SESSION" in sessions.PARENT_SESSION,
+                   "memory": readings.short_path("/x/.toy/memory/long-key/notes.md", "/w")}}
 
     s = sessions.Sessions()                                      # started: headless, a turn by the fake ag
     sid = s.create("g", tmp, harness="toy")["session_id"]
@@ -237,7 +240,7 @@ TOY = textwrap.dedent(r'''
     parts = [p for typ, x in [("user_message", {"ask": "q"}), ("tool_call", {"look": "/w/a.py", "id": "l1"}),
                               ("tool_output", {"saw": "x = 1", "id": "l1"}), ("agent_message", {"say": "It sets x."})]
              for p in data.parts(typ, json.dumps(x), None, harness="toy")]
-    chat = files.files("g", "toy-1", cwd="/w")
+    chat = chat_backend.files("g", "toy-1", cwd="/w")
     out["drawn"] = {"parts": [{k: p.get(k) for k in ("kind", "role", "text", "name", "view")} for p in parts],
                     "commands": [{k: c.get(k) for k in ("text", "output")} for c in chat["commands"]],
                     "files": [f["path"] for f in chat["files"]]}

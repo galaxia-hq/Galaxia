@@ -62,7 +62,6 @@ class TypesTest(unittest.TestCase):
     def test_every_value_comes_back_from_json_as_it_was(self):
         values = [
             t.ActorState(agent="a1", v=7, status=t.StatusCode.ASKING,
-                         turn=t.Turn(n=3, began=10.0, message="fix the tests", rows=(120, 180), calls=4),
                          asking=t.Ask(id="q1", kind=t.AskKind.QUESTION, text="Which file?",
                                       options=[t.Option("1", "a.py"), t.Option("2", "b.py")]),
                          failing=t.Failing("overloaded", retry_at=12.5), queued=["and then the docs"],

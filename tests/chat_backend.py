@@ -1,18 +1,20 @@
-"""Chat's backend's view (apps/chat/backend/src/view: DESIGN.md "Step 11b: the plan", phase 2) beside chat_view.py's, of
-the same database at the same moment: the backend run in Node (its driver.ts), its pages and bodies answered here from
-the database by the agent layer's own reading (agent_layer/log/events.py, as AgentAPI's `events` and the system tier
-answer them, through JSON), and the agent's own now made as the home makes it (`agent_now`: data.py's `_with_state` --
-of the same reducer replay and look at the process chat_view's `_status` takes, so that the two views differ only where
-the backend's making of them does).
+"""Chat's backend's view and a turn's files (apps/chat/backend/src/view: DESIGN.md "Step 11b: the plan") of a database
+at a moment, for the tests: the backend run in Node (its driver.ts), its pages and bodies answered here from the
+database by the agent layer's own reading (agent_layer/log/events.py, as AgentAPI's `events` and the system tier answer
+them, through JSON), and the agent's own now made as the home makes it (`agent_now`: data.py's `_with_state` of the
+reducer replayed over the database and what is seen of the process).
 
     backend = Backend()
     got = backend.view(conn, channel, session, at, mode="follow")      # the backend's (driver.ts's modes)
-    want = chat_view.view(conn, channel, session, at)
-    differences(want, got)                                               # [] where they agree
+    backend.files(conn, channel, turn, cwd)                              # a turn's files and commands
+    differences(want, got)                                               # [] where two views agree
 
-`differences` compares them as JSON, every value's type its own (True is no 1), a number the same whether it was
-written 1 or 1.0, and leaves out what each makes its own way: `version` (what tells a reader the view changed:
-chat_view's the database's newest row, the backend's its cursor)."""
+    view(conn, channel, session, now, turns_from, turns_to)              # one view read fresh, by one Backend kept for
+    of(gatherer, channel, session, now)                                  # the tests (the group's database: as the
+    files(gatherer, channel, turn, cwd)                                  # platform answers it)
+
+`differences` compares views as JSON, every value's type its own (True is no 1), a number the same whether it was
+written 1 or 1.0, and leaves out what each makes its own way: `version` (what tells a reader the view changed)."""
 
 import json
 import os
@@ -20,8 +22,12 @@ import subprocess
 import sys
 from typing import Any, List, Optional
 
+import atexit
+import time
+
 from agent_layer.api.types import AgentNow, EventPage
-from agent_layer.log import chat_view, data, events
+from agent_layer.log import data, events
+from home_kit import store
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BACKEND = os.path.join(ROOT, "apps", "chat", "backend")
@@ -33,8 +39,14 @@ OWN = ("version", "_took")
 
 def agent_now(conn, channel: str, session: Optional[dict], at: float, group: str = "g") -> dict:
     """The agent's own now, as AgentAPI's agent_now (data.py's `_with_state` of its record) makes it -- of the reducer
-    replayed over `conn` and what is seen of its process (chat_view's `_status`'s), the session's row `session`."""
-    state = chat_view.replayed(conn, channel) if data.CHANNEL in data._columns(conn, "events") else None
+    replayed over `conn` (follow.py's `replayed`) and what is seen of its process, the session's row `session`."""
+    from agent_layer.state import follow
+    state = follow.replayed(conn, [channel]).get(channel) if conn is not None and data.CHANNEL in \
+        data._columns(conn, "events") else None
+    if conn is None:
+        a = {"channel": channel, "session": session, "harness": (session or {}).get("harness")}
+        data._with_state(a, None, at, lambda: None)
+        return AgentNow.from_record(group, a).to_dict()
     process = data.process_of(conn, channel)
     a = {"channel": channel, "session": session, "harness": data._harness(conn, channel),
          "alive": process.get("alive"), "since": process.get("since")}
@@ -98,7 +110,9 @@ class Backend:
             if "ask" in m:
                 self.asked.append({"call": m["call"], **(m.get("args") or {})})
                 try:
-                    if m["call"] == "events":
+                    if m["call"] == "events" and conn is None:          # (a group with no database yet)
+                        value = EventPage.from_dict(events.empty(int((m["args"] or {}).get("after") or 0))).to_dict()
+                    elif m["call"] == "events":
                         value = page(conn, channel, m["args"] or {})
                     else:
                         value = events.body(conn, channel, int(m["args"]["row"]), list(m["args"]["path"]))
@@ -116,10 +130,10 @@ class Backend:
         return self.request(conn, channel, {"op": "view", "at": at, "now": now, "mode": mode, "from": start,
                                             "to": stop})
 
-    def files(self, conn, channel: str, turn: Optional[int] = None, cwd: str = "") -> dict:
+    def files(self, conn, channel: str, turn: Optional[int] = None, cwd: str = "", turns: bool = False) -> dict:
         """A turn's files and commands (keep.ts's `files`; None: the latest), the agent's view read on first:
-        {turn, files, commands, home}."""
-        return self.request(conn, channel, {"op": "files", "turn": turn, "cwd": cwd})
+        {turn, files, commands, home} -- and, `turns`, its view's latest turns (turns, turns_from, turns_count)."""
+        return self.request(conn, channel, {"op": "files", "turn": turn, "cwd": cwd, "turns": turns})
 
     def forget(self, channel: str) -> None:
         self.request(None, channel, {"op": "forget"})
@@ -188,6 +202,92 @@ FILES = ("turn", "files", "commands", "home")
 def files_differences(want: dict, got: dict) -> List[str]:
     """Where the backend's files of a turn (`got`) differ from files.py's (`want`): `differences` of FILES alone."""
     return differences({k: want.get(k) for k in FILES}, {k: got.get(k) for k in FILES})
+
+
+_KEPT: List[Backend] = []
+
+
+def backend() -> Backend:
+    """The tests' one Backend, started once asked for, closed as the tests end."""
+    if not _KEPT or _KEPT[0].proc.poll() is not None:
+        _KEPT[:] = [Backend()]
+        atexit.register(_KEPT[0].close)
+    return _KEPT[0]
+
+
+def view(conn, channel: str, session: Optional[dict] = None, now: Optional[float] = None,
+         turns_from: Optional[int] = None, turns_to: Optional[int] = None) -> dict:
+    """The backend's view of `conn`'s agent `channel` at `now` (None: now), read fresh, its earlier turns read: of its
+    turns `turns_from` to `turns_to` (None: the latest WINDOW) -- what Chat's panel draws."""
+    at = time.time() if now is None else now
+    got = backend().view(conn, channel, session, at, mode="fresh", start=turns_from, stop=turns_to)
+    got.pop("_took", None)
+    return got
+
+
+def of(gatherer: str, channel: str, session: Optional[dict] = None, now: Optional[float] = None,
+       turns_from: Optional[int] = None, turns_to: Optional[int] = None) -> dict:
+    """`view` of the group's database (store.py's, as the platform reads it); a group with none yet, its sends alone."""
+    conn = store.gatherer(gatherer)
+    try:
+        return view(conn, channel, session, now, turns_from, turns_to)
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+def files(gatherer: str, channel: str, turn: Optional[int] = None, cwd: str = "") -> dict:
+    """A turn's files and commands as Chat's backend makes them (None: the latest), with its view's latest turns --
+    {turns, turns_from, turns_count, turn, files, commands, home}, as /api/files answers -- of the group's database,
+    read fresh."""
+    conn = store.gatherer(gatherer)
+    if conn is None:
+        return {"turns": [], "turn": None, "files": [], "commands": [], "home": os.path.expanduser("~"),
+                "turns_from": 0, "turns_count": 0}
+    try:
+        be = backend()
+        be.forget(channel)
+        return be.files(conn, channel, turn, cwd, turns=True)
+    finally:
+        conn.close()
+
+
+def changes(gatherer: str, channel: str, path: str, since: float, cwd: str = "") -> dict:
+    """What the agent did to the file `path` since `since`, as Chat's backend makes it (docs.changes'): {path, changes,
+    home} -- of the group's database, read fresh."""
+    conn = store.gatherer(gatherer)
+    if conn is None:
+        return {"error": f"no database for gatherer {gatherer!r}"}
+    try:
+        be = backend()
+        be.forget(channel)
+        return be.request(conn, channel, {"op": "changes", "path": path, "since": since, "cwd": cwd})
+    finally:
+        conn.close()
+
+
+class Host:
+    """An app host for the tests whose Chat backend is the driver (`files`, `changes`, `of`): what the platform asks of
+    an agent's turns through its host (application_layer/server/chat_turns.py) answered of the group's database."""
+
+    class Answer:
+        def __init__(self, value, status: int = 200):
+            self.status, self.body = status, json.dumps(value).encode("utf-8")
+
+    def request(self, app: str, instance, method: str, path: str, query: dict, body: bytes) -> "Host.Answer":
+        import re
+        from urllib.parse import unquote
+        m = re.match(r"^chat/([^/]+)(?:/(files|changes))?$", path)
+        if app != "chat" or method != "GET" or m is None:
+            return self.Answer({"error": "not_found", "message": f"{path}: no such route"}, 404)
+        agent, what, group = unquote(m.group(1)), m.group(2), query.get("group", "")
+        num = lambda k: int(query[k]) if query.get(k) not in (None, "") else None      # noqa: E731
+        if what == "files":
+            return self.Answer(files(group, agent, num("turn"), query.get("cwd", "")))
+        if what == "changes":
+            return self.Answer(changes(group, agent, query.get("path", ""), float(query.get("since") or 0),
+                                       query.get("cwd", "")))
+        return self.Answer(of(group, agent, None, None, num("from"), num("to")))
 
 
 if __name__ == "__main__":

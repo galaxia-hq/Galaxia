@@ -157,7 +157,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 | Agents | `start`, `send`, `stop`, `answer`, `close`, `reopen`, `discard`, `rename`; `agents`, `state`, `agent_now`, `detail`, `harnesses`, `models` |
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
 | Organization | `tree`; `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `make_folder`, `rename_folder`, `move_folder`, `close_folder`, `file`. A coordinator is `start` with `role="coordinator"` and `over=<node>`. |
-| History | `events`, `event_body`, `event`, `turns`, `transcript`, `read`, `search`, `files`, `file_changes`, `image`, `build`, `complete`, `save_for_harness` |
+| History | `events`, `event_body`, `event`, `transcript`, `read`, `search`, `image`, `build`, `complete`, `save_for_harness` |
 | Apps' events | `insert`, `app_events` |
 | Settings, identity | `config`, `set_model`, `set_defaults`, `save_config`, `whoami`, `contribute` |
 | Feeds | `changes(since)`, `new_events(after)`, `output(terminal)` |
@@ -217,7 +217,8 @@ step; "now" what changed.
 | `make_folder` | parent node, name; group | the folder's id | yes | |
 | `rename_folder`, `move_folder`, `file` | folder node, name or parent node, or agents; group, groups | `v` | yes | |
 | `close_folder` | folder node; group | [{channel, why}] | yes | |
-| `transcript`, `read`, `search`, `files`, `file_changes`, `build` | agent or a read's id, query, path, since; group | dict | yes | |
+| `transcript`, `read`, `search`, `build` | agent or a read's id, query; group | dict | yes | |
+| `files`, `file_changes` | agent, turn, path, since; group | dict | yes | gone, step 11b: a turn's files and a file's changes are Chat's backend's (apps/chat/backend: view/files.ts), asked by the platform through its app host (application_layer/server/chat_turns.py) |
 | `image` | row, call_id; group | (media type, bytes) | no: bytes | bytes as base64 |
 | `complete` | group, rows, instruction; request, purpose | the job's id | yes | |
 | `save_for_harness` | kind, made: dict, target; directory, harness, version | dict: the plan, or what was written | yes | new: what the History view's extracts did with harness_kit's `saves` (application_layer/server/extracts.py's `plan`, `save`), done where the harnesses are known (agent_layer/runtime/saves.py) |
@@ -242,7 +243,8 @@ step; "now" what changed.
 | `has_log`, `merged` | group, or nothing | bool | new | step 13a: what the apps' host read of ag's files itself (home_kit's `db_path`, `merged`): whether a group has its log yet, to write its records held till then; whether the home's groups are in its one database, to name a context event's group |
 | `start_watching`, `serve_at`, `listening`, `shutdown` | (url) | nothing, text | yes | `shutdown` also ends every feed |
 | `home_agents` | app_record_types | dict | yes | read with no change of groups half made; names due typed as it reads |
-| `start_options`, `tree_text`, `chat_view`, `snapshot` | (actor and where, agent and group, app_record_types) | dict, text | yes | |
+| `start_options`, `tree_text`, `snapshot` | (actor and where, app_record_types) | dict, text | yes | |
+| `chat_view` | agent, group | dict | yes | gone, step 11b: Chat's view is Chat's backend's, of `events` and `agent_now` |
 | `hub()` | nothing | the hub: an object | no: live | gone: `rings(since)`, a feed of `Ring` {v, group, agent, what} that the application's own hub (`application_layer/server/hub.py`) is rung with |
 | `rings` | since: `v` | an iterator of `Ring` | new | the agent layer's changes, each as it comes, until it shuts down (`agent_layer/api/local/rings.py`) |
 | `settled()` | nothing | a context manager, held across the home read | no: live | gone: `home_agents` reads under it itself; the application reads its records again if it was told of a change of groups meanwhile (`ApplicationSide.changes_told`) |
@@ -2196,7 +2198,6 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `home_agents(app_record_types)` | Every group and its agents, as the home lists them (`data.home`), read with no change of groups half made, and the app host's records of those types of each group's instances: what the application's views fold their own records into (hidden, titles, saved, seen, tasks, the apps' notifications, avatars). Names queued for agents' terminals are typed as it reads them, where a turn is over | stage 6 |
 | `start_options()` | What a new agent can start with: permission modes, terminals, harnesses | stage 6 |
 | `tree_text(actor, where)` | `platform_ls`: the platform as an agent walks it | stage 6 |
-| `chat_view(agent, group)` | What Chat shows of an agent (`chat_view.of`) | stage 6 |
 | `snapshot(app_record_types)` | The agents' part of the home as a page shows it with no server (`galaxia --out`): `home_agents`, every agent over time, the last read's contents of each; the views fold in the rest | stage 6 |
 
 ## The rename

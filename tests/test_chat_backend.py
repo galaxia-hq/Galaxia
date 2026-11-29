@@ -1,10 +1,12 @@
-"""Chat's backend's view (apps/chat/backend/src/view: DESIGN.md "Step 11b: the plan", phase 2) is chat_view.py's, event for
-event (tests/chat_backend.py compares them): at every moment of every recorded run (tests/chat_runs, tests/esc_runs) --
-in time, a source late, typed into its terminal, what is kept moved on every turn -- read on from what the backend kept,
-read first (its earlier turns by their messages alone), and read back from what it wrote; and along a long made-up
-session (tests/probe/long_session.py) as it grows, its earlier turns by their numbers, an earlier event withdrawn and
-no longer. What each makes its own way (`version`) aside; and one difference made on purpose: a first read's view
-before its earlier turns are read names no subagent one of them started (the recorded runs start none)."""
+"""Chat's backend's view (apps/chat/backend/src/view: DESIGN.md "Step 11b: the plan") is the same however it was kept:
+read on from its cursor, read first (its earlier turns by their messages alone), read back from what it wrote, what is
+kept moved on every turn -- each the same as the view read fresh from the session's start (by a backend of its own:
+tests/chat_backend.py), at every moment of every recorded run (tests/chat_runs, tests/esc_runs) -- in time, a source
+late, typed into its terminal -- and along a long made-up session (tests/probe/long_session.py) as it grows, its
+earlier turns by their numbers, an earlier event withdrawn and no longer. (Phase 2 held it to chat_view.py's, event for
+event, before chat_view.py was removed.) What each makes its own way (`version`) aside; and one difference made on
+purpose: a first read's view before its earlier turns are read names no subagent one of them started (the recorded
+runs start none)."""
 import json
 import os
 import shutil
@@ -19,7 +21,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "pro
 
 import chat_backend  # noqa: E402
 import chat_replay  # noqa: E402
-from agent_layer.log import chat_view, files  # noqa: E402
+
 
 LATE = 0.4
 ESC_RUNS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "esc_runs")
@@ -43,22 +45,23 @@ def runs():
 class RecordedRuns(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.backend = chat_backend.Backend()
+        cls.backend, cls.fresh = chat_backend.Backend(), chat_backend.Backend()
 
     @classmethod
     def tearDownClass(cls):
         cls.backend.close()
+        cls.fresh.close()
 
     def replay(self, name, run, mode, **how):
-        """Each moment of the run, the backend's view beside chat_view's: [(moment, its differences)] of those that
-        differ."""
+        """Each moment of the run, the backend's view kept by `mode` beside the view read fresh: [(moment, its
+        differences)] of those that differ."""
         be, out = self.backend, []
         be.forget(run["channel"])
         for k, m in enumerate(chat_replay.moments(run, **how)):
             session = (m.session or {}).get("session")
             if m.below:                                    # (a row stored below the newest: ag never does)
                 be.forget(run["channel"])
-            want = chat_view.view(m.conn, run["channel"], session, m.at)
+            want = self.fresh.view(m.conn, run["channel"], session, m.at, mode="fresh")
             got = be.view(m.conn, run["channel"], session, m.at, mode=mode)
             d = chat_backend.differences(want, got)
             if d:
@@ -78,8 +81,6 @@ class RecordedRuns(unittest.TestCase):
                     self.assertEqual(self.replay(name, run, mode), [])
 
     def test_what_is_kept_moved_on_every_turn(self):
-        was = files.TAIL_TURNS, files.STEP_TURNS
-        files.TAIL_TURNS = files.STEP_TURNS = 1
         self.backend.steps(1, 1)
         try:
             for name, run in runs():
@@ -87,7 +88,6 @@ class RecordedRuns(unittest.TestCase):
                     with self.subTest(name, **how):
                         self.assertEqual(self.replay(name, run, "follow", **how), [])
         finally:
-            files.TAIL_TURNS, files.STEP_TURNS = was
             self.backend.steps(4, 8)
 
 
@@ -111,11 +111,12 @@ class LongSession(unittest.TestCase):
             ag_home._HOMES.clear()
             where.point_at(was[2])
         cls.whole = os.path.join(home, "ag", "context.db")
-        cls.backend = chat_backend.Backend()
+        cls.backend, cls.fresh = chat_backend.Backend(), chat_backend.Backend()
 
     @classmethod
     def tearDownClass(cls):
         cls.backend.close()
+        cls.fresh.close()
         shutil.rmtree(cls.tmp, True)
 
     def setUp(self):
@@ -142,7 +143,7 @@ class LongSession(unittest.TestCase):
         self.conn.commit()
 
     def same(self, mode="follow", start=None, stop=None):
-        want = chat_view.view(self.conn, self.channel, None, 2e9, start, stop)
+        want = self.fresh.view(self.conn, self.channel, None, 2e9, mode="fresh", start=start, stop=stop)
         got = self.backend.view(self.conn, self.channel, None, 2e9, mode=mode, start=start, stop=stop)
         self.assertEqual(chat_backend.differences(want, got), [], f"{mode} [{start}:{stop}]")
         return got

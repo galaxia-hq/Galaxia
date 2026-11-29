@@ -75,23 +75,14 @@ class SystemAgents(parts.Part):
         channel: str,
         group: Optional[str] = None,
         detail: Optional[bool] = None,
-        chat: Optional[bool] = None,
         actor: Optional[bool] = None,
     ) -> Stream:
-        """what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening,
-        its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at
-        once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; `chat`
-        false: no {chat} (the Details view's: {detail} alone); and, `actor`, {actor} -- the agent as the home
-        lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info,
-        default, terminals}: the harnesses' facts, as the home has them, and whether the platform runs agents'
-        terminals) at once and as the home changes (capability `chat`)"""
-        return self._call("agents.view", {
-            "channel": channel,
-            "group": group,
-            "detail": detail,
-            "chat": chat,
-            "actor": actor,
-        })
+        """the agent as it changes: `detail`, {detail} (agents.detail's) at once and as the agent changes; and,
+        `actor`, {actor} -- the agent as the home lists it (its session, its state, what it asks, what Esc took
+        back; null: none) -- and {harnesses} ({info, default, terminals}: the harnesses' facts, as the home has
+        them, and whether the platform runs agents' terminals) at once and as the home changes -- what Chat shows
+        of its conversation is Chat's backend's, of agents.events and agents.now (capability `chat`)"""
+        return self._call("agents.view", {"channel": channel, "group": group, "detail": detail, "actor": actor})
 
     def detail(self, channel: str, group: Optional[str] = None) -> Dict[str, Any]:
         """what ag recorded of the agent: its calls and reads, what is pending, its tasks and builds (the Details
@@ -134,17 +125,6 @@ class SystemAgents(parts.Part):
     def resize(self, channel: str, cols: int, rows: int) -> None:
         """the agent's terminal's new size (capability `chat`)"""
         return self._call("agents.resize", {"channel": channel, "cols": cols, "rows": rows})
-
-    def files(
-        self,
-        channel: str,
-        group: Optional[str] = None,
-        turn: Optional[int] = None,
-        cwd: Optional[str] = None,
-    ) -> Dict[str, Any]:
-        """the agent's latest turns and the files and commands of one -- `turn`'s, paths relative to `cwd`: {turns,
-        turns_from, turns_count, turn, files, commands, home} (capability `chat`)"""
-        return self._call("agents.files", {"channel": channel, "group": group, "turn": turn, "cwd": cwd})
 
     def events(
         self,
@@ -235,28 +215,6 @@ class SystemAgents(parts.Part):
         from Chat, as each came), ended, terminal: {open, shown, box, stopped_at, typed}, harness, esc_takes_back,
         queue_ends_with_process} -- null: the home lists no such agent (capability `chat`)"""
         return self._call("agents.now", {"channel": channel, "group": group})
-
-    def turns(self, channel: str, start: int, stop: int, group: Optional[str] = None) -> Dict[str, Any]:
-        """the agent's turns `start` to `stop` (not including it), as its view (agents.view's `chat`) has them --
-        that view has the latest alone: {turns, turns_from, turns_count} (capability `chat`)"""
-        return self._call("agents.turns", {"channel": channel, "start": start, "stop": stop, "group": group})
-
-    def file_changes(
-        self,
-        channel: str,
-        path: str,
-        since: float,
-        group: Optional[str] = None,
-        cwd: Optional[str] = None,
-    ) -> Dict[str, Any]:
-        """the agent's changes to the file since then (epoch seconds): {path, changes, home} (capability `chat`)"""
-        return self._call("agents.file_changes", {
-            "channel": channel,
-            "path": path,
-            "since": since,
-            "group": group,
-            "cwd": cwd,
-        })
 
     def image(self, row: int, call: str, group: Optional[str] = None) -> Dict[str, Any]:
         """the image a call's result holds, as stored in event `row`: {type, data (bytes)} (capability `chat`)"""

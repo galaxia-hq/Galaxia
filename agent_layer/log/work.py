@@ -1,5 +1,5 @@
-"""What an actor at work is doing, for its avatar to act out in the Chat view (the page's stages): the
-kind of call it is making, and how the calls it made ended.
+"""What an actor at work is doing, for its avatar to act out in the Chat view (the page's stages): the kind of call it
+is making (`doing`, a call's reading: events.py's `_read`) -- how its calls ended is Chat's backend's (view/work.ts).
 
 A call's kind is read from what its harness's rules say it does (harness_kit's Action, and its view's Shape), or for a
 shell command from the programs it runs:
@@ -29,9 +29,6 @@ ACTIONS = {Action.READ: "read", Action.SKILL: "read", Action.SEARCH: "search", A
            Action.EDIT: "edit", Action.ASK: "wait", Action.TASK: "wait", Action.DELEGATE: "team", Action.PUBLISH: "ship"}
 TEST = re.compile(r"\b(?:unittest|pytest|py\.test|nosetests|tox|jest|vitest|mocha|karma|rspec|phpunit|ctest)\b"
                   r"|\b(?:go|cargo|npm|yarn|pnpm|bun|deno|mix|dotnet|swift|make)\s+(?:run\s+)?test\b")
-# what a test run's output says when some failed: unittest's, pytest's, jest's, go's, cargo's
-TESTS_FAILED = re.compile(r"^FAILED\b|\bFAILED \(|\b[1-9]\d* (?:failed|errors?)\b|^FAIL\b|^--- FAIL|^not ok\b"
-                          r"|test result: FAILED", re.M)
 READS = {"cat", "sed", "head", "tail", "less", "more", "nl", "wc", "ls", "tree", "stat", "file", "diff", "cmp", "du",
          "df", "jq", "yq", "sqlite3", "psql", "mysql", "ps", "lsof", "pgrep", "pwd", "which", "whereis", "type",
          "realpath", "readlink", "basename", "dirname", "date", "env", "printenv", "uname", "hexdump", "xxd", "od",
@@ -116,29 +113,3 @@ def doing(action: Optional[str], view: Optional[dict] = None) -> str:
             and shell_changes(command, "/")[0]:
         return "edit"                                 # a Python script that writes files (its replacements)
     return next((k for k in KINDS if k in kinds), "run")
-
-
-def ok(kind: str, error: bool, output: str) -> bool:
-    """Whether a call of `kind` that ended so went well: not an error, and for tests none failed (a run piped
-    through `tail` exits as tail does)."""
-    return not error and not (kind == "test" and TESTS_FAILED.search(output or ""))
-
-
-def summary(calls: List[dict]) -> dict:
-    """What an actor's turn is doing, from its calls in order ({id, kind, ended (when its result came, None:
-    running; `seq`, the order results came in, apart from that), ok}): {doing: the kind of its newest call running (None: none), last: the kind of its newest
-    call, running or not (None: none yet), helpers: its subagents running, ended: its newest call ended
-    ({id, kind, ok, at}, None: none), failed: the calls that failed in a row, newest back}."""
-    running = [c for c in calls if c["ended"] is None]
-    done = [c for c in calls if c["ended"] is not None]
-    came = lambda c: (c["ended"], c.get("seq", 0))
-    last = max(done, key=came) if done else None
-    failed = 0
-    for c in sorted(done, key=came, reverse=True):
-        if c["ok"]:
-            break
-        failed += 1
-    return {"doing": running[-1]["kind"] if running else None, "last": calls[-1]["kind"] if calls else None,
-            "helpers": sum(1 for c in running if c["kind"] == "team"),
-            "ended": {"id": last["id"], "kind": last["kind"], "ok": last["ok"], "at": last["ended"]} if last else None,
-            "failed": failed}

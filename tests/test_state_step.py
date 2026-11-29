@@ -93,8 +93,9 @@ class TurnTest(unittest.TestCase):
         ch.call()
         state = ch.answered()
         self.assertEqual(state.status, StatusCode.IDLE)                  # its answer ended the turn
-        self.assertEqual((state.turn.n, state.turn.calls), (1, 2))
-        self.assertIsNotNone(state.turn.ended)
+        turn = state.memory["turn"]                                       # (the reducer's own: no ActorState's)
+        self.assertEqual((turn["n"], turn["calls"]), (1, 2))
+        self.assertIsNotNone(turn["ended"])
         self.assertEqual(ch.stored("agent_message").status, StatusCode.IDLE)   # stored whole by the next call
 
     def test_a_turn_stored_whole_is_over_by_its_last_message(self):
@@ -155,7 +156,7 @@ class EscTest(unittest.TestCase):
         state = ch.failed(data.HUNG_UP, "client closed request", reached="text")
         self.assertEqual((state.status, state.stopped), (StatusCode.STOPPED, "esc"))
         self.assertEqual(ch.turn("go on").status, StatusCode.RUNNING)    # the next message: a new turn
-        self.assertEqual(ch.state.turn.n, 2)
+        self.assertEqual(ch.state.memory["turn"]["n"], 2)
 
     def test_the_record_says_it_was_interrupted(self):
         ch = Channel()

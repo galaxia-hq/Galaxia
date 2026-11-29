@@ -12,6 +12,7 @@
 //         {id, op: "steps", tail, step}                                   what is kept moved on by these (heads.ts)
 //         {id, op: "save" | "load", agent, path}                          what is kept written to a file, or read back
 //         {id, op: "memory"}                                              the process's memory (process.memoryUsage)
+//         {id, op: "changes", agent, path, since, cwd}                    its changes to a file since (keep.ts's)
 //         {id, op: "files", agent, turn?, cwd}                            a turn's files (keep.ts's `files`), its
 //                                                                         view read on first: {turn, files, commands, home}
 //   out:  {ask, call: "events" | "body", args}   a page or a body, which the other side answers {answer, value | error}
@@ -23,7 +24,8 @@ import fs from "node:fs";
 import { createInterface } from "node:readline";
 import { AgentView } from "./agent.ts";
 import { steps } from "./heads.ts";
-import { turnFiles, type Read } from "./files.ts";
+import { fileChanges, turnFiles, type Read } from "./files.ts";
+import { windowed } from "./chat.ts";
 import os from "node:os";
 import type { AgentNow, Obj, Page, PageAsk, Source } from "./types.ts";
 
@@ -85,6 +87,17 @@ async function handle(m: Obj): Promise<unknown> {
     return { loaded: !!v, ms: performance.now() - t };
   }
   if (m.op === "memory") return process.memoryUsage();
+  if (m.op === "changes") {
+    // what the agent did to a file since a time (keep.ts's `changes`), its earlier turns read first
+    let v = views.get(agent);
+    if (!v) views.set(agent, (v = new AgentView(agent)));
+    await v.ready(source);
+    if (v.bare) await v.fill(source);
+    const all = await v.filesPlanOf(source, null);
+    const read: Read = async (a) => (await ask_("events", a)) as never;
+    const got = await fileChanges(read, all, String(m.path), Number(m.since), String(m.cwd ?? ""));
+    return { path: m.path, changes: got, home: os.homedir() };
+  }
   if (m.op === "files") {
     // a turn's files (keep.ts's `files`), of the agent's view kept -- read on to the newest first
     let v = views.get(agent);
@@ -93,10 +106,11 @@ async function handle(m: Obj): Promise<unknown> {
     if (v.bare) await v.fill(source);
     const turn = m.turn === null || m.turn === undefined ? null : Number(m.turn);
     const got = await v.filesPlanOf(source, turn);
-    if (!got.plan) return { turns: [], turn: null, files: [], commands: [], home: os.homedir() };
+    const turns = m.turns ? windowed({ turns: got.turns }) : {};
+    if (!got.plan) return { ...turns, turn: null, files: [], commands: [], home: os.homedir() };
     const read: Read = async (ask) => (await ask_("events", ask)) as never;
     const made = await turnFiles(read, got.plan, String(m.cwd ?? ""));
-    return { turn: got.plan.pick, ...made, home: os.homedir() };
+    return { ...turns, turn: got.plan.pick, ...made, home: os.homedir() };
   }
   const mode = String(m.mode || "follow");
   let v = mode === "first" || mode === "fresh" ? undefined : views.get(agent);

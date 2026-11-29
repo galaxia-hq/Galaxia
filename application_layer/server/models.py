@@ -1261,7 +1261,7 @@ class Files(Model):
 
 
 class Opening(Model):
-    """A turn sent and not stored yet (chat_view.py's `opening`): its message, the send it is, when it was sent, whether
+    """A turn sent and not stored yet (Chat's view's `opening`: its backend's, apps/chat/backend): its message, the send it is, when it was sent, whether
     the session has it (`seen`), not had for long (`unseen`), and stopped before its harness recorded anything."""
 
     text: str
@@ -1273,7 +1273,7 @@ class Opening(Model):
 
 
 class Current(Model):
-    """The latest turn's state (chat_view.py's `_state`): a turn opening, at work, asking the user, done, stopped short
+    """The latest turn's state (Chat's view's `current`): a turn opening, at work, asking the user, done, stopped short
     (`stopped`: how), or no turn yet; the turn it is ("opening": the opening); what it does, and its calls failing."""
 
     state: Literal["opening", "working", "asking", "done", "stopped", "idle"]
@@ -1285,7 +1285,7 @@ class Current(Model):
 
 
 class Waits(Model):
-    """What waits for the agent's next step (chat_view.py's `waiting`): held by its harness for its turn's end
+    """What waits for the agent's next step (Chat's view's `waiting`): held by its harness for its turn's end
     ("queued"), sent from Chat while it worked ("chat"), or in the platform's own queue for it ("platform")."""
 
     text: str
@@ -1294,8 +1294,8 @@ class Waits(Model):
 
 
 class ChatView(Model):
-    """What Chat shows of an actor's conversation, as the server made it from one read (the stream's `chat`:
-    chat_view.py's `view`)."""
+    """What Chat shows of an actor's conversation, as Chat's backend makes it of the agent's events (apps/chat/backend:
+    view/chat.ts; GET /api/chat)."""
 
     turns: List[Turn]
     """of its turns, those asked for -- the latest (files.py's WINDOW), unless others are: the first `turns_from`, of
@@ -1311,13 +1311,11 @@ class ChatView(Model):
 
 
 class StreamActor(Model):
-    """Another actor the page shows (the stream's `actor`): its agent (unless the stream was asked for none) and Chat's
-    view of it."""
+    """Another actor the page shows (the stream's `actor`): its agent."""
 
     gatherer: str
     channel: str
     agent: Maybe[Union[Agent, Failed]]
-    chat: Union[ChatView, Failed]
 
 
 class HomeChange(Model):
@@ -1345,12 +1343,11 @@ class HomePatch(Model):
 
 class Stream(Model):
     """The page's stream (/api/stream: server-sent events), each event's data by its name: `home`; with an actor, its
-    `chat` and `agent`; the page's other actors, each an `actor`."""
+    `agent`; the page's other actors, each an `actor`."""
 
     home: Maybe[Home]
     home_patch: Maybe[HomePatch] = Field(default=None, alias="home-patch")
     """the home's changes since the `home` or `home-patch` before"""
-    chat: Maybe[Union[ChatView, Failed]]
     agent: Maybe[Union[Agent, Failed]]
     actor: Maybe[StreamActor]
 

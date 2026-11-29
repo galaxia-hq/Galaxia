@@ -132,7 +132,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   },
   "agents.view": {
     where: "both",
-    params: ["channel", "group?", "detail?", "chat?", "actor?"],
+    params: ["channel", "group?", "detail?", "actor?"],
     capability: "chat",
     stream: true,
   },
@@ -146,7 +146,6 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   },
   "agents.type": { where: "both", params: ["channel", "data"], capability: "chat", stream: false },
   "agents.resize": { where: "both", params: ["channel", "cols", "rows"], capability: "chat", stream: false },
-  "agents.files": { where: "both", params: ["channel", "group?", "turn?", "cwd?"], capability: "chat", stream: false },
   "agents.events": {
     where: "both",
     params: [
@@ -191,13 +190,6 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
     stream: false,
   },
   "agents.now": { where: "both", params: ["channel", "group?"], capability: "chat", stream: true },
-  "agents.turns": { where: "both", params: ["channel", "start", "stop", "group?"], capability: "chat", stream: false },
-  "agents.file_changes": {
-    where: "both",
-    params: ["channel", "path", "since", "group?", "cwd?"],
-    capability: "chat",
-    stream: false,
-  },
   "agents.image": { where: "both", params: ["row", "call", "group?"], capability: "chat", stream: false },
   "agents.history": {
     where: "both",
@@ -769,7 +761,7 @@ export const TYPED: Readonly<{
     },
     "agents.view": {
       where: "both",
-      params: { channel: "string", "group?": "string", "detail?": "boolean", "chat?": "boolean", "actor?": "boolean" },
+      params: { channel: "string", "group?": "string", "detail?": "boolean", "actor?": "boolean" },
       returns: "object",
       capability: "chat",
       stream: true,
@@ -813,13 +805,6 @@ export const TYPED: Readonly<{
       where: "both",
       params: { channel: "string", cols: "integer", rows: "integer" },
       returns: "null",
-      capability: "chat",
-      stream: false,
-    },
-    "agents.files": {
-      where: "both",
-      params: { channel: "string", "group?": "string", "turn?": "integer", "cwd?": "string" },
-      returns: "object",
       capability: "chat",
       stream: false,
     },
@@ -875,20 +860,6 @@ export const TYPED: Readonly<{
       returns: "object",
       capability: "chat",
       stream: true,
-    },
-    "agents.turns": {
-      where: "both",
-      params: { channel: "string", start: "integer", stop: "integer", "group?": "string" },
-      returns: "object",
-      capability: "chat",
-      stream: false,
-    },
-    "agents.file_changes": {
-      where: "both",
-      params: { channel: "string", path: "string", since: "number", "group?": "string", "cwd?": "string" },
-      returns: "object",
-      capability: "chat",
-      stream: false,
     },
     "agents.image": {
       where: "both",

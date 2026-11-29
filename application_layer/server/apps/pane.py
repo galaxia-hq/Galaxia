@@ -6,9 +6,10 @@ AgentAPI call, or the same function of agent_pane.py where the route does more. 
 not only those attached to its instance: an agent's group is the call's `group`, else the group of the agent's session
 (started from the platform), else the instance's.
 
-    agents.view           the stream's `chat` and `agent` (api/stream.py): agent_pane's chat_of, detail_of, signature,
-                          woken by the server's hub as the page's stream is; and (`actor`) the agent as the stream's
-                          `home` lists it, with the harnesses' facts (`listed`: the host's home_view, the server's)
+    agents.view           the agent's detail (api/stream.py's `agent`: agent_pane's detail_of, signature), woken by
+                          the server's hub as the page's stream is; and (`actor`) the agent as the stream's `home`
+                          lists it, with the harnesses' facts (`listed`: the host's home_view, the server's) -- what
+                          Chat shows of its conversation is Chat's backend's (step 11b: of agents.events and agents.now)
     agents.detail         GET /api/agent: AgentAPI's detail
     agents.send           POST /api/send (Chat's own: the user's message, its `cid`): AgentAPI's send -- calls.py's
                           `_send` hands an app asking `chat` here
@@ -16,14 +17,12 @@ not only those attached to its instance: an agent's group is the call's `group`,
     agents.terminal       POST /api/terminal (`open`: AgentAPI's open_terminal; else one open resized, as the page sizes
                           one opened elsewhere), then GET /api/terminal: agent_pane's terminal_output
     agents.type, resize   POST /api/terminal/input, /resize: AgentAPI's type, resize
-    agents.turns          the earlier turns of agents.view's `chat`: AgentAPI's chat_view, of those turns
     agents.events         a page of its events: AgentAPI's events (step 11b: what Chat's backend makes its view of)
     agents.watch_events   its events as they are stored: AgentAPI's events from a cursor, woken by the server's hub
     agents.event_body     one body of an event, whole: AgentAPI's event_body
     agents.now            what is its own now and not an event, as the home lists it: its record in the host's home
                           read (home.watch's, the Sidebar's) as AgentAPI's AgentNow; AgentAPI's agent_now without one
-    agents.files          GET /api/files, /api/files/changes, /api/image: AgentAPI's files, file_changes, image
-    file_changes, image
+    agents.image          GET /api/image: AgentAPI's image
     agents.history        GET /api/history (the Messages view): AgentAPI's agent_history
     agents.context        GET /api/context (Details): AgentAPI's read
     agents.rename         POST /api/name: AgentAPI's rename
@@ -108,15 +107,12 @@ def _keepalive() -> float:
 
 
 def view(c: Any, a: dict) -> Streamed:
-    """What Chat shows of the agent as it changes (module doc): {chat} at once and each time it changes -- also as time
-    alone changes it, looked at every KEEPALIVE -- and, `detail`, {detail} at once and each time the agent changes;
-    `chat` false, no {chat} (the Details view's: what Chat shows is not read for it); and, `actor`, {actor} (the agent
-    as the home lists it: `listed`) and {harnesses} at once and each time the home does, or time alone changes it
-    (Running, Idle). Refused asking none of them."""
+    """The agent as it changes (module doc): `detail`, {detail} at once and each time the agent changes; and, `actor`,
+    {actor} (the agent as the home lists it: `listed`) and {harnesses} at once and each time the home does, or time
+    alone changes it (Running, Idle), looked at every KEEPALIVE. Refused asking neither."""
     channel, group, detail, actor = str(a["channel"]), group_of(c, a), bool(a.get("detail")), bool(a.get("actor"))
-    chat = a.get("chat") is not False
-    if not (chat or detail or actor):
-        raise AppError("agents.view: none of `chat`, `detail` and `actor` asked for", 400)
+    if not (detail or actor):
+        raise AppError("agents.view: neither `detail` nor `actor` asked for", 400)
     hub = getattr(c.host, "hub", None)
     every = _keepalive() if hub is not None else LOOK_EVERY
     held: list = []                                  # its watch on the hub, once the stream runs: woken to cancel
@@ -139,11 +135,9 @@ def view(c: Any, a: dict) -> Streamed:
                     woken = home = changed = True
                 reads = []
                 # the agent as the home lists it first: what says it can be messaged (Chat's message box), a read of the
-                # home every stream shares -- never held behind its conversation's, which a session's first read makes
+                # home every stream shares
                 if actor and (home or not woken):
                     reads.append(lambda: listed(c, group, channel, woken))
-                if chat and (changed or not woken):  # unwoken: time alone may have changed it
-                    reads.append(lambda: [("chat", agent_pane.chat_of(c.agents, group, channel))])
                 if detail and changed:
                     reads.append(lambda: [("detail", agent_pane.detail_of(c.agents, group, channel))])
                 for read in reads:
@@ -304,15 +298,6 @@ def save(c: Any, a: dict) -> dict:
                                      version=str(a.get("version") or ""))
 
 
-def _turns(c: Any, a: dict) -> dict:
-    """The agent's turns `start` to `stop`, as its view (`agents.view`'s `chat`) has them: {turns, turns_from,
-    turns_count} -- the earlier turns of a long conversation, its view having the latest alone."""
-    got = c.agents.chat_view(_channel(a), group=group_of(c, a), turns_from=int(a["start"]), turns_to=int(a["stop"]))
-    if "error" in got:
-        raise AppError(str(got["error"]), 500)
-    return {k: got.get(k) for k in ("turns", "turns_from", "turns_count")}
-
-
 def _channel(a: dict) -> str:
     return str(a["channel"])
 
@@ -466,15 +451,10 @@ CALLS: Dict[str, Callable[[Any, dict], Any]] = {
     "agents.terminal": terminal,
     "agents.type": type_,
     "agents.resize": resize,
-    "agents.turns": lambda c, a: _turns(c, a),
     "agents.events": events,
     "agents.watch_events": watch_events,
     "agents.event_body": event_body,
     "agents.now": now,
-    "agents.files": lambda c, a: c.agents.files(_channel(a), group=group_of(c, a), turn=a.get("turn"),
-                                                cwd=str(a.get("cwd") or "")),
-    "agents.file_changes": lambda c, a: c.agents.file_changes(_channel(a), str(a["path"]), float(a["since"]),
-                                                              group=group_of(c, a), cwd=str(a.get("cwd") or "")),
     "agents.image": image,
     "agents.history": lambda c, a: c.agents.agent_history(_channel(a), int(a["first"]), a.get("last"),
                                                           group=group_of(c, a)),

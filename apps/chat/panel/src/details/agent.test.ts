@@ -20,8 +20,8 @@ describe("the agent's detail, followed", () => {
     const took: [string, unknown][] = [];
     followAgents([ONE, TWO], (actor, agent) => took.push([actor, agent]));
     expect(fake.made("agents.view")).toEqual([
-      { channel: "c1", group: "demo", detail: true, chat: false },
-      { channel: "c2", group: "demo", detail: true, chat: false },
+      { channel: "c1", group: "demo", detail: true },
+      { channel: "c2", group: "demo", detail: true },
     ]);
     const first = anAgent({ channel: "c1" });
     fake.streams("agents.view")[0].push({ detail: first });
@@ -42,7 +42,7 @@ describe("the agent's detail, followed", () => {
     expect(fake.streams("agents.view")[0].closed).toBe(true);
     expect(followedNow()).toEqual([TWO]);
     const waiting = agentOf(ONE); // a pane's new actor, before the page follows it
-    expect(fake.stream("agents.view").args).toEqual({ channel: "c1", group: "demo", detail: true, chat: false });
+    expect(fake.stream("agents.view").args).toEqual({ channel: "c1", group: "demo", detail: true });
     const got = anAgent({ channel: "c1" });
     fake.push("agents.view", { detail: got });
     await expect(waiting).resolves.toEqual(got);

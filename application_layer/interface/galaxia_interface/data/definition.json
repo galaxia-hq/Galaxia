@@ -921,11 +921,11 @@
     },
     "agents.view": {
       "where": "both",
-      "params": {"channel": "string", "group?": "string", "detail?": "boolean", "chat?": "boolean", "actor?": "boolean"},
+      "params": {"channel": "string", "group?": "string", "detail?": "boolean", "actor?": "boolean"},
       "returns": "object",
       "capability": "chat",
       "stream": true,
-      "doc": "what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening, its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; `chat` false: no {chat} (the Details view's: {detail} alone); and, `actor`, {actor} -- the agent as the home lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info, default, terminals}: the harnesses' facts, as the home has them, and whether the platform runs agents' terminals) at once and as the home changes"
+      "doc": "the agent as it changes: `detail`, {detail} (agents.detail's) at once and as the agent changes; and, `actor`, {actor} -- the agent as the home lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info, default, terminals}: the harnesses' facts, as the home has them, and whether the platform runs agents' terminals) at once and as the home changes -- what Chat shows of its conversation is Chat's backend's, of agents.events and agents.now"
     },
     "agents.detail": {
       "where": "both",
@@ -974,14 +974,6 @@
       "stream": false,
       "doc": "the agent's terminal's new size"
     },
-    "agents.files": {
-      "where": "both",
-      "params": {"channel": "string", "group?": "string", "turn?": "integer", "cwd?": "string"},
-      "returns": "object",
-      "capability": "chat",
-      "stream": false,
-      "doc": "the agent's latest turns and the files and commands of one -- `turn`'s, paths relative to `cwd`: {turns, turns_from, turns_count, turn, files, commands, home}"
-    },
     "agents.events": {
       "where": "both",
       "params": {"channel": "string", "group?": "string", "after?": "integer", "before?": "integer", "types?": "array", "skip?": "array", "turns?": "integer", "limit?": "integer", "preview?": "integer", "stored?": "boolean", "reads_after?": "integer", "cwd?": "string", "calls?": "array"},
@@ -1013,22 +1005,6 @@
       "capability": "chat",
       "stream": true,
       "doc": "what is the agent's now and not an event, as the home lists it -- the record home.watch carries to the Sidebar, as AgentAPI's AgentNow: items {now} at once and each time it changes -- {agent, group, status (the page's word), code (the state's own), turn_over, running, stopped, cut_off, cut, stop, failing, asking, background, taken_back, queued (the runtime's queue for its terminal), sent (the messages sent from Chat, as each came), ended, terminal: {open, shown, box, stopped_at, typed}, harness, esc_takes_back, queue_ends_with_process} -- null: the home lists no such agent"
-    },
-    "agents.turns": {
-      "where": "both",
-      "params": {"channel": "string", "start": "integer", "stop": "integer", "group?": "string"},
-      "returns": "object",
-      "capability": "chat",
-      "stream": false,
-      "doc": "the agent's turns `start` to `stop` (not including it), as its view (agents.view's `chat`) has them -- that view has the latest alone: {turns, turns_from, turns_count}"
-    },
-    "agents.file_changes": {
-      "where": "both",
-      "params": {"channel": "string", "path": "string", "since": "number", "group?": "string", "cwd?": "string"},
-      "returns": "object",
-      "capability": "chat",
-      "stream": false,
-      "doc": "the agent's changes to the file since then (epoch seconds): {path, changes, home}"
     },
     "agents.image": {
       "where": "both",

@@ -55,12 +55,12 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import harness_kit
 
-from agent_layer.api.types import ActorState, Ask, AskKind, Failing, Option, StatusCode, Task, Turn
+from agent_layer.api.types import ActorState, Ask, AskKind, Failing, Option, StatusCode, Task
 from agent_layer.log.data import APP_RECORDS, GOES_ON, HUNG_UP, OVER, RECORDS, STREAMING, TOLD
 
 STALE_SECONDS = 1800             # an unfinished turn with no process known to run: over, after this long
 UNSEEN_SECONDS = 15.0            # a message from Chat its harness has not had this long: not seen (its terminal may ask
-                                 # something first: chat_view.py's), no longer shown at work (`_sent_pending`)
+                                 # something first: Chat's view's), no longer shown at work (`_sent_pending`)
 GIVE_UP_SECONDS = 90             # a failed call with no try since: given up (Claude Code waits at most ~40 s between
                                  # its tries)
 GIVE_UP_LONG = 600               # the same for an error answered, where its record could still say (Retry-After)
@@ -486,12 +486,7 @@ def seen(state: Tracked, memory: Dict[str, Any], now: float, outside: Optional[O
 
 def _made(state: Tracked, memory: Dict[str, Any], said: Dict[str, Any]) -> Tracked:
     m = memory
-    turn = None
-    if m["turn"]:
-        t = m["turn"]
-        turn = Turn(n=t.get("n", 0), began=t.get("began") or 0.0, ended=t.get("ended"), message=t.get("message") or "",
-                    rows=(t.get("first") or 0, t.get("last") or 0), calls=t.get("calls", 0), stopped=said["stopped"])
-    return Tracked(agent=state.agent, v=state.v, status=said["status"], turn=turn, asking=said["asking"],
+    return Tracked(agent=state.agent, v=state.v, status=said["status"], asking=said["asking"],
                    failing=said["failing"], stopped=said["stopped"], queued=[q["words"] for q in said["held"]],
                    background=said["background"], recap=m["recap"], memory=memory, due=said["due"])
 

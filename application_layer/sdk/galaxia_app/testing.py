@@ -114,7 +114,6 @@ class FakePlatform:
         self.closed: List[str] = []
         self.badges: Dict[Tuple[str, str, str], dict] = {}
         self.status: Dict[str, dict] = {}
-        self.views: Dict[str, dict] = {}
         self.details: Dict[str, dict] = {}
         self.terminals: Dict[str, dict] = {}
         self.typed: List[Tuple[str, bytes]] = []
@@ -396,14 +395,12 @@ class FakePlatform:
 
     def _agents_view(self, inst, args, incoming):
         channel, detail = str(args["channel"]), bool(args.get("detail"))
-        chat = args.get("chat") is not False                                  # (false: the detail alone)
 
         def items():
             seen: Dict[str, Any] = {}
             while not incoming.cancelled.is_set():
                 with self.lock:
-                    now = {**({"chat": self.views.get(channel, {})} if chat else {}),
-                           **({"detail": self.details.get(channel, {})} if detail else {})}
+                    now = {"detail": self.details.get(channel, {})} if detail else {}
                 for name, value in now.items():
                     if seen.get(name) != value:
                         seen[name] = value
@@ -493,12 +490,10 @@ class FakePlatform:
     def _agents_detail(self, inst, args, _):
         return self.details.get(str(args["channel"]), {})
 
-    def set_view(self, channel: str, view: dict, detail: Optional[dict] = None) -> None:
-        """What agents.view tells of `channel` (and its detail), told again to its streams."""
+    def set_detail(self, channel: str, detail: dict) -> None:
+        """What agents.view tells of `channel`'s detail, told again to its streams."""
         with self.changed:
-            self.views[channel] = view
-            if detail is not None:
-                self.details[channel] = detail
+            self.details[channel] = detail
             self.changed.notify_all()
 
     def _agents_terminal(self, inst, args, incoming):

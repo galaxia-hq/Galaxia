@@ -394,18 +394,16 @@ export interface paths {
     /**
      * Stream
      * @description Server-sent events, until the page goes: `home` (data.home()) and, with `gatherer` and `channel`, `agent`
-     *     (data.agent(G, C)) and `chat` (what Chat shows of it: chat_view.py's `view`, made from one read) at once -- `chat`
-     *     first, each sent as soon as it is read -- then again each time they change; `chat` also as time alone changes it
-     *     (a send not seen for long), checked every KEEPALIVE.
+     *     (data.agent(G, C)) at once -- each sent as soon as it is read -- then again each time they change. What Chat shows
+     *     of an actor's conversation is not here: Chat's backend makes it (`chat/<agent>/watch`, apps/chat).
      *
      *     Woken by ag's notifications or the fallback check (live.py) -- what the harness's own record of a session says (the
      *     user writing to it as it works, a question answered in its terminal, Esc) among them, as ag's hook records it --
      *     and every KEEPALIVE seconds a comment, or `home` if the time alone changed it (Running/Idle). `also` (JSON
      *     [[G2, C2], ...]): the page's other actors, its other panes, each sent the same way as `actor` {gatherer, channel,
-     *     agent, chat}: one stream for all a page shows, as a browser keeps few open. `chat` false (`chat=0`): no `chat`, nor
-     *     an actor's -- Chat follows its actors itself, through the page's `galaxia` (agents.view); `agent` false (`agent=0`):
-     *     no `agent`, nor an actor's -- the page follows each agent's detail through its `galaxia` (agents.view, `chat` false:
-     *     the Details view's), not read twice. Both false (the page's own): the home alone, no `actor`.
+     *     agent}: one stream for all a page shows, as a browser keeps few open. `agent` false (`agent=0`): no `agent`, nor an
+     *     actor's -- the page follows each agent's detail through its `galaxia` (agents.view: the Details view's), not read
+     *     twice: the home alone, no `actor` (the page's own).
      */
     get: operations["stream_api_stream_get"];
     put?: never;
@@ -516,6 +514,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/chat": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Chat
+     * @description Chat's backend's view of the actor C of group G (chat/<C>): of its turns `start` to `stop` (none: the latest).
+     */
+    get: operations["chat_api_chat_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/files": {
     parameters: {
       query?: never;
@@ -525,7 +543,7 @@ export interface paths {
     };
     /**
      * Files
-     * @description files.files(G, C, N, D): the actor's turns and the files of each (the turn N's, in the directory D).
+     * @description Chat's backend's files of the actor's turn N (chat/<C>/files; none: the latest), its paths read from D.
      */
     get: operations["files_api_files_get"];
     put?: never;
@@ -545,7 +563,7 @@ export interface paths {
     };
     /**
      * Changes
-     * @description files.changes(G, C, P, S, D): the actor's changes to the file P since S (seconds).
+     * @description Chat's backend's changes of the actor's to the file P since S (seconds; chat/<C>/changes).
      */
     get: operations["changes_api_files_changes_get"];
     put?: never;
@@ -1958,8 +1976,8 @@ export interface components {
     };
     /**
      * ChatView
-     * @description What Chat shows of an actor's conversation, as the server made it from one read (the stream's `chat`:
-     *     chat_view.py's `view`).
+     * @description What Chat shows of an actor's conversation, as Chat's backend makes it of the agent's events (apps/chat/backend:
+     *     view/chat.ts; GET /api/chat).
      */
     ChatView: {
       /**
@@ -2037,7 +2055,7 @@ export interface components {
     };
     /**
      * Current
-     * @description The latest turn's state (chat_view.py's `_state`): a turn opening, at work, asking the user, done, stopped short
+     * @description The latest turn's state (Chat's view's `current`): a turn opening, at work, asking the user, done, stopped short
      *     (`stopped`: how), or no turn yet; the turn it is ("opening": the opening); what it does, and its calls failing.
      */
     Current: {
@@ -2611,7 +2629,7 @@ export interface components {
     };
     /**
      * Opening
-     * @description A turn sent and not stored yet (chat_view.py's `opening`): its message, the send it is, when it was sent, whether
+     * @description A turn sent and not stored yet (Chat's view's `opening`: its backend's, apps/chat/backend): its message, the send it is, when it was sent, whether
      *     the session has it (`seen`), not had for long (`unseen`), and stopped before its harness recorded anything.
      */
     Opening: {
@@ -2936,26 +2954,23 @@ export interface components {
     /**
      * Stream
      * @description The page's stream (/api/stream: server-sent events), each event's data by its name: `home`; with an actor, its
-     *     `chat` and `agent`; the page's other actors, each an `actor`.
+     *     `agent`; the page's other actors, each an `actor`.
      */
     Stream: {
       home?: components["schemas"]["Home"];
       /** @description the home's changes since the `home` or `home-patch` before */
       "home-patch"?: components["schemas"]["HomePatch"];
-      chat?: components["schemas"]["ChatView"] | components["schemas"]["Failed"];
       agent?: components["schemas"]["Agent"] | components["schemas"]["Failed"];
       actor?: components["schemas"]["StreamActor"];
     };
     /**
      * StreamActor
-     * @description Another actor the page shows (the stream's `actor`): its agent (unless the stream was asked for none) and Chat's
-     *     view of it.
+     * @description Another actor the page shows (the stream's `actor`): its agent.
      */
     StreamActor: {
       gatherer: string;
       channel: string;
       agent?: components["schemas"]["Agent"] | components["schemas"]["Failed"];
-      chat: components["schemas"]["ChatView"] | components["schemas"]["Failed"];
     };
     /**
      * TakenBack
@@ -3118,7 +3133,7 @@ export interface components {
     };
     /**
      * Waits
-     * @description What waits for the agent's next step (chat_view.py's `waiting`): held by its harness for its turn's end
+     * @description What waits for the agent's next step (Chat's view's `waiting`): held by its harness for its turn's end
      *     ("queued"), sent from Chat while it worked ("chat"), or in the platform's own queue for it ("platform").
      */
     Waits: {
@@ -3532,7 +3547,6 @@ export interface operations {
         gatherer?: string | null;
         channel?: string | null;
         also?: string | null;
-        chat?: boolean;
         agent?: boolean;
       };
       header?: never;
@@ -3667,6 +3681,31 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Transcript"] | components["schemas"]["Failed"];
+        };
+      };
+    };
+  };
+  chat_api_chat_get: {
+    parameters: {
+      query: {
+        gatherer: string;
+        channel: string;
+        start?: number | null;
+        stop?: number | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ChatView"] | components["schemas"]["Failed"];
         };
       };
     };
