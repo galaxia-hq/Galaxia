@@ -91,6 +91,8 @@ export interface AppPanel {
 export interface Frames {
   readonly here: Pane;
   readonly others: readonly OtherPane[];
+  /** the panes beside held out of sight for a tab not shown */
+  readonly held: readonly OtherPane[];
   readonly apps: readonly AppPanel[];
 }
 

@@ -19,6 +19,7 @@ import { drawNewTab } from "./new-tab";
 import { isAway, keyNow, selectedTask, shownPanels, taskKey, tasksLaidOut } from "./open";
 import { offeredMenu } from "./popups";
 import { rememberTask, taskLayout } from "./remember";
+import { sweepHeldPanes } from "./render";
 import * as store from "../../core/store/layout";
 import { paneMinimized } from "./top";
 import type { Actor, AppItem } from "./types";
@@ -91,6 +92,7 @@ export function startPlacing(): void {
     openBeside: openTaskHereBeside,
     listed: () => {
       sweepKept();
+      sweepHeldPanes(); // (the panes beside held for a tab, as its apps' panels)
       if (state.home) renderAgents();
     },
     blank: drawNewTab, // a tab showing nothing: its new-tab page (new-tab.ts)

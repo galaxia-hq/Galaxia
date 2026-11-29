@@ -10,8 +10,11 @@ import { NARROW, drawWho, topRow, watchTop } from "./heads";
 import { isAt, L, maxPanes, frames, renderAgents, snap, state } from "./link";
 import * as model from "../../core/model/layout";
 import { newPane } from "./pane";
-import { paneFrame, paneGone } from "../../core/page/frames";
+import { heldGone, paneBack, paneFrame, paneGone, paneHeld } from "../../core/page/frames";
+import { keptToDrop, tabHolding } from "./kept";
+import { KEPT_TABS, keptFor } from "./app-panels";
 import {
+  keyNow,
   actorPanes,
   allPanes,
   appSelected,
@@ -34,7 +37,7 @@ import { rememberTask } from "./remember";
 import * as store from "../../core/store/layout";
 import { setViewHere } from "./show";
 import type { OtherPane, Pane } from "./types";
-import { placeWork, workClosed } from "./work-area";
+import { placeWork, workClosed, workPlacer } from "./work-area";
 import * as I from "./items";
 
 /** A plan being rendered: a task of apps alone shown by it, its panels still opening, is not left (appsOnlyLeft). */
@@ -66,7 +69,10 @@ function layOut(plan: Plan, firstKept: boolean): Promise<unknown> | null {
   );
   store.update(
     model.setPanes,
-    plan.others.map((o) => ({ g: o.g, c: o.c, ...(o.view ? { view: o.view } : {}) })),
+    plan.others.map((o) => {
+      const held = heldPane(o.g, o.c); // (held for this tab: shown again as it is, its id and width its own)
+      return { ...(held ? { id: held.id, size: held.size } : {}), g: o.g, c: o.c, ...(o.view ? { view: o.view } : {}) };
+    }),
   );
   // this page's own pane out of sight, or in sight again, before anything is placed: a panel placed in sight is put in
   // its task's arrangement (work.ts)
@@ -112,7 +118,9 @@ export function renderPanes(): void {
     }
   want.forEach((o, i) => {
     if (!o.id || frames.others.some((p) => p.id === o.id)) return;
-    addPane(o.id, Math.min(i, frames.others.length));
+    const held = frames.held.find((p) => p.id === o.id);
+    if (held) backPane(held, Math.min(i, frames.others.length));
+    else addPane(o.id, Math.min(i, frames.others.length));
     changed = true;
   });
   if (changed) {
@@ -150,18 +158,71 @@ export async function paneGiven(p: Pane): Promise<void> {
 export function goneHere(k: string | null): void {
   if (k && !shownPanels().some((s) => s.key === k)) store.update(model.closeHere, k);
 }
-// its frame gone (its page, and its terminal's stream; the session stays); the focus, if it had it, to the pane before
+// its frame gone (its page, and its terminal's stream; the session stays) -- or, a tab not shown holding its task (the
+// tab just left), held out of sight with its frame as it is, as an app's panel is (keepPaneForTab); the focus, if it had
+// it, to the pane before
 function dropPane(p: OtherPane): void {
   const i = frames.others.indexOf(p);
   if (i < 0) return;
   queueMicrotask(() => goneHere(state.home ? taskKey(p.g, p.c) : null));
-  paneGone(p);
-  frameGone(p); // (its Chat panel's)
+  const tab = keepingTab(p);
+  if (tab) {
+    paneHeld(p, tab); // (its entry the store's held panes')
+    p.node.classList.add("lay-held");
+    keptFor(tab);
+    queueMicrotask(sweepHeldPanes); // (the cap: a tab left before the latest ones, its panes closed)
+  } else {
+    paneGone(p);
+    frameGone(p); // (its Chat panel's)
+    p.node.remove();
+  }
   framesChanged(); // (the others' told: alone now, maybe)
-  p.node.remove();
   p.watch?.disconnect();
   topRow(p, null);
   if (focusedPane() === p) focusPane(frames.others[i - 1] || frames.here);
+}
+// A PANE BESIDE KEPT FOR ITS TAB, as an app's panel is (app-panels.ts's keepForTab): no longer wanted in the tab shown,
+// its task held by a tab not shown -- the tab just left -- it is held out of sight, its Chat's frame as it is (where the
+// reader left its conversation), and shown as it is when that tab is shown again (renderPanes: the plan wants its actor
+// beside again, given its id). Held for the KEPT_TABS tabs left latest, as the apps' panels are; one whose task no tab
+// not shown holds any longer closed (sweepHeldPanes).
+const keepingTab = (p: OtherPane): string | null => {
+  if (snap() || !workPlacer || !state.home) return null;
+  const l = store.now();
+  return tabHolding(l.tabs, l.current, taskKey(p.g, p.c), keyNow);
+};
+/** The pane held for actor `c` of `g`, if one is. */
+const heldPane = (g: string, c: string): OtherPane | undefined => frames.held.find((p) => isAt([p.g, p.c], g, c));
+// a pane held out of sight shown again at place `at` among the panes beside: placed first, then shown (place.ts)
+function backPane(p: OtherPane, at: number): void {
+  const next = frames.others[at];
+  paneBack(p, at);
+  p.node.classList.add("lay-away");
+  p.node.classList.remove("lay-held");
+  if (p.node.nextElementSibling !== (next ? next.node : null))
+    document.getElementById("panes")!.insertBefore(p.node, next ? next.node : null); // (where it goes now)
+  watchTop(p.head, p);
+  framesChanged(); // (it and the others told: beside each other again)
+  void paneGiven(p);
+}
+/** The panes held for a tab that no longer holds their task, or for a tab left before the KEPT_TABS left latest: closed. */
+export function sweepHeldPanes(): void {
+  const held = frames.held;
+  if (!held.length || !workPlacer || workPlacer.tabs.busy()) return; // (a tab being shown: swept once it is)
+  const drop = new Set(
+    keptToDrop(
+      held.map((p) => ({ id: p.id, tab: keepingTab(p) })),
+      new Map(Object.entries(store.layoutState().tabsLeft)),
+      KEPT_TABS,
+    ),
+  );
+  for (const p of [...held])
+    if (drop.has(p.id)) {
+      paneGone(p);
+      heldGone(p.id);
+      frameGone(p);
+      p.node.remove();
+    }
 }
 /** An actor's pane closed (its ×, its task left, a tab cleared): no longer wanted. */
 export function closePane(p: Pane): void {

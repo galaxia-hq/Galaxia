@@ -220,7 +220,7 @@ function destroyAppPanel(p: AppPanel): void {
 // (renderApps), with no frame to load. `p.kept`: the tab it is kept for. The panels of the KEPT_TABS tabs left latest are
 // kept so, those of a tab left before them closed; a panel whose task no tab not shown holds any longer (its task closed,
 // its tab closed or emptied, the task shown and not wanted) closed, unless its agent is at work.
-const KEPT_TABS = 3;
+export const KEPT_TABS = 3;
 // (the store's: each tab's id -> the order its panels were last kept in, 1, 2, ...; and how many times panels were kept)
 const tabsLeft = () => new Map(Object.entries(store.layoutState().tabsLeft));
 const tabKeeping = (p: AppPanel): string | null => {
@@ -228,13 +228,17 @@ const tabKeeping = (p: AppPanel): string | null => {
   const l = store.now();
   return tabHolding(l.tabs, l.current, appPaneTask(p), keyNow);
 };
+/** Tab `tab`'s panels kept now: it the tab left latest (its panels, and its panes beside: render.ts's). */
+export function keptFor(tab: string): void {
+  const count = store.layoutState().keptCount + 1;
+  store.setLayoutState({ keptCount: count, tabsLeft: { ...store.layoutState().tabsLeft, [tab]: count } });
+}
 function keepForTab(p: AppPanel): boolean {
   if (snap() || !workPlacer) return false;
   const tab = tabKeeping(p);
   if (!tab) return false;
   p.kept = tab;
-  const count = store.layoutState().keptCount + 1;
-  store.setLayoutState({ keptCount: count, tabsLeft: { ...store.layoutState().tabsLeft, [tab]: count } });
+  keptFor(tab);
   p.held = true; // (holdAppPane's, but the row laid out once: renderApps, after)
   unselectApp(p.instance.id);
   p.node.hidden = true;

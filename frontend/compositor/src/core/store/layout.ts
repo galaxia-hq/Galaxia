@@ -9,7 +9,8 @@
 // - `selected`: the actor of the page's own pane, `hereView` the view it shows (the page's choice, kept so), `hereSize`
 //   its width among the panes;
 // - `apps`: the apps' panels open -- shown, or held out of sight (while a tab not shown holds their task, or their agent
-//   is at work) -- and the tabs whose panels are kept so (`tabsLeft`); the instances the page knows (`instances`);
+//   is at work) -- the panes beside held so (`heldPanes`), and the tabs whose panels are kept so (`tabsLeft`); the
+//   instances the page knows (`instances`);
 // - `opened`: the actors whose turn a pane's Chat saw opened before ag stored it; `top`, the panes' heads' height;
 //   `checked`, the panes kept opened again; `list`, the list's column's shape and whether it is hidden.
 //
@@ -37,6 +38,9 @@ export interface LayoutState {
   /** the page's own pane's width among the panes */
   hereSize: number;
   apps: AppOpen[];
+  /** the panes beside held out of sight while a tab not shown holds their task (`kept`: that tab), their frames as they
+   * are: shown as they were when that tab is */
+  heldPanes: (M.PaneKept & { id: string; kept: string })[];
   /** each tab's id -> the order its app panels were last kept in (1, 2, ...), and how many times panels were kept */
   tabsLeft: Record<string, number>;
   keptCount: number;
@@ -54,6 +58,7 @@ const initial = (): LayoutState => ({
   hereView: "files",
   hereSize: 1,
   apps: [],
+  heldPanes: [],
   tabsLeft: {},
   keptCount: 0,
   instances: {},

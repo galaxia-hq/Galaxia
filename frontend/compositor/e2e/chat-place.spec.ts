@@ -4,9 +4,10 @@
 // another actor shown in its pane by ⌥ and this one again, the pane minimized and shown whole, new turns come while it
 // was away, its window made narrower. Read to its end: at its end, the new turns too. Further up: the same turn where
 // it was -- by the turn, not by the pixels: what is drawn around it may have changed -- its earlier turns pulled in still
-// drawn. (Its pane out of sight and shown again: chat-place-shown.spec.ts.)
-import type { Page } from "@playwright/test";
-import { chat, chatAs, expect, oneProcess, test } from "./test";
+// drawn. A pane beside the page's own the same: its screen tab left and shown again, the pane held out of sight
+// meanwhile, its frame as it is. (Its pane out of sight and shown again: chat-place-shown.spec.ts.)
+import type { FrameLocator, Page } from "@playwright/test";
+import { chat, chatAs, expect, oneProcess, paneChat, test } from "./test";
 import { AT, CLAUDE, CODEX, openActor } from "./home";
 import { addNotepad } from "./task-home";
 import { side } from "./sidebar";
@@ -14,7 +15,12 @@ import { side } from "./sidebar";
 oneProcess(); // (wheels and pulls across frames: e2e/test.ts)
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
-const talk = (page: Page) => chat(page).locator("#main .fl-talk");
+/** A pane's Chat: the page's own pane's (`chat`), or another's. */
+type At = (page: Page) => FrameLocator;
+const talk = (page: Page, at: At = chat) => at(page).locator("#main .fl-talk");
+/** The Chat of the pane beside the page's own. */
+const beside: At = (page) => paneChat(page.locator("#panes > .pane:not(#pane-here):not(.lay-held)").first());
+const BESIDE = process.platform === "darwin" ? "Meta" : "Control";
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
 
@@ -26,8 +32,8 @@ interface Place {
 }
 /** Where the reader is: how far from its end, the first turn whose bottom is in sight and how far below the box's top
  * its top is, and the turns drawn. */
-const placeOf = (page: Page): Promise<Place> =>
-  talk(page).evaluate((n) => {
+const placeOf = (page: Page, at: At = chat): Promise<Place> =>
+  talk(page, at).evaluate((n) => {
     const top = n.getBoundingClientRect().top;
     const turns = [...n.querySelectorAll<HTMLElement>(".fl-item > .fl-turn")];
     const at = turns.find((t) => t.getBoundingClientRect().bottom > top + 1);
@@ -39,22 +45,22 @@ const placeOf = (page: Page): Promise<Place> =>
     };
   });
 /** The place once it holds still (a wheel's scroll run out). */
-async function settled(page: Page): Promise<Place> {
+async function settled(page: Page, at: At = chat): Promise<Place> {
   let was = "";
   for (;;) {
     await page.waitForTimeout(150);
-    const p = await placeOf(page);
+    const p = await placeOf(page, at);
     if (JSON.stringify(p) === was) return p;
     was = JSON.stringify(p);
   }
 }
 /** The conversation where the reader left it, `was` -- and there still a moment later (nothing moves it after). */
-async function backAt(page: Page, was: Place) {
+async function backAt(page: Page, was: Place, at: At = chat) {
   const same = (p: Place) =>
     was.fromEnd <= 1 ? { end: p.fromEnd <= 1 } : { end: p.fromEnd <= 1, turn: p.turn, y: p.y, drawn: p.drawn };
-  await expect.poll(async () => same(await placeOf(page))).toEqual(same(was));
+  await expect.poll(async () => same(await placeOf(page, at))).toEqual(same(was));
   await page.waitForTimeout(600);
-  expect(same(await placeOf(page))).toEqual(same(was));
+  expect(same(await placeOf(page, at))).toEqual(same(was));
 }
 
 /** The page's clock moved on by a second: a pull counts only a while after the conversation reached its top. */
@@ -66,32 +72,37 @@ async function later(page: Page) {
 async function atItsEnd(page: Page): Promise<Place> {
   await page.setViewportSize({ width: 1300, height: 440 });
   await openActor(page, CLAUDE);
-  await expect(chat(page).locator("#main .fl-earlier")).toHaveText("10 earlier turns · scroll up for more");
-  await talk(page).hover();
+  return toItsEnd(page);
+}
+/** Claude's conversation (in pane `at`), its box shorter than it, read to its end. */
+async function toItsEnd(page: Page, at: At = chat): Promise<Place> {
+  await expect(at(page).locator("#main .fl-earlier")).toHaveText("10 earlier turns · scroll up for more");
+  await talk(page, at).hover();
   await page.mouse.wheel(0, 2000);
-  const p = await settled(page);
+  const p = await settled(page, at);
   expect(p.fromEnd).toBeLessThanOrEqual(1);
-  expect(await talk(page).evaluate((n) => n.scrollTop)).toBeGreaterThan(0); // longer than its box
+  expect(await talk(page, at).evaluate((n) => n.scrollTop)).toBeGreaterThan(0); // longer than its box
   return p;
 }
-/** Claude's conversation with its earlier turns pulled in, read halfway down: a turn at the top, not its end. */
-async function halfway(page: Page): Promise<Place> {
+/** Claude's conversation (in pane `at`) with its earlier turns pulled in, read halfway down: a turn at the top, not its
+ * end. */
+async function halfway(page: Page, at: At = chat): Promise<Place> {
   for (const left of ["5 earlier turns · scroll up for more", null]) {
-    await talk(page).evaluate((n) => (n.scrollTop = 0));
-    await talk(page).hover();
+    await talk(page, at).evaluate((n) => (n.scrollTop = 0));
+    await talk(page, at).hover();
     await page.mouse.wheel(0, -200);
     await page.waitForTimeout(100);
     await later(page);
     await page.mouse.wheel(0, -200);
-    if (left) await expect(chat(page).locator("#main .fl-earlier")).toHaveText(left);
-    else await expect(chat(page).locator("#main .fl-earlier")).toHaveCount(0);
+    if (left) await expect(at(page).locator("#main .fl-earlier")).toHaveText(left);
+    else await expect(at(page).locator("#main .fl-earlier")).toHaveCount(0);
   }
-  await talk(page).evaluate((n) => (n.scrollTop = 0));
-  await settled(page);
-  const span = await talk(page).evaluate((n) => n.scrollHeight - n.clientHeight);
+  await talk(page, at).evaluate((n) => (n.scrollTop = 0));
+  await settled(page, at);
+  const span = await talk(page, at).evaluate((n) => n.scrollHeight - n.clientHeight);
   expect(span).toBeGreaterThan(300); // (room to be halfway, far from either end)
   await page.mouse.wheel(0, Math.round(span / 2)); // the reader's own scroll down, halfway
-  const p = await settled(page);
+  const p = await settled(page, at);
   expect(p.fromEnd).toBeGreaterThan(100);
   expect(p.drawn).toBe(Array.from({ length: 15 }, (_, n) => n).join(" "));
   return p;
@@ -192,3 +203,34 @@ test("further up: its window made narrower, the same turn where it was -- by the
   await expect.poll(() => talk(page).evaluate((n) => n.clientWidth)).toBeLessThan(600);
   await backAt(page, { ...was, fromEnd: Infinity });
 });
+
+for (const [where, up] of [
+  ["at its end", false],
+  ["further up", true],
+] as const)
+  test(`${where}: a pane beside, its screen tab left and shown again, the conversation is where the reader left it`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1500, height: 440 });
+    await openActor(page, CODEX);
+    await row(page, CLAUDE).click({ modifiers: [BESIDE] }); // Claude beside Codex, in Codex's tab
+    await expect(page.locator("#panes > .pane:not(.lay-held)")).toHaveCount(2);
+    let was = await toItsEnd(page, beside);
+    if (up) was = await halfway(page, beside);
+    await beside(page).locator("body").evaluate(() => ((window as unknown as { kept: number }).kept = 7)); // its frame's mark
+    // Codex's pane in focus as the tab is left (its task the tab's first shown again: in the page's own pane, Claude's
+    // beside it, as it was)
+    await row(page, CODEX).click();
+    await expect(page.locator("#pane-here")).toHaveClass(/\bfocused\b/);
+    for (let i = 0; i < 2; i++) {
+      await page.locator(".lay-tab-add").click(); // a new tab, then Codex's again
+      await expect(tabs(page)).toHaveCount(2);
+      await expect(page.locator("#panes > .pane:not(.lay-held)")).toHaveCount(1);
+      await tabs(page).nth(0).click();
+      await expect(page.locator("#panes > .pane:not(.lay-held)")).toHaveCount(2);
+      await backAt(page, was, beside);
+      // the same frame, held while the other tab showed: not made again
+      expect(await beside(page).locator("body").evaluate(() => (window as unknown as { kept?: number }).kept)).toBe(7);
+      await expect(tabs(page)).toHaveCount(1); // (the new tab, left holding nothing, gone)
+    }
+  });

@@ -9,6 +9,7 @@ import { layout, layoutState, setLayoutState, update, type AppOpen } from "../st
 import type { AppPane, Pane, PaneParts } from "./types";
 
 const otherRecords: Pane[] = []; // the panes beside made, in the page's order (their nodes')
+const heldRecords: Pane[] = []; // the panes beside held out of sight (the store's heldPanes)
 const appRecords = new Map<string, AppPane>();
 let herePane: Pane | null = null;
 
@@ -21,6 +22,10 @@ export const frames = {
   },
   get others(): readonly Pane[] {
     return otherRecords;
+  },
+  /** the panes beside held out of sight for a tab not shown (none of `others`) */
+  get held(): readonly Pane[] {
+    return heldRecords;
   },
   get apps(): readonly AppPane[] {
     const out: AppPane[] = [];
@@ -64,7 +69,7 @@ export function hereFrame(parts: PaneParts): Pane {
 export function paneFrame(id: string, parts: PaneParts, at: number): Pane {
   let last: M.PaneKept = { id, g: "", c: "" };
   const entry = (): M.PaneKept => {
-    const e = layout().panes?.others.find((o) => o.id === id);
+    const e = layout().panes?.others.find((o) => o.id === id) || layoutState().heldPanes.find((o) => o.id === id);
     if (e) last = e;
     return last;
   };
@@ -92,11 +97,36 @@ export function paneFrame(id: string, parts: PaneParts, at: number): Pane {
   otherRecords.splice(Math.max(0, Math.min(at, otherRecords.length)), 0, p);
   return p;
 }
-/** A pane beside's record gone (its parts and frame with it, the caller's). */
+/** A pane beside's record gone (its parts and frame with it, the caller's), whether shown or held. */
 export function paneGone(p: Pane): void {
-  const i = otherRecords.indexOf(p);
-  if (i >= 0) otherRecords.splice(i, 1);
+  for (const list of [otherRecords, heldRecords]) {
+    const i = list.indexOf(p);
+    if (i >= 0) list.splice(i, 1);
+  }
 }
+/** A pane beside held out of sight for tab `kept` (none of the panes beside till it is shown again): its record, its
+ * entry the store's held panes'. */
+export function paneHeld(p: Pane, kept: string): void {
+  const i = otherRecords.indexOf(p);
+  if (i < 0) return;
+  const held = { id: p.id, g: p.g as string, c: p.c as string, view: p.view, size: p.size, kept };
+  otherRecords.splice(i, 1);
+  heldRecords.push(p);
+  setLayoutState({ heldPanes: [...layoutState().heldPanes.filter((o) => o.id !== p.id), held] });
+}
+/** A pane held out of sight put back at place `at` among the panes beside (its entry the layout's again). */
+export function paneBack(p: Pane, at: number): void {
+  const i = heldRecords.indexOf(p);
+  if (i < 0) return;
+  heldRecords.splice(i, 1);
+  otherRecords.splice(Math.max(0, Math.min(at, otherRecords.length)), 0, p);
+  setLayoutState({ heldPanes: layoutState().heldPanes.filter((o) => o.id !== p.id) });
+}
+/** A held pane's entry gone from the store (its record dropped). */
+export function heldGone(id: string): void {
+  setLayoutState({ heldPanes: layoutState().heldPanes.filter((o) => o.id !== id) });
+}
+
 let appsMade = 0;
 /** An app's panel's record, `rec` (its app, its instance, its panel's parts and frame, made next), keyed `key` (its
  * instance's id and a count: the same instance shown anew, in another group, is another record) -- its group, width,
@@ -145,6 +175,7 @@ export function appGone(p: { key: string }): void {
 /** Back to a page not started (the unit tests'). */
 export function resetFrames(): void {
   otherRecords.length = 0;
+  heldRecords.length = 0;
   appRecords.clear();
   herePane = null;
 }
