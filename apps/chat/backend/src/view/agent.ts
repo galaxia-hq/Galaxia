@@ -309,13 +309,13 @@ export class AgentView {
       from = page.next;
     }
     this.opened = true;
-    this.#bare(start ?? 1);
+    await this.#bare(source, start ?? 1);
     this.changed++;
   }
 
   /** The turns before the first read's by their messages alone (Carry.bare): from the first turn whose message the read
    * holds on, the read's events. */
-  #bare(first: number): void {
+  async #bare(source: Source, first: number): Promise<void> {
     const ctx = this.#context();
     const kept = this.#kept(ctx.leftOut);
     const users: Ev[] = this.store.users
@@ -328,6 +328,19 @@ export class AgentView {
         stored: u.kind && u.words !== null ? [u.kind, u.words] : null,
       }));
     const { starts } = turnStarts(users, [...ctx.held]);
+    const want = starts[Math.max(0, starts.length - (WINDOW + MORE_TURNS))];
+    if (want && want.row !== null && want.row < first) {
+      // its latest messages that open a turn opened fewer (many written as a turn ran): the rows before them read too
+      const gap: Ev[] = [];
+      for (let after = want.row - 1; ;) {
+        const page = await source.events({ after, before: first, skip: SKIP_FIRST, limit: LIMIT });
+        for (const e of page.events) if (!isRecord(e.type)) gap.push(await this.#lean(e, source));
+        if (!page.more) break;
+        after = page.next;
+      }
+      this.conv = [...gap, ...this.conv];
+      first = want.row;
+    }
     const open = starts.find((s) => s.row !== null && s.row >= first && this.conv.some((e) => e.row === s.row));
     const row = open ? open.row! : this.next + 1;
     const { left } = pass(

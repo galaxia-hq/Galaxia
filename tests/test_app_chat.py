@@ -83,6 +83,28 @@ class InAPlatformTest(HomeBase):
         self.assertEqual((listed["0123456789ac"]["status"], listed["0123456789ac"]["error"]),
                          ("failed", "the platform stopped before the model answered"))
 
+    def test_an_agent_s_view_made_of_its_events_as_chat_view_makes_it(self):
+        """Step 11b, phase 2: Chat's view of an agent made by the backend, of its events -- read through the system
+        tier bound to no instance (its panels are bound to none) -- and its status from agents.now: chat_view.py's,
+        that of the same home read here (but what each makes its own way: `version`); kept in its data folder."""
+        import chat_backend
+        from agent_layer.log import chat_view
+        for channel in ("c1", "c2"):
+            with self.subTest(channel):
+                status, got, _ = self.d.app_ask("chat", None, "GET", f"chat/{channel}?group=g")
+                self.assertEqual(status, 200, got)
+                want = chat_view.of("g", channel, None)
+                self.assertTrue(want["turns"])
+                self.assertEqual(chat_backend.differences(want, got), [])
+        status, got, _ = self.d.app_ask("chat", None, "GET", "chat/c2?group=g&from=0&to=1")
+        self.assertEqual((status, got["turns_from"], [t["n"] for t in got["turns"]]), (200, 0, [0]))
+        self.assertEqual(self.d.app_ask("chat", None, "GET", "chat/c2")[0], 400)          # whose group?
+        kept = os.path.join(self.d.data_folder("chat"), "chats", "g", "c2.json")
+        until = time.time() + 10
+        while not os.path.exists(kept) and time.time() < until:
+            time.sleep(0.1)
+        self.assertTrue(os.path.exists(kept))
+
     def test_the_reader_s_own_views(self):
         self.assertEqual(self.ask("GET", "views"), (200, ["mine.js"]))
         status, body, headers = self.d.app_ask("chat", self.inst, "GET", "views/mine.js")
