@@ -17,7 +17,8 @@
 //                                               read from D: {turns, turn, files, commands, home, turns_from, ...}
 //   GET    chat/<agent>/changes?group=G&path=P&since=S[&cwd=D]   its calls that changed the file P since S
 //                                               (seconds): {path, changes, home} (the platform's docs.changes)
-//   GET    chat/<agent>/watch?group=G           its view at once and each time it changes: server-sent events "view"
+//   GET    chat/<agent>/watch?group=G           its view at once and each time it changes: frames (Response.stream,
+//                                               its panel's galaxia.stream), each head {view}
 //
 // A refusal is the SDK's: 400 {"error": "invalid", message} (no such record id, a record not one, no group), 404 a view
 // that is not one. The rest of the hot path -- send, Esc, its terminal, its files -- never comes here: Chat's panel
@@ -88,9 +89,15 @@ export function setup(galaxia: Galaxia, o: ChatOptions = {}): void {
       String(query.cwd ?? ""),
     ),
   );
-  galaxia.requests.get("chat/<agent>/watch", async (here, query, { agent }) =>
-    Response.events(views.watch(agent, groupOf(here as never, query))),
-  );
+  galaxia.requests.get("chat/<agent>/watch", async (here, query, { agent }) => {
+    const items = views.watch(agent, groupOf(here as never, query));
+    // (frames, each {view}: its panel's galaxia.stream, over the panel's own connection)
+    return Response.stream(
+      (async function* () {
+        for await (const [, v] of items) yield [{ view: v }, null] as [Record<string, unknown>, null];
+      })(),
+    );
+  });
 
   galaxia.requests.get("views", async () => (await open()).views.names());
   galaxia.requests.get("views/<name>", async (_here, _query, { name }) => {

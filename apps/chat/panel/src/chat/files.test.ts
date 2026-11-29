@@ -1,10 +1,10 @@
-// Chat's data: the views the stream sends, kept by actor; a turn's files fetched once (agents.files, through the page's
-// `galaxia`, played by a fake), and the latest turn's again only when a view says the turns moved on -- one fetch at a
+// Chat's data: the views the stream sends, kept by actor; a turn's files fetched once (Chat's backend's
+// `chat/<agent>/files`, through the page's `galaxia`, played by a fake), and the latest turn's again only when a view says the turns moved on -- one fetch at a
 // time, one more after it for all that asked meanwhile.
 import type { FakeGalaxia } from "@galaxia/kit/testing";
 import { failure } from "@galaxia/protocol";
 import { beforeEach, describe, expect, it } from "vitest";
-import { currentOf, fakeGalaxia, turnOf } from "../core/api/testing";
+import { backendAnswers, currentOf, fakeGalaxia, turnOf } from "../core/api/testing";
 import { KEPT_ACTORS, stampOf, turnsOf, useChatData, viewOf, viewOrNone, viewSeq } from "./data";
 import { filesClient, filesSeq, keptFiles, loadFiles, type FilesOf } from "./files";
 import type { ChatView, FilesData, Turn } from "./types";
@@ -29,13 +29,20 @@ beforeEach(() => {
   fetched = [];
   hold = [];
   fake = fakeGalaxia();
-  fake.answers["agents.files"] = async (args: Record<string, unknown>) => {
+  answerFiles(async (args: Record<string, unknown>) => {
     fetched.push(args);
     const now = files(served);
     await new Promise<void>((done) => hold.push(done));
     return now;
-  };
+  });
 });
+
+/** Chat's backend's `chat/<agent>/files` answered by `fn` of {channel, ...its query}, or with `value`. */
+function answerFiles(fn: unknown): void {
+  backendAnswers(fake, {
+    files: (channel, query) => (typeof fn === "function" ? (fn as (a: unknown) => unknown)({ channel, ...query }) : fn),
+  });
+}
 
 /** Every fetch under way answered, and what followed them. */
 async function answer() {
@@ -164,13 +171,13 @@ describe("a turn's files", () => {
   });
 
   it("says no database as no turns, and fails on another error", async () => {
-    fake.answers["agents.files"] = { error: "no database for gatherer 'g'" };
+    answerFiles({ error: "no database for gatherer 'g'" });
     expect((await loadFiles(latest())).turns).toEqual([]);
-    fake.answers["agents.files"] = { error: "database is locked" };
+    answerFiles({ error: "database is locked" });
     await expect(loadFiles(latest())).rejects.toThrow("database is locked");
-    fake.answers["agents.files"] = () => {
+    answerFiles(() => {
       throw failure("refused", "no such agent");
-    };
+    });
     await expect(loadFiles(latest())).rejects.toThrow("no such agent");
   });
 });

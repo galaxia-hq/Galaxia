@@ -412,9 +412,10 @@ class PanelSocket(ProtocolSocket):
         if not isinstance(path, str) or not isinstance(query, dict):
             await self.send({"reply": rid, "error": "invalid", "message": "requests.stream: {path, query}"})
             return
+        bound = self.instance                     # (an agent pane's: none -- its backend's routes need none)
         q = {**{str(k): str(v) for k, v in query.items() if v is not None},
-             "gatherer": self.instance.gatherer, "instance": self.instance.id, "_here": "1" if self.here else "0",
-             "_panel": self.id}
+             "gatherer": bound.gatherer if bound is not None else "", "instance": bound.id if bound is not None else "",
+             "_here": "1" if self.here else "0", "_panel": self.id}
         try:
             r = await anyio.to_thread.run_sync(self.host.request, self.app, self.instance, "GET",
                                                path.lstrip("/"), q, b"")

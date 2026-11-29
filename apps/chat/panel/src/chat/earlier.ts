@@ -1,7 +1,8 @@
 // The earlier turns of a long conversation. The server's view of it (data.ts: the stream's `chat`) and a turn's files
 // (files.ts) carry its latest turns alone (files.py's WINDOW) -- `turns_from` the first one's number, `turns_count` how
 // many there are -- so a long session's pane opens as soon as a short one's. The turns before them are fetched as the
-// reader comes to them (agents.turns: the view's own, of those turns), PAGE at a time, and kept by the actor, as they
+// reader comes to them (Chat's backend's view of those turns: `chat/<agent>?from=&to=`), PAGE at a time, and kept by
+// the actor, as they
 // will not change. What Chat draws from is made whole here (`whole`): every turn by its number, a turn not fetched yet a
 // stub (`isStub`) -- drawn as one loading, which asks for its page -- so the rest of Chat counts and picks turns as it
 // did. Pulling earlier turns in (pull.ts) fetches them first (`fetchEarlier`), then draws them.
@@ -79,7 +80,8 @@ export function fetchEarlier(actor: string, from: number, to: number): Promise<v
     now = flying.get(id);
   if (now) return now;
   const { group, id: channel } = parse(actor);
-  const got = (galaxia.system.agents.turns(channel, from, to, { group }) as Promise<unknown>)
+  const got = galaxia
+    .request(`chat/${encodeURIComponent(channel)}`, undefined, { query: { group, from, to } })
     .then((answer) => {
       const a = answer as { turns?: Turn[]; turns_from?: number };
       const at = a.turns_from ?? from;

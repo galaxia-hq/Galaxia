@@ -1,4 +1,4 @@
-// A turn's files and commands (agents.files, through the page's `galaxia`: files.py's `files`): fetched on demand and
+// A turn's files and commands (Chat's backend's, `chat/<agent>/files`: view/files.ts): fetched on demand and
 // kept by the actor and the turn (TanStack Query, a client of Chat's own), as the conversation's turns come on Chat's
 // stream (data.ts). The latest turn's are fetched again only once the stream's view says the turns moved on since they
 // were (`stampOf`): not at every message of the stream -- the home's, every few seconds while anything runs anywhere, the
@@ -46,11 +46,13 @@ const idOf = (f: FilesOf) => filesKey(f).join("\u0000");
 const NONE: FilesData = { turns: [], turn: null, files: [], commands: [], home: "" };
 
 async function fetchFiles(f: FilesOf): Promise<FilesData> {
-  const got = (await galaxia.system.agents.files(f.channel, {
-    group: f.gatherer,
-    ...(f.turn === null ? {} : { turn: f.turn }),
-    cwd: f.cwd,
-  })) as FilesData | { error: string };
+  const got = await galaxia.request<FilesData | { error: string }>(
+    `chat/${encodeURIComponent(f.channel)}/files`,
+    undefined,
+    {
+      query: { group: f.gatherer, ...(f.turn === null ? {} : { turn: f.turn }), cwd: f.cwd },
+    },
+  );
   // its latest turns alone: every one by its number, those before as fetched, else stubs (earlier.ts)
   if (!("error" in got)) return { ...got, turns: whole(key(f.gatherer, f.channel), got.turns, got.turns_from) };
   if (got.error.startsWith("no database")) return NONE;

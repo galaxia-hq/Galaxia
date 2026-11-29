@@ -1,12 +1,12 @@
-// Chat following its actors itself (watch.ts), through the page's `galaxia` -- a fake's (@galaxia/kit/testing): one
-// agents.view for each actor a pane shows, its items kept (its view, its record as the home lists it, the harnesses'
-// facts) and the panes drawn again; let go of once no pane shows it, none while the page is not live, followed again a
+// Chat following its actors itself (watch.ts), through the page's `galaxia` -- a fake's (@galaxia/kit/testing): for
+// each actor a pane shows, its view from Chat's backend (`chat/<agent>/watch`, frames) and agents.view, their items kept
+// (its view, its record as the home lists it, the harnesses' facts) and the panes drawn again; let go of once no pane shows it, none while the page is not live, followed again a
 // second after the platform ends it; and an actor read once, the page paused. And what else Chat reaches the server
 // by: a pasted image kept (upload.ts), a call's image shown (side/image.tsx).
 import type { FakeGalaxia } from "@galaxia/kit/testing";
 import { failure } from "@galaxia/protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { actorOf, currentOf, fakeGalaxia, harnessInfoOf, sessionOf } from "../core/api/testing";
+import { actorOf, backendAnswers, currentOf, fakeGalaxia, harnessInfoOf, sessionOf } from "../core/api/testing";
 import { harnessesOf, infoOf, recordOf, recordSeq, useChatData, viewOf } from "./data";
 import { harnessName, hasChat, runnableNames } from "./harnesses";
 import { setChatHost, type ChatHost } from "./link";
@@ -27,6 +27,8 @@ const view = (n: number): ChatView => ({
   taken_back: null,
   version: [n],
 });
+/** The actor's view as Chat's backend's watch sends it: a frame. */
+const pushView = (fake: FakeGalaxia, v: ChatView) => fake.push("stream", { head: { view: v }, data: null });
 const HARNESSES = { info: { claude: harnessInfoOf({ label: "Claude Code", runs: true }) }, default: "claude" };
 
 let fake: FakeGalaxia, live: boolean, shown: string[], redrawn: number;
@@ -77,9 +79,16 @@ describe("Chat's own streams", () => {
     follow(A);
     follow(A); // once
     expect(fake.streams("agents.view")).toHaveLength(1);
-    expect(fake.stream("agents.view").args).toEqual({ channel: "a", group: "g", actor: true, detail: true });
+    expect(fake.stream("agents.view").args).toEqual({
+      channel: "a",
+      group: "g",
+      actor: true,
+      detail: true,
+      chat: false,
+    });
+    expect(fake.stream("stream").args).toEqual({ path: "chat/a/watch", query: { group: "g" } });
     const record = actorOf("a", { status: "running", session: sessionOf({ session_id: "a", terminal: true }) });
-    fake.push("agents.view", { chat: view(1) });
+    pushView(fake, view(1));
     fake.push("agents.view", { actor: record });
     fake.push("agents.view", { harnesses: HARNESSES });
     await settled();
@@ -101,10 +110,8 @@ describe("Chat's own streams", () => {
   it("draws the pane again when the harnesses' facts come after its view: messageable then", async () => {
     shown = [A];
     follow(A);
-    fake.push("agents.view", {
-      actor: actorOf("a", { harness: "claude", cwd: "/w", session: undefined }),
-      chat: view(1),
-    });
+    fake.push("agents.view", { actor: actorOf("a", { harness: "claude", cwd: "/w", session: undefined }) });
+    pushView(fake, view(1));
     await settled();
     const sig = withRecord({ render: () => null } as unknown as FeedDef).signature!;
     const pane = { g: "g", c: "a" } as unknown as Parameters<typeof sig>[0];
@@ -151,15 +158,16 @@ describe("Chat's own streams", () => {
     shown = [A];
     follow(A);
     live = false; // paused, no draw since
-    fake.push("agents.view", { chat: view(3) });
+    pushView(fake, view(3));
     await settled();
     expect(viewOf(A)).toBeNull();
     expect(followedNow()).toEqual([]);
     expect(fake.streams("agents.view")[0].closed).toBe(true);
+    expect(fake.streams("stream")[0].closed).toBe(true);
     live = true;
     follow(A);
     shown = []; // its pane closed, no draw since
-    fake.push("agents.view", { chat: view(4) });
+    pushView(fake, view(4));
     await settled();
     expect(viewOf(A)).toBeNull();
     expect(followedNow()).toEqual([]);
@@ -181,10 +189,8 @@ describe("Chat's own streams", () => {
 
   it("reads an actor once, the page paused, till its view and record came", async () => {
     live = false;
-    fake.onStream("agents.view", (s) => {
-      s.push({ chat: view(7) });
-      s.push({ actor: actorOf("a", { status: "idle" }) });
-    });
+    backendAnswers(fake, { view: () => view(7) });
+    fake.onStream("agents.view", (s) => s.push({ actor: actorOf("a", { status: "idle" }) }));
     await readOnce(A);
     expect(viewOf(A)?.version).toEqual([7]);
     expect(recordOf(A)?.status).toBe("idle");

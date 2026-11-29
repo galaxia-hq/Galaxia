@@ -450,3 +450,27 @@ export function fakeGalaxia(options: FakeOptions = {}): FakeGalaxia {
   provide(galaxia, { ...(fake.galaxia as unknown as PageGalaxia) });
   return fake;
 }
+
+/** A route of Chat's backend a test answers (`backendAnswers`): fn(the agent, its query) -> what it answers. */
+export type BackendRoute = (agent: string, query: Record<string, unknown>) => unknown;
+
+/**
+ * Chat's backend's routes answered for a test, on the fake's `request` (galaxia.request): `chat/<agent>` (its view:
+ * earlier turns by `from`, `to`), `chat/<agent>/files` -- each by `routes`' fn of its name ("view", "files"), given the
+ * agent and the request's query, numbers as numbers. Any other path: not found, as the fake says.
+ */
+export function backendAnswers(fake: FakeGalaxia, routes: Partial<Record<"view" | "files", BackendRoute>>): void {
+  fake.answers.request = async (args: Record<string, unknown>) => {
+    const m = /^chat\/([^/]+)(?:\/(files))?$/.exec(String(args.path));
+    const fn = m ? routes[(m[2] as "files" | undefined) ?? "view"] : undefined;
+    if (!m || !fn) throw Object.assign(new Error(`${String(args.path)}: no such route`), { kind: "not_found" });
+    const query = ((args.options as { query?: Record<string, unknown> } | undefined)?.query || {}) as Record<
+      string,
+      unknown
+    >;
+    const q = Object.fromEntries(
+      Object.entries(query).map(([k, v]) => [k, typeof v === "string" && /^-?\d+$/.test(v) ? Number(v) : v]),
+    );
+    return fn(decodeURIComponent(m[1]), q);
+  };
+}

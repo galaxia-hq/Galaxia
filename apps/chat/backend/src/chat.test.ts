@@ -182,15 +182,16 @@ describe("Chat's backend's views of agents", () => {
     const fake = await start();
     const s = await fake.request(null, "GET", `chat/${AGENT}/watch`, { query: { group: "g" } });
     const items = (s.items as AsyncIterable<unknown>)[Symbol.asyncIterator]();
-    const first = (await items.next()).value as [string, { turns_count: number }];
-    assert.deepEqual([first[0], first[1].turns_count], ["view", 2]);
+    const first = ((await items.next()).value as [{ view: { turns_count: number } }])[0].view;
+    assert.equal(first.turns_count, 2);
     log.user("And now?");
     fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 7, skip: ["file_touched"] }) });
-    const second = (await items.next()).value as [string, { turns_count: number; current: { state: string } }];
-    assert.deepEqual([second[1].turns_count, second[1].current.state], [3, "done"]);
+    const second = ((await items.next()).value as [{ view: { turns_count: number; current: { state: string } } }])[0]
+      .view;
+    assert.deepEqual([second.turns_count, second.current.state], [3, "done"]);
     fake.platform.shell.push("agents.now", { now: { ...NOW, status: "running", code: "running", turn_over: false } });
-    const third = (await items.next()).value as [string, { current: { state: string; turn: number } }];
-    assert.deepEqual([third[1].current.state, third[1].current.turn], ["working", 2]);
+    const third = ((await items.next()).value as [{ view: { current: { state: string; turn: number } } }])[0].view;
+    assert.deepEqual([third.current.state, third.current.turn], ["working", 2]);
     await items.return?.(undefined);
   });
 
@@ -220,8 +221,8 @@ describe("Chat's backend's views of agents", () => {
     );
     const watched = log.asked.length;
     fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 7, skip: ["file_touched"] }) });
-    const got = (await items.next()).value as [string, { turns: { replies: { text: string }[] }[] }];
-    const last = got[1].turns[got[1].turns.length - 1];
+    const got = ((await items.next()).value as [{ view: { turns: { replies: { text: string }[] }[] } }])[0].view;
+    const last = got.turns[got.turns.length - 1];
     assert.equal(last.replies[last.replies.length - 1].text, "the whole report"); // its body read whole, the second time
     assert.ok(log.asked.slice(watched).some((a) => a.after === 7)); // followed again from its cursor
     await items.return?.(undefined);
