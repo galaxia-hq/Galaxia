@@ -2,7 +2,8 @@
 // Connected first (the panel kit's `galaxia`, /_galaxia/galaxia.js: the side slot's instance, the home's own -- asked by
 // the panel's head, index.html, with the home, as this script loads), the list's modules handed what they take of what
 // is around them (frame/page.ts), what the page shows, the apps found and what they add to rows followed, then the home
-// (the head's stream adopted), the list drawn as each comes; the page's theme and shape followed.
+// (the head's stream adopted), the list drawn as each comes -- a press down on it, once the press is over
+// (list/pressed.ts); the page's theme and shape followed.
 import "@galaxia/ui/old-keys"; // first: the keys this browser kept under the old name moved, before any is read
 import "./styles";
 import type { GalaxiaGlobal } from "@galaxia/kit/galaxia";
@@ -24,6 +25,7 @@ import { start as startDrag } from "./list/drag";
 import { start as startGathererFolders } from "./list/gatherer-folders";
 import { openFollowed } from "./list/group-moves";
 import { start as startModes } from "./list/modes";
+import { start as startPressed, whenUnpressed } from "./list/pressed";
 import { loadRail } from "./list/modes-mount";
 import { markSeen, start as startSeen, takeHome } from "./list/seen";
 import { Mounts } from "./page/mounts";
@@ -54,11 +56,14 @@ async function boot(): Promise<void> {
   g.ui.theme((t) => {
     if (t) document.documentElement.dataset.theme = String((t as { mode?: string }).mode || "dark");
   });
-  const draw = () => {
-    if (state.home) renderAgents();
-  };
+  // what comes from elsewhere drawn -- a press down on the list, once it is over (list/pressed.ts)
+  const draw = () =>
+    whenUnpressed("draw", () => {
+      if (state.home) renderAgents();
+    });
   let home: HomeFollow<PageHome> | null = null;
   setListPage(framePage(draw, () => home?.again()));
+  startPressed(); // (first: a press down known before what follows it is asked)
   startSeen();
   startList();
   startDrag();
@@ -80,19 +85,23 @@ async function boot(): Promise<void> {
   // then taken at once, here -- by a list that has what it reads (its page above) and has started, as one that comes
   // later is. (Taken before, it threw on the page not yet set, and drew nothing till the home next changed.)
   let drawn = false;
-  home = followTheHome((h) => {
-    try {
-      takeHome(h);
-      followedFolders(openFollowed);
-      renderAgents();
-    } catch (e) {
-      console.error("the Sidebar's list:", e); // (what follows the home goes on: the next home draws it again)
-    }
-    if (!drawn) {
-      drawn = true;
-      setTimeout(() => void loadRail().catch(() => {}), 50); // (the first draw done)
-    }
-  }, early?.home);
+  home = followTheHome(
+    (h) =>
+      whenUnpressed("home", () => {
+        try {
+          takeHome(h);
+          followedFolders(openFollowed);
+          renderAgents();
+        } catch (e) {
+          console.error("the Sidebar's list:", e); // (what follows the home goes on: the next home draws it again)
+        }
+        if (!drawn) {
+          drawn = true;
+          setTimeout(() => void loadRail().catch(() => {}), 50); // (the first draw done)
+        }
+      }),
+    early?.home,
+  );
 }
 
 void (

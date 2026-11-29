@@ -6,7 +6,7 @@ import type { Locator } from "@playwright/test";
 import { expect, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { channelOf, newFolder, noFolders, treeOf } from "./folder-tree";
-import { drag, side } from "./sidebar";
+import { drag, side, sidebarAs } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -47,9 +47,6 @@ test("in the rail, an actor dragged onto a folder's name goes in it, onto its ga
     await drag(page, tile(CLAUDE), rail.locator(".r-gname").first()); // onto its gatherer's name: at its top
     await expect.poll(async () => (await treeOf(page)).filed).toEqual({});
     await expect(folder("Later")).toHaveCount(0); // empty again: left out again
-    // (the move's own change of the home come to the Sidebar before the next press: one taken in the moment between a
-    // press and the drag it starts draws the rail anew under it, the press then on a tile gone -- seen in WebKit)
-    await page.waitForTimeout(500);
 
     // a drag let go of over nothing: the rail as it was, at once
     const c = await centre(tile(CLAUDE));
@@ -61,6 +58,55 @@ test("in the rail, an actor dragged onto a folder's name goes in it, onto its ga
     await page.mouse.up();
     await expect(folder("Later")).toHaveCount(0, { timeout: 1000 });
     expect((await treeOf(page)).filed).toEqual({});
+  } finally {
+    await noFolders(page);
+  }
+});
+
+test("in the rail, a change of the home between a press and the drag it starts leaves the press where it was", async ({
+  page,
+}) => {
+  // the home the Sidebar follows, once `moved`: the actor in another folder -- its tile drawn anew there, if the list is
+  // drawn while the press is down
+  const now = { moved: false, channel: "", to: 0 };
+  const routed = await sidebarAs(page, {
+    home: (home) => {
+      const tree = (home.folders as Record<string, { filed: Record<string, number> }> | undefined)?.[GATHERER];
+      if (now.moved && tree) tree.filed[now.channel] = now.to;
+      return home;
+    },
+  });
+  await open(page);
+  const later = await newFolder(page, "Later");
+  now.to = await newFolder(page, "Ideas");
+  try {
+    now.channel = await channelOf(page, "claude");
+    await page.request.post("/api/folders", {
+      data: { gatherer: GATHERER, do: "file", channels: [now.channel], folder: later },
+    });
+    await side(page).locator("#agents .lb-fold").click();
+    const rail = side(page).locator("#rail");
+    const tile = (text: string) => rail.locator(".r-actor", { hasText: text });
+    const inLater = rail.locator(".r-fopen", { hasText: "Later" }).locator(".r-actor", { hasText: CLAUDE });
+    await expect(inLater).toBeVisible();
+    const handed = routed.homes.length;
+
+    // pressed in its folder; the home changes meanwhile (in another, for the Sidebar) -- then the press moved: dragged,
+    // as pressed, onto its gatherer's name (to its top)
+    const a = await centre(inLater);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    now.moved = true;
+    routed.again();
+    await expect.poll(() => routed.homes.length).toBeGreaterThan(handed);
+    await page.waitForTimeout(300); // (taken by the Sidebar by now)
+    await page.mouse.move(a.x + 3, a.y + 8, { steps: 4 });
+    await expect(tile(CLAUDE)).toHaveClass(/dragging/);
+    const g = await centre(rail.locator(".r-gname").first());
+    await page.mouse.move(g.x, g.y, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(async () => (await treeOf(page)).filed).toEqual({}); // out of its folder: the drag's
+    await expect(rail.locator(".dragging, .drop-on")).toHaveCount(0);
   } finally {
     await noFolders(page);
   }
