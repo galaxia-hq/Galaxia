@@ -13,6 +13,10 @@ inside a function counts as much as one at the top.
                           side behind it (agent_layer.api.local.testing), nor reaches its parts (`.parts`); and nothing
                           of ag or galaxia, which lie beneath the agent layer -- in every one of its packages
                           (cli, server, installer, interface, sdk, testing), at any depth
+    core                  galaxia/core (step 18): imports nothing of the layers above it -- agent_layer, application_layer,
+                          home_kit, ag, galaxia.agents -- which both reach it the same way (the application layer
+                          imports nothing else of galaxia); and the supervisor, galaxia/supervisor, imports nothing of
+                          Galaxia at all, not even core: the standard library alone
     the top level         holds no Python package of Galaxia's but ag, galaxia, agent_layer, application_layer,
                           home_kit, tests and ag_tests (ag's): what is added goes into one of them (Galaxia comes with
                           no app: each is a repository of its own)
@@ -182,13 +186,32 @@ class LayersTest(unittest.TestCase):
                         APPLICATION_STILL_IMPORTS)
 
     def test_the_application_layer_imports_nothing_of_ag(self):
-        """Every package of the application layer, walked to any depth: none imports ag or galaxia (but the known
-        exceptions above). Its packages are found, not assumed, so a package added -- or one gone -- is seen."""
+        """Every package of the application layer, walked to any depth: none imports ag or galaxia but core (galaxia.core:
+        both layers reach it the same way), besides the known exceptions above. Its packages are found, not assumed,
+        so a package added -- or one gone -- is seen."""
         top = os.path.join(ROOT, "application_layer")
         found = {name for name in os.listdir(top) if os.path.isdir(os.path.join(top, name)) and not _made(name)
                  and _holds_python(os.path.join(top, name))}
         self.assertEqual(found, APPLICATION_PACKAGES)
-        self.assertOnly(_crossings(APPLICATION, AG), APPLICATION_STILL_IMPORTS_AG)     # (application_layer whole)
+        core = lambda module: module == "galaxia.core" or module.startswith("galaxia.core.")    # noqa: E731
+        self.assertOnly(_crossings(APPLICATION, AG, allowed=core), APPLICATION_STILL_IMPORTS_AG)
+
+    def test_core_imports_nothing_of_the_layers_above(self):
+        """galaxia/core: nothing of agent_layer, application_layer, home_kit, ag, nor galaxia's agents."""
+        found = set()
+        for path in _files(os.path.join("galaxia", "core")):
+            for module in _imported(path):
+                if _top(module) in GALAXIA + ("ag",) or module == "galaxia.agents" or module.startswith("galaxia.agents."):
+                    found.add((os.path.relpath(path, ROOT), module))
+        self.assertEqual(found, set())
+
+    def test_the_supervisor_imports_nothing_of_galaxia(self):
+        """galaxia/supervisor: the standard library alone -- it runs as a script, changing it ends every agent."""
+        import sys
+        stdlib = set(sys.stdlib_module_names)
+        found = {(os.path.relpath(path, ROOT), module) for path in _files(os.path.join("galaxia", "supervisor"))
+                 for module in _imported(path) if _top(module) not in stdlib}
+        self.assertEqual(found, set())
 
     def test_the_daemon_is_the_agent_layer_s_and_its_client_agentapi_s(self):
         """The agent layer's daemon (galaxia/agents/service.py) is agent layer: the application starts it as a process, and

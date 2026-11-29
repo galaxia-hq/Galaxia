@@ -1,0 +1,78 @@
+"""The home's layout, as core lays out what it adds (DESIGN.md, "Steps 16-21", 3.8): a home's run/ folder, the
+supervisor's files and the context server's socket in it, the mark of a home that is a copy, and where core's processes
+log. Standard library only; what the platform and the agent layer keep in the home is theirs (galaxia_home.py,
+home_kit/home.py) and stays where it is until step 21 moves the rest into run/.
+
+    run(home)               <home>/run, made 0700: what a running home has (sockets, pid and lock files, tokens)
+    supervisor_socket(home) the supervisor's socket: run/supervisor.sock, or a temporary file where that is too long
+    supervisor_token(home)  the owner's token, run/supervisor.token (the `galaxia` command's)
+    supervisor_pid(home)    run/supervisor.pid
+    context_socket(home)    the context server's socket: run/context.sock, or a temporary file where too long
+    is_copy(home)           whether the home is marked as a copy of another (COPY_MARK): no real harness starts there
+    galaxia_home(env)       Galaxia's home as a process's environment names it: GALAXIA_HOME, else the folder that holds
+                            AG_HOME (ag's home is Galaxia's ag/), else ~/.galaxia
+    logs(home)              <home>/logs: the supervisor's and its processes' logs
+"""
+
+import hashlib
+import os
+import tempfile
+from typing import Mapping, Optional
+
+RUN = "run"
+SUPERVISOR_SOCKET, SUPERVISOR_PID, SUPERVISOR_TOKEN = "supervisor.sock", "supervisor.pid", "supervisor.token"
+CONTEXT_SOCKET = "context.sock"
+COPY_MARK = "copy.json"            # a home marked as a copy (DESIGN.md: the copied-home switch); the supervisor's too
+SOCKET_MAX = 104                   # sun_path's size on macOS (Linux: 108), its NUL among them
+
+
+def run(home: str, make: bool = False) -> str:
+    path = os.path.join(home, RUN)
+    if make:
+        os.makedirs(path, mode=0o700, exist_ok=True)
+    return path
+
+
+def _socket(home: str, name: str, short: str) -> str:
+    """run/<name> in the home, or -- where that path is too long for a socket -- a file in the temporary folder named
+    by a hash of the home's real path (the supervisor's `socket_path` computes the same for its own)."""
+    sock, real = os.path.join(home, RUN, name), os.path.realpath(home)
+    if len(os.fsencode(os.path.join(real, RUN, name))) >= SOCKET_MAX:
+        key = hashlib.sha256(os.fsencode(real)).hexdigest()[:16]
+        return os.path.join(tempfile.gettempdir(), f"galaxia-{key}-{short}.sock")
+    if len(os.fsencode(sock)) >= SOCKET_MAX:
+        return os.path.join(real, RUN, name)
+    return sock
+
+
+def supervisor_socket(home: str) -> str:
+    return _socket(home, SUPERVISOR_SOCKET, "supervisor")
+
+
+def supervisor_token(home: str) -> str:
+    return os.path.join(home, RUN, SUPERVISOR_TOKEN)
+
+
+def supervisor_pid(home: str) -> str:
+    return os.path.join(home, RUN, SUPERVISOR_PID)
+
+
+def context_socket(home: str) -> str:
+    return _socket(home, CONTEXT_SOCKET, "context")
+
+
+def is_copy(home: Optional[str]) -> bool:
+    return bool(home) and os.path.exists(os.path.join(home, COPY_MARK))
+
+
+def galaxia_home(env: Optional[Mapping[str, str]] = None) -> str:
+    env = os.environ if env is None else env
+    if env.get("GALAXIA_HOME"):
+        return os.path.abspath(os.path.expanduser(env["GALAXIA_HOME"]))
+    if env.get("AG_HOME"):
+        return os.path.dirname(os.path.abspath(os.path.expanduser(env["AG_HOME"])))
+    return os.path.abspath(os.path.expanduser("~/.galaxia"))
+
+
+def logs(home: str) -> str:
+    return os.path.join(home, "logs")
