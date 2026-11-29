@@ -512,7 +512,7 @@ export interface components {
     };
     /**
      * HarnessInfo
-     * @description What the page shows of a harness (data.py's `harness_info`, from harness_kit).
+     * @description What the page shows of a harness (data.py's `harness_info`, from galaxia.agents.harnesses).
      */
     HarnessInfo: {
       label: string;
