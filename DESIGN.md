@@ -2422,6 +2422,15 @@ made by hand, kept where they are made; no frame's element moved, a test of it; 
   minimized, a bar dragged, a panel moved by its menu, a new tab, Settings and the Monitor; a third test moves a
   panel and makes its frame again to show it sees both. Broken on purpose (the held pane put back by hand) it fails --
   Chat's frame and panel "taken out and put back" -- where frames-kept.spec, which opens no pane beside, passes.
+- *Measured as landed* (side by side in Chrome, medians (p90), ms): the first draw against origin/main faf1d97e, two
+  runs of 15 pooled (the machine's load 4-8) -- the tab bar 69.5 (76.3) -> 69.7 (79.1), a new tab's bar 73.6 -> 73.4,
+  the Sidebar's rows 115.6 -> 118.7 (?sidebar 117.8 -> 116.9; a third run with main twice: 122.7 and 119.9, the
+  branch 121.3 -- main against itself as far apart), Chat's pane 211.7 -> 210.8 (?sidebar 196.9 -> 199.4, one frame or
+  the next: 16 and 15 of 30 rounds in the earlier), a new tab's box 31.9 -> 31.2, the Monitor 31.2 -> 31.7 (13 and 11
+  of 30 in the earlier frame), Settings 65.7 -> 67.7 (12 and 8 of 30); the page's JS heap after a forced GC 5.71 ->
+  5.72 MB, after three new tabs and back 6.25 -> 6.25; against bb59ce69 (9 rounds, the machine loaded by others, load
+  12-20): a screen tab switched 14.6 (16.4) -> 14.8 (16.9), a bar's move 13.5 (15.9) -> 13.0 (16.2), under 10 ms 35 ->
+  36 of 108; every shipped panel open 394.7 -> 390.5 MB, 10 renderers.
 
 #### Steps 16-21: one repo, the plan
 
