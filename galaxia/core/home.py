@@ -8,6 +8,9 @@ home_kit/home.py) and stays where it is until step 21 moves the rest into run/.
     supervisor_token(home)  the owner's token, run/supervisor.token (the `galaxia` command's)
     supervisor_pid(home)    run/supervisor.pid
     context_socket(home)    the context server's socket: run/context.sock, or a temporary file where too long
+    log_socket(home)        the log service's socket: run/log.sock, or a temporary file where too long
+    log_db(home, group)     the database a group's events are in until step 21's log.db: the home's one (ag/context.db)
+                            once it has one, else the group's own (ag/gatherers/<group>/context.db), as ag lays them out
     is_copy(home)           whether the home is marked as a copy of another (COPY_MARK): no real harness starts there
     galaxia_home(env)       Galaxia's home as a process's environment names it: GALAXIA_HOME, else the folder that holds
                             AG_HOME (ag's home is Galaxia's ag/), else ~/.galaxia
@@ -16,12 +19,14 @@ home_kit/home.py) and stays where it is until step 21 moves the rest into run/.
 
 import hashlib
 import os
+import re
 import tempfile
 from typing import Mapping, Optional
 
 RUN = "run"
 SUPERVISOR_SOCKET, SUPERVISOR_PID, SUPERVISOR_TOKEN = "supervisor.sock", "supervisor.pid", "supervisor.token"
 CONTEXT_SOCKET = "context.sock"
+LOG_SOCKET, LOG_LOCK = "log.sock", "log.lock"
 COPY_MARK = "copy.json"            # a home marked as a copy (DESIGN.md: the copied-home switch); the supervisor's too
 SOCKET_MAX = 104                   # sun_path's size on macOS (Linux: 108), its NUL among them
 
@@ -59,6 +64,29 @@ def supervisor_pid(home: str) -> str:
 
 def context_socket(home: str) -> str:
     return _socket(home, CONTEXT_SOCKET, "context")
+
+
+def log_socket(home: str) -> str:
+    return _socket(home, LOG_SOCKET, "log")
+
+
+def log_lock(home: str) -> str:
+    return os.path.join(home, RUN, LOG_LOCK)
+
+
+_UNSAFE = re.compile(r"[^A-Za-z0-9._-]")
+
+
+def log_db(home: str, group: str) -> str:
+    """The database `group`'s events are in, as ag lays the home out until step 21 makes it log.db: the home's one
+    database, `ag/context.db`, once there is one (every group's), else the group's own, `ag/gatherers/<key>/context.db`
+    (its name with what a file name can't hold as `_`; none: "unknown")."""
+    ag = os.path.join(home, "ag")
+    one = os.path.join(ag, "context.db")
+    if os.path.isfile(one):
+        return one
+    key = _UNSAFE.sub("_", (group or "").strip())
+    return os.path.join(ag, "gatherers", "unknown" if key in ("", ".", "..") else key, "context.db")
 
 
 def is_copy(home: Optional[str]) -> bool:

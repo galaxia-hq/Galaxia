@@ -1,0 +1,160 @@
+"""The query library (DESIGN.md, "Steps 16-21", 3.2): direct read-only reads of the log, against the declared read
+schema (schema.py), for the heavy readers on this machine -- the agent layer's reading of conversations, the context
+server's policies -- where a socket would carry too much. Reads are kept short: a read held open stops the WAL's
+checkpoints. Standard library only; nothing here knows what an event means: the agent layer names its types and
+properties.
+
+    connect(path)                a connection to the file, read only (mode=ro): sqlite3.Row rows
+    reading(path)                ... as a block, closed after; None where the file is not there
+    has_table(conn, name), columns(conn, table)
+    property_names(conn), column(name), kept(alias)    the schema's rules (schema.py)
+    type_ids(conn, names)        {name: id} of those types the file has
+    type_names(conn)             {id: name} of every type
+    type_filter(conn, names, alias)   (SQL "AND alias.event_type_id IN (...)", params) for those type names
+    high_water(conn)             the newest row's id (0: none)
+    row(conn, row_id, fields)    one row of events, the fields asked ("type": its type's name), or None
+    rows(conn, after, types, match, limit, withdrawn, desc)   events as dicts, oldest first (`query`'s raw paging)
+    withdrawn(conn)              {row: (read_id, withdrawn_at)} of the withdrawn (few: calls hung up on)
+    count(conn, types, match)    how many events
+"""
+
+import contextlib
+import sqlite3
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from urllib.parse import quote
+
+from . import schema
+
+TIMEOUT = 8.0
+
+column = schema.column
+kept = schema.kept
+property_names = schema.property_names
+
+
+def connect(path: str, timeout: float = TIMEOUT) -> sqlite3.Connection:
+    conn = sqlite3.connect(f"file:{quote(path)}?mode=ro", uri=True, timeout=timeout, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+@contextlib.contextmanager
+def reading(path: str, timeout: float = TIMEOUT):
+    import os
+    if not os.path.exists(path):
+        yield None
+        return
+    conn = connect(path, timeout)
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+def has_table(conn: sqlite3.Connection, name: str) -> bool:
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone() is not None
+
+
+def columns(conn: sqlite3.Connection, table: str = "events") -> set:
+    return {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def type_ids(conn: sqlite3.Connection, names: Iterable[str]) -> Dict[str, int]:
+    names = [n for n in dict.fromkeys(names) if isinstance(n, str)]
+    if not names:
+        return {}
+    return {n: i for i, n in conn.execute(f"SELECT event_type_id, name FROM event_types WHERE name IN "
+                                          f"({', '.join('?' * len(names))})", names)}
+
+
+def type_names(conn: sqlite3.Connection) -> Dict[int, str]:
+    return {i: n for i, n in conn.execute("SELECT event_type_id, name FROM event_types")}
+
+
+def type_filter(conn: sqlite3.Connection, names: Optional[Sequence[str]], alias: str = "e") -> Tuple[str, list]:
+    """(" AND <alias>.event_type_id IN (...)", ids) for these type names; ("", []) for None (every type), " AND 0" for
+    names the file has none of."""
+    if names is None:
+        return "", []
+    ids = list(type_ids(conn, names).values())
+    if not ids:
+        return " AND 0", []
+    return f" AND {alias}.event_type_id IN ({', '.join('?' * len(ids))})", ids
+
+
+def high_water(conn: sqlite3.Connection) -> int:
+    return conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+
+
+FIELDS = ("row_id", "inserted_at", "event_id", "event_type_id", "payload_json", "tokens", "text", "counted")
+
+
+def row(conn: sqlite3.Connection, row_id: int, fields: Sequence[str] = FIELDS) -> Optional[dict]:
+    """One row of events: the `fields` asked -- columns of events, "type" (its type's name), or a property's name as
+    p_<name> (None where the file has no column for it) -- or None for no such row."""
+    have = columns(conn)
+    picked = []
+    for f in fields:
+        if f == "type":
+            picked.append("t.name AS type")
+        elif f in have:
+            picked.append(f"e.{f}")
+        else:
+            picked.append(f"NULL AS {f}")
+    r = conn.execute(f"SELECT {', '.join(picked)} FROM events e LEFT JOIN event_types t ON "
+                     f"t.event_type_id = e.event_type_id WHERE e.row_id = ?", (row_id,)).fetchone()
+    return dict(zip(fields, tuple(r))) if r is not None else None
+
+
+def _match(names: List[str], match: Optional[Dict[str, Any]], alias: str = "e") -> Tuple[str, list]:
+    parts, params = [], []
+    for name, value in (match or {}).items():
+        if name not in names:
+            parts.append(" AND 0" if value is not None else "")
+        elif value is None:
+            parts.append(f" AND {alias}.{column(name)} IS NULL")
+        else:
+            parts.append(f" AND {alias}.{column(name)} = ?")
+            params.append(value)
+    return "".join(parts), params
+
+
+def rows(conn: sqlite3.Connection, after: int = 0, types: Optional[Sequence[str]] = None,
+         match: Optional[Dict[str, Any]] = None, limit: Optional[int] = 500, withdrawn: bool = False,
+         desc: bool = False, payloads: bool = False) -> List[dict]:
+    """Events after row `after` -- of those types (names; None: every type), with exactly those property values (None:
+    unset) -- oldest first (newest first with `desc`, then before `after` where it is not 0), `limit` of them at most:
+    each {row, type, event_id, inserted_at, text, tokens, counted, properties} (and payload_json with `payloads`). The
+    withdrawn left out (the kept rule) unless `withdrawn`."""
+    names = property_names(conn)
+    typed, tparams = type_filter(conn, types)
+    matched, mparams = _match(names, match)
+    since = (" AND e.row_id < ?" if after else "") if desc else " AND e.row_id > ?"
+    sparams = ([after] if after else []) if desc else [after]
+    cols = "".join(f", e.{column(n)}" for n in names)
+    sql = (f"SELECT e.row_id, t.name, e.event_id, e.inserted_at, e.text, e.tokens, e.counted"
+           f"{', e.payload_json' if payloads else ''}{cols} FROM events e JOIN event_types t ON "
+           f"t.event_type_id = e.event_type_id WHERE 1{since}{typed}{matched}{'' if withdrawn else kept('e')} "
+           f"ORDER BY e.row_id {'DESC' if desc else ''}{' LIMIT ?' if limit else ''}")
+    out = []
+    lead = 8 if payloads else 7
+    for r in conn.execute(sql, (*sparams, *tparams, *mparams, *([limit] if limit else []))):
+        d = {"row": r[0], "type": r[1], "event_id": r[2], "inserted_at": r[3], "text": r[4], "tokens": r[5],
+             "counted": bool(r[6]), "properties": {n: v for n, v in zip(names, tuple(r)[lead:]) if v is not None}}
+        if payloads:
+            d["payload_json"] = r[7]
+        out.append(d)
+    return out
+
+
+def withdrawn(conn: sqlite3.Connection) -> Dict[int, Tuple[Optional[int], str]]:
+    if not has_table(conn, "_withdrawn"):
+        return {}
+    return {r: (read_id, at) for r, read_id, at in conn.execute("SELECT row_id, read_id, withdrawn_at FROM _withdrawn")}
+
+
+def count(conn: sqlite3.Connection, types: Optional[Sequence[str]] = None,
+          match: Optional[Dict[str, Any]] = None) -> int:
+    typed, tparams = type_filter(conn, types)
+    matched, mparams = _match(property_names(conn), match)
+    return conn.execute(f"SELECT count(*) FROM events e WHERE 1{typed}{matched}", (*tparams, *mparams)).fetchone()[0]

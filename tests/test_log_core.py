@@ -1,0 +1,209 @@
+"""The log service (DESIGN.md, "Steps 16-21", 3.2; step 19), core's: the home's one writer of events -- its protocol,
+its group commit, its `follow`, told at once when it is down -- the read schema, declared, and the query library.
+Its writers are test_log_service.py's."""
+
+import json
+import os
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from galaxia.core import home as homes  # noqa: E402
+from galaxia.core.clients import log as log_client  # noqa: E402
+from galaxia.core.log import query, schema as log_schema, service as log_service  # noqa: E402
+
+
+def start_service(home: str) -> subprocess.Popen:
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", log_client.ENV)}
+    env["PYTHONPATH"] = ROOT
+    p = subprocess.Popen([sys.executable, "-P", "-m", "galaxia.core.log.service", "--home", home], cwd=ROOT, env=env,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if not log_client.wait_for(homes.log_socket(home), 10):
+        p.kill()
+        raise RuntimeError(f"no log service: {p.stdout.read().decode(errors='replace')}")
+    return p
+
+
+class ServiceBase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = os.path.realpath(self.tmp.name)
+        self.proc = start_service(self.home)
+        self.addCleanup(self._stop)
+        self.path = homes.log_socket(self.home)
+        self.client = log_client.Client(self.path)
+        self.addCleanup(self.client.close)
+        self.db = os.path.join(self.home, "ag", "gatherers", "g", "context.db")
+
+    def _stop(self):
+        if self.proc.poll() is None:
+            self.proc.terminate()
+            self.proc.wait(15)
+        self.proc.stdout.close()
+
+    def call(self, op, **args):
+        return self.client.call(op, **args)
+
+    def declare_message(self):
+        self.call("open", db=self.db, create=True)
+        return self.call("declare", db=self.db, types=[{"name": "user_message", "properties": [
+            {"name": "channel", "identifies": True}]}])["types"]["user_message"]
+
+
+class ProtocolTest(ServiceBase):
+    def test_an_event_stored_once_taken_back_sent_again_and_counted(self):
+        tid = self.declare_message()
+        one = {"type_id": tid, "id": "a", "payload": {"x": 1}, "text": "hi there", "properties": {"channel": "c1"}}
+        self.assertEqual(self.call("insert", db=self.db, events=[one])["rows"], [1])
+        self.assertEqual(self.call("insert", db=self.db, events=[one])["rows"], [None])          # the same event
+        other = dict(one, properties={"channel": "c2"})                                        # another's: its own
+        self.assertEqual(self.call("insert", db=self.db, events=[other])["rows"], [2])
+        self.assertEqual(self.call("withdraw", db=self.db, rows=[1])["withdrawn"], 1)
+        with query.reading(self.db) as conn:
+            self.assertEqual([r["row"] for r in query.rows(conn)], [2])                         # the kept rule
+            self.assertEqual([r["row"] for r in query.rows(conn, withdrawn=True)], [1, 2])
+        got = self.call("insert", db=self.db, events=[{"type_id": tid, "id": "a", "stored": True,
+                                                       "properties": {"channel": "c1"}}])
+        self.assertEqual((got["rows"], got["kept"]), ([None], [1]))                             # revived
+        self.assertEqual(self.call("counts", db=self.db, properties={"channel": "c1"}, counts={"a": 7})["events"], 1)
+        body = self.call("body", db=self.db, row=1)
+        self.assertEqual((json.loads(body["payload_json"]), body["tokens"], body["properties"]),
+                         ({"x": 1}, 7, {"channel": "c1"}))
+        with query.reading(self.db) as conn:
+            self.assertEqual(query.row(conn, 1, ("counted", "type")), {"counted": 1, "type": "user_message"})
+            self.assertEqual(query.row(conn, 2, ("tokens",)), {"tokens": 2})                    # its rough count
+
+    def test_one_event_refused_none_of_the_request_is_stored(self):
+        tid = self.declare_message()
+        with self.assertRaisesRegex(log_client.LogRefused, "declares no property"):
+            self.call("insert", db=self.db, events=[{"type_id": tid, "payload": {}},
+                                                    {"type_id": tid, "payload": {}, "properties": {"nope": 1}}])
+        self.assertEqual(self.call("query", db=self.db)["rows"], [])
+        with self.assertRaisesRegex(log_client.LogRefused, "no event type"):
+            self.call("insert", db=self.db, events=[{"type": "not_declared", "payload": {}}])
+
+    def test_add_types_declares_what_an_app_s_events_carry(self):
+        self.call("open", db=self.db, create=True)
+        rows = self.call("insert", db=self.db, add_types=True, events=[
+            {"type": "notes.added", "payload": {"t": 1}, "properties": {"app": "notes", "instance": "i1"}}])["rows"]
+        self.assertEqual(rows, [1])
+        with query.reading(self.db) as conn:
+            self.assertEqual(query.rows(conn, types=["notes.added"])[0]["properties"], {"app": "notes", "instance": "i1"})
+
+    def test_a_declare_adds_each_property_to_the_other_tables_in_the_same_transaction(self):
+        os.makedirs(os.path.dirname(self.db), exist_ok=True)
+        conn = sqlite3.connect(self.db)
+        conn.execute("CREATE TABLE _reads (read_id INTEGER PRIMARY KEY)")
+        conn.execute("CREATE TABLE _made_items (made_id INTEGER PRIMARY KEY)")
+        conn.commit()
+        conn.close()
+        self.call("open", db=self.db)
+        got = self.call("declare", db=self.db, types=[{"name": "t", "properties": [{"name": "lane"}]}],
+                        also=["_reads", "_made_items"])
+        self.assertEqual(got["new"], ["lane"])
+        with query.reading(self.db) as conn:
+            for table in ("events", "_reads", "_made_items"):
+                self.assertIn("p_lane", query.columns(conn, table))
+        with self.assertRaisesRegex(log_client.LogRefused, "not a table"):
+            self.call("declare", db=self.db, types=[], add=["x"], also=["_reads; DROP TABLE events"])
+
+    def test_a_database_outside_its_home_or_not_there_is_refused(self):
+        with self.assertRaisesRegex(log_client.LogRefused, "not a database of this home"):
+            self.call("insert", db="/tmp/elsewhere.db", events=[])
+        with self.assertRaisesRegex(log_client.LogRefused, "no database"):
+            self.call("insert", db=os.path.join(self.home, "ag", "gatherers", "new", "context.db"), events=[])
+        self.assertFalse(os.path.exists(os.path.join(self.home, "ag", "gatherers", "new")))
+
+    def test_follow_tells_each_commit_with_its_writer_s_tag(self):
+        tid = self.declare_message()
+        seen = []
+        feed = log_client.follow(self.path, seen.append)
+        self.addCleanup(feed.close)
+        self.assertTrue(feed.following.wait(5))
+        self.call("insert", db=self.db, tag={"gatherer": "g"}, events=[
+            {"type_id": tid, "id": "a", "payload": {}, "properties": {"channel": "c1"}},
+            {"type_id": tid, "id": "b", "payload": {}, "properties": {"channel": "c1"}}])
+        self.call("withdraw", db=self.db, rows=[2], properties={"channel": "c1"}, tag={"gatherer": "g"})
+        end = time.time() + 5
+        while len(seen) < 2 and time.time() < end:
+            time.sleep(0.02)
+        self.assertEqual([(c["kind"], c.get("row"), c["properties"], c["tag"]) for c in seen],
+                         [("rows", 2, {"channel": "c1"}, {"gatherer": "g"}),
+                          ("withdrawn", None, {"channel": "c1"}, {"gatherer": "g"})])
+        self.assertEqual(seen[0]["first"], 1)
+
+    def test_requests_queued_during_a_commit_go_in_the_next_together(self):
+        tid = self.declare_message()
+        before = self.call("stats")["commits"]
+        n = 120
+
+        def one(i):
+            log_client.Client(self.path).call("insert", db=self.db, events=[
+                {"type_id": tid, "id": f"m{i}", "payload": {"i": i}, "properties": {"channel": "c"}}])
+        threads = [threading.Thread(target=one, args=(i,)) for i in range(n)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(30)
+        stats = self.call("stats")
+        self.assertEqual(len(self.call("query", db=self.db, limit=1000)["rows"]), n)   # every one, each once
+        self.assertLessEqual(stats["batch_max"], log_service.MAX_REQUESTS)
+        self.assertLessEqual(stats["commits"] - before, n)
+
+    def test_down_it_is_told_at_once(self):
+        self._stop()
+        began = time.monotonic()
+        with self.assertRaises(log_client.LogDown):
+            log_client.Client(self.path).call("ping")
+        self.assertLess(time.monotonic() - began, 1.0)
+
+
+class ReadSchemaTest(unittest.TestCase):
+    def test_the_schema_as_declared_is_what_a_file_has(self):
+        conn = sqlite3.connect(":memory:")
+        log_schema.create(conn)
+        self.assertEqual(log_schema.check(conn), [])
+        described = log_schema.describe()
+        self.assertEqual(described["version"], log_schema.VERSION)
+        for table, columns in described["tables"].items():
+            self.assertEqual([r[1] for r in conn.execute(f"PRAGMA table_info({table})")], columns)
+        self.assertEqual(described["mutable"]["events"], ["tokens", "counted"])
+        self.assertEqual(described["property_prefix"], "p_")
+        from ag.ag_interface import property_column
+        self.assertEqual(property_column("channel"), log_schema.column("channel"))    # ag's rule is the schema's
+        from ag.ag_harness.store import operations
+        self.assertEqual(operations.KEPT, log_schema.KEPT)
+
+
+class QueryTest(unittest.TestCase):
+    def test_rows_by_type_property_and_order(self):
+        conn = sqlite3.connect(":memory:")
+        log_schema.create(conn)
+        from galaxia.core.log import store
+        ids = store.declare(conn, [{"name": "a", "properties": [{"name": "channel"}]}, {"name": "b"}])
+        sp = store.spec(conn)
+        for i, (t, ch) in enumerate([("a", "c1"), ("b", None), ("a", "c2"), ("a", "c1")]):
+            store.insert_row(conn, sp.names, ("t", f"e{i}", ids[t], "{}", 1, f"text {i}",
+                                              *store.values(sp, ids[t], {"channel": ch} if ch else {})))
+        conn.row_factory = sqlite3.Row
+        self.assertEqual([r["row"] for r in query.rows(conn, types=["a"], match={"channel": "c1"})], [1, 4])
+        self.assertEqual([r["row"] for r in query.rows(conn, desc=True, limit=2)], [4, 3])
+        self.assertEqual([r["row"] for r in query.rows(conn, types=["nope"])], [])
+        self.assertEqual(query.count(conn, types=["a"]), 3)
+        self.assertEqual((query.high_water(conn), query.type_ids(conn, ["b", "z"])), (4, {"b": ids["b"]}))
+        self.assertEqual(query.row(conn, 2, ("type", "text", "p_channel")), {"type": "b", "text": "text 1",
+                                                                              "p_channel": None})
+
+
+if __name__ == "__main__":
+    unittest.main()
