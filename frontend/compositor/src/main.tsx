@@ -1,5 +1,6 @@
-// The platform's page: its one React root, made once, in a box of its own that shows nothing (index.html's #app), the
-// App drawn in it at once (app/App.tsx), which starts the page. The page's own parts -- the top bar, the list's column,
+// The platform's page: its one React root, made once, in a box of its own with no box (index.html's #app: what it draws
+// there, a drag's label, is laid out as the body's own), the App drawn in it at once (app/App.tsx), which starts the
+// page. The page's own parts -- the top bar, the list's column,
 // the work area -- are there already, as the page's build drew them into index.html (app/Chrome.tsx, by
 // vite.config.ts's chromeInHtml) and the browser's parser drew them: the App draws what changes into them (app/Live.tsx).
 // App is imported first, but for old-keys.ts (no styles: the keys kept under the platform's old name moved before any

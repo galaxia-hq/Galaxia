@@ -8,7 +8,10 @@
 // a click would: PaneHooks' `dropOnPage`) -- or, a drag the page carries as one of its own (PaneHooks' `carry`: a row of
 // the Sidebar's, played over the page as a row of its own list is), there. The page's own drags (an actor's row of the list: HTML5's, carrying
 // ITEM_TYPE) reach a panel's `drop` the same way (host.ts: its frame let through while one goes).
+import { createElement } from "react";
+import { flushSync } from "react-dom";
 import { ITEM_DRAG, ITEM_TYPE } from "../../core/features/contributions";
+import { mountIn, type Mount } from "../../core/ui/mounts";
 import type { AppPane } from "./host";
 
 export { ITEM_TYPE };
@@ -36,6 +39,24 @@ export const isDragging = (): boolean => !!dragging;
 
 const labelOf = (item: DragItem): string =>
   String(item.label || item.text || item.href || item.path || item.channel || item.kind).slice(0, 80);
+
+// THE DRAG'S LABEL under the pointer: React's -- a mount of the page's root in the root's own box (index.html's #app,
+// laid out as the body's own: base.css), where React listens already, not a portal to the body, which React would then
+// listen on for every event of the page -- drawn as a drag starts and gone as it ends; where it is, set on it as the
+// pointer moves (dragMove)
+let labelMount: Mount | null = null;
+function drawLabel(text: string | null): HTMLElement | null {
+  let got: HTMLElement | null = null;
+  labelMount ??= mountIn(document.getElementById("app") || document.body);
+  flushSync(() =>
+    labelMount!.render(
+      text === null
+        ? null
+        : createElement("div", { className: "drag-label", ref: (e: HTMLElement | null) => void (got = e) }, text),
+    ),
+  );
+  return got;
+}
 
 /** Where a point of the page (its own coordinates) would take what is dragged from `from`. */
 export function targetAt(x: number, y: number, item: DragItem, from: AppPane | null): Target {
@@ -71,10 +92,8 @@ export function dragStart(from: AppPane, a: Record<string, unknown>): { started:
   if (!item || typeof item !== "object" || typeof item.kind !== "string" || !item.kind)
     throw new Error("ui.drag: an item, {kind, ...}");
   if (dragging) dragDone(null);
-  const ghost = document.createElement("div");
-  ghost.className = "drag-label";
-  ghost.textContent = labelOf(item);
-  document.body.append(ghost);
+  const ghost = drawLabel(labelOf(item));
+  if (!ghost) throw new Error("ui.drag: its label not drawn (no mounts drawing)");
   dragging = { from, item, ghost, over: null, carried: false };
   document.documentElement.setAttribute("data-panel-drag", "");
   const [x, y] = onFrame(from, Number(a.x) || 0, Number(a.y) || 0);
@@ -100,7 +119,7 @@ export function dragMove(from: AppPane, a: Record<string, unknown>): null {
 function dragDone(d: Dragging | null): void {
   const was = d || dragging;
   if (!d && was?.carried) was.from.hooks.carry?.("end", was.item, 0, 0, was.from); // (another drag begun: this one given up)
-  was?.ghost.remove();
+  if (was) drawLabel(null);
   dragging = null;
   mark(null);
   document.documentElement.removeAttribute("data-panel-drag");
