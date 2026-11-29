@@ -64,11 +64,13 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[platform]"   # Galaxia, ag 
 is its `ag/`, never your own `~/.ag` (the layout: `application_layer/server/galaxia_home.py`):
 
 ```
-galaxia [start] [--port N] [--open]     # the platform: the home's supervisor runs the agent service and the web
-                                        # server (python -m application_layer.server --help), returns once it answers
+galaxia [start] [--port N] [--open]     # the platform: the home's supervisor runs the log service, the agent
+                                        # service and the web server (python -m application_layer.server --help),
+                                        # returns once it answers
 galaxia stop [--all]                    # the web server stopped, its agents left running (--all: everything)
-galaxia restart [--agents|--context|--hooks]   # the web server started again (or the agent service: its agents go
-                                        # on), on the code now on disk
+galaxia restart [--log|--agents|--context|--hooks|--web]   # what is named started again, in that order, on the
+                                        # code now on disk (the web server by default; the agent service's agents go
+                                        # on); the log service started first wherever it does not run
 galaxia status                          # the supervisor and what it runs
 galaxia apps list | install <folder | git URL | name> | uninstall <name> | update <name>
 galaxia actors | tasks | groups ...     # ag's own commands, on this home and its running platform

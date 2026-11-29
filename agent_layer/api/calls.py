@@ -18,10 +18,10 @@ from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence, Tupl
 
 from .application import App, AppAgent, AppInstance, GroupChange
 from .definition import Call, Param
-from .types import (ActorState, AgentId, AgentNow, AgentSummary, Change, Contributions, Event, EventPage, EventTypeSpec,
-                    Harness, ModelSet, Node, Renamed, Ring, Sent, StartSpec, Started, ToolServer, Version)
+from .types import (ActorState, AgentId, AgentNow, AgentSummary, Change, Contributions, Event, EventPage, Harness,
+                    ModelSet, Node, Renamed, Ring, Sent, StartSpec, Started, ToolServer, Version)
 
-PROTOCOL_VERSION = 3
+PROTOCOL_VERSION = 4
 
 
 class AgentAPI(Protocol):
@@ -205,13 +205,6 @@ class AgentAPI(Protocol):
         written -> {saved: [paths], where}. Refused: what can't be saved there, or a file changed since the plan."""
 
     # -- Apps' events
-
-    def insert(self, group: str, events: Sequence[Dict[str, Any]], *, agent: Optional[AgentId] = None,
-               properties: Optional[Dict[str, Any]] = None, types: Sequence[EventTypeSpec] = ()) -> Version:
-        """Events put in the group's log: the one way anything writes to it. Each in `agent`'s channel, with
-        `properties` beside it (an app's: {app, instance}); `types`, the event types it declares, declared first, as
-        plain data (EventTypeSpec: a name and its PropertySpecs), of which the agent layer makes ag's own. NotFound: the
-        group has no log yet (its first agent's first call makes it)."""
 
     def app_events(self, group: str, types: Sequence[str], *, after: int = 0, agent: Optional[AgentId] = None,
                    agents: Optional[Sequence[AgentId]] = None, properties: Optional[Dict[str, str]] = None,
@@ -445,15 +438,6 @@ class Calls:
         return self._call("save_for_harness", {"kind": kind, "made": made, "target": target, "directory": directory,
                                                "harness": harness, "version": version})
 
-    def insert(self, group: str, events: Sequence[Dict[str, Any]], *, agent: Optional[AgentId] = None,
-               properties: Optional[Dict[str, Any]] = None, types: Sequence[EventTypeSpec] = ()) -> Version:
-        """Events put in the group's log: the one way anything writes to it. Each in `agent`'s channel, with
-        `properties` beside it (an app's: {app, instance}); `types`, the event types it declares, declared first, as
-        plain data (EventTypeSpec: a name and its PropertySpecs), of which the agent layer makes ag's own. NotFound: the
-        group has no log yet (its first agent's first call makes it)."""
-        return self._call("insert", {"group": group, "events": events, "agent": agent, "properties": properties,
-                                     "types": types})
-
     def app_events(self, group: str, types: Sequence[str], *, after: int = 0, agent: Optional[AgentId] = None,
                    agents: Optional[Sequence[AgentId]] = None, properties: Optional[Dict[str, str]] = None,
                    limit: Optional[int] = None) -> List[Event]:
@@ -612,16 +596,6 @@ class Calls:
     def has_calls(self, agent: AgentId, *, group: str) -> bool:
         """Whether the agent has made a model call (sessions.py's `_has_calls`): its harness has saved it then."""
         return self._call("has_calls", {"agent": agent, "group": group})
-
-    def has_log(self, group: str) -> bool:
-        """Whether `group` has its log yet -- ag's database of it, its own or the home's one (home.py's `db_path`): a
-        new group has none until its first agent's first event, and the apps' host holds its records till then."""
-        return self._call("has_log", {"group": group})
-
-    def merged(self) -> bool:
-        """Whether every group's log is the home's one database, once `ag home merge` made it (home.py's `merged`): what
-        an app tells a group's agents with no channel then names the group, or the home's every agent would get it."""
-        return self._call("merged", {})
 
     def runs_under(self, group: str) -> str:
         """The group ag runs a write of `group`'s under (groups.py's `runs_under`): `group` -- or, an agent on its own's
@@ -857,13 +831,6 @@ CALLS: Dict[str, Call] = {
         Param("harness", Optional[str], None, keyword=True),
         Param("version", str, "", keyword=True),
     ), Dict[str, Any]),
-    "insert": Call("insert", (
-        Param("group", str),
-        Param("events", Sequence[Dict[str, Any]]),
-        Param("agent", Optional[AgentId], None, keyword=True),
-        Param("properties", Optional[Dict[str, Any]], None, keyword=True),
-        Param("types", Sequence[EventTypeSpec], (), keyword=True),
-    ), Version),
     "app_events": Call("app_events", (
         Param("group", str),
         Param("types", Sequence[str]),
@@ -983,10 +950,6 @@ CALLS: Dict[str, Call] = {
         Param("agent", AgentId),
         Param("group", str, keyword=True),
     ), bool),
-    "has_log": Call("has_log", (
-        Param("group", str),
-    ), bool),
-    "merged": Call("merged", (), bool),
     "runs_under": Call("runs_under", (
         Param("group", str),
     ), str),

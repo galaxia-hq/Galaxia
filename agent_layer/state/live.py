@@ -4,9 +4,15 @@
                the ones a change concerns and wakes them, counts it (`version`: the home one read
                serves every stream until the next), and tells what changed (`on_change`: the
                actors kept between reads of the home, data.py's `Kept`)
+    LogFollower  the log service's `follow` (galaxia/core/log/service.py), where the home runs one: each
+               commit's new events, revived, withdrawn and counted rung on the hub as "events" and "counts" of
+               the gatherer their writer named, as the doorbell rang them before
     Listener   ag's notifications: a Unix datagram socket in <home>/listeners/, which ag sends
                one JSON message to after each write it commits -- {"gatherer", "what",
-               "properties": {"channel"}, "row"} (ag/ag_tools/notify.py) -- rung on the hub
+               "properties": {"channel"}, "row"} (ag/ag_tools/notify.py) -- rung on the hub. Under a
+               log service, the writes that are not events' alone (until step 21): a read logged
+               ("read"), its counts, a session claimed ("open"), the policy's builds, tasks and
+               boundary checks, the Gatherer's model calls ("llm"); and an older writer's
     Fallback   every FALLBACK_SECONDS, the size and time of each gatherer's context.db and
                its -wal, and of the call log: rung on a change. It covers a writer that sends
                nothing (an older ag; Windows, which has no Unix datagram sockets) and a lost message;
@@ -15,8 +21,8 @@
                home last saw running (`watch_processes`), rung once it has ended -- an end nothing writes of
 
 A message only says that something changed; the stream reads what from the database. So a
-lost message delays an update and never makes one wrong. Standard library only; nothing of
-ag is imported."""
+lost message delays an update and never makes one wrong. Standard library and galaxia.core only;
+nothing of ag is imported."""
 
 import json
 import os
@@ -124,6 +130,41 @@ class Hub:
                 w.agent = True
             w.others.update(i for i, (wg, wc) in enumerate(w.also) if concerns(wg, wc))
             w.wake.set()
+
+
+class LogFollower:
+    """The log service's feed (module doc), rung on `hub` from a thread of its own until `close()`; each time it follows
+    again (the service restarted), every gatherer rung once: what was written meanwhile is read. `ok`: whether the
+    home names a log service to follow (GALAXIA_LOG_SOCKET)."""
+
+    def __init__(self, hub: Hub, path: Optional[str] = None):
+        from galaxia.core.clients import log as log_client
+        self.hub = hub
+        self.path = path or log_client.socket_of()
+        self.ok = bool(self.path)
+        self.lost = False
+        self.feed = log_client.follow(self.path, self._change, self._lost) if self.ok else None
+
+    def _change(self, c: dict) -> None:
+        if self.lost:
+            self.lost = False
+            self.hub.ring(None)                          # followed again: whatever was written meanwhile
+        tag = c.get("tag") if isinstance(c.get("tag"), dict) else {}
+        gatherer = tag.get("gatherer") if isinstance(tag.get("gatherer"), str) else None
+        props = c.get("properties") if isinstance(c.get("properties"), dict) else {}
+        channel = props.get("channel") if isinstance(props.get("channel"), str) else None
+        kind = c.get("kind")
+        if kind in ("rows", "revived", "withdrawn"):
+            self.hub.ring(gatherer, channel, "events", c.get("row") if isinstance(c.get("row"), int) else None)
+        elif kind == "counts":
+            self.hub.ring(gatherer, channel, "counts")
+
+    def _lost(self, why: str) -> None:
+        self.lost = True
+
+    def close(self) -> None:
+        if self.feed is not None:
+            self.feed.close()
 
 
 class Listener:

@@ -13,7 +13,10 @@ worker of the group's own -- ag's server over stdio, started on the group's firs
 hook server started one per group before), let go of after IDLE unused -- whose lanes run the group's conversations
 side by side, one at a time each. So it is serialized per group and per conversation with no process-wide lock, and
 the groups' builds run in processes of their own: in one interpreter, four groups calling at once took 117 ms a call
-where one took 10 (Python's lock, and SQLite's connections in one process, taken in turn). This process only routes -- an
+where one took 10 (Python's lock, and SQLite's connections in one process, taken in turn). Its workers write events
+through the home's log service (GALAXIA_LOG_SOCKET, named here whatever the spec it was started with says: one of an
+agent service from before step 19's): while it is down, a call's insert fails at once and the call is answered
+{"error"}, built from nothing -- the harness's own messages go out, the worker's log says why. This process only routes -- an
 asyncio loop, one thread -- each line as it came, its id put in place (HEAD, TAIL), never parsed whole.
 """
 
@@ -335,6 +338,8 @@ def main(argv=None) -> int:
     home = os.path.abspath(os.path.expanduser(a.home))
     os.environ["GALAXIA_HOME"], os.environ["AG_HOME"] = home, os.path.join(home, "ag")
     os.environ.pop(ENV, None)                       # (its workers' own clients: none of this server's)
+    from galaxia.core.clients import log as log_client
+    os.environ[log_client.ENV] = homes.log_socket(home)     # its workers write events through the log service alone
     from ag.ag_harness import home as ag_home
     h = ag_home.home()
     h.ensure()

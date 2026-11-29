@@ -17,7 +17,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from agent_layer.api import (AgentAPI, AgentAPIError, EventTypeSpec, Invalid, NotFound, PropertySpec,  # noqa: E402
+from agent_layer.api import (AgentAPI, AgentAPIError, Invalid, NotFound,  # noqa: E402
                              Refused, Ring, Sent, StartSpec, Started, loopback)
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.api.local.rings import RingsHub  # noqa: E402
@@ -83,12 +83,10 @@ class LoopbackTest(unittest.TestCase):
             self.assertEqual(self.api.answer("a1", "q1", {"pick": "1"}), 5)
         answered.assert_called_once_with(ask_id="q1", agent="a1", choice={"pick": "1"})
 
-    def test_an_event_type_insert_declares_goes_as_plain_data_and_comes_back_as_itself(self):
-        declared = EventTypeSpec("notes.added", [PropertySpec("app", required=True),
-                                                 PropertySpec("note", required=True, identifies=True)])
-        with mock.patch.object(LocalAgentAPI, "insert", return_value=3) as inserted:
-            self.assertEqual(self.api.insert("g", [{"type": "notes.added", "payload": {}}], types=(declared,)), 3)
-        self.assertEqual(inserted.call_args.kwargs["types"], [declared])
+    def test_insert_is_no_call_since_step_19(self):
+        """(The platform declares an app's types to the log service, and writes its events there, itself:
+        application_layer/server/events_log.py.)"""
+        self.assertFalse(hasattr(self.api, "insert"))
 
     def test_bytes_go_as_base64(self):
         self.api.type("a1", "héllo \U0001f600".encode("utf-8"))
@@ -168,7 +166,7 @@ class LoopbackTest(unittest.TestCase):
         local_calls = {n for n, _ in inspect.getmembers(LocalAgentAPI, inspect.isfunction) if not n.startswith("_")}
         self.assertEqual(loopback.CALLS, local_calls)
         agentapi_calls = {n for n, _ in inspect.getmembers(AgentAPI, inspect.isfunction) if not n.startswith("_")}
-        self.assertLessEqual({"start", "send", "type", "image", "insert", "app_events"}, agentapi_calls & local_calls)
+        self.assertLessEqual({"start", "send", "type", "image", "app_events"}, agentapi_calls & local_calls)
 
     def test_sent_and_other_answers_compare_equal_after_the_trip(self):
         with mock.patch.object(LocalAgentAPI, "send", return_value=Sent(v=4, queued=True)):

@@ -22,8 +22,10 @@ keeps to (agent_layer/api/where.py; ag's paths pointed at it meanwhile, as the c
 group's log there or NoLog (none is made: a name misspelled would make one), ag's manager of the group as its config
 says, the types declared, the events made as ag's server makes an insert's (`Server.events_of`: a type the group does
 not have added, the properties an event carries declared on its type), each stored in its own transaction and the
-doorbell rung after it (ag's `notify`, which the agent layer's own listener hears as it heard the command's). What JSON
-would not carry is refused (ValueError), as the command's arguments were JSON.
+doorbell rung after it (ag's `notify`, which the agent layer's own listener hears as it heard the command's) -- or,
+where the home runs a log service (GALAXIA_LOG_SOCKET: the agent service names it), each insert's events stored there
+in one request, its `follow` telling of them (ag's store/log.py), tried again while it is down (`_write`, RETRY_FOR).
+What JSON would not carry is refused (ValueError), as the command's arguments were JSON.
 
 Every insert of the process is done on one thread (`_writing`), one at a time in the order asked, the caller waiting
 for it (WAIT at most) -- or not, `put`'s: ag keeps a connection per thread, and that thread's are let go after each
@@ -36,6 +38,7 @@ import os
 import queue
 import sys
 import threading
+import time
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from home_kit import home
@@ -43,6 +46,7 @@ from home_kit import home
 NO_LOG = "no database for gatherer"     # what `ag home insert` said of a group with no log yet
 WAIT = 120.0                            # how long a caller waits for its insert: then NotWritten, and one not begun yet
                                         # is not done
+RETRY_FOR = 30.0                        # how long an insert is tried again while the log service is down (restarting)
 
 
 class NoLog(LookupError):
@@ -144,6 +148,22 @@ def _run(asked: _Insert) -> None:
 
 
 def _write(asked: _Insert) -> List[Optional[int]]:
+    """One insert, on the writing thread (`_write_once`), tried again while the home's log service is down -- being
+    restarted -- for RETRY_FOR seconds at most: the runtime's facts wait for it, in their order, never lost to a
+    restart of it."""
+    from ag.ag_harness.store import log as events_log
+    end, wait = time.monotonic() + RETRY_FOR, 0.05
+    while True:
+        try:
+            return _write_once(asked)
+        except events_log.LogDown:
+            if time.monotonic() + wait > end:
+                raise
+            time.sleep(wait)
+            wait = min(wait * 2, 1.0)
+
+
+def _write_once(asked: _Insert) -> List[Optional[int]]:
     """One insert, on the writing thread, as `ag home insert` does it (module doc)."""
     from ag.ag_harness.home import home as ag_home
     from ag.ag_harness.server import Server
@@ -158,8 +178,8 @@ def _write(asked: _Insert) -> List[Optional[int]]:
             manager.init(asked.group)
             for t in declared:
                 manager.add_event_type(asked.group, t)
-            return [manager.insert(asked.group, e)
-                    for e in Server.events_of(manager, asked.group, asked.events, asked.properties)]
+            return manager.insert_events(asked.group, Server.events_of(manager, asked.group, asked.events,
+                                                                       asked.properties))[0]
         finally:
             schema.release()                # this thread's connections: none held between inserts
 

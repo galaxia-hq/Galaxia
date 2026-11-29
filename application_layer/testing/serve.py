@@ -125,6 +125,7 @@ def _supervised(where: str, port: int, shift: float) -> subprocess.Popen:
     supervisor = sv.start(where, watch_stdin=True, env=env)
     client = sv.connect(where)
     try:
+        supervised.log_service(client, where, env, os.getcwd())
         agents = supervised.agents_spec(where, env, os.getcwd())
         agents["argv"] += ["--clock-behind", repr(shift)]
         client.start(agents)

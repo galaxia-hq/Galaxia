@@ -1,15 +1,18 @@
 """`galaxia start`, `stop`, `restart` and `status` on a home the supervisor runs (DESIGN.md, "Steps 16-21", 3.3): the
-supervisor (galaxia/supervisor/), started once for the home, runs its processes -- the agent service (`agents`), which
-holds the agents' terminals there and starts the context server and the hook servers through it, and the web server
-(`web`), the platform -- each started again if it dies.
+supervisor (galaxia/supervisor/), started once for the home, runs its processes -- the log service (`log`: core's, the
+home's one writer of events, galaxia/core/log/service.py), the agent service (`agents`), which holds the agents'
+terminals there and starts the context server and the hook servers through it, and the web server (`web`), the
+platform -- each started again if it dies.
 
-    start(home, args)    the supervisor started if none runs, then the agent service and the web server unless they run;
+    start(home, args)    the supervisor started if none runs, then the log service, the agent service and the web server
+                         unless they run;
                          returns once the platform answers (its URL said; --open: the browser opened on it)
     stop(home, all)      the web server stopped -- its agents go on running in the supervisor -- or, with `all`,
                          everything: every agent ends
-    restart(home, ...)   what is named started again on the code now on disk, the rest left running: the web server
-                         (the default; `galaxia restart`, as update-platform.sh does), the agent service (its agents
-                         go on, taken back as it starts), the context server, the hook servers
+    restart(home, ...)   what is named started again on the code now on disk, the rest left running: the log service,
+                         the agent service (its agents go on, taken back as it starts), the context server, the hook
+                         servers, the web server (the default; `galaxia restart`, as update-platform.sh does) -- the
+                         log service started first wherever it does not run (an update from before it)
     status(home)         what runs
 
 Where `galaxia start` is asked what a test's server is (--port 0, --ready-file, --watch-stdin, --test-control, another
@@ -109,6 +112,17 @@ def web_spec(home: str, env: Dict[str, str], cwd: str, host: str, port: int, pas
                        "cwd": cwd}}
 
 
+def log_service(client, home: str, env: Dict[str, str], cwd: str) -> bool:
+    """The home's log service started through the supervisor unless it runs, and waited for (core's `ensure`): whether
+    it answers -- said otherwise."""
+    from galaxia.core.log import service as log
+    said = log.ensure(client, home, env, cwd)
+    if said and "did not answer" in said:
+        say(said)
+        return False
+    return True
+
+
 def _client(home: str):
     from galaxia.core.clients import supervisor as sv
     return sv.connect(home)
@@ -180,6 +194,7 @@ def start(home: str, rest: List[str]) -> int:
     client = _client(home)
     try:
         env, cwd = _env(home), os.getcwd()
+        log_service(client, home, env, cwd)         # first: every writer of events writes through it
         agents = _listed(client, "agents")
         if not _runs(agents):
             client.start(agents_spec(home, env, cwd, live_updates="--no-live-updates" not in passed))
@@ -248,7 +263,34 @@ def restart(home: str, what: List[str], host: Optional[str], port: Optional[int]
     client = _client(home)
     code = 0
     try:
+        if "log" not in what and not log_service(client, home, _env(home), os.getcwd()):
+            code = 1                                # (where it did not run: an update from before it)
         for name in what:
+            if name == "log":
+                from galaxia.core.log import service as log
+                from galaxia.core import home as homes
+                from galaxia.core.clients import log as log_client
+                listed = _listed(client, log.NAME)
+                if listed is None:
+                    log_service(client, home, _env(home), os.getcwd())
+                else:
+                    client.restart(log.NAME)        # (answered at once: the new one starts once the old has ended)
+                end = time.time() + AGENTS_WAIT
+                again = False
+                while time.time() < end and not again:
+                    now = _listed(client, log.NAME)
+                    again = (listed is None or (now is not None and now["pid"] != listed["pid"]
+                                                and now["state"] == "running")) and \
+                        log_client.ping(homes.log_socket(home))
+                    if not again:
+                        time.sleep(0.05)
+                if again:
+                    say("the log service runs again: writes waited for it")
+                else:
+                    say(f"the log service did not answer again in {AGENTS_WAIT:g} s; its log: "
+                        f"{os.path.join(homes.logs(home), log.LOG)}")
+                    code = 1
+                continue
             if name == "web":
                 web = _listed(client, "web")
                 labels = (web or {}).get("labels") or {}

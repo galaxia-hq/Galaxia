@@ -1,6 +1,6 @@
 {
  "$schema": "./agent_api.schema.json",
- "protocol": 3,
+ "protocol": 4,
  "groups": {
   "agents": "Agents",
   "terminal": "An agent's terminal",
@@ -1032,41 +1032,6 @@
      "name": "reads_more",
      "type": "boolean",
      "default": false
-    }
-   ]
-  },
-  "PropertySpec": {
-   "doc": "A property an event type's events may carry, as ag's Property says one: its name (letters, digits and _, not starting with a digit); whether every event of the type carries it (`required`); whether it is part of what makes an event the same event, with its id (`identifies`).",
-   "fields": [
-    {
-     "name": "name",
-     "type": "string"
-    },
-    {
-     "name": "required",
-     "type": "boolean",
-     "default": false
-    },
-    {
-     "name": "identifies",
-     "type": "boolean",
-     "default": false
-    }
-   ]
-  },
-  "EventTypeSpec": {
-   "doc": "An event type as `insert` declares it to ag before its events (an app's own, its manifest's [[events]]; the apps' host's records): its name and its properties. The agent layer makes ag's EventType of it.",
-   "fields": [
-    {
-     "name": "name",
-     "type": "string"
-    },
-    {
-     "name": "properties",
-     "type": {
-      "list": "PropertySpec"
-     },
-     "default": []
     }
    ]
   },
@@ -2298,47 +2263,6 @@
    ],
    "returns": "object"
   },
-  "insert": {
-   "group": "app_events",
-   "doc": "Events put in the group's log: the one way anything writes to it. Each in `agent`'s channel, with `properties` beside it (an app's: {app, instance}); `types`, the event types it declares, declared first, as plain data (EventTypeSpec: a name and its PropertySpecs), of which the agent layer makes ag's own. NotFound: the group has no log yet (its first agent's first call makes it).",
-   "params": [
-    {
-     "name": "group",
-     "type": "string"
-    },
-    {
-     "name": "events",
-     "type": {
-      "list": "object"
-     }
-    },
-    {
-     "name": "agent",
-     "type": {
-      "optional": "AgentId"
-     },
-     "default": null,
-     "keyword": true
-    },
-    {
-     "name": "properties",
-     "type": {
-      "optional": "object"
-     },
-     "default": null,
-     "keyword": true
-    },
-    {
-     "name": "types",
-     "type": {
-      "list": "EventTypeSpec"
-     },
-     "default": [],
-     "keyword": true
-    }
-   ],
-   "returns": "Version"
-  },
   "app_events": {
    "group": "app_events",
    "doc": "The group's events of `types` after row `after`, oldest first, `limit` at most: in `agent`'s channel, in one of `agents`', and with `properties` beside them (an app's instance's: {app, instance}), as many as are given.",
@@ -2997,25 +2921,6 @@
      "keyword": true
     }
    ],
-   "returns": "boolean"
-  },
-  "has_log": {
-   "group": "app_events",
-   "transitional": "stage 6",
-   "doc": "Whether `group` has its log yet -- ag's database of it, its own or the home's one (home.py's `db_path`): a new group has none until its first agent's first event, and the apps' host holds its records till then.",
-   "params": [
-    {
-     "name": "group",
-     "type": "string"
-    }
-   ],
-   "returns": "boolean"
-  },
-  "merged": {
-   "group": "app_events",
-   "transitional": "stage 6",
-   "doc": "Whether every group's log is the home's one database, once `ag home merge` made it (home.py's `merged`): what an app tells a group's agents with no channel then names the group, or the home's every agent would get it.",
-   "params": [],
    "returns": "boolean"
   },
   "runs_under": {

@@ -1,5 +1,5 @@
-"""The apps on AgentAPI (DESIGN.md, stage 2): the apps' host puts its events in by `insert` and reads them back by
-`app_events`; an app's own agents are started, messaged (the app their sender) and named through it (app_agents.py);
+"""The apps on AgentAPI (DESIGN.md, stage 2): the apps' host puts its events in through the log service (step 19:
+application_layer/server/events_log.py, AgentAPI's `insert` gone) and reads them back by `app_events`; an app's own agents are started, messaged (the app their sender) and named through it (app_agents.py);
 who may use an app's instance is asked of it (access.py, task_links.py, tool_gateway.py); the groups and the files'
 writers are its transitional calls; and the apps' MCP server reads the sessions in a thread, never holding up the
 platform's other requests while their lock is held."""
@@ -20,7 +20,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents import harnesses  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
-from agent_layer.api import COORDINATOR, EventTypeSpec, Invalid, NotFound, PropertySpec, Refused  # noqa: E402
+from agent_layer.api import COORDINATOR, Invalid, NotFound, Refused  # noqa: E402
+from application_layer.server.app_events import EventTypeSpec, PropertySpec  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.api.local import app_events as local_app_events  # noqa: E402
 from application_layer.server import (access, app_agents, app_catalog, app_docs, app_host, app_schedules, livedocs,  # noqa: E402
@@ -42,8 +43,8 @@ def here() -> LocalAgentAPI:
 
 
 class Recording:
-    """AgentAPI as the apps' host uses it, each write done as ag would, here (`insert_here`), and kept: (group, agent,
-    properties, the events' types)."""
+    """AgentAPI as the apps' host uses it, and the host's writes, each done as ag would, here (`insert_here`), and kept:
+    (group, agent, properties, the events' types)."""
 
     def __init__(self):
         self.api, self.inserted = here(), []
@@ -51,19 +52,19 @@ class Recording:
     def __getattr__(self, name):
         return getattr(self.api, name)
 
-    def insert(self, group, events, *, agent=None, properties=None, types=()):
-        self.inserted.append((group, agent, dict(properties or {}), [e["type"] for e in events]))
-        insert_here(group, {**(properties or {}), **({"channel": agent} if agent else {})}, list(events), list(types))
-        return 0
+    def write(self, group, properties, events, types):
+        rest = {k: v for k, v in properties.items() if k != "channel"}
+        self.inserted.append((group, properties.get("channel"), rest, [e["type"] for e in events]))
+        insert_here(group, properties, list(events), list(types))
 
 
 class AppEventsTest(HostBase):
-    """insert and app_events, as the apps' host writes and reads its records and an app's events."""
+    """The host's writes and app_events, as the apps' host writes and reads its records and an app's events."""
 
     def setUp(self):
         super().setUp()
         self.agents = Recording()
-        self.host = app_host.AppHost(0, agents=self.agents)
+        self.host = app_host.AppHost(0, agents=self.agents, write=self.agents.write)
         self.hosts.append(self.host)
         self.addCleanup(self.host.close)
 
@@ -126,10 +127,19 @@ class AppEventsTest(HostBase):
             api.app_events("g", ["notes.added"], properties={"a b": "x"})
 
 
+def insert(group, events, *, agent=None, properties=None, types=()):
+    """The agent layer's own write (agent_layer/log/writer.py), as AgentAPI's `insert` did it before step 19 (the apps'
+    are the platform's now: test_log_service.py): under the group ag runs the group's writes under."""
+    from agent_layer.log import writer
+    from agent_layer.api.types import plain
+    return writer.insert(groups.runs_under(group), list(events),
+                         {**(properties or {}), **({"channel": agent} if agent else {})}, plain(list(types)))
+
+
 class InsertTest(HomeBase):
-    """insert: what `ag home insert` did, done by the agent layer's log writer with ag's own code in this process
+    """The agent layer's writes: what `ag home insert` did, done by its log writer with ag's own code in this process
     (agent_layer/log/writer.py), under the group ag runs the group's writes under -- the same events, in the order
-    asked, the doorbell rung after each, nothing of ag's database left open."""
+    asked, the doorbell rung after each (no log service here), nothing of ag's database left open."""
 
     def read(self, sql, args=()):
         conn = sqlite3.connect(db_path("g"))                       # (ag's own is this thread's: not closed here)
@@ -157,10 +167,10 @@ class InsertTest(HomeBase):
         real = ag_manager.notify
         with unittest.mock.patch.object(groups, "runs_under", lambda g: "g" if g == "self:c1" else g), \
                 unittest.mock.patch.object(ag_manager, "notify", lambda *a, **k: rung.append(a) or real(*a, **k)):
-            v = here().insert("self:c1", [{"type": "app_attached", "payload": {"n": 1}},
-                                          {"type": "app_attached", "payload": {"n": 2}, "properties": {"by": "x"}}],
-                              agent="c1", properties={"app": "notes", "instance": "i1"}, types=[declared])
-        self.assertEqual(v, 0)                                                 # (no hub: the version 0)
+            rows = insert("self:c1", [{"type": "app_attached", "payload": {"n": 1}},
+                                      {"type": "app_attached", "payload": {"n": 2}, "properties": {"by": "x"}}],
+                          agent="c1", properties={"app": "notes", "instance": "i1"}, types=[declared])
+        self.assertEqual(len(rows), 2)
         got = self.stored("app_attached")
         self.assertEqual([(json.loads(r["payload_json"])["n"], r["p_channel"], r["p_app"], r["p_instance"])
                           for r in got], [(1, "c1", "notes", "i1"), (2, "c1", "notes", "i1")])  # the group it left
@@ -170,29 +180,29 @@ class InsertTest(HomeBase):
         read = here().app_events("g", ["app_attached"], properties={"app": "notes"})
         self.assertEqual([e.properties.get("by") for e in read], [None, "x"])  # an event's own property, declared
 
-    def test_a_type_is_declared_as_plain_data_never_anything_else(self):
-        with self.assertRaisesRegex(Invalid, "EventTypeSpec"):
-            here().insert("g", [{"type": "x.y", "payload": {}}], types=[{"name": "x.y"}])
-        with self.assertRaisesRegex(Invalid, "not JSON"):
-            here().insert("g", [{"type": "x.y", "payload": {"what": object()}}])
+    def test_what_json_would_not_carry_is_refused(self):
+        from agent_layer.log import writer
+        with self.assertRaisesRegex(ValueError, "not JSON"):
+            writer.insert("g", [{"type": "x.y", "payload": {"what": object()}}])
         self.assertEqual(self.stored("x.y"), [])
 
     def test_ag_s_refusal_in_its_own_words(self):
-        with self.assertRaisesRegex(NotFound, "no database for gatherer nowhere"):
-            here().insert("nowhere", [{"type": "x.y", "payload": {}}])
+        from agent_layer.log import writer
+        with self.assertRaisesRegex(writer.NoLog, "no database for gatherer nowhere"):
+            insert("nowhere", [{"type": "x.y", "payload": {}}])
         self.assertFalse(os.path.exists(os.path.join(self.home, "gatherers", "nowhere")))   # none made of it
-        with self.assertRaisesRegex(Refused, "not an event"):
-            here().insert("g", [{"type": "", "payload": {}}])
-        with self.assertRaisesRegex(Refused, "declares no property"):
-            here().insert("g", [{"type": "x.z", "payload": {}}], properties={"app": "a"},
-                          types=[EventTypeSpec("x.z", [PropertySpec("instance")])])
+        with self.assertRaisesRegex(writer.NotWritten, "not an event"):
+            insert("g", [{"type": "", "payload": {}}])
+        with self.assertRaisesRegex(writer.NotWritten, "declares no property"):
+            insert("g", [{"type": "x.z", "payload": {}}], properties={"app": "a"},
+                   types=[EventTypeSpec("x.z", [PropertySpec("instance")])])
 
     def test_written_where_the_agent_layer_keeps_to_whatever_ag_s_paths_said(self):
         from ag.ag_harness.store import paths
         elsewhere = os.path.join(self.tmp.name, "elsewhere")
         with unittest.mock.patch.object(paths, "TRACE_DIR", os.path.join(elsewhere, "gatherers")), \
                 unittest.mock.patch.object(paths, "AG_HOME", elsewhere):
-            here().insert("g", [{"type": "x.y", "payload": {"n": 1}}])
+            insert("g", [{"type": "x.y", "payload": {"n": 1}}])
             self.assertEqual((paths.AG_HOME, paths.TRACE_DIR), (elsewhere, os.path.join(elsewhere, "gatherers")))
         self.assertEqual(len(self.stored("x.y")), 1)                       # (and ag's paths as they were, after)
         self.assertFalse(os.path.exists(elsewhere))
@@ -201,7 +211,7 @@ class InsertTest(HomeBase):
         """Several callers at once (the daemon answers each call in a thread of its own): each one's events in its
         order, and every one written."""
         def batch(n):
-            here().insert("g", [{"type": "x.y", "payload": {"batch": n, "i": i}} for i in range(5)])
+            insert("g", [{"type": "x.y", "payload": {"batch": n, "i": i}} for i in range(5)])
         threads = [threading.Thread(target=batch, args=(n,)) for n in range(6)]
         for t in threads:
             t.start()
@@ -217,7 +227,7 @@ class InsertTest(HomeBase):
     def test_nothing_of_ag_s_database_is_held_between_inserts(self):
         from agent_layer.log import writer
         from ag.ag_harness.store import schema
-        here().insert("g", [{"type": "x.y", "payload": {}}])
+        insert("g", [{"type": "x.y", "payload": {}}])
         opened = []
         done = threading.Event()
 
@@ -225,7 +235,7 @@ class InsertTest(HomeBase):
             opened.append(schema.opened("g"))
             done.set()
         with unittest.mock.patch.object(writer, "_write", lambda asked: look() or []):
-            here().insert("g", [{"type": "x.y", "payload": {}}])
+            insert("g", [{"type": "x.y", "payload": {}}])
         done.wait(5)
         self.assertEqual(opened, [None])                                   # on the writer's thread: let go
 
@@ -248,15 +258,18 @@ class TransitionalTest(unittest.TestCase):
 
     def test_whether_a_group_has_its_log_and_whether_the_home_has_one_database(self):
         """What the apps' host asks of the home's logs (app_host.py: a group's records held till it has one, a context
-        event told to a group's agents alone in the home's one database), never its files itself."""
-        api = here()
-        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(local_app_events.home, "HOME", tmp):
-            self.assertEqual((api.has_log("g"), api.merged()), (False, False))
-            os.makedirs(os.path.join(tmp, "gatherers", "g"))
-            open(os.path.join(tmp, "gatherers", "g", "context.db"), "w").close()
-            self.assertEqual((api.has_log("g"), api.has_log("h"), api.merged()), (True, False, False))
-            open(os.path.join(tmp, "context.db"), "w").close()                 # `ag home merge`
-            self.assertEqual((api.has_log("h"), api.merged()), (True, True))
+        event told to a group's agents alone in the home's one database): core's home paths (events_log.py), never
+        AgentAPI's since step 19."""
+        from application_layer.server.events_log import EventsLog
+        with tempfile.TemporaryDirectory() as tmp:
+            log = EventsLog(tmp)
+            self.assertEqual((log.has_log("g"), log.one_log()), (False, False))
+            os.makedirs(os.path.join(tmp, "ag", "gatherers", "g"))
+            open(os.path.join(tmp, "ag", "gatherers", "g", "context.db"), "w").close()
+            self.assertEqual((log.has_log("g"), log.has_log("h"), log.one_log()), (True, False, False))
+            open(os.path.join(tmp, "ag", "context.db"), "w").close()           # `ag home merge`
+            self.assertEqual((log.has_log("h"), log.one_log()), (True, True))
+        self.assertFalse(hasattr(here(), "insert") or hasattr(here(), "has_log") or hasattr(here(), "merged"))
 
     def test_an_app_s_agent_given_the_role_of_the_app_that_took_its_instance(self):
         with self.assertRaises(NotFound):                               # no sessions started here

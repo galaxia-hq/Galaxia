@@ -14,6 +14,10 @@ What the harness's hooks recorded besides the conversation before they recorded 
 `_recaps`, `_names`, `_touches`, `_reads.error`) is no longer kept: an older gatherer's is copied into records once
 (`old_tables`, `mark_migrated`; the harness side's ag/integrations/tools/ag_orchestrator/migrate.py).
 
+The events side's writes -- types declared, events inserted, revived, withdrawn and counted -- are the log's
+(galaxia/core/log/store.py): made by the log service where this process writes through one (store/log.py), else here,
+by the same code, on the caller's connection.
+
 What a property means is not known here: an event carries the values its
 type declares, each in its column, NULL when unset. Two filters read them
 back (`rows`): `match`, what a read with those properties sees -- the value,
@@ -24,15 +28,17 @@ import hashlib
 import json
 import os
 import sqlite3
-from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from ag.ag_interface import Event, EventType, Property, Tokenizer, property_column
 from ag.ag_interface.event import PROPERTY_NAME
 from ag.ag_interface.store import Ref, Row, event_text  # noqa: F401 - the interface's, used here too
+from galaxia.core.log import store as events
+from galaxia.core.log.store import Spec  # noqa: F401 - the log's, as an insert checks events against it
 
-from .schema import add_properties, identifying_names, index, property_names, stays, writing
+from . import log
+from .schema import CONTEXT_PROPERTY_TABLES, identifying_names, property_names, reads_index, read_log, stays, writing
 
 
 def _now() -> str:
@@ -41,10 +47,16 @@ def _now() -> str:
 
 # ---------------------------------------------------------------- event types
 
+def _type(event_type: EventType) -> dict:
+    return {"name": event_type.name, "properties": [{"name": p.name, "required": bool(p.required),
+                                                     "identifies": bool(p.identifies)} for p in event_type.properties]}
+
+
 def register_type(conn: sqlite3.Connection, event_type: EventType) -> int:
     """Define `event_type` for the gatherer and return its id. A name already
     defined keeps its id, and gains any property it did not declare yet. Each property declared gets its columns
-    (`schema.add_properties`). Its own transactions.
+    in each of the tables that carry them, the identity's index made again -- in one transaction, the log service's
+    where this process writes through one (then the read log's index here, after: `schema.reads_index`).
 
     Raises:
         TypeError: `event_type` is not an EventType with a non-empty name,
@@ -56,19 +68,45 @@ def register_type(conn: sqlite3.Connection, event_type: EventType) -> int:
         if not isinstance(p, Property) or not isinstance(p.name, str) or not PROPERTY_NAME.match(p.name):
             raise TypeError(f"event type {event_type.name!r}: a property must be a Property named with letters, "
                             f"digits and '_', not {p!r}")
-    add_properties(conn, [p.name for p in event_type.properties])
-    with conn:
-        conn.execute("INSERT INTO event_types (name, created_at) VALUES (?, ?) ON CONFLICT (name) DO NOTHING",
-                     (event_type.name, _now()))
-        type_id = conn.execute("SELECT event_type_id FROM event_types WHERE name = ?",
-                               (event_type.name,)).fetchone()[0]
-        conn.executemany("INSERT INTO event_type_properties (event_type_id, name, required, identifies) "
-                         "VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET identifies = "
-                         "max(identifies, excluded.identifies)",        # declared identifying since: it is
-                         [(type_id, p.name, int(bool(p.required)), int(bool(p.identifies)))
-                          for p in event_type.properties])
-        index(conn, property_names(conn))              # the identity, if this type changed it
-    return type_id
+    return register_types(conn, [event_type])[event_type.name]
+
+
+def register_types(conn: sqlite3.Connection, event_types: List[EventType]) -> Dict[str, int]:
+    """`register_type` of each, at once: {name: id}."""
+    if not event_types:
+        return {}
+    known = _declared_already(conn, event_types)
+    if known is not None:                            # nothing to declare: no write at all
+        return known
+    if log.service() is not None:
+        ids = log.call("declare", db=log.file_of(conn), types=[_type(t) for t in event_types],
+                       also=list(CONTEXT_PROPERTY_TABLES))["types"]
+        from .schema import read_log_current, reads_index_current
+        if not reads_index_current(conn) or not read_log_current(conn):
+            with writing(conn):
+                reads_index(conn, property_names(conn))
+                read_log(conn)
+        return ids
+    with writing(conn):
+        ids = events.declare(conn, [_type(t) for t in event_types], CONTEXT_PROPERTY_TABLES)
+        reads_index(conn, property_names(conn))      # the read log's, if a property was added
+    return ids
+
+
+def _declared_already(conn: sqlite3.Connection, event_types: List[EventType]) -> Optional[Dict[str, int]]:
+    """{name: id} where every one of `event_types` is declared as it says already -- each property on it, identifying
+    where it says so, and a column for it -- else None (something to declare)."""
+    have = dict(conn.execute("SELECT name, event_type_id FROM event_types"))
+    if any(t.name not in have for t in event_types):
+        return None
+    props = events.declared(conn)
+    columns = set(property_names(conn))
+    for t in event_types:
+        mine = {n: k for n, _, k in props.get(have[t.name], ())}
+        if any(p.name not in mine or (p.identifies and not mine[p.name]) or p.name not in columns
+               for p in t.properties):
+            return None
+    return {t.name: have[t.name] for t in event_types}
 
 
 def _declared(conn: sqlite3.Connection) -> Dict[int, Tuple[Property, ...]]:
@@ -96,32 +134,13 @@ text = event_text
 
 # ---------------------------------------------------------------- properties
 
-@dataclass
-class Spec:
-    """The gatherer's properties, as an insert checks them: the columns there
-    are, in order, and what each type declares. Loaded once (`spec`) and
-    kept while no type is added."""
-    names: List[str] = field(default_factory=list)
-    types: Dict[int, Tuple[str, Dict[str, bool]]] = field(default_factory=dict)   # id -> (name, {property: required})
-    identifying: List[str] = field(default_factory=list)   # those of `names` that are part of an event's identity
-
-
 def spec(conn: sqlite3.Connection) -> Spec:
-    declared = _declared(conn)
-    return Spec(property_names(conn), {i: (n, {p.name: p.required for p in declared.get(i, ())})
-                                       for i, n in conn.execute("SELECT event_type_id, name FROM event_types")},
-                identifying_names(conn))
-
-
-def _value(name: str, value: Any) -> Any:
-    if value is not None and (isinstance(value, bool) or not isinstance(value, (str, int, float))):
-        raise TypeError(f"property {name!r} must be a string or a number, not {value!r}")
-    return value
+    return events.spec(conn)
 
 
 def property_values(event: Event, spec: Spec) -> tuple:
     """The event's properties in `spec.names`' order (None: unset), checked
-    against what its type declares.
+    against what its type declares (the log's `values`).
 
     Raises:
         LookupError: its type is not in `spec`.
@@ -129,21 +148,10 @@ def property_values(event: Event, spec: Spec) -> tuple:
             its type does not declare.
         TypeError: its properties are not a dict of strings and numbers.
     """
-    given = event.properties or {}
-    if not isinstance(given, dict):
-        raise TypeError(f"an event's properties must be a dict, not {given!r}")
-    if event.type_id not in spec.types:
-        raise LookupError(f"no event type with id {event.type_id!r} in this gatherer; "
-                          f"define it with init or add_event_type first")
-    type_name, declared = spec.types[event.type_id]
-    for name, value in given.items():
-        if _value(name, value) is not None and name not in declared:
-            raise ValueError(f"event type {type_name!r} declares no property {name!r}"
-                             f" (it declares {', '.join(declared) or 'none'})")
-    for name, required in declared.items():
-        if required and given.get(name) is None:
-            raise ValueError(f"event type {type_name!r} requires the property {name!r}")
-    return tuple(given.get(n) for n in spec.names)
+    return events.values(spec, event.type_id, event.properties)
+
+
+_value = events._value
 
 
 def _given(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], what: str) -> tuple:
@@ -238,44 +246,36 @@ def unknown_type(conn: sqlite3.Connection, exc: sqlite3.IntegrityError, event: E
     return exc
 
 
-def insert_sql(names: List[str]) -> str:
-    return (f"INSERT INTO events (inserted_at, event_id, event_type_id, payload_json, tokens, text{_columns(names)}) "
-            f"VALUES (?, ?, ?, ?, ?, ?{', ?' * len(names)}) ON CONFLICT DO NOTHING RETURNING row_id")
+insert_sql = events.insert_sql
 
 
 def stored(conn: sqlite3.Connection, sp: Spec, values: tuple, event_id: str) -> bool:
     """Whether an event with this id and these identifying properties (of `values`, in `sp.names`'
     order) is stored: the same event, whatever its other properties."""
-    keyed = [v for n, v in zip(sp.names, values) if n in sp.identifying]
-    return conn.execute(f"SELECT 1 FROM events WHERE {_same(sp.identifying)}event_id = ?",
-                        (*_unset_is_empty(keyed), event_id)).fetchone() is not None
+    return events.stored(conn, sp, values, event_id)
 
 
-#: Leaves out the events the harness took back (`withdraw`): a condition on `e`, an events row.
-KEPT = " AND NOT EXISTS (SELECT 1 FROM _withdrawn w WHERE w.row_id = e.row_id)"
+#: Leaves out the events the harness took back (`withdraw`): a condition on `e`, an events row (the log's kept rule).
+KEPT = events.schema.KEPT
 
 
-def withdraw(conn: sqlite3.Connection, row_ids: Iterable[int], read_id: Optional[int] = None) -> int:
+def withdraw(conn: sqlite3.Connection, row_ids: Iterable[int], read_id: Optional[int] = None,
+             properties: Optional[Dict[str, Any]] = None, tag: Optional[dict] = None) -> int:
     """Withdraw these events (the `_withdrawn` table): the harness took them back. How many were not already."""
-    ids = sorted({r for r in row_ids if isinstance(r, int) and not isinstance(r, bool)})
+    if log.service() is not None:
+        return log.call("withdraw", db=log.file_of(conn), rows=sorted({r for r in row_ids if isinstance(r, int)
+                                                                       and not isinstance(r, bool)}),
+                        read_id=read_id, properties=dict(properties or {}), tag=tag or {})["withdrawn"]
     with conn:
-        before = conn.total_changes
-        conn.executemany("INSERT INTO _withdrawn (row_id, withdrawn_at, read_id) SELECT ?, ?, ? "
-                         "WHERE EXISTS (SELECT 1 FROM events WHERE row_id = ?) ON CONFLICT DO NOTHING",
-                         [(r, _now(), read_id, r) for r in ids])
-        return conn.total_changes - before
+        return events.withdraw(conn, row_ids, read_id)
 
 
 def sent_again(conn: sqlite3.Connection, sp: Spec, values: tuple, event_id: str) -> List[int]:
     """An event the harness sends again, already stored: its rows no longer withdrawn, if they were. Those rows."""
-    keyed = [v for n, v in zip(sp.names, values) if n in sp.identifying]
-    back = [r for (r,) in conn.execute(
-        f"SELECT w.row_id FROM _withdrawn w JOIN events e ON e.row_id = w.row_id WHERE {_same(sp.identifying, 'e.')}"
-        "e.event_id = ?", (*_unset_is_empty(keyed), event_id))]
-    if back:
-        with conn:
-            conn.executemany("DELETE FROM _withdrawn WHERE row_id = ?", [(r,) for r in back])
-    return back
+    if not events.withdrawn_rows(conn, sp, values, event_id):
+        return []
+    with conn:
+        return events.revive(conn, sp, values, event_id)
 
 
 def latest(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], n: int,
@@ -357,39 +357,82 @@ def insert(conn: sqlite3.Connection, event: Event, tokenizer: Tokenizer, spec_: 
         ValueError: its properties are not what its type declares. Nothing
             is stored.
     """
-    check(event)
+    rows, back = insert_events(conn, [event], tokenizer, spec_)
+    if kept is not None:
+        kept.extend(back)
+    return rows[0]
+
+
+def insert_events(conn: sqlite3.Connection, evs: List[Event], tokenizer: Tokenizer,
+                  spec_: Optional[Spec] = None, tag: Optional[dict] = None) -> Tuple[List[Optional[int]], List[int]]:
+    """`insert` of each event, in order -> (each one's row id, None where it was stored already; the rows of those
+    the harness took back and sends again, `kept`). Through the log service, where this process writes through one,
+    in ONE request -- each checked first, those not stored yet serialized and counted here, as `insert` does, and
+    those stored sent by their identity alone -- and all or none stored (its own transaction there; the service's
+    LogDown, raised, where it is down; `tag`, the writer's words on it, told back by its `follow`). Else here, each in
+    its own transaction, as `insert`."""
     sp = spec_ or spec(conn)
-    values = property_values(event, sp)
-    if event.id and stored(conn, sp, values, event.id):
-        back = sent_again(conn, sp, values, event.id)   # one the harness took back, sent again: kept again
-        if kept is not None:
-            kept.extend(back)
-        return None
-    row_values = row_of(event, values, tokenizer)
-    try:
-        with conn:   # committed on return
-            row = conn.execute(insert_sql(sp.names), row_values).fetchone()
-    except sqlite3.IntegrityError as exc:
-        raise unknown_type(conn, exc, event) from exc
-    return row[0] if row else None
+    checked = []
+    for event in evs:
+        check(event)
+        checked.append((event, property_values(event, sp)))
+    if log.service() is None:
+        rows: List[Optional[int]] = []
+        kept: List[int] = []
+        for event, values in checked:
+            if event.id and stored(conn, sp, values, event.id):
+                kept += sent_again(conn, sp, values, event.id)   # one the harness took back, sent again: kept again
+                rows.append(None)
+                continue
+            row_values = row_of(event, values, tokenizer)
+            try:
+                with conn:   # committed on return
+                    rows.append(events.insert_row(conn, sp.names, row_values))
+            except sqlite3.IntegrityError as exc:
+                raise unknown_type(conn, exc, event) from exc
+        return rows, kept
+    items = []
+    for event, values in checked:
+        props = {k: v for k, v in (event.properties or {}).items() if v is not None}
+        if event.id and stored(conn, sp, values, event.id):
+            items.append({"type_id": event.type_id, "id": event.id, "properties": props, "stored": True})
+            continue
+        at, event_id, type_id, raw, tokens, text, *_ = row_of(event, values, tokenizer)
+        items.append({"type_id": type_id, "id": event_id, "payload_json": raw, "tokens": tokens, "text": text,
+                      "properties": props, "at": at})
+    if not items:
+        return [], []
+    got = log.call("insert", db=log.file_of(conn), events=items, tag=tag or {})
+    return got["rows"], got["kept"]
 
 
-def insert_many(conn: sqlite3.Connection, events, tokenizer: Tokenizer, times: Optional[List[Optional[str]]] = None) -> None:
+def insert_many(conn: sqlite3.Connection, evs, tokenizer: Tokenizer, times: Optional[List[Optional[str]]] = None,
+                tag: Optional[dict] = None) -> None:
     """Store a whole history in ONE transaction (a bulk load). Events already
     stored (same id, same identifying properties) are skipped, as `insert` skips them. `times`: each one's
-    `inserted_at` (`row_of`'s `at`), where it is not now.
+    `inserted_at` (`row_of`'s `at`), where it is not now. Through the log service where this process writes through
+    one (one request, all or none), else here.
 
     Raises:
         TypeError, LookupError, ValueError: as `insert`. Nothing is stored.
     """
     sp = spec(conn)
+    rows = []
+    for i, event in enumerate(evs):
+        check(event)
+        rows.append((event, row_of(event, property_values(event, sp), tokenizer, times[i] if times else None)))
+    if log.service() is not None:
+        items = [{"type_id": r[2], "id": r[1], "payload_json": r[3], "tokens": r[4], "text": r[5], "at": r[0],
+                  "properties": {k: v for k, v in (e.properties or {}).items() if v is not None}} for e, r in rows]
+        if items:
+            log.call("insert", db=log.file_of(conn), events=items, bulk=True, tag=tag or {})
+        return
     sql = insert_sql(sp.names)
     event = None
     try:
         with conn:
-            for i, event in enumerate(events):
-                check(event)
-                conn.execute(sql, row_of(event, property_values(event, sp), tokenizer, times[i] if times else None))
+            for event, row in rows:
+                conn.execute(sql, row)
     except sqlite3.IntegrityError as exc:
         raise unknown_type(conn, exc, event) from exc
 
@@ -669,15 +712,7 @@ def counted_rows(conn: sqlite3.Connection, row_ids) -> set:
                                        f"({','.join('?' * len(ids))})", ids)}
 
 
-def _identified(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]]) -> Tuple[str, list]:
-    """(SQL conditions, each ending in AND, params) for the events with these identifying `properties` (those
-    given), in the unique index's own terms -- `ifnull(<column>, '') = ?`, then the column itself, so a NULL is not
-    taken for '' -- so that an event looked for by its id is found through `events_id`, not by reading every row:
-    a statement that reads them all inside a write holds the database's write lock for as long as that takes,
-    seconds on a big home with its pages out of the cache, every other writer waiting on it."""
-    names = [n for n in identifying_names(conn) if properties and n in properties]
-    parts = "".join(f"ifnull({property_column(n)}, '') = ? AND {property_column(n)} = ? AND " for n in names)
-    return parts, [v for n in names for v in (properties[n], properties[n])]
+_identified = events.identified          # the events with these identifying properties, by the unique index
 
 
 def uncounted(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], event_ids) -> List[str]:
@@ -704,20 +739,23 @@ def record_preamble(conn: sqlite3.Connection, name: str, text: str, tokenizer) -
     return conn.execute("SELECT preamble_id FROM _preambles WHERE sha = ?", (sha,)).fetchone()[0]
 
 
-def record_counts(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], events: Dict[str, int],
-                  made: Dict[int, int], preamble: List[tuple], left_out: Optional[Dict[int, int]] = None) -> Dict[str, int]:
+def record_counts(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], counts: Dict[str, int],
+                  made: Dict[int, int], preamble: List[tuple], left_out: Optional[Dict[int, int]] = None,
+                  tag: Optional[dict] = None) -> Dict[str, int]:
     """Set sizes the model's provider counted, after the fact, in place of the tokenizer's: of the
     events with these ids (and `properties`), of the made items with these ids, and of the preamble
     parts (name, text, tokens). Each is marked `counted`. `left_out`, {read_id: tokens}: what the
     harness left out of a read's context before sending it, taken off the read's `sent_tokens`.
-    How many of each were found."""
-    where, values = _identified(conn, properties)                                   # the events' identity
+    How many of each were found. The events' through the log service where this process writes through one (its
+    transaction, then the rest's here), else all in one here."""
     found = {"events": 0, "made": 0, "preamble": 0}
+    remote = log.service() is not None
+    if counts and remote:                                    # the events' sizes: the log's
+        found["events"] = log.call("counts", db=log.file_of(conn), properties=dict(properties or {}),
+                                   counts=dict(counts), tag=tag or {})["events"]
     with conn:
-        for event_id, tokens in events.items():
-            cur = conn.execute(f"UPDATE events SET tokens = ?, counted = 1 WHERE {where}event_id = ?",
-                               (tokens, *values, event_id))
-            found["events"] += cur.rowcount
+        if counts and not remote:
+            found["events"] = events.set_counts(conn, properties, counts)
         for made_id, tokens in made.items():                         # a copy migrate.py folded: the one kept
             cur = conn.execute("UPDATE _made_items SET tokens = ?, counted = 1 WHERE made_id = coalesce("
                                "(SELECT made_id FROM _made_folded WHERE old = ?), ?)", (tokens, made_id, made_id))

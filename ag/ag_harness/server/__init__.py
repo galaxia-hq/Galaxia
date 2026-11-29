@@ -187,7 +187,9 @@ where TYPE is {"name", "properties"?: [{"name", "required"?, "identifies"?}]}.
                                                 touched (the harness says it again while it waits)
 
 A request that fails is answered `{"id", "error"}`; a rewrite that fails is
-answered with a null context, so the harness sends its own messages.
+answered with a null context, so the harness sends its own messages -- and, where its events could not be stored
+because the home's log service is down (ag's store/log.py: what writes events under Galaxia), `{"error"}` beside it:
+nothing is built from a history short of the call's newest messages.
 Nothing but answers is written to stdout: whatever else would go there (a
 print in a policy or a plugin) goes to stderr. What each request came to goes
 to the gatherer's `server.log` (`logs/gatherers/<gatherer>/`).
@@ -472,12 +474,18 @@ class Server:
         if any(times):
             manager.insert_at(gatherer, stored, times)
             return {"rows": [], "last": None, "kept": []}
-        kept: List[int] = []
-        rows = [manager.insert_kept(gatherer, e, kept) for e in stored]
+        rows, kept = manager.insert_events(gatherer, stored) if hasattr(manager, "insert_events") else \
+            self._one_by_one(manager, gatherer, stored)              # (in one request: the log service's)
         last = rows[-1] if rows else None
         if stored and last is None and stored[-1].id:          # the last one was already stored
             last = manager.locate(gatherer, stored[-1].id, properties=properties)
         return {"rows": rows, "last": last, "kept": kept}
+
+    @staticmethod
+    def _one_by_one(manager, gatherer: str, events: List[Event]) -> tuple:
+        """A manager with no `insert_events` (a test's): each event inserted alone."""
+        kept: List[int] = []
+        return [manager.insert_kept(gatherer, e, kept) for e in events], kept
 
     def grouped(self, manager, gatherer: str, properties: Dict[str, Any]) -> None:
         """In the home's one database (`paths.merged`), before a conversation's first event: a `group` record in it --
@@ -575,6 +583,9 @@ class Server:
         except Exception as exc:  # noqa: BLE001 - never block the model call
             note = f"insert failed: {exc!r}; messages unchanged"
             self.log(gatherer, prefix + note)
+            from ..store import log as events_log
+            if isinstance(exc, events_log.LogDown):          # the log service down: nothing built, said as an error
+                return {"error": f"the log service is down: {exc}", "context": None, "note": note}
             return {"context": None, "note": note}
         if last is None:
             note = f"{len(events)} events in, no event to respond to; messages unchanged"

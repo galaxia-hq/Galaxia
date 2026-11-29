@@ -18,6 +18,7 @@ class AgentParts:
     dialog: Optional[Callable[[str], Optional[dict]]] = None   # what a session's terminal asks now; None: agents.py's
     live_updates: bool = False                      # following ag's notifications (a served platform)
     listener: Any = None                            # agent_layer.state.live.Listener, once watching (lifecycle.py)
+    log_follower: Any = None                        # agent_layer.state.live.LogFollower, once watching (lifecycle.py)
     fallback: Any = None                            # agent_layer.state.live.Fallback, once watching
     migrating: Any = None                           # an older gatherer's tables being made new, once watching
     keeps_actions: bool = False                     # the reader's actions kept in the gatherers while this serves

@@ -60,7 +60,7 @@ READS = frozenset({
     "event_body", "event", "transcript", "read", "search", "image", "app_events", "config", "whoami", "home_records",
     "session", "sessions", "folders_in_groups", "folders_of_groups", "merge_plan", "move_plan", "places",
     "agent_history", "event_parts", "history_text", "job", "outline", "read_by_kind", "stored_events", "group_names",
-    "has_calls", "has_log", "merged", "runs_under", "writers", "home_agents", "listening", "snapshot",
+    "has_calls", "runs_under", "writers", "home_agents", "listening", "snapshot",
     "start_options", "tree_text"})
 ASKED_AGAIN = 3             # how many times a read is asked again so
 

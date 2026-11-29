@@ -159,7 +159,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
 | Organization | `tree`; `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `make_folder`, `rename_folder`, `move_folder`, `close_folder`, `file`. A coordinator is `start` with `role="coordinator"` and `over=<node>`. |
 | History | `events`, `event_body`, `event`, `transcript`, `read`, `search`, `image`, `build`, `complete`, `save_for_harness` |
-| Apps' events | `insert`, `app_events` |
+| Apps' events | `app_events` |
 | Settings, identity | `config`, `set_model`, `set_defaults`, `save_config`, `whoami`, `contribute` |
 | Feeds | `changes(since)`, `new_events(after)`, `output(terminal)` |
 
@@ -223,7 +223,7 @@ step; "now" what changed.
 | `image` | row, call_id; group | (media type, bytes) | no: bytes | bytes as base64 |
 | `complete` | group, rows, instruction; request, purpose | the job's id | yes | |
 | `save_for_harness` | kind, made: dict, target; directory, harness, version | dict: the plan, or what was written | yes | new: what the History view's extracts did with harness_kit's `saves` (application_layer/server/extracts.py's `plan`, `save`), done where the harnesses are known (agent_layer/runtime/saves.py) |
-| `insert` | group, events: [dict]; agent, properties, types: [`EventTypeSpec`] | `v` | yes | types as AgentAPI's own `EventTypeSpec` (a name, its `PropertySpec`s: plain data), of which ag makes its EventTypes; the application made ag's types of the manifest's before, importing ag. Step 13b: written with ag's own code in the agent layer's process (`log/writer.py`), not `ag home insert` |
+| `insert` | group, events: [dict]; agent, properties, types: [`EventTypeSpec`] | `v` | yes | gone, step 19: the platform writes apps' events to the log service itself, after its capability check (application_layer/server/events_log.py); before, types as AgentAPI's own `EventTypeSpec` (a name, its `PropertySpec`s: plain data), of which ag makes its EventTypes; the application made ag's types of the manifest's before, importing ag. Step 13b: written with ag's own code in the agent layer's process (`log/writer.py`), not `ag home insert` |
 | `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
 | `events`, `event_body`, `agent_now` | agent, group; after, before, types, skip, turns, limit, preview, stored, reads_after -- or a row and a path | `EventPage`, a value, `AgentNow` | new | step 11b: an agent's events from a cursor, one body of one whole, and what is its own beside them as the home lists it ("Step 11b: the plan") |
 | `config`, `set_defaults`, `save_config` | the file's text and version, or defaults | dict | yes | |
@@ -241,7 +241,7 @@ step; "now" what changed.
 | `delete_folder`, `reopen_folder` | folder node; group | `v` | yes | |
 | `runs_under`, `has_calls`, `set_role`, `group_names` | group, or agent and group or role | text, bool, `v`, [text] | yes | |
 | `writers` | directories, since | {path: [dict]} | yes | |
-| `has_log`, `merged` | group, or nothing | bool | new | step 13a: what the apps' host read of ag's files itself (home_kit's `db_path`, `merged`): whether a group has its log yet, to write its records held till then; whether the home's groups are in its one database, to name a context event's group |
+| `has_log`, `merged` | group, or nothing | bool | new | gone, step 19: the home's paths, core's (galaxia/core/home.py's `log_db`), read by the platform itself; before, step 13a: what the apps' host read of ag's files itself (home_kit's `db_path`, `merged`): whether a group has its log yet, to write its records held till then; whether the home's groups are in its one database, to name a context event's group |
 | `start_watching`, `serve_at`, `listening`, `shutdown` | (url) | nothing, text | yes | `shutdown` also ends every feed |
 | `home_agents` | app_record_types | dict | yes | read with no change of groups half made; names due typed as it reads |
 | `start_options`, `tree_text`, `snapshot` | (actor and where, app_record_types) | dict, text | yes | |
@@ -711,7 +711,7 @@ fails).
 | 16 | One repo (decided 2026-11-28; the plan: "Steps 16-21: one repo, the plan" below): ag and harness_kit back in, with their history, from github.com/szeighami/ag -- undoing step 14's dependency; ag's tests their own CI job; the `ag` command kept until 21 | no ag dependency |
 | 17 | Harness classes: one folder and one class per harness (claude, codex, agy, pi, opencode, a stub for tests), one launch path each; the runtime calls the context code directly (no `ag new`, `ag home hold`, `ag home build`); the stub class in place of the AG_COMMAND stand-in (as built: "As built (step 17)", under "Steps 16-21") | three launch paths become one |
 | 18 | The supervisor (core: processes, agents' terminals as rings), the agent service apart from it and reattaching with a redraw, one context server per home on `run/context.sock` (the TypeScript plugins on it), hook servers supervised, exit when the home disappears, the copied-home switch (as built: "As built (step 18)", under "Steps 16-21") | every process owned |
-| 19 | The log service, on the existing database: every event write through it (insert, insert_at, withdraw / revive, record_counts, declaring), group commit, `follow` for the doorbell, the platform's insert path, the read schema declared, the 14 files' SQL in its raw queries or the query library; AgentAPI keeps `events` | one writer of events |
+| 19 | The log service, on the existing database: every event write through it (insert, insert_at, withdraw / revive, record_counts, declaring), group commit, `follow` for the doorbell, the platform's insert path, the read schema declared, the 14 files' SQL in its raw queries or the query library; AgentAPI keeps `events` (as built: "As built (step 19, the log service)", under "Steps 16-21") | one writer of events |
 | 20 | `context_source` (protocol 1.5) with `files_changed` in place of `FileChangePoller`; pollers removed; then `agents/files/` with `rules.json` | pollers an app kind |
 | 21 | Commands, environment and the home move, as one release: `galaxia` only (`ag` gone), `GALAXIA_*`, settings as in the plan's 3.11, the split into `log.db` and `agents/context.db` with the attach, the overlay's change, the context side's feed, the one-time move (a script outside the repo), szeighami/ag archived | one repo, one command |
 
@@ -3148,6 +3148,110 @@ without ending an agent.**
 - *ag changed* where this needed it: ag_client.py and ag_client.ts (the context server's socket), ag's server (`build`,
   `gap`), the store's `record_gap` and the manager's, hook_server.py (its own record, its lifeline).
 
+As built (step 19, the log service): **every event write of a Galaxia home goes through one process, the log
+service**, on the existing database files (the home's one, ag/context.db; a group's own where a home has none yet:
+core's home.py `log_db`) until step 21 makes them one log.db.
+
+- *The log service* (`galaxia/core/log/service.py`, `python -P -m galaxia.core.log.service --home H`): core's, the
+  standard library and galaxia.core alone, one per home (run/log.lock), on run/log.sock (0600; core's home.py
+  `log_socket`). Its protocol (version 1, the module's doc): JSON lines, requests side by side, each `{"id", "op"}`
+  answered by id -- `open` (a file's events side made or upgraded: the schema upgrades of events are here now),
+  `declare` (types and their properties: each new property a column of events and, in the same transaction, of the
+  file's other tables that carry them, `_made_items` and `_reads` -- core's schema.py SHARED_PROPERTY_TABLES, until
+  the split -- and the identity's index made again), `insert` (one request a model call's new events, or a bulk load
+  with given times, `bulk`; the identity rule decides a re-send; an event withdrawn and sent again revived in the same
+  transaction, its rows answered as `kept`; `add_types`: what an app's events carry declared on the way, the agent
+  layer's `events_of` rule), `withdraw`, `counts` (tokens and `counted`, the provider's), `body` and `query` (raw
+  reads by row, type or property, the kept rule applied), `follow`, `stats`, `ping`. A request names its database
+  (`db`, refused outside the home, or not there: "no database"), and may carry a `tag`, its writer's words
+  ({"gatherer"}), told back in `follow` alone.
+- *Group commit*: each database has one connection and one writer thread. A write is queued and answered once
+  committed -- so a writer reads its own writes the moment it is answered. Idle, it commits at once; otherwise it takes
+  what queued during the commit before into the next, each request in a savepoint of its own (one that fails is undone
+  alone, answered its error; a request is all or nothing). A commit takes at most 256 requests, 20,000 events and 50 ms
+  of work (BOUND): the rest waits for the next, so the write lock is never held long; no request waits for others to
+  come. The write lock is waited for 8 s at most (busy_timeout, as before), then the batch is refused. Another
+  writer's DDL (an older process during an update) is seen by `PRAGMA schema_version` at each commit's start.
+- *`follow`*: a feed of each commit's changes -- "rows" (the last row, the first, how many, their properties, the
+  writer's tag), "revived", "withdrawn", "counts", "types" (and the properties new columns were made for: what the
+  context server will follow at step 21) -- each follower on a queue of its own (10,000 behind: let go of, it follows
+  again). It replaces ag's doorbell for events: under a log service ag's manager rings none for them. The agent
+  service follows it (agent_layer/state/live.py's `LogFollower`: rung on its hub as "events" and "counts" of the
+  gatherer the writer named, every gatherer rung once each time it follows again), and so does the platform
+  (application_layer/server/hub.py's `LogChanges`, where its agents are the home's daemon's: each commit's events
+  told to the hub's listeners -- the apps' host, its subscriptions read again -- the agent layer's rings then ringing
+  the streams alone). **The second doorbell stays until step 21**: ag's datagrams in ag/listeners/ (store/notify.py,
+  heard by the agent service's Listener as before) for what is not the events' -- a read logged ("read"), its counts
+  (`record_real_tokens`, and `record_counts`' made items, preamble and left-out parts), a session claimed ("open"),
+  the policy's `notify_changed` (builds, tasks, boundary checks) and the Gatherer's model calls ("llm") -- and for any
+  writer with no log service (below); the 5 s file check stays beside both.
+- *Who writes through it*: ag's store (`ag/ag_harness/store/log.py`): where GALAXIA_LOG_SOCKET names the log service
+  of the home ag's is in, every event write of ag's -- `insert` (the manager's `insert_events`: ag's server's `insert`
+  and `rewrite` send a request's events in ONE request, each checked here first and only those not stored serialized
+  and counted, as before), `insert_at` / `bulk_load` (`bulk`), `withdraw`, `record_counts`' events part (its made
+  items', preamble's and reads' parts stay ag's, in its own transaction), declaring (`register_types`: no request at
+  all where every type is declared as it says already -- the manager's init on every request asked nothing), and the
+  events side's creation and upgrades (`open`, asked only where the file lacks it). The events side's code is core's
+  (`galaxia/core/log/store.py`, `schema.py`), and ag on its own -- no log service named, ag's tests -- runs the same
+  code on its own connection, as before, the doorbell rung. The context server names the socket for its workers
+  whatever spec it was started with; the agent service names it in its environment for its writer (the runtime's
+  facts, an agent's name, the platform's actions: agent_layer/log/writer.py, each insert in one request, tried again
+  for 30 s while the service is down -- facts wait in their order, never lost to its restart) and for what it starts
+  (the context server, the hook servers, the harnesses, the context code's commands). **The platform's insert path**:
+  apps' `events.insert` and the host's records, after its capability check, from the platform straight to the log
+  service (application_layer/server/events_log.py: the types declared once a process for each database, then the
+  events with `add_types`); AgentAPI's `insert` is gone, and the home's paths it asked (`has_log`, `merged`) are
+  core's (`log_db`); EventTypeSpec and PropertySpec are the platform's (app_events.py); AgentAPI's protocol is 4.
+  A write the platform cannot get to the service (it restarts) is held and tried again as a group's before its log is
+  made (app_host.py). A platform with no log service for its home (a test's, its agent layer in its own process)
+  writes the file itself by the log's code and rings the doorbell (core's doorbell.py). AgentAPI keeps `events`,
+  `event_body`, `watch_events` and `now`, and the transitional `app_events`: Chat is unchanged.
+- *Who starts it*: `galaxia start` through the supervisor, first (`log`: restart always, stop order 1 -- it ends after
+  every writer); `galaxia restart`, whatever it restarts, first starts it where it does not run (an update from before
+  it), and `galaxia restart --log` starts it again; the agent service starts it through the supervisor too where it
+  finds none (core's `ensure`; one the owner started is another client's, refused as "runs already" and waited for).
+  An agent service that runs alone (a test's daemon) starts one of its own as its child (--parent: it ends with it).
+- *Down*: a writer's call fails at once (the client connects within 0.5 s: LogDown). The context server's worker
+  answers a call whose events it could not store `{"error"}` with no context -- built from nothing, the harness's own
+  messages sent, said in the group's log; a poll's events are skipped. The agent service's writes try again; the
+  platform's are held and tried again.
+- *The read schema* (`galaxia/core/log/schema.py`, version 1, `describe()` as data): `events (row_id, inserted_at,
+  event_id, event_type_id, payload_json, tokens, text, counted, p_<property>...)`, `event_types (event_type_id, name,
+  created_at)`, `event_type_properties (event_type_id, name, required, identifies)`, `_withdrawn (row_id, withdrawn_at,
+  read_id)`; the rules: a declared property is the column p_<name>; identity, an event_id with the identifying
+  properties (ifnull'd) is one event (the unique index events_id); kept, a withdrawn row is in no read (KEPT); what
+  can change, `tokens` and `counted` (and a `_withdrawn` row, deleted as its event is sent again); `tokens` where the
+  writer counted none (an app's record), its characters over 4. `check(conn)` says what a file lacks.
+- *The query library* (`galaxia/core/log/query.py`): direct read-only reads against it -- a connection (mode=ro),
+  columns, type ids and names, the newest row, a row's fields, rows by type, property and order (the service's
+  `query`), the withdrawn, counts. Of the 14 agent_layer files' SQL on events, what is the schema's own mechanics
+  moved onto it (each type-id and type-name lookup, the newest row, the columns: data.py, events.py, files.py,
+  readings.py, home_index.py, placement.py, tail.py, app_events.py); their own queries -- a conversation's, Chat's
+  pages, the home index's, file readings', each tuned to the indexes -- stay those files' SQL, read-only against the
+  declared schema: moving them into core would put the agent layer's meanings there (step 21's split names them).
+- *Live update* (no supervisor restart; agents go on): the new `galaxia` command starts the log service through the
+  supervisor's owner token before it restarts anything, so `galaxia restart --agents --context --hooks --web` (in that
+  order, one command) applies the step: the log service, then the agent service (it follows the service), the context
+  server (its workers write through it), the hook servers, the web server (AgentAPI's protocol 4 on both sides: the
+  window between the agent service's restart and the web server's, the two refuse each other, as any protocol change
+  does). Writers of the old code meanwhile write the file themselves beside the service (busy_timeout, as before).
+- *Measured* (scratchpad one-repo-19/measure/: measure19.py, step 18's harness for both trees, under the supervisor
+  with the stub; before origin/main a7282801, after this; an M-series Mac under other test runs): the context server
+  per request, insert 2.68 -> 1.82 ms, read 3.31 -> 2.45, rewrite 4.96 -> 4.52; the first model call to its upstream
+  129 -> 122 ms (hook and context 10.1 -> 10.0); an event stored to the agent's stream woken 34.9 -> 37.3 ms; builds,
+  one group 11.2 -> 8.0 ms a call, four at once 11.7 -> 10.6; under load for 20 s -- four groups rewriting, a long
+  session (4,000 events) read whole again and again as Chat's first open reads it, an app inserting every 20 ms --
+  rewrite 17.6 -> 15.4 ms (max 118 -> 61), an app's insert 9.6 -> 0.66 ms (max 94 -> 20), Chat's read 7.7 -> 6.6 ms a
+  lap (max 143 -> 46), no error either way, the log service's write lock waited 10 ms at most, no commit over 17 ms.
+  On a copy of the live database (3.6 GB, its longest session 111,715 events; measure_copy.py: a context worker for a
+  scratch group, no platform, no agent, no model): a call's insert 3.47 -> 2.74 ms alone, 5.26 -> 4.89 ms while that
+  session's Chat opened for the first time (all its events paged, 7.2-7.7 s), its rewrite (the policy's read of the
+  big file) 223 -> 245 ms alone and 238 -> 190 during, the service's commits 4 ms at most. The log service restarted
+  under that load (`galaxia restart --log`, 75 ms): no call failed; stopped for 2 s: see the report's numbers.
+- *ag changed* where this needed it: store/schema.py and operations.py (the events side core's, through the service
+  where one is named), store/log.py (new), the manager (`insert_events`, no doorbell for events under the service),
+  ag's server (a request's events in one insert; `{"error"}` while the log service is down).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
@@ -3468,8 +3572,6 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `set_role(agent, role)` | The version at which an app's agent has the role of the app that took its instance over | stage 5 |
 | `group_names()` | The home's groups by name, whose apps' records are read (the Apps page, the apps' schedules) | stage 3 |
 | `writers(directories, since)` | The agents that changed files under some folders lately, each file's latest first (the Files app's list) | stage 6 |
-| `has_log(group)` | Whether a group has its log yet: ag's database of it, its own or the home's one (the apps' host holds a new group's records till then) | stage 6 |
-| `merged()` | Whether every group's log is the home's one database, `ag home merge`'s (an app's context event with no channel then names its group) | stage 6 |
 | `rings(since)` | The changes rung on the agent layer's hub after a version, then each as it comes (`Ring`: the group, the agent, what, the version): what the application's own hub, which its streams and apps wait on, is rung with | stage 6 |
 | `start_watching()` | Nothing: ag followed (its notifications, the fallback check, older tables made new, the first read). The daemon does it as it starts, and answers the call with nothing | stage 7 |
 | `serve_at(url)` | Nothing: where agents' `ag actors` reach the platform (the daemon: the newest application's) | stage 7 |

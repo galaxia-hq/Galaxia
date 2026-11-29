@@ -376,24 +376,6 @@ class EventPage(Base):
 
 
 @dataclass
-class PropertySpec(Base):
-    """A property an event type's events may carry, as ag's Property says one: its name (letters, digits and _, not
-    starting with a digit); whether every event of the type carries it (`required`); whether it is part of what makes
-    an event the same event, with its id (`identifies`)."""
-    name: str
-    required: bool = False
-    identifies: bool = False
-
-
-@dataclass
-class EventTypeSpec(Base):
-    """An event type as `insert` declares it to ag before its events (an app's own, its manifest's [[events]]; the
-    apps' host's records): its name and its properties. The agent layer makes ag's EventType of it."""
-    name: str
-    properties: List[PropertySpec] = field(default_factory=list)
-
-
-@dataclass
 class Ring(Base):
     """A change rung on the agent layer's hub (the `rings` feed): of `group` (None: of any), for `agent` (None: of any
     of its agents), `what` it was -- "list" (what the list shows besides its agents' records), "file" (a group's files),

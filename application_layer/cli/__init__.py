@@ -10,10 +10,12 @@ command (or among start's, stop's, restart's, status's and home's own options) -
     galaxia stop [--all]
                         the platform stopped; its agents go on running in the supervisor -- with --all, everything
                         stopped: the web server, the agent service, the context and hook servers, every agent
-    galaxia restart [--host H] [--port N] [--open] [--agents] [--context] [--hooks] [--web]
-                        started again on the code now on disk, the rest left running: the web server (the default,
-                        --web), the agent service (--agents: its agents go on, taken back as it starts), the context
-                        server (--context), the hook servers (--hooks: a model call under way through one is cut)
+    galaxia restart [--host H] [--port N] [--open] [--log] [--agents] [--context] [--hooks] [--web]
+                        started again on the code now on disk, the rest left running, in this order: the log service
+                        (--log: writes wait for it, a model call meanwhile goes out unmanaged), the agent service
+                        (--agents: its agents go on, taken back as it starts), the context server (--context), the
+                        hook servers (--hooks: a model call under way through one is cut), the web server (the
+                        default, --web); the log service started first wherever it does not run
     galaxia status      what runs: the supervisor and each of its processes, where the platform listens (exit 1:
                         no platform)
     galaxia apps [list] | install <folder | git URL | name> | uninstall <name> [--data] | update <name> [--yes]
@@ -115,13 +117,14 @@ def restart(home: Optional[str], rest: List[str], given: List[str]) -> int:
     ap.add_argument("--port", type=int)
     ap.add_argument("--open", action=argparse.BooleanOptionalAction, default=False)
     for name, what in (("web", "the web server, the platform (the default)"),
+                       ("log", "the log service: writes wait for it, a model call meanwhile goes out unmanaged"),
                        ("agents", "the agent service: its agents go on running, taken back as it starts"),
                        ("context", "the context server"), ("hooks", "the hook servers: a model call under way is cut")):
         ap.add_argument(f"--{name}", action="store_true", help=what)
     args = ap.parse_args(rest)
     _point(args.home or home)
     from agent_layer.api import where
-    what = [n for n in ("agents", "context", "hooks", "web") if getattr(args, n)] or ["web"]
+    what = [n for n in ("log", "agents", "context", "hooks", "web") if getattr(args, n)] or ["web"]
     code = supervised.restart(where.home(), what, args.host, args.port, args.open)
     if code != -1:
         return code

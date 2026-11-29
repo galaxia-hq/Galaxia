@@ -1,7 +1,7 @@
-"""Apps' events: insert, app_events (DESIGN.md, "AgentAPI"): the log's writer (agent_layer/log/writer.py: what `ag
-home insert` does, with ag's own code in this process) under the group ag runs the group's writes under (groups.py's
-`runs_under`); and the reads the apps' host made of a group's database (store.py's `gatherer`), each event as it is
-stored -- its `at` as ag keeps it (an ISO time), as the apps read it.
+"""Apps' events: app_events (DESIGN.md, "AgentAPI"): the reads the apps' host made of a group's database (store.py's
+`gatherer`), each event as it is stored -- its `at` as ag keeps it (an ISO time), as the apps read it. Their writes are
+the platform's own, to the log service (application_layer/server/events_log.py: AgentAPI's `insert` gone, step 19),
+as are the home's paths it asked here (`has_log`, `merged`: core's home.py `log_db`).
 
 The apps' other transitional calls (DESIGN.md, "Transitional calls"), what the application layer's apps read and do of
 agents until the stage that removes them:
@@ -10,9 +10,6 @@ agents until the stage that removes them:
     has_calls(agent, group=)      whether the agent has made a model call (stage 4)
     set_role(agent, role)         the role of an app's own agent: the app and instance it is of (stage 5)
     group_names()                 the home's groups (stage 3)
-    has_log(group)                whether a group has its log yet: where the host's records of it can be written
-                                  (stage 6)
-    merged()                      whether every group's log is the home's one database (`ag home merge`) (stage 6)
     writers(directories, since)   the agents that changed files under the directories since then (stage 6)
 """
 
@@ -26,9 +23,10 @@ from agent_layer.log import data, files, writer
 from agent_layer.runtime import sessions
 from home_kit import home, store
 
-from ..errors import Invalid, NotFound, Refused
-from ..types import AgentId, Event, EventTypeSpec, Version, plain
+from ..errors import Invalid, NotFound
+from ..types import AgentId, Event, Version
 from .parts import AgentParts
+from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 NO_LOG = writer.NO_LOG                             # what is said of a group with no log yet
 PROPERTY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")   # a property's name, as ag's column for it (p_<name>) takes it
@@ -39,27 +37,6 @@ class AppEventsCalls:
     _version: Callable[[], Version]
 
     # -- AgentAPI ------------------------------------------------------------------------------------------------------
-
-    def insert(self, group: str, events: Sequence[Dict[str, Any]], *, agent: Optional[AgentId] = None,
-               properties: Optional[Dict[str, Any]] = None, types: Sequence[EventTypeSpec] = ()) -> Version:
-        """The log's writer (agent_layer/log/writer.py: `ag home insert`'s work, with ag's code in this process) under
-        the group ag runs `group`'s writes under (`runs_under`), the types declared first: each EventTypeSpec as the
-        JSON ag makes its EventType of ({name, properties: [{name, required, identifies}]}). What ag says of a refusal,
-        in its own words: NotFound for a group with no database yet, else Refused. Invalid: a type that is not an
-        EventTypeSpec, or what JSON would not carry."""
-        odd = [t for t in types if not isinstance(t, EventTypeSpec)]
-        if odd:
-            raise Invalid(f"types: each an EventTypeSpec, not {str(odd[0])[:120]}")
-        given = {**(properties or {}), **({"channel": agent} if agent else {})}
-        try:
-            writer.insert(groups.runs_under(group), list(events), given, plain(list(types)))
-        except writer.NoLog as exc:
-            raise NotFound(str(exc)) from exc
-        except writer.NotWritten as exc:
-            raise Refused(str(exc)) from exc
-        except ValueError as exc:
-            raise Invalid(f"events: {exc}") from exc
-        return self._version()
 
     def app_events(self, group: str, types: Sequence[str], *, after: int = 0, agent: Optional[AgentId] = None,
                    agents: Optional[Sequence[AgentId]] = None, properties: Optional[Dict[str, str]] = None,
@@ -75,7 +52,7 @@ class AppEventsCalls:
         if conn is None:
             return []
         try:
-            columns = {r[1] for r in conn.execute("PRAGMA table_info(events)")}
+            columns = query.columns(conn)
             names = {r[0]: r[1] for r in conn.execute(
                 f"SELECT event_type_id, name FROM event_types WHERE name IN ({_marks(types)})", list(types))}
             if not names or any(f"p_{name}" not in columns for name in wanted):
@@ -133,17 +110,6 @@ class AppEventsCalls:
         """The home's groups, by name (data.py's `gatherer_names`): each with a log or a config of its own, but those
         merged into another."""
         return data.gatherer_names()
-
-    def has_log(self, group: str) -> bool:
-        """Whether `group` has its log yet -- ag's database of it, its own or the home's one (home.py's `db_path`): a
-        new group has none until its first agent's first event, and the apps' host holds its records till then."""
-        return os.path.exists(home.db_path(group))
-
-    def merged(self) -> bool:
-        """Whether every group's log is the home's one database, once `ag home merge` made it (home.py's `merged`):
-        what an app tells a group's agents with no channel then names the group, or the home's every agent would get
-        it."""
-        return home.merged()
 
     def writers(self, directories: Sequence[str], since: float) -> Dict[str, List[Dict[str, Any]]]:
         """The agents that changed a file under any of the directories since `since` (seconds), by the file's path from

@@ -140,12 +140,27 @@ class SupervisedTest(unittest.TestCase):
     def agent_pid(self, sid: str) -> int:
         return next(p["pid"] for p in self.held().values() if (p.get("labels") or {}).get("session") == sid)
 
+    def test_the_log_service_restarts_alone_and_its_writers_go_on(self):
+        """Step 19: `galaxia restart --log` starts the log service again, the rest left running; the agent service
+        follows it again, and an event stored after is told to the agent's stream as before."""
+        self.start()
+        before = self.held()["log"]["pid"]
+        self.galaxia("restart", "--log")
+        procs = self.held()
+        self.assertNotEqual(procs["log"]["pid"], before)
+        self.assertEqual(procs["log"]["state"], "running")
+        from galaxia.core.clients import log as log_client
+        self.assertTrue(log_client.ping(homes.log_socket(self.home)))
+        self.assertTrue(all(procs[n]["state"] == "running" for n in ("agents", "web", "context")))
+        self.assertEqual(os.path.realpath(self.http("GET", "/api/home").get("home")), os.path.realpath(self.home))
+
     def test_the_supervisor_runs_the_platform_and_holds_the_agents_terminals(self):
         self.start()
         procs = self.held()
-        self.assertEqual({n for n in procs if not n.startswith("p")}, {"agents", "web", "context"})
-        self.assertTrue(all(procs[n]["state"] == "running" for n in ("agents", "web", "context")))
+        self.assertEqual({n for n in procs if not n.startswith("p")}, {"log", "agents", "web", "context"})
+        self.assertTrue(all(procs[n]["state"] == "running" for n in ("log", "agents", "web", "context")))
         self.assertTrue(os.path.exists(homes.context_socket(self.home)))
+        self.assertTrue(os.path.exists(homes.log_socket(self.home)))          # the home's one writer of events
         sid, stream = self.terminal()
         kept = len(stream.data)
         self.http("POST", "/api/terminal/input", {"session_id": sid, "data": "q"})

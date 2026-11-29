@@ -1,7 +1,8 @@
 """The context server, one per home (galaxia/agents/context/server.py): ag's messages on run/context.sock for every
 harness, each group's requests answered by a worker of its own (ag's server over stdio) so groups build side by side;
 the agent layer's own `build` asked of it (client.py); a read cut off logged as a gap in the read log; a server gone
-answering {"error"} at once, and found again once it is back. Each test's server, and its workers, killed with it."""
+answering {"error"} at once, and found again once it is back; the home's log service down, a call answered {"error"}
+too. Each test's server, and its workers, killed with it, and the log service it writes through."""
 
 import asyncio
 import os
@@ -45,7 +46,22 @@ class ContextServerTest(unittest.TestCase):
         add_group("g2", (), cwd=self.tmp)
         os.environ.update(GALAXIA_HOME=self.home, AG_HOME=os.path.join(self.home, "ag"))
         self.path = homes.context_socket(self.home)
+        self.start_log()                                # the home's writer of events, as the agent service starts it
         self.start()
+
+    def start_log(self):
+        from galaxia.core.clients import log as log_client
+        out = open(os.path.join(self.tmp, "log-service.log"), "ab")
+        self.log_proc = subprocess.Popen([PY, "-P", "-m", "galaxia.core.log.service", "--home", self.home],
+                                         env=dict(os.environ, PYTHONPATH=ROOT), stdout=out, stderr=out,
+                                         start_new_session=True)
+        out.close()
+        self.assertTrue(log_client.wait_for(homes.log_socket(self.home), 20), "the log service did not answer")
+
+    def stop_log(self):
+        if self.log_proc.poll() is None:
+            self.log_proc.terminate()
+            self.log_proc.wait(15)
 
     def start(self):
         log = open(os.path.join(self.tmp, "context.log"), "ab")
@@ -75,6 +91,7 @@ class ContextServerTest(unittest.TestCase):
 
     def tearDown(self):
         self.stop()
+        self.stop_log()
         for k, v in self.saved.items():
             if v is None:
                 os.environ.pop(k, None)
@@ -106,6 +123,20 @@ class ContextServerTest(unittest.TestCase):
         self.assertEqual(self.workers(), 2)
         pong, = self.ask(("ping", {}))
         self.assertTrue(pong["pong"])
+
+    def test_with_the_log_service_down_a_call_is_an_error_built_from_nothing_until_it_is_back(self):
+        """Step 19: its workers write events through the log service alone; while it is down a model call's insert
+        fails at once, and the call is answered {"error"} with no context -- the harness's own messages go out."""
+        self.stop_log()
+        began = time.monotonic()
+        got, = self.ask(("rewrite", {"gatherer": "g", "properties": {"channel": "c1"}, "events": events(2, "d")}))
+        self.assertLess(time.monotonic() - began, 3.0)
+        self.assertIsNone(got["context"])
+        self.assertIn("log service is down", got["error"])
+        self.start_log()
+        got, = self.ask(("rewrite", {"gatherer": "g", "properties": {"channel": "c1"}, "events": events(2, "d")}))
+        self.assertFalse(got.get("error"), got)
+        self.assertTrue(got["context"])
 
     def test_the_agent_layer_asks_it_for_a_build(self):
         self.ask(("rewrite", {"gatherer": "g", "properties": {"channel": "c1"}, "events": events(2, "a")}))
