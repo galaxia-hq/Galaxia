@@ -2041,9 +2041,9 @@ lowers risk: what nothing reaches first, then what moves a route, then what move
    lands with it, so every later phase keeps it.
 2. **The apps' routes onto the page's connection.** The apps found and a group's instances (`apps.list`), an instance
    opened (`apps.open`), a handler's call (`apps.handle`), an instance's word (`apps.watch`), an app's setting
-   (`apps.choose`). Then stream.ts carries the home alone. Galaxia's shipped test helpers fake the apps found and a
-   group's apps on the page's connection; the app repositories' tests that faked /api/apps?gatherer= move onto them
-   (a commit each, for the coordinator to push).
+   (`apps.choose`). Then stream.ts carries the home alone. Galaxia's shipped test helpers fake the apps found, a
+   group's apps and an open on the page's connection; the app repositories' tests that faked /api/apps?gatherer= or
+   POST /api/apps/open move onto them (a commit each, for the coordinator to push).
 3. **The home through home.watch.** The page follows its home as every first party panel does (@galaxia/kit/home's
    followHome on the page's own connection), asked from index.html's head as the Sidebar's is, so the first draw waits
    on no more than GET /api/home did; Pause the follow stopped. /api/ws's multiplexer and its EventSource fallback go
@@ -2054,7 +2054,6 @@ lowers risk: what nothing reaches first, then what moves a route, then what move
 5. **One layout store.** shadow's Layout, the panes' state (what each pane shows, its view, its size: not its nodes)
    and the page's selection in one zustand store, core/store/layout.ts, its actions the model's rules (model.ts,
    plan.ts, tree.ts are pure); the nodes and frames kept by the frame host by their item's key, never by the store.
-   The home's one copy (`usePage`'s), `usePlatform` gone.
 6. **React chrome, the frame host.** The top bar, the logo's menu, the tab bar, the task strips, the work area's well
    and its empty box: the App's JSX over the stores, the theme a provider over core/store/theme.ts; every panel's
    frame rendered by one host, keyed, in one stable parent per place, placed by position -- the frames' test as it is.
@@ -2099,7 +2098,8 @@ instance's word on the page's own connection.** The settings panel's picks that 
 choices, Chat's earlier turns) are kept by `apps.choose` (in place of POST /api/apps/settings), and a panel's pane
 follows its instance's word -- its name, the agents attached, its close -- by `apps.watch` (in place of
 /api/apps/stream on the /api/ws multiplexer), opened once its panel's connection is, again a second after it ends but
-once the instance is closed; both routes stay, the harness's, `ag apps`', the tests' own requests. The browser tests
+once the instance is closed; both routes stay, the harness's, `ag apps`', the tests' own requests. The /api/ws
+multiplexer (core/api/stream.ts) carries the page's home alone now, and window.agPage's `stream`. The browser tests
 that waited on those requests wait on the calls (notices.spec's `heed`: apps.choose answered; layout-move.spec's
 reload: the Notepad's apps.watch open). Left of phase 2 (each needs Galaxia's shipped test helpers and the app
 repositories' tests moved with it): `apps.open` (links.spec fakes POST /api/apps/open; so do galaxia-files'
