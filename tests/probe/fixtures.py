@@ -13,8 +13,8 @@ import os
 import re
 from typing import Dict, List, Optional, Tuple
 
-import harness_kit
-from harness_kit import CallKind, Kind
+from galaxia.agents import harnesses
+from galaxia.agents.harnesses import CallKind, Kind
 
 LONG = 1600                     # a string longer than this keeps its head and tail
 HEAD, TAIL = 1000, 400
@@ -130,7 +130,7 @@ def pick(harness: str, captured: List[dict], session: str) -> Tuple[List[dict], 
     """(the calls kept: the smallest of each kind -- each side call's class or source; a turn after a compaction, and
     one the tap refused, apart --, and of each model endpoint's POSTs the rules do not read as a call; the turn whose
     conversation is the longest)."""
-    h = harness_kit.get(harness)
+    h = harnesses.get(harness)
     best: Dict[str, dict] = {}
     longest, size = None, -1
     for c in captured:
@@ -157,7 +157,7 @@ def pick(harness: str, captured: List[dict], session: str) -> Tuple[List[dict], 
 def record_lines(harness: str, path: str) -> List[bytes]:
     """The lines of the harness's record its follower reads (`wanted`, as it goes; of RECORD_TYPES), trimmed: each a
     JSON object written back as the harness writes it, compactly."""
-    h = harness_kit.get(harness)
+    h = harnesses.get(harness)
     follower = h.follower(path)
     out = []
     with open(path, "rb") as fh:

@@ -69,11 +69,9 @@ def _stop_all() -> None:
         d.close()
 
 
-def ag_command() -> str:
-    """How this Galaxia's ag is run -- the agents the server starts -- its own module, on this Python, with no working
-    directory on its path (-P, as the agent layer runs it: launch.py's OWN_AG): AG_COMMAND, unless the test set one (a
-    fake ag of its own)."""
-    return f"{shlex.quote(sys.executable)} -P -m ag.cli"
+#: What has the platform's agents run the stub in place of every harness (galaxia/agents/harnesses/stub/): a test's
+#: platform starts no real harness, nor resumes a real session -- unless the test set it to a stand-in of its own.
+STUB_ENV = "GALAXIA_STUB_HARNESS"
 
 
 def server_command() -> List[str]:
@@ -130,7 +128,7 @@ class Platform:
         self._origins: dict = {}
         given = {APPS_PATH_ENV: installed(list(apps)),             # the test's environment the server's: what it
                  INDEX_ENV: os.environ.get(INDEX_ENV, ""),          # passes on to its apps, the test sees too
-                 "AG_COMMAND": os.environ.get("AG_COMMAND") or ag_command()}
+                 STUB_ENV: os.environ.get(STUB_ENV) or "1"}
         self._was = {k: os.environ.get(k) for k in given}           # put back as they were, these alone, as it stops
         os.environ.update(given)
         self._dir = tempfile.mkdtemp(prefix="galaxia-test-server-")
@@ -495,4 +493,4 @@ class Schedules:
         return self.d.get("/_test/schedules")["state"]
 
 
-__all__ = ["Platform", "Schedules", "Stream", "ag_command", "server_command", "server_env", "SERVER_ENV"]
+__all__ = ["Platform", "Schedules", "Stream", "server_command", "server_env", "SERVER_ENV", "STUB_ENV"]

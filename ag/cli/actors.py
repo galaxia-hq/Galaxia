@@ -57,8 +57,7 @@ import urllib.error
 import urllib.request
 from typing import List, Optional
 
-import harness_kit
-
+from galaxia.agents import harnesses
 from . import config
 
 ACTOR_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "AG_ACTOR")   # the asker's id: its harness's, else the platform's
@@ -138,7 +137,7 @@ def parser() -> argparse.ArgumentParser:
     new = sub.add_parser("new", help="a new actor in the group, started with a message")
     new.add_argument("--like", help="in the directory, harness and model of this actor")
     new.add_argument("--cwd", help="the directory it works in")
-    new.add_argument("--harness", choices=harness_kit.runnable(), help="the harness it runs on (default: the --like actor's, else yours)")
+    new.add_argument("--harness", choices=harnesses.runnable(), help="the harness it runs on (default: the --like actor's, else yours)")
     new.add_argument("--model")
     new.add_argument("--name", help="its name in the platform")
     new.add_argument("--folder", help="in this folder of the platform's list (a path, made if new)")

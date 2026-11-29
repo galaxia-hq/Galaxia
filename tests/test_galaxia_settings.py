@@ -5,7 +5,7 @@ as a first party app's panel does -- each the same as the route it takes the pla
 kind; refused to an app not first party whatever it asks, and to a first party app that does not ask the capability.
 And Settings itself, shipped with Galaxia (apps/settings): found on every home, never uninstalled, nothing to agents.
 
-ag's settings are set by the real `ag model` (the platform's AG_COMMAND), as test_local_api_settings.py's are; an
+ag's settings are set by the real `ag model`'s code (the agent layer's `home_command`), as test_local_api_settings.py's are; an
 app installed from a folder of the test's own, as test_platform_app_catalog.py's."""
 import os
 import sys

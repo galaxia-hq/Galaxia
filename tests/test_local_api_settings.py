@@ -25,7 +25,8 @@ from test_platform_settings import SettingsBase  # noqa: E402
 import socket_mode  # noqa: E402
 
 # An `ag` that will not set the model: says why, and exits 3.
-REFUSING_AG = f"{sys.executable} -c \"import sys; sys.stderr.write('no such provider: nope\\n'); sys.exit(3)\""
+#: The context code's command line, as the agent layer runs it (launch.py's `home_command`), refusing what it is asked.
+REFUSING_HOME = [sys.executable, "-c", "import sys; sys.stderr.write('no such provider: nope\\n'); sys.exit(3)"]
 
 
 class CallsBase(SettingsBase):
@@ -83,16 +84,11 @@ class SetModelTest(CallsBase):
     def test_what_it_refuses(self):
         with self.assertRaisesRegex(Invalid, "name a model"):
             self.api.set_model("  ")
-        with unittest.mock.patch.dict(os.environ, {"AG_COMMAND": REFUSING_AG}):
+        with unittest.mock.patch.object(launch, "home_command", return_value=REFUSING_HOME):
             with self.assertRaisesRegex(Refused, "^no such provider: nope$"):              # ag's words
                 self.api.set_model("nope/x")
-        with unittest.mock.patch.dict(os.environ, {"AG_COMMAND": os.path.join(self.tmp.name, "no-ag")}):
+        with unittest.mock.patch.object(launch, "home_command", return_value=[os.path.join(self.tmp.name, "no-ag")]):
             with self.assertRaisesRegex(Refused, "could not run ag"):
-                self.api.set_model("claude-code/haiku")
-        with unittest.mock.patch.dict(os.environ, {"PATH": self.tmp.name}), \
-                unittest.mock.patch.object(launch, "own_ag", return_value=None):      # a Python with no ag of its own
-            os.environ.pop("AG_COMMAND")
-            with self.assertRaisesRegex(Refused, "no `ag` on the PATH"):
                 self.api.set_model("claude-code/haiku")
         self.assertFalse(os.path.exists(config.path()))
 
@@ -167,8 +163,8 @@ class CallsOverTheServerTest(SettingsBase):
     def test_its_refusals_said_of_their_kind(self):
         self.assertEqual(self.call("config.model", {"model": " "}),
                          (400, {"error": "name a model, e.g. claude-code/sonnet or gemini/gemini-3.8-flash"}))
-        socket_mode.rest_in_process(self, "AG_COMMAND, set after the daemon started")
-        with unittest.mock.patch.dict(os.environ, {"AG_COMMAND": REFUSING_AG}):
+        socket_mode.rest_in_process(self, "the context code's command line, patched here, not in the daemon")
+        with unittest.mock.patch.object(launch, "home_command", return_value=REFUSING_HOME):
             self.assertEqual(self.call("config.model", {"model": "nope/x"}),
                              (403, {"error": "no such provider: nope"}))          # (refused: ag would not set it)
         self.assertFalse(self.read()["exists"])

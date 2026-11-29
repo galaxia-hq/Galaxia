@@ -18,7 +18,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import harness_kit  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.api import COORDINATOR, EventTypeSpec, Invalid, NotFound, PropertySpec, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
@@ -277,7 +277,7 @@ class SendTest(AgentsBase):
                 unittest.mock.patch.object(self.s, "answer") as answered:
             got = self.api.send(sid, "summarize", sender="pager", fullscreen=None)
         answered.assert_not_called()
-        self.assertEqual(sent.call_args.args, (sid, "summarize", 120, 32, harness_kit.get("claude").fullscreen, None))
+        self.assertEqual(sent.call_args.args, (sid, "summarize", 120, 32, harnesses.get("claude").fullscreen, None))
         self.assertFalse(got.queued)
 
     def test_messenger_sends_as_the_app_and_says_what_kept_a_message_out(self):
@@ -304,7 +304,7 @@ class SendTest(AgentsBase):
             agent = app_agents.Messenger(self.api).start(host, inst, "Hello.", "Pager agent", None, None, self.work)
         row = self.api.session(agent)
         self.assertEqual((row["role"], row["harness"], row["permission_mode"]),
-                         (app_agents.role("pager", inst.id), harness_kit.DEFAULT, "auto"))
+                         (app_agents.role("pager", inst.id), harnesses.DEFAULT, "auto"))
         host.attach.assert_called_once_with("g", inst.id, agent, by="app")
         self.until(lambda: named.called)
         self.assertEqual(named.call_args.args, (self.api, "g", agent, "Pager agent"))

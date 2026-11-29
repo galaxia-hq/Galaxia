@@ -18,8 +18,8 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from followed import Followed  # noqa: E402
-import harness_kit  # noqa: E402
-from harness_kit.claude import PLAN_APPROVED  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.harnesses.claude.facts import PLAN_APPROVED  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import answers, sessions  # noqa: E402
@@ -144,7 +144,7 @@ class GathererBase(unittest.TestCase):
         (`reply_part`), its end (`reply_end`), and what it asks the user (`asked`: harness_kit's `derived`)."""
         self.answers += 1
         answer = answer or f"msg_{self.answers}"
-        claude = harness_kit.get("claude")
+        claude = harnesses.get("claude")
         asked = [f for f in claude.derived(claude.read(claude.items([p for _, p, _ in events])), time.time())
                  if f.type == "asked"]
         self.add([("reply_part", {"type": t, "payload": p, "text": x}, None) for t, p, x in events]

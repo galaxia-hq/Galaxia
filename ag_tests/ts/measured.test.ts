@@ -7,8 +7,8 @@ import { test } from "node:test";
 import { CHANNEL, AG, CWD } from "../../ag/integrations/tools/ag_orchestrator/adaptor.ts";
 import { call_ag } from "../../ag/integrations/tools/ag_orchestrator/call_ag.ts";
 import { Measurements } from "../../ag/integrations/tools/ag_orchestrator/measured.ts";
-import { piInputTokens } from "../../ag/integrations/harnesses/pi/ag_orchestrator/context_manager.ts";
-import { opencodeInputTokens } from "../../ag/integrations/harnesses/opencode/ag_orchestrator/context_manager.ts";
+import { piInputTokens } from "../../galaxia/agents/harnesses/pi/context_manager.ts";
+import { opencodeInputTokens } from "../../galaxia/agents/harnesses/opencode/context_manager.ts";
 
 class Stand {
 	static readonly adaptorName = "stand";

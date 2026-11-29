@@ -29,8 +29,7 @@ class SettingsBase(unittest.TestCase):
         self.home = os.path.join(self.tmp.name, "home")
         os.makedirs(self.home)
         self.patches = [unittest.mock.patch.object(home, "HOME", self.home),
-                        unittest.mock.patch.dict(os.environ, {"AG_COMMAND": f"{sys.executable} -m ag.cli",
-                                                              "PYTHONPATH": REPO})]
+                        unittest.mock.patch.dict(os.environ, {"PYTHONPATH": REPO})]
         for p in self.patches:
             p.start()
         for var, _ in config.LLM_ENV:

@@ -12,8 +12,10 @@ one (`merged`): a gatherer is then a group of its channels -- those whose
 latest `group` record names it -- and its directory keeps its config alone.
 """
 
+import contextlib
 import os
 import re
+import threading
 
 #: The context manager's home: gatherers, configs, plugins. AG_HOME overrides it;
 #: read once, at import, so a background worker (which inherits the
@@ -25,6 +27,30 @@ AG_HOME = os.path.abspath(os.path.expanduser(os.environ.get("AG_HOME") or "~/.ag
 TRACE_DIR = os.path.join(AG_HOME, "gatherers")
 
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]")
+
+
+_AT = threading.RLock()                 # `at`'s blocks, one thread at a time: the paths are this module's, every thread's
+
+
+@contextlib.contextmanager
+def at(root: str):
+    """This module's paths at the home `root` while the block runs (its attributes, as a test points them): what is read
+    and written there, and the doorbell rung, that home's -- as AG_HOME would have pointed a process of its own at it.
+    As they were after, where they named another (a process that reads several homes: a test's). One thread's block
+    at a time, so none finds another's home: a process that writes with ag's code from several threads (the agent
+    layer's daemon: its writer, its launches) asks it through here."""
+    root = os.path.abspath(os.path.expanduser(root))
+    global AG_HOME, TRACE_DIR
+    with _AT:
+        was = AG_HOME, TRACE_DIR
+        moved = was != (root, os.path.join(root, "gatherers"))
+        if moved:
+            AG_HOME, TRACE_DIR = root, os.path.join(root, "gatherers")
+        try:
+            yield
+        finally:
+            if moved:
+                AG_HOME, TRACE_DIR = was
 
 
 def gatherer_key(gatherer_id: str) -> str:

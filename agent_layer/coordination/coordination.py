@@ -94,8 +94,7 @@ import time
 import uuid
 from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional, Tuple
 
-import harness_kit
-
+from galaxia.agents import harnesses
 from agent_layer.api import roles
 from agent_layer.api.application import Application, NoApplication
 from agent_layer.api.errors import AgentAPIError
@@ -356,7 +355,7 @@ class Coordination:
             can = sessions.available() or list(sessions.HARNESSES)
             fits = [h for h in sessions.HARNESSES if h in can]
             harness = harness if harness in fits else fits[0] if fits else \
-                harness if harness in sessions.HARNESSES else harness_kit.DEFAULT
+                harness if harness in sessions.HARNESSES else harnesses.DEFAULT
             cwd = cwd if cwd and os.path.isdir(cwd) else os.path.expanduser("~")
             if not above:
                 g = tree.group_of(node)
@@ -661,7 +660,7 @@ class Coordination:
         base = self._find(sc.g, like, sc.agents) if like else None
         base = base or me
         bs = base.get("session") or {}
-        harness = harness or base.get("harness") or bs.get("harness") or harness_kit.DEFAULT
+        harness = harness or base.get("harness") or bs.get("harness") or harnesses.DEFAULT
         if harness not in sessions.HARNESSES:
             raise CoordinationError(f"harness {harness!r}: one of {', '.join(sessions.HARNESSES)}")
         cwd = os.path.abspath(os.path.expanduser(cwd)) if cwd else base.get("cwd") or bs.get("cwd") or me.get("cwd")
@@ -1143,7 +1142,7 @@ class Coordination:
         sid = s["session_id"] if s else self.started.adopt(gatherer, to["channel"])["session_id"]
         harness = (s or {}).get("harness") or to.get("harness")
         try:
-            rules = harness_kit.get(harness)          # its screen, as the page opens a terminal
+            rules = harnesses.get(harness)          # its screen, as the page opens a terminal
             return self.started.send(sid, body, fullscreen=bool(rules is None or rules.fullscreen))
         except sessions.NotAtBox as exc:
             who = ("the coordinator agent" + (f" over {to['over']}" if to.get("over") else "")) if self._is_coordinator(to) \

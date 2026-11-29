@@ -16,7 +16,7 @@ import threading
 import time
 from typing import Iterator, List, Optional
 
-from harness_kit.processes import end_group
+from galaxia.agents.harnesses.processes import end_group
 
 
 class HeadlessAgent:
@@ -34,11 +34,12 @@ class HeadlessAgent:
         self.reader: Optional[threading.Thread] = None
 
     @classmethod
-    def start(cls, argv: List[str], cwd: str, env: dict, log) -> "HeadlessAgent":
-        """`argv` run in `cwd`, in a process group of its own: its stdin and stdout pipes, its stderr `log`. OSError
-        where it cannot be."""
+    def start(cls, argv: List[str], cwd: str, env: dict, log, keep_fd: Optional[int] = None) -> "HeadlessAgent":
+        """`argv` run in `cwd`, in a process group of its own: its stdin and stdout pipes, its stderr `log`, `keep_fd`
+        left open in it (drivers/later.py's: what it is launched by). OSError where it cannot be."""
         proc = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
-                                text=True, bufsize=1, start_new_session=True)
+                                text=True, bufsize=1, start_new_session=True,
+                                pass_fds=() if keep_fd is None else (keep_fd,))
         return cls(proc, log)
 
     @property

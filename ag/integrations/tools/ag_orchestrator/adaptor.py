@@ -26,7 +26,7 @@ import importlib
 from abc import ABC, abstractmethod
 from typing import ClassVar, Dict, List, Tuple
 
-from harness_kit import Harness, Kind, Part
+from galaxia.agents.harnesses import Harness, Kind, Part
 
 #: The type of the context manager's own messages in a context.
 AG = "ag"
@@ -94,7 +94,7 @@ class Adaptor(ABC):
             return [as_system_message(e["text"]) if e["type"] == AG else e["payload"] for e in context]
     ```
 
-    Working adaptors: `ClaudeAdaptor` (ag/integrations/harnesses/claude/adaptor/) and `CodexAdaptor`,
+    Working adaptors: `ClaudeAdaptor` (galaxia/agents/harnesses/claude/adaptor.py) and `CodexAdaptor`,
     and `PiAdaptor` and `OpencodeAdaptor` in TypeScript. The first two are `HarnessAdaptor`s: the
     rules that say what each of the harness's messages is live in its module of `harness_kit` (a
     package of its own, which imports nothing of ag), and the adaptor says which event type each

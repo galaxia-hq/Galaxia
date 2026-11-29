@@ -1,11 +1,10 @@
 """The context manager behind stdio: the one way every harness reaches it.
 
-    <harness> --> ag/integrations/harnesses/<harness>/ag_orchestrator/ --(JSON lines, ag/integrations/tools/ag_connection/)--> python -m ag.ag_harness.server
+    <harness> --> its hook (galaxia/agents/harnesses/<folder>/hook.py) --(JSON lines, ag/integrations/tools/ag_connection/)--> python -m ag.ag_harness.server
 
-The server knows no harness. The harness side (`ag/integrations/`) turns its
-agent's messages into EVENTS and the context back into messages
-(`ag/integrations/harnesses/<harness>/adaptor/`); this side stores the events and runs the
-policy.
+The server knows no harness. The harness side (each harness's folder, galaxia/agents/harnesses/<folder>/, and
+`ag/integrations/tools/`) turns its agent's messages into EVENTS and the context back into messages (its adaptor:
+`<folder>/adaptor.py`, pi's and opencode's adaptor.ts); this side stores the events and runs the policy.
 
 An event, as the harness side sends it:
 

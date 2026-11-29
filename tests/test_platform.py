@@ -572,12 +572,12 @@ class PageTest(HomeBase):
         self.assertEqual(text.count("</script>"), server.page({}).count("</script>"))
 
     def test_each_harness_as_harness_kit_describes_it_and_the_page_names_none(self):
-        import harness_kit
+        from galaxia.agents import harnesses
         info = data.home()["harness_info"]
-        self.assertEqual(set(info), set(harness_kit.HARNESSES))
+        self.assertEqual(set(info), set(harnesses.HARNESSES))
         self.assertEqual(info["codex"]["label"], "Codex")
         self.assertTrue(info["claude"]["mark"].startswith("<svg"))
-        self.assertEqual([n for n, i in info.items() if i["runs"]], harness_kit.runnable())
+        self.assertEqual([n for n, i in info.items() if i["runs"]], harnesses.runnable())
         self.assertFalse(info["codex"]["fullscreen"])
         self.assertEqual(info["claude"]["stopped"]["lead"], "⎿")
         snap = server.page(snapshot()).split("window.AG_SNAPSHOT = ", 1)[1].split(";</script>", 1)[0]

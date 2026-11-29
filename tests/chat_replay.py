@@ -27,7 +27,7 @@ from datetime import datetime
 from typing import Dict, Iterator, List, Optional
 
 from agent_layer.api import where
-from harness_kit import claude
+from galaxia.agents.harnesses.claude import facts as claude
 
 RUNS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chat_runs")
 

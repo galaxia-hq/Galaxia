@@ -60,7 +60,7 @@ import sys
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set, Tuple
 
-from harness_kit import Kind
+from galaxia.agents.harnesses import Kind
 
 from .adaptor import CHANNEL
 from .call_ag import preamble_of

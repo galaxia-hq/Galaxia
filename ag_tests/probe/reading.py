@@ -26,8 +26,8 @@ from typing import Dict, List
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-import harness_kit  # noqa: E402
-from harness_kit import USERS, AnswerError, Facts, follow  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.harnesses import USERS, AnswerError, Facts, follow  # noqa: E402
 
 AT = 1_000_000_000.0            # when derived facts are seen, for every reading alike
 LATER = 4_000_000_000.0         # a time past everything a record's follower waits on (`due`)
@@ -64,9 +64,9 @@ def load(folder: str, name: str):
         return json.load(fh)
 
 
-def harness_of(folder: str, name=None) -> harness_kit.Harness:
+def harness_of(folder: str, name=None) -> harnesses.Harness:
     """The harness a fixture folder is of: `name`, else its parent folder's name (claude, codex)."""
-    h = harness_kit.get(name or os.path.basename(os.path.dirname(os.path.abspath(folder))))
+    h = harnesses.get(name or os.path.basename(os.path.dirname(os.path.abspath(folder))))
     if h is None:
         raise ValueError(f"no harness for {folder}")
     return h

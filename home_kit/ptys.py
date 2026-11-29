@@ -37,15 +37,17 @@ OUTER_TERMINAL = ("TMUX", "TMUX_PANE", "STY", "TERM_PROGRAM", "TERM_PROGRAM_VERS
 Printed = Tuple[bytes, int, bool, Optional[int]]
 
 
-def spawn(argv: List[str], env: dict, cwd: str, cols: int, rows: int) -> Tuple[int, int]:
+def spawn(argv: List[str], env: dict, cwd: str, cols: int, rows: int, keep_fd: Optional[int] = None) -> Tuple[int, int]:
     """`argv` run in a new pseudo-terminal, `cols` x `rows`, in `cwd`, in the environment `env`, its program found on
-    the PATH. -> (its pid, the terminal's fd). OSError where no terminal could be made; a program that cannot be run
-    exits 127."""
+    the PATH; `keep_fd` left open in it (and in it alone: made inheritable in the child only). -> (its pid, the
+    terminal's fd). OSError where no terminal could be made; a program that cannot be run exits 127."""
     pid, fd = pty.fork()
     if pid == 0:                        # the child: its terminal sized, then the program
         try:
             fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
             os.chdir(cwd)
+            if keep_fd is not None:
+                os.set_inheritable(keep_fd, True)
             os.execvpe(argv[0], argv, env)
         finally:
             os._exit(127)

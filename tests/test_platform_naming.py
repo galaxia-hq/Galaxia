@@ -20,9 +20,9 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import harness_kit  # noqa: E402
-from harness_kit.base import follow  # noqa: E402
-from harness_kit.claude import ClaudeCode  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.harnesses.base import follow  # noqa: E402
+from galaxia.agents.harnesses.claude.facts import ClaudeCode  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.records import fact  # noqa: E402
 from ag.ag_harness.home.__main__ import main as home_main  # noqa: E402
 from application_layer.server import server  # noqa: E402
@@ -63,7 +63,7 @@ class ClaudeRecordTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.record = os.path.join(self.tmp.name, "s1.jsonl")
-        self.claude = harness_kit.get("claude")
+        self.claude = harnesses.get("claude")
 
     def lines(self):
         with open(self.record, encoding="utf-8") as fh:
@@ -85,14 +85,14 @@ class ClaudeRecordTest(unittest.TestCase):
 
     def test_no_record_no_name(self):
         for record in (None, os.path.join(self.tmp.name, "none.jsonl")):
-            with self.assertRaises(harness_kit.RenameError):
+            with self.assertRaises(harnesses.RenameError):
                 self.claude.rename("s1", "x", record)
 
     def test_its_command_is_its_own_rename_on_one_line(self):
         self.assertEqual(self.claude.rename_command(" Fix\n the  list "), "/rename Fix the list")
         self.assertIsNone(self.claude.rename_command("  "))
-        self.assertEqual(harness_kit.get("codex").rename_command("Vivaldi's\n poem"), "/rename Vivaldi's poem")
-        self.assertIsNone(harness_kit.get("codex").rename_command(""))      # without a name, codex's asks in a dialog
+        self.assertEqual(harnesses.get("codex").rename_command("Vivaldi's\n poem"), "/rename Vivaldi's poem")
+        self.assertIsNone(harnesses.get("codex").rename_command(""))      # without a name, codex's asks in a dialog
 
 
 class CodexAppServerTest(unittest.TestCase):
@@ -109,7 +109,7 @@ class CodexAppServerTest(unittest.TestCase):
         os.chmod(fake, os.stat(fake).st_mode | stat.S_IXUSR)
         self.log = os.path.join(self.tmp.name, "codex.log")
         self.env = {**os.environ, "PATH": bin_dir + os.pathsep + os.environ.get("PATH", ""), "FAKE_CODEX_LOG": self.log}
-        self.codex = harness_kit.get("codex")
+        self.codex = harnesses.get("codex")
 
     def sent(self):
         with open(self.log) as fh:
@@ -121,11 +121,11 @@ class CodexAppServerTest(unittest.TestCase):
         self.assertEqual(self.sent()[2]["params"], {"threadId": "t1", "name": "Greeting thread"})
 
     def test_what_it_refuses_and_an_empty_name(self):
-        with self.assertRaisesRegex(harness_kit.RenameError, "no rollout found"):
+        with self.assertRaisesRegex(harnesses.RenameError, "no rollout found"):
             self.codex.rename("missing", "x", env=self.env)
-        with self.assertRaisesRegex(harness_kit.RenameError, "no empty name"):
+        with self.assertRaisesRegex(harnesses.RenameError, "no empty name"):
             self.codex.rename("t1", "  ", env=self.env)
-        with self.assertRaisesRegex(harness_kit.RenameError, "could not be run"):
+        with self.assertRaisesRegex(harnesses.RenameError, "could not be run"):
             self.codex.rename("t1", "x", env={**self.env, "PATH": os.path.join(self.tmp.name, "nowhere")})
 
 

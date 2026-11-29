@@ -147,13 +147,14 @@ class RestartTest(unittest.TestCase):
 
     def test_the_new_one_s_environment_is_not_an_actor_s(self):
         hooked = {"ANTHROPIC_BASE_URL": "http://127.0.0.1:4113/h/g/l/1", "AG_ACTOR": "a1", "CLAUDECODE": "1",
-                  "AG_PLATFORM": "http://127.0.0.1:4200", "AG_COMMAND": "ag-here"}
-        with unittest.mock.patch.dict(os.environ, hooked):
+                  "AG_PLATFORM": "http://127.0.0.1:4200", "GALAXIA_STUB_HARNESS": "1"}
+        from agent_layer.runtime import launch           # (no ag of this Python's own put first on its PATH here)
+        with unittest.mock.patch.dict(os.environ, hooked), unittest.mock.patch.object(launch, "own_ag", return_value=None):
             env = restart.environ()
         for name in ("ANTHROPIC_BASE_URL", "AG_ACTOR", "CLAUDECODE", "AG_PLATFORM"):
             self.assertNotIn(name, env)
-        self.assertEqual((env["AG_COMMAND"], env["GALAXIA_HOME"], env["AG_HOME"]),
-                         ("ag-here", self.home, os.path.join(self.home, "ag")))
+        self.assertEqual((env["GALAXIA_STUB_HARNESS"], env["GALAXIA_HOME"], env["AG_HOME"]),
+                         ("1", self.home, os.path.join(self.home, "ag")))
         self.assertEqual(env["PATH"], os.environ["PATH"])
 
     def test_what_ties_a_process_to_an_actor_is_what_the_agent_layer_sets(self):

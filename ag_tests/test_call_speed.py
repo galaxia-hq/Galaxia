@@ -20,7 +20,7 @@ from ag.ag_harness.store import operations as store  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from ag.ag_harness.store.overlay import Overlay  # noqa: E402
 from ag.ag_interface import Context, Policy, Property, Ref  # noqa: E402
-from ag.integrations.harnesses.codex.adaptor import to_events as codex  # noqa: E402
+from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
 from test_core import PREAMBLE, conversation, output, user  # noqa: E402
 from test_core import call as tool_call  # noqa: E402
 from test_write_stalls import Home  # noqa: E402

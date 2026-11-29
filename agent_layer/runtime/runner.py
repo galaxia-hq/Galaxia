@@ -29,11 +29,11 @@ import threading
 import time
 from typing import Any, Callable, List, Optional, Tuple
 
-import harness_kit
-
+from galaxia.agents import harnesses
 from agent_layer.api.types import ToolServer
 from agent_layer.runtime import actions, answers, facts, launch, sessions
 from agent_layer.runtime.drivers.headless import HeadlessAgent
+from agent_layer.runtime.drivers.later import Later
 from agent_layer.runtime.drivers.terminal import Terminal
 from agent_layer.runtime.errors import NotAtBox, SessionError
 from home_kit import ptys, store
@@ -44,6 +44,15 @@ TOOLS_WAIT = 10.0                  # a terminal's first message waits for its MC
                                    # long after its message box first shows (`_first_message`), then goes without them
 TOOLS_TAKEN = 0.2                  # once they have: how long the harness is given to take the list in
 BOX_POLL = 0.25                    # how often a first message looks again for its terminal's message box, while a dialog has it
+
+
+def _write(log, text: str) -> None:
+    """`text` on its log, where it is still open (its reader closes it once its process ends)."""
+    try:
+        log.write(text)
+        log.flush()
+    except (OSError, ValueError):
+        pass
 
 
 class _Command:
@@ -438,7 +447,7 @@ class Runner:
             typed = max(t.typed or 0, data.typed_at((self.row() or {}).get("gatherer") or "", sid) or 0)
             if typed and ask.get("at") and typed >= ask["at"]:      # here, or as the gatherer kept it (terminal_input)
                 raise SessionError("something was typed in the terminal since the question appeared. Answer it there.")
-            rules = harness_kit.get(ask.get("harness") or harness_kit.DEFAULT)
+            rules = harnesses.get(ask.get("harness") or harnesses.DEFAULT)
             if (permission or rules is not None and not rules.asks_shown_again) and ask.get("at") and t.since > ask["at"]:
                 raise SessionError("the terminal was reopened and no longer shows this question. Answer in a message.")
             shown = t.dialog() if permission else None
@@ -466,7 +475,7 @@ class Runner:
                 raise SessionError("an answer is already being typed")
             if t.typed and ask.get("at") and t.typed >= ask["at"]:
                 raise SessionError("something was typed in the terminal since this appeared. Answer it there.")
-            h = harness_kit.get(t.harness or "")
+            h = harnesses.get(t.harness or "")
             shown = t.dialog(menus=True)
             if h is None or shown is None or (shown["title"], shown["question"], shown["options"]) != (
                     ask.get("title"), ask.get("said"), ask.get("options")):
@@ -496,20 +505,24 @@ class Runner:
         if self.registry.closing:
             raise SessionError(CLOSING)
         resume = sessions.resumes(s)
-        argv, env, first, told, untrusted = launch.terminal_command(s, resume, fullscreen, prompt, typed_later,
+        args, env, first, told, untrusted = launch.terminal_command(s, resume, fullscreen, prompt, typed_later,
                                                                      self.registry._own, self.registry.extra_args)
         log = self._log()
-        log.write(f"--- {sessions.timestamp()} terminal{' (full screen)' if fullscreen else ''} "
-                  f"{shlex.join(launch.unsaid(argv[:len(argv) - len(first)], told))}"
+        log.write(f"--- {sessions.timestamp()} terminal{' (full screen)' if fullscreen else ''} {s['harness']} "
+                  f"{shlex.join(launch.unsaid(args[:len(args) - len(first)], told))}"
                   f"{' -- <the message sent>' if first else ''}\n")       # the message not logged: a line of it is no line of ag's
         if untrusted:
             log.write(f"--- its folder not trusted ahead ({untrusted}): it may ask in its terminal first\n")
+        later = Later()                              # its process first, its launch after: the terminal there at once
         try:
-            pid, fd = ptys.spawn(argv, env, s["cwd"], cols, rows)
+            pid, fd = ptys.spawn(later.argv, later.env(), s["cwd"], cols, rows, keep_fd=later.fd)
         except OSError as exc:
+            later.started()
+            later.drop()
             log.close()
             self._set(status="failed", last_error=f"could not open a terminal: {exc}")
             raise SessionError(f"could not open a terminal: {exc}") from exc
+        later.started()
         t = Terminal(pid, fd, log, fullscreen, cols, rows)
         t.session_id, t.harness, t.gatherer = sid, s["harness"], s["gatherer"]
         t.row = lambda: self.row() if self.terminal is t else None
@@ -526,7 +539,31 @@ class Runner:
         self._set(status="terminal", last_error=None, kept=0)
         t.reader = threading.Thread(target=self._follow_terminal, args=(t,), name="ag-terminal", daemon=True)
         t.reader.start()
+        # its launch, once its reader is there: what its process says, launched or not, is read before it ends
+        threading.Thread(target=self._launch, args=(dict(s), args, env, pid, later, log, told, len(first)),
+                         name="ag-launch", daemon=True).start()
         return t
+
+    def _launch(self, s: dict, args: List[str], env: dict, pid: int, later: Later, log, told: Optional[str],
+                first: int) -> None:
+        """The session `s` launched by its harness's class (launch.py's `launched`) for its process `pid`, which waits for
+        it (`later`) -- on a thread of its own, the terminal there meanwhile -- then exec'd with what the launch gives,
+        its command line and notes logged; or, where it cannot be started, its process told why, which says it in its
+        terminal and ends."""
+        try:
+            out = launch.launched(s, args, env, pid)
+        except SessionError as exc:
+            _write(log, "".join(f"ag: {line}\n" for line in str(exc).splitlines()))
+            later.fail(str(exc))
+            return
+        except Exception as exc:  # noqa: BLE001 - a launch's own trouble: its process never left waiting
+            _write(log, f"ag: could not launch {s['harness']}: {exc!r}\n")
+            later.fail(f"could not launch {s['harness']}: {exc!r}")
+            return
+        shown = launch.unsaid(out.argv[:len(out.argv) - first] if first else out.argv, told)
+        _write(log, "".join(f"--- {line}\n" for line in (*out.warnings, *out.notes)) +
+               f"--- {sessions.timestamp()} launched {shlex.join(shown)}{' -- <the message sent>' if first else ''}\n")
+        later.go(out.argv, out.env)
 
     def _first_message(self, t: Terminal, text: str, tools: List[ToolServer]) -> None:
         """`text`, the first message of the terminal `t` just started, typed into it once the harness has its tools:
@@ -600,16 +637,7 @@ class Runner:
         message a line on its stdin (`_next`), each turn's end an event on its stdout (`_follow_session`)."""
         if self.registry.closing:
             raise SessionError(CLOSING)
-        told = launch.instructions(s)
-        argv = launch.headless_command(s, sessions.resumes(s), self.registry._own, self.registry.extra_args)
-        log = self._log()
-        log.write(f"--- {sessions.timestamp()} {shlex.join(launch.unsaid(argv, told))}\n")
-        try:
-            a = HeadlessAgent.start(argv, s["cwd"], launch.actor_env(s, launch.agent_env()), log)
-        except OSError as exc:
-            log.close()
-            self._set(status="failed", last_error=f"could not run ag: {exc}")
-            raise SessionError(f"could not run ag: {exc}") from exc
+        a = self._started(s)
         self.agent = a
         self._set(status="starting", last_error=None, kept=0)
         a.reader = threading.Thread(target=self._follow_session, args=(a,), name="ag-headless", daemon=True)
@@ -621,17 +649,8 @@ class Runner:
         stdin, the lock held."""
         if self.registry.closing:
             raise SessionError(CLOSING)
-        told = launch.instructions(s)
-        argv = launch.headless_command(s, sessions.resumes(s), self.registry._own, self.registry.extra_args)
-        h = harness_kit.get(s["harness"])
-        log = self._log()
-        log.write(f"--- {sessions.timestamp()} {shlex.join(launch.unsaid(argv, told))}\n")
-        try:
-            a = HeadlessAgent.start(argv, s["cwd"], launch.actor_env(s, launch.agent_env()), log)
-        except OSError as exc:
-            log.close()
-            self._set(status="failed", last_error=f"could not run ag: {exc}")
-            raise SessionError(f"could not run ag: {exc}") from exc
+        h = harnesses.get(s["harness"])
+        a = self._started(s)
         a.busy = True
         self.agent = a
         a.give_last(h.headless_message(text))
@@ -640,12 +659,46 @@ class Runner:
         a.reader.start()
         return a
 
+    def _started(self, s: dict) -> HeadlessAgent:
+        """Its agent's process, headless, launched by its harness's class (launch.py's `launched`) for that process --
+        started first (drivers/later.py), so the launch knows its id -- the lock held. SessionError where it cannot be
+        started, or launched (the launch's words, in its log too)."""
+        told = launch.instructions(s)
+        args = launch.headless_command(s, sessions.resumes(s), self.registry._own, self.registry.extra_args)
+        env = launch.actor_env(s, launch.agent_env())
+        log = self._log()
+        log.write(f"--- {sessions.timestamp()} {s['harness']} {shlex.join(launch.unsaid(args, told))}\n")
+        later = Later()
+        try:
+            a = HeadlessAgent.start(later.argv, s["cwd"], later.env(), log, keep_fd=later.fd)
+        except OSError as exc:
+            later.started()
+            later.drop()
+            log.close()
+            self._set(status="failed", last_error=f"could not start its process: {exc}")
+            raise SessionError(f"could not start its process: {exc}") from exc
+        later.started()
+        try:
+            out = launch.launched(s, args, env, a.pid)
+        except SessionError as exc:
+            log.write("".join(f"ag: {line}\n" for line in str(exc).splitlines()))
+            later.fail(str(exc))
+            a.finish()
+            log.close()
+            self._set(status="failed", last_error=str(exc).splitlines()[0] if str(exc) else "it could not be launched")
+            raise
+        log.write("".join(f"--- {line}\n" for line in (*out.warnings, *out.notes)) +
+                  f"--- {sessions.timestamp()} launched {shlex.join(launch.unsaid(out.argv, told))}\n")
+        log.flush()
+        later.go(out.argv, out.env)
+        return a
+
     def _follow_turn(self, a: HeadlessAgent) -> None:
         """A turn's output, until its process exits, as its harness reads it (`headless_event`): the harness's own id for
         the session (codex's thread: kept as its `harness_id`), its end, an error; then the next waiting message, as a
         turn of its own."""
         sid = self.session_id
-        h = harness_kit.get((self.row() or {}).get("harness"))
+        h = harnesses.get((self.row() or {}).get("harness"))
         error = None
         done = False
         for got in a.events(h):
@@ -677,18 +730,13 @@ class Runner:
                 b.queue = a.queue
 
     def _hold(self, a: HeadlessAgent, yields: bool) -> Optional[bool]:
-        """Its agent's process gives way to another opening the session (`yields`), or stops giving way: `ag home
-        hold`. Whether it still has the session; None when ag could not be asked."""
+        """Its agent's process gives way to another opening the session (`yields`), or stops giving way (the context
+        code's `hold`, in this process: sessions.py's `hold`). Whether it still has the session; None when that could
+        not be told."""
         s = self.row()
         if s is None:
             return None
-        try:
-            done = subprocess.run([*launch.ag_command(), "home", "hold", s["gatherer"], self.session_id, "--pid",
-                                   str(a.pid), "--yields" if yields else "--keeps"], env=launch.agent_env(),
-                                  capture_output=True, timeout=30, stdin=subprocess.DEVNULL)
-        except (OSError, subprocess.SubprocessError, SessionError):
-            return None
-        return {0: True, 3: False}.get(done.returncode)
+        return sessions.hold(s["gatherer"], self.session_id, a.pid, yields)
 
     def _next(self, a: HeadlessAgent) -> None:
         """The next waiting message to its agent, as a turn (the lock held). One that was giving way stops first; if
@@ -704,7 +752,7 @@ class Runner:
             a.yielding = False
         text = a.queue.pop(0)
         try:
-            a.give(harness_kit.get((self.row() or {}).get("harness")).headless_message(text))
+            a.give(harnesses.get((self.row() or {}).get("harness")).headless_message(text))
         except (OSError, ValueError) as exc:
             a.queue.insert(0, text)
             self._set(status="failed", last_error=f"the agent is gone: {exc}")
@@ -715,7 +763,7 @@ class Runner:
     def _follow_session(self, a: HeadlessAgent) -> None:
         """Its agent's stdout, until it exits: each turn's end, and the next waiting message sent; then its end."""
         sid = self.session_id
-        h = harness_kit.get((self.row() or {}).get("harness"))
+        h = harnesses.get((self.row() or {}).get("harness"))
         for got in a.events(h):
             if not got.get("ended"):                 # a turn's end, as its harness says
                 continue

@@ -14,8 +14,7 @@ codex's `/rename`), once its turn is over: sessions.py's `rename`.
 
 from typing import Optional
 
-import harness_kit
-
+from galaxia.agents import harnesses
 from agent_layer.log import writer
 from agent_layer.runtime import sessions
 
@@ -46,9 +45,9 @@ def record(gatherer: str, channel: str, name: str) -> None:
 
 
 def in_store(harness: Optional[str], channel: str, name: str, cwd: Optional[str] = None) -> str:
-    """The name given in the harness's own store: what was done, in a few words. Raises harness_kit.RenameError where
+    """The name given in the harness's own store: what was done, in a few words. Raises harnesses.RenameError where
     it was not (no rules for the harness, its record not found, it refused the name)."""
-    h = harness_kit.get(harness)
+    h = harnesses.get(harness)
     if h is None:
-        raise harness_kit.RenameError(f"renaming isn't supported for {harness or 'this harness'}")
+        raise harnesses.RenameError(f"renaming isn't supported for {harness or 'this harness'}")
     return h.rename(channel, clean(name), env=sessions.agent_env(), cwd=cwd)     # its own record, where it keeps one

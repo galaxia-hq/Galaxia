@@ -9,15 +9,15 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import harness_kit  # noqa: E402
-from harness_kit import Action, CallKind, Kind  # noqa: E402
-from ag.cli.launch import LaunchError  # noqa: E402
-from ag.integrations.harnesses.antigravity.adaptor.adaptor import AntigravityAdaptor  # noqa: E402
-from ag.integrations.harnesses.antigravity.adaptor.to_messages import ag_message  # noqa: E402
-from ag.integrations.harnesses.antigravity.setup.launch import instructions_of, session_args  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.harnesses import Action, CallKind, Kind  # noqa: E402
+from galaxia.agents.harnesses.launching import LaunchError  # noqa: E402
+from galaxia.agents.harnesses.agy.adaptor import AntigravityAdaptor  # noqa: E402
+from galaxia.agents.harnesses.agy.adaptor import ag_message  # noqa: E402
+from galaxia.agents.harnesses.agy.launch import instructions_of, session_args  # noqa: E402
 from ag.integrations.tools.hook_server.trace import response_of, streamed_of  # noqa: E402
 
-AGY = harness_kit.get("antigravity")
+AGY = harnesses.get("antigravity")
 CONVERSATION = "73dbf702-17a8-4782-a076-b522c70d64ff"
 SYSTEM = ("<identity>\nYou are Antigravity.\n</identity>\n<user_information>\nThe USER's OS version is linux.\n"
           "Command Working Directory: /work/here\nConversation ID: " + CONVERSATION + "\n</user_information>")
@@ -96,7 +96,7 @@ SUMMARY = {"role": "user", "parts": [{"text": "<CONTEXT_SUMMARY>\nThe following 
 
 def agy_screen(box_row, cursor=True):
     """agy's screen as its message box shows (its prompt row between two rules), the cursor in it or hidden."""
-    from harness_kit.screen import Screen
+    from galaxia.agents.harnesses.screen import Screen
     screen = Screen(60, 8)
     rule_ = "─" * 60
     rows = ["  Antigravity CLI 1.4.12", "> earlier message", "  answer", rule_, box_row, rule_, "? for shortcuts"]
@@ -141,7 +141,7 @@ class PlatformTest(unittest.TestCase):
                          [{"kind": "thinking", "text": "hmm"}])
 
     def test_a_subagents_message_a_report_and_its_calls_labelled(self):
-        from harness_kit import Kind
+        from galaxia.agents.harnesses import Kind
         from agent_layer.log import data, readings
         note = lambda event: data.parts("context", json.dumps(event), None, None, "antigravity")[0]   # noqa: E731
         said = note(REPORT)["said"]                     # (Chat's view shows a report by this: its backend's `note`)
@@ -159,7 +159,7 @@ class PlatformTest(unittest.TestCase):
         self.assertEqual(ask["harness"], "antigravity")
         self.assertEqual(answers.expected(ask, {"answers": [{"options": [1]}, {"options": [0]}]}),
                          ["A1: Blue", "A2: (Recommended) Cat"])
-        self.assertFalse(harness_kit.get("antigravity").record_ends_turns)   # its record's stops read as Claude Code's
+        self.assertFalse(harnesses.get("antigravity").record_ends_turns)   # its record's stops read as Claude Code's
 
 
 if __name__ == "__main__":

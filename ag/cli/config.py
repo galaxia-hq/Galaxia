@@ -2,15 +2,17 @@
 harness is launched.
 
     [cli]                   ag's own: the gatherer runs file into
-    [cli.harnesses.<name>]  each harness ag can run: its launcher and adaptor
-                            classes, and the launcher's settings (ag/cli/launch.py)
+    [cli.harnesses.<name>]  each harness ag can run: its settings, over its
+                            class's defaults (a built-in harness's class found by
+                            its name, galaxia/agents/harnesses/<harness>/; a harness of
+                            your own named by `class`: galaxia/agents/harnesses/launching.py)
 
 The rest of the file -- [policies], [pollers] -- is the context manager's,
 which ignores [cli]. When the file is new, the context manager's home makes it
 (`python -m ag.ag_harness.home path`: ag imports nothing of it); when it has
 no [cli], ag adds one with every default written out -- and the harnesses
-this clone ships (ag/cli/harnesses.toml). A missing key (or a missing file, when
-the home cannot be written) is the default.
+Galaxia has, each with its class's defaults. A missing key (or a missing file,
+when the home cannot be written) is the default.
 """
 
 import os
@@ -35,10 +37,17 @@ gatherer = "default"
 #: The gatherer a run files into when neither --gatherer nor [cli] gatherer names one
 #: ("" names none: a config.toml written before there was a default says so).
 DEFAULT_GATHERER = "default"
-#: ag's own defaults; a harness's settings default to its launcher's `defaults`.
+#: ag's own defaults; a harness's settings default to its class's `defaults`.
 DEFAULTS: Dict[str, Any] = {"gatherer": DEFAULT_GATHERER}
-#: The harnesses this clone ships, as ag writes them into [cli.harnesses].
-HARNESSES_TOML = os.path.join(REPO, "ag", "cli", "harnesses.toml")
+#: What [cli.harnesses] says above the harnesses, as ag writes them.
+HARNESSES_HEADER = """
+# The harnesses ag can run: each section a harness's settings, over its class's
+# defaults (a built-in harness's class is found by its name). A harness of your
+# own is a section naming its class, `class = "file.py:Class"` (a Harness
+# subclass, the file relative to this folder), and its settings. Before a run ag
+# checks that the event types the adaptor and the gatherer's pollers output are
+# all among the policy's, and refuses to run otherwise.
+"""
 
 
 #: The environment variables ag and every harness read: (name, "", default, what it does). A
@@ -69,9 +78,10 @@ class ConfigError(Exception):
 
 
 def template() -> str:
-    """The [cli] section as ag writes it: its own, then the harnesses this clone ships."""
-    with open(HARNESSES_TOML, encoding="utf-8") as fh:
-        return HEADER + "\n" + fh.read()
+    """The [cli] section as ag writes it: its own, then each harness Galaxia has, its class's defaults written out."""
+    from galaxia.agents import harnesses
+    from galaxia.agents.harnesses.launching import template_section
+    return HEADER + HARNESSES_HEADER + "".join("\n" + template_section(h) for h in harnesses.HARNESSES.values())
 
 
 def home() -> str:
@@ -128,8 +138,9 @@ def load() -> Dict[str, Any]:
     """The settings: {"defaults": [cli]'s own, "harnesses": {name: its entry}}.
 
     Raises:
-        ConfigError: the file is malformed, or names a harness after one of
-            ag's own commands (RESERVED).
+        ConfigError: the file is malformed, names a harness after one of
+            ag's own commands (RESERVED), or names a harness's launcher or
+            adaptor (launching.py's `check_entry`: its class's, since step 17).
     """
     p = ensure()
     cli = _read(p).get("cli") or {}
@@ -142,17 +153,11 @@ def load() -> Dict[str, Any]:
     if taken:
         raise ConfigError(f"{p}: [cli.harnesses.{taken[0]}]: {', '.join(taken)} is ag's own command "
                           f"({', '.join(RESERVED)}); name the harness otherwise")
+    from galaxia.agents.harnesses.launching import LaunchError, check_entry
+    for name, entry in harnesses.items():
+        try:
+            check_entry(name, entry, p)              # a launcher or adaptor named, as before step 17: refused here
+        except LaunchError as exc:
+            raise ConfigError(str(exc)) from None
     return {"defaults": {**DEFAULTS, **{k: v for k, v in cli.items() if k in DEFAULTS}},
             "harnesses": {name: dict(entry) for name, entry in harnesses.items()}}
-
-
-def harness(settings: Dict[str, Any], name: str, defaults: Dict[str, Any]) -> Dict[str, Any]:
-    """A harness's launcher settings: its entry over its launcher's `defaults`
-    (without `launcher` and `adaptor`)."""
-    entry = {k: v for k, v in settings["harnesses"][name].items() if k not in ("launcher", "adaptor")}
-    out = {**defaults, **entry}
-    if isinstance(out.get("command"), str):
-        out["command"] = [out["command"]]
-    if "env" in out and not isinstance(out["env"], dict):
-        raise ConfigError(f"{path()}: [cli.harnesses.{name}] env is not a table")
-    return out

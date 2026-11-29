@@ -705,7 +705,7 @@ fails).
 | 14 | ag out (stage 8): ag and harness_kit a dependency, a repository of their own (github.com/szeighami/ag: actor-gatherer's, with their history); the changes listed in stage 8 carried there; ag knowing nothing of Galaxia but where its address is (as built: below) | Galaxia holds only its own code |
 | 15 | The server in TypeScript (decided 2026-11-25): the platform's one process -- HTTP and WebSocket, app processes, the protocol and the capability check, panels' connections, instances, tasks, access, services, live documents (Yjs: the update format the browser and pycrdt share), the tool gateway (MCP's TypeScript SDK), the system tier, the home stream, what the reader keeps, the installer -- built beside the Python one until it passes every black-box suite (Playwright, conformance, the harness, the app repositories' own), then in its place. Stays Python: the agent layer, its daemon, ag, harness_kit, the Python app SDK and its harness | one language for Galaxia's own code but the agent layer |
 | 16 | One repo (decided 2026-11-28; the plan: "Steps 16-21: one repo, the plan" below): ag and harness_kit back in, with their history, from github.com/szeighami/ag -- undoing step 14's dependency; ag's tests their own CI job; the `ag` command kept until 21 | no ag dependency |
-| 17 | Harness classes: one folder and one class per harness (claude, codex, agy, pi, opencode, a stub for tests), one launch path each; the runtime calls the context code directly (no `ag new`, `ag home hold`, `ag home build`); the stub class in place of the AG_COMMAND stand-in | three launch paths become one |
+| 17 | Harness classes: one folder and one class per harness (claude, codex, agy, pi, opencode, a stub for tests), one launch path each; the runtime calls the context code directly (no `ag new`, `ag home hold`, `ag home build`); the stub class in place of the AG_COMMAND stand-in (as built: "As built (step 17)", under "Steps 16-21") | three launch paths become one |
 | 18 | The supervisor (core: processes, agents' terminals as rings), the agent service apart from it and reattaching with a redraw, one context server per home on `run/context.sock` (the TypeScript plugins on it), hook servers supervised, exit when the home disappears, the copied-home switch | every process owned |
 | 19 | The log service, on the existing database: every event write through it (insert, insert_at, withdraw / revive, record_counts, declaring), group commit, `follow` for the doorbell, the platform's insert path, the read schema declared, the 14 files' SQL in its raw queries or the query library; AgentAPI keeps `events` | one writer of events |
 | 20 | `context_source` (protocol 1.5) with `files_changed` in place of `FileChangePoller`; pollers removed; then `agents/files/` with `rules.json` | pollers an app kind |
@@ -2791,6 +2791,88 @@ harness_kit/DESIGN.md's, ag_tests' docstrings and its guard's message).
   app repositories' workflows, which check Galaxia out with GALAXIA_DEPLOY_KEY alone.
 - *An environment that had ag installed apart* (Galaxia's venv: an editable szeighami/ag) uninstalls it before
   Galaxia is installed again: both would provide `ag`, and the separate one's editable finder comes first.
+
+As built (step 17, harness classes): **one folder and one class per harness, and one launch path.**
+`galaxia/agents/harnesses/` (a new top-level package, `galaxia`, which the code moves into from here on) holds a folder
+per harness -- `claude/`, `codex/`, `agy/` (the harness keeps its name, "antigravity", in every record and setting),
+`pi/`, `opencode/` -- and `stub/`; beside them what they share: the registry (`__init__.py`: HARNESSES, `get`,
+`register`, `runnable`, harness_kit's), `base.py`, `screen.py`, `shell.py`, `processes.py`, `hook_servers.py` and
+`launching.py`, the one launch path. harness_kit/ and ag/integrations/harnesses/ are gone, their files moved with
+`git mv` in a commit of renames alone (history follows each: `git log --follow`), then changed.
+
+- *A harness's folder:* `__init__.py`, its class (Claude, Codex, Agy, Pi, Opencode) over its facts' class -- its
+  settings' defaults and their notes (ag/cli/harnesses.toml's before: the template config.toml is written from them),
+  its adaptor and hook by name, its `launch` and `describe`; `facts.py`, harness_kit/<h>.py as it was (the standard
+  library and the package's shared modules alone: ag_tests/test_harness_kit.py); `adaptor.py`, the adaptor's three
+  modules folded into one (to_events, to_messages, the class); `hook.py`, ag_orchestrator's (the context manager as
+  its hook, counting; agy's told); `launch.py`, setup/launch.py's launcher as functions of the class; `mark.svg`. pi's
+  and opencode's TypeScript plugin keeps its files there (adaptor.ts, to_events.ts, to_messages.ts,
+  context_manager.ts, setup.ts; the root package.json names pi's). The class's `own_folders` are what
+  agent_layer/log/readings.py leaves out of a session's work (HARNESS_FOLDERS), as before.
+- *One launch path* (`launching.launch`): the class -- a built-in harness's by its name, a harness of the user's own
+  by its section's `class = "file.py:Class"` (relative to the home) or "module:Class"; in its place the stub where
+  GALAXIA_STUB_HARNESS is set -- its settings ([cli.harnesses.<h>] over its defaults), the contract (what the policy
+  takes against the adaptor's and pollers' outputs, in-process: ag's `contract`), the environment (the harness's
+  `env`, AG_HOME, ag/cli/pylib on PYTHONPATH), the class's launch (its hook server found or started: one per harness
+  kind and upstream, on its port, recorded by its `hook` now, not the `setup` module it ran), again in the channel a
+  platform keeps a resumed session in, and the session claimed for the process the harness runs as (`Run.pid`).
+  `ag <harness>` is that process: it takes the path with its own pid, then execs. **The runtime runs no `ag`:** a
+  session's process is started first -- in its terminal, or with its pipes -- as drivers/later.py, a Python with no
+  site that waits on a pipe for its launch; the terminal is there at once; the launch runs on a thread of its own
+  (the probe, the catalog, a hook server's start off the click's path), knowing the pid, and the process then execs
+  the harness (its pid the run's: /r/<pid>/), or says why it could not ("ag: ...", in its terminal and log) and ends.
+  The runtime's harness code (agent_layer/runtime/launch.py) builds the class's arguments and environment only;
+  `channel_args` became `channel_of` (Run.channel), and `agent_env` drops any harness's hooked base URL (each class's
+  `hooked_env`: ANTHROPIC_BASE_URL, GOOGLE_GEMINI_BASE_URL, CODEX_OSS_BASE_URL) where it points at a hook server.
+  A launch's notes and warnings are the session log's `--- ` lines; a terminal's box is not taken for free while its
+  harness has drawn nothing yet (drivers/terminal.py's `undrawn`: a rename held, not typed into a process that is
+  still being launched).
+- *The context code called directly:* a new group (`sessions.new_gatherer`: ag's `Home.new_gatherer`, which
+  `ag home new` uses too), a headless agent giving way or not (`sessions.hold`: ag's store's `hold`), the contract
+  and the claim (launching.py), each in the daemon's process at the home (ag's store's `paths.at`, one thread's block
+  at a time, which the log writer uses too). What runs a policy's build, the Gatherer's model and its LLM calls stays a
+  process of its own until step 18 gives the context server its socket: the context code's command line on this
+  Python, `python -P -m ag.ag_harness.home build|complete|model` (launch.py's `home_command`), not `ag home ...`.
+  AG_COMMAND and `ag_command` are gone; an agent's own `ag` (its PATH's first) is as before.
+- *The stub* (`stub/`): GALAXIA_STUB_HARNESS=1 (or a command line: a test's own stand-in) puts the stub in every
+  harness's place, in the runtime and in `ag <harness>` alike -- the harness's class for everything but its launch,
+  which runs the stand-in (`stub/stand_in.py`: says what it was given on $GALAXIA_STUB_LOG, draws its harness's box,
+  echoes what is typed, answers a headless message) as `<stand-in> --gatherer G [--channel C] <harness> <args>`:
+  no harness, no hook server, no probe, no contract, no claim. The tests' homes (application_layer/testing's
+  Platform and serve, tests/web_home.py, the desktop app's tests) set it; a dry run on a copied home sets it in place
+  of the stand-in AG_COMMAND it set before; as AG_COMMAND did, it leaves an agent's environment the platform's (no ag
+  of this Python's own put first on its PATH: launch.py's `agent_env`). AG_COMMAND is read only to refuse: where it is set and the stub is not on,
+  nothing is launched at all, so a dry run not yet told of the stub runs no real harness (ag_tests/test_cli.py's
+  `test_a_stand_in_set_as_before_launches_nothing`).
+- *Settings:* [cli.harnesses.<h>] holds a harness's settings alone; a `launcher` or `adaptor` key is refused --
+  by every `ag` command as it reads config.toml, by every launch, and in the daemon's log as it starts -- naming the
+  key and the file it names ("which does not exist" for the old modules). ag_tests/test_cli.py's RewrittenConfigTest
+  takes a config.toml as the user's has it, rewritten as the restart does (those two keys out of each harness's
+  section), and starts each of the five harnesses, dry and launched (their hook servers faked).
+- *Quirks, each in its class:* Claude Code's refusal of `--session-id` once it has a record (facts' `record_path`,
+  asked by sessions.py's `resumes`), its startup menus (`menu_shown`), the rename in its box's top rule (`box`), its
+  limit asked of it (`/context`), tool search and hint headers on another host; codex's 272,000 for a model its
+  catalog lacks and its 90% (launch.py's `harness_limit`), `--no-daemon`, its own compaction off, its sandbox's
+  localhost (the escalation said by `ag actors`, agapps and the context manager's instructions); agy's own
+  compaction at 256,000 tokens -- now its class's OWN_LIMIT, stated in its hook's URL (/l/256000) as Claude Code's and
+  codex's limits are, so ag keeps a call under 90% of it (230,400, where the policy's default 200,000 stood) -- its
+  untrusted folder's run directory kept for its hook, Esc's CANCELED step, its instructions added by its hook.
+- *Measured* on a scratch home through the black-box platform, against origin/main b9a0728a, on an M-series Mac
+  under other workers' test runs (tests/probe-style scripts kept with the report; medians of the warm starts; the
+  platform up 2 s before the first): the pane usable -- POST /api/terminal answered -- 14-18 ms before and after
+  (the first start 32-36 ms before, 34-50 ms after); with the real launch path and a stand-in `claude`, the harness
+  running and its first model call reaching the hook server 310 ms before (ag's interpreter, its contract and claim
+  subprocesses, then exec) and 124 ms after, its upstream 319 -> 134 ms; the first of a kind, its hook server started,
+  562 -> 449 ms; the stub's stand-in drawn 33 -> 50 ms (two processes started where one was). Under heavier load
+  (14-27), two passes: 480 -> 135 ms for the harness, 494 -> 146 ms upstream. `ag claude --version` from a terminal
+  with a stand-in: 0.28-0.46 s -> 0.23-0.29 s; with the real Claude Code (its /context probe; a scratch config
+  folder): 0.73-1.52 s -> 0.65-1.44 s. The first start after the platform starts paid `own_ag`'s 0.25 s on its click
+  before (hidden in measurements by AG_COMMAND): the runtime asks it as it starts now (registry.py), once, its callers
+  meanwhile waiting for that answer -- which also took webkit's long-lists.spec.ts:107 from 2 failures in 3 back to
+  none (a 0.25 s stall in a request as the page laid out).
+- *ag changed* where this needed it: ag/cli (the launch through launching.py; config.py's template from the classes,
+  harnesses.toml gone, the stale keys refused), ag/ag_harness/home (`Home.new_gatherer`), ag/ag_harness/store/paths.py
+  (`at`), and the imports of harness_kit across ag/.
 
 ### Apps: the contract (protocol 1.3)
 

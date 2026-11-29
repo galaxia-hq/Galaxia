@@ -108,14 +108,14 @@ class GroupHistoryTest(HistoryBase):
         class Done:
             returncode, stdout, stderr = 0, '{"started": 7, "messages": 12}\n', ""
         with unittest.mock.patch.object(history.subprocess, "run", return_value=Done()) as run, \
-                unittest.mock.patch.object(history.sessions, "ag_command", return_value=["ag"]):
+                unittest.mock.patch.object(history.sessions, "home_command", return_value=["home"]):
             self.assertEqual(self.agents.build("c1", group="g"), {"started": 7, "messages": 12})
-        self.assertEqual(run.call_args[0][0][:4], ["ag", "home", "build", "g"])
+        self.assertEqual(run.call_args[0][0][:3], ["home", "build", "g"])
         with self.assertRaises(Refused) as refused:
             self.agents.build("", group="g")
         self.assertEqual(str(refused.exception), "which actor's history to build")
         with unittest.mock.patch.object(history.subprocess, "run", side_effect=OSError("no ag")), \
-                unittest.mock.patch.object(history.sessions, "ag_command", return_value=["ag"]):
+                unittest.mock.patch.object(history.sessions, "home_command", return_value=["home"]):
             with self.assertRaises(Refused) as refused:
                 self.agents.build("c1", group="g")
         self.assertEqual(str(refused.exception), "could not run ag: no ag")
@@ -134,7 +134,7 @@ class GroupHistoryTest(HistoryBase):
                 return json.dumps({"text": "It deployed.", "model": "m/x", "error": ""}), ""
 
         with unittest.mock.patch.object(history.subprocess, "Popen", Answers), \
-                unittest.mock.patch.object(history.sessions, "ag_command", return_value=["ag"]):
+                unittest.mock.patch.object(history.sessions, "home_command", return_value=["home"]):
             job_id = self.agents.complete("g", [[2, 5]], "Sum it up.", request="Summarize it.", purpose="platform-summary")
             done = self.agents.job(job_id, wait=10)
         self.assertEqual({k: done[k] for k in ("id", "running", "model", "output", "error", "rows", "messages", "channels")},
@@ -169,7 +169,7 @@ class GroupHistoryTest(HistoryBase):
                 stopped.set()
 
         with unittest.mock.patch.object(history.subprocess, "Popen", Waits), \
-                unittest.mock.patch.object(history.sessions, "ag_command", return_value=["ag"]):
+                unittest.mock.patch.object(history.sessions, "home_command", return_value=["home"]):
             job_id = self.agents.complete("g", [6], "Sum it up.")
             self.assertTrue(started.wait(10))
             self.assertTrue(self.agents.job(job_id)["running"])

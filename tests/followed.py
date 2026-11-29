@@ -6,8 +6,8 @@ import sqlite3
 import time
 from datetime import datetime, timezone
 
-import harness_kit
-from harness_kit.base import follow
+from galaxia.agents import harnesses
+from galaxia.agents.harnesses.base import follow
 
 from ag.integrations.tools.ag_orchestrator.records import fact, session_file
 
@@ -39,7 +39,7 @@ class Followed:
     """One session's record, followed: `into` a database, each time what it says since."""
 
     def __init__(self, harness: str, path: str):
-        self.harness, self.path = harness_kit.get(harness), path
+        self.harness, self.path = harnesses.get(harness), path
         self.follower, self.offset = None, 0
 
     def into(self, conn: sqlite3.Connection, channel: str, now: float = None) -> None:

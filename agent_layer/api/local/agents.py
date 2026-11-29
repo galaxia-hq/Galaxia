@@ -14,7 +14,7 @@ import contextlib
 import sqlite3
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-import harness_kit
+from galaxia.agents import harnesses
 from agent_layer.coordination import coordination, groups, naming
 from agent_layer.log import data
 from agent_layer.runtime import sessions
@@ -46,7 +46,7 @@ class AgentsCalls:
         message's keys would pick its options), or the plan it asks whether to take (Enter would take it). None:
         nothing, or a harness whose dialogs a message waits for."""
         row = next((x for x in self.parts.sessions.list() if x["session_id"] == agent), None)
-        rules = harness_kit.get(row.get("harness")) if row is not None else None
+        rules = harnesses.get(row.get("harness")) if row is not None else None
         if row is None or rules is None or not rules.messages_answer_asks or not row.get("terminal"):
             return None
         ask = data.asking_of(row["gatherer"], agent, row.get("cwd"))
@@ -65,7 +65,7 @@ class AgentsCalls:
         `page_coordinator`). Of `spec`, today's code does not take the message, the name, the driver or the
         contributions: the platform sends the first message itself, and gives every agent its tools (stage 5)."""
         started = self.parts.sessions
-        harness = spec.harness or harness_kit.DEFAULT
+        harness = spec.harness or harnesses.DEFAULT
         with _refused():
             if spec.role == COORDINATOR:
                 if self.parts.crew is None:
@@ -95,14 +95,14 @@ class AgentsCalls:
             if group and agent:                          # one not started here: in the table, to be messaged
                 agent = started.adopt(group, agent)["session_id"]
             if fullscreen is None:                       # as its harness runs best
-                rules = harness_kit.get((started._row(agent) or {}).get("harness"))
+                rules = harnesses.get((started._row(agent) or {}).get("harness"))
                 fullscreen = rules is None or bool(rules.fullscreen)
             held = (self.parts.dialog or self._dialog)(agent) if sender is None else None
             if held is not None and held.get("kind") == "plan":     # what to change, its plan dialog's own way
                 started.answer(agent, held, {"plan": "change", "text": " ".join(text.split())})
                 return Sent(v=self._version(), queued=False)
             if held is not None:
-                rules = harness_kit.get(held.get("harness"))
+                rules = harnesses.get(held.get("harness"))
                 raise Refused(f"{rules.label if rules else 'It'} is asking a question in the terminal. Answer it there "
                               "or press Esc to stop the turn.")
             row = started.send(agent, text, cols, rows, fullscreen, cid)
@@ -155,9 +155,9 @@ class AgentsCalls:
         store = error = None
         try:
             store = naming.in_store(harness, self.parts.sessions.own(agent), given, cwd)
-        except harness_kit.RenameError as exc:
+        except harnesses.RenameError as exc:
             error = str(exc)
-        rules = harness_kit.get(harness)
+        rules = harnesses.get(harness)
         command = rules.rename_command(given) if rules is not None else None
         terminal = bool(command) and self.parts.sessions.rename(agent, command)
         self.parts.hub.ring(group, agent)                 # every open page's home: one types it, once it may
@@ -169,10 +169,10 @@ class AgentsCalls:
         """Those a new session can run on here (sessions.py's `available`), as harness_kit knows each: its label,
         whether it runs in a terminal and headless; harness_kit's DEFAULT first, the one `start` takes for none."""
         out = []
-        for name in sorted(sessions.available(), key=lambda n: n != harness_kit.DEFAULT):
-            h = harness_kit.get(name)
+        for name in sorted(sessions.available(), key=lambda n: n != harnesses.DEFAULT):
+            h = harnesses.get(name)
             if h is not None:
-                out.append(Harness(name=name, label=h.label or name, default=name == harness_kit.DEFAULT,
+                out.append(Harness(name=name, label=h.label or name, default=name == harnesses.DEFAULT,
                                    terminal=h.runs_in_terminal, headless=bool(h.headless)))
         return out
 

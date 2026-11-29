@@ -1,5 +1,5 @@
-"""A new harness, the platform untouched (harness_kit/DESIGN.md): the platform's code names no harness -- what it knows
-of one it reads through harness_kit -- and a harness registered from outside (a toy one, here) is listed, started and
+"""A new harness, the platform untouched (galaxia/agents/harnesses/DESIGN.md): the platform's code names no harness -- what it knows
+of one it reads through its class (galaxia/agents/harnesses/) -- and a harness registered from outside (a toy one, here) is listed, started and
 drawn by the platform as it is, with nothing of the platform changed for it."""
 import io
 import json
@@ -15,17 +15,19 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-import harness_kit  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
 
 PLATFORM = os.path.join(ROOT, "application_layer", "server")
 #: Where stage 3 moved part of the platform's code: the agent layer's packages, and the home's kit both layers use.
 MOVED_TO = ("agent_layer/log", "agent_layer/state", "agent_layer/runtime", "agent_layer/coordination", "home_kit")
-NAMES = set(harness_kit.HARNESSES) | {"agy"}                      # agy: Antigravity's command
+NAMES = set(harnesses.HARNESSES) | {"agy"}                      # agy: Antigravity's command
 LONG = sorted(n for n in NAMES if len(n) >= 5)                    # named in any text; a short one ("pi") only whole
-LABELS = sorted({h.label for h in harness_kit.HARNESSES.values() if h.label})
+LABELS = sorted({h.label for h in harnesses.HARNESSES.values() if h.label})
 IN_TEXT = re.compile(r"(?i:%s)|\b(?:%s)\b" % ("|".join(LONG), "|".join(map(re.escape, LABELS))))
 IDENT = re.compile(r"(?i)(?:^|_)(?:%s)(?:_|$)" % "|".join(sorted(NAMES - {"pi"})))   # codex_rules, _claude_status, AGY_HEAD
-MODULE = re.compile(r"harness_kit\.(?:%s)\b|from harness_kit import [^\n#]*\b(?:%s)\b" % ("|".join(NAMES), "|".join(NAMES)))
+#: A harness's own module named: its folder's (galaxia/agents/harnesses/<folder>/), or harness_kit's as it was.
+MODULE = re.compile(r"(?:harness_kit|harnesses)\.(?:%s)\b|from (?:harness_kit|galaxia\.agents\.harnesses) import [^\n#]*\b(?:%s)\b"
+                    r"|from galaxia\.agents\.harnesses\.(?:%s)\b" % ("|".join(NAMES), "|".join(NAMES), "|".join(NAMES)))
 
 #: What the platform's code may still say that names a harness, and why it is not a harness's rule: (file, the words).
 ALLOWED = {
@@ -116,8 +118,8 @@ class PlatformNamesNoHarnessTest(unittest.TestCase):
                 rel = os.path.relpath(path, ROOT)
                 found += [f"{rel}:{line}: {what}" for line, what in page_names(path, whole=True)
                           if not any(f == rel and what.startswith(words) for f, words in ALLOWED)]
-        self.assertEqual(found, [], "a harness's rule in the platform: put it in its harness_kit class, and read it "
-                                    "through a generic field (harness_kit/DESIGN.md)")
+        self.assertEqual(found, [], "a harness's rule in the platform: put it in its harness's class, and read it "
+                                    "through a generic field (galaxia/agents/harnesses/DESIGN.md)")
 
     def test_it_would_be_found(self):
         """The checks themselves: what the old platform had is found; what is only words about one is not."""
@@ -141,8 +143,8 @@ class PlatformNamesNoHarnessTest(unittest.TestCase):
 TOY = textwrap.dedent(r'''
     import json, os, sqlite3, sys, time
     sys.path.insert(0, sys.argv[1])
-    import harness_kit
-    from harness_kit import Action, Harness, Kind, Part, Shape, ToolCall, ToolResult
+    from galaxia.agents import harnesses
+    from galaxia.agents.harnesses import Action, Harness, Kind, Part, Shape, ToolCall, ToolResult
 
     class Toy(Harness):
         """Its messages are {say}, {ask}, {look, id} (a read) and {run, id} (a shell command), {saw, id} a result."""
@@ -186,7 +188,7 @@ TOY = textwrap.dedent(r'''
                     out.append(Part(Kind.OTHER))
             return out
 
-    harness_kit.register(Toy())
+    harnesses.register(Toy())
     from agent_layer.log import data, readings                    # only now: as it loads with the harness there
     import agent_layer
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(agent_layer.__file__)), "tests"))
@@ -267,7 +269,7 @@ class ToyHarnessTest(unittest.TestCase):
                     fh.write(text)
             env = {k: v for k, v in os.environ.items() if k not in ("AG_ACTOR", "AG_PLATFORM", "ANTHROPIC_BASE_URL")}
             env.update({"TOY_TMP": tmp, "FAKE_AG_LOG": os.path.join(tmp, "fake.log"),
-                        "AG_COMMAND": f"{sys.executable} {os.path.join(tmp, 'fake_ag.py')}"})
+                        "GALAXIA_STUB_HARNESS": f"{sys.executable} {os.path.join(tmp, 'fake_ag.py')}"})
             got = subprocess.run([sys.executable, os.path.join(tmp, "toy.py"), ROOT], capture_output=True, text=True,
                                  env=env, timeout=120, cwd=tmp)
             self.assertEqual(got.returncode, 0, got.stderr[-3000:])

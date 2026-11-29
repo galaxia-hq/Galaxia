@@ -1,8 +1,9 @@
-"""Which ag the agent layer runs (agent_layer/runtime/launch.py's `ag_command`, `own_ag`, `ag_folder`, `agent_env`):
+"""Which ag the agent layer runs (agent_layer/runtime/launch.py's `home_command`, `own_ag`, `ag_folder`, `agent_env`):
 this Python's own -- the one its installation has, Galaxia's own (its ag/) -- whatever `ag` comes first on the PATH, and
 whatever ag's checkout the working directory or PYTHONPATH hold (the user's ~/.local/bin/ag, actor-gatherer's checkout:
-another ag); and an agent's `ag` the same one, first on its PATH, no other ag on its PYTHONPATH. AG_COMMAND, where set,
-says how ag runs, and nothing is changed for it. The daemon's own: test_daemon.py's OwnAgTest."""
+another ag): the context code it still runs as a command, and an agent's `ag`, the same one, first on its PATH, no
+other ag on its PYTHONPATH. An agent itself runs no ag: its harness's class launches it (galaxia/agents/harnesses/).
+The daemon's own: test_daemon.py's OwnAgTest."""
 
 import contextlib
 import importlib.metadata
@@ -53,8 +54,7 @@ def decoys(top: str) -> dict:
 
 
 class OwnAgBase(unittest.TestCase):
-    """A home of the test's own; another ag on the PATH, in a checkout, and its modules for an agent's Python; no
-    AG_COMMAND."""
+    """A home of the test's own; another ag on the PATH, in a checkout, and its modules for an agent's Python."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="galaxia-own-ag-")
@@ -69,7 +69,6 @@ class OwnAgBase(unittest.TestCase):
             "PYTHONPATH": os.pathsep.join([ROOT, self.decoy["checkout"], self.decoy["pylib"], self.mine])})
         env.start()
         self.addCleanup(env.stop)
-        os.environ.pop("AG_COMMAND", None)
         quiet = contextlib.redirect_stderr(io.StringIO())       # which ag runs, as the log says it: not in the suite's
         quiet.__enter__()
         self.addCleanup(quiet.__exit__, None, None, None)
@@ -101,30 +100,22 @@ class OwnAgTest(OwnAgBase):
         self.assertIn(found["distribution"], importlib.metadata.packages_distributions()["ag"])     # "galaxia"
         self.assertEqual(found["version"], importlib.metadata.version(found["distribution"]))
 
-    def test_the_daemon_runs_it_on_this_python_not_the_path_s(self):
-        """`ag_command`: this Python's own ag, with no working directory on its path -- run in a checkout of another ag
-        (an agent's folder may be actor-gatherer's), that one is not imported -- and the decoy first on the PATH never
-        runs."""
-        command = launch.ag_command()
-        self.assertEqual(command, [sys.executable, "-P", "-m", "ag.cli"])
-        done = subprocess.run([*command, "--help"], capture_output=True, text=True, timeout=60,
+    def test_the_daemon_runs_the_context_code_on_this_python_not_the_path_s(self):
+        """`home_command`: the context code's command line (what still runs as a process of its own until step 18: a
+        build, the Gatherer's model) on this Python, with no working directory on its path -- run in a checkout of
+        another ag (an agent's folder may be actor-gatherer's), that one is not imported -- and no `ag` at all: the
+        decoy first on the PATH never runs. An agent's own process is its harness, launched by its class: no ag
+        before it either."""
+        command = launch.home_command()
+        self.assertEqual(command, [sys.executable, "-P", "-m", "ag.ag_harness.home"])
+        done = subprocess.run([*command, "path"], capture_output=True, text=True, timeout=60,
                               cwd=self.decoy["checkout"], env=launch.agent_env())
-        self.assertEqual((done.returncode, done.stdout), (0, self.usage()), done.stderr)
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, home.HOME), done.stderr)
         self.assertEqual(self.decoy_ran(), "")
         s = {"session_id": "s1", "harness": "claude", "gatherer": "g", "permission_mode": "auto", "cwd": self.tmp.name}
         with unittest.mock.patch.object(launch, "launch_group", return_value="g"):
-            argv = launch.headless_command(s, False, lambda s: "s1", lambda s: [])
-        self.assertEqual(argv[:4], command)
-
-    def test_which_one_is_said_once(self):
-        said = io.StringIO()
-        with contextlib.redirect_stderr(said), unittest.mock.patch.object(launch, "_SAID", set()):
-            launch.ag_command()
-            launch.ag_command()
-        found = launch.own_ag()
-        self.assertEqual(said.getvalue().splitlines(),
-                         [f"agent layer: runs ag {found['version']} from {found['package']}, this Python's own: "
-                          f"{sys.executable} -P -m ag.cli"])
+            args = launch.headless_command(s, False, lambda s: "s1", lambda s: [])
+        self.assertEqual(args[0], "-p")                                    # Claude Code's own: what its class is given
 
     def test_an_agent_s_ag_is_this_one(self):
         """`agent_env`: first on its PATH a folder of `ag` alone (no python or pip of Galaxia's to take for its
@@ -165,23 +156,13 @@ class OwnAgTest(OwnAgBase):
             self.assertIn(f"exec {sys.executable} -P -m ag.cli", fh.read())
         self.assertTrue(os.access(path, os.X_OK))
 
-    def test_ag_command_says_how_ag_runs_and_nothing_is_changed_for_it(self):
-        with unittest.mock.patch.dict(os.environ, {"AG_COMMAND": "my-ag --flag"}):
-            self.assertEqual(launch.ag_command(), ["my-ag", "--flag"])
+    def test_with_no_ag_of_its_own_an_agent_s_is_the_path_s(self):
+        """A Python with no ag installed (ag on its PATH alone): an agent's `ag` the PATH's, as before -- nothing of
+        its PYTHONPATH taken out, no folder put first."""
+        with unittest.mock.patch.object(launch, "own_ag", return_value=None):
             env = launch.agent_env()
         self.assertEqual((env["PATH"], env["PYTHONPATH"]), (os.environ["PATH"], os.environ["PYTHONPATH"]))
         self.assertFalse(os.path.exists(own.bin_folder()))
-
-    def test_with_no_ag_of_its_own_the_path_s_runs(self):
-        """A Python with no ag installed (ag on its PATH alone): the PATH's, as before -- nothing of its PYTHONPATH
-        taken out, no folder put first."""
-        said = io.StringIO()
-        with unittest.mock.patch.object(launch, "own_ag", return_value=None), contextlib.redirect_stderr(said), \
-                unittest.mock.patch.object(launch, "_SAID", set()):
-            self.assertEqual(launch.ag_command(), [os.path.join(self.decoy["bin"], "ag")])
-            env = launch.agent_env()
-        self.assertIn("no ag installed for", said.getvalue())
-        self.assertEqual((env["PATH"], env["PYTHONPATH"]), (os.environ["PATH"], os.environ["PYTHONPATH"]))
 
 
 if __name__ == "__main__":

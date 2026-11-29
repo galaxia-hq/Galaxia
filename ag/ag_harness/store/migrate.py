@@ -115,7 +115,7 @@ def _others(path: str) -> Optional[set]:
     have the file open: by lsof, else /proc (on Windows, its Restart Manager); None when neither can tell."""
     files = [p for p in (path, path + "-wal", path + "-shm") if os.path.exists(p)]
     if os.name == "nt":
-        from harness_kit.processes import using
+        from galaxia.agents.harnesses.processes import using
         found = using(files)
         return None if found is None else found - {os.getpid(), os.getppid()}
     lsof = shutil.which("lsof") or next((p for p in ("/usr/sbin/lsof", "/usr/bin/lsof") if os.path.exists(p)), None)
@@ -146,7 +146,7 @@ def _others(path: str) -> Optional[set]:
 def _process(pid: int) -> Optional[Tuple[float, str]]:
     """(when process `pid` started, in seconds since the epoch; its command line), or None when it has ended."""
     if os.name == "nt":                                  # no ps
-        from harness_kit.processes import started_as
+        from galaxia.agents.harnesses.processes import started_as
         return started_as(pid)
     try:
         out = subprocess.run(["ps", "-o", "lstart=,command=", "-p", str(pid)], capture_output=True, text=True,

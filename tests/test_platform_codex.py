@@ -74,7 +74,7 @@ class CodexBase(unittest.TestCase):
         with open(fake, "w") as fh:
             fh.write(FAKE_AG)
         self.log = os.path.join(self.tmp.name, "fake.log")
-        self.env = unittest.mock.patch.dict(os.environ, {"AG_COMMAND": f"{sys.executable} {fake}", "FAKE_AG_LOG": self.log,
+        self.env = unittest.mock.patch.dict(os.environ, {"GALAXIA_STUB_HARNESS": f"{sys.executable} {fake}", "FAKE_AG_LOG": self.log,
                                                          "FAKE_AG_DELAY": "0"})
         self.env.start()
         os.makedirs(platform_home.HOME)                  # a message to codex exec; ChatTerminalTest: the default
@@ -113,9 +113,9 @@ class CreateTest(CodexBase):
         made = self.s.create("g", self.work, harness="codex", model="gpt-5.6-luna")
         self.assertEqual((made["harness"], made["model"], made["started_as"], made["harness_id"]),
                          ("codex", "gpt-5.6-luna", None, None))           # its thread's, once its first call names it
-        self.assertEqual(sessions.channel_args(made), ["--channel", made["session_id"]])
+        self.assertEqual(sessions.channel_of(made), made["session_id"])
         claude = self.s.create("g", self.work)
-        self.assertEqual((claude["started_as"], sessions.channel_args(claude)), (None, []))   # its id is its own
+        self.assertEqual((claude["started_as"], sessions.channel_of(claude)), (None, None))   # its id is its own
         for bad in ({"harness": "pi"}, {"harness": "codex", "model": "a b"}):
             with self.assertRaises(sessions.SessionError):
                 self.s.create("g", self.work, **bad)
@@ -238,8 +238,8 @@ class TerminalTest(CodexBase):
         self.s.terminal(sid, 100, 30)
         self.until(lambda: self.logged())
         argv = self.logged()[0]["argv"]
-        self.assertEqual(argv[:6], ["--quiet", "--gatherer", "g", "--channel", sid, "codex"])
-        self.assertEqual(argv[6:8], ["-c", 'projects={"%s"={trust_level="trusted"}}' % os.path.realpath(self.work)])
+        self.assertEqual(argv[:5], ["--gatherer", "g", "--channel", sid, "codex"])
+        self.assertEqual(argv[5:7], ["-c", 'projects={"%s"={trust_level="trusted"}}' % os.path.realpath(self.work)])
         self.assertEqual(argv[argv.index("-m") + 1], "gpt-5.6-luna")
         self.assertIn("--no-alt-screen", argv)
         self.assertNotIn("resume", argv)

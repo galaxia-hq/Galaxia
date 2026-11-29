@@ -1,9 +1,10 @@
 """ag, the command line (cli/), whatever the harness: its own settings (the
 [cli] section of config.toml), named gatherers, its options, the harnesses it
-knows only from config.toml -- each a launcher and an adaptor -- and its check
-that the policy takes what the adaptor and the pollers output. Each harness's
-launcher is tested in test_<harness>_launch.py, and where things may live in
-test_layout.py; the harnesses are not run."""
+runs -- a built-in one's class by its name, one of the user's own by the class
+its section names -- and the one launch path's check that the policy takes what
+the adaptor and the pollers output. Each harness's launch is tested in
+test_<harness>_launch.py, and where things may live in test_layout.py; the
+harnesses are not run."""
 
 import json
 import os
@@ -15,20 +16,41 @@ import unittest
 from unittest import mock
 
 from ag.cli import config, main
-from ag.cli.launch import Run
+from galaxia.agents import harnesses
+from galaxia.agents.harnesses import launching
+from galaxia.agents.harnesses.hook_servers import HookServers
+from galaxia.agents.harnesses.launching import Run
 from cli_home import Home
 
-LAUNCHER = '''
-from ag.cli.launch import Launch, Launcher
+HARNESS = '''
+from galaxia.agents.harnesses.base import Named
+from galaxia.agents.harnesses.launching import Launch
 
-class EchoLauncher(Launcher):
-    """A stand-in harness: echoes what it would run. `launched` says it ran."""
+class Echo(Named):
+    """A stand-in harness of the user's own: echoes what it would run. `launched` says it ran."""
+    adaptor = "echo_adaptor:Plain"
     defaults = {"command": ["echo"], "env": {}}
     launched = []
 
-    def launch(self, run):
-        EchoLauncher.launched.append(run)
+    def launch(self, run, settings, home):
+        Echo.launched.append(run)
         return Launch([*run.command, "via", run.adaptor, *run.args], run.env, ["echo set up"])
+
+class Odd(Echo):
+    adaptor = "echo_adaptor:Odd"
+
+class Threaded(Echo):
+    adaptor = "echo_adaptor:Threaded"
+
+class Tagged(Echo):
+    adaptor = "echo_adaptor:Tagged"
+
+class Unadapted(Echo):
+    adaptor = ""
+
+class Unlaunched(Named):
+    adaptor = "echo_adaptor:Plain"
+    defaults = {"command": ["echo"], "env": {}}
 '''
 
 ADAPTOR = '''
@@ -88,64 +110,63 @@ def set_entry(harness: str, key: str, value: str) -> None:
 
 
 class WithPlugins(Home):
-    """A home, with a stand-in harness's launcher and adaptors importable."""
+    """A home, with a stand-in harness's classes (a harness of the user's own) and its adaptors importable."""
 
     def setUp(self):
         super().setUp()
         self.mods = tempfile.mkdtemp()
-        for name, source in (("echo_launch.py", LAUNCHER), ("echo_adaptor.py", ADAPTOR)):
+        for name, source in (("echo_harness.py", HARNESS), ("echo_adaptor.py", ADAPTOR)):
             with open(os.path.join(self.mods, name), "w") as fh:
                 fh.write(source)
         sys.path.insert(0, self.mods)
         self.addCleanup(sys.path.remove, self.mods)
-        for mod in ("echo_launch", "echo_adaptor"):
+        for mod in ("echo_harness", "echo_adaptor"):
             self.addCleanup(sys.modules.pop, mod, None)
 
-    def add_harness(self, name: str, adaptor: str = "echo_adaptor:Plain", launcher: str = "echo_launch:EchoLauncher"):
+    def add_harness(self, name: str, cls: str = "echo_harness:Echo", **keys):
+        """[cli.harnesses.<name>] naming its class (none: `cls` ""), and any other keys given."""
         config.ensure()
-        lines = [f"[cli.harnesses.{name}]"]
-        if launcher:
-            lines.append(f'launcher = "{launcher}"')
-        if adaptor:
-            lines.append(f'adaptor = "{adaptor}"')
+        lines = [f"[cli.harnesses.{name}]"] + ([f'class = "{cls}"'] if cls else [])
+        lines += [f'{k} = "{v}"' for k, v in keys.items()]
         with open(config.path(), "a") as fh:
             fh.write("\n" + "\n".join(lines) + "\n")
 
 
 class Harnesses(WithPlugins):
     def test_the_shipped_harnesses_are_written_into_the_config(self):
-        harnesses = config.load()["harnesses"]
-        self.assertEqual(sorted(harnesses), ["antigravity", "claude", "codex", "opencode", "pi"])
-        for name, entry in harnesses.items():
-            self.assertEqual(entry["launcher"].split(":")[0], f"ag.integrations.harnesses.{name}.setup.launch")
-            self.assertIn("adaptor", entry)
+        entries = config.load()["harnesses"]
+        self.assertEqual(sorted(entries), ["antigravity", "claude", "codex", "opencode", "pi"])
+        for name, entry in entries.items():
+            self.assertFalse(set(entry) & {"launcher", "adaptor", "class"}, name)     # its class: by its name
+            self.assertEqual(entry, harnesses.get(name).defaults, name)
 
     def test_any_harness_in_the_config_runs(self):
         self.add_harness("echo")
         code, out, err = self.run_ag("--dry-run", "echo", "hi")
         self.assertEqual(code, 0, err)
         held = os.environ.get("PYTHONPATH")
-        pythonpath = os.pathsep.join(p for p in (held, main.PYLIB) if p)        # agapps, for the agent's own Python
+        pythonpath = os.pathsep.join(p for p in (held, launching.PYLIB) if p)   # agapps, for the agent's own Python
         self.assertEqual(out.strip(), f"PYTHONPATH={pythonpath} echo via echo_adaptor:Plain hi")
 
     def test_the_agent_s_python_is_given_agapps_after_what_its_pythonpath_holds_once(self):
-        self.assertEqual(main.with_pylib(None), main.PYLIB)
-        self.assertEqual(main.with_pylib(f"/a{os.pathsep}/b"), os.pathsep.join(["/a", "/b", main.PYLIB]))
-        self.assertEqual(main.with_pylib(f"{main.PYLIB}{os.pathsep}/a"), f"{main.PYLIB}{os.pathsep}/a")   # once
-        self.assertTrue(os.path.isfile(os.path.join(main.PYLIB, "agapps.py")))
+        pylib = launching.PYLIB
+        self.assertEqual(launching.with_pylib(None), pylib)
+        self.assertEqual(launching.with_pylib(f"/a{os.pathsep}/b"), os.pathsep.join(["/a", "/b", pylib]))
+        self.assertEqual(launching.with_pylib(f"{pylib}{os.pathsep}/a"), f"{pylib}{os.pathsep}/a")   # once
+        self.assertTrue(os.path.isfile(os.path.join(pylib, "agapps.py")))
 
     def test_a_policy_that_does_not_take_the_adaptor_s_outputs_is_refused_before_anything_runs(self):
-        self.add_harness("odd", adaptor="echo_adaptor:Odd")
+        self.add_harness("odd", "echo_harness:Odd")
         code, out, err = self.run_ag("--dry-run", "odd", "hi")
         self.assertEqual(code, 1)
         self.assertIn("adaptor odd outputs: hologram", err)
         self.assertIn("proactive_context_manager takes: user_message", err)
-        from echo_launch import EchoLauncher
-        self.assertEqual((out, EchoLauncher.launched), ("", []))
+        from echo_harness import Echo
+        self.assertEqual((out, Echo.launched), ("", []))
 
     def test_the_properties_an_adaptor_sets_must_be_the_policy_s(self):
-        self.add_harness("threaded", adaptor="echo_adaptor:Threaded")
-        self.add_harness("tagged", adaptor="echo_adaptor:Tagged")
+        self.add_harness("threaded", "echo_harness:Threaded")
+        self.add_harness("tagged", "echo_harness:Tagged")
         code, _, err = self.run_ag("--dry-run", "--no-pollers", "--gatherer", "p1", "threaded", "hi")
         self.assertEqual(code, 0, err)                                   # the policy's types declare the channel
         code, _, err = self.run_ag("--dry-run", "--no-pollers", "--gatherer", "p2", "tagged", "hi")
@@ -159,14 +180,11 @@ class Harnesses(WithPlugins):
                                     {"name": "agent_message", "properties": []},
                                     {"name": "tick", "properties": [{"name": "channel", "required": True}]}],
                     "pollers": {"clock": ["tick"]}, "poller_properties": {"clock": ["poller"]}}
-        saved = main.home_cli, main.adaptor_declarations
-        main.home_cli = lambda args, capture=False: subprocess.CompletedProcess(args, 0, json.dumps(contract), "")
-        main.adaptor_declarations = lambda spec: {"name": "plain", "outputs": ["user_message", "agent_message"],
-                                                  "accepts": [], "properties": []}
-        try:
-            problems = main.contract_problems("h", "x:Y", None, {"policy": None, "pollers": [], "no_pollers": False})
-        finally:
-            main.home_cli, main.adaptor_declarations = saved
+        with mock.patch.object(launching, "contract", lambda *a, **k: json.loads(json.dumps(contract))), \
+                mock.patch.object(launching, "adaptor_declarations",
+                                  lambda spec: {"name": "plain", "outputs": ["user_message", "agent_message"],
+                                                "accepts": [], "properties": []}):
+            problems = launching.contract_problems("x:Y", None, self.home)
         text = "\n".join(problems)
         self.assertIn("adaptor plain does not set channel, which user_message requires", text)
         self.assertIn("poller clock does not set channel, which tick requires", text)
@@ -219,18 +237,71 @@ class Harnesses(WithPlugins):
         self.assertEqual((self.run_ag("gatherers")[0], self.run_ag("show", "made")[0]), (0, 0))
         self.assertIn("made", main.home_cli(["gatherers"], capture=True).stdout)
 
-    def test_an_entry_without_a_launcher_or_an_adaptor(self):
-        self.add_harness("nolauncher", launcher="")
-        self.add_harness("noadaptor", adaptor="")
+    def test_a_harness_of_one_s_own_is_its_class(self):
+        self.add_harness("noclass", "")                                     # not a built-in one, and no class named
+        self.add_harness("noadaptor", "echo_harness:Unadapted")
+        self.add_harness("nolaunch", "echo_harness:Unlaunched")
+        self.add_harness("broken", "no_such_module:Nope")
+        self.assertIn("no harness 'noclass'", self.run_ag("--dry-run", "noclass")[2])
         self.assertIn("names no adaptor", self.run_ag("--dry-run", "noadaptor")[2])
-        self.assertIn("names no launcher", self.run_ag("--dry-run", "nolauncher")[2])
-        self.add_harness("broken", launcher="no_such_module:Nope")
-        self.assertIn("cannot be imported", self.run_ag("--dry-run", "broken")[2])
+        self.assertIn("cannot be started here", self.run_ag("--dry-run", "nolaunch")[2])
+        self.assertIn("cannot be loaded", self.run_ag("--dry-run", "broken")[2])
+
+    def test_a_harness_of_one_s_own_by_its_file(self):
+        """`class = "file.py:Class"`: the file relative to the home (its plugins' folder, as a policy's)."""
+        os.makedirs(os.path.join(self.home, "plugins"), exist_ok=True)
+        with open(os.path.join(self.home, "plugins", "mine.py"), "w") as fh:
+            fh.write(HARNESS)
+        self.add_harness("mine", "plugins/mine.py:Echo")
+        code, out, err = self.run_ag("--dry-run", "mine", "hi")
+        self.assertEqual(code, 0, err)
+        self.assertTrue(out.strip().endswith("echo via echo_adaptor:Plain hi"), out)
+
+    def test_a_launcher_or_an_adaptor_named_as_before_is_refused_naming_the_key_and_its_file(self):
+        """Before step 17 config.toml named each harness's launcher and adaptor by their modules; those are gone, and
+        a built-in harness's class is found by its name. A section that still names one is an error as ag starts --
+        any command, the platform's start of an agent too -- naming the key and the file it names."""
+        config.ensure()
+        set_entry("codex", "launcher", '"ag.integrations.harnesses.codex.setup.launch:CodexLauncher"')
+        code, out, err = self.run_ag("--dry-run", "pi")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("[cli.harnesses.codex] launcher = 'ag.integrations.harnesses.codex.setup.launch:CodexLauncher' "
+                      f"names {os.path.join(launching.REPO, 'ag', 'integrations', 'harnesses', 'codex', 'setup', 'launch.py')}, "
+                      "which does not exist", err)
+        with self.assertRaises(launching.LaunchError) as raised:
+            launching.launch("codex", Run([], [], {}, "g", self.tmp, dry_run=True), self.home)
+        self.assertIn("[cli.harnesses.codex] launcher", str(raised.exception))
+        with open(config.path()) as fh:
+            text = fh.read()
+        with open(config.path(), "w") as fh:
+            fh.write(text.replace('launcher = "ag.integrations.harnesses.codex.setup.launch:CodexLauncher"\n', ""))
+        set_entry("pi", "adaptor", '"ag/integrations/harnesses/pi/adaptor/adaptor.ts:PiAdaptor"')
+        code, _, err = self.run_ag("--dry-run", "pi")
+        self.assertEqual(code, 1)
+        self.assertIn(f"[cli.harnesses.pi] adaptor = 'ag/integrations/harnesses/pi/adaptor/adaptor.ts:PiAdaptor' names "
+                      f"{os.path.join(launching.REPO, 'ag', 'integrations', 'harnesses', 'pi', 'adaptor', 'adaptor.ts')}, "
+                      "which does not exist", err)
+
+    def test_a_stand_in_set_as_before_launches_nothing(self):
+        """AG_COMMAND stood a stand-in in every harness's place before step 17 (a dry run on a copied home): no longer
+        read, and where it is set without the stub, nothing is launched at all -- never the real harness."""
+        self.add_harness("echo")
+        with mock.patch.dict(os.environ, {"AG_COMMAND": "sleep 600"}):
+            os.environ.pop("GALAXIA_STUB_HARNESS", None)
+            code, out, err = self.run_ag("--dry-run", "echo", "hi")
+            self.assertEqual((code, out), (1, ""))
+            self.assertIn("AG_COMMAND is set, which no longer stands a stand-in", err)
+            from echo_harness import Echo
+            self.assertEqual(Echo.launched, [])
+            with mock.patch.dict(os.environ, {"GALAXIA_STUB_HARNESS": "1"}):
+                code, out, err = self.run_ag("--dry-run", "echo", "hi")
+            self.assertEqual(code, 0, err)
+            self.assertIn("stand_in.py --gatherer default echo hi", out)
 
     def test_a_harness_the_config_does_not_name(self):
         code, _, err = self.run_ag("vim")
         self.assertEqual(code, 1)
-        self.assertIn("codex, pi, opencode", err)
+        self.assertIn("claude, codex, antigravity, pi, opencode", err)
 
 
 class Options(WithPlugins):
@@ -263,7 +334,7 @@ class Options(WithPlugins):
         """`--channel`: the channel its session is kept in, chosen by its starter (the platform's id for an actor whose
         harness picks its own id at its first call): the launcher names it in the hook's URL."""
         self.add_harness("echo")
-        launched = lambda: sys.modules["echo_launch"].EchoLauncher.launched[-1].channel     # noqa: E731
+        launched = lambda: sys.modules["echo_harness"].Echo.launched[-1].channel     # noqa: E731
         code, _, err = self.run_ag("--dry-run", "--channel", "dash-1", "echo", "hi")
         self.assertEqual((code, launched()), (0, "dash-1"), err)
         self.assertEqual((self.run_ag("--dry-run", "echo", "hi")[0], launched()), (0, None))
@@ -284,9 +355,9 @@ class Options(WithPlugins):
             INSERT INTO events (event_type_id, payload_json, p_channel) VALUES (1, '{"kind": "turn", "session": "t1"}', 'dash-1');""")
         conn.commit()
         conn.close()
-        self.assertEqual(main.paired_channel("g", "t1"), "dash-1")
-        self.assertIsNone(main.paired_channel("g", "t0"))                   # kept under its own id
-        self.assertIsNone(main.paired_channel("none", "t1"))                # no database
+        self.assertEqual(launching.paired_channel(config.home(), "g", "t1"), "dash-1")
+        self.assertIsNone(launching.paired_channel(config.home(), "g", "t0"))     # kept under its own id
+        self.assertIsNone(launching.paired_channel(config.home(), "none", "t1"))  # no database
 
     def test_bad_gatherers_and_policies_without_one(self):
         self.assertEqual(self.run_ag("--dry-run", "--gatherer", "a/b", "pi")[0], 1)
@@ -330,8 +401,8 @@ class GathererFromTheShell(Home):
         self.assertEqual(code, 0, err)
         self.assertNotIn("stale", out)
         self.assertIn("AG_GATHERER is ignored", err)
-        self.assertNotIn("AG_GATHERER", main.launcher("pi", config.load()).launch(Run(
-            [], ["pi"], {"AG_GATHERER": "x"}, None, self.tmp)).argv)
+        self.assertNotIn("AG_GATHERER", launching.launch("pi", Run([], [], {"AG_GATHERER": "x"}, None, self.tmp,
+                                                                  dry_run=True), config.home()).env)
 
 
 class Gatherers(Home):
@@ -348,19 +419,152 @@ class Gatherers(Home):
 
 
 class Config(Home):
-    def test_an_entry_over_its_launcher_s_defaults(self):
-        from ag.integrations.harnesses.codex.setup.launch import CodexLauncher
-        self.assertEqual(config.harness(config.load(), "codex", CodexLauncher.defaults)["port"], 4013)
+    def test_an_entry_over_its_class_s_defaults(self):
+        codex = harnesses.get("codex")
+        self.assertEqual(launching.settings(codex, config.load()["harnesses"]["codex"])["port"], 4013)
         set_entry("codex", "port", "5000")
         set_entry("codex", "command", '"/bin/codex"')
-        codex = config.harness(config.load(), "codex", CodexLauncher.defaults)
-        self.assertEqual((codex["port"], codex["command"], codex["provider"]), (5000, ["/bin/codex"], ""))
-        self.assertNotIn("launcher", codex)
+        with open(config.path()) as fh:                                  # a key left out: the class's default
+            text = fh.read()
+        with open(config.path(), "w") as fh:
+            fh.write(text.replace('provider = ""', "", 1))
+        got = launching.settings(codex, config.load()["harnesses"]["codex"])
+        self.assertEqual((got["port"], got["command"], got["provider"]), (5000, ["/bin/codex"], ""))
         with open(config.path(), "w") as fh:
             fh.write("[cli\n")
         with self.assertRaises(config.ConfigError):
             config.load()
 
+
+
+#: A home's config.toml as ag wrote it before step 17 (the user's, its secrets aside): every harness named by its
+#: launcher's and adaptor's modules, beside its own settings.
+BEFORE_17 = '''
+[cli]
+gatherer = "default"
+
+[cli.harnesses.codex]
+launcher = "ag.integrations.harnesses.codex.setup.launch:CodexLauncher"
+adaptor = "ag.integrations.harnesses.codex.adaptor.adaptor:CodexAdaptor"
+command = ["codex"]
+provider = ""
+port = 4013
+log_dir = ""
+env = {}
+
+[cli.harnesses.pi]
+launcher = "ag.integrations.harnesses.pi.setup.launch:PiLauncher"
+adaptor = "ag/integrations/harnesses/pi/adaptor/adaptor.ts:PiAdaptor"
+command = ["pi"]
+env = {}
+
+[cli.harnesses.opencode]
+launcher = "ag.integrations.harnesses.opencode.setup.launch:OpencodeLauncher"
+adaptor = "ag/integrations/harnesses/opencode/adaptor/adaptor.ts:OpencodeAdaptor"
+command = ["opencode"]
+env = {}
+
+[cli.harnesses.claude]
+launcher = "ag.integrations.harnesses.claude.setup.launch:ClaudeLauncher"
+adaptor = "ag.integrations.harnesses.claude.adaptor.adaptor:ClaudeAdaptor"
+command = ["claude"]
+upstream = ""
+port = 4113
+log_dir = ""
+trace_root = ""
+system_messages = ""
+env = {}
+
+[cli.harnesses.antigravity]
+launcher = "ag.integrations.harnesses.antigravity.setup.launch:AntigravityLauncher"
+adaptor = "ag.integrations.harnesses.antigravity.adaptor.adaptor:AntigravityAdaptor"
+command = ["agy", "--model", "gemini-4-argon-high", "--dangerously-skip-permissions"]
+port = 4213
+env = { GEMINI_API_KEY = "not-a-key" }
+'''
+
+
+def rewritten(text: str) -> str:
+    """config.toml as the restart after step 17 rewrites it: in each [cli.harnesses.<h>] section the `launcher` and
+    `adaptor` lines taken out; every other line, and every other section, as it was."""
+    out, harness = [], False
+    for line in text.splitlines(keepends=True):
+        if line.startswith("["):
+            harness = line.startswith("[cli.harnesses.")
+        if harness and re.match(r"^(launcher|adaptor)\s*=", line):
+            continue
+        out.append(line)
+    return "".join(out)
+
+
+class RewrittenConfigTest(Home):
+    """The restart after step 17 rewrites the user's config.toml (`rewritten`): before it, every command is refused,
+    naming each key and the file it names; after it, every harness starts, by its name alone, as before."""
+
+    def setUp(self):
+        super().setUp()
+        config.ensure()                                    # the context manager's own sections, as the home made them
+        with open(config.path()) as fh:
+            text = fh.read()
+        self.before = text[:text.index("\n# ================================================================ cli")] + BEFORE_17
+        with open(config.path(), "w") as fh:
+            fh.write(self.before)
+        self.bin = os.path.join(self.tmp, "bin")          # each harness's command a stand-in: none of them real
+        os.makedirs(self.bin)
+        for name in ("claude", "codex", "agy", "pi", "opencode"):
+            with open(os.path.join(self.bin, name), "w") as fh:
+                fh.write("#!/bin/sh\nexit 1\n")         # Claude Code's probe and codex's catalog: not to be had
+            os.chmod(os.path.join(self.bin, name), 0o755)
+        env = mock.patch.dict(os.environ, {"PATH": self.bin + os.pathsep + os.environ.get("PATH", ""),
+                                           "CLAUDE_CONFIG_DIR": os.path.join(self.tmp, "claude")})
+        env.start()
+        self.addCleanup(env.stop)
+        for name in ("ANTHROPIC_BASE_URL", "GOOGLE_GEMINI_BASE_URL", "OPENAI_BASE_URL", "CODEX_OSS_BASE_URL"):
+            os.environ.pop(name, None)                     # each harness's API its own default's
+
+    def test_before_the_rewrite_every_command_is_refused_naming_each_key_and_its_file(self):
+        said = launching.config_problems(config.home())           # as the agent layer's daemon says them as it starts
+        self.assertEqual([p.split("]")[0].rsplit(".", 1)[1] for p in said],
+                         ["codex", "pi", "opencode", "claude", "antigravity"])
+        self.assertTrue(all("which does not exist" in p for p in said), said)
+        for argv in (["--dry-run", "claude"], ["config"], ["actors"]):
+            code, out, err = self.run_ag(*argv)
+            self.assertEqual((code, out), (1, ""), argv)
+            self.assertIn("[cli.harnesses.codex] launcher = 'ag.integrations.harnesses.codex.setup.launch:CodexLauncher' "
+                          "names " + os.path.join(launching.REPO, "ag", "integrations", "harnesses", "codex", "setup",
+                                                  "launch.py") + ", which does not exist", err)
+
+    def test_after_it_every_harness_starts_as_before(self):
+        with open(config.path(), "w") as fh:
+            fh.write(rewritten(self.before))
+        self.assertEqual(launching.config_problems(config.home()), [])
+        with open(config.path()) as fh:
+            text = fh.read()
+        self.assertNotRegex(text, r"(?m)^(launcher|adaptor)\s*=")
+        self.assertIn('command = ["agy", "--model", "gemini-4-argon-high", "--dangerously-skip-permissions"]', text)
+        commands = {"claude": ["claude"], "codex": ["codex"], "pi": ["pi"], "opencode": ["opencode"],
+                    "antigravity": ["agy", "--model", "gemini-4-argon-high", "--dangerously-skip-permissions"]}
+        for name, command in commands.items():                         # as `ag <harness>` would run it
+            code, out, err = self.run_ag("--dry-run", name)
+            self.assertEqual(code, 0, f"{name}: {err}")
+            self.assertIn(" ".join(command), out, name)
+        started = []
+
+        def start(servers, hook, upstream, port, log_dir="", options=None, **k):   # its hook server: not a real one
+            started.append((hook, upstream, port, (options or {}).get("adaptor")))
+            return type("Server", (), {"url": f"http://127.0.0.1:{port}"})()
+        with mock.patch.object(HookServers, "start", start), mock.patch.object(HookServers, "running", lambda s: []):
+            for name, command in commands.items():                     # and launched for real: the runtime's way too
+                run = Run([], [], dict(os.environ), "default", self.tmp, pid=os.getpid())
+                out = launching.launch(name, run, config.home())
+                self.assertEqual(out.argv[:len(command)], command, name)
+                if not harnesses.get(name).hook:                       # its adaptor loaded inside it, as named
+                    self.assertEqual(out.env["AG_ADAPTOR"], launching.resolve_adaptor(harnesses.get(name).adaptor), name)
+        self.assertEqual(started, [(harnesses.get(h).hook, upstream, port, harnesses.get(h).adaptor)    # in its hook
+                                   for h, upstream, port in (("claude", "https://api.anthropic.com", 4113),
+                                                             ("codex", "https://api.openai.com", 4013),
+                                                             ("antigravity", "https://generativelanguage.googleapis.com",
+                                                              4213))])
 
 
 class CodexSdk(Home):
@@ -417,17 +621,14 @@ class Reference(unittest.TestCase):
     def test_every_environment_variable_read_is_listed(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(main.__file__)))
         read = set()
-        for dirpath, _, names in os.walk(root):
+        for dirpath, _, names in [*os.walk(root), *os.walk(os.path.dirname(harnesses.__file__))]:
             for name in names:
                 if name.endswith((".py", ".ts")):
                     text = open(os.path.join(dirpath, name), encoding="utf-8").read()
                     read |= set(re.findall(r"(?:environ(?:\.get)?\(?\[?|process\.env\.|process\.env\[)\s*[\"']?(AG_[A-Z_]+)", text))
                     read |= set(re.findall(r'^[A-Z_]*ENV\s*=\s*"(AG_[A-Z_]+)"', text, re.M))
-        import tomllib
-        from ag.cli.launch import load_launcher
-        entries = tomllib.loads(open(config.HARNESSES_TOML, encoding="utf-8").read())["cli"]["harnesses"]
         listed = {name for name, *_ in config.ENVIRONMENT}
-        listed |= {name for e in entries.values() for name, *_ in load_launcher(e["launcher"]).environment}
+        listed |= {name for h in harnesses.HARNESSES.values() for name, *_ in h.environment}
         self.assertEqual(read - listed, set())
 
     def test_every_llm_setting_is_listed(self):

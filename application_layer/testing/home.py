@@ -54,9 +54,9 @@ TEST_ACTORS: Tuple[Actor, ...] = (("c1", "codex", "0.164.0", None, None), ("c2",
 
 def _adaptor(harness: str):
     if harness == "claude":
-        from ag.integrations.harnesses.claude.adaptor.adaptor import ClaudeAdaptor
+        from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor
         return ClaudeAdaptor()
-    from ag.integrations.harnesses.codex.adaptor.adaptor import CodexAdaptor
+    from galaxia.agents.harnesses.codex.adaptor import CodexAdaptor
     return CodexAdaptor()
 
 

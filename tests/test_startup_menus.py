@@ -10,11 +10,11 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import harness_kit  # noqa: E402
-from harness_kit import AnswerError  # noqa: E402
-from harness_kit.base import at_option, menu_of  # noqa: E402
-from harness_kit.claude import MENU_FOOT as CLAUDE_FOOT  # noqa: E402
-from harness_kit.screen import Screen  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.harnesses import AnswerError  # noqa: E402
+from galaxia.agents.harnesses.base import at_option, menu_of  # noqa: E402
+from galaxia.agents.harnesses.claude.facts import MENU_FOOT as CLAUDE_FOOT  # noqa: E402
+from galaxia.agents.harnesses.screen import Screen  # noqa: E402
 import chat_backend  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
@@ -50,7 +50,7 @@ class ReadTest(unittest.TestCase):
     """Each harness's startup menus, as recorded live (Claude Code 2.1.326, Codex 0.164.0, Antigravity 1.5.8)."""
 
     def shown(self, harness, name):
-        return harness_kit.get(harness).menu_shown(screen_of(name))
+        return harnesses.get(harness).menu_shown(screen_of(name))
 
     def test_codex_s_update_offer_and_folder_trust(self):
         self.assertEqual(self.shown("codex", "codex-update"), {k: v for k, v in menu().items() if k != "menu"})
@@ -80,9 +80,9 @@ class ReadTest(unittest.TestCase):
                           ["Google OAuth", "Use a Google Cloud project"]))
 
     def test_not_a_menu(self):
-        self.assertIsNone(harness_kit.get("codex").menu_shown(screen_of("codex-update", cursor_shown=True)))  # its box has the keys
-        self.assertIsNone(harness_kit.get("claude").menu_shown(screen_of("codex-update")))   # another harness's
-        foot = harness_kit.get("claude")
+        self.assertIsNone(harnesses.get("codex").menu_shown(screen_of("codex-update", cursor_shown=True)))  # its box has the keys
+        self.assertIsNone(harnesses.get("claude").menu_shown(screen_of("codex-update")))   # another harness's
+        foot = harnesses.get("claude")
         permission = Screen(100, 20)                             # its permission dialog: "Esc to cancel" alone, numbered
         permission.feed("\x1b[?25l".encode() + "\r\n".join(["─" * 60, " Bash command", " Do you want to proceed?",
                                                                " ❯ 1. Yes", "   2. No", "", " Esc to cancel"]).encode())
@@ -94,7 +94,7 @@ class ReadTest(unittest.TestCase):
         self.assertEqual(menu_of(rows, "❯", CLAUDE_FOOT)["options"], ["A", "B"])
 
     def test_the_keys_that_pick_an_option(self):
-        h = harness_kit.get("codex")
+        h = harnesses.get("codex")
         self.assertEqual(h.pick_keys(menu(), 1), [DOWN, at_option(1), ENTER])
         self.assertEqual(h.pick_keys(menu(cursor=2), 0), [UP, UP, at_option(0), ENTER])
         self.assertEqual(h.pick_keys(menu(cursor=1), 1), [at_option(1), ENTER])

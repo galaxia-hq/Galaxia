@@ -19,8 +19,8 @@ from ag.ag_harness.server import serve  # noqa: E402
 from ag.ag_harness.server.__main__ import server_for  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from ag.ag_harness.store import schema  # noqa: E402
-from ag.integrations.harnesses.claude.adaptor import to_events as claude  # noqa: E402
-from ag.integrations.harnesses.claude.ag_orchestrator import context_manager as claude_ag  # noqa: E402
+from galaxia.agents.harnesses.claude import adaptor as claude  # noqa: E402
+from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients  # noqa: E402
 from ag.integrations.tools.hook_server.trace import response_of, streamed_of  # noqa: E402
 
@@ -199,7 +199,7 @@ RESPONSES = (
 
 class CodexHookTest(unittest.TestCase):
     def test_codex_s_answer_is_kept_with_the_thread_s_properties(self):
-        from ag.integrations.harnesses.codex.ag_orchestrator import context_manager as codex_ag
+        from galaxia.agents.harnesses.codex import hook as codex_ag
         server = Server()
         hook = codex_ag.CodexContextManager(ag_clients=AgClients(lambda g: server), log=lambda g, l: None)
         user = {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "count the rows"}]}
@@ -217,7 +217,7 @@ class CodexHookTest(unittest.TestCase):
         self.assertEqual([(e["type"], e["text"]) for e in kept["parts"]], [("agent_message", "There are 42 rows.")])
 
     def test_codex_s_output_items_are_kept_as_each_is_done(self):
-        from ag.integrations.harnesses.codex.ag_orchestrator import context_manager as codex_ag
+        from galaxia.agents.harnesses.codex import hook as codex_ag
         server = Server()
         hook = codex_ag.CodexContextManager(ag_clients=AgClients(lambda g: server), log=lambda g, l: None)
         user = {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "count the rows"}]}

@@ -18,8 +18,8 @@ classifiers = [
     "Operating System :: MacOS",
 ]
 dependencies = [
-    # ag, the context manager the agent layer runs agents with, and harness_kit: packages of this distribution
-    # (ag/, harness_kit/, since step 16); what they need is named here
+    # ag, the context manager the agent layer runs agents with, and the harnesses' classes: packages of this
+    # distribution (ag/ since step 16, galaxia/ since step 17); what they need is named here
     "aiohttp>=3.9",          # ag's hook server (Codex, Claude Code)
     "backports.zstd>=1.0; python_version < '3.14'",   # for aiohttp: Codex on a ChatGPT login sends zstd requests
     "tiktoken>=0.7",         # counting tokens (ag; agent_layer/log/data.py)
@@ -58,8 +58,8 @@ galaxia = "application_layer.installer.finding:ag_pollers"
 # each to this checkout's copy (setuptools fills package-dir from `where`), and a run from source finds them by
 # application_layer/__init__.py, which puts both folders first on sys.path
 where = [".", "application_layer/interface", "application_layer/sdk"]
-# (ag and harness_kit by name: "ag*" would take ag's tests too, ag_tests/, a folder found as a namespace package)
-include = ["ag", "ag.*", "harness_kit", "harness_kit.*", "agent_layer*", "home_kit*", "application_layer*",
+# (ag and galaxia by name: "ag*" would take ag's tests too, ag_tests/, a folder found as a namespace package)
+include = ["ag", "ag.*", "galaxia", "galaxia.*", "agent_layer*", "home_kit*", "application_layer*",
            "galaxia_interface*", "galaxia_app*"]
 # not shipped: the scripts that draw the platform's avatars and icons (art/), the sources a bundled page is built from
 # (src/: the shared file editor's), and the interface's and the library's folders as packages of application_layer's
@@ -71,10 +71,10 @@ exclude = ["application_layer.server.art", "application_layer.server.art.*", "*.
            "application_layer.sdk.*"]
 
 [tool.setuptools.package-data]
-# what runs from the installed package besides Python: the harnesses ag knows, the TypeScript plugins (Pi, OpenCode)
-# with the shared harness-side code they import, and each harness's mark
-ag = ["cli/harnesses.toml", "cli/ag", "integrations/**/*.ts"]
-harness_kit = ["marks/*.svg"]
+# what runs from the installed package besides Python: ag's command and the harness-side code the TypeScript plugins
+# import; each harness's mark, and Pi's and OpenCode's TypeScript plugins
+ag = ["cli/ag", "integrations/**/*.ts"]
+"galaxia.agents.harnesses" = ["*/mark.svg", "*/*.ts", "DESIGN.md"]
 # what a coordinator agent is told
 # (agent_layer/coordination/gatherer_agent.md), and AgentAPI as data (agent_layer/api/data/: what calls.py is generated
 # from, read by the checks); and the platform's page and the panel kit it serves apps' panels (both built from frontend/: page_build.py), its actors' avatars and what they say, and its icons as an app

@@ -686,6 +686,24 @@ class Home:
         os.makedirs(os.path.dirname(cfg.path), exist_ok=True)
         write_whole(cfg.path, gatherer_toml(cfg))
 
+    def new_gatherer(self, gatherer: str, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
+                     force: bool = False, none: bool = False) -> str:
+        """A gatherer's config made ahead of use (`ag home new`): with `policy`, else the default, and `pollers`, else
+        [pollers] default (`none`: no pollers) -> its path. ConfigError: it exists (unless `force`), or names a policy
+        or a poller the home does not know."""
+        path = self.gatherer_path(gatherer)
+        if os.path.exists(path) and not force:
+            raise ConfigError(f"{path} exists (--force to replace it)")
+        policy = policy or self.default_policy()
+        if self.policies().get(policy) is None:
+            raise ConfigError(f"no policy {policy!r}; `list` shows them")
+        chosen = [] if none else (list(pollers) if pollers else self.default_pollers())
+        unknown = [p for p in chosen if p not in self.pollers()]
+        if unknown:
+            raise ConfigError(f"no poller {', '.join(unknown)}; `list` shows them")
+        self.write_gatherer(GathererConfig(gatherer, policy, chosen, {}, path))
+        return path
+
     def locked_policy(self, gatherer: str) -> Optional[str]:
         """The policy the gatherer's reads were made by, if any."""
         import sqlite3

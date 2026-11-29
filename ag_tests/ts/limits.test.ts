@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CHANNEL, AG, CWD } from "../../ag/integrations/tools/ag_orchestrator/adaptor.ts";
 import { call_ag } from "../../ag/integrations/tools/ag_orchestrator/call_ag.ts";
-import { PI_RESERVE_TOKENS, piLimit } from "../../ag/integrations/harnesses/pi/ag_orchestrator/context_manager.ts";
-import { OpencodeContextManager, opencodeLimit } from "../../ag/integrations/harnesses/opencode/ag_orchestrator/context_manager.ts";
+import { PI_RESERVE_TOKENS, piLimit } from "../../galaxia/agents/harnesses/pi/context_manager.ts";
+import { OpencodeContextManager, opencodeLimit } from "../../galaxia/agents/harnesses/opencode/context_manager.ts";
 
 class Stand {
 	static readonly adaptorName = "stand";

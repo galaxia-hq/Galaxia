@@ -5,8 +5,9 @@
 # own (github.com/szeighami/galaxia-<app>, Galaxia's index: application_layer/installer/index.toml), whose own workflow
 # runs its tests against Galaxia.
 #
-# ag, the context manager, and harness_kit are packages of Galaxia's (ag/, harness_kit/: back in since step 16, with their
-# history); their tests, ag_tests/, are a job of their own (ag), on Linux and macOS as ag runs on both.
+# ag, the context manager, and the harnesses' classes are packages of Galaxia's (ag/ back in since step 16, with its
+# history; galaxia/agents/harnesses/ since step 17); their tests, ag_tests/, are a job of their own (ag), on Linux and
+# macOS as ag runs on both.
 #
 # The browser tests run in Chromium, Firefox and WebKit (Safari's engine), each engine on platforms of its own
 # (frontend/compositor/scripts/e2e.mjs) -- here one after the other (E2E_SERIAL): a runner's four cores are few for three
@@ -63,7 +64,7 @@ jobs:
       - uses: actions/setup-node@v4 # the TypeScript plugins' tests, and the tests that run them
         with:
           node-version: "22"
-      - name: Galaxia installed, ag and harness_kit with it, with their dependencies
+      - name: Galaxia installed, ag and the harnesses with it, with their dependencies
         run: pip install -e .
       - name: ag's Python tests
         working-directory: ag_tests

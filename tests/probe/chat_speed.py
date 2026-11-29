@@ -44,7 +44,7 @@ os.environ.pop("AG_ACTOR", None)
 tmp = tempfile.mkdtemp(prefix="gx-chat-")                  # (short: the daemon's socket is in the home)
 os.environ["GALAXIA_HOME"] = os.path.join(tmp, "home")     # Galaxia's home, ag's in its ag/
 os.environ["AG_HOME"] = os.path.join(tmp, "home", "ag")
-os.environ["AG_COMMAND"] = f"{sys.executable} {os.path.join(HERE, 'terminal_speed_ag.py')}"
+os.environ["GALAXIA_STUB_HARNESS"] = f"{sys.executable} {os.path.join(HERE, 'terminal_speed_ag.py')}"
 os.environ["CLAUDE_CONFIG_DIR"] = os.path.join(tmp, "claude")
 os.environ["PROBE_GOT"] = os.path.join(tmp, "got.jsonl")
 os.environ["PROBE_REAL_INSERT"] = "1"

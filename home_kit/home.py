@@ -20,7 +20,7 @@ import os
 import re
 from typing import List, Optional
 
-from harness_kit.processes import running
+from galaxia.agents.harnesses.processes import running
 
 ENV = "GALAXIA_HOME"                    # Galaxia's home, when it is not ~/.galaxia
 DEFAULT = "~/.galaxia"

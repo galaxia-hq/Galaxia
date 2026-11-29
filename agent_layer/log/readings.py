@@ -12,7 +12,7 @@ are the reader's.
                                    directory) -- {label, edits, read, search, shell, git, trees, writes, inner}
     result_reading(part, call, cwd, rules)
                                    what a call's result says of them: the lines a Read showed, what a command read
-                                   (harness_kit.shell), a search's hits, a script's calls each with its own result
+                                   (harnesses.shell), a search's hits, a script's calls each with its own result
     touch_reading(conn, touch, channel, cwd)
                                    what ag's hook found a call did to a file, beside what git did then (`_git`):
                                    {ags, changed, trees}
@@ -28,9 +28,9 @@ import tempfile
 import threading
 from typing import Dict, List, Optional
 
-import harness_kit
-from harness_kit import Shape, ToolCall
-from harness_kit.shell import (
+from galaxia.agents import harnesses
+from galaxia.agents.harnesses import Shape, ToolCall
+from galaxia.agents.harnesses.shell import (
     GLOB, GREP_PATH_LINE, READ_LINE, _patch_files, _resolve, runs_git, shell_changes, shell_reads, worktrees_added)
 
 from agent_layer.log import data, git_found
@@ -75,7 +75,7 @@ TEMPORARY = _temporary_roots()   # the temporary folders: /tmp, macOS's per-user
 
 def _harness_folders() -> tuple:
     """Every harness's own folders and files (harness_kit's `own_folders`), as given and resolved."""
-    return tuple(sorted({p for h in harness_kit.HARNESSES.values() for f in h.own_folders()
+    return tuple(sorted({p for h in harnesses.HARNESSES.values() for f in h.own_folders()
                          for p in (os.path.abspath(f), os.path.realpath(f))}))
 
 
@@ -123,7 +123,7 @@ def temporary(path: str) -> bool:
 
 MCP_TOOL = re.compile(r"^mcp__([^_]+(?:_[^_]+)*)__(.+)$")                # an MCP server's tool: mcp__<server>__<tool>
 # where a harness keeps its memory of a directory (harness_kit's `memory_folder`), and a file in it
-MEMORY = re.compile("|".join(f"(?:{h.memory_folder})(?P<in{i}>/.*)?$" for i, h in enumerate(harness_kit.HARNESSES.values())
+MEMORY = re.compile("|".join(f"(?:{h.memory_folder})(?P<in{i}>/.*)?$" for i, h in enumerate(harnesses.HARNESSES.values())
                              if h.memory_folder) or r"(?!)")
 
 
@@ -251,7 +251,7 @@ def _own(part: dict, cwd: str) -> dict:
 def call_reading(part: dict, cwd: str, rules) -> dict:
     """What a call says it does to files, its paths read from `cwd` (the session's directory, as the reader names it):
     {label (`label` from `cwd`), read (a Read's file), edits ([[path, old, new, whole]]: a write's, an edit's, a
-    patch's), search (a search's folder), shell ({here, changes: harness_kit.shell's shell_changes, [[path, how,
+    patch's), search (a search's folder), shell ({here, changes: harnesses.shell's shell_changes, [[path, how,
     what]], a pattern's left out; reads: its shell_reads with no output yet}), git (it runs git so as to change a
     checkout's files), trees (the work trees it adds), writes (the files it says it changes)} -- and a script's calls
     (codex's code mode), each read as itself: `inner` [{id, name, input, view, action, files}], none yet with its
@@ -293,7 +293,7 @@ def _found(part: dict, result: dict, cwd: str) -> dict:
 
 def result_reading(part: dict, call: Optional[dict], cwd: str, rules) -> dict:
     """What a call's result (`part`) says of the files, by its call (`call`: its part, as call_reading reads it):
-    {lines (a Read's numbered lines, [[n, text]]), reads (a command's: harness_kit.shell's shell_reads, [[path, how,
+    {lines (a Read's numbered lines, [[n, text]]), reads (a command's: harnesses.shell's shell_reads, [[path, how,
     n, got]]), hits (a search's: [[path, n, text]], n None for a file listed by name)} -- and a script's calls each
     with its own result (`inner`: [{id, name, input, view, action, files, result: {text, error, printed} or None,
     found}], `found` what that result says)."""
@@ -389,15 +389,15 @@ def git(conn) -> dict:
 
 def _git_calls(conn, call: int, last: int, top: int) -> list:
     """The calls of rows `last` to `top` that ran git so as to change files (`git`), as found: [git_found.Found]."""
-    harnesses: Dict[str, Optional[str]] = {}         # each channel's harness, as its calls recorded it
+    harness_of: Dict[str, Optional[str]] = {}        # each channel's harness, as its calls recorded it
     out = []
     for row_id, session, inserted, raw in conn.execute(
             "SELECT row_id, p_channel, inserted_at, payload_json FROM events WHERE event_type_id = ? AND row_id > ? "
             "AND row_id <= ? AND (text IS NULL OR text LIKE '%git%') ORDER BY row_id", (call, last, top)):
         session = session or ""
-        if session not in harnesses:                 # whether it ran git, read by its channel's harness's rules
-            harnesses[session] = data._harness(conn, session)
-        for part in data.parts("tool_call", raw, None, None, harnesses[session]):
+        if session not in harness_of:                # whether it ran git, read by its channel's harness's rules
+            harness_of[session] = data._harness(conn, session)
+        for part in data.parts("tool_call", raw, None, None, harness_of[session]):
             ran = [part] + list(part.get("calls") or [])                       # a script's calls, each
             if part.get("kind") == "call" and part.get("id") and any(runs_git(command(q)[0]) for q in ran):
                 out.append((row_id, git_found.CALL, part["id"], data._seconds(inserted), session, None, None))

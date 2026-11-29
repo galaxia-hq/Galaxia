@@ -1,4 +1,4 @@
-"""A terminal's screen read back (harness_kit/screen.py), and each harness's rule for what has the keys on it
+"""A terminal's screen read back (galaxia/agents/harnesses/screen.py), and each harness's rule for what has the keys on it
 (`Harness.box`): its message box, empty or holding something, or a dialog. The screens are drawn as Claude Code
 2.1.312 and codex 0.164.0 draw theirs (recorded in a pseudo-terminal), cut down to the rows the rules read."""
 import os
@@ -7,9 +7,9 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import harness_kit  # noqa: E402
-from harness_kit.base import Box  # noqa: E402
-from harness_kit.screen import Screen  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.harnesses.base import Box  # noqa: E402
+from galaxia.agents.harnesses.screen import Screen  # noqa: E402
 
 COLS, ROWS = 80, 14
 RULE = "─" * COLS
@@ -90,7 +90,7 @@ class ScreenTest(unittest.TestCase):
 
 
 class ClaudeBoxTest(unittest.TestCase):
-    h = harness_kit.get("claude")
+    h = harnesses.get("claude")
 
     def box(self, prompt, cursor, shown=True, top=RULE, extra=None):
         rows = {8: top, 9: prompt, 10: RULE, 11: "  ⏵⏵ auto mode on (shift+tab to cycle)"}
@@ -133,7 +133,7 @@ class ClaudeBoxTest(unittest.TestCase):
 
 
 class CodexBoxTest(unittest.TestCase):
-    h = harness_kit.get("codex")
+    h = harnesses.get("codex")
 
     def screen(self, composer, cursor, shown=True, more=None):
         rows = {2: "› an earlier message", 4: "• ok", 8: composer, 10: "  GPT-6-Luna low · /work", 11: "  ? for shortcuts"}
@@ -166,7 +166,7 @@ class CodexBoxTest(unittest.TestCase):
 
 class NoRuleTest(unittest.TestCase):
     def test_a_harness_with_no_rule_does_not_say(self):
-        class Other(harness_kit.Harness):
+        class Other(harnesses.Harness):
             def items(self, history):
                 return []
 

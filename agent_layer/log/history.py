@@ -34,8 +34,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
 
-import harness_kit
-
+from galaxia.agents import harnesses
 from agent_layer.log import data, readings
 from agent_layer.runtime import sessions
 from home_kit import store
@@ -159,12 +158,12 @@ def outline(gatherer: str, channel: Optional[str] = None, after: int = 0) -> dic
         if "p_cwd" in data._columns(conn, "_reads") and CHANNEL in data._columns(conn, "_reads"):
             cwd = dict(conn.execute(f"SELECT {CHANNEL}, p_cwd FROM _reads WHERE read_id IN "
                                     f"(SELECT max(read_id) FROM _reads WHERE p_cwd IS NOT NULL GROUP BY {CHANNEL})"))
-        harnesses = {ch: data._harness(conn, ch) for ch in {r["ch"] for r in rows[:OUTLINE_ITEMS] if r["type"] == "tool_call"}}
+        harness_of = {ch: data._harness(conn, ch) for ch in {r["ch"] for r in rows[:OUTLINE_ITEMS] if r["type"] == "tool_call"}}
         events = [{"row_id": r["row_id"], "channel": r["ch"], "type": r["type"] or "?", "tokens": r["tokens"] or 0,
                    "at": data._seconds(r["inserted_at"]),
-                   "text": (_call_label(r["payload"], r["text"], cwd.get(r["ch"]) or "", harnesses.get(r["ch"]))
+                   "text": (_call_label(r["payload"], r["text"], cwd.get(r["ch"]) or "", harness_of.get(r["ch"]))
                             if r["type"] == "tool_call" else "")
-                   or _preview(harness_kit.words(r["text"])[1] if r["type"] == "user_message" and r["text"] else r["text"],
+                   or _preview(harnesses.words(r["text"])[1] if r["type"] == "user_message" and r["text"] else r["text"],
                                r["payload"])}
                   for r in rows[:OUTLINE_ITEMS]]
         return {"events": events, "tasks": _tasks(conn, gatherer, channel), "builds": _builds(conn, gatherer, channel),
@@ -380,14 +379,16 @@ def stored(gatherer: str, rows) -> List[dict]:
 
 
 def build(gatherer: str, channel: str) -> dict:
-    """ag asked to build the channel's history (`ag home build`, the channel named as its property): an
+    """ag asked to build the channel's history (the context code's `build`, `ag home build`'s, in a process of its own until
+    the context server has its socket, step 18: it runs the policy, its LLM calls and plugins; the channel named as its
+    property): an
     ordinary build, in ag's background worker, adopted at the channel's next user message -- once it has
     BUILD_MESSAGES user messages since its last. What ag says came of it: {started},
     {running}, {few}, {failed} or {}."""
     if not channel:
         raise HistoryError("which actor's history to build")
     try:
-        done = subprocess.run([*sessions.ag_command(), "home", "build", gatherer, "--properties",
+        done = subprocess.run([*sessions.home_command(), "build", gatherer, "--properties",
                                json.dumps({"channel": channel}), "--min-messages", str(BUILD_MESSAGES)],
                               env=sessions.agent_env(), capture_output=True,
                               text=True, timeout=60, stdin=subprocess.DEVNULL)
@@ -447,7 +448,7 @@ def _run(job: dict, system: str, prompt: str) -> None:
               "properties": {"channel": job["channels"][0]} if len(job["channels"]) == 1 else {}}
     out, err = "", ""
     try:
-        argv = [*sessions.ag_command(), "home", "complete", "--purpose", job["purpose"],
+        argv = [*sessions.home_command(), "complete", "--purpose", job["purpose"],
                 "--system", system, "--timeout", str(TIMEOUT), "--json"]
         proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                 env={**sessions.agent_env(), "AG_JOB": json.dumps(ag_job)}, start_new_session=True)

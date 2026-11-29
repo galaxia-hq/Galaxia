@@ -25,9 +25,9 @@ import time
 from datetime import datetime, timezone
 from typing import Callable, List, Optional
 
-import harness_kit
-from harness_kit.base import AT_DENY, AT_OPTION, Box
-from harness_kit.screen import Screen
+from galaxia.agents import harnesses
+from galaxia.agents.harnesses.base import AT_DENY, AT_OPTION, Box
+from galaxia.agents.harnesses.screen import Screen
 
 from agent_layer.runtime import actions, sessions
 from agent_layer.runtime.errors import NotAtBox, SessionError
@@ -229,7 +229,7 @@ class Terminal(ptys.Pty):
     def box(self) -> Optional[str]:
         """What a message typed into it now would go into, as its screen shows (harness_kit's `box`): a Box; None where
         that is not known -- a harness with no rule for it, a screen not drawn yet, or one not read."""
-        h = harness_kit.get(self.harness or "")
+        h = harnesses.get(self.harness or "")
         with self.screen_lock:
             if h is None or self.screen is None or not any(line.strip() for line in self.screen.lines()):
                 return None
@@ -241,7 +241,7 @@ class Terminal(ptys.Pty):
     def dialog(self, menus: bool = False) -> Optional[dict]:
         """The permission dialog its screen shows now (harness_kit's `permission_shown`) -- or, with `menus`, a menu its
         harness shows as it starts (`menu_shown`, marked `menu`); None: none, or not known."""
-        h = harness_kit.get(self.harness or "")
+        h = harnesses.get(self.harness or "")
         with self.screen_lock:
             if h is None or self.screen is None:
                 return None
@@ -315,7 +315,7 @@ class Terminal(ptys.Pty):
             if time.time() >= end:
                 break
             time.sleep(0.05)
-        h = harness_kit.get(s["harness"])
+        h = harnesses.get(s["harness"])
         name = h.label if h is not None and h.label else s["harness"]
         if box == Box.HOLDS:
             raise NotAtBox(f"{name}'s message box in the terminal has unsent text. "
@@ -331,7 +331,19 @@ class Terminal(ptys.Pty):
         if self.answering or self.drafted or (s.get("gatherer") and sessions.took_back(s["gatherer"], self.session_id,
                                                                                          self.stopped)):
             return False
-        return self.box() in (None, Box.EMPTY)
+        box = self.box()
+        if box is None and self.undrawn():
+            return False                         # its harness not drawn yet -- still being launched: not its box yet
+        return box in (None, Box.EMPTY)
+
+    def undrawn(self) -> bool:
+        """Whether its harness reads its message box from its screen (its class's `box`) and its screen has nothing on
+        it yet: its process not launched, or not drawn -- what is typed then may be lost as it takes its terminal."""
+        h = harnesses.get(self.harness or "")
+        if h is None or type(h).box is harnesses.Harness.box:
+            return False
+        with self.screen_lock:
+            return self.screen is None or not any(line.strip() for line in self.screen.lines())
 
     # -- what is typed into it
 

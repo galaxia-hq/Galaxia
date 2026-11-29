@@ -19,8 +19,7 @@ import time
 import uuid
 from typing import Callable, Dict, List, Optional
 
-import harness_kit
-
+from galaxia.agents import harnesses
 from agent_layer.api.contributions import NO_CONTRIBUTIONS, ContributionsProvider
 from agent_layer.runtime import actions, facts, launch, sessions
 from agent_layer.runtime.drivers.terminal import STOP_KEYS
@@ -55,6 +54,9 @@ class Sessions:
             conn.execute(f"UPDATE sessions SET status = 'stopped', kept = ? {live}", (time.time(),))
         finally:
             conn.close()
+        # this Python's own ag, asked once (a process of its own, about 0.25 s): ahead of what needs it first -- an
+        # agent's environment, its start -- not on it
+        threading.Thread(target=launch.own_ag, name="own-ag", daemon=True).start()
 
     # -- the runners
 
@@ -204,7 +206,7 @@ class Sessions:
 
     # -- sessions made
 
-    def create(self, gatherer: str, cwd: str, permission_mode: str = "auto", harness: str = harness_kit.DEFAULT,
+    def create(self, gatherer: str, cwd: str, permission_mode: str = "auto", harness: str = harnesses.DEFAULT,
                model: Optional[str] = None, role: Optional[str] = None, alone: bool = False,
                over: Optional[str] = None) -> dict:
         """A new session of `harness` in `gatherer` (a new gatherer if none has the name), to run in `cwd`

@@ -94,7 +94,7 @@ class RouteOfTest(unittest.TestCase):
         server = __import__("ag.integrations.tools.hook_server.hook_server", fromlist=["config_of"]) if web else None
         if server is None:
             self.skipTest("the hook server needs aiohttp")
-        from ag.integrations.harnesses.codex.setup.hook_servers import config_part
+        from galaxia.agents.harnesses.hook_servers import config_part
         part = config_part("/Users/me/my claude")
         self.assertRegex(part, r"^/c/[A-Za-z0-9_-]+$")                              # a URL's part, no padding
         self.assertEqual(server.config_of(part + "/l/100/v1/messages"), ("/Users/me/my claude", "/l/100/v1/messages"))
@@ -203,7 +203,7 @@ class HookServerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.received[-1][1], "/v1/chat")
 
     async def test_the_config_folder_is_given_to_the_hook_and_stripped(self):
-        from ag.integrations.harnesses.codex.setup.hook_servers import config_part
+        from galaxia.agents.harnesses.hook_servers import config_part
         await self.client.post(f"/h/demo/r/4242{config_part('/tmp/codex home')}/l/1000/v1/chat", json={"messages": ["x"]})
         seen = self.hook.seen[-1]
         self.assertEqual((seen.run, seen.config, seen.limit, seen.path), ("4242", "/tmp/codex home", 1000, "/v1/chat"))
@@ -747,12 +747,12 @@ class LoadHookTest(unittest.TestCase):
     def test_a_hook_or_a_class_built_with_the_options(self):
         if web is None:
             self.skipTest("the hook server needs aiohttp")
-        hook = hook_server.load_hook("ag.integrations.harnesses.codex.ag_orchestrator.context_manager:CodexContextManager", {"cwd": "/w"})
+        hook = hook_server.load_hook("galaxia.agents.harnesses.codex.hook:CodexContextManager", {"cwd": "/w"})
         self.assertEqual(hook.cwd, "/w")
-        self.assertIs(hook_server.load_hook("ag.integrations.harnesses.codex.ag_orchestrator.context_manager:is_model_call", {}),
-                      __import__("ag.integrations.harnesses.codex.ag_orchestrator.context_manager", fromlist=["x"]).is_model_call)
+        self.assertIs(hook_server.load_hook("galaxia.agents.harnesses.codex.hook:is_model_call", {}),
+                      __import__("galaxia.agents.harnesses.codex.hook", fromlist=["x"]).is_model_call)
         with self.assertRaises(ValueError):
-            hook_server.load_hook("ag.integrations.harnesses.codex.ag_orchestrator.context_manager:is_model_call", {"cwd": "/w"})
+            hook_server.load_hook("galaxia.agents.harnesses.codex.hook:is_model_call", {"cwd": "/w"})
 
 
 if __name__ == "__main__":

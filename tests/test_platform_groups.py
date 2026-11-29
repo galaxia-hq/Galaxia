@@ -483,7 +483,7 @@ class GroupsTest(unittest.TestCase):
             [(via, [event])] = self.recorded
             self.assertEqual((s["gatherer"], s["harness"], via, event["properties"]), ("self:" + sid, harness, "b",
                                                                                        {"channel": sid}))
-            self.assertEqual(sessions.channel_args(s), ["--channel", sid])
+            self.assertEqual(sessions.channel_of(s), sid)
 
     def test_refused_under_no_group(self):
         started = self.sessions_here()

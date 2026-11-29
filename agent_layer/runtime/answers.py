@@ -19,15 +19,15 @@ since the question was asked (sessions.py's `answer`).
 
 from typing import List, Optional
 
-import harness_kit
-from harness_kit import AnswerError  # noqa: F401 - raised by keys, expected and summary
-from harness_kit.base import permission_choice, permission_summary
+from galaxia.agents import harnesses
+from galaxia.agents.harnesses import AnswerError  # noqa: F401 - raised by keys, expected and summary
+from galaxia.agents.harnesses.base import permission_choice, permission_summary
 
 PERMISSION = "permission"                # what an ask is that a tool waits on (harness_kit's `hooked`)
 
 
-def _harness(ask: dict) -> harness_kit.Harness:
-    h = harness_kit.get(ask.get("harness") or harness_kit.DEFAULT)
+def _harness(ask: dict) -> harnesses.Harness:
+    h = harnesses.get(ask.get("harness") or harnesses.DEFAULT)
     if h is None:
         raise AnswerError(f"can't answer {ask.get('harness')} here. Answer it in the terminal.")
     return h

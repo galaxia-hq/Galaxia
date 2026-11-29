@@ -329,7 +329,7 @@ class PlatformTest(HomeBase):
             fh.write(FAKE_AG)                             # writes, with ag's code, no `ag home insert`)
         first = os.path.join(self.tmp.name, "first")
         env = mock.patch.dict(os.environ, {
-            "AG_COMMAND": f"{sys.executable} {fake}", "FAKE_AG_LOG": os.path.join(self.tmp.name, "fake.log"),
+            "GALAXIA_STUB_HARNESS": f"{sys.executable} {fake}", "FAKE_AG_LOG": os.path.join(self.tmp.name, "fake.log"),
             "FAKE_AG_DELAY": "0", "CLAUDE_CONFIG_DIR": os.path.join(self.tmp.name, "claude"),
             rules.FIRST_PARTY_ENV: first})
         env.start()

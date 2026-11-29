@@ -53,8 +53,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-import harness_kit
-
+from galaxia.agents import harnesses
 from agent_layer.api.types import ActorState, Ask, AskKind, Failing, Option, StatusCode, Task
 from agent_layer.log.data import APP_RECORDS, GOES_ON, HUNG_UP, OVER, RECORDS, STREAMING, TOLD
 
@@ -587,7 +586,7 @@ def held(m: Dict[str, Any]) -> List[dict]:
     taken out, not stored since -- nor queued before its session's process ended, where its harness's queue lives in
     its process (`queue_ends_with_process`: never sent, by that process or one after it)."""
     queue = [q if isinstance(q, dict) else {"words": str(q), "at": None} for q in m["queue"].values()]
-    h = harness_kit.get(m["harness"] or harness_kit.DEFAULT)
+    h = harnesses.get(m["harness"] or harnesses.DEFAULT)
     ended = (m["session"] or {}).get("ended") or 0.0
     if h is not None and h.queue_ends_with_process and ended:
         queue = [q for q in queue if not (q["at"] is not None and q["at"] < ended)]
@@ -683,7 +682,7 @@ def _status(m: Dict[str, Any], now: float, outside: Optional[Outside] = None) ->
         status = StatusCode.RUNNING
         due.append(activity + STALE_SECONDS + LATER)
     # 2. how a running turn stopped
-    h = harness_kit.get(m["harness"] or harness_kit.DEFAULT)
+    h = harnesses.get(m["harness"] or harnesses.DEFAULT)
     cut = hung_up(m) if status == StatusCode.RUNNING else None
     if cut is not None:
         status, turn_over = StatusCode.IDLE, True

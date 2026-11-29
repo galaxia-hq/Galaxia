@@ -76,7 +76,7 @@ def running(home: Optional[str] = None) -> Optional[dict]:
     said = named(home)
     if said is None:
         return None
-    from harness_kit.processes import running as alive
+    from galaxia.agents.harnesses.processes import running as alive
     pid = said.get("pid")
     if not isinstance(pid, int) or pid <= 0 or not alive(pid):
         return None

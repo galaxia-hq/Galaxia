@@ -12,13 +12,15 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from harness_kit import ClaudeCode, Codex  # noqa: E402
-from harness_kit.base import Facts, follow  # noqa: E402
-from harness_kit import claude as claude_rules, codex as codex_rules  # noqa: E402
+from galaxia.agents.harnesses import Codex  # noqa: E402
+from galaxia.agents.harnesses.claude.facts import ClaudeCode  # noqa: E402
+from galaxia.agents.harnesses.base import Facts, follow  # noqa: E402
+from galaxia.agents.harnesses.claude import facts as claude_rules
+from galaxia.agents.harnesses.codex import facts as codex_rules  # noqa: E402
 
-from ag.integrations.harnesses.claude.setup.launch import base_url  # noqa: E402
-from ag.integrations.harnesses.codex.setup.hook_servers import config_part  # noqa: E402
-from ag.integrations.harnesses.codex.setup.launch import Plan  # noqa: E402
+from galaxia.agents.harnesses.claude.launch import base_url  # noqa: E402
+from galaxia.agents.harnesses.hook_servers import config_part  # noqa: E402
+from galaxia.agents.harnesses.codex.launch import Plan  # noqa: E402
 from ag.integrations.tools.ag_orchestrator import records, session_files  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.session_files import SessionFiles  # noqa: E402
 

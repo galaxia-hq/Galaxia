@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from followed import Followed  # noqa: E402
-import harness_kit  # noqa: E402
+from galaxia.agents import harnesses  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from home_kit import home as platform_home  # noqa: E402
 from agent_layer.api.types import StatusCode  # noqa: E402
@@ -115,7 +115,7 @@ class BackgroundTest(unittest.TestCase):
         them as a call carries them (harness_kit's `derived`: the tasks their tools' results start and stop, notices)."""
         when = time.time() if at is None else at
         stamp = datetime.fromtimestamp(when, timezone.utc).isoformat()
-        claude = harness_kit.get("claude")
+        claude = harnesses.get("claude")
         conversation = [(t, p, x) for t, p, x in events if t not in data.RECORDS]
         facts = claude.derived(claude.read(claude.items([p for _, p, _ in conversation])), when) \
             if conversation and derive else []

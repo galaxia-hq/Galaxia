@@ -1,4 +1,4 @@
-"""What a gatherer kept of a harness's sessions before ag's hooks recorded it as events (harness_kit/DESIGN.md, steps
+"""What a gatherer kept of a harness's sessions before ag's hooks recorded it as events (galaxia/agents/harnesses/DESIGN.md, steps
 3-5), copied into records once (step 6), so that a reader of the gatherer (the platform) reads records alone. Run
 as a program -- a platform runs it for a gatherer that still has the old tables:
 
@@ -30,7 +30,7 @@ import sys
 from collections import defaultdict
 from typing import Dict, Iterable, List, Optional, Tuple
 
-from harness_kit.codex import SHAPES as CODEX_SHAPES
+from galaxia.agents.harnesses.codex.facts import SHAPES as CODEX_SHAPES
 
 from ag.integrations.tools.ag_connection.ag_client import AgClient, home
 from .adaptor import CHANNEL

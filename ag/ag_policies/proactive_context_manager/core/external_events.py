@@ -24,8 +24,7 @@ import re
 from datetime import datetime, timezone
 from typing import Dict, List, Tuple
 
-import harness_kit
-
+from galaxia.agents import harnesses
 from ag.ag_interface import event_text
 from ag.ag_interface.policy import TypeIds
 from ag.ag_policies.tools import history
@@ -52,9 +51,9 @@ WRITE = re.compile(
 # `Name({...})`. It writes the file its path argument names, and only that one.
 def get_edit_patterns() -> Tuple["re.Pattern", "re.Pattern"]:
     """(the call of an editing tool, the path argument it names) for every harness harness_kit knows now."""
-    names = sorted({name for harness in harness_kit.HARNESSES.values() for name in harness.edit_tools},
+    names = sorted({name for harness in harnesses.HARNESSES.values() for name in harness.edit_tools},
                    key=lambda name: (-len(name), name))
-    keys = sorted({key for harness in harness_kit.HARNESSES.values() for key in harness.edit_tools.values()},
+    keys = sorted({key for harness in harnesses.HARNESSES.values() for key in harness.edit_tools.values()},
                   key=lambda key: (-len(key), key))
     return (re.compile(r"(?:" + "|".join(map(re.escape, names)) + r")\("),
             re.compile(r'"(?:' + "|".join(map(re.escape, keys)) + r')"\s*:\s*"((?:[^"\\]|\\.)*)"'))
