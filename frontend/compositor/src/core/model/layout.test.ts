@@ -265,7 +265,10 @@ describe("the migration from the six keys", () => {
     ]);
     expect(unwantPanes(l, (o) => o.g === "h").panes!.others.map((o) => o.c)).toEqual(["c1"]);
     // the panes a plan wants: those wanted already as they were (their id, their width), the rest new
-    const set = setPanes(l, [{ g: "h", c: "c3", size: 1 }, { g: "g", c: "c4" }]).panes!.others;
+    const set = setPanes(l, [
+      { g: "h", c: "c3", size: 1 },
+      { g: "g", c: "c4" },
+    ]).panes!.others;
     expect(set[0]).toEqual({ id: id2, g: "h", c: "c3", size: 1 });
     expect(set[1].id).toBeTruthy();
     expect(set[1]).toMatchObject({ g: "g", c: "c4", size: 1 });

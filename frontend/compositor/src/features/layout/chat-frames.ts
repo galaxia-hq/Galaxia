@@ -109,7 +109,7 @@ function frameOf(p: Pane): AppFrame | null {
       const k = paneKey(p),
         before = opened()[p.id] === k;
       setOpened(p.id, on && k ? k : null);
-      if (before !== (p.id in opened())) renderAgents(); // (the list's mark of it)
+      if (before !== p.id in opened()) renderAgents(); // (the list's mark of it)
     },
     setView: (view: string) => {
       p.view = view; // (the store's: the page's own pane's view, or its entry's beside)

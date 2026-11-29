@@ -96,7 +96,9 @@ function layOut(plan: Plan, firstKept: boolean): Promise<unknown> | null {
   if (f && "app" in f) selectAppPane(frames.apps.find((q) => !q.held && q.instance.id === f.app));
   else if (f)
     focusPane(
-      isAt(state.selected, f.g, f.c) ? frames.here : actorPanes().find((q) => isAt([q.g, q.c], f.g, f.c)) || frames.here,
+      isAt(state.selected, f.g, f.c)
+        ? frames.here
+        : actorPanes().find((q) => isAt([q.g, q.c], f.g, f.c)) || frames.here,
     );
   markSelected();
   placeWork();
@@ -273,12 +275,7 @@ export function layout(): void {
  * browser (the store's `panes`). */
 export function savePanes(): void {
   if (snap()) return;
-  store.update(
-    model.panesNoted,
-    state.selected,
-    frames.here.size,
-    frames.others.indexOf(focusedPane() as OtherPane),
-  );
+  store.update(model.panesNoted, state.selected, frames.here.size, frames.others.indexOf(focusedPane() as OtherPane));
   store.persist();
 }
 /** The panes kept, opened again once the home is known: those whose actors are still in it. */

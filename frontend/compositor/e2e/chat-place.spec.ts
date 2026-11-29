@@ -217,7 +217,9 @@ for (const [where, up] of [
     await expect(page.locator("#panes > .pane:not(.lay-held)")).toHaveCount(2);
     let was = await toItsEnd(page, beside);
     if (up) was = await halfway(page, beside);
-    await beside(page).locator("body").evaluate(() => ((window as unknown as { kept: number }).kept = 7)); // its frame's mark
+    await beside(page)
+      .locator("body")
+      .evaluate(() => ((window as unknown as { kept: number }).kept = 7)); // its frame's mark
     // Codex's pane in focus as the tab is left (its task the tab's first shown again: in the page's own pane, Claude's
     // beside it, as it was)
     await row(page, CODEX).click();
@@ -230,7 +232,11 @@ for (const [where, up] of [
       await expect(page.locator("#panes > .pane:not(.lay-held)")).toHaveCount(2);
       await backAt(page, was, beside);
       // the same frame, held while the other tab showed: not made again
-      expect(await beside(page).locator("body").evaluate(() => (window as unknown as { kept?: number }).kept)).toBe(7);
+      expect(
+        await beside(page)
+          .locator("body")
+          .evaluate(() => (window as unknown as { kept?: number }).kept),
+      ).toBe(7);
       await expect(tabs(page)).toHaveCount(1); // (the new tab, left holding nothing, gone)
     }
   });
