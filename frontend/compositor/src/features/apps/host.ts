@@ -14,14 +14,14 @@
 // and its × beside either. Its button (beside its ×, where it can be minimized) and its own ask (ui.set_mode) go to
 // the layout. Its POPUPS (ui.popup) are popups.ts's.
 import { MARK, PROTOCOL } from "@galaxia/protocol";
-import { get } from "../../core/api/client";
 import type { JSONObject } from "@galaxia/kit/galaxia";
 import { contributions, galaxia, layout, type Offered } from "../../core/features";
-import type { AppListed, Apps, Instance } from "../../core/api/types";
+import type { AppListed, Instance } from "../../core/api/types";
 import { glyph } from "@galaxia/ui/glyphs";
 import "./apps.css";
 import { ANSWERS, isCall, uiServed } from "./calls";
 import { checked, isShell, openStream, SHELL, shellServed } from "./shell-calls";
+import { groupApps } from "./found";
 import { dragEnd, dragMove, openPanes, type DragItem } from "./drag";
 import { desktop, nativePanes, nativeSoon, type NativePlace } from "./native";
 import { anchorHovered, closeById, closePopupOf, pageKey, panelGone, panelOpened, pressedIn, WithPort } from "./popups";
@@ -30,12 +30,11 @@ import type { PaneHooks, PaneSaid, Selection } from "./hooks";
 
 export { theme, type AgTheme };
 
-/** An app found, as the host lists it (/api/apps), and its open instance: as generated from the server's schema
+/** An app found, as the host lists it (apps.list), and its open instance: as generated from the server's schema
  * (core/api/types.ts). */
 export type AppInfo = AppListed;
 export type { Instance } from "../../core/api/types";
 export type { Actors, AgentState, PaneHooks, PaneSaid, Selection } from "./hooks";
-type Listed = Apps;
 /** A panel's own small form's height (ui.compact_height), the least and the most the page gives it, and before it says. */
 export const COMPACT = { least: 28, most: 240, first: 48 } as const;
 /** What the page's buttons over a panel's top right corner cover: its × alone; its minimize button too; (1.4) its
@@ -620,7 +619,7 @@ export class AppPane {
   /** Its agents, as the host has them now: read again and kept (the page opens the first below it) -- the host's
    * stream tells only of agents attached or detached later. */
   async refresh(): Promise<string[]> {
-    const got = await get<Listed>(`/api/apps?gatherer=${encodeURIComponent(this.instance.gatherer)}`).catch(() => null);
+    const got = await groupApps(this.instance.gatherer);
     if (got) this.attached = got.attached[this.instance.id] || [];
     return [...this.attached];
   }
