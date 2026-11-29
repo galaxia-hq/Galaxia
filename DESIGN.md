@@ -2266,27 +2266,60 @@ pane 211.2 -> 206.7 (?sidebar 209.7 -> 202.8), a new tab's box 30.9 -> 31.4, the
 51.3; a screen tab switched 15.3 (16.4) -> 15.2 (16.8); a bar's move 13.8 (16.3) -> 13.8 (16.2); the page's JS heap
 12.7 -> 12.7 MB; every shipped panel open 388.7 -> 388.6 MB, 10 renderers.
 
-As built (step 12, phase 6, begun): **the page's own parts drawn by the App.** index.html holds the React root (#app,
-no box of its own) and the snapshot's data alone; the top bar and the logo's menu, the list's column and the work area
--- what it held -- are src/app/Chrome.tsx's, drawn as the page starts, before any module looks for them by id (the
-mark in the top bar src/app/logo.ts's, which application_layer/server/art/logo.py writes). The logo's menu is drawn over
-its store (core/store/chrome.ts: open or not, the page's state said in it and on the logo's title, Chat's earlier
-turns and the notifications' choices pressed), which the page's modules set where they set the nodes; the theme shown
-is set on the page by the App's provider (app/Theme.tsx) over core/store/theme.ts. **Not yet**: the tab bar, the task
-strips, the work area's well, cards and empty box, the panes' heads, the grips, the palette and a panel's ×, minimize
-and "⋯" are still drawn by hand into the parts the App draws; and the keyed frame host (every panel's frame rendered
-by one host in one stable parent per place) is still core/page/frames.ts's records over the hand-made nodes -- the
-panes beside held for their tab (phase 5) without it. Measured (origin/main e71790f6, phases 5
-and 7's head, and this, side by side, the machine's load 3-7, medians (p90), ms; three runs of the first draw, 9, 12 and
-9 rounds): the tab bar 68.9 / 69.2 / 69.7, 68.4 / 68.6 / 69.8, 70.0 / 68.7 / 69.8 -- a millisecond later than the
-two before it each time (its least too: 68.3 to 68.6 here, 66.5 to 67.6 theirs): the page's own parts are drawn by its
-script now, not by the parser before it; the Sidebar's rows (a plain load) 116.2 / 115.1 / 110.0, 116.8 / 116.8 /
-110.8, 116.3 / 112.8 / 110.7 -- its frame made 3 ms sooner -- and ?sidebar 114.2 / 114.1 / 119.2, 115.1 / 116.0 /
-118.4, 113.1 / 113.5 / 116.4; Chat's pane 207.6 / 210.1 / 205.5, 207.8 / 211.2 / 204.8, 211.2 / 206.7 / 204.4; a
-screen tab switched 14.9 / 14.8 / 14.9 and 15.3 / 15.2 / 15.3 (a first run 14.4 / 14.0 / 14.8 had the whole top bar and
-menu drawn again at each say of the page's clock; now its button and state alone); a bar's move 13.7 / 13.6 / 13.5 and
-13.8 / 13.8 / 13.9; the page's JS heap 13.0 / 12.7 / 12.5 and 12.7 / 12.7 / 12.9 MB; every shipped panel open 388.1 /
-384.4 / 388.5 and 388.7 / 388.6 / 391.9 MB, 10 renderers. Not landed: the tab bar's millisecond is the user's call.
+As built (step 12, phase 6, first part): **the page's own parts drawn by its build, from the App's components; the
+logo's menu the App's.** The user's rule (2026-11-29): phase 6 lands only with no regression of the first draw. Drawn by
+the App as the page starts (the part begun, not landed: src/app/Chrome.tsx rendering what index.html held), the page's
+own parts came from its script, not the parser before it -- the tab bar a millisecond later, nothing shown before the
+script had run (the first contentful paint ~80 ms, ~28 on main). Now the page's build draws them into index.html where
+it says <!--CHROME--> (vite.config.ts's chromeInHtml: src/app/server.tsx renders src/app/Chrome.tsx in Node, at each
+build and as `vite` serves the page), the parser draws them as it drew index.html's own markup, and the App draws what
+changes into them, the nodes kept as the parser drew them -- **adopted, not hydrated**: src/app/Live.tsx sets the logo's
+title (the page's state said) and whether its menu is open, "No model set" by it, and draws the logo's menu
+(src/app/About.tsx) into the top bar's .about-wrap once first opened, then shown or hidden. The menu is drawn over its
+store (core/store/chrome.ts) -- open, the page's state said, the picks pressed, Pause or Resume, which rows show (Settings'
+not in a snapshot, Manage groups' on one database), the home and the hook servers -- and each button does what the
+module whose it is sets in the store as the page starts (`acts`: page-look's earlier turns and ×, page-start's Pause,
+manage.ts's Manage groups -- Groups kept warm while its row shows, from the store -- settings-app's Open Settings and
+Manage apps, notify's choices); the computer's leave (notify/Leave.tsx) is drawn in it, no mount of its own. index.html
+holds <!--CHROME-->, the React root's own box (#app, hidden) and the snapshot's data. **The build and the components
+never part**: the markup is rendered from them at each build; each part the App draws into is found by what that markup
+gives it (Chrome.tsx's chromePart), one missing an error of the page's, which every browser test fails on; and
+src/app/server.test.tsx holds every part the page's modules find by id. Three browser tests that read the page's state in
+the closed menu read it on the logo's title. **Measured the options first** (src/main.tsx's root drawn, and the page's
+start, timed by marks in each build; origin/main 3d864ae7 = "main"; 21 and 31 rounds of a load, Chrome, medians, ms; the
+machine's load 5-25): the App drawing it all (the part begun) -- its root's first draw 4.9 (main's root, drawing nothing
+yet, 2.1), the start after it 12.8 (main 10.3: the page's first style and layout of the parts made by script), the tab
+bar 70.6 (main 69.6); **hydrated** (renderToString in the build, hydrateRoot over it; at once, in flushSync) -- the root
+3.7-4.2, the start 9.4-10.2, the tab bar 71.5 / 88.5 / 89.7 (main 69.6 / 91.2 / 87.8): hydration's own code, run for the
+first time in each load, costs ~1.6 ms more than the root alone whatever the parts' count (the menu kept out of it saved
+0.3 ms), more than it gives back; hydrated later (concurrently) -- 71.8: the start waits for it; **adopted** (this) --
+the root 2.5-2.7, the start 8.5-8.6 (no menu drawn or wired at the start), the tab bar 69.2 / 87.0 / 67.9 (main 70.3 /
+87.8 / 69.1), the first paint as main's (28-48 ms, by the load). Measured as landed (origin/main 3d864ae7 -> this, side
+by side in Chrome, two runs of 15 rounds, the machine's load 6-11, medians (p90), ms; pooled over both): the tab bar
+68.6 (73.8) -> 70.1 (74.0) and 70.9 (73.1) -> 70.0 (77.6), pooled 70.2 -> 70.1; a new tab's bar 72.1 -> 71.7 and 71.4 ->
+70.0, pooled 72.0 -> 71.2; the Sidebar's rows 117.5 -> 117.7 and 118.4 -> 116.6 (?sidebar 117.5 -> 115.7 and 117.2 ->
+118.6); Chat's pane 209.8 -> 212.3 and 196.4 -> 213.8 (?sidebar 210.1 -> 210.6 and 208.1 -> 211.2) -- one frame or the
+next (~187 or ~210 ms): main 11 of 30 rounds in the earlier frame, this 5 of 30 (?sidebar 9 and 8 of 30); its frame made
+81 -> 83 pooled -- one task or the next too (~78 or ~88 ms: main 23 of 30 in the earlier, this 15 of 30), its home taken
+and its frame made a millisecond sooner by the marks (31 rounds, load 4: the first home 81.3 -> 80.7, Chat's frame 78.2
+-> 77.0); a new tab's box 31.0 -> 30.9, 31.3 -> 31.3; the Monitor 32.9 -> 31.2, 32.7 -> 32.7; Settings 52.1 -> 64.3,
+51.6 -> 52.5 (one frame or the next); a screen tab switched (9 rounds of 6) 15.4 (16.7) -> 15.1 (16.3); a bar's move (of
+12) 13.9 (16.5) -> 13.8 (17.1); the page's JS heap 12.7 -> 12.7 MB; every shipped panel open (3 rounds) 395.2 -> 387.8 MB,
+10 renderers. **Left of phase 6**: the tab bar, the task strips, the work area's well, cards and empty box, the panes'
+heads, the grips, the palette and a panel's ×, minimize and "⋯" are still drawn by hand into the parts the build draws;
+and the keyed frame host is still core/page/frames.ts's records over the hand-made nodes.
+
+As built (step 12, beside phase 6): **the Sidebar keeps what a press is on.** A home taken between a press on the list
+and the drag it starts drew the list anew under the press: a tile whose folder the home changed is drawn under its new
+folder -- a new element -- and the press, on the one gone, started no drag (carry.ts fired its dragstart on a detached
+tile) or lost its click (WebKit's rail-move.spec:18, 2 of 16 runs without its 500 ms wait). apps/sidebar/panel's
+list/pressed.ts: what comes to the list from elsewhere while a primary press is down -- a home, what the page shows, the
+apps found, their contributions -- waits for the press to be over: released (a moment after, once its click has gone
+where it was pressed), or become a drag (carry.ts, once its dragstart has gone to what was pressed); the latest of each
+kind, in turn; released unheard, over at the next move with no button down, or 3 s on at most. rail-move.spec's wait is
+gone, and a test hands the Sidebar a home moving the pressed actor to another folder between its press and its drag
+(sidebarAs' again()): it failed before in all three engines, as the drag never started; rail-move.spec 48 of 48 in
+WebKit since.
 
 
 #### Steps 16-21: one repo, the plan
