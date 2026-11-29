@@ -14,7 +14,7 @@ from typing import Iterator, Optional
 
 from agent_layer.state import live
 
-from ..types import Ring, Version
+from galaxia.agents.model.types import Ring, Version
 
 KEPT = 10_000               # the changes kept for a feed that falls behind; one further back is told everything changed
 WAIT = 1.0                  # how long a feed's wait for the next change is, between looks at whether the hub closed

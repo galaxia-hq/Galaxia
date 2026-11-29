@@ -228,8 +228,8 @@ def _list(c: _Ctx, a: dict) -> list:
 def _plain(x: Any) -> Any:
     if x is None:
         return None
-    from agent_layer.api import types
-    return types.plain(x)
+    from agent_layer.api import plain
+    return plain(x)
 
 
 def _state(c: _Ctx, channel: str, summary: Any = None) -> dict:

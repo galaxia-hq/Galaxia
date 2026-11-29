@@ -22,7 +22,7 @@ from pydantic import TypeAdapter, ValidationError  # noqa: E402
 
 from ag.ag_harness.store import paths  # noqa: E402
 from application_layer.server import app, app_host, models, server  # noqa: E402
-from home_kit import home as platform_home  # noqa: E402
+from galaxia.agents.store import home as platform_home  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
 from test_platform_app_host import insert_here  # noqa: E402
 from application_layer.testing import Panel, installed  # noqa: E402
@@ -170,9 +170,9 @@ class StreamsTest(HomeBase):
         agent = agent_terminal(self)
         s = self.open(f"/api/terminal?session_id={agent}")
         self.assertEqual(s.event(), "out")
-        self.assertTrue(until(lambda: waiting("after", "home_kit/ptys.py")))   # waits, in a thread, for its output
+        self.assertTrue(until(lambda: waiting("after", "agent_layer/runtime/ptys.py")))   # waits, in a thread, for its output
         s.close()
-        self.assertTrue(until(lambda: not waiting("after", "home_kit/ptys.py"), 3))
+        self.assertTrue(until(lambda: not waiting("after", "agent_layer/runtime/ptys.py"), 3))
 
     def test_an_editor_stream_leaves_its_file_once_its_page_goes(self):
         """A file a panel opened over its own connection (galaxia.docs.open: the test app Shelf's, which asks `docs`)

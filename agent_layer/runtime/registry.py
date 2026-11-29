@@ -20,14 +20,16 @@ import uuid
 from typing import Callable, Dict, List, Optional
 
 from galaxia.agents import harnesses
-from agent_layer.api.contributions import NO_CONTRIBUTIONS, ContributionsProvider
+from galaxia.agents.model import roles
+from galaxia.agents.model.contributions import NO_CONTRIBUTIONS, ContributionsProvider
+from galaxia.agents.model.records import Agent
 from agent_layer.runtime import actions, facts, launch, sessions
 from agent_layer.runtime.drivers import held
 from agent_layer.runtime.drivers.terminal import STOP_KEYS
 from agent_layer.runtime.errors import SessionError
 from agent_layer.runtime.runner import Runner
-from agent_layer.runtime.sessions import ALONE, COLUMNS, GATHERER, PERMISSION_MODES, ROLES, SESSION_ID, SENT_KEPT
-from home_kit import store
+from agent_layer.runtime.sessions import ALONE, GATHERER, PERMISSION_MODES, SESSION_ID, SENT_KEPT
+from galaxia.agents.store import agents, db as store
 
 CLOSE_WAIT = 5.0                   # the platform's end: how long the commands still running are waited for, all told
 
@@ -35,9 +37,9 @@ CLOSE_WAIT = 5.0                   # the platform's end: how long the commands s
 class Sessions:
     """The sessions started from the page, and their agents. Thread-safe: the server's handlers share one.
     `on_change(gatherer, session_id)` is told each time a session's state changes (the server rings its streams with
-    it). `contributions`: what the application gives each agent at its launch (agent_layer/api/contributions.py), asked
+    it). `contributions`: what the application gives each agent at its launch (galaxia/agents/model/contributions.py), asked
     as it starts; None, nothing. `on_discarded(gatherer, session_id)` is told of a session discarded, once its rows are
-    gone (the application's side, which lets go of its own: agent_layer/api/application.py's `agent_discarded`)."""
+    gone (the application's side, which lets go of its own: galaxia/agents/model/application.py's `agent_discarded`)."""
 
     def __init__(self, on_change: Optional[Callable[[str, str], None]] = None,
                  contributions: Optional[ContributionsProvider] = None,
@@ -52,16 +54,9 @@ class Sessions:
         # what the supervisor held for this process's sessions while none was there (drivers/held.py): taken back
         # (`reattach`), each its newest; the rest let go of
         self.held = held.held()
-        conn = self._db()               # a process from before is gone: what it was running stopped, and kept --
-        try:                            # but what the supervisor held meanwhile, taken back
-            live = "WHERE status IN ('starting', 'running', 'idle', 'terminal')"
-            running = [r["session_id"] for r in conn.execute(f"SELECT session_id FROM sessions {live}")]
-            known = {r["session_id"] for r in conn.execute("SELECT session_id FROM sessions")}
-            self.stopped_at_start = [sid for sid in running if sid not in self.held]
-            conn.executemany("UPDATE sessions SET status = 'stopped', kept = ? WHERE session_id = ?",
-                             [(time.time(), sid) for sid in self.stopped_at_start])
-        finally:
-            conn.close()
+        # a process from before is gone: what it was running stopped, and kept -- but what the supervisor held
+        # meanwhile, taken back
+        self.stopped_at_start, known = agents.left_running(self.held)
         for sid in [sid for sid in self.held if sid not in known]:
             for listing in self.held.pop(sid):           # no session of the table: nothing to take back
                 held.let_go(listing["name"])
@@ -95,31 +90,20 @@ class Sessions:
 
     # -- the table
 
-    def _db(self):
-        return store.write("sessions", rows=True)
+    def extra_args(self, s: Agent) -> List[str]:
+        """What the agent `s` is started with besides its harness's own options: what the application gives it
+        (`contributions`, asked with the agent as AgentAPI's `session` gives it), as its harness takes it (launch.py's
+        `contributed_args`)."""
+        return launch.contributed_args(self.contributions.launch(s.session()), s)
 
-    def extra_args(self, s: dict) -> List[str]:
-        """What the session `s` (a row of the table) is started with besides its harness's own options: what the
-        application gives it (`contributions`), as its harness takes it (launch.py's `contributed_args`)."""
-        return launch.contributed_args(self.contributions.launch(s), s)
-
-    def _row(self, session_id: str) -> Optional[dict]:
-        conn = self._db()
-        try:
-            r = conn.execute(f"SELECT {', '.join(COLUMNS)} FROM sessions WHERE session_id = ?", (session_id,)).fetchone()
-            return dict(r) if r else None
-        finally:
-            conn.close()
+    def _row(self, session_id: str) -> Optional[Agent]:
+        return agents.get(session_id)
 
     def keep_facts_of_all_once(self) -> None:
         """Every session of the table given its facts, once for a home (facts.py's `keep_all_once`), in the background:
         those kept from before facts were."""
-        conn = self._db()
-        try:
-            rows = [dict(r) for r in conn.execute(f"SELECT {', '.join(COLUMNS)} FROM sessions")]
-        finally:
-            conn.close()
-        threading.Thread(target=facts.keep_all_once, args=(rows,), name="runtime-facts-all", daemon=True).start()
+        threading.Thread(target=facts.keep_all_once, args=(agents.every(),), name="runtime-facts-all",
+                         daemon=True).start()
 
     def record_stopped_at_start(self) -> None:
         """The sessions a process from before left running, stopped and kept as this one started, kept as facts
@@ -127,25 +111,24 @@ class Sessions:
         for session_id in self.stopped_at_start:
             row = self._row(session_id)
             if row is not None:
-                facts.state(row["gatherer"], session_id, row)
+                facts.state(row.group, session_id, row)
         self.stopped_at_start = []
 
     def set_role(self, session_id: str, role: Optional[str]) -> None:
-        """An app's actor whose instance another app took over (app_agents.py's `adopt_all`): its role, that app's."""
-        self._set(session_id, role=role)
+        """An app's actor whose instance another app took over (app_agents.py's `adopt_all`): its role, that app's --
+        as AgentAPI says a role (roles.py's `parse`: its attachment)."""
+        try:
+            own, attached = roles.parse(role)
+        except ValueError as exc:
+            raise SessionError(str(exc)) from None
+        self._set(session_id, role=own, attached=attached)
 
     def _set(self, session_id: str, **values) -> None:
-        conn = self._db()
-        try:
-            conn.execute(f"UPDATE sessions SET {', '.join(k + ' = ?' for k in values)} WHERE session_id = ?",
-                         (*values.values(), session_id))
-            row = conn.execute(f"SELECT {', '.join(COLUMNS)} FROM sessions WHERE session_id = ?", (session_id,)).fetchone()
-        finally:
-            conn.close()
+        row = agents.change(session_id, **values)
         if row is not None:
             if set(values) & set(facts.STATE_FIELDS):            # what it did, kept as a fact for `state` (facts.py)
-                facts.state(row["gatherer"], session_id, dict(row))
-            self._changed(row["gatherer"], session_id)
+                facts.state(row.group, session_id, row)
+            self._changed(row.group, session_id)
 
     def _changed(self, gatherer: str, session_id: str) -> None:
         if self.on_change is not None:
@@ -159,12 +142,12 @@ class Sessions:
         s = self._row(session_id)
         return self._own(s) if s is not None else session_id
 
-    def _own(self, s: dict) -> str:
-        """The harness's own id for the session `s` (a row), `own_id` -- kept as its `harness_id` once the gatherer
-        names it, where the row had none."""
+    def _own(self, s: Agent) -> str:
+        """The harness's own id for the agent `s`, `own_id` -- kept as its `harness_id` once the gatherer names it,
+        where the row had none."""
         got = sessions.own_id(s)
-        if got != s["session_id"] and not s.get("harness_id"):
-            self._set(s["session_id"], harness_id=got)
+        if got != s.id and not s.harness_id:
+            self._set(s.id, harness_id=got)
         return got
 
     # -- what the page reads: no runner waited for
@@ -180,16 +163,16 @@ class Sessions:
         text, at}, as each came: `send`)."""
         with self.lock:
             runners = dict(self.runners)
-        return [self._listed(s, runners.get(s["session_id"])) for s in sessions.stored()]
+        return [self._listed(s, runners.get(s.id)) for s in agents.every()]
 
     def listed(self, session_id: str) -> dict:
         """The session as `list` has it."""
         return next(x for x in self.list() if x["session_id"] == session_id)
 
     @staticmethod
-    def _listed(s: dict, runner: Optional[Runner]) -> dict:
+    def _listed(s: Agent, runner: Optional[Runner]) -> dict:
         a, t = (runner.agent, runner.terminal) if runner is not None else (None, None)
-        return {**s, "queued": list(a.queue) if a else [], "terminal": t is not None,
+        return {**s.session(), "queued": list(a.queue) if a else [], "terminal": t is not None,
                 "answer": runner.answered if runner is not None else None, "typed": t.typed if t else None,
                 "stopped_at": (t.stopped or None) if t else None, "shown": t.shown if t else None,
                 "box": t.box() if t is not None and t.stopped else None,
@@ -219,9 +202,10 @@ class Sessions:
 
     def create(self, gatherer: str, cwd: str, permission_mode: str = "auto", harness: str = harnesses.DEFAULT,
                model: Optional[str] = None, role: Optional[str] = None, alone: bool = False,
-               over: Optional[str] = None) -> dict:
+               over: Optional[str] = None) -> Agent:
         """A new session of `harness` in `gatherer` (a new gatherer if none has the name), to run in `cwd`
-        on `model` (None: the harness's default), for `role` (`known_role`; None: an actor like any other). Its agent starts
+        on `model` (None: the harness's default), for `role` (as AgentAPI says it, roles.py's `parse`: a role of the
+        agent layer's own, or an app's attachment; None: an actor like any other). Its agent starts
         with its first message. `alone`: listed on its own, its row's group its group of one (`self:<its id>`), run under
         `gatherer` -- its `group` record is the caller's to write (groups.py's `start_alone`). `over`: a coordinator
         agent's node (coordinators.py)."""
@@ -238,22 +222,20 @@ class Sessions:
         model = (model or "").strip() or None
         if model and not sessions.re.fullmatch(r"[A-Za-z0-9._:/@-]+", model):
             raise SessionError(f"{model!r} isn't a valid model name")
-        if role is not None and not sessions.known_role(role):
-            raise SessionError(f"role {role!r}: one of {', '.join(ROLES)}, or an app's actor's ({{\"app\": ..., \"key\": ...}})")
-        session_id = str(uuid.uuid4())
-        conn = self._db()
         try:
-            sessions._insert(conn, session_id=session_id, gatherer=ALONE + session_id if alone else gatherer,
-                             harness=harness, cwd=cwd, permission_mode=permission_mode, created_at=sessions.timestamp(),
-                             status="stopped", model=model, role=role, over=over)
-        finally:
-            conn.close()
-        made = self._row(session_id)
-        facts.made(made["gatherer"], session_id, made)
-        self._changed(ALONE + session_id if alone else gatherer, session_id)
+            own, attached = roles.parse(role)
+        except ValueError as exc:
+            raise SessionError(str(exc)) from None
+        session_id = str(uuid.uuid4())
+        group = ALONE + session_id if alone else gatherer
+        made = agents.add(Agent(id=session_id, group=group, started_in=group, harness=harness, cwd=cwd,
+                                permission_mode=permission_mode, created_at=sessions.timestamp(), status="stopped",
+                                model=model, role=own, attached=attached, over=over))
+        facts.made(made.group, session_id, made)
+        self._changed(group, session_id)
         return made
 
-    def adopt(self, gatherer: str, session_id: str) -> dict:
+    def adopt(self, gatherer: str, session_id: str) -> Agent:
         """A session of `gatherer` not started here, taken into the table so the page can message it:
         resumed in the directory its calls named, permissions auto. The one there already, if it is."""
         if not GATHERER.fullmatch(gatherer or "") or not SESSION_ID.fullmatch(session_id or ""):
@@ -286,7 +268,7 @@ class Sessions:
                 with kept.lock:
                     kept.sent.append(sent)
                     del kept.sent[:-SENT_KEPT]
-                self._changed(row["gatherer"], session_id)
+                self._changed(row.group, session_id)
         try:
             got = self._send(session_id, text, cols, rows, fullscreen)
         except Exception:
@@ -332,14 +314,14 @@ class Sessions:
         with self.lock:
             if self.runners.get(session_id) is runner:
                 del self.runners[session_id]
-        facts.discarded(s["gatherer"], session_id)
+        facts.discarded(s.group, session_id)
         if self.on_discarded is not None:
             try:
-                self.on_discarded(s["gatherer"], session_id)
+                self.on_discarded(s.group, session_id)
             except Exception as exc:  # noqa: BLE001 - its own rows: what went wrong said, the discard done
                 print(f"platform: the application's rows of {session_id} not let go: {exc}", file=sys.stderr,
                       flush=True)
-        self._changed(s["gatherer"], session_id)
+        self._changed(s.group, session_id)
 
     def put_away(self, session_id: str, before: float) -> bool:
         """The session's process ended as the platform's own end ends it, its end KEPT (module doc) -- shown

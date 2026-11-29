@@ -1,4 +1,4 @@
-"""The application's side, as coordination asks it (agent_layer/api/application.py): coordination and groups driven by
+"""The application's side, as coordination asks it (galaxia/agents/model/application.py): coordination and groups driven by
 a fake one -- what they read of it, what they ask of it, and what they tell it when groups change -- and the platform's
 own (application_layer/server/application_side.py) keeping titles, saved and seen marks, tasks and task links right through a move,
 a merge and a split, while the agent layer, alone, moves only its own rows."""
@@ -15,12 +15,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from application_layer.server import app_host, application_side, saved, seen, task_links, tasks, titles, tool_gateway  # noqa: E402
-from agent_layer.api import Refused, roles  # noqa: E402
-from agent_layer.api.application import (AgentsMoved, App, AppAgent, Application, AppInstance, GroupMade,  # noqa: E402
-                                         GroupMerged, NoApplication)
+from agent_layer.api import Refused
+from galaxia.agents.model import roles  # noqa: E402
+from galaxia.agents.model.application import (AgentsMoved, App, AppAgent, Application, AppInstance, GroupMade,
+                                              GroupMerged, NoApplication)
 from agent_layer.coordination import coordination, folders, group_admin, groups  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
-from home_kit import store  # noqa: E402
+from galaxia.agents.store import db as store  # noqa: E402
+from galaxia.agents.store import agents as agents_table  # noqa: E402
 from test_platform_app_host import NOTES, insert_here, write_app  # noqa: E402
 # the homes of the groups' and the coordination's tests, borrowed: their classes are not named in this module, so their
 # own tests run in theirs only
@@ -70,7 +72,7 @@ class FakeApplication:
         if self.refusal:
             raise Refused(self.refusal)
         row = self.started.create(group, cwd, "auto", harness, model, role=roles.role(app, "i1"))
-        return AppAgent(agent=row["session_id"], instance="i1", directory=cwd)
+        return AppAgent(agent=row.id, instance="i1", directory=cwd)
 
     def groups_changed(self, change):
         self.told.append(change)
@@ -128,7 +130,7 @@ class FakeSideGroupsTest(unittest.TestCase):
         conn = sqlite3.connect(store.path())
         try:
             with conn:
-                conn.execute(sessions.SCHEMA)
+                conn.execute(agents_table.SCHEMA)
                 conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, "
                              "status, role) VALUES (?, 'a', 'claude', '/', 'auto', 'now', 'idle', ?)",
                              (channel, roles.role(app, iid)))
@@ -281,7 +283,7 @@ class RealSideTest(unittest.TestCase):
         conn = sqlite3.connect(store.path())
         try:
             with conn:
-                conn.execute(sessions.SCHEMA)
+                conn.execute(agents_table.SCHEMA)
                 conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, "
                              "status, role) VALUES (?, 'a', 'claude', '/', 'auto', 'now', 'idle', ?)",
                              (channel, roles.role(inst.app, inst.id)))
@@ -343,7 +345,7 @@ class RealSideTest(unittest.TestCase):
         os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         with conn:
-            conn.execute(sessions.SCHEMA)
+            conn.execute(agents_table.SCHEMA)
             conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, status) "
                          "VALUES ('c1', 'a', 'claude', '/', 'auto', 'now', 'idle')")
         conn.close()

@@ -21,7 +21,8 @@ from galaxia.agents.harnesses import launching, stub  # noqa: E402
 from galaxia.agents.harnesses.hook_servers import HookServers  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.runtime.drivers.later import Later  # noqa: E402
-from home_kit import home as platform_home, ptys  # noqa: E402
+from galaxia.agents.store import home as platform_home
+from agent_layer.runtime import ptys  # noqa: E402
 
 # A stand-in Claude Code, on the PATH as `claude`: says what it was run as -- its pid, arguments, the API it was
 # pointed at -- on $FAKE_CLAUDE_LOG, then waits on its terminal; `-p /context` (a launch's probe of its limit) fails.
@@ -145,7 +146,7 @@ class RuntimeLaunchTest(Home):
             started.append((hook, upstream, port))
             return "http://127.0.0.1:9", True
         with unittest.mock.patch.object(HookServers, "serving", serving):
-            sid = self.s.create("g", self.work)["session_id"]
+            sid = self.s.create("g", self.work).id
             self.s.terminal(sid, 100, 30)
             until(lambda: "fake claude ready" in self.screen(sid))
         run = self.ran()[0]
@@ -163,7 +164,7 @@ class RuntimeLaunchTest(Home):
     def test_a_launch_it_cannot_do_is_said_in_its_terminal(self):
         with open(os.path.join(platform_home.HOME, "config.toml"), "a") as fh:
             fh.write('\n[cli.harnesses.claude]\nlauncher = "ag.integrations.harnesses.claude.setup.launch:ClaudeLauncher"\n')
-        sid = self.s.create("g", self.work)["session_id"]
+        sid = self.s.create("g", self.work).id
         self.s.terminal(sid, 100, 30)
         try:
             until(lambda: "which does not exist" in self.screen(sid))
@@ -197,7 +198,7 @@ class StubTest(Home):
             return []
 
     def test_a_terminal_runs_the_stand_in_and_nothing_real(self):
-        sid = self.s.create("g", self.work)["session_id"]
+        sid = self.s.create("g", self.work).id
         self.s.terminal(sid, 100, 30)
         until(lambda: "the stub, standing in for claude" in self.screen(sid))
         said = self.stood_in()[0]
@@ -216,7 +217,7 @@ class StubTest(Home):
             text = fh.read()
         with open(sessions_conf, "w") as fh:
             fh.write(text.replace('chat = "terminal"', 'chat = "headless"'))
-        sid = self.s.create("g", self.work)["session_id"]
+        sid = self.s.create("g", self.work).id
         self.s.send(sid, "hello")
         until(lambda: any(x.get("message") == "hello" for x in self.stood_in()))
         until(lambda: self.s.list()[0]["turns"] == 1)

@@ -31,7 +31,7 @@ from agent_layer.log import data, files  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from application_layer.server.app_backend import AppError, Instance  # noqa: E402
 from application_layer.testing.home import HomeBase  # noqa: E402
-from home_kit.home import db_path  # noqa: E402
+from galaxia.agents.store.home import db_path  # noqa: E402
 from test_platform_app_host import GatewayBase, HostBase, insert_here  # noqa: E402
 from test_local_api_agents import AgentsBase  # noqa: E402
 import socket_mode  # noqa: E402
@@ -131,7 +131,7 @@ def insert(group, events, *, agent=None, properties=None, types=()):
     """The agent layer's own write (agent_layer/log/writer.py), as AgentAPI's `insert` did it before step 19 (the apps'
     are the platform's now: test_log_service.py): under the group ag runs the group's writes under."""
     from agent_layer.log import writer
-    from agent_layer.api.types import plain
+    from galaxia.agents.model.types import plain
     return writer.insert(groups.runs_under(group), list(events),
                          {**(properties or {}), **({"channel": agent} if agent else {})}, plain(list(types)))
 

@@ -163,10 +163,11 @@ class RestartTest(unittest.TestCase):
         from ag.cli import actors
         from agent_layer.api import environment
         from agent_layer.runtime import sessions
+        from galaxia.agents.model.records import Agent
         self.assertEqual((environment.ACTOR_VAR, environment.PLATFORM_VAR), (sessions.ACTOR_VAR, sessions.PLATFORM_VAR))
         self.assertIn(environment.ACTOR_VAR, actors.ACTOR_VARS)
         self.assertEqual(environment.PLATFORM_VAR, actors.PLATFORM_VAR)
-        env = sessions.actor_env({"session_id": "a1"}, {"PATH": "/bin"})
+        env = sessions.actor_env(Agent.from_session({"session_id": "a1"}), {"PATH": "/bin"})
         self.assertEqual(environment.without_agent(env), sessions.agent_env({"PATH": "/bin"}))
 
 

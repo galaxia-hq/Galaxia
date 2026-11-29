@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from agent_layer.api.types import AskKind, StatusCode  # noqa: E402
+from galaxia.agents.model.types import AskKind, StatusCode  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.state import step as reducer  # noqa: E402
 

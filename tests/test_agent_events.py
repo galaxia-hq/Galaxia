@@ -14,7 +14,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe"))
 
-from agent_layer.api.types import AgentNow, EventPage, StatusCode  # noqa: E402
+from galaxia.agents.model.types import AgentNow, EventPage, StatusCode  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.log import events  # noqa: E402
 from application_layer.testing import HomeBase  # noqa: E402

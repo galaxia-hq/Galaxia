@@ -1,5 +1,5 @@
 """The folders the reader keeps a gatherer's actors in: the list's tree, the gatherer its top. Kept in the agent
-layer's own database (home_kit's store: <home>/agent_layer/agent.db), so every Galaxia platform on this home
+layer's own database (the store's db.py: <home>/agent_layer/agent.db), so every Galaxia platform on this home
 shows the same ones. Folders only organise the list: what a gatherer's actors share of one another's context is the gatherer's,
 whatever folder each is in, and an actor never leaves its gatherer.
 
@@ -60,10 +60,10 @@ import time
 from datetime import datetime, timezone
 from typing import Dict, Iterable, List, Optional
 
-from agent_layer.api.application import Application
+from galaxia.agents.model.application import Application
 from agent_layer.coordination import placement
 from agent_layer.runtime import actions, sessions
-from home_kit import store
+from galaxia.agents.store import db as store
 
 FOLDER_CHARS = 60               # the longest name a folder takes
 TOP = ("", "/", "top")          # what names the gatherer's top level, where a folder is asked for by path

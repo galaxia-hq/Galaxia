@@ -98,7 +98,7 @@ class AgThroughTheServiceTest(ServiceBase):
 
     def test_the_agent_layer_s_writer_tries_again_while_the_service_restarts(self):
         from agent_layer.log import writer
-        from home_kit import home as hk
+        from galaxia.agents.store import home as hk
         with mock.patch.object(hk, "HOME", os.path.join(self.home, "ag")):
             self.manager()
             self._stop()

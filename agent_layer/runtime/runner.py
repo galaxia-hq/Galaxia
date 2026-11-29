@@ -21,6 +21,7 @@ platform's end: `begin_close`, `finish_close`), it refuses what comes after, and
 """
 
 import collections
+import dataclasses
 import contextlib
 import os
 import shlex
@@ -30,14 +31,16 @@ import time
 from typing import Any, Callable, List, Optional, Tuple
 
 from galaxia.agents import harnesses
-from agent_layer.api.types import ToolServer
+from galaxia.agents.model.records import Agent
+from galaxia.agents.model.types import ToolServer
 from agent_layer.runtime import actions, answers, facts, launch, sessions
 from agent_layer.runtime.drivers import held
 from agent_layer.runtime.drivers.headless import HeadlessAgent
 from agent_layer.runtime.drivers.later import Later
 from agent_layer.runtime.drivers.terminal import Terminal
 from agent_layer.runtime.errors import NotAtBox, SessionError
-from home_kit import ptys, store
+from agent_layer.runtime import ptys
+from galaxia.agents.store import agents, db as store
 
 IDLE_SECONDS = 30.0                # a runner's thread with no command this long ends; the next command starts another
 CLOSING = "the platform is closing"   # what a command refused at the platform's end says
@@ -172,9 +175,14 @@ class Runner:
 
     # -- what it reads of the table
 
-    def row(self) -> Optional[dict]:
-        """The session's row, as its table has it now (the registry's `_row`)."""
+    def row(self) -> Optional[Agent]:
+        """The session's agent, as the store has it now (the registry's `_row`)."""
         return self.registry._row(self.session_id)
+
+    def _now(self, field: str):
+        """A field of the session's agent as the store has it now; None: it has none."""
+        s = self.row()
+        return getattr(s, field) if s is not None else None
 
     def listed(self) -> dict:
         """The session as the registry's `list` has it: what a command answers."""
@@ -193,7 +201,7 @@ class Runner:
 
     # -- commands (each run on the runner's thread: `call`)
 
-    def adopt(self, gatherer: str) -> dict:
+    def adopt(self, gatherer: str) -> Agent:
         """The registry's `adopt`: the session, not started here, taken into the table -- or as it is there already."""
         s = self.row()
         if s is not None:
@@ -202,14 +210,9 @@ class Runner:
         if not cwd or not os.path.isdir(cwd):
             raise SessionError(f"can't resume session {self.session_id}: its directory is missing"
                                + (f" ({cwd})" if cwd else ""))
-        conn = self.registry._db()
-        try:
-            sessions._insert(conn, session_id=self.session_id, gatherer=gatherer,
-                             harness=sessions._session_harness(gatherer, self.session_id), cwd=cwd,
-                             permission_mode="auto", created_at=sessions.timestamp(), turns=1, status="stopped")
-        finally:
-            conn.close()
-        taken = self.row()
+        taken = agents.add(Agent(id=self.session_id, group=gatherer, started_in=gatherer,
+                                 harness=sessions._session_harness(gatherer, self.session_id), cwd=cwd,
+                                 permission_mode="auto", created_at=sessions.timestamp(), turns=1, status="stopped"))
         facts.made(gatherer, self.session_id, taken, adopted=True)
         self._changed(gatherer)
         return taken
@@ -225,7 +228,7 @@ class Runner:
             a = self.agent
             s = self.row()
             opens = self.terminal is None and s is not None \
-                and (sessions.chat_mode() == "terminal" or not sessions._headless_of(s["harness"])) \
+                and (sessions.chat_mode() == "terminal" or not sessions._headless_of(s.harness)) \
                 and not (a is not None and a.running() and (a.busy or a.queue))
         if opens:                                    # outside the lock: an idle agent's end is recorded by its reader
             return self.open_terminal(cols, rows, fullscreen, prompt=text)
@@ -239,28 +242,28 @@ class Runner:
             if self.terminal is not None:            # its terminal has it: typed there
                 t = self.terminal
                 if clear is None:
-                    clear = sessions.takes_back(s["harness"]) and sessions.took_back(s["gatherer"], sid, t.stopped)
+                    clear = sessions.takes_back(s.harness) and sessions.took_back(s.group, sid, t.stopped)
                 t.paste(text, clear=clear)
                 return self.listed()
             a = self.agent
-            if sessions._headless_of(s["harness"]) == "turn":     # a process per turn: this one now, or after the one running
+            if sessions._headless_of(s.harness) == "turn":     # a process per turn: this one now, or after the one running
                 if a is not None and a.running():
                     a.queue.append(text)
-                    self._changed(s["gatherer"])
+                    self._changed(s.group)
                 else:
-                    held = sessions.holder(s["gatherer"], sid) if s["turns"] else None
+                    held = sessions.holder(s.group, sid) if s.turns else None
                     if held is not None:
                         raise SessionError(f"the session is open in another process ({held['pid']}). Close it there first.")
                     self._exec(s, text)
                 return self.listed()
             if a is not None and a.kept and a.running():   # being put away: the process after it takes it
                 a.queue.append(text)
-                self._changed(s["gatherer"])
+                self._changed(s.group)
                 return self.listed()
             if a is not None and a.taken:
                 raise SessionError("another process took over the session. Close it there first.")
             if a is None or not a.running():
-                held = sessions.holder(s["gatherer"], sid)
+                held = sessions.holder(s.group, sid)
                 if held is not None:
                     raise SessionError(f"the session is open in another process ({held['pid']}). Close it there first.")
                 a = self._start(s)
@@ -268,7 +271,7 @@ class Runner:
             if not a.busy:
                 self._next(a)
             else:
-                self._changed(s["gatherer"])         # it waits: shown as waiting
+                self._changed(s.group)         # it waits: shown as waiting
             return self.listed()
 
     def stop(self) -> dict:
@@ -283,13 +286,13 @@ class Runner:
             if t is not None:
                 t.hang_up()
             a = self.agent
-            if t is None and s["kept"] and (a is None or not a.running()):
-                self._set(kept=0, ended=s["kept"])   # kept, with no process: closed now, as asked
+            if t is None and s.kept and (a is None or not a.running()):
+                self._set(kept=0, ended=s.kept)   # kept, with no process: closed now, as asked
                 return self.listed()
-            if t is None and s["turns"] and (a is None or not a.running()):
+            if t is None and s.turns and (a is None or not a.running()):
                 # one that ran, with no process of the platform's now -- listed Idle all the same, used since it
                 # ended (an app's note to it, say): closed now, as asked, unless a process outside has it open
-                held = sessions.holder(s["gatherer"], sid)
+                held = sessions.holder(s.group, sid)
                 if held is not None:
                     raise SessionError(f"the session is open in another process ({held['pid']}). Close it there.")
                 self._set(ended=time.time())
@@ -317,12 +320,12 @@ class Runner:
                 raise SessionError(f"no session {self.session_id} started from the platform")
             a = self.agent
             if self.terminal is not None or (a is not None and (a.running() or a.queue)) \
-                    or s["status"] in ("starting", "running", "idle", "terminal"):
+                    or s.status in ("starting", "running", "idle", "terminal"):
                 raise SessionError("it's running. Close it first.")
-            if s["turns"]:
+            if s.turns:
                 raise SessionError("it has already had a turn. Close it instead.")
             with store.transaction("sessions") as conn:  # its row and every one kept of it as an actor; a task it
-                store.discard_actor(conn, s["gatherer"], self.session_id)   # was one of two in, gone
+                agents.discard(conn, s)                     # was one of two in, gone
             self.agent, self.answered, self.rename_held, self.sent = None, None, None, []
             return s
 
@@ -375,11 +378,11 @@ class Runner:
                 a.reader.join(timeout=5)
         with self.lock:
             if self.terminal is None:
-                held = sessions.holder(s["gatherer"], sid)
+                held = sessions.holder(s.group, sid)
                 if held is not None:
                     raise SessionError(f"the session is open in another process ({held['pid']}). Close it there first.")
                 row = self.row()
-                tools = launch.taken_tools(self.registry.contributions.launch(row), row) if prompt else []
+                tools = launch.taken_tools(self.registry.contributions.launch(row.session()), row) if prompt else []
                 t = self._start_terminal(row, cols, rows, fullscreen, prompt, typed_later=bool(tools))
                 if tools:                            # typed in once its tools are there, not on its command line
                     threading.Thread(target=self._first_message, args=(t, prompt, tools), daemon=True).start()
@@ -424,7 +427,7 @@ class Runner:
             if t is None or t.exited is not None:
                 self.rename_held = None
                 return False
-            if not t.box_is_free(self.row() or {}):
+            if not t.box_is_free(self.row()):
                 return False
             self.rename_held = None
             t.paste(command)
@@ -445,7 +448,7 @@ class Runner:
             if t.answering:
                 raise SessionError("an answer is already being typed")
             from agent_layer.log import data         # data imports the runtime
-            typed = max(t.typed or 0, data.typed_at((self.row() or {}).get("gatherer") or "", sid) or 0)
+            typed = max(t.typed or 0, data.typed_at(self._now("group") or "", sid) or 0)
             if typed and ask.get("at") and typed >= ask["at"]:      # here, or as the gatherer kept it (terminal_input)
                 raise SessionError("something was typed in the terminal since the question appeared. Answer it there.")
             rules = harnesses.get(ask.get("harness") or harnesses.DEFAULT)
@@ -459,7 +462,7 @@ class Runner:
                     "expect": answers.expected(ask, choice), "at": time.time()}
             self.answered = sent
             t.answering = True
-            gatherer = (self.row() or {}).get("gatherer")
+            gatherer = self._now("group")
         actions.answer_given(gatherer, sid, sent)        # kept in its gatherer
         after = (lambda: t.watch_closing(gatherer, sent, shown)) if permission else None
         threading.Thread(target=t.type_keys, args=(keys, after), daemon=True).start()
@@ -487,7 +490,7 @@ class Runner:
             self.answered = sent
             t.answering = True
             t.restart = place in (shown.get("restarts") or [])
-            gatherer = (self.row() or {}).get("gatherer")
+            gatherer = self._now("group")
         t.note(f"picked {shown['options'][place]!r} in {shown['title'] or 'its menu'!r} from the page"
                f"{': started again once it ends' if t.restart else ''}")
         threading.Thread(target=t.type_keys, args=(keys, None), daemon=True).start()
@@ -496,7 +499,7 @@ class Runner:
 
     # -- its terminal
 
-    def _start_terminal(self, s: dict, cols: int, rows: int, fullscreen: bool = False,
+    def _start_terminal(self, s: Agent, cols: int, rows: int, fullscreen: bool = False,
                         prompt: Optional[str] = None, typed_later: bool = False) -> Terminal:
         """Its terminal started (the lock held), `cols` x `rows`, with `prompt` its first message: on its command line,
         or, with `typed_later`, typed into it later (`_first_message`, once its tools are listed). Its `terminal` with
@@ -508,7 +511,7 @@ class Runner:
         args, env, first, told, untrusted = launch.terminal_command(s, resume, fullscreen, prompt, typed_later,
                                                                      self.registry._own, self.registry.extra_args)
         log = self._log()
-        log.write(f"--- {sessions.timestamp()} terminal{' (full screen)' if fullscreen else ''} {s['harness']} "
+        log.write(f"--- {sessions.timestamp()} terminal{' (full screen)' if fullscreen else ''} {s.harness} "
                   f"{shlex.join(launch.unsaid(args[:len(args) - len(first)], told))}"
                   f"{' -- <the message sent>' if first else ''}\n")       # the message not logged: a line of it is no line of ag's
         if untrusted:
@@ -517,11 +520,11 @@ class Runner:
         supervised = held.active()
         try:
             if supervised:                           # the supervisor's terminal (drivers/held.py), or this process's
-                got = held.spawn(later.argv, later.env(), s["cwd"], self._labels(held.TERMINAL, s, fullscreen),
+                got = held.spawn(later.argv, later.env(), s.cwd, self._labels(held.TERMINAL, s, fullscreen),
                                  size=(cols, rows), keep_fd=later.fd)
                 pid, fd = got["pid"], -1
             else:
-                pid, fd = ptys.spawn(later.argv, later.env(), s["cwd"], cols, rows, keep_fd=later.fd)
+                pid, fd = ptys.spawn(later.argv, later.env(), s.cwd, cols, rows, keep_fd=later.fd)
         except OSError as exc:
             later.started()
             later.drop()
@@ -540,31 +543,31 @@ class Runner:
             if not typed_later:
                 t.prompted = t.typed
         self.terminal = t
-        if resume and not s["turns"]:
+        if resume and not s.turns:
             self._set(turns=1)
         self._set(status="terminal", last_error=None, kept=0)
         t.reader = threading.Thread(target=self._follow_terminal, args=(t,), name="ag-terminal", daemon=True)
         t.reader.start()
         # its launch, once its reader is there: what its process says, launched or not, is read before it ends
-        threading.Thread(target=self._launch, args=(dict(s), args, env, pid, later, log, told, len(first)),
+        threading.Thread(target=self._launch, args=(dataclasses.replace(s), args, env, pid, later, log, told, len(first)),
                          name="ag-launch", daemon=True).start()
         return t
 
-    def _labels(self, kind: str, s: dict, fullscreen: bool = False) -> dict:
+    def _labels(self, kind: str, s: Agent, fullscreen: bool = False) -> dict:
         """What the supervisor keeps of a process it holds for this session (drivers/held.py), to take it back by
         after a restart: its kind, the session, its harness and group, its screen, when it started."""
-        return {"kind": kind, "session": self.session_id, "gatherer": s["gatherer"], "harness": s["harness"],
+        return {"kind": kind, "session": self.session_id, "gatherer": s.group, "harness": s.harness,
                 "fullscreen": bool(fullscreen), "since": time.time(),
-                **({"headless": sessions._headless_of(s["harness"])} if kind == held.HEADLESS else {})}
+                **({"headless": sessions._headless_of(s.harness)} if kind == held.HEADLESS else {})}
 
-    def _wire(self, t: Terminal, s: dict) -> None:
+    def _wire(self, t: Terminal, s: Agent) -> None:
         """The terminal `t` of the session `s`'s told what it is and whom it tells."""
-        t.session_id, t.harness, t.gatherer = self.session_id, s["harness"], s["gatherer"]
+        t.session_id, t.harness, t.gatherer = self.session_id, s.harness, s.group
         t.row = lambda: self.row() if self.terminal is t else None
         t.on_change = self.registry._changed
         t.ahead = self.keys_ahead
 
-    def _launch(self, s: dict, args: List[str], env: dict, pid: int, later: Later, log, told: Optional[str],
+    def _launch(self, s: Agent, args: List[str], env: dict, pid: int, later: Later, log, told: Optional[str],
                 first: int) -> None:
         """The session `s` launched by its harness's class (launch.py's `launched`) for its process `pid`, which waits for
         it (`later`) -- on a thread of its own, the terminal there meanwhile -- then exec'd with what the launch gives,
@@ -577,8 +580,8 @@ class Runner:
             later.fail(str(exc))
             return
         except Exception as exc:  # noqa: BLE001 - a launch's own trouble: its process never left waiting
-            _write(log, f"ag: could not launch {s['harness']}: {exc!r}\n")
-            later.fail(f"could not launch {s['harness']}: {exc!r}")
+            _write(log, f"ag: could not launch {s.harness}: {exc!r}\n")
+            later.fail(f"could not launch {s.harness}: {exc!r}")
             return
         shown = launch.unsaid(out.argv[:len(out.argv) - first] if first else out.argv, told)
         _write(log, "".join(f"--- {line}\n" for line in (*out.warnings, *out.notes)) +
@@ -596,10 +599,10 @@ class Runner:
         the application's servers have listed theirs, and its turn runs without them (job_apps 2026-11-03: a Browser's
         actor restarted for a message from Chat had none of its browser tools). On a thread of its own, not a command:
         what is typed into the terminal meanwhile (a dialog answered) goes in."""
-        def late(s: dict) -> List[str]:              # its servers not listed since its start, or only just
+        def late(s: Agent) -> List[str]:              # its servers not listed since its start, or only just
             now = time.time()
             return [server.url for server in tools
-                    if not t.since <= (self.registry.contributions.listed(s, server) or 0) <= now - TOOLS_TAKEN]
+                    if not t.since <= (self.registry.contributions.listed(s.session(), server) or 0) <= now - TOOLS_TAKEN]
         shown = None                                 # when its box first showed
         while True:
             s = self.row()
@@ -641,7 +644,7 @@ class Runner:
             self.terminal = None
             s = self.row()
             self._set(status="stopped", ended=time.time(), kept=time.time() if closing or t.kept else 0,
-                      **({"turns": max(1, s["turns"])} if s and sessions._has_calls(s["gatherer"], self.session_id) else {}))
+                      **({"turns": max(1, s.turns)} if s and sessions._has_calls(s.group, self.session_id) else {}))
             if t.restart and code == 0 and not closing and s is not None:     # it updated itself (`_pick`)
                 threading.Thread(target=self._restart, args=(t,), daemon=True).start()
 
@@ -658,7 +661,7 @@ class Runner:
 
     # -- its agent run headless
 
-    def _start(self, s: dict) -> HeadlessAgent:
+    def _start(self, s: Agent) -> HeadlessAgent:
         """Its agent run headless, one process for the session (its harness's `headless` "session"), the lock held: each
         message a line on its stdin (`_next`), each turn's end an event on its stdout (`_follow_session`)."""
         if self.registry.closing:
@@ -670,12 +673,12 @@ class Runner:
         a.reader.start()
         return a
 
-    def _exec(self, s: dict, text: str) -> HeadlessAgent:
+    def _exec(self, s: Agent, text: str) -> HeadlessAgent:
         """A turn of a harness run headless a process per turn (its `headless` "turn": `codex exec`), the message on its
         stdin, the lock held."""
         if self.registry.closing:
             raise SessionError(CLOSING)
-        h = harnesses.get(s["harness"])
+        h = harnesses.get(s.harness)
         a = self._started(s)
         a.busy = True
         self.agent = a
@@ -685,7 +688,7 @@ class Runner:
         a.reader.start()
         return a
 
-    def _started(self, s: dict) -> HeadlessAgent:
+    def _started(self, s: Agent) -> HeadlessAgent:
         """Its agent's process, headless, launched by its harness's class (launch.py's `launched`) for that process --
         started first (drivers/later.py), so the launch knows its id -- the lock held. SessionError where it cannot be
         started, or launched (the launch's words, in its log too)."""
@@ -693,16 +696,16 @@ class Runner:
         args = launch.headless_command(s, sessions.resumes(s), self.registry._own, self.registry.extra_args)
         env = launch.actor_env(s, launch.agent_env())
         log = self._log()
-        log.write(f"--- {sessions.timestamp()} {s['harness']} {shlex.join(launch.unsaid(args, told))}\n")
+        log.write(f"--- {sessions.timestamp()} {s.harness} {shlex.join(launch.unsaid(args, told))}\n")
         later = Later()
         try:
             if held.active():                        # the supervisor's pipes (drivers/held.py), or this process's
                 log.flush()
-                got = held.spawn(later.argv, later.env(), s["cwd"], self._labels(held.HEADLESS, s),
+                got = held.spawn(later.argv, later.env(), s.cwd, self._labels(held.HEADLESS, s),
                                  log=sessions.log_path(self.session_id), keep_fd=later.fd)
                 a = HeadlessAgent(held.HeldProc(got["name"], got["pid"], got.get("seq") or 0), log)
             else:
-                a = HeadlessAgent.start(later.argv, s["cwd"], later.env(), log, keep_fd=later.fd)
+                a = HeadlessAgent.start(later.argv, s.cwd, later.env(), log, keep_fd=later.fd)
         except OSError as exc:
             later.started()
             later.drop()
@@ -730,12 +733,12 @@ class Runner:
         the session (codex's thread: kept as its `harness_id`), its end, an error; then the next waiting message, as a
         turn of its own."""
         sid = self.session_id
-        h = harnesses.get((self.row() or {}).get("harness"))
+        h = harnesses.get(self._now("harness"))
         error = None
         done = False
         try:
             for got in a.events(h):
-                if got.get("session") and got["session"] != sid and (self.row() or {}).get("harness_id") != got["session"]:
+                if got.get("session") and got["session"] != sid and self._now("harness_id") != got["session"]:
                     self._set(harness_id=got["session"])
                 if got.get("ended"):
                     done = True
@@ -753,9 +756,9 @@ class Runner:
             if s is None:
                 return
             if done or error:
-                s["turns"] += 1 if done else 0
+                s.turns += 1 if done else 0
             ok = done and not error
-            self._set(turns=s["turns"], status="stopped" if ok or a.ended else "failed",
+            self._set(turns=s.turns, status="stopped" if ok or a.ended else "failed",
                       **({"ended": time.time()} if a.ended else      # a turn's own end leaves it ready, not closed:
                          {"kept": time.time()} if ok else {}),       # Idle, though its process is gone
                       **({} if ok or a.ended else {"last_error": error or sessions._why(sid) or
@@ -771,7 +774,7 @@ class Runner:
         s = self.row()
         if s is None:
             return None
-        return sessions.hold(s["gatherer"], self.session_id, a.pid, yields)
+        return sessions.hold(s.group, self.session_id, a.pid, yields)
 
     def _next(self, a: HeadlessAgent) -> None:
         """The next waiting message to its agent, as a turn (the lock held). One that was giving way stops first; if
@@ -787,7 +790,7 @@ class Runner:
             a.yielding = False
         text = a.queue.pop(0)
         try:
-            a.give(harnesses.get((self.row() or {}).get("harness")).headless_message(text))
+            a.give(harnesses.get(self._now("harness")).headless_message(text))
         except (OSError, ValueError) as exc:
             a.queue.insert(0, text)
             self._set(status="failed", last_error=f"the agent is gone: {exc}")
@@ -798,15 +801,15 @@ class Runner:
     def _follow_session(self, a: HeadlessAgent) -> None:
         """Its agent's stdout, until it exits: each turn's end, and the next waiting message sent; then its end."""
         sid = self.session_id
-        h = harnesses.get((self.row() or {}).get("harness"))
+        h = harnesses.get(self._now("harness"))
         try:
             for got in a.events(h):
                 if not got.get("ended"):                 # a turn's end, as its harness says
                     continue
                 with self.lock:
                     a.busy = False
-                    s = self.row() or {"turns": 0}
-                    self._set(turns=s["turns"] + 1, status="idle", last_error=got.get("error"))
+                    s = self.row()
+                    self._set(turns=(s.turns if s is not None else 0) + 1, status="idle", last_error=got.get("error"))
                     if a.queue:
                         self._next(a)
                     else:                                # nothing waits: idle, it gives way
@@ -824,7 +827,7 @@ class Runner:
             waiting = bool(a.queue) and not a.taken
             ok = a.ended or closing or a.kept or ((code == 0 or a.yielding or a.taken) and not a.busy)   # as asked
             s = self.row()
-            if a.ended and a.busy and s and not s["turns"] and sessions._has_calls(s["gatherer"], sid):
+            if a.ended and a.busy and s and not s.turns and sessions._has_calls(s.group, sid):
                 self._set(turns=1)                   # cut off in its first turn, after a call: Claude Code kept it, resumed
             self._set(status="stopped" if ok else "failed", ended=time.time(),
                       kept=time.time() if (closing or a.kept) and not a.taken else 0,
@@ -873,7 +876,7 @@ class Runner:
                 return
             a = HeadlessAgent(held.HeldProc(listing["name"], listing["pid"], int(labels.get("read") or 0)), log)
             a.since = float(labels.get("since") or time.time())
-            a.busy = (s or {}).get("status") == "running"
+            a.busy = s is not None and s.status == "running"
             self.agent = a
             follow = self._follow_turn if labels.get("headless") == "turn" else self._follow_session
             a.reader = threading.Thread(target=follow, args=(a,), name="ag-headless", daemon=True)

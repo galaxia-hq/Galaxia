@@ -19,8 +19,8 @@ from agent_layer.coordination import coordination, groups, naming
 from agent_layer.log import data
 from agent_layer.runtime import sessions
 
-from ..errors import NotFound, Refused
-from ..types import COORDINATOR, AgentId, Harness, Renamed, Sent, StartSpec, Started, Version
+from galaxia.agents.model.errors import NotFound, Refused
+from galaxia.agents.model.types import COORDINATOR, AgentId, Harness, Renamed, Sent, StartSpec, Started, Version
 from .parts import AgentParts
 from .today import today_errors
 
@@ -75,7 +75,7 @@ class AgentsCalls:
                 row = groups.start_alone(started, spec.group, spec.cwd, harness, spec.permission_mode, spec.model)
             else:
                 row = started.create(spec.group, spec.cwd, spec.permission_mode, harness, spec.model, role=spec.role,
-                                     over=spec.over)
+                                     over=spec.over).session()
         return Started(agent=row["session_id"], v=self._version())
 
     def send(self, agent: AgentId, text: str, *, sender: Optional[str] = None, cid: Optional[str] = None,
@@ -93,9 +93,10 @@ class AgentsCalls:
         started = self.parts.sessions
         with _refused():
             if group and agent:                          # one not started here: in the table, to be messaged
-                agent = started.adopt(group, agent)["session_id"]
+                agent = started.adopt(group, agent).id
             if fullscreen is None:                       # as its harness runs best
-                rules = harnesses.get((started._row(agent) or {}).get("harness"))
+                known = started._row(agent)
+                rules = harnesses.get(known.harness if known is not None else None)
                 fullscreen = rules is None or bool(rules.fullscreen)
             held = (self.parts.dialog or self._dialog)(agent) if sender is None else None
             if held is not None and held.get("kind") == "plan":     # what to change, its plan dialog's own way

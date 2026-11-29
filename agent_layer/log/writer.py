@@ -18,7 +18,7 @@ folders' records) alike.
     NO_LOG                                     the words of NoLog, as `ag home insert` says them
 
 Each insert is core's writes by group (galaxia/core/log/writes.py; DESIGN.md, step 19: this module's writes are the
-log service's): the group's database where ag lays the home out (home_kit's `db_path`) or NoLog (none is made: a name
+log service's): the group's database where ag lays the home out (the store's home.py `db_path`) or NoLog (none is made: a name
 misspelled would make one), the types declared, each event's type declared where it is not and the properties it
 carries declared on it (the rule ag's `events_of` had), the events in one request to the home's log service where
 this process names one (GALAXIA_LOG_SOCKET: the agent service does) -- its `follow` telling of them -- tried again
@@ -40,7 +40,7 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from home_kit import home
+from galaxia.agents.store import home
 
 NO_LOG = "no database for gatherer"     # what `ag home insert` said of a group with no log yet
 WAIT = 120.0                            # how long a caller waits for its insert: then NotWritten, and one not begun yet
@@ -165,7 +165,7 @@ def _write(asked: _Insert) -> List[Optional[int]]:
 def _write_once(asked: _Insert) -> List[Optional[int]]:
     """One insert, on the writing thread: core's writes by group (galaxia/core/log/writes.py) -- to the home's log
     service where this process names one (GALAXIA_LOG_SOCKET: the agent service does), else the file written here by
-    the log's code, the doorbell rung -- into the group's database as ag lays the home out (home_kit's `db_path`), or
+    the log's code, the doorbell rung -- into the group's database as ag lays the home out (the store's home.py `db_path`), or
     NoLog: none is made (a name misspelled would make one)."""
     from galaxia.core.clients import log as log_client
     from galaxia.core.log import writes

@@ -35,13 +35,13 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
     os.environ["AG_HOME"] = os.path.join(home, "ag")
     from agent_layer.api.where import point_at
     point_at(home)
-    from agent_layer.api.application import NoApplication
+    from galaxia.agents.model.application import NoApplication
     from agent_layer.api.local import side
     from agent_layer.coordination import groups as coordination_groups
     from agent_layer.log import data
     from agent_layer.runtime import actions, sessions
     from application_layer.server.app_events import host_type
-    from home_kit import store
+    from galaxia.agents.store import db as store
 
     rnd = random.Random(seed)
     local = side.build(False)
@@ -69,14 +69,15 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
     t = time.time()
     placed = data.groups_now()
     rows = 0
-    with store.transaction("sessions") as db:
-        for ch, group in placed.items():
-            if db.execute("SELECT 1 FROM sessions WHERE session_id = ?", (ch,)).fetchone():
-                continue
-            sessions._insert(db, session_id=ch, gatherer=group, harness="claude", cwd=f"/w/{group}",
-                             permission_mode="auto", created_at=sessions.timestamp(), turns=1, status="stopped",
-                             ended=time.time())
-            rows += 1
+    from galaxia.agents.model.records import Agent
+    from galaxia.agents.store import agents
+    for ch, group in placed.items():
+        if agents.get(ch) is not None:
+            continue
+        agents.add(Agent(id=ch, group=group, started_in=group, harness="claude", cwd=f"/w/{group}",
+                         permission_mode="auto", created_at=sessions.timestamp(), turns=1, status="stopped",
+                         ended=time.time()))
+        rows += 1
     out["sessions"], out["sessions_s"] = rows, round(time.time() - t, 1)
     t = time.time()
     every = ["big", *names, *(g for g in data.gatherer_names() if g not in names and g != "big")]

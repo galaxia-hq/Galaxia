@@ -1,6 +1,6 @@
 """The homes the suite runs on: never the user's own, whatever GALAXIA_HOME and AG_HOME say.
 
-Code that falls back to the default homes writes there: Galaxia's -- GALAXIA_HOME's, else ~/.galaxia: home_kit.home's
+Code that falls back to the default homes writes there: Galaxia's -- GALAXIA_HOME's, else ~/.galaxia: galaxia.agents.store.home's
 GALAXIA, and so its HOME, ag's in it, read as it is imported; the daemon and the platform as they run -- and ag's own,
 which ag's code run in a test's process reads as it is imported (ag's paths.AG_HOME: AG_HOME's, else ~/.ag), as ag and
 agapps do as they run. A shell's GALAXIA_HOME and AG_HOME are often the user's real homes. So as the suite starts,
@@ -27,7 +27,7 @@ NOT_TEMPORARY = "GALAXIA_TESTS_NOT_TEMPORARY"
 GALAXIA, AG = "GALAXIA_HOME", "AG_HOME"
 #: The modules that read a home as they are imported: imported before the guard, they would keep the home it moves the
 #: suite off.
-READ_AS_IMPORTED = ("home_kit.home", "ag.ag_harness.store.paths")
+READ_AS_IMPORTED = ("galaxia.agents.store.home", "ag.ag_harness.store.paths")
 
 
 def temporary(path: str) -> bool:

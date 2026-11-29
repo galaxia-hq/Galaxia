@@ -18,7 +18,7 @@ from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # 
 from application_layer.server import app_host  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from agent_layer.log import data, files, history  # noqa: E402
-from home_kit import home as platform_home  # noqa: E402
+from galaxia.agents.store import home as platform_home  # noqa: E402
 import codex_items  # noqa: E402
 from channels import ch  # noqa: E402
 from replies import insert  # noqa: E402

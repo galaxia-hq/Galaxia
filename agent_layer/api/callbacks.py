@@ -28,11 +28,11 @@ Standard library only, but for AgentAPI's own.
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List
 
-from .application import Application, NoApplication
+from galaxia.agents.model.application import Application, NoApplication
 from .calls import AWAY, CALLBACKS, TOLD, Call
-from .contributions import NO_CONTRIBUTIONS, ContributionsProvider
-from .errors import AgentAPIError
-from .types import typed
+from galaxia.agents.model.contributions import NO_CONTRIBUTIONS, ContributionsProvider
+from galaxia.agents.model.errors import AgentAPIError
+from galaxia.agents.model.types import typed
 
 QUEUE, LAST, NOTHING, REFUSE, DAEMON = "queue", "last", "nothing", "refuse", "daemon"
 

@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(HERE, "probe"))
 
 import big_home  # noqa: E402
 from agent_layer.log import data, home_index  # noqa: E402
-from home_kit import store  # noqa: E402
+from galaxia.agents.store import db as store  # noqa: E402
 
 
 class BigHomeTest(unittest.TestCase):

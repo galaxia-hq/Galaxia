@@ -20,7 +20,7 @@ from application_layer.server import mcp  # noqa: E402
 
 PLATFORM = os.path.join(ROOT, "application_layer", "server")
 #: Where stage 3 moved part of the platform's code: the agent layer's packages, and the home's kit both layers use.
-MOVED_TO = ("agent_layer/log", "agent_layer/state", "agent_layer/runtime", "agent_layer/coordination", "home_kit")
+MOVED_TO = ("agent_layer/log", "agent_layer/state", "agent_layer/runtime", "agent_layer/coordination", "galaxia/agents/store")
 #: Galaxia's commands an agent runs, in ag (ag/: a dependency in steps 14-15, back in since step 16): `ag actors`,
 #: `ag apps`, and agapps.
 CLI = ("ag/cli/actors.py", "ag/cli/apps.py", "ag/cli/pylib/agapps.py")

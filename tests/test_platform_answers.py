@@ -23,7 +23,7 @@ from galaxia.agents.harnesses.claude.facts import PLAN_APPROVED  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import answers, sessions  # noqa: E402
-from home_kit import home as platform_home  # noqa: E402
+from galaxia.agents.store import home as platform_home  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 
 
@@ -377,7 +377,7 @@ class TypedTest(SessionsBase):
         return [x["typed"] for x in self.logged() if "typed" in x]
 
     def started(self):
-        sid = self.s.create("g", self.work)["session_id"]
+        sid = self.s.create("g", self.work).id
         self.s.terminal(sid, 100, 30)
         self.until(lambda: "fake terminal" in self.s.output(sid, -1)[0].decode("utf-8", "replace"))
         return sid
@@ -413,7 +413,7 @@ class TypedTest(SessionsBase):
         self.until(lambda: self.typed() == ["1"])
 
     def test_no_terminal_here_no_answer(self):
-        sid = self.s.create("g", self.work)["session_id"]
+        sid = self.s.create("g", self.work).id
         with self.assertRaisesRegex(sessions.SessionError, "doesn't run this session's terminal"):
             self.s.answer(sid, ask(COLOR), {"answers": [{"options": [0]}]})
 

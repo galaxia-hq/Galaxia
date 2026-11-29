@@ -16,7 +16,7 @@ from ag.ag_harness.store import operations as store  # noqa: E402
 from application_layer.server import app_host, server  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from agent_layer.log import data  # noqa: E402
-from home_kit import home as platform_home  # noqa: E402
+from galaxia.agents.store import home as platform_home  # noqa: E402
 from galaxia_interface import manifest  # noqa: E402
 from application_layer.server.app_backend import AppError  # noqa: E402
 from application_layer.server import app_notices as notices  # noqa: E402
@@ -136,7 +136,7 @@ class KeptTest(unittest.TestCase):
             self.rows, self.asked, self.stored = [], [], 0
 
         def add(self, kind, inst, payload, app="bell"):
-            from agent_layer.api.types import Event
+            from galaxia.agents.model.types import Event
             self.stored += 1                                # (when it was stored: later than any before, as ag's)
             self.rows.append(Event(row=len(self.rows) + 1, type=kind, at=f"2026-11-27T00:{self.stored:05d}",
                                    agent=None, text=None, payload=payload, properties={"app": app, "instance": inst}))

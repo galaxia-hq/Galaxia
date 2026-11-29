@@ -19,7 +19,7 @@ from galaxia.agents import harnesses  # noqa: E402
 
 PLATFORM = os.path.join(ROOT, "application_layer", "server")
 #: Where stage 3 moved part of the platform's code: the agent layer's packages, and the home's kit both layers use.
-MOVED_TO = ("agent_layer/log", "agent_layer/state", "agent_layer/runtime", "agent_layer/coordination", "home_kit")
+MOVED_TO = ("agent_layer/log", "agent_layer/state", "agent_layer/runtime", "agent_layer/coordination", "galaxia/agents/store")
 NAMES = set(harnesses.HARNESSES) | {"agy"}                      # agy: Antigravity's command
 LONG = sorted(n for n in NAMES if len(n) >= 5)                    # named in any text; a short one ("pi") only whole
 LABELS = sorted({h.label for h in harnesses.HARNESSES.values() if h.label})
@@ -194,7 +194,7 @@ TOY = textwrap.dedent(r'''
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(agent_layer.__file__)), "tests"))
     import chat_backend                                           # (a turn's files: Chat's backend's, its pages read here)
     from agent_layer.runtime import sessions
-    from home_kit import home
+    from galaxia.agents.store import home
 
     tmp = os.environ["TOY_TMP"]
     home.HOME = os.path.join(tmp, "ag")
@@ -211,7 +211,7 @@ TOY = textwrap.dedent(r'''
                    "memory": readings.short_path("/x/.toy/memory/long-key/notes.md", "/w")}}
 
     s = sessions.Sessions()                                      # started: headless, a turn by the fake ag
-    sid = s.create("g", tmp, harness="toy")["session_id"]
+    sid = s.create("g", tmp, harness="toy").id
     s.send(sid, "hello")
     row = lambda: next(x for x in s.list() if x["session_id"] == sid)
     end = time.time() + 15

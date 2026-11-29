@@ -25,9 +25,9 @@ from typing import Any, List, Optional
 import atexit
 import time
 
-from agent_layer.api.types import AgentNow, EventPage
+from galaxia.agents.model.types import AgentNow, EventPage
 from agent_layer.log import data, events
-from home_kit import store
+from galaxia.agents.store import db as store
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BACKEND = os.path.join(ROOT, "apps", "chat", "backend")

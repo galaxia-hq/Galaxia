@@ -421,7 +421,7 @@ class Daemon:
         """`call` of the application's `service` (callbacks.py), made of the newest application connected; with none,
         or should it go away before it answers, as the call's rule says."""
         from agent_layer.api import Refused, callbacks, wire
-        from agent_layer.api.types import typed
+        from galaxia.agents.model.types import typed
         known = callbacks.SERVICES[service]
         declared = callbacks.declared(service, call)
         arguments = declared.bind(args, kwargs)
@@ -449,7 +449,7 @@ class Daemon:
 
     def _away(self, service: str, call: str, arguments: Dict[str, Any], rule: str, kind: Any) -> Any:
         from agent_layer.api import Refused, callbacks
-        from agent_layer.api.types import typed
+        from galaxia.agents.model.types import typed
         known = callbacks.SERVICES[service]
         if rule == callbacks.QUEUE:
             with self.lock:
@@ -543,7 +543,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         time.time = lambda: real() - args.clock_behind
     home = os.path.abspath(os.path.expanduser(args.home or os.environ.get("GALAXIA_HOME") or "~/.galaxia"))
     os.environ["GALAXIA_HOME"] = home               # before the agent layer's and ag's modules read them, and in all
-    os.environ["AG_HOME"] = os.path.join(home, "ag")    # it starts: ag's home is Galaxia's (home_kit's home.py)
+    os.environ["AG_HOME"] = os.path.join(home, "ag")    # it starts: ag's home is Galaxia's (the store's home.py)
     from agent_layer.api import wire
     if args.stop:
         pid = wire.stop(home)

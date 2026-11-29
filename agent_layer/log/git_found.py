@@ -1,4 +1,4 @@
-"""What files.py's `_git` found in a database of ag's, kept in the agent layer's own (home_kit's store: agent.db):
+"""What files.py's `_git` found in a database of ag's, kept in the agent layer's own (the store's db.py: agent.db):
 the calls that ran git so as to change files, the files they changed, and the work trees they made. Finding them reads
 every file record of every group in the database (every one in the home's one database: about ten seconds on a home of
 a few GB), so a platform started again takes what was kept and reads on from where it was kept up to. Only a cache:
@@ -28,7 +28,7 @@ which those do not change."""
 import sqlite3
 from typing import List, Optional, Tuple
 
-from home_kit import store
+from galaxia.agents.store import db as store
 
 #: Raised when what `_git` finds changes -- runs_git's rules, what it reads of a record: everything kept is found
 #: again, once, with the new rules.

@@ -227,7 +227,7 @@ class AdoptTest(SessionsBase):
     def test_a_closed_session_is_resumed_where_it_worked(self):
         self.gatherer_with(SID, self.work)
         s = self.s.adopt("g", SID)
-        self.assertEqual((s["cwd"], s["turns"], s["permission_mode"]), (self.work, 1, "auto"))
+        self.assertEqual((s.cwd, s.turns, s.permission_mode), (self.work, 1, "auto"))
         self.s.send(SID, "hello")
         self.until(lambda: self.session(SID)["turns"] == 2)
         self.until(lambda: self.agent(SID).yielding)                   # kept running, giving way

@@ -13,8 +13,8 @@ today_errors makes it.
 
 from typing import Optional, Tuple
 
-from ..errors import Invalid
-from ..types import AgentId
+from galaxia.agents.model.errors import Invalid
+from galaxia.agents.model.types import AgentId
 from .parts import AgentParts
 from .today import today_errors
 
@@ -33,7 +33,7 @@ class TerminalCalls:
         started = self.parts.sessions
         with today_errors():
             if group and agent:                          # one not started here: in the table, to be opened
-                agent = started.adopt(group, agent)["session_id"]
+                agent = started.adopt(group, agent).id
             started.terminal(agent, cols, rows, fullscreen)
         return agent
 

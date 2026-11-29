@@ -25,8 +25,8 @@ import os
 from typing import Any, Dict, Iterator
 
 from .calls import CALLS as DECLARED, Calls
-from .errors import AgentAPIError, Invalid
-from .types import plain, typed
+from galaxia.agents.model.errors import AgentAPIError, Invalid
+from galaxia.agents.model.types import plain, typed
 
 ENV = "GALAXIA_AGENT_API"           # "loopback": the platform's agent side reached through JSON (`chosen`)
 LOOPBACK = "loopback"

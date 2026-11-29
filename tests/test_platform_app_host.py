@@ -35,9 +35,10 @@ from application_layer.server.apps import calls as app_calls, capabilities as ap
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
+from galaxia.agents.model.records import Agent  # noqa: E402
 from galaxia_interface.events import context_stream  # noqa: E402
 from application_layer.server.app_backend import AppError, Caller  # noqa: E402
-from home_kit import home  # noqa: E402
+from galaxia.agents.store import home  # noqa: E402
 from agent_layer.api import where  # noqa: E402
 from channels import ch  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
@@ -164,13 +165,13 @@ from application_layer.testing.apps import insert_here, until  # noqa: E402,F401
 def launched(s):
     """What the session `s` is started with for the apps: what the gateway contributes to it (`PROVIDER`), made its
     harness's options by the agent layer, as a session's launch makes them (sessions.py's `extra_args`)."""
-    return sessions.contributed_args(tool_gateway.PROVIDER.launch(s), s)
+    return sessions.contributed_args(tool_gateway.PROVIDER.launch(s), Agent.from_session(s))
 
 
 def served(s):
     """Whether the session `s` is given the apps' MCP server at launch: one its harness takes (sessions.py's
     `taken_tools`, which a terminal's first message waits for)."""
-    return bool(sessions.taken_tools(tool_gateway.PROVIDER.launch(s), s))
+    return bool(sessions.taken_tools(tool_gateway.PROVIDER.launch(s), Agent.from_session(s)))
 
 
 class HostBase(HomeBase):
@@ -1032,7 +1033,7 @@ class GatewayServedTest(GatewayBase):
         PYTHONPATH (ag/cli/main.py), loading nothing of ag's."""
         script = ("import agapps, sys\n"
                   "print(agapps.app('notes').add(text='from a script'))\n"
-                  "ours = ('ag', 'application_layer', 'agent_layer', 'home_kit', 'harness_kit')\n"
+                  "ours = ('ag', 'application_layer', 'agent_layer', 'galaxia', 'harness_kit')\n"
                   "print(' '.join(m for m in sys.modules if m.split('.')[0] in ours) or 'standalone')\n")
         env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")}
         env.update({"PYTHONPATH": PYLIB, "AG_PLATFORM": f"http://127.0.0.1:{self.port}", "AG_ACTOR": "c1",

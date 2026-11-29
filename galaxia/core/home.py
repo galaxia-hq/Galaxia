@@ -1,7 +1,7 @@
 """The home's layout, as core lays out what it adds (DESIGN.md, "Steps 16-21", 3.8): a home's run/ folder, the
 supervisor's files and the context server's socket in it, the mark of a home that is a copy, and where core's processes
 log. Standard library only; what the platform and the agent layer keep in the home is theirs (galaxia_home.py,
-home_kit/home.py) and stays where it is until step 21 moves the rest into run/.
+galaxia/agents/store/home.py) and stays where it is until step 21 moves the rest into run/.
 
     run(home)               <home>/run, made 0700: what a running home has (sockets, pid and lock files, tokens)
     supervisor_socket(home) the supervisor's socket: run/supervisor.sock, or a temporary file where that is too long

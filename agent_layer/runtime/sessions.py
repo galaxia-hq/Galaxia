@@ -1,12 +1,14 @@
 """Sessions started from the page: a headless agent per session, run through ag, that the page
 sends messages to. Each is an ordinary ag session -- a channel of its gatherer, shown like any
-other actor -- and the agent layer's own table, `sessions` in its database (home_kit's store:
-<home>/agent_layer/agent.db), keeps which ones it started:
+other actor -- and the agent layer's own table of them, `sessions` in its database (<home>/agent_layer/agent.db:
+galaxia/agents/store/agents.py, its one owner, typed as the model's Agent), keeps which ones it started:
 
     session_id       the session's id, chosen here, which ag makes the gatherer's channel: Claude Code's own
                      (--session-id); for a harness that picks its session's id only at its first call (codex's
                      thread, agy's conversation), the channel ag keeps that session in (`ag --channel`), for good
-    gatherer         the gatherer it joined (ag makes a new one on its first call)
+    gatherer         the group it was started in (Agent.started_in): its group now is the log's record of it, its
+                     channel's latest `group` event (galaxia/agents/store/groups.py), the one record of a group's
+                     members -- a move is a new record, and leaves this as it was
     harness          the harness it runs on, as harness_kit names it (of `HARNESSES`: those it can start)
     cwd              where the agent runs
     permission_mode  Claude Code's --permission-mode: auto (the default), acceptEdits, plan, ...; for codex,
@@ -28,10 +30,12 @@ other actor -- and the agent layer's own table, `sessions` in its database (home
                      whether a process runs (no /proc: macOS); 0 when none has
     role             what the session is for, besides its messages: "coordinator", a coordinator agent
                      (coordination.py), run with that role's instructions added to its harness's own on every run
-                     (`instructions`); or, as JSON, {"app": name, "key": instance}: the actor an app started with
-                     it (app_agents.py), attached to it -- its tools and instructions what the application gives it
-                     (`extra_args`) -- or {"<name>": key}, one from before the app was one (adopted: app_agents.py's
-                     `adopt_all`); NULL, an actor like any other
+                     (`instructions`); NULL, an actor like any other
+    app, app_instance   the app's instance an app started it for (app_agents.py), its ATTACHMENT, apart from its role
+                     (Agent.attached): its tools and instructions what the application gives it (`extra_args`).
+                     AgentAPI says it as a role, as JSON -- {"app": name, "key": instance}, or {"<name>": key}, one
+                     from before the app was one (adopted: app_agents.py's `adopt_all`) -- which the agent layer takes
+                     apart (roles.py's `parse`)
     over             a coordinator agent's NODE, the part of the list it is over (coordinators.py): "all", "groups:<id>",
                      "group:<name>" or "folder:<id>"; NULL, its group's
 
@@ -117,19 +121,22 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
 from galaxia.agents import harnesses
-from agent_layer.api import roles
+from galaxia.agents.model.records import Agent
+from galaxia.agents.model import roles
+from galaxia.agents.store import agents
 from agent_layer.runtime.errors import NotAtBox, SessionError  # noqa: F401 - the runtime's errors, by these names
 from agent_layer.runtime.launch import (  # noqa: F401 - how an agent is launched, by the names its callers use
     ACTOR_VAR, PLATFORM_VAR, PARENT_SESSION, actor_env, agent_env, channel_of, contributed_args, entry_env, home_command,
     instructions, picks_id, taken_tools, trusts_folders)
-from home_kit import home, own, ptys, store
+from galaxia.agents.store import home, own, db as store
+from agent_layer.runtime import ptys
 
 TERMINALS = ptys.AVAILABLE                      # a terminal needs a pseudo-terminal: Unix only
 HARNESSES = tuple(harnesses.runnable())     # the harnesses a session can be started on here (harness_kit's)
 PERMISSION_MODES = ("auto", "acceptEdits", "plan", "bypassPermissions", "dontAsk", "manual")
 CHAT_MODES = ("terminal", "headless")          # what a message opens for a session with no terminal (`chat_mode`)
 COORDINATOR = "coordinator"                    # the role of a coordinator agent (coordination.py)
-ROLES = (COORDINATOR,)
+ROLES = roles.ROLES
 ALONE = "self:"                                 # an actor on its own's group of one, `self:<channel>` (groups.py)
 SENT_KEPT = 20                                  # a session's latest messages from Chat kept in memory (`send`)
 GATHERER = re.compile(r"[A-Za-z0-9._-]+")      # the names ag takes
@@ -138,63 +145,15 @@ SHOWN_SECONDS = 1.0                # a permission dialog shown with none recorde
 DIALOG = "dialog"                  # what an ask is that only a terminal's screen shows (data.py's `shown_ask`): a pick
 
 
-SCHEMA = """CREATE TABLE IF NOT EXISTS sessions (
-    session_id      TEXT PRIMARY KEY,
-    gatherer        TEXT NOT NULL,
-    harness         TEXT NOT NULL,
-    cwd             TEXT NOT NULL,
-    permission_mode TEXT NOT NULL,
-    created_at      TEXT NOT NULL,
-    turns           INTEGER NOT NULL DEFAULT 0,
-    status          TEXT NOT NULL,
-    last_error      TEXT,
-    kept            REAL NOT NULL DEFAULT 0,
-    model           TEXT,
-    started_as      TEXT,
-    ended           REAL NOT NULL DEFAULT 0,
-    role            TEXT,
-    over            TEXT,
-    harness_id      TEXT
-)"""
-COLUMNS = ("session_id", "gatherer", "harness", "cwd", "permission_mode", "created_at", "turns", "status", "last_error",
-           "kept", "model", "started_as", "ended", "role", "over", "harness_id")
-ADDED = (("kept", "REAL NOT NULL DEFAULT 0"), ("model", "TEXT"), ("started_as", "TEXT"),
-         ("ended", "REAL NOT NULL DEFAULT 0"), ("role", "TEXT"), ("over", "TEXT"),
-         ("harness_id", "TEXT"))   # columns a table from before lacks
-
-
-def _added(conn: sqlite3.Connection, column: str) -> None:
-    if column == "ended":                # what had run and stopped, not kept: ended by now
-        conn.execute("UPDATE sessions SET ended = ? WHERE status IN ('stopped', 'failed') AND kept = 0 AND turns > 0",
-                     (time.time(),))
-
-
-store.table("sessions", SCHEMA, added=ADDED, on_added=_added, actor="session_id", merged=store.MOVE)
-
-
 def log_path(session_id: str) -> str:
     """Where the session's process writes: its stderr, every line it printed, and the platform's own lines."""
     return own.log_file(session_id)
 
 
-def _insert(conn: sqlite3.Connection, **row) -> None:
-    """A row put in the table, by its columns' names (of COLUMNS): any not given takes its default (SCHEMA's)."""
-    unknown = set(row) - set(COLUMNS)
-    if unknown:
-        raise ValueError(f"no such column: {', '.join(sorted(unknown))}")
-    conn.execute(f"INSERT INTO sessions ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", tuple(row.values()))
-
-
 def stored() -> List[dict]:
-    """The sessions the table has, newest first, read-only: [] when there is no table yet."""
-    with store.reading(rows=True) as conn:
-        if conn is None or not store.has(conn, "sessions"):
-            return []
-        # a table from before `kept`, `model`, `started_as`, `ended`, `role`, `over`, `harness_id` (read before any
-        # write has added them): none
-        return [{"kept": 0, "model": None, "started_as": None, "ended": 0, "role": None, "over": None, "harness_id": None,
-                 **dict(r)}
-                for r in conn.execute("SELECT * FROM sessions ORDER BY created_at DESC")]
+    """The agents the table has, newest first, as AgentAPI's `sessions` gives them (the model's Agent.session()): []
+    when there is none yet."""
+    return [a.session() for a in agents.every()]
 
 
 def _has_calls(gatherer: str, session_id: str) -> bool:
@@ -210,16 +169,16 @@ def _has_calls(gatherer: str, session_id: str) -> bool:
         conn.close()
 
 
-def resumes(s: dict) -> bool:
-    """Whether the session `s` (a row of the table) is resumed when it starts, not started anew: it has had a turn, or
-    made a call, or its harness keeps a record of it already (harness_kit's `record_path`). Claude Code writes its record
-    once its first message is entered, before any call, and then refuses to start a session of that id again
-    ("Session ID ... is already in use"): one closed before its first call was recorded is resumed so."""
-    if s["turns"] or _has_calls(s["gatherer"], s["session_id"]):
+def resumes(s: Agent) -> bool:
+    """Whether the agent `s` is resumed when it starts, not started anew: it has had a turn, or made a call, or its
+    harness keeps a record of it already (harness_kit's `record_path`). Claude Code writes its record once its first
+    message is entered, before any call, and then refuses to start a session of that id again ("Session ID ... is
+    already in use"): one closed before its first call was recorded is resumed so."""
+    if s.turns or _has_calls(s.group, s.id):
         return True
-    h = harnesses.get(s["harness"])
+    h = harnesses.get(s.harness)
     try:
-        return bool(h and h.record_path(own_id(s), s.get("cwd")))
+        return bool(h and h.record_path(own_id(s), s.cwd))
     except OSError:
         return False
 
@@ -311,13 +270,13 @@ def _named_id(gatherer: str, channel: str) -> Optional[str]:
     return row[0] if row else None
 
 
-def own_id(s: dict) -> str:
-    """The harness's own id for the session `s` (a row of the table) -- what it is resumed, renamed and found by in the
-    harness's own records: `harness_id` where its first call named it (codex's thread, agy's conversation, kept under
-    the session's id: `ag --channel`), as the gatherer has it where the row does not yet; else the session's id."""
-    if s.get("harness_id"):
-        return s["harness_id"]
-    return (picks_id(s.get("harness")) and _named_id(s["gatherer"], s["session_id"])) or s["session_id"]
+def own_id(s: Agent) -> str:
+    """The harness's own id for the agent `s` -- what it is resumed, renamed and found by in the harness's own records:
+    `harness_id` where its first call named it (codex's thread, agy's conversation, kept under the session's id: `ag
+    --channel`), as the gatherer has it where the row does not yet; else the session's id."""
+    if s.harness_id:
+        return s.harness_id
+    return (picks_id(s.harness) and _named_id(s.group, s.id)) or s.id
 
 
 def _why(session_id: str) -> Optional[str]:
@@ -329,14 +288,6 @@ def _why(session_id: str) -> Optional[str]:
         return None
     said = [l.strip()[4:] for l in lines if l.startswith("ag: ")]
     return said[-1] if said else None
-
-
-def known_role(role: str) -> bool:
-    """Whether `role` is one a session may have: one of ROLES, or an app's actor's (app_agents.py's `role_of`): the
-    actor an app started, {"app": name, "key": instance}, or one from before it was an app, {"<name>": key}."""
-    if role in ROLES:
-        return True
-    return roles.role_of({"role": role}) is not None
 
 
 def new_gatherer(name: str) -> dict:

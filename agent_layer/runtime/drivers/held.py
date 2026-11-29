@@ -2,7 +2,7 @@
 under one (galaxia/core/clients/supervisor.py's `current`), an agent's terminal and its headless process are the
 supervisor's -- it drains each into a ring and keeps its exit status -- and the drivers reach them over its socket, so
 the agent service can restart without ending any agent. Without one (the platform's own process, a test's daemon),
-the drivers hold them themselves, as before (home_kit's ptys, subprocess).
+the drivers hold them themselves, as before (the runtime's ptys, subprocess).
 
     active()                  whether this process holds its agents through a supervisor
     spawn(argv, env, cwd, ...)  a process started by the supervisor: a terminal (`size`) or pipes, `keep_fd` passed on to
@@ -23,7 +23,7 @@ import subprocess
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from galaxia.core.clients import supervisor as sv
-from home_kit import ptys
+from agent_layer.runtime import ptys
 
 from .terminal import Terminal
 

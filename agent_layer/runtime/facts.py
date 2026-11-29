@@ -25,8 +25,9 @@ import threading
 import time
 from typing import Dict, Iterable, List, Optional
 
+from galaxia.agents.model.records import Agent
 from agent_layer.runtime import actions
-from home_kit import store
+from galaxia.agents.store import db as store
 
 SESSION_MADE, SESSION_STATE, SESSION_DISCARDED = "session_made", "session_state", "session_discarded"
 FACTS = (SESSION_MADE, SESSION_STATE, SESSION_DISCARDED)
@@ -40,12 +41,14 @@ _writer: Optional[threading.Thread] = None
 _writer_lock = threading.Lock()
 
 
-def made(gatherer: str, channel: str, row: dict, adopted: bool = False) -> None:
+def made(gatherer: str, channel: str, agent: Agent, adopted: bool = False) -> None:
     _put(gatherer, channel, SESSION_MADE, adopted=adopted,
-         **{k: row.get(k) for k in ("harness", "cwd", "permission_mode", "model", "role", "over")})
+         **{k: row.get(k) for k in ("harness", "cwd", "permission_mode", "model", "role", "over")
+            for row in [agent.session()]})
 
 
-def state(gatherer: str, channel: str, row: dict) -> None:
+def state(gatherer: str, channel: str, agent: Agent) -> None:
+    row = agent.session()
     _put(gatherer, channel, SESSION_STATE, **{k: row.get(k) for k in STATE_FIELDS})
 
 
@@ -78,8 +81,8 @@ def _write_all() -> None:
             _waiting.task_done()
 
 
-def keep_all_once(rows: Iterable[dict]) -> int:
-    """The sessions `rows` (the runtime's table) given their facts, once for a home: each one's `session_made` and
+def keep_all_once(agents: Iterable[Agent]) -> int:
+    """The agents `agents` (the store's) given their facts, once for a home: each one's `session_made` and
     `session_state` as its row now says, put in by ag in one call per group. -> how many sessions were given them (0
     once done before). A group ag will not take them for is said in the platform's log and left; the rest are kept."""
     conn = store.write(KEPT_ALL)
@@ -90,7 +93,7 @@ def keep_all_once(rows: Iterable[dict]) -> int:
     finally:
         conn.close()
     by_group: Dict[str, List[dict]] = {}
-    for row in rows:
+    for row in (a.session() for a in agents):
         made = actions._event(SESSION_MADE, seq=next(_order), adopted=False,
                               **{k: row.get(k) for k in ("harness", "cwd", "permission_mode", "model", "role", "over")})
         now = actions._event(SESSION_STATE, seq=next(_order), **{k: row.get(k) for k in STATE_FIELDS})

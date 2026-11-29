@@ -792,7 +792,7 @@ class WritersTest(unittest.TestCase):
     def setUp(self):
         from datetime import datetime, timezone
         import sqlite3
-        from home_kit import home as platform_home
+        from galaxia.agents.store import home as platform_home
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.saved = platform_home.point_at(self.tmp.name)    # Galaxia's home; ag's its ag/

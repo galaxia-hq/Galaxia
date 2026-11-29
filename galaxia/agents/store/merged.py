@@ -1,7 +1,7 @@
 """Groups merged into another (groups.py's `merge`): each is gone from the platform -- its actors, folders and apps are
 the other group's now -- while ag's own directory for it is kept (its config, the database it had before `ag home
 merge`), as an actor of it may still run under it until it restarts. Kept in the agent layer's own database
-(home_kit's store: agent.db), so every Galaxia platform on this home leaves it out (data.py's `gatherer_names`). Table
+(the store's db.py: agent.db), so every Galaxia platform on this home leaves it out (data.py's `gatherer_names`). Table
 `merged_groups`, one row per group merged:
 
     gatherer    its name
@@ -12,7 +12,7 @@ import sqlite3
 from datetime import datetime, timezone
 from typing import Dict
 
-from home_kit import store
+from galaxia.agents.store import db as store
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS merged_groups (
     gatherer   TEXT PRIMARY KEY,

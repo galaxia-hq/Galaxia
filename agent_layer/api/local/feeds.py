@@ -11,8 +11,8 @@ from typing import List, Optional
 
 from agent_layer.state.follow import Follower
 
-from ..errors import NotFound
-from ..types import ActorState, Change
+from galaxia.agents.model.errors import NotFound
+from galaxia.agents.model.types import ActorState, Change
 from .parts import AgentParts
 
 

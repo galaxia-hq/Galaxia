@@ -3465,6 +3465,38 @@ agent's start.
   `ag actors new` lets a coordinator start outside its scope, and anything else a coordinator does that its scope
   does not bound.
 
+As built (step 19b, phases 1-2: the model and the store):
+
+- *The model* (`galaxia/agents/model/`, the standard library alone; tests/test_layers.py: it imports nothing else):
+  AgentAPI's types, errors, roles, contributions and the application's side moved out of `api` with `git mv`
+  (types.py, errors.py, roles.py, contributions.py, application.py), and records.py, new: `Agent`, `Attachment`,
+  `Watch`. The runtime, state and coordination import them there, so no part imports `api` any more (the cycles
+  runtime <-> api, state <-> api, coordination <-> api gone); `agent_layer.api` names them for the application, which
+  imports nothing else of galaxia's agents; calls.py is generated against the model; ACTOR_VAR and PLATFORM_VAR are
+  the model's.
+- *The store* (`galaxia/agents/store/`): home_kit moved there whole (db.py, home.py, own.py; its ptys.py the runtime's)
+  and the agent layer's own tables each with one owner, typed in and out: agents.py (the `sessions` table: add, get,
+  every, change, attach, set_over, left_running, discard -- the SQL of sessions.py, registry.py, runner.py, groups.py
+  and coordination.py on it, gone from them), watches.py (coordination's watches), merged.py (runtime/merges.py). The
+  runtime keeps `Agent` records (the registry, the runner, launch, the drivers, the facts); its answers to the rest of
+  the agent layer -- the registry's `list`, `sessions.stored()` -- and AgentAPI's session rows and the contributions'
+  `launch` are `Agent.session()`, the row as before, until phases 3 and 5 type their readers too.
+- *A role and an attachment*: the agents table's `role` is the agent layer's own (coordinator, or none), and the app's
+  instance an agent is attached to is `app` and `app_instance`, new columns, taken out of the roles that held them
+  once as the columns are added (`_split`, the store's schema upgrade of its own table; the old form {"<name>": key}
+  taken as {"app": name, "key": key}). AgentAPI says the two as one `role`, as before (roles.py's `parse`,
+  `Agent.session()`), so the application and the page are unchanged; one kept in the old form is said in the new one.
+- *A group's members, one record*: the log's `group` records (store/groups.py, read through one connection kept open,
+  asked again only once `PRAGMA data_version` says another connection committed). An agent's group is its channel's
+  latest record; the row's `gatherer` is the group it was started in (`Agent.started_in`), never moved by a move
+  (the table's `on_move` leaves it), renamed by a merge. placement.py reads its groups there; a move reads an app's own
+  agents before ag's records of it.
+- *Live update*: `galaxia restart --agents --context --hooks --web`, the supervisor unchanged; AgentAPI's protocol
+  stays 4. The new agent service adds the two columns and splits the roles as it first opens agents.db (one-way: the
+  old code would read an app's agent's attachment as no role). home_kit/ is gone from the tree (a `__pycache__` left in
+  it by a pull is harmless: no module imports it). agent_layer/runtime/edit_guard.py stays where it is: running Claude
+  Code agents attached to an app run it by its path (their --settings), before every edit.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

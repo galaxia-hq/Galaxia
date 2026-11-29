@@ -38,8 +38,8 @@ from typing import Any, Dict, Iterator, Optional
 
 from . import callbacks, loopback, wire
 from .calls import Calls
-from .errors import AgentAPIError, Gone, Refused
-from .types import Ring, typed
+from galaxia.agents.model.errors import AgentAPIError, Gone, Refused
+from galaxia.agents.model.types import Ring, typed
 
 ENV = loopback.ENV                  # GALAXIA_AGENT_API: how the platform reaches its agents, over its default (`mode`)
 SOCKET, IN_PROCESS, LOOPBACK, SUPERVISED = "socket", "in-process", loopback.LOOPBACK, "supervised"

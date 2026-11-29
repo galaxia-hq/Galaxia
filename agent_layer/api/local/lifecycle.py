@@ -29,8 +29,8 @@ from agent_layer.log import data, home_index
 from agent_layer.runtime import actions, launch, migrating, sessions
 from agent_layer.state import live
 
-from ..errors import Refused
-from ..types import Ring, Version
+from galaxia.agents.model.errors import Refused
+from galaxia.agents.model.types import Ring, Version
 from .parts import AgentParts
 from .today import today_errors
 

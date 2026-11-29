@@ -11,12 +11,12 @@ import threading
 import time
 from typing import Optional
 
-from agent_layer.api.application import Application, NoApplication
+from galaxia.agents.model.application import Application, NoApplication
 from agent_layer.coordination import coordination, folders
 from agent_layer.log import data
 from agent_layer.runtime import sessions
 
-from ..contributions import ContributionsProvider
+from galaxia.agents.model.contributions import ContributionsProvider
 from .parts import AgentParts
 from .rings import RingsHub
 
@@ -45,9 +45,9 @@ def build(live_updates: bool, contributions: Optional[ContributionsProvider] = N
           application: Optional[Application] = None):
     """The agent side, made: the hub every change is rung on, the call log, the agents kept between reads of the home
     (when live), the sessions started from the platform -- each agent given at launch what the application contributes
-    (`contributions`: agent_layer/api/contributions.py; None, nothing) -- and coordination, which reads the
+    (`contributions`: galaxia/agents/model/contributions.py; None, nothing) -- and coordination, which reads the
     application's records and tells it of changes of groups through `application`, its side
-    (agent_layer/api/application.py; None: the agent layer alone). A LocalAgentAPI over them."""
+    (galaxia/agents/model/application.py; None: the agent layer alone). A LocalAgentAPI over them."""
     from . import LocalAgentAPI
     calls, hub = CallLog(), RingsHub()          # each change rung kept for the application's hub (`rings`)
     hub.on_llm = calls.changed

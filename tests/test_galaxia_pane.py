@@ -29,7 +29,7 @@ from galaxia_interface import definition  # noqa: E402
 from galaxia_interface.errors import Refused  # noqa: E402
 from galaxia_interface.manifest import load, parse  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
-from home_kit.home import db_path  # noqa: E402
+from galaxia.agents.store.home import db_path  # noqa: E402
 
 PANE = [c for c in definition.SYSTEM.values() if c.capability == "chat"    # an agent's pane (the shell's apps':
         and c.where != definition.PANEL]                                  # test_galaxia_shell.py), served by the
@@ -516,7 +516,7 @@ class PlatformTest(HomeBase):
         self.cancel(sid)
 
     def test_its_own_now_is_what_the_home_lists(self):
-        from agent_layer.api.types import AgentNow
+        from galaxia.agents.model.types import AgentNow
 
         def listed(channel):
             home = self.d.get("/api/home")

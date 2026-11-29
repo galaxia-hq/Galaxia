@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from agent_layer.runtime import actions  # noqa: E402
 from application_layer.testing.apps import until  # noqa: E402
 from application_layer.testing.home import HomeBase  # noqa: E402
-from home_kit.home import db_path  # noqa: E402
+from galaxia.agents.store.home import db_path  # noqa: E402
 
 
 class ActionsTest(HomeBase):
@@ -81,7 +81,7 @@ class ActionsTest(HomeBase):
         gone = os.path.join(self.tmp.name, "gone")
         os.makedirs(gone)
         said = io.StringIO()
-        from home_kit import home
+        from galaxia.agents.store import home
         with unittest.mock.patch.object(home, "HOME", gone), unittest.mock.patch.object(actions, "AGAIN_SECONDS", 0.05), \
                 redirect_stderr(said):
             started = time.time()
