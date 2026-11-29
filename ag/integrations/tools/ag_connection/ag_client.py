@@ -6,7 +6,9 @@ Python (ag_client.ts is the same for plugins in Node or Bun).
 
 Where GALAXIA_CONTEXT_SOCKET names the home's context server (a Galaxia home's:
 galaxia/agents/context/server.py, which the supervisor runs, one for every
-harness), it connects there -- on first use, again once the connection has
+harness) -- the home AG_HOME is in, its socket where that home keeps it, never
+another's (`socket_path`: a test run in an agent's shell, on a home of its own,
+never reaches the agent's) -- it connects there -- on first use, again once the connection has
 ended -- and sends each request as one JSON line, matching each answer line to
 its request by id, in whatever order they come (the server answers sessions
 side by side). Otherwise it starts a server of its own, `python -m
@@ -43,6 +45,16 @@ def home() -> str:
     """The context manager's home, as the server will see it: AG_HOME, or ~/.ag."""
     return os.path.abspath(os.path.expanduser(os.environ.get("AG_HOME") or "~/.ag"))
 
+
+def socket_path() -> Optional[str]:
+    """The home's context server's socket, where GALAXIA_CONTEXT_SOCKET names it and it is the one of the home AG_HOME
+    is in (Galaxia's home holds ag's as its ag/: galaxia/core/home.py's `context_socket`); else None."""
+    given, ag_home = os.environ.get(SOCKET_ENV), os.environ.get("AG_HOME")
+    if not given or not ag_home:
+        return None
+    from galaxia.core import home as homes
+    return given if given == homes.context_socket(os.path.dirname(home())) else None
+
 TIMEOUT = 300.0
 LIMIT = 1 << 30                                   # the longest line: a whole history, as JSON
 SOCKET_ENV = "GALAXIA_CONTEXT_SOCKET"             # the home's context server (module doc)
@@ -61,7 +73,7 @@ class AgClient:
         self.ids = itertools.count(1)
         self.starts: List[float] = []
         self.reader: Optional[asyncio.Task] = None
-        self.socket_path = os.environ.get(SOCKET_ENV) or None
+        self.socket_path = socket_path()
         self.writer: Optional[asyncio.StreamWriter] = None
         self.asked: Dict[int, dict] = {}              # a read waiting on the socket: what to tell of it, cut off
         self.gaps: List[dict] = []                    # reads cut off, told once connected again

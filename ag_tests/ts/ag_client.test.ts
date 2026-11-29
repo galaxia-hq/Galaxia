@@ -4,7 +4,7 @@
 // a stand-in on a socket of the test's. Run: node --test.
 
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { type Server, type Socket, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,13 +12,16 @@ import { createInterface } from "node:readline";
 import { test } from "node:test";
 
 process.env.GALAXIA_CONTEXT_SOCKET = ""; // (set per test, before each client is made)
-const { AgClient, SOCKET_ENV } = await import("../../ag/integrations/tools/ag_connection/ag_client.ts");
+const { AgClient, SOCKET_ENV, contextSocket } = await import("../../ag/integrations/tools/ag_connection/ag_client.ts");
 
 type Line = Record<string, any>;
-/** A stand-in context server on a socket of its own: what it was sent, as lines, and as raw text. */
+/** A stand-in context server on the socket of a home of its own (AG_HOME its ag/, as an agent's environment has it):
+ * what it was sent, as lines, and as raw text. */
 function stand(answer: (line: Line, socket: Socket) => void) {
 	const dir = mkdtempSync(join(tmpdir(), "agc-"));
-	const path = join(dir, "c.sock");
+	mkdirSync(join(dir, "run"));
+	const path = join(dir, "run", "context.sock");
+	process.env.AG_HOME = join(dir, "ag");
 	const got: Line[] = [];
 	const raw: string[] = [];
 	const sockets: Socket[] = [];
@@ -75,8 +78,24 @@ test("answers come in any order", async () => {
 	}
 });
 
+test("only its own home's socket: another's named is not used, a server of its own over stdio in its place", () => {
+	const dir = mkdtempSync(join(tmpdir(), "agc-"));
+	try {
+		process.env.AG_HOME = join(dir, "ag");
+		process.env[SOCKET_ENV] = "/elsewhere/run/context.sock"; // (an agent's, inherited by a test of its own home)
+		assert.equal(contextSocket(), "");
+		assert.equal(new AgClient("t").socketPath, "");
+		process.env[SOCKET_ENV] = join(dir, "run", "context.sock");
+		assert.equal(contextSocket(), join(dir, "run", "context.sock"));
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
 test("no server there: {error} at once, never a wait", async () => {
-	process.env[SOCKET_ENV] = join(tmpdir(), `agc-none-${process.pid}.sock`);
+	const dir = mkdtempSync(join(tmpdir(), "agc-"));
+	process.env.AG_HOME = join(dir, "ag");
+	process.env[SOCKET_ENV] = join(dir, "run", "context.sock");
 	const c = new AgClient("t");
 	const t0 = Date.now();
 	const got = await c.request("rewrite", { gatherer: "g", events: [] });

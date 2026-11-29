@@ -3,7 +3,8 @@
  * run in Node or Bun (ag_client.py is the same for hooks in Python). Where
  * GALAXIA_CONTEXT_SOCKET names the home's context server (a Galaxia home's:
  * galaxia/agents/context/server.py, which the supervisor runs, one for every
- * harness), it connects there -- on first use, again once the connection has
+ * harness) -- the home AG_HOME is in, its socket where that home keeps it,
+ * never another's (`contextSocket`) -- it connects there -- on first use, again once the connection has
  * ended; otherwise it starts `python -m ag.ag_harness.server` on first use,
  * again if it has exited, over its stdin and stdout. Either way it sends one
  * JSON line per request and matches each answer line to its request by id,
@@ -25,9 +26,10 @@
  */
 
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdirSync, openSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, openSync, realpathSync } from "node:fs";
 import { type Socket, createConnection } from "node:net";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -39,6 +41,29 @@ export const SOCKET_ENV = "GALAXIA_CONTEXT_SOCKET"; // the home's context server
 const CONNECT_WAIT_MS = 1_000;
 const READS = new Set(["read", "rewrite", "compaction"]); // what is told as a gap when cut off
 const GAPS_KEPT = 100;
+
+const SOCKET_MAX = 104; // sun_path's size on macOS (Linux: 108), its NUL among them
+
+/** The home's context server's socket, where GALAXIA_CONTEXT_SOCKET names it and it is the one of the home AG_HOME is
+ * in (Galaxia's home holds ag's as its ag/; its socket where galaxia/core/home.py's `context_socket` puts it); else "". */
+export function contextSocket(env: NodeJS.ProcessEnv = process.env): string {
+	const given = env[SOCKET_ENV] || "";
+	if (!given || !env.AG_HOME) return "";
+	const home = dirname(resolve(env.AG_HOME.replace(/^~(?=$|\/)/, homedir())));
+	const sock = join(home, "run", "context.sock");
+	let real = home;
+	try {
+		real = realpathSync(home);
+	} catch {
+		return "";
+	}
+	let expected = sock;
+	if (Buffer.byteLength(join(real, "run", "context.sock")) >= SOCKET_MAX) {
+		const key = createHash("sha256").update(real).digest("hex").slice(0, 16);
+		expected = join(tmpdir(), `galaxia-${key}-context.sock`);
+	} else if (Buffer.byteLength(sock) >= SOCKET_MAX) expected = join(real, "run", "context.sock");
+	return given === expected ? given : "";
+}
 
 export type Answer = Record<string, any>;
 type Pending = { resolve: (a: Answer) => void; timer: ReturnType<typeof setTimeout>; gap?: Answer };
@@ -52,7 +77,7 @@ export class AgClient {
 	private socket?: Socket;
 	private connecting?: Promise<string | undefined>;
 	private gaps: Answer[] = [];
-	readonly socketPath = process.env[SOCKET_ENV] || "";
+	readonly socketPath = contextSocket();
 
 	readonly harness: string;
 	readonly timeoutMs: number;

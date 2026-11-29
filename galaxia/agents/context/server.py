@@ -33,7 +33,8 @@ from galaxia.core import home as homes
 NAME = "context"                   # its name in the supervisor
 LOG = "context-server.log"         # in the home's logs/
 ENV = "GALAXIA_CONTEXT_SOCKET"     # where a harness's client finds it (ag_client.py, ag_client.ts)
-START_WAIT = 15.0                  # how long `ensure` waits for one it started to answer
+START_WAIT = 3.0                   # how long `ensure` waits for one it started to answer, at most: the agent service's
+#                                    start waits on it no longer (its clients answer {"error"} until it does)
 STOP_WAIT = 10.0                   # how long the supervisor gives it to answer what it has, at its stop
 IDLE = 600.0                       # a group's worker unused this long is let go of (started again on its next request)
 LIMIT = 1 << 30                    # the longest line: a whole history, as JSON

@@ -46,17 +46,28 @@ class Stand:
 
 class SocketClientTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="agcs-")
-        self.path = os.path.join(self.tmp, "c.sock")
-        self.saved = os.environ.get(ag_client.SOCKET_ENV)
-        os.environ[ag_client.SOCKET_ENV] = self.path
+        self.tmp = tempfile.mkdtemp(prefix="agcs-")            # a home of its own: its socket where it keeps it
+        os.makedirs(os.path.join(self.tmp, "run"))
+        self.path = os.path.join(self.tmp, "run", "context.sock")
+        self.saved = {k: os.environ.get(k) for k in (ag_client.SOCKET_ENV, "AG_HOME")}
+        os.environ.update({ag_client.SOCKET_ENV: self.path, "AG_HOME": os.path.join(self.tmp, "ag")})
 
     def tearDown(self):
-        if self.saved is None:
-            os.environ.pop(ag_client.SOCKET_ENV, None)
-        else:
-            os.environ[ag_client.SOCKET_ENV] = self.saved
+        for k, v in self.saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
         shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_only_its_own_home_s_socket_is_used(self):
+        """Another home's socket named (an agent's, inherited by a test on a home of its own): not used -- a server of
+        its own over stdio in its place."""
+        os.environ[ag_client.SOCKET_ENV] = "/elsewhere/run/context.sock"
+        self.assertIsNone(ag_client.socket_path())
+        self.assertIsNone(ag_client.AgClient("t").socket_path)
+        os.environ[ag_client.SOCKET_ENV] = self.path
+        self.assertEqual(ag_client.socket_path(), self.path)
 
     def run_with(self, answer, test):
         async def main():

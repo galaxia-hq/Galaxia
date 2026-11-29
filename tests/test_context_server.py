@@ -109,10 +109,12 @@ class ContextServerTest(unittest.TestCase):
 
     def test_the_agent_layer_asks_it_for_a_build(self):
         self.ask(("rewrite", {"gatherer": "g", "properties": {"channel": "c1"}, "events": events(2, "a")}))
-        got = context.ask({"op": "build", "gatherer": "g", "properties": {"channel": "c1"}, "min_messages": 1})
+        got = context.ask({"op": "build", "gatherer": "g", "properties": {"channel": "c1"}, "min_messages": 1},
+                          self.home)
         self.assertIsInstance(got, dict)
         self.assertNotIn("error", got)
-        self.assertIn("error", context.ask({"op": "build", "gatherer": "none-such", "properties": {}}))
+        self.assertIn("error", context.ask({"op": "build", "gatherer": "none-such", "properties": {}}, self.home))
+        self.assertIsNone(context.ask({"op": "build", "gatherer": "g", "properties": {}}, self.tmp))   # another's
 
     def test_a_gap_is_logged_in_the_read_log(self):
         self.ask(("rewrite", {"gatherer": "g", "properties": {"channel": "c1"}, "events": events(2, "a")}))

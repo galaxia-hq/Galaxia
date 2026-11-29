@@ -37,7 +37,7 @@ from typing import Dict, List, Optional, Tuple
 from galaxia.agents import harnesses
 from agent_layer.log import data, readings
 from agent_layer.runtime import sessions
-from home_kit import store
+from home_kit import home, store
 
 CHANNEL = data.CHANNEL
 PREVIEW = 300               # the characters of an event's words the outline carries
@@ -390,7 +390,7 @@ def build(gatherer: str, channel: str) -> dict:
     from galaxia.agents.context import client as context
     try:
         answer = context.ask({"op": "build", "gatherer": gatherer, "properties": {"channel": channel},
-                              "min_messages": BUILD_MESSAGES})
+                              "min_messages": BUILD_MESSAGES}, home.GALAXIA)
     except context.ContextUnreachable as exc:
         raise HistoryError(f"could not ask the context server: {exc}") from None
     if answer is not None:
