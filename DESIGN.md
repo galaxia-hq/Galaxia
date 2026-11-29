@@ -1897,7 +1897,8 @@ script's calls each with its own result), each file touch the event's `reading` 
 git's changes of the same kind to the file by other calls with when and whether in this session, the work trees git
 made it is in -- by this call, the session's own -- from `git`, files.py's `_git` moved there with git_found.py);
 and `calls`: a call's file touches by their ids, wherever stored (an older gatherer's, copied in after the rest).
-**The backend's files** (apps/chat/backend/src/view/files.ts, files.py's `_pass` for one turn): the turn's events
+**The backend's files** (apps/chat/backend/src/view: files.ts the pass -- files.py's `_pass` for one turn --,
+files-read.ts a turn's events read, file-lines.ts, file-record.ts, file-readings.ts): the turn's events
 read with the session's directory, the notes stored ahead of its message, the touches of its calls by their ids,
 results that came after its end looked for through LATE_TURNS (2) turns, the answer's pieces not stored yet (the
 latest turn); then the pass -- the lines known of each file, an edit not checked placed among them, a change counted
