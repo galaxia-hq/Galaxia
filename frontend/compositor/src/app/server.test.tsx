@@ -14,6 +14,12 @@ describe("the page's own parts, as its build draws them", () => {
       expect(box.querySelector(`#${id}`), id).not.toBeNull();
     expect(box.querySelector(".about-wrap > #about-btn .brand-mark > svg.ag-logo")).not.toBeNull();
     expect(box.querySelector(".side > .list-top > #list-btns")).not.toBeNull();
+    expect([...box.querySelector(".side")!.children].map((e) => e.className)).toEqual([
+      "list-top",
+      "side-grip",
+      "rail-grip",
+    ]);
+    expect([...box.querySelector(".layout")!.children].map((e) => e.className)).toEqual(["side", "list-edge", "work"]);
     const here = box.querySelector("#panes > #pane-here")!;
     expect([...here.querySelectorAll("[id]")].map((e) => e.id)).toEqual([
       "pane-head",

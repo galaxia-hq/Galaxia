@@ -185,19 +185,13 @@ export function start(): void {
     (x) => x - side.getBoundingClientRect().left,
   );
   // the folded rail's own width (--rail-w), its right edge dragged as the list's is: 76px at the least, 360px at the most
-  const railGrip = Object.assign(document.createElement("div"), {
-    className: "rail-grip",
-    title: "Drag to resize · double-click to reset",
-  });
-  railGrip.setAttribute("aria-hidden", "true");
-  side.append(railGrip);
+  // (its grip, and the hidden list's edge, as the page's build drew them: app/Chrome.tsx)
+  const railGrip = side.querySelector<HTMLElement>(":scope > .rail-grip")!;
   widthGrip(railGrip, "ag-platform-rail-width", root, "--rail-w", 76, (x) =>
     Math.min(360, x - side.getBoundingClientRect().left),
   );
   if (!snap()) {
-    const edge = Object.assign(document.createElement("div"), { className: "list-edge" });
-    edge.setAttribute("aria-hidden", "true");
-    side.after(edge);
+    const edge = side.nextElementSibling as HTMLElement; // (.list-edge)
     const at = (ev: PointerEvent) => {
       pointerAt.x = ev.clientX;
       pointerAt.y = ev.clientY;

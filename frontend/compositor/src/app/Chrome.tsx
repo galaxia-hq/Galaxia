@@ -56,7 +56,7 @@ function TopBar() {
 }
 
 /** The left column -- the list of actors, the Sidebar's (apps/sidebar: its frame put here, features/layout/slots.ts),
- * the page's hide button over its corner, its grip -- and the work area: the apps' panels' top row, the panes, the
+ * the page's hide button over its corner, its grips -- the hidden list's edge, and the work area: the apps' panels' top row, the panes, the
  * page's own first (its parts by id: the page's tests and the reader's own views know it by them). */
 function Layout() {
   return (
@@ -72,7 +72,11 @@ function Layout() {
           aria-orientation="vertical"
           title="Drag to resize · double-click to reset"
         ></div>
+        {/* the folded rail's own grip (features/layout/side.ts: shown while folded) */}
+        <div className="rail-grip" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
       </div>
+      {/* the hidden list's edge at the page's left: the pointer on it slides the list out (side.ts: while hidden) */}
+      <div className="list-edge" aria-hidden="true"></div>
       <div className="work">
         {/* the well under every panel (features/layout/work.ts: shown once the work area is placed) */}
         <div className="lay-well"></div>
