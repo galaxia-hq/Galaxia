@@ -192,8 +192,12 @@ export class AppPane {
     } else {
       this.node.append(this.frame);
       const parts = this.parts,
-        mount = (this.partsMount = mountIn(this.node));
-      flushSync(() => mount.render(createElement(PanelParts, { parts, acts })));
+        mount = (this.partsMount = mountIn(this.node)),
+        drawn = createElement(PanelParts, { parts, acts });
+      // drawn at once -- but the side's and the corner's, whose parts their slot never shows (slots.css): with the
+      // page's next draw, not before its first
+      if (app.slot === "side" || app.slot === "corner") mount.render(drawn);
+      else flushSync(() => mount.render(drawn));
     }
     this.offChange = contributions.onChange?.(() => this.drawMore()) || (() => {});
     openPanes.add(this);

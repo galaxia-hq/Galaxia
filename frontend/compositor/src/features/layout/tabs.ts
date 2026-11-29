@@ -27,7 +27,7 @@ import { flushSync } from "react-dom";
 import { createElement, type DragEvent as ReactDragEvent } from "react";
 import { create } from "zustand";
 import { ITEM_DRAG, ITEM_TYPE } from "../../core/features/contributions";
-import { mountIn } from "../../core/ui/mounts";
+import { mountIn, type Mount } from "../../core/ui/mounts";
 import { BarDrag } from "./bar-drag";
 import { sameMap, snapshot, type CellLook } from "./tab-map";
 import { BAR, TabBar, type BarActs, type BarState, type BarStore } from "./TabBar";
@@ -119,10 +119,10 @@ export class Tabs {
     // in the page's top bar, beside its logo (its #tab-slot); with none (a test's bare page), over the work area
     this.slot = document.getElementById("tab-slot");
     this.place = this.slot ?? work;
-    const bar = this.bar,
-      acts = this.acts();
-    flushSync(() => mountIn(this.place).render(createElement(TabBar, { bar, acts })));
+    this.mount = mountIn(this.place); // (drawn as it is first drawn: draw)
   }
+  private readonly mount: Mount;
+  private drawnOnce = false;
 
   // what the bar's parts do (TabBar.tsx)
   private acts(): BarActs {
@@ -496,7 +496,12 @@ export class Tabs {
     const sig = JSON.stringify([looks, many]);
     if (this.sig === sig) return;
     this.sig = sig;
-    flushSync(() => this.bar.setState({ looks, many })); // (TabBar.tsx: each tab by its id)
+    flushSync(() => {
+      this.bar.setState({ looks, many }); // (TabBar.tsx: each tab by its id)
+      if (this.drawnOnce) return;
+      this.drawnOnce = true;
+      this.mount.render(createElement(TabBar, { bar: this.bar, acts: this.acts() }));
+    });
   }
 
   private tab(): Tab {
