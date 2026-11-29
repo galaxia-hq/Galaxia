@@ -108,7 +108,7 @@ async function route(page: Page, app: string): Promise<Routed> {
           args = c.args || {};
         asked.set(id, { call, args });
         const go: CallGo = {
-          pass: () => server.send(m),
+          pass: (own) => server.send(own ? JSON.stringify({ ...c, args: own }) : m),
           answer: (value) => ws.send(JSON.stringify({ reply: id, value: value ?? null })),
           refuse: (kind, message) => ws.send(JSON.stringify({ reply: id, error: kind, message })),
           stream: (item) => {

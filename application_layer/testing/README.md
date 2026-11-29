@@ -233,6 +233,21 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
    expect(held.map((c) => c.args.text)).toEqual(["hello"]);
    ```
 
+   And the page's own connection (its WebSocket, `/_galaxia/ws`: the system tier's calls, which the compositor makes)
+   routed through the test, once for a page (`connection.ts`'s `pageRouted`, which `fakePanelSocket` adds to too: two
+   routes of one WebSocket do not combine): `opensAs` (the page's opens of an app's instance, `apps.open`: answered by
+   the test, passed on with arguments of its own, or as they came) and `appsListedAs` (its lists of the apps found and
+   of a group's instances, `apps.list`, changed on their way back) -- or, for any other call, `pageRouted(page)`'s
+   `calls`, `changes` and `replies`:
+
+   ```ts
+   await opensAs(page, (args, go) => {
+     if (args.app !== "files" || args.folder) return false;               // passed on as it came
+     go.pass({ ...args, folder: repo });                                  // passed on with a folder of the test's
+     return true;
+   });
+   ```
+
    `home.ts` has the home's actors, `open` and `openActor`. `app-panels.ts` has `alone` (an app opened with no agent of
    its own) and `pickTheme` (the page's theme picked as the user picks it, in Settings: Galaxia's own app).
 
