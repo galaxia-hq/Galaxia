@@ -1,5 +1,5 @@
 // WHAT A PANE SAYS BEFORE ITS DATA HAS COME: after a reload, till the home has come, the pane is not known to be empty --
-// it says "Loading…", never "No actors yet" (features/page/main-view.ts's renderPane); and Chat drawn before both its
+// it says "Loading…", never "No actors yet" (features/layout/main-view.ts's renderPane); and Chat drawn before both its
 // files and the server's view of the conversation have come (a reload, an actor shown for the first time) says
 // "Loading…", not that its view failed (apps/chat's chat/view.ts's turnsOf: no turns yet). A pane minimized says "Loading…"
 // till its last two lines have come (apps/chat's chat/files-view.ts's linesDue), not its strip drawn without them, which

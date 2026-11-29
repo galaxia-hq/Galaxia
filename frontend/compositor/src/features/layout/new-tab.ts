@@ -18,7 +18,7 @@
 // a word, and ⌃T is a harness's own key. A Browser panel's page keeps the app's ⌘T and ⌘W for its own tabs, as in
 // Chrome. From the Launcher's frame they come as the panel kit hands a frame's keys to the page (its `_key`).
 import * as prefs from "../../core/prefs";
-import { snap, state } from "./link";
+import { snap, state } from "./common";
 import { drawSettingsPage, keepIn, SETTINGS } from "./settings-page";
 import { newTabNow, newTabSlot } from "./slots";
 import { workPlacer } from "./work-area";

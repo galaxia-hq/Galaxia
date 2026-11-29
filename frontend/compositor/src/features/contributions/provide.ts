@@ -1,14 +1,12 @@
-// What the contributions do for the other features (core/features/contributions.ts): filled as the page starts
-// (app/start.ts), before any feature starts.
+// What the contributions do for the other features: the commands offered in the menu of a point (offeredAt), told
+// each time what is contributed changes, a contribution icon as a node.
 import { contributionIcon } from "@galaxia/ui/contribution-icons";
-import { contributions, provide } from "../../core/features";
 import { offeredAt } from "./points";
 import { onChange } from "./store";
 
-export function provideContributions(): void {
-  provide(contributions, {
-    at: offeredAt,
-    onChange,
-    icon: (name, size) => contributionIcon(name, size),
-  });
-}
+// (each a call made as it is when called: a module of an import cycle may not have run yet when this one does)
+export const contributions = {
+  at: (...a: Parameters<typeof offeredAt>) => offeredAt(...a),
+  onChange: (fn: () => void) => onChange(fn),
+  icon: (name: string, size?: number): Element | null => contributionIcon(name, size),
+};

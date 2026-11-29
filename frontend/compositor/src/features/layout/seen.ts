@@ -2,16 +2,20 @@
 // of actors is the Sidebar's (apps/sidebar, its frame following the home itself): each home the page reads or the stream
 // sends taken into the page's state, its actors keyed, the tasks taken from whichever answer is newest; what the reader
 // looks at in the page's panes and panels kept as seen, by the server.
-import { apps, galaxia } from "../../core/features";
+import { galaxia } from "../../core/features";
+import { apps } from "../apps/provide";
 import { appItem, key } from "../../core/model/keys";
 import { newerTasks } from "../../core/model/home-read";
 import * as prefs from "../../core/prefs";
 import { appsAtWork } from "./app-panels";
 import { appsFollowHome, appsGone } from "./group-apps";
-import { L, isAt, panes, renderAgents, snap, state } from "./link";
+import { isAt, frames, renderAgents, snap, state } from "./common";
 import { isAway, openActors } from "./open";
 import { placeSlots } from "./slots";
 import type { Actor, PageHome } from "./types";
+import * as pageData from "./page-data";
+import * as appOwnActors from "../apps/app-actors";
+import * as settingsApp from "../apps/settings-app";
 
 // ------------------------------------------------------------------ finished, not yet looked at
 // When the reader last looked at each actor: its `last` (data.py: its latest activity, in the server's clock) at that
@@ -76,7 +80,7 @@ async function tellSeen(looked: Look[]): Promise<boolean> {
     await galaxia.system.home.seen(looked as unknown as unknown[]);
     return true;
   } catch (err) {
-    L.data.setLive(`Not saved: ${(err as Error).message}`);
+    pageData.setLive(`Not saved: ${(err as Error).message}`);
     return false;
   }
 }
@@ -98,8 +102,8 @@ export function takeHome(home: PageHome): void {
       a.key = key(g.name, a.channel);
       if (a.last_user_message) {
         // an app's words: the user's -- and what in the app they are about
-        a.asked_of = L.appActors.appAskedOf(a.last_user_message);
-        a.last_user_message = L.appActors.appAsked(a, a.last_user_message) ?? null;
+        a.asked_of = appOwnActors.appAskedOf(a.last_user_message);
+        a.last_user_message = appOwnActors.appAsked(a, a.last_user_message) ?? null;
       }
     }
   if (state.selected) {
@@ -117,7 +121,7 @@ export function takeHome(home: PageHome): void {
   markSeen();
   void appsAtWork(); // apps' panels told their agents' states; held while they work
   // an agent's asking to install an app, the reader's to approve: Settings opened at it (or, no model set, at that)
-  L.settingsApp.homeCame(snap() ? [] : home.app_requests || []);
+  settingsApp.homeCame(snap() ? [] : home.app_requests || []);
   appsMoved(); // an app installed or gone elsewhere: the apps read again
 }
 // The apps installed changed (home's `apps_version`, app_host.py's: one installed in the background by a new home's first
@@ -128,7 +132,7 @@ function appsMoved() {
   const v = state.home!.apps_version;
   if (snap() || v === undefined || v === null) return;
   if (appsVersion !== undefined && appsVersion !== null && v !== appsVersion) {
-    void L.settingsApp.appsChanged();
+    void settingsApp.appsChanged();
     void apps.load().then(() => placeSlots()); // (1.4: a slot's app found, or gone)
   }
   appsVersion = v;
@@ -151,7 +155,7 @@ export function markSeen(): void {
     looked.push([gname, c, a.last]);
   }
   let shown = false;
-  for (const p of document.hasFocus() ? panes.apps : []) {
+  for (const p of document.hasFocus() ? frames.apps : []) {
     const g = !p.held && state.home.gatherers.find((x) => x.name === p.instance.gatherer),
       got = g && (g.apps || {})[p.instance.id];
     if (!g || !got || !got.last) continue;
@@ -183,7 +187,7 @@ export async function moveHidingToServer(): Promise<void> {
         try {
           state.home.hiding = (await galaxia.system.groups.hide(name, choice)) as unknown as PageHome["hiding"];
         } catch (err) {
-          L.data.setLive(`Not saved: ${(err as Error).message}`);
+          pageData.setLive(`Not saved: ${(err as Error).message}`);
         }
   prefs.drop(HIDDEN_KEY);
   renderAgents();

@@ -13,21 +13,24 @@
 // - top.ts: a pane minimized; new-tab.ts: a new tab's page (the Launcher's), where this browser starts things next;
 // - side.ts, SideButtons.tsx: the list's column (the Sidebar's frame in it), its shape, width and hiding; seen.ts,
 //   home.ts, home-drawn.ts: the page's own home, taken and read, what the reader has seen, what reads it drawn again;
-// - link.ts, types.ts: what the layout takes from the page around it, filled by src/app/links/layout.ts.
+// - common.ts, types.ts: what the layout's modules share of the page (its state, the frame host's records), and the
+//   page's types as the layout reads them.
 import { CHAT_VIEW_KEY } from "./show";
 import * as prefs from "../../core/prefs";
-import { L, panes, snap } from "./link";
-import * as model from "./model";
+import { frames, snap } from "./common";
+import * as model from "../../core/model/layout";
 import { startMoves } from "./moves";
 import { herePane } from "./pane";
 import { startLinks } from "./pane-links";
 import { pressedAway, popClosed } from "./popups";
 import { startPops } from "./Pops";
-import { shadow } from "./shadow";
+import * as store from "../../core/store/layout";
+import { hereFrame } from "../../core/page/frames";
 import { placeSideAtStart } from "./slots";
 import { startHeads } from "./heads";
 import { appSelected, selectAppPane } from "./open";
 import { workPlacer } from "./work-area";
+import * as icons from "../../core/page/icons";
 
 export {
   actorPanes,
@@ -63,15 +66,16 @@ export { linkClicked } from "./pane-links";
 /** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {
   placeSideAtStart(); // (the Sidebar's frame first, where this browser kept what the last load placed: slots.ts)
-  panes.here = L.paneView.makePane(herePane(), true, { view: prefs.text(CHAT_VIEW_KEY) || "files" });
-  startPops({ icon: (icon, size) => L.helpers.strokeIcon(L.helpers.ICONS[icon] || icon, size), closed: popClosed });
-  shadow.update(model.focusOn, null, true); // (focus: this page's own pane)
+  store.setLayoutState({ hereView: prefs.text(CHAT_VIEW_KEY) || "files" }); // (the page's choice, kept in this browser)
+  hereFrame(herePane()); // the page's own pane's record (its parts index.html's)
+  startPops({ icon: (icon, size) => icons.strokeIcon(icons.ICONS[icon] || icon, size), closed: popClosed });
+  store.update(model.focusOn, null, true); // (focus: this page's own pane)
   if (!snap()) {
     // the focus gone into an app's frame
     window.addEventListener("blur", () =>
       setTimeout(() => {
         if (document.activeElement && document.activeElement.localName === "iframe") pressedAway(); // (any frame's)
-        const p = panes.apps.find((q) => q.frame === document.activeElement);
+        const p = frames.apps.find((q) => q.frame === document.activeElement);
         if (p && appSelected() !== p.instance.id) selectAppPane(p);
       }, 0),
     );
@@ -101,6 +105,5 @@ export function start(): void {
     startMoves();
   }
   startHeads();
-  panes.apps = [];
   if (!snap()) startLinks();
 }

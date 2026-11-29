@@ -89,9 +89,9 @@ const chatFrame = (page) =>
         !/[?&](gatherer|instance|popup)=/.test(f.url()),
     );
 
-/** When Chat's frame drew actor key `k` after `t0`: its moment, waited for (null: not within 20 s). */
-async function drawnAfter(page, k, t0) {
-  const end = Date.now() + 20000;
+/** When Chat's frame drew actor key `k` after `t0`: its moment, waited for (null: not within `ms`, 20 s). */
+async function drawnAfter(page, k, t0, ms = 20000) {
+  const end = Date.now() + ms;
   for (;;) {
     const f = chatFrame(page);
     const got = f
@@ -106,6 +106,16 @@ async function drawnAfter(page, k, t0) {
     if (got) return got.at;
     if (Date.now() > end) return null;
     await new Promise((r) => setTimeout(r, 5));
+  }
+}
+
+/** `click()`, made again (at most 3 times in all) till `took()` says it was taken; the last one's word thrown. */
+async function taken(click, took) {
+  for (let i = 0; ; i++) {
+    await click();
+    if (await took()) return;
+    if (i === 2) throw new Error("a click not taken, three times");
+    console.warn("a click not taken: made again");
   }
 }
 
@@ -126,10 +136,21 @@ async function round(url) {
       side.locator(`#agents .agent[data-key="${g.name}/${x.channel}"]`).first();
     await row(a).waitFor({ timeout: 30000 });
     // b shown, a beside it (⌘/Ctrl-click: a pane of its own beside, in b's tab), the bar between them dragged
-    await row(b).click();
-    await drawnAfter(page, key(b), 0);
-    await row(a).click({ modifiers: [BESIDE] });
-    await page.locator("#panes > .pane").nth(1).waitFor();
+    // (each click made again if it was not taken: one made as the Sidebar's rows are first drawn can come before its
+    // frame takes input -- the page's own <iframe> gets it, not the row -- the page then showing the actor it opened on)
+    await taken(
+      () => row(b).click(),
+      async () => (await drawnAfter(page, key(b), 0, 3000)) !== null,
+    );
+    await taken(
+      () => row(a).click({ modifiers: [BESIDE] }),
+      () =>
+        page
+          .locator("#panes > .pane")
+          .nth(1)
+          .waitFor({ timeout: 3000 })
+          .then(() => true, () => false),
+    );
     await page.waitForTimeout(800);
     const bars = await page
       .locator(".lay-bars > .lay-bar")

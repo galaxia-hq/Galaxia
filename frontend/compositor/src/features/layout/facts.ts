@@ -1,6 +1,6 @@
 // What the page knows of a task, worked out apart from the page (pure; Vitest: facts.test.ts): what a task of a tab opens
 // as it was left (plan.ts's TaskFacts), and the keys a task the layout holds reads as now that items joined or left it.
-import type { Left } from "./model";
+import type { Left } from "../../core/model/layout";
 import type { AppWant, TaskFacts } from "./plan";
 
 /** What factsOf reads of a task and the page: the task's key, its group, what it is (a task of several items, an app

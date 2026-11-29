@@ -5,8 +5,11 @@
 // has it too). Its instance opened ahead as the logo's menu opens (no frame made). And what the page does as the apps
 // installed change (appsChanged: the panels of those gone closed, the page's parts that read the home drawn again),
 // Settings installing or uninstalling one or not.
-import { galaxia, home, layout, shell } from "../../core/features";
-import { SNAPSHOT, panes } from "../../core/page/state";
+import { galaxia } from "../../core/features";
+import { home, layout } from "../layout/provide";
+import { shell } from "../layout/shell";
+import { SNAPSHOT } from "../../core/page/state";
+import { frames } from "../../core/page/frames";
 import * as appHost from "./host";
 
 /** The app's name. */
@@ -24,7 +27,7 @@ export async function openSettings(where = "general"): Promise<void> {
  * that read the home drawn again. */
 export async function appsChanged(): Promise<void> {
   await appHost.load();
-  for (const p of panes.apps.filter((q) => !appHost.named(q.app.name))) layout.appClosed(p.instance.id);
+  for (const p of frames.apps.filter((q) => !appHost.named(q.app.name))) layout.appClosed(p.instance.id);
   layout.topChanged();
   home.renderAgents();
 }

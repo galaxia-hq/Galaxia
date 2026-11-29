@@ -7,9 +7,9 @@
 // frontend/lint/imports.test.mjs checks each rule fails what it should.
 //
 // And the page's (frontend/compositor/) import rules between its folders (application_layer/server/DESIGN.md,
-// "Rules"): core/ imports no feature; a feature imports core/ and itself, not another feature -- what it calls of
-// another is that feature's part of core/features/ -- and the app's own files (main.tsx, styles.ts, app/: the App, its
-// one root, what starts the page, and app/links/, what it hands down to the layout) put them together.
+// "Rules"): core/ imports no feature; the compositor's own modules (features/: the layout, the apps' host, the page's
+// shell, the notifications, the contributions) import core/ and one another; and the app's own files (main.tsx,
+// styles.ts, app/: the App, its one root, what starts the page) put them together.
 import js from "@eslint/js";
 import boundaries from "eslint-plugin-boundaries";
 import reactHooks from "eslint-plugin-react-hooks";
@@ -159,11 +159,9 @@ export default tseslint.config(
       "import/resolver": { node: { extensions: [".ts", ".tsx", ".js"] } },
       "boundaries/elements": [
         { type: "core", pattern: `${PAGE}/src/core` },
-        {
-          type: "feature",
-          pattern: `${PAGE}/src/features/*`,
-          capture: ["name"],
-        },
+        // the compositor's own modules (src/features/): one element, which imports one another inside it -- the layout, the
+        // apps' host, the page's shell, the notifications, the contributions -- and core/, never the app (step 12, phase 7)
+        { type: "feature", pattern: `${PAGE}/src/features` },
         { type: "app", pattern: `${PAGE}/src/*.{ts,tsx}` },
         // the App: the page's one React root, its providers, what starts the page, what it hands down (src/app/)
         { type: "app", pattern: `${PAGE}/src/app` },

@@ -8,7 +8,7 @@ import { firstLine } from "@galaxia/ui/format";
 import { appsSelection, instOf, showAppPanel } from "./app-panels";
 import { askingSaid, folderOfPath, mediaTypeOf } from "./app-said";
 import { paneNote } from "./heads";
-import { gathererNamed, isAt, L, panes, renderAgents, snap, state, statusOf } from "./link";
+import { gathererNamed, isAt, frames, renderAgents, snap, state, statusOf } from "./common";
 import { actorPanes, allPanes, focusPane, focusedActor, taskKey, tasksLaidOut } from "./open";
 import { carriedRowDrag } from "./moves";
 import { openAppLink } from "./pane-links";
@@ -16,10 +16,13 @@ import { offeredMenu, pressedAway } from "./popups";
 import { taskLayout } from "./remember";
 import { show } from "./show";
 import { cwdOf, startCwd } from "@galaxia/ui/start-rules";
-import type { AppFrameHooks } from "./link";
+import type { PaneHooks as AppFrameHooks } from "../apps/host";
 import type { Actor, AppManifest, AppPanel, Gatherer, Instance } from "./types";
 import * as H from "./home";
 import * as I from "./items";
+import * as harness from "../../core/page/harness";
+import * as appOwnActors from "../apps/app-actors";
+import * as appHost from "../apps/host";
 
 /** An actor of the home (its gatherer, its channel), as the page has it now; one renamed since (from before `ag
  * --channel`), by the channel it started as. */
@@ -35,7 +38,7 @@ function appActors() {
   return {
     home_dir: h.home_dir || "",
     cwd: h.cwd || "",
-    harnesses: H.startable().map((x) => ({ name: x, label: L.helpers.harnessName(x) })),
+    harnesses: H.startable().map((x) => ({ name: x, label: harness.harnessName(x) })),
     gatherers: h.gatherers.map((g) => ({
       name: g.name,
       start_cwd: startCwd(g) || null,
@@ -52,7 +55,7 @@ function appActorSaid(g: Gatherer, a: Actor): Record<string, unknown> {
     channel: a.channel,
     started_as: a.session?.started_as || null,
     name: a.name || null,
-    last_user_message: firstLine(L.appActors.appAsked(a, a.last_user_message || ""), 200),
+    last_user_message: firstLine(appOwnActors.appAsked(a, a.last_user_message || ""), 200),
     avatar: a.avatar || null,
     avatar_hue: a.avatar_hue || null,
     cwd: cwdOf(a) || null,
@@ -63,7 +66,7 @@ function appActorSaid(g: Gatherer, a: Actor): Record<string, unknown> {
     over: a.over || null,
     saved: !!H.savedAs(g.name, a),
     turn_over: !!a.turn_over,
-    asked_of: a.asked_of || L.appActors.appAskedOf(a.last_user_message || ""), // (read before the apps were: from it now)
+    asked_of: a.asked_of || appOwnActors.appAskedOf(a.last_user_message || ""), // (read before the apps were: from it now)
     recap: a.recap && a.recap.text ? { text: a.recap.text, at: a.recap.at } : null,
     asking: ask ? { ...said, id: askKey(ask) } : null,
     answerable: !!ask && askWhere(a, ask, state.home?.harness_info, snap()).here,
@@ -153,7 +156,7 @@ async function showAttached(p: AppPanel): Promise<void> {
   if (!chans.length) return;
   const g = p.instance.gatherer;
   const there = chans
-    .map((c) => actorPanes().find((q) => isAt([q.g, q.c], g, c)) || (isAt(state.selected, g, c) ? panes.here : null))
+    .map((c) => actorPanes().find((q) => isAt([q.g, q.c], g, c)) || (isAt(state.selected, g, c) ? frames.here : null))
     .find(Boolean);
   if (there) return focusPane(there);
   const agents = gathererNamed(g)?.agents || [];
@@ -167,11 +170,11 @@ async function showAttached(p: AppPanel): Promise<void> {
  * attaching puts the two in one task (task_links.py), so the actor in focus would take a new instance into its task, its
  * other apps and agents with it. A task's "+" (the list's addAppToTask) or the panel's agents menu put it with agents. */
 export async function openApp(g: string, name: string, folder: string | null): Promise<AppPanel | null> {
-  const app = L.appHost.named(name);
+  const app = appHost.named(name);
   if (!app || snap()) return null;
   let instance: Instance;
   try {
-    instance = await L.appHost.open(name, g, folder || null);
+    instance = await appHost.open(name, g, folder || null);
   } catch (e) {
     paneNote(`${app.label}: ${(e as Error).message}`);
     return null;
@@ -185,11 +188,11 @@ export async function openApp(g: string, name: string, folder: string | null): P
 /** An app opened from a group's menu: as a click on its row does (the list's selectApp) -- in the tab its task is open in,
  * else in a tab of its own. */
 export async function openAppTab(gname: string, name: string, folder: string | null): Promise<void> {
-  const app = L.appHost.named(name);
+  const app = appHost.named(name);
   if (!app || snap()) return;
   let inst: Instance;
   try {
-    inst = await L.appHost.open(name, gname, folder || null);
+    inst = await appHost.open(name, gname, folder || null);
   } catch (e) {
     paneNote(`${app.label}: ${(e as Error).message}`);
     return;
@@ -202,7 +205,7 @@ export async function openAppTab(gname: string, name: string, folder: string | n
 /** An intent (galaxia_interface's INTENTS) raised by a panel or a view: the app that takes it opened (in `g`) and told
  * it. */
 async function appIntent(kind: string, data: Record<string, unknown> | null, g: string | null): Promise<void> {
-  const apps = L.appHost.handlers(kind, mediaTypeOf(kind, data)),
+  const apps = appHost.handlers(kind, mediaTypeOf(kind, data)),
     app = apps[0];
   if (!app) throw new Error(`no app here takes ${kind}`);
   const into = g || (focusedActor() || [])[0] || state.home?.gatherers[0]?.name || "";
@@ -214,7 +217,7 @@ async function appIntent(kind: string, data: Record<string, unknown> | null, g: 
     .map(
       (a) =>
         a.instances === "many" &&
-        panes.apps.find((q) => !q.held && q.app.name === a.name && q.instance.gatherer === into),
+        frames.apps.find((q) => !q.held && q.app.name === a.name && q.instance.gatherer === into),
     )
     .find(Boolean);
   if (open) return open.panel.intent(kind, data || {});
@@ -241,15 +244,15 @@ export async function showActorsApp(g: string, c: string): Promise<void> {
   if (snap()) return;
   const k = taskKey(g, c);
   if (k && (tasksLaidOut.has(k) || taskLayout(k))) return; // its task laid out, or remembered: its layout decides
-  const r = L.appActors.appRole(gathererNamed(g)?.agents.find((a) => a.channel === c));
-  const app: AppManifest | undefined = r ? L.appHost.named(r.app) : undefined;
+  const r = appOwnActors.appRole(gathererNamed(g)?.agents.find((a) => a.channel === c));
+  const app: AppManifest | undefined = r ? appHost.named(r.app) : undefined;
   if (!r || !app) return;
-  const there = panes.apps.find((p) => p.instance.id === r.key);
+  const there = frames.apps.find((p) => p.instance.id === r.key);
   if (there) {
     showAppPanel(app, there.instance);
     return;
   }
-  const inst = await L.appHost.instanceOf(app.name, g, r.key).catch(() => null);
+  const inst = await appHost.instanceOf(app.name, g, r.key).catch(() => null);
   if (!inst || !isAt(state.selected, g, c)) return;
   showAppPanel(app, inst);
 }

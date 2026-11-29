@@ -1,21 +1,19 @@
-// The page's modules, in the order its one script had them (page.html's, before the split into frontend/:
-// application_layer/server/DESIGN.md), so their styles cascade as they did: the apps' panels' and the work area's
-// first, then the page's own (styles.ts), then each feature's as its module loads. The page's state
-// (core/page/state.ts) is the one module that runs as it loads. App.tsx imports this module first, and main.tsx imports
-// App first, so they load in this order still. Then, once the App is drawn (startPage, from its effect): each feature's
-// part of the page's core filled -- what it does for the others (core/features/, each feature's provide.ts) -- and what
-// the layout takes of the others besides handed down (./links/); then each module started (its start(): its listeners,
-// what it sets up and draws at once) in the order the script ran, once every module is there to be called. (The list of
-// actors is the Sidebar's, apps/sidebar: the side slot's app, in its frame.)
+// The page's modules: its styles first, every one in the order they cascade (styles.ts: as page.html and its one
+// script had them), then its modules in the order that script had them. The page's state (core/page/state.ts) is the
+// one module that runs as it loads. App.tsx imports this module first, and main.tsx imports
+// App first, so they load in this order still. Then, once the App is drawn (startPage, from its effect): the page's
+// `galaxia` filled (core/features/galaxia.ts); then each module started (its start(): its listeners, what it sets up
+// and draws at once) in the order the script ran, once every module is there to be called. (The list of actors is the
+// Sidebar's, apps/sidebar: the side slot's app, in its frame.)
+import "../styles"; // (first: every style of the page, in the order they cascade)
 import "../features/apps/host";
 import "../features/layout/work";
 import { pageConnection, pageGalaxia } from "../core/galaxia/galaxia";
 import { galaxia, provide } from "../core/features";
 import { markdown } from "@galaxia/ui/md";
-import "../styles";
 import "../core/page/state";
 import { start as startLostPress } from "../core/page/lost-press";
-import { start as startPageData } from "../features/page/data";
+import { start as startPageData } from "../features/layout/page-data";
 import { start as startLayoutSeen } from "../features/layout/seen";
 import { start as startLayoutManage } from "../features/layout/manage";
 import { start as startLayoutSide } from "../features/layout/side";
@@ -23,15 +21,9 @@ import { start as startLayoutPanes } from "../features/layout/panes";
 import { start as startLayoutNewTab } from "../features/layout/new-tab";
 import { start as startAppsSettings } from "../features/apps/settings-app";
 import { start as startNotifyNotify } from "../features/notify/page";
-import { start as startPageStart } from "../features/page/start";
-import { connectionGone } from "../features/page/stream";
-import { provideShell } from "../features/page/provide";
-import { provideHome, provideLayout } from "../features/layout/provide";
-import { provideApps } from "../features/apps/provide";
-import { provideNotify } from "../features/notify/provide";
-import { provideContributions } from "../features/contributions/provide";
+import { start as startPageStart } from "../features/layout/page-start";
+import { connectionGone } from "../features/layout/page-stream";
 import { start as startContributions } from "../features/contributions/contributions";
-import { linkLayout } from "./links/layout";
 
 /** What the page's tests, and a reader at the console, reach: its `galaxia` and its markdown (app-links, notes-links,
  * latex). */
@@ -49,16 +41,10 @@ declare global {
 
 let started = false;
 
-/** Each feature's part of the page's core filled: what it does for the others (core/features/) -- and the page's
- * `galaxia`, what a feature ported to the interface talks to Galaxia through (core/features/galaxia.ts). */
+/** The page's `galaxia` filled, what a feature ported to the interface talks to Galaxia through (core/features/
+ * galaxia.ts). (What each feature does for the others it exports: its provide.ts's part, imported where called.) */
 export function provideParts(): void {
   provide(galaxia, { ...pageGalaxia(pageConnection({ gone: connectionGone })) });
-  provideShell();
-  provideHome();
-  provideLayout();
-  provideApps();
-  provideNotify();
-  provideContributions();
 }
 
 /** The page started, once: its features' parts filled and their links handed down, then each started in the order its
@@ -68,7 +54,6 @@ export function startPage(): void {
   started = true;
   window.agPage = agPage;
   provideParts();
-  linkLayout(); // the layout handed the page around it
   startLostPress(); // (first: its pointerdown, made for a press Safari lost after a drag, before anything hears the press)
   startPageData();
   startLayoutSeen();

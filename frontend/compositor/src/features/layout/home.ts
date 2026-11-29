@@ -12,8 +12,11 @@ import type { Ctx } from "@galaxia/ui/home/types";
 import { openedActor } from "./chat-frames";
 import { seen } from "./seen";
 import { appInfo, gathererApps } from "./group-apps";
-import { L, snap, state } from "./link";
+import { snap, state } from "./common";
 import type { Actor, AppItem, Folder, Gatherer, Status } from "./types";
+import * as harness from "../../core/page/harness";
+import * as dom from "../../core/page/dom";
+import * as icons from "../../core/page/icons";
 
 type Task = { id: number; name?: string | null };
 
@@ -76,7 +79,7 @@ export const shownClosed = (g: Gatherer, f: Folder): boolean => HR.shownClosed(c
 /** A coordinator agent's name, where it is over everything (one over a node is named after it: crewPlace). */
 export const CREW_GROUP = "Coordinator agent";
 /** The harnesses a new actor can run on here. */
-export const startable = (): string[] => (state.home?.harnesses || []).filter((h) => L.helpers.runsHere(h));
+export const startable = (): string[] => (state.home?.harnesses || []).filter((h) => harness.runsHere(h));
 /** The group an actor on its own runs under (ag runs every session in one): the shown actor's, else the latest active. */
 export function aloneUnder(): Gatherer | null {
   const real = (state.home?.gatherers || []).filter((g) => !g.alone);
@@ -87,11 +90,11 @@ export function aloneUnder(): Gatherer | null {
 /** An app's mark: small, beside a task's faces. */
 export function appMarkOf(o: AppItem): HTMLElement {
   if (!o.app.mark) {
-    const none = L.helpers.el("span", { class: "t-app none", title: o.app.label });
-    none.append(L.helpers.strokeIcon(L.helpers.ICONS.app, 12));
+    const none = dom.el("span", { class: "t-app none", title: o.app.label });
+    none.append(icons.strokeIcon(icons.ICONS.app, 12));
     return none;
   }
-  return L.helpers.el("img", {
+  return dom.el("img", {
     class: "t-app",
     src: `/apps/mark/${encodeURIComponent(o.app.name)}.svg`,
     alt: o.app.label,

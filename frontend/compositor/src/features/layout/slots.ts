@@ -17,13 +17,16 @@
 // frame is -- the new tab's put in the work area's box for a tab showing nothing as it is placed (loaded and connected
 // before the first new tab, as a rule), and kept there: hidden while another tab is shown, or Settings' page.
 import { firstLine } from "@galaxia/ui/format";
-import "./slots.css";
 import { galaxia } from "../../core/features";
 import { frameHooks } from "./app-hooks";
-import { L, snap } from "./link";
+import { snap } from "./common";
 import { placeNewTab } from "./new-tab";
 import { HIDE_CORNER, listShape, setListShape } from "./side";
 import type { AppFrame, AppManifest, Instance } from "./types";
+import * as appHost from "../apps/host";
+import { newPanel } from "./common";
+import { snapshotPanel } from "../apps/snapshot-side";
+import { SNAPSHOT } from "../../core/page/state";
 
 export const SLOTS = ["side", "overlay", "corner", "new_tab"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -47,7 +50,7 @@ const slotOf = (a: AppManifest): string => (a as AppManifest & { slot?: string }
 // list or the rail, is its panel's mode: "compact" the rail (ui.set_mode asks it, ui.mode tells it).
 /** Whether the list is the Sidebar's (in its frame), not the page's own: always, but in a snapshot that does not carry
  * the Sidebar's panel (placeSnapshotSide). */
-export const sideFramed = (): boolean => (snap() ? !!(L.page.SNAPSHOT as { side?: unknown } | null)?.side : true);
+export const sideFramed = (): boolean => (snap() ? !!(SNAPSHOT as { side?: unknown } | null)?.side : true);
 /** The list's shape changed (folded to the rail, or not): the Sidebar's panel told its mode. */
 export function sideShaped(folded: boolean): void {
   for (const p of inSlot("side")) p.pane.minimized(folded, true);
@@ -81,7 +84,7 @@ function boxOf(slot: Slot): HTMLElement {
 export function placeSlots(): Promise<void> {
   if (snap()) return Promise.resolve();
   const run = async () => {
-    const found = L.appHost
+    const found = appHost
       .slotted()
       .filter((a) => (SLOTS as readonly string[]).includes(slotOf(a)))
       .filter((a) => slotOf(a) !== "side" || a.name !== "sidebar" || sideFramed());
@@ -145,7 +148,7 @@ const idle = () =>
 function placeLater(): void {
   later ??= Promise.race([
     nextFrame()
-      .then(() => Promise.all(L.appHost.startedInSight()))
+      .then(() => Promise.all(appHost.startedInSight()))
       .then(idle),
     new Promise<void>((r) => setTimeout(r, LATER.most)),
   ]).then(() => {
@@ -193,7 +196,7 @@ async function place(slot: Slot, app: AppManifest): Promise<void> {
 function put(slot: Slot, app: AppManifest, instance: Instance, vouched?: Promise<boolean>): Placed {
   const box = boxOf(slot);
   const framed = slot === "side" && sideFramed();
-  const pane = L.newPanel(app, instance, {
+  const pane = newPanel(app, instance, {
     ...frameHooks(),
     close: () => (slot === "overlay" ? closeOverlay() : undefined), // (the others are always there)
     slotHeight: (px) => cornerHeight(px),
@@ -274,8 +277,8 @@ export function placeSideAtStart(): void {
   const early = put("side", kept.app, kept.instance, new Promise<boolean>((resolve) => (vouch = resolve)));
   const check = async () => {
     try {
-      await L.appHost.loaded();
-      const now = L.appHost.slotted().find((a) => a.name === kept.app.name);
+      await appHost.loaded();
+      const now = appHost.slotted().find((a) => a.name === kept.app.name);
       const same = !!now && placed.get(now.name) === early && JSON.stringify(now) === JSON.stringify(kept.app);
       vouch(same);
       if (!same || !now) return unplace(early);
@@ -297,7 +300,7 @@ export function placeSideAtStart(): void {
 // shape the list's (ui.set_mode: folded to the rail, ui.mode told it).
 function placeSnapshotSide(): void {
   if (!sideFramed() || placed.size) return;
-  const pane = L.snapshotPanel({
+  const pane = snapshotPanel({
     setMin: (on) => setListShape(on ? "folded" : "list") === "folded",
     corner: HIDE_CORNER,
   });
@@ -308,7 +311,7 @@ function placeSnapshotSide(): void {
   box.append(pane.node);
   const app = { name: "sidebar", label: "Sidebar", slot: "side" } as unknown as AppManifest;
   placed.set(app.name, { slot: "side", app, pane: pane as unknown as AppFrame, box });
-  pane.minimized(listShape() === "folded", true);
+  pane.minimized(listShape() === "folded");
 }
 
 /** The corner's app's height, as it asks (0: none, out of sight) -> the height it is given. */

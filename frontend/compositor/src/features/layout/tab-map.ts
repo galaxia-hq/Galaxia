@@ -4,18 +4,11 @@
 // The tab shown's map is taken from where its panels are each time they are placed (snapshot), and kept with the tab: a
 // tab not shown shows the one it was left with -- or, its tasks changed since (one taken out, one put in) or none kept,
 // one box for each task, side by side (cellsFor). Each task's state is marked on its lead's box (its first actor's).
-import type { Rect } from "./tree";
+import type { Cell } from "../../core/model/layout";
+import type { Rect } from "../../core/model/tree";
 
-/** A panel on a tab's map: its item (an actor's channel, an app's "app:<id>"), its task's key ("": a panel of no task,
- * a terminal's), and where it is -- shares of the map's width and height, from its top left. */
-export interface Cell {
-  item: string;
-  key: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
+export type { Cell };
+
 /** What a panel's box shows (the page says): an app's (grey, its mark) or an actor's (its hue, its face); none: grey. */
 export interface CellLook {
   app?: boolean;

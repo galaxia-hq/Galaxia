@@ -7,7 +7,7 @@
 // changes; which can be.
 import { leaves, mark } from "./arrange";
 import { APP, APP_FOLD_UNDER, FOLD_UNDER, isStrip, type Built } from "./build";
-import { isSplit, type Node } from "./tree";
+import { isSplit, type Node } from "../../core/model/tree";
 
 export class Mins {
   private mins = new Set<HTMLElement>(); // the panels minimized, as last placed; those that can be

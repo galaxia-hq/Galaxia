@@ -2,7 +2,7 @@
 // avatar's grow-in and its hue's main shade, from the stage (@galaxia/ui's stage/model.ts), which draws it (Stage.tsx).
 export { HUE_MAIN, bareAvatar, restDelay } from "@galaxia/ui/stage/model";
 
-/** How an actor at work is drawn: "acting" (the stage) or "simple"; set by features/page/look.ts's setAvatarMode, kept
+/** How an actor at work is drawn: "acting" (the stage) or "simple"; set by features/layout/page-look.ts's setAvatarMode, kept
  * in this browser. */
 export let avatarMode = "acting";
 export const keepAvatarMode = (pick: string): void => {

@@ -1,9 +1,8 @@
-// The work area's panels PLACED where its tree (tree.ts) lays them out: each at its own spot in the one box, the bars
+// The work area's panels PLACED where its tree (core/model/tree.ts) lays them out: each at its own spot in the one box, the bars
 // between them over it. A panel is never moved in the page to go elsewhere -- a frame moved is a frame loaded again, its
 // actor's view drawn anew, a Browser's page with it -- only its spot changes. Placed again as the box changes size, as
 // a panel as long as what it shows does, or as the page says (place). A phone's width: none placed (the tree null), the
 // page's own stylesheet lays them out.
-import "./place.css";
 import { followPress } from "../../core/page/press-drag";
 import {
   drag,
@@ -18,7 +17,7 @@ import {
   type Node,
   type Rect,
   type Size,
-} from "./tree";
+} from "../../core/model/tree";
 
 export interface PlaceHooks {
   /** What the work area shows, for a box this size; null: none placed. */
@@ -49,6 +48,12 @@ function spot(e: HTMLElement, s: Spot): void {
     if (e.style[k] !== v) e.style[k] = v;
   }
 }
+/** A panel out of sight till it is placed ("lay-away": the page's own pane away, a panel shown again) shown, now that
+ * it is at its place: never shown, a moment, at none -- where its frame, in a process of its own, would be given an
+ * <iframe>'s own size by the next layout (no width, 150 high) before its place's. */
+const shown = (e: HTMLElement): void => {
+  if (e.classList.contains("lay-away")) e.classList.remove("lay-away");
+};
 const attr = (e: HTMLElement, name: string, v: string): void => {
   if (e.getAttribute(name) !== v) e.setAttribute(name, v);
 };
@@ -105,6 +110,7 @@ export class Placer {
         e,
         fitted.has(id) ? { left: px(r.x), width: px(r.w), bottom: px(box.h - r.y - r.h), height: "auto" } : this.at(r),
       );
+      shown(e);
     }
     const placing = new Set(now.values()); // (a panel under another id now -- the page's own pane, another actor -- stays)
     for (const e of this.placed.values()) if (!placing.has(e)) spot(e, {});
@@ -130,6 +136,7 @@ export class Placer {
       const e = this.hooks.node(n.id);
       if (!e) return 0;
       spot(e, { left: e.style.left, width: px(w), bottom: e.style.bottom, height: "auto" });
+      shown(e); // (as wide as it is placed: measured shown)
       return e.offsetHeight;
     }
     if (n.dir === "col") return n.kids.reduce((sum, k) => sum + this.natural(k, w), 0) + n.bar * (n.kids.length - 1);
@@ -186,7 +193,7 @@ export class Placer {
     return this.laid ? this.laid.bars[i] || null : null;
   }
 
-  // Whether a bar can be dragged: one of a split's (tree.ts's draggable), or one beside a kid minimized by being dragged
+  // Whether a bar can be dragged: one of a split's (core/model/tree.ts's draggable), or one beside a kid minimized by being dragged
   // short (folds), the other whole -- dragged to show it whole again
   private drags(b: Bar): boolean {
     if (draggable(b.split, b.at)) return true;

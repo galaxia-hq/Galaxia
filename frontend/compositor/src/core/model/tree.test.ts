@@ -1,4 +1,4 @@
-// The work area's layout as a tree (tree.ts): where each panel goes, and what dragging or double-clicking a bar does.
+// The work area's layout as a tree (./tree.ts): where each panel goes, and what dragging or double-clicking a bar does.
 import { describe, expect, it } from "vitest";
 import { drag, draggable, even, evens, lay, lengths, type Split } from "./tree";
 

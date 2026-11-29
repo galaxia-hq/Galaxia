@@ -1,11 +1,11 @@
 // A SCREEN TAB'S PANELS, worked out at once (application_layer/server/DESIGN.md, A6, layout step 4c-3c): what the page shows for the
 // tasks of a tab shown -- the actor in the page's own pane, the panes beside it in their order, the apps' panels above,
-// what is in focus -- from what each task was left with (model.ts's Left, read by the page into TaskFacts) and what is
+// what is in focus -- from what each task was left with (core/model/layout.ts's Left, read by the page into TaskFacts) and what is
 // open now. The page then makes the model so and renders it (enter.ts's enterTasks, render.ts's renderLayout), in
 // place of entering the tasks one by one, each pane opened and the model told. The rules are those the page had: the
 // first task with actors in the page's own pane, its other actors beside it; each other task beside, as ⌘+click opens
 // one; the tasks of apps alone last; at most `max` panes.
-import type { AppKept } from "./model";
+import type { AppKept } from "../../core/model/layout";
 
 /** An app's panel a task opens: its app, its instance (of group `g`), its width if it has one. */
 export type AppWant = Pick<AppKept, "app" | "size"> & { id: string; g: string };

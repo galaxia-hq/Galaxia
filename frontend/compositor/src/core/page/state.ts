@@ -1,26 +1,31 @@
-// The page's state, which its modules share: its own fields in a store (core/store/page.ts), read and set as
-// `state.<field>`; the panes open side by side.
-import { usePage } from "../store/page";
-import type { PageFields, PageState, Panes, Snapshot } from "./types";
+// The page's state, which its modules share, read and set as `state.<field>`: the home it draws from, whether live
+// updates are paused, its follow of the home -- the home's store's (core/store/home.ts) -- and the actor of its own pane,
+// the layout's store's (core/store/layout.ts). The panes' and panels' parts and frames: the frame host's (./frames.ts).
+import { useHome } from "../store/home";
+import { useLayout } from "../store/layout";
+import type { PageFields, PageState, Snapshot } from "./types";
 
 /** A snapshot's data (index.html), or none. */
 export const SNAPSHOT: Snapshot | null = (window as unknown as { AG_SNAPSHOT?: Snapshot | null }).AG_SNAPSHOT ?? null;
 /** The server pushes each change (home.watch); this is only how often the "ago" texts are redrawn. */
 export const AGO_MS = 30000;
-
-// The actors open side by side: this page's own pane (`here`, its actor state.selected), the first, and the others
-// (`others`), each a pane of this page too, its actor its own (the one in focus: the layout model's, panes.js's
-// focusedPane); the apps' panels above them (`apps`, panes.js's). `checked`: the panes kept in this browser opened again.
-// `top`: the panes' heads' height.
+/** How many actors' panes fit side by side: the page's own and the others beside it. */
 export const MAX_PANES = 4;
-export const panes: Panes = { here: null, others: [], apps: [], checked: false, top: null };
 
-const field = <K extends keyof PageFields>(k: K) => ({
-  get: (): PageFields[K] => usePage.getState()[k],
-  set: (v: PageFields[K]) => usePage.setState({ [k]: v } as Pick<PageFields, K>),
+const field = <K extends keyof PageFields>(k: K, get: () => PageFields, set: (v: Partial<PageFields>) => void) => ({
+  get: (): PageFields[K] => get()[k],
+  set: (v: PageFields[K]) => set({ [k]: v }),
   enumerable: true,
 });
-const fields: (keyof PageFields)[] = ["home", "selected", "paused", "stream"];
+const home = () => useHome.getState() as unknown as PageFields,
+  toHome = (v: Partial<PageFields>) => useHome.setState(v as never);
+const lay = () => useLayout.getState() as unknown as PageFields,
+  toLay = (v: Partial<PageFields>) => useLayout.setState(v as never);
 
-/** The page's state: each of its own fields the store's (core/store/page.ts). */
-export const state = Object.defineProperties({} as PageState, Object.fromEntries(fields.map((k) => [k, field(k)])));
+/** The page's state: each of its fields its store's. */
+export const state = Object.defineProperties({} as PageState, {
+  home: field("home", home, toHome),
+  selected: field("selected", lay, toLay),
+  paused: field("paused", home, toHome),
+  stream: field("stream", home, toHome),
+});

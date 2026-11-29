@@ -7,7 +7,7 @@
 // dragged last, and a block under a strip of its own while others are shown.
 import { addItem, leafNodes, leaves, view } from "./arrange";
 import { arrangeBlocks, type Put } from "./blocks";
-import { isSplit, type Node, type Size, type Split } from "./tree";
+import { isSplit, type Node, type Size, type Split } from "../../core/model/tree";
 
 /** A panel shown: its task's key (null: a block of its own, kept nowhere -- a terminal, the page with no actor), its item
  * there (an actor's channel, an app's "app:<id>"), its element, and whether it is an app's. */

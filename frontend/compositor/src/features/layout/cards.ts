@@ -1,7 +1,7 @@
 // EACH TASK'S CARD (work.ts): a frame round its block's panels (its strip with them), where they were placed -- drawn
 // over them, letting the pointer by; none at a phone's width, where nothing is placed. A block's box (withBlocks): its
 // card's, its panels' all told.
-import type { Rect } from "./tree";
+import type { Rect } from "../../core/model/tree";
 
 export class Cards {
   /** What the frames are drawn in. */

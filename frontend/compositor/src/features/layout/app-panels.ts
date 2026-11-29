@@ -1,7 +1,7 @@
 // THE APPS' PANELS (DESIGN.md, "Apps: the platform"): each in the top row (where it goes, the work area's arrangement: placeWork), above
 // the actors' panes at first, each panel's width its share (`size`, for a phone's width). Its frame is made by the apps'
 // host (features/apps/host.ts's AppPane); what its panel asks goes through it to the platform's /api/apps; the actor in
-// focus (appsSelected) and the theme are told to it. The panels follow the layout's store's `apps` (model.ts): what opens
+// focus (appsSelected) and the theme are told to it. The panels follow the layout's store's `apps` (core/model/layout.ts): what opens
 // or closes one says so to the store (showAppPanel, closeAppPane, appClosed, the plans) and renderApps makes the panels
 // match -- each wanted one shown, its instance known (the page's apps, or the one given) at once, in the frame that asked
 // for it, else once the host gives it, if it is still wanted then (a task entered meanwhile no longer wants another's);
@@ -9,11 +9,12 @@
 // agent is at work (appNeeded). Each MINIMIZED as an actor's pane is (the work area's rules, work.ts: appMinimized,
 // setAppMin), drawn so by its pane (host.ts's `minimized`).
 import { framesActors } from "./chat-frames";
+import { appFrame, appGone, appOpened } from "../../core/page/frames";
 import { appActor, frameHooks } from "./app-hooks";
 import { closedInTabs } from "./enter";
 import { keptToDrop, tabHolding } from "./kept";
-import { gathererNamed, L, panes, renderAgents, snap, state, statusOf } from "./link";
-import * as model from "./model";
+import { gathererNamed, frames, renderAgents, snap, state, statusOf } from "./common";
+import * as model from "../../core/model/layout";
 import {
   appPaneTask,
   appsOnlyKey,
@@ -26,16 +27,19 @@ import {
   taskKey,
   unselectApp,
 } from "./open";
-import { laying, shadowGone } from "./render";
-import { shadow } from "./shadow";
+import { laying, goneHere } from "./render";
+import * as store from "../../core/store/layout";
 import { topChanged } from "./top";
 import type { Actor, AppItem, AppManifest, AppPanel, Instance } from "./types";
 import { placeWork, workClosed, workPlacer } from "./work-area";
 import * as H from "./home";
+import * as dom from "../../core/page/dom";
+import * as appHost from "../apps/host";
+import { newPanel } from "./common";
 
 /** An app's mark, as its menus and boxes show it. */
 export const appMarkNode = (a: AppManifest): HTMLElement =>
-  L.helpers.el("img", {
+  dom.el("img", {
     class: "app-mark",
     src: `/apps/mark/${encodeURIComponent(a.name)}.svg`,
     alt: "",
@@ -46,14 +50,16 @@ export const instOf = (o: AppItem | null | undefined): Instance | null => (o?.in
 const topRowEl = () => document.getElementById("top-row")!;
 /** The apps' panels' widths, and the work area placed. */
 function topLayout(): void {
-  for (const p of panes.apps) p.node.style.flexGrow = String(p.size);
+  for (const p of frames.apps) p.node.style.flexGrow = String(p.size);
   placeWork();
 }
 
-/** Instance `instance` of `app` in a panel of its own, put at the top row's end (`held`: out of sight). */
-export function addAppPane(app: AppManifest, instance: Instance, size = 1, held = false): AppPanel {
-  const p = { app, instance, g: instance.gatherer, size, held } as AppPanel;
-  p.panel = L.newPanel(app, instance, {
+/** Instance `instance` of `app` in a panel of its own, put at the top row's end (`held`: out of sight) -- among the
+ * panels open, at place `at` (none: last). */
+export function addAppPane(app: AppManifest, instance: Instance, size = 1, held = false, at = -1): AppPanel {
+  // its record the frame host's (its panel, its node, its frame); its group, width, held, the tab it is kept for the store's
+  const p = appFrame({ app, instance } as AppPanel, instance.id, { app: app.name, g: instance.gatherer, size, held });
+  p.panel = newPanel(app, instance, {
     ...frameHooks(),
     close: () => {
       // its panel asking (ag.close)
@@ -68,9 +74,9 @@ export function addAppPane(app: AppManifest, instance: Instance, size = 1, held 
   p.frame = p.panel.frame;
   p.node.hidden = held;
   topRowEl().append(p.node);
-  panes.apps.push(p);
+  appOpened(p, at);
   const ak = !held && state.home ? appPaneTask(p) : null;
-  if (ak) shadow.update(model.open, ak, true);
+  if (ak) store.update(model.open, ak, true);
   topLayout();
   void p.panel.refresh(); // its agents, as the host has them
   topChanged();
@@ -79,17 +85,16 @@ export function addAppPane(app: AppManifest, instance: Instance, size = 1, held 
 /** An app's pane shown again for `inst` -- the same instance, now of another group (the list's followMoved): its panel
  * opened anew in its place, as wide, held or not as it was; selected still, if it was (by its id). */
 export function swapAppPane(p: AppPanel, inst: Instance): AppPanel | null {
-  const i = panes.apps.indexOf(p);
+  const i = frames.apps.indexOf(p);
   if (i < 0) return null;
   const was = state.home && !p.held ? appPaneTask(p) : null;
-  queueMicrotask(() => shadowGone(was)); // (its key in the group it left)
+  queueMicrotask(() => goneHere(was)); // (its key in the group it left)
   instCache.set(inst.id, inst);
-  shadow.update(model.swapApp, p.instance.id, { app: p.app.name, instance: inst.id, g: inst.gatherer });
-  const q = addAppPane(p.app, inst, p.size, p.held); // made at the row's end: put where p was
+  store.update(model.swapApp, p.instance.id, { app: p.app.name, instance: inst.id, g: inst.gatherer });
+  const q = addAppPane(p.app, inst, p.size, p.held, i); // made at the row's end: put where p was
   q.kept = p.kept || null;
   topRowEl().insertBefore(q.node, p.node);
-  panes.apps.splice(panes.apps.indexOf(q), 1);
-  panes.apps.splice(i, 1, q);
+  appGone(p);
   p.panel.destroy();
   p.node.remove();
   markSelected();
@@ -105,6 +110,7 @@ function holdAppPane(p: AppPanel, held: boolean): void {
   p.held = held;
   if (!held) p.kept = null;
   if (held) unselectApp(p.instance.id);
+  if (again) p.node.classList.add("lay-away"); // (shown again once it is placed: place.ts)
   p.node.hidden = held;
   if (again) p.panel.shownAgain(); // (a theme picked meanwhile, in Settings: a hidden frame may not have drawn it)
   topLayout();
@@ -115,7 +121,7 @@ function holdAppPane(p: AppPanel, held: boolean): void {
 /** An app's panel minimized now, or shown whole again -- or able to be, or no longer -- as the work area placed it (as
  * an actor's pane is: top.ts's paneMinimized): drawn so. False: no app's panel is `node`. */
 export function appMinimized(node: HTMLElement): boolean {
-  const p = panes.apps.find((q) => q.node === node);
+  const p = frames.apps.find((q) => q.node === node);
   if (!p) return false;
   if (workPlacer) p.panel.minimized(workPlacer.isMin(node), workPlacer.canMin(node));
   return true;
@@ -129,21 +135,28 @@ export function setAppMin(p: AppPanel, on: boolean): boolean {
   return workPlacer.isMin(p.node);
 }
 
-/** The instances the page knows (to open a panel for at once), and those being asked of the host. */
-export const instCache = new Map<string, Instance>();
+/** The instances the page knows (to open a panel for at once: the store's `instances`), and those being asked of the
+ * host. */
+export const instCache = {
+  get: (id: string): Instance | undefined => store.layoutState().instances[id],
+  set: (id: string, inst: Instance): void => {
+    if (store.layoutState().instances[id] !== inst)
+      store.setLayoutState({ instances: { ...store.layoutState().instances, [id]: inst } });
+  },
+};
 const fetching = new Set<string>();
-const wanted = (id: string) => (shadow.layout.apps || []).some((w) => w.instance === id);
+const wanted = (id: string) => (store.layout().apps || []).some((w) => w.instance === id);
 /** The panels made to match the store's `apps`. */
 export function renderApps(): void {
   if (snap()) return;
   let changed = false;
-  for (const p of [...panes.apps])
+  for (const p of [...frames.apps])
     if (!p.held && !wanted(p.instance.id)) {
       dropAppPanel(p);
       changed = true;
     }
-  for (const w of shadow.layout.apps || []) {
-    const p = panes.apps.find((q) => q.instance.id === w.instance);
+  for (const w of store.layout().apps || []) {
+    const p = frames.apps.find((q) => q.instance.id === w.instance);
     if (p) {
       if (p.held) {
         holdAppPane(p, false);
@@ -151,7 +164,7 @@ export function renderApps(): void {
       }
       continue;
     }
-    const app = L.appHost.named(w.app);
+    const app = appHost.named(w.app);
     if (!app) continue;
     const inst = instCache.get(w.instance) || instOf(H.appInfo(w.g, w.instance));
     if (inst) {
@@ -161,14 +174,14 @@ export function renderApps(): void {
     }
     if (fetching.has(w.instance)) continue;
     fetching.add(w.instance);
-    void L.appHost
+    void appHost
       .instanceOf(w.app, w.g, w.instance)
       .catch(() => null)
       .then((got) => {
         fetching.delete(w.instance);
         if (!got) {
           // closed since
-          shadow.update(model.unwantApps, (x) => x.instance === w.instance);
+          store.update(model.unwantApps, (x) => x.instance === w.instance);
           saveAppPanes();
           return;
         }
@@ -188,17 +201,16 @@ export function renderApps(): void {
 // its panel gone from the page (its instance stays open): held out of sight instead while a tab not shown holds its task
 // (keepForTab), or while its agent is at work
 function dropAppPanel(p: AppPanel): void {
-  if (panes.apps.indexOf(p) < 0) return;
+  if (frames.apps.indexOf(p) < 0) return;
   const gk = state.home ? appPaneTask(p) : null;
-  queueMicrotask(() => shadowGone(gk));
+  queueMicrotask(() => goneHere(gk));
   if (keepForTab(p)) return; // its tab left: shown as it is when that tab is shown again
   if (appNeeded(p)) return holdAppPane(p, true); // its agent at work: its page answers its tools, out of sight
   destroyAppPanel(p);
 }
 function destroyAppPanel(p: AppPanel): void {
-  const i = panes.apps.indexOf(p);
-  if (i < 0) return;
-  panes.apps.splice(i, 1);
+  if (frames.apps.indexOf(p) < 0) return;
+  appGone(p);
   unselectApp(p.instance.id);
   p.panel.destroy(); // its streams go; the instance stays open
   p.node.remove();
@@ -211,20 +223,25 @@ function destroyAppPanel(p: AppPanel): void {
 // (renderApps), with no frame to load. `p.kept`: the tab it is kept for. The panels of the KEPT_TABS tabs left latest are
 // kept so, those of a tab left before them closed; a panel whose task no tab not shown holds any longer (its task closed,
 // its tab closed or emptied, the task shown and not wanted) closed, unless its agent is at work.
-const KEPT_TABS = 3;
-const tabsLeft = new Map<string, number>(); // a tab's id -> the order its panels were last kept in (1, 2, ...)
-let keptCount = 0;
+export const KEPT_TABS = 3;
+// (the store's: each tab's id -> the order its panels were last kept in, 1, 2, ...; and how many times panels were kept)
+const tabsLeft = () => new Map(Object.entries(store.layoutState().tabsLeft));
 const tabKeeping = (p: AppPanel): string | null => {
   if (!state.home) return null;
-  const l = shadow.now();
+  const l = store.now();
   return tabHolding(l.tabs, l.current, appPaneTask(p), keyNow);
 };
+/** Tab `tab`'s panels kept now: it the tab left latest (its panels, and its panes beside: render.ts's). */
+export function keptFor(tab: string): void {
+  const count = store.layoutState().keptCount + 1;
+  store.setLayoutState({ keptCount: count, tabsLeft: { ...store.layoutState().tabsLeft, [tab]: count } });
+}
 function keepForTab(p: AppPanel): boolean {
   if (snap() || !workPlacer) return false;
   const tab = tabKeeping(p);
   if (!tab) return false;
   p.kept = tab;
-  tabsLeft.set(tab, ++keptCount);
+  keptFor(tab);
   p.held = true; // (holdAppPane's, but the row laid out once: renderApps, after)
   unselectApp(p.instance.id);
   p.node.hidden = true;
@@ -234,13 +251,13 @@ function keepForTab(p: AppPanel): boolean {
 /** On each change of the screen tabs (a tab shown, closed, a task moved or closed in one) and each panel kept -- not while
  * a tab is being shown: its kept panels are shown again only once its plan is rendered. */
 export function sweepKept(): void {
-  const kept = panes.apps.filter((p) => p.kept);
+  const kept = frames.apps.filter((p) => p.kept);
   if (!kept.length || !workPlacer || workPlacer.tabs.busy()) return; // (a tab being shown: swept once it is, tabs.ts)
   for (const p of kept) p.kept = tabKeeping(p) || null; // (moved to another tab meanwhile: kept for that one)
   const drop = new Set(
     keptToDrop(
       kept.map((p) => ({ id: p.instance.id, tab: p.kept ?? null })),
-      tabsLeft,
+      tabsLeft(),
       KEPT_TABS,
     ),
   );
@@ -253,8 +270,10 @@ export function sweepKept(): void {
       gone = true;
     } // (its agent at work: held for it, as before)
   }
-  const tabs = new Set(shadow.now().tabs.map((t) => t.id));
-  for (const id of [...tabsLeft.keys()]) if (!tabs.has(id)) tabsLeft.delete(id);
+  const tabs = new Set(store.now().tabs.map((t) => t.id));
+  const left = store.layoutState().tabsLeft;
+  if (Object.keys(left).some((id) => !tabs.has(id)))
+    store.setLayoutState({ tabsLeft: Object.fromEntries(Object.entries(left).filter(([id]) => tabs.has(id))) });
   if (gone) {
     topLayout();
     topChanged();
@@ -264,14 +283,14 @@ export function sweepKept(): void {
 /** Instance `inst` of `app` shown above the panes (as wide as `size`, if given) -> its panel. */
 export function showAppPanel(app: AppManifest, inst: Instance, size = 0): AppPanel | null {
   instCache.set(inst.id, inst);
-  shadow.update(model.wantApp, { app: app.name, instance: inst.id, g: inst.gatherer, ...(size > 0 ? { size } : {}) });
+  store.update(model.wantApp, { app: app.name, instance: inst.id, g: inst.gatherer, ...(size > 0 ? { size } : {}) });
   renderApps();
-  return panes.apps.find((q) => q.instance.id === inst.id) || null;
+  return frames.apps.find((q) => q.instance.id === inst.id) || null;
 }
 /** One of a task's apps to show ({app, id, size?, inst?}: openTaskApps), wanted. */
 export function wantTaskApp(k: { app: string; id: string; size?: number; inst?: Instance | null }, g: string): void {
   if (k.inst) instCache.set(k.id, k.inst);
-  shadow.update(model.wantApp, {
+  store.update(model.wantApp, {
     app: k.app,
     instance: k.id,
     g,
@@ -280,12 +299,12 @@ export function wantTaskApp(k: { app: string; id: string; size?: number; inst?: 
 }
 /** Instances closed since a task's apps were wanted: no longer wanted. */
 export function appClosedSince(gone: string[]): void {
-  if (gone.length) shadow.update(model.unwantApps, (w) => gone.includes(w.instance));
+  if (gone.length) store.update(model.unwantApps, (w) => gone.includes(w.instance));
 }
 /** An app's panel closed by the reader (its × or menu, a task's tab, a group move): no longer wanted. */
 export function closeAppPane(p: AppPanel): void {
-  if (!panes.apps.includes(p)) return;
-  shadow.update(model.unwantApps, (w) => w.instance === p.instance.id);
+  if (!frames.apps.includes(p)) return;
+  store.update(model.unwantApps, (w) => w.instance === p.instance.id);
   if (p.held) {
     if (!appNeeded(p)) dropAppPanel(p);
   } else renderApps();
@@ -304,10 +323,10 @@ async function instanceClosed(g: string, id: string): Promise<void> {
 }
 /** Instance `id` closed, or its app gone: its panel gone, held or not. */
 export function appClosed(id: string): void {
-  shadow.update(model.unwantApps, (w) => w.instance === id);
+  store.update(model.unwantApps, (w) => w.instance === id);
   unselectApp(id);
-  for (const p of panes.apps.filter((q) => q.instance.id === id)) {
-    panes.apps.splice(panes.apps.indexOf(p), 1);
+  for (const p of frames.apps.filter((q) => q.instance.id === id)) {
+    appGone(p);
     p.panel.destroy();
     p.node.remove();
   }
@@ -320,7 +339,7 @@ export function appClosed(id: string): void {
  * entered (it is another tab's, or ⌥ replaced it), and one task is never in two tabs. (Not while a plan is rendered: the
  * task of apps alone it shows is its own, its panels still opening.) */
 export function appsOnlyLeft(): void {
-  if (laying || !appsOnlyKey() || panes.apps.some((q) => !q.held)) return;
+  if (laying || !appsOnlyKey() || frames.apps.some((q) => !q.held)) return;
   setAppsOnly(null);
   if (workPlacer && state.selected && !isAway()) putAway(state.selected);
 }
@@ -339,7 +358,7 @@ let appsWorking = "";
 /** The apps' panels told the home changed, and one held for each agent at work whose app answers tools in its panel. */
 export async function appsAtWork(): Promise<void> {
   if (snap() || !state.home) return;
-  for (const p of panes.apps) {
+  for (const p of frames.apps) {
     p.panel.actorsChanged();
     p.panel.drawMini(); // (its notices' count, on its bar)
   }
@@ -352,21 +371,21 @@ export async function appsAtWork(): Promise<void> {
     for (const [g, c] of working) {
       let held: Instance[];
       try {
-        held = await L.appHost.attachedTo(g, c);
+        held = await appHost.attachedTo(g, c);
       } catch {
         continue;
       }
       for (const inst of held) {
-        const app = L.appHost.named(inst.app);
-        if (!app || !panelTools(app) || panes.apps.some((p) => p.instance.id === inst.id)) continue;
+        const app = appHost.named(inst.app);
+        if (!app || !panelTools(app) || frames.apps.some((p) => p.instance.id === inst.id)) continue;
         addAppPane(app, inst, 1, true);
       }
     }
   }
-  for (const p of [...panes.apps])
+  for (const p of [...frames.apps])
     if (p.held && !p.kept && !appNeeded(p)) {
       // its agents done: it goes (one kept for a tab: sweepKept's)
-      panes.apps.splice(panes.apps.indexOf(p), 1);
+      appGone(p);
       p.panel.destroy();
       p.node.remove();
     }
@@ -374,10 +393,10 @@ export async function appsAtWork(): Promise<void> {
 /** The panels' widths kept (the panels: the store's already). */
 export function saveAppPanes(): void {
   if (snap()) return;
-  for (const p of panes.apps)
+  for (const p of frames.apps)
     if (!p.held && wanted(p.instance.id))
-      shadow.update(model.wantApp, { app: p.app.name, instance: p.instance.id, g: p.instance.gatherer, size: p.size });
-  shadow.persist();
+      store.update(model.wantApp, { app: p.app.name, instance: p.instance.id, g: p.instance.gatherer, size: p.size });
+  store.persist();
 }
 /** The apps' panels kept, opened again once the apps are known: those whose instance is still open; the actors below as
  * the panes kept them (restorePanes), not opened again for them. */
@@ -393,5 +412,5 @@ export function appsSelection(): { gatherer: string; channel: string } | null {
 }
 export function appsSelected(): void {
   const sel = appsSelection();
-  for (const p of panes.apps) p.panel.selection(sel);
+  for (const p of frames.apps) p.panel.selection(sel);
 }

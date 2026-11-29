@@ -1,7 +1,7 @@
 // What the layout reads of the page around it: the home (data.py's, the stream's `home`) as far as the panes, the tasks
 // shown and the start boxes read it, the page's state, and the records the page keeps of its panes and the apps' panels.
 // Declared here, not imported, as a feature's TypeScript may import only core/ and its own folder (application_layer/server/
-// DESIGN.md's Rules); what fills them is handed over through link.ts.
+// DESIGN.md's Rules, before step 12's phase 7) -- the apps' and the page's modules' own now imported where they are.
 import type { AppListed, Instance } from "../../core/model/types";
 import type { PageActor, PageGatherer, PageHome as Home, Pane as PagePane } from "../../core/page/types";
 
@@ -32,7 +32,7 @@ export interface PageState {
   paused: boolean;
 }
 
-/** An actor's pane (features/page/pane-view.ts's record, core/page/types.ts's Pane): its parts, its actor, and what it
+/** An actor's pane (features/layout/pane-view.ts's record, core/page/types.ts's Pane): its parts, its actor, and what it
  * shows of it -- and its head watched for its height (heads.ts). */
 export interface Pane extends PagePane {
   watch?: ResizeObserver;
@@ -70,9 +70,11 @@ export interface AppFrame {
   /** An agent pane's: its pane as it is now told to its panel, if that changed (ui.pane). */
   paneChanged(): void;
 }
-/** An app's panel (the page's record of it, panes.apps): its app and instance, its width, held out of sight or not (and
+/** An app's panel (the page's record of it, frames.apps): its app and instance, its width, held out of sight or not (and
  * the tab it is kept for), its frame. */
 export interface AppPanel {
+  /** its key in the frame host and the store (core/page/frames.ts's appFrame) */
+  readonly key: string;
   app: AppManifest;
   instance: Instance;
   g: string;
@@ -84,14 +86,14 @@ export interface AppPanel {
   frame: HTMLIFrameElement;
 }
 
-/** The page's panes (core/page/state.js's `panes`): its own (made as the layout starts), the others beside it, the apps'
- * panels, whether those kept were opened again, and the panes' heads' height. */
-export interface Panes {
-  here: Pane;
-  others: OtherPane[];
-  apps: AppPanel[];
-  checked: boolean;
-  top: number | null;
+/** The panes' and panels' records (the frame host's, core/page/frames.ts): the page's own pane (made as the layout
+ * starts), the panes beside it and the apps' panels open, in the layout's store's order. */
+export interface Frames {
+  readonly here: Pane;
+  readonly others: readonly OtherPane[];
+  /** the panes beside held out of sight for a tab not shown */
+  readonly held: readonly OtherPane[];
+  readonly apps: readonly AppPanel[];
 }
 
 /** An open instance of an app, as the list has it (its apps read). */

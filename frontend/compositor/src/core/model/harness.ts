@@ -1,5 +1,5 @@
 // Each harness as harness_kit describes it (data.py's `harness_info`, in the home), by its name: the page names none
-// itself. Read here for any view from the home it is given; the old page's modules (core/page/helpers.js) with the
+// itself. Read here for any view from the home it is given; the page's own modules (core/page/harness.ts) with the
 // page's home.
 import type { HarnessInfo, Home } from "./types";
 

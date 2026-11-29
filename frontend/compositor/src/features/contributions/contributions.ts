@@ -3,7 +3,6 @@
 // command palette: palette.ts) and handed to the features that draw theirs (core/features/contributions.ts: the list's
 // actor rows, the layout's tabs and panels' frames). A command picked runs in its app's own process, given only what it
 // was picked on (points.ts).
-import "./contributions.css";
 import { startPalette } from "./palette";
 import { follow, onChange } from "./store";
 import { drawStatus } from "./top";

@@ -7,24 +7,28 @@
 // asks of the page: what a block is called, its faces and what is in it, a task's states for its screen tab, a task
 // dropped from the list.
 import { plural } from "@galaxia/ui/format";
-import { contributions } from "../../core/features";
+import { contributions } from "../contributions/provide";
 import { parse as parseKey, taskNumber } from "../../core/model/keys";
 import { appMinimized, sweepKept } from "./app-panels";
 import { clearWork, closeTaskHere, enterTasks, openTaskBeside, openTaskHereBeside, showTaskItems } from "./enter";
 import { NARROW } from "./heads";
-import { gathererNamed, L, renderAgents, snap, state, statusOf } from "./link";
-import * as model from "./model";
+import { gathererNamed, renderAgents, snap, state, statusOf } from "./common";
+import * as model from "../../core/model/layout";
 import { carriedRow } from "./moves";
 import { drawNewTab } from "./new-tab";
 import { isAway, keyNow, selectedTask, shownPanels, taskKey, tasksLaidOut } from "./open";
 import { offeredMenu } from "./popups";
 import { rememberTask, taskLayout } from "./remember";
-import { shadow } from "./shadow";
+import { sweepHeldPanes } from "./render";
+import * as store from "../../core/store/layout";
 import { paneMinimized } from "./top";
 import type { Actor, AppItem } from "./types";
 import { work as workLayout, type Old, type Work } from "./work";
 import * as H from "./home";
 import * as I from "./items";
+import * as dom from "../../core/page/dom";
+import * as harness from "../../core/page/harness";
+import * as avatar from "../../core/page/avatar";
 
 /** The work area's placer (work.ts), once the page has started placing (startPlacing). */
 export let workPlacer: Work | null = null;
@@ -44,14 +48,14 @@ export function placeWork(): void {
   }
   noteOpen();
 }
-// the items open as placed, by task, kept in the store (model.ts's noteOpen): what a task held, read after it changes
+// the items open as placed, by task, kept in the store (core/model/layout.ts's noteOpen): what a task held, read after it changes
 // (remember.ts's keysNow)
 function noteOpen(): void {
   if (!state.home) return;
   const byTask: Record<string, string[]> = {},
     shown = shownPanels();
   for (const s of shown) if (s.key) (byTask[s.key] = byTask[s.key] || []).push(s.item);
-  shadow.update(
+  store.update(
     model.noteOpen,
     byTask,
     shown.map((s) => s.item),
@@ -91,6 +95,7 @@ export function startPlacing(): void {
     openBeside: openTaskHereBeside,
     listed: () => {
       sweepKept();
+      sweepHeldPanes(); // (the panes beside held for a tab, as its apps' panels)
       if (state.home) renderAgents();
     },
     blank: drawNewTab, // a tab showing nothing: its new-tab page (new-tab.ts)
@@ -188,13 +193,13 @@ function blockName(k: string): string {
 function blockFaces(k: string): HTMLElement[] {
   const { group: g, id } = parseKey(k),
     gg = gathererNamed(g),
-    el = L.helpers.el;
+    el = dom.el;
   if (!gg || id === undefined) return [];
   const face = (a: Actor) => {
     const src = a.avatar && !snap() ? `/avatars/${a.avatar}.svg` : null;
     return src
       ? el("img", { class: "lay-face", src, alt: "", draggable: "false" })
-      : el("span", { class: "lay-face" }, L.helpers.harnessLogo(a.harness));
+      : el("span", { class: "lay-face" }, harness.harnessLogo(a.harness));
   };
   const mark = (o: AppItem) => el("span", { class: "lay-face app" }, H.appMarkOf(o));
   const n = taskNumber(id);
@@ -227,7 +232,7 @@ function cellLook(k: string, item: string) {
   const a = gg.agents.find((x) => x.channel === item);
   return a
     ? {
-        hue: (a.avatar_hue && L.helpers.HUE_MAIN[a.avatar_hue]) || null,
+        hue: (a.avatar_hue && avatar.HUE_MAIN[a.avatar_hue]) || null,
         src: a.avatar && !snap() ? `/avatars/${a.avatar}.svg` : null,
       }
     : null;

@@ -9,8 +9,8 @@ import { plural } from "@galaxia/ui/format";
 import { parse as parseKey, taskNumber } from "../../core/model/keys";
 import { appClosedSince, instCache, instOf, renderApps, wantTaskApp } from "./app-panels";
 import { paneNote } from "./heads";
-import { gathererNamed, isAt, L, maxPanes, panes, snap, state, statusOf } from "./link";
-import * as model from "./model";
+import { gathererNamed, isAt, maxPanes, frames, snap, state, statusOf } from "./common";
+import * as model from "../../core/model/layout";
 import {
   actorPanes,
   appsOnlyKey,
@@ -41,11 +41,12 @@ import {
 } from "./plan";
 import { appsWanted, rememberTask, taskAppsFound, taskFacts, taskLayout, taskOrder, forgetActor } from "./remember";
 import { closeHerePane, closePane, renderLayout } from "./render";
-import { shadow } from "./shadow";
+import * as store from "../../core/store/layout";
 import type { AppItem } from "./types";
 import { workClosed, workPlacer } from "./work-area";
 import * as H from "./home";
 import * as I from "./items";
+import * as appHost from "../apps/host";
 
 /** The apps' panels the task last entered opens (openTaskApps): waited on (the list's openTask). */
 export let taskAppsOpening: Promise<unknown> = Promise.resolve();
@@ -63,7 +64,7 @@ export function enterTask(g: string, c: string): { view: string | null; after: (
     sel = focusedActor();
   const from = appsOnlyKey() || (sel && taskKey(sel[0], sel[1])) || (state.selected && taskKey(...state.selected));
   if (to) setTaskNow(to);
-  if (to && from !== to) shadow.update(model.open, to);
+  if (to && from !== to) store.update(model.open, to);
   if (!to || !sel) return null;
   const was = taskLayout(to),
     open = openActors().some((s) => isAt(s, g, c));
@@ -89,7 +90,7 @@ export function enterAppTask(g: string, k: string): void {
   const sel = focusedActor(),
     from = appsOnlyKey() || (sel && taskKey(sel[0], sel[1]));
   if (from === k) return;
-  shadow.update(model.open, k);
+  store.update(model.open, k);
   if (from && tasksLaidOut.has(from) && (!isAway() || isShut())) rememberTask(from);
   setTaskNow(k);
   tasksLaidOut.add(k);
@@ -118,7 +119,7 @@ const tooMany = (n: number) =>
  * it was left (else its lead first; `first`, first), in panes beside the one in focus, as many as there is room for, and
  * its apps' panels added above (openTaskApps, `beside`); `first`'s pane in focus after. */
 export async function openTaskBeside(g: string, key: string, first: string): Promise<void> {
-  shadow.update(model.open, key, true);
+  store.update(model.open, key, true);
   const gg = gathererNamed(g),
     was = taskLayout(key);
   if (!gg) return;
@@ -199,7 +200,7 @@ export async function openTaskApps(
  * and panels closed (terminals kept) -- this page's own pane given one of k's actors if it showed another's, or, k of
  * apps alone, the actors' panes out of sight. */
 export async function onlyTask(k: string): Promise<void> {
-  shadow.update(model.open, k); // (this task alone in the tab shown)
+  store.update(model.open, k); // (this task alone in the tab shown)
   const others = [...new Set(shownPanels().map((s) => s.key))].filter((x): x is string => !!x && x !== k);
   if (!others.length) return;
   for (const o of others) if (tasksLaidOut.has(o)) rememberTask(o);
@@ -235,7 +236,7 @@ export async function openTaskHereBeside(k: string): Promise<void> {
  * agents go on -- this page's own pane given the next pane's actor if it showed one of k's, else out of sight (the tab
  * showing nothing else: its note says so); the focus, if it was k's, on the next task shown (closePlan, rendered). */
 export async function closeTaskHere(k: string): Promise<void> {
-  shadow.update(model.closeHere, k);
+  store.update(model.closeHere, k);
   if (tasksLaidOut.has(k)) rememberTask(k);
   void renderLayout(closePlan(openNow(), k));
   if (taskNow() === k) setTaskNow(null);
@@ -279,7 +280,7 @@ export async function enterTasks(keys: string[], focus: string | null): Promise<
   // its app's task (unknown), its panel then restored beside the actor the page opened on (restoreAppPanes)
   const groups = [...new Set(all.map((k) => parseKey(k).group).filter(Boolean))];
   if (all.some((k) => H.isAppItem(parseKey(k).id || "")) && groups.some((g) => !H.appsKnown.has(g))) {
-    await L.appHost.load();
+    await appHost.load();
     await Promise.all(groups.map((g) => H.readApps(g, true)));
   }
   const mine = (entering = {});
@@ -304,7 +305,7 @@ export async function enterTasks(keys: string[], focus: string | null): Promise<
   }
   renderApps();
   const f = plan.focus;
-  if (f && "app" in f) selectAppPane(panes.apps.find((q) => !q.held && q.instance.id === f.app));
+  if (f && "app" in f) selectAppPane(frames.apps.find((q) => !q.held && q.instance.id === f.app));
 }
 
 /** A TASK OPENED by a click on it in the list (the list's openTask), not shown as it is already: shown as it was left, in

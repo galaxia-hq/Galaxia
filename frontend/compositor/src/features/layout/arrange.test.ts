@@ -15,7 +15,7 @@ import {
   zoneAt,
   zoneRect,
 } from "./arrange";
-import type { Node, Split } from "./tree";
+import type { Node, Split } from "../../core/model/tree";
 
 const S = (dir: "row" | "col", kids: Node[], shares: number[] = kids.map(() => 1)): Split => ({
   key: "",

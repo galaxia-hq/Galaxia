@@ -2204,6 +2204,68 @@ load's); a screen tab switched 15.3 -> 15.8, a bar's move 13.8 -> 13.5, the heap
 round alone: its second timed out on main's side waiting for the pane beside to be shown -- twice so far, once on
 phase 3's side, each in a run of two or three sides under load; none in 12 rounds of one side, 8 of them loaded).
 
+As built (step 12, phase 5): **one layout store.** core/store/layout.ts is one zustand store of what the page lays out,
+in place of shadow.ts's LayoutStore, the page store's selection and the layout modules' own state: the layout value
+(the model's: changed by its rules alone, `update`; kept in this browser under one key, `persist`; read by its tasks'
+keys as they are now, `now`), the page's selection, its own pane's view and width, the apps' panels open (shown or held,
+the tab each is kept for), the tabs whose panels are kept, the instances known, the turns a pane's Chat saw opened, the
+panes' heads' height, the panes kept opened again, the list's shape and whether it is hidden. The panes beside are the
+layout's own entries -- each with an id of this page's (not kept in this browser), its view and width written there,
+not copied back from a record -- and a plan wanting a pane gives it the id it had. The home, paused and the follow are
+core/store/home.ts's `useHome`; the page's `state` reads both stores. **Nodes and frames are the frame host's,**
+core/page/frames.ts: each panel's record -- the page's own pane's, each pane beside it by its id, each app's panel by
+its key (its instance's id and a count: the same instance shown anew in another group is another record) -- its actor,
+view, width, held and kept read and set through the store. The model -- model.ts, its panes' rules (layout-panes.ts),
+tree.ts -- is core/model/'s now, pure as before, so the store in core applies its rules. Nothing the reader sees changed.
+**Three things found along the way, fixed with it** (DESIGN's asks of 2026-11-28): (1) *a panel shown again was shown a
+frame before it was placed* -- the page's own pane laid away while another tab showed, an app's panel held for a tab --
+its spot cleared while it was out of sight, so the placing's own first read of the box laid its frame (a process of its
+own) out at an <iframe>'s own size, 0x150 or 300x150, before its place's; now it stays out of sight (`.lay-away`) till
+place.ts has put it at its place and shows it (e2e/panes-shown-placed.spec.ts, a Chat frame's and a Notepad's sizes
+noted: both failed on main). (2) *A pane beside is held for its tab* as an app's panel is: no longer wanted in the tab
+shown while a tab not shown holds its task, it is held out of sight (`.lay-held`), its Chat's frame as it is, and shown
+again as it was when that tab is (the plan given its id); the KEPT_TABS tabs left latest keep theirs, a pane whose task
+no tab holds any longer closed (sweepHeldPanes) -- so a pane beside's conversation is where the reader left it
+(chat-place.spec's two "a pane beside" tests), and its frame never moves (frames-kept.spec as it was). (3) *The probe's
+pane beside that did not show* (layout_speed.py's timeouts) was the probe's: its click on the second actor's row, made
+as the Sidebar's rows first show (~180 ms into the load), came before the Sidebar's frame took input -- the page's own
+<iframe> element got it (2 of ~130 rounds of a repro on main, its clicks recorded in every frame) -- so the page stayed
+on the actor it opened on and the cmd-click on that one only focused it; each click is made again now if it was not
+taken. No cmd-click failed. Measured (origin/main b9a0728a -> phase 5's head, side by side in Chrome, the machine's
+load 4-30 falling, medians (p90), ms): the first draw in three runs (9, 9 and 15 rounds) -- the tab bar 71.1 -> 70.7,
+68.5 -> 69.8, 69.9 -> 71.1; the Sidebar's rows 116.7 -> 118.1, 115.5 -> 118.0, 117.6 -> 117.0 (?sidebar 114.8 ->
+116.4, 116.5 -> 116.0, 117.4 -> 117.1); Chat's pane 211.7 -> 209.2, 211.2 -> 208.8, 212.0 -> 209.8 (?sidebar 210.2 ->
+191.1, one frame or the next; 209.2 -> 210.0, 209.5 -> 205.6); a new tab's box 30.9 -> 30.6, 31.4 -> 31.4, 31.4 ->
+31.4; the Monitor 32.3 -> 32.8, 32.6 -> 32.7, 32.6 -> 32.8; Settings 53.8 -> 54.3, 51.0 -> 52.6, 52.4 -> 52.7 (the
+other first party panels' frames made after the first draw, 153-162 ms, moved -3 to +7 ms run to run, either way);
+a screen tab switched (9 and 12 rounds of 6) 15.5 (17.0) -> 15.5 (16.6) and 15.4 (16.4) -> 15.5 (16.9); a bar's move
+(of 12) 14.0 (16.5) -> 14.5 (17.3) and 14.1 (16.1) -> 14.0 (16.3) -- one frame or the next again, 10-16 ms for most,
+under 10 or over 16 for a sixth to a quarter either way; the page's JS heap 12.7 -> 12.7 and 13.1 -> 12.1 MB; every
+shipped panel open (3 rounds) 386.8 -> 387.3 MB, 10 renderers.
+
+As built (step 12, phase 7, landed before phase 6: the glue reached nothing of the chrome): **the glue gone.** The
+layout's `L` (features/layout/link.ts's LayoutPage: whole module namespaces handed down by app/links/layout.ts, typed
+apart from them) is gone with app/links/: the layout imports what it reads -- the apps' host, links and native pages,
+an app's own agent, Settings' opener, core/page's dom, icons, harness and avatar modules -- where it is, so every
+reference is one a tool follows; link.ts is common.ts, what the layout's modules share (the page's state, the frame
+host's records, snap, maxPanes, an app's panel made). **The registry for the compositor's own calls gone**: what one
+feature asks of another went through core/features/ (a part each, typed there, filled by its provide.ts as the page
+started); each feature exports its part now (features/layout/provide.ts's `layout` and `home`, shell.ts's `shell`, the
+apps', the notifications', the contributions'), each a late call of its own modules, imported where called -- the unit
+tests that stood in for a part mock its module. core/features/ keeps the shapes the features share and the page's
+`galaxia` (the page's connection, filled as it starts). **The boundary lint**: the compositor's own modules
+(src/features/) are one element, which imports one another; core/ still imports none of them. core/page/helpers.ts
+(the barrel the layout read the page's helpers through) gone; **features/page gone**: what was left of the old page's
+own drawing -- the home read and the page drawn from it, its look, its start, its home followed, a pane's view and
+record, the shell's part, its stylesheet -- is the layout's (features/layout/page-*.ts, main-view.ts, pane-view.ts,
+shell.ts, page.css). **The styles' order** no longer rests on which module loads first (the modules import one
+another now): src/styles.ts imports every stylesheet of the page in the order they cascade, first; the built
+stylesheet is the same, byte for byte (index-CDhEBALu.css either way). Measured (origin/main e71790f6 -> phase 5 and 7's head, side by side, 9 rounds, the machine's load 3-7, medians
+(p90), ms): the tab bar 70.0 (73.6) -> 68.7 (72.8), the Sidebar's rows 116.3 -> 112.8 (?sidebar 113.1 -> 113.5), Chat's
+pane 211.2 -> 206.7 (?sidebar 209.7 -> 202.8), a new tab's box 30.9 -> 31.4, the Monitor 32.6 -> 32.5, Settings 56.4 ->
+51.3; a screen tab switched 15.3 (16.4) -> 15.2 (16.8); a bar's move 13.8 (16.3) -> 13.8 (16.2); the page's JS heap
+12.7 -> 12.7 MB; every shipped panel open 388.7 -> 388.6 MB, 10 renderers.
+
 
 #### Steps 16-21: one repo, the plan
 

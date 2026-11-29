@@ -4,7 +4,7 @@
 // other) or all of it (the two swapped). Dropped there, it goes there. The drag is the browser's own (drag and drop), so
 // it goes on over the apps' frames; whatever starts it ends it.
 import { zoneAt, zoneRect, type Zone } from "./arrange";
-import type { Rect } from "./tree";
+import type { Rect } from "../../core/model/tree";
 
 export interface MoveHooks {
   /** Where each panel is, by its id (the work area's own coordinates). */

@@ -6,7 +6,7 @@ import * as prefs from "../../core/prefs";
 import { avatarMode, keepAvatarMode } from "../../core/page/avatar";
 import { useTheme, type ThemePick } from "../../core/store/theme";
 import { galaxia } from "../../core/features";
-import { link } from "./link";
+import { layout } from "./provide";
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 /** The pick a press in `ev` was on: the value of `attr` on the button pressed, if one. */
@@ -63,7 +63,7 @@ export function setEarlierTurns(pick: string | null | undefined, keep: boolean):
   pressed("data-earlier-pick", earlierTurns, (b) => b.dataset.earlierPick);
   if (!keep) return;
   prefs.setText(EARLIER_KEY, earlierTurns);
-  const chat = link.layout.agentApp(); // (the app of the agent slot: Chat)
+  const chat = layout.agentApp(); // (the app of the agent slot: Chat)
   if (chat)
     galaxia.system.apps
       .choose(chat, { settings: { earlier_turns: earlierTurns } })

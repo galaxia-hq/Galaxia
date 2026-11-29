@@ -13,9 +13,13 @@
 // in front), the app clears it, or the reader dismisses it. What it asks of the page's home, the panes, the apps' host and
 // the page's shell: their parts of the page's core (core/features/).
 import { failure } from "@galaxia/protocol";
-import { apps, galaxia, home, layout, shell } from "../../core/features";
+import { galaxia } from "../../core/features";
+import { apps } from "../apps/provide";
+import { home, layout } from "../layout/provide";
+import { shell } from "../layout/shell";
 import * as prefs from "../../core/prefs";
-import { SNAPSHOT, panes, state } from "../../core/page/state";
+import { SNAPSHOT, state } from "../../core/page/state";
+import { frames } from "../../core/page/frames";
 import type { AppNotice } from "../../core/page/types";
 import { drawLeave } from "./Leave";
 
@@ -50,7 +54,7 @@ export async function openNotice(gname: string, id: string, n: AppNotice): Promi
   }
   if (!o) return layout.paneNote("That app is closed");
   await layout.selectApp(gname, o);
-  const p = panes.apps.find((q) => q.instance.id === id);
+  const p = frames.apps.find((q) => q.instance.id === id);
   if (p) p.panel.intent("notice", { id: n.id, where: n.where === undefined ? null : n.where });
 }
 /** The notification `which` (its id, or its key) of instance `id` opened; refused (not_found) where the home has none

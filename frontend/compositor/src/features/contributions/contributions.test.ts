@@ -1,13 +1,16 @@
 // The apps' contributions as the page draws them (protocol 1.4): followed through the system tier's
 // contributions.watch, offered at a menu point where a `when` holds of its facts, run through commands.run with what
 // they were picked on alone, the palette's commands found by what is typed, the top bar's items drawn.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeGalaxia } from "../../core/galaxia/testing";
-import { layout } from "../../core/features";
+import { layout } from "../layout/provide";
 import { closePalette, isOpen, isPaletteKey, matching, openPalette } from "./palette";
 import { offeredAt, paletteCommands } from "./points";
 import { setContributed, type Contributed } from "./store";
 import { drawStatus } from "./top";
+
+// the features' parts this test stands in for, filled by each test as it needs them (the layout's whole graph not loaded)
+vi.mock("../layout/provide", () => ({ layout: {}, home: {} }));
 
 const BEACON: Contributed = {
   commands: [
