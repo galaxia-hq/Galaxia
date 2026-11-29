@@ -7,6 +7,10 @@ import { layoutState, setLayoutState } from "../../core/store/layout";
 import { allPanes } from "./open";
 import type { Pane } from "./types";
 import * as dom from "../../core/page/dom";
+import { createElement, Fragment } from "react";
+import { flushSync } from "react-dom";
+import { mountIn, type Mount } from "../../core/ui/mounts";
+import { Html } from "../../core/ui/PageNode";
 import * as harness from "../../core/page/harness";
 import * as paneView from "./pane-view";
 import * as appOwnActors from "../apps/app-actors";
@@ -47,7 +51,6 @@ export function drawWho(p?: Pane): void {
     return;
   }
   if (p === frames.here && !frames.others.length) return;
-  const el = dom.el;
   const info = paneView.paneInfo(p);
   const sig = JSON.stringify([
     p.g,
@@ -57,20 +60,30 @@ export function drawWho(p?: Pane): void {
   if (sig === p.drawn.who) return;
   p.drawn.who = sig;
   const named = info?.name?.text;
-  p.who.replaceChildren(
-    ...(info
-      ? [
-          appOwnActors.actorLogo(info),
-          el("span", { class: "tx", text: named || info.last_user_message || info.channel }),
-        ]
-      : []),
-  );
+  // its face and its name, React's (a mount of the page's root in the head's who: let go of once its pane is gone)
+  let m = whos.get(p.who);
+  if (!m) whos.set(p.who, (m = mountIn(p.who, { kind: "pane-who", offPage: 8 })));
+  const mount = m;
+  const face = info ? appOwnActors.actorLogo(info) : null,
+    text = info ? named || info.last_user_message || info.channel : "";
+  flushSync(() => mount.render(info ? createElement(Who, { face, text }) : null));
   p.who.title = info
     ? [named, info.last_user_message, `${harness.harnessName(info.harness)} · ${p.g} · ${info.channel}`]
         .filter(Boolean)
         .join("\n")
     : "";
 }
+const whos = new WeakMap<HTMLElement, Mount>();
+/** Whose a pane's head says it is: its actor's face and its name (or what it was last asked, or its channel). */
+function Who({ face, text }: { face: Element | null; text: string }) {
+  return createElement(
+    Fragment,
+    null,
+    createElement(Html, { node: face }),
+    createElement("span", { className: "tx" }, text),
+  );
+}
+
 /** A line over the panes for a moment: why nothing opened. */
 export function paneNote(text: string): void {
   const n = dom.el("div", { class: "pane-note", role: "status", text });

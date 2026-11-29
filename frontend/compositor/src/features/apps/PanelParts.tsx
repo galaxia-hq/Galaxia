@@ -1,0 +1,115 @@
+// AN APP'S PANEL'S OWN PARTS OVER ITS FRAME, as React draws them (step 12, phase 6): host.ts's AppPane draws them into
+// its pane after its frame (a mount of the page's root there; none for an agent pane, which draws its own) -- its menu's
+// "⋯" (shown while apps offer something on it), its minimize button (where the layout lets it be) and its × -- and,
+// minimized, its one-line bar: for an app with no small form of its own its mark, its name and its notices' count
+// (pressed: shown whole), then the way back and its ×. What each shows is the pane's own store (PanelState); what a
+// press does, the pane's (PanelActs). Drawn after the frame, never before it: the frame is never moved.
+import { Html } from "../../core/ui/PageNode";
+import { GlyphIcon } from "@galaxia/ui/Icon";
+import type { StoreApi, UseBoundStore } from "zustand";
+
+/** What a panel's parts show. */
+export interface PanelState {
+  /** its "⋯" shown: apps offer something on it */
+  more: boolean;
+  /** its minimize button shown */
+  min: boolean;
+  /** minimized: its one-line bar (none: whole) -- `say`, its mark, name and count first (an app with no small form) */
+  mini: null | { say: { mark: string | null; letter: string; name: string; notices: number } | null };
+}
+export type PanelStore = UseBoundStore<StoreApi<PanelState>>;
+
+/** What a press on them does: the pane's. */
+export interface PanelActs {
+  /** its label, as its buttons say it */
+  label: string;
+  /** the "⋯"'s mark (the contributions' "list" icon), none: the character */
+  moreIcon: Element | null;
+  more(button: HTMLElement): void;
+  minimize(): void;
+  close(): void;
+  whole(): void;
+}
+
+export function PanelParts({ parts, acts }: { parts: PanelStore; acts: PanelActs }) {
+  const more = parts((s) => s.more);
+  const min = parts((s) => s.min);
+  const mini = parts((s) => s.mini);
+  const closeSays = `Close ${acts.label} panel (app stays open)`;
+  return (
+    <>
+      <button
+        type="button"
+        className="app-more"
+        title={`Apps' commands for ${acts.label}`}
+        aria-label={`Apps' commands for ${acts.label}`}
+        hidden={!more}
+        onClick={(ev) => {
+          ev.stopPropagation();
+          acts.more(ev.currentTarget);
+        }}
+      >
+        {acts.moreIcon ? <Html node={acts.moreIcon} /> : "⋯"}
+      </button>
+      <button
+        type="button"
+        className="app-min"
+        title={`Minimize ${acts.label}`}
+        aria-label={`Minimize ${acts.label}`}
+        hidden={!min}
+        onClick={(ev) => {
+          ev.stopPropagation();
+          acts.minimize();
+        }}
+      >
+        <GlyphIcon name="minimize" size={16} />
+      </button>
+      <button
+        type="button"
+        className="app-x"
+        title={closeSays}
+        aria-label={closeSays}
+        onClick={(ev) => {
+          ev.stopPropagation();
+          acts.close();
+        }}
+      >
+        <GlyphIcon name="x" size={16} />
+      </button>
+      {mini ? (
+        <div className="app-mini">
+          {mini.say ? (
+            <button type="button" className="app-mini-say" title={`Show ${acts.label} again`} onClick={acts.whole}>
+              {mini.say.mark ? (
+                <img className="app-mini-mark" src={mini.say.mark} alt="" draggable={false} />
+              ) : (
+                <span className="app-mini-mark">{mini.say.letter}</span>
+              )}
+              <span className="app-mini-name">{mini.say.name}</span>
+              {mini.say.notices ? (
+                <span
+                  className="app-mini-count"
+                  title={`${mini.say.notices} notification${mini.say.notices === 1 ? "" : "s"}`}
+                >
+                  {String(mini.say.notices)}
+                </span>
+              ) : null}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="app-mini-back"
+            title={`Show ${acts.label} again`}
+            aria-label={`Show ${acts.label} again`}
+            onClick={acts.whole}
+          >
+            <GlyphIcon name="restore" size={14} />
+          </button>
+          <button type="button" className="app-mini-x" title={closeSays} aria-label={closeSays} onClick={acts.close}>
+            <GlyphIcon name="x" size={16} />
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+}

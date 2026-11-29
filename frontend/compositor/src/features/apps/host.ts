@@ -19,7 +19,11 @@ import { galaxia, type Offered } from "../../core/features";
 import { contributions } from "../contributions/provide";
 import { layout } from "../layout/provide";
 import type { AppListed, Instance } from "../../core/model/types";
-import { glyph } from "@galaxia/ui/glyphs";
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { create } from "zustand";
+import { mountIn, type Mount } from "../../core/ui/mounts";
+import { PanelParts, type PanelState, type PanelStore } from "./PanelParts";
 import { ANSWERS, isCall, uiServed } from "./calls";
 import { checked, isShell, openStream, SHELL, shellServed } from "./shell-calls";
 import { groupApps } from "./found";
@@ -122,14 +126,13 @@ export class AppPane {
   private mini = false;
   private compactPx: number = COMPACT.first;
   private told = { mode: "whole", corner: CORNER.x as number };
-  private readonly minBtn: HTMLButtonElement;
-  private miniBar: HTMLElement | null = null;
+  /** What its own parts over its frame show (PanelParts.tsx: its "⋯", its minimize button, its ×, its one-line bar). */
+  private readonly parts: PanelStore = create<PanelState>()(() => ({ more: false, min: false, mini: null }));
+  private partsMount: Mount | null = null;
   /** An agent pane's (its app's manifest's [panel] slot "agent": Chat's): bound to no instance, told the pane it draws
    * (`paneChanged`); its head, its × and its small form its own -- none of the page's drawn over it. */
   readonly agentPane: boolean;
   private toldPane = "";
-  /** (1.4) Its frame's menu's button ("⋯"): shown while apps offer something on it (the contribution point "panel"). */
-  private readonly moreBtn: HTMLButtonElement;
   private canMin = false;
   private readonly offChange: () => void;
   /** (1.4) Its panel takes what is dropped on it (it registered a `drop` handler: galaxia.ui.onDrop). */
@@ -167,41 +170,31 @@ export class AppPane {
     // origin is let only as `allow` says (WebKit says a check it fails as an error of the page's)
     this.frame.setAttribute("allow", "fullscreen");
     // its panel closed (the app left open): a small × over its frame's top right corner, which the panel keeps clear
-    // (frontend/packages/kit/src/galaxia.js's --ag-corner)
-    const x = el("button", "app-x");
-    x.append(glyph("x", 16));
-    x.type = "button";
-    x.title = x.ariaLabel = `Close ${app.label} panel (app stays open)`;
-    x.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      hooks.close();
-    });
-    // minimized by its button, beside its ×, where the layout lets it be (as an actor's pane's: "Minimize the chat")
-    this.minBtn = el("button", "app-min");
-    this.minBtn.append(glyph("minimize", 16));
-    this.minBtn.type = "button";
-    this.minBtn.title = this.minBtn.ariaLabel = `Minimize ${app.label}`;
-    this.minBtn.hidden = true;
-    this.minBtn.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      hooks.setMin?.(true);
-    });
-    this.moreBtn = el("button", "app-more");
-    this.moreBtn.type = "button";
-    this.moreBtn.title = this.moreBtn.ariaLabel = `Apps' commands for ${app.label}`;
-    this.moreBtn.hidden = true;
-    this.moreBtn.append(contributions.icon?.("list", 15) || document.createTextNode("⋯"));
-    this.moreBtn.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      const items = this.offered();
-      if (items.length) hooks.menu?.(this.moreBtn, paneName(app, this.instance), items, `panel:${this.instance.id}`);
-    });
+    // (frontend/packages/kit/src/galaxia.js's --ag-corner); minimized by its button, beside its ×, where the layout lets
+    // it be (as an actor's pane's: "Minimize the chat"); its frame's menu ("⋯"), shown while apps offer something on it
+    // (1.4: the contribution point "panel") -- PanelParts.tsx, drawn after the frame
+    const acts = {
+      label: app.label,
+      moreIcon: contributions.icon?.("list", 15) || null,
+      more: (button: HTMLElement) => {
+        const items = this.offered();
+        if (items.length) hooks.menu?.(button, paneName(app, this.instance), items, `panel:${this.instance.id}`);
+      },
+      minimize: () => void hooks.setMin?.(true),
+      close: () => hooks.close(),
+      whole: () => void this.hooks.setMin?.(false),
+    };
     this.node.style.setProperty("--compact-h", `${this.compactPx}px`);
     if (this.agentPane) {
       // an agent pane draws its head, its × and its minimize button itself (Chat's): none of the page's over it
       this.told.corner = 0;
       this.node.append(this.frame);
-    } else this.node.append(this.frame, this.moreBtn, this.minBtn, x);
+    } else {
+      this.node.append(this.frame);
+      const parts = this.parts,
+        mount = (this.partsMount = mountIn(this.node));
+      flushSync(() => mount.render(createElement(PanelParts, { parts, acts })));
+    }
     this.offChange = contributions.onChange?.(() => this.drawMore()) || (() => {});
     openPanes.add(this);
     this.drawMore(); // (what apps offer on it now)
@@ -278,15 +271,16 @@ export class AppPane {
   /** Its "⋯" shown or not, as apps offer something on it now; what the page's buttons cover told the panel. */
   drawMore(): void {
     const any = !this.mini && !this.agentPane && this.offered().length > 0; // (an agent pane: none of the page's)
-    this.moreBtn.hidden = !any;
-    this.node.classList.toggle("min-shown", !this.minBtn.hidden);
+    this.setParts({ more: any });
+    this.node.classList.toggle("min-shown", this.parts.getState().min);
     this.tellCorner();
   }
   private tellCorner(): void {
     const corner =
       this.mini || this.agentPane
         ? 0
-        : (this.hooks.corner ?? (this.canMin ? CORNER.both : CORNER.x) + (this.moreBtn.hidden ? 0 : CORNER.more));
+        : (this.hooks.corner ??
+          (this.canMin ? CORNER.both : CORNER.x) + (this.parts.getState().more ? CORNER.more : 0));
     if (corner !== this.told.corner) this.push("corner", { value: corner });
     this.told = { ...this.told, corner };
   }
@@ -303,6 +297,7 @@ export class AppPane {
 
   destroy(): void {
     this.offChange();
+    this.partsMount?.unmount();
     openPanes.delete(this);
     panelGone(this); // (its popup closed)
     window.removeEventListener("message", this.onMessage);
@@ -468,7 +463,7 @@ export class AppPane {
     this.mini = on;
     this.node.classList.toggle("mini", on);
     this.node.classList.toggle("compact", on && !!this.app.compact);
-    this.minBtn.hidden = on || !can || this.agentPane;
+    this.setParts({ min: !(on || !can || this.agentPane) });
     this.drawMini();
     if (on) closePopupOf(this, "gone");
     this.canMin = can;
@@ -498,48 +493,24 @@ export class AppPane {
    * of its own: its mark, its name and its notices' count, pressed to show it whole; and either way, the way back and
    * its ×, at its right. None, whole. */
   drawMini(): void {
-    if (!this.mini || this.agentPane) {
-      this.miniBar?.remove();
-      this.miniBar = null;
-      return;
-    }
-    const bar = this.miniBar || el("div", "app-mini");
-    const whole = () => this.hooks.setMin?.(false);
-    const parts: HTMLElement[] = [];
-    if (!this.app.compact) {
-      const say = el("button", "app-mini-say");
-      say.type = "button";
-      say.title = `Show ${this.app.label} again`;
-      const mark = this.app.mark
-        ? Object.assign(el("img", "app-mini-mark"), {
-            src: `/apps/mark/${encodeURIComponent(this.app.name)}.svg`,
-            alt: "",
-            draggable: false,
-          })
-        : el("span", "app-mini-mark", (this.app.label || this.app.name).slice(0, 1).toUpperCase());
-      const n = this.hooks.notices?.() || 0;
-      say.append(mark, el("span", "app-mini-name", paneName(this.app, this.instance)));
-      if (n) {
-        const count = el("span", "app-mini-count", String(n));
-        count.title = `${n} notification${n === 1 ? "" : "s"}`;
-        say.append(count);
-      }
-      say.addEventListener("click", whole);
-      parts.push(say);
-    }
-    const back = el("button", "app-mini-back");
-    back.type = "button";
-    back.title = back.ariaLabel = `Show ${this.app.label} again`;
-    back.append(glyph("restore", 14));
-    back.addEventListener("click", whole);
-    const x = el("button", "app-mini-x");
-    x.type = "button";
-    x.title = x.ariaLabel = `Close ${this.app.label} panel (app stays open)`;
-    x.append(glyph("x", 16));
-    x.addEventListener("click", () => this.hooks.close());
-    bar.replaceChildren(...parts, back, x);
-    if (!this.miniBar) this.node.append(bar);
-    this.miniBar = bar;
+    if (!this.mini || this.agentPane) return this.setParts({ mini: null });
+    const say = this.app.compact
+      ? null
+      : {
+          mark: this.app.mark ? `/apps/mark/${encodeURIComponent(this.app.name)}.svg` : null,
+          letter: (this.app.label || this.app.name).slice(0, 1).toUpperCase(),
+          name: paneName(this.app, this.instance),
+          notices: this.hooks.notices?.() || 0,
+        };
+    const was = this.parts.getState().mini;
+    if (JSON.stringify(was) !== JSON.stringify({ say })) this.setParts({ mini: { say } });
+  }
+  // what its parts show changed: drawn at once (what reads it next reads it drawn)
+  private setParts(change: Partial<PanelState>): void {
+    const was = this.parts.getState();
+    if ((Object.keys(change) as (keyof PanelState)[]).every((k) => was[k] === change[k])) return;
+    if (!this.partsMount) return void this.parts.setState(change);
+    flushSync(() => this.parts.setState(change));
   }
 
   // ---- POPUPS (protocol 1.3: popups.ts)
