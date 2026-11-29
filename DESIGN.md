@@ -2124,6 +2124,54 @@ earlier), Settings 57.0 -> 50.8 and 54.1 -> 50.5; a screen tab switched 14.0 (15
 The desktop app's e2e as main's on this machine: its two specs of a page's keys in front (browser.spec's 701 and 803)
 fail on main's checkout too while the user's own Galaxia app runs beside it.
 
+As built (step 12, phase 2, finished): **the apps found, a group's apps and an open on the page's own connection.**
+The apps found and a group's open instances, the agents attached to each and its tasks are read by `apps.list`
+(features/apps/found.ts, the host's refresh: in place of GET /api/apps and /api/apps?gatherer=), and an instance opened
+by `apps.open` (in place of POST /api/apps/open; a folder, a channel, `reuse` sent only where given). The routes stay
+(the harness's, the tests' own requests, other clients). **One route of the page's connection for a test**, shipped:
+application_layer/testing/e2e/connection.ts's `pageRouted` -- calls taken (answered, refused, held, passed on later or
+with arguments of their own), streams' items changed on their way, answers changed on their way back -- which Galaxia's
+`test` sets before each test runs (a helper called once the page is open takes the connection it has), and which
+`fakePanelSocket`, `opensAs` (the page's opens) and `appsListedAs` (its lists of the apps) add to; the compositor's
+galaxiaRouted routes the agent panes' connections (Chat's) through the same takers. The browser tests that faked or
+held those requests take the calls (links.spec, list-calls.ts, apps.spec, layout-tabs, layout-min, layout-move,
+sidebar-start, groups-task-apps); the app repositories' (galaxia-files' and galaxia-latex's openFile, galaxia-browser's
+browserActors) through the shipped helpers where the Galaxia installed has them, their old routes otherwise. Measured
+(origin/main 29186e73, the Chat scroll fix in it, -> phase 2 merged with it, side by side, 9 rounds, medians (p90), ms):
+the tab bar 69.5 (72.2) -> 69.4 (71.5), the Sidebar's rows 111.2 (124.1) -> 110.9 (119.6) and, ?sidebar, 121.9 ->
+114.5, Chat's pane 208.4 -> 206.5 (?sidebar 186.2 -> 205.2: one frame or the next, as phase 2's first part measured --
+base 6 of 9 rounds in the earlier frame, the branch 4 of 9), a new tab's box 31.1 -> 31.4, Settings 65.4 -> 65.0, the
+Monitor 18.5 -> 31.7 (one frame or the next again: 16-19 or 31-33 ms, 6 of 9 base rounds in the earlier, 4 of 9 of
+the branch's); every shipped panel open 387.4 -> 388.5 MB, 10 renderers.
+
+As built (step 12, phase 3): **the home followed on the page's own connection.** The page follows its home as every
+first party panel does -- @galaxia/kit/home's followHome of `home.watch` (features/page/stream.ts) -- in place of GET
+/api/home and /api/stream?agent=0 on the /api/ws multiplexer, and reads it now, where it can't wait for the follow (a
+task or an actor made a moment ago, a change of groups followed, a reader's pick while paused), by `home.read`. Each
+home is handed to the page as a copy of its own (core/store/home.ts's HomeCopies: the page changes what it takes; what
+no change reached, the same object as before), the follow's first drawn whole as the page's first read was (data.ts's
+firstHome: what the page kept restored, the first actor shown, the tab as it was left); Pause stops the follow and
+Resume follows anew; "Reconnecting…" is said once the page's connection goes. The multiplexer (core/api/stream.ts, its
+EventSource fallback) and window.agPage.stream are gone; the routes stay (the platform's other clients, the Python
+tests, the tests' own reads). The page now reads no route of its own for its home or its apps (page-reads.spec).
+Settings opens at an agent's install request once the apps are known: the home can come before them now.
+**Asked as the page's script starts, not from its head** -- the plan's premise, that asking it from index.html's head
+(as the Sidebar asks its own) would make the first draw no slower, did not hold measured: asked from the head (its
+connection opened, hello sent, home.watch as id -1, what came held for the script to adopt), the server reads the home
+while it still serves the page's script, and the tab bar came later. Side by side (origin/main 29186e73; A asked from
+the head; B the head's connection and hello alone; D none from the head; 9 rounds, medians, ms): the tab bar 70.0 /
+72.7 / 69.0 / 68.5, a new tab's bar 72.7 / 75.8 / 73.4 / 72.8, the Sidebar's rows 114.4 / 113.1 / 117.3 / 111.9 and,
+?sidebar, 117.3 / 119.9 / 119.0 / 113.9, Chat's pane 205.9 / 204.1 / 208.8 / 208.4 (one frame or the next) -- D built.
+**The tests**: Galaxia's shipped helpers fake the page's home on its connection -- connection.ts's pageHome /
+pageHomeAs: home.watch's homes and home.read's answers passed through a test's changes (a change of the platform's to
+one made into the home held, by @galaxia/protocol's applyHomePatch where a test has it, else the platform's home now
+sent whole in its place), held still from its first where a test says so (each watch's first home alone, as a load
+reads it) -- in place of routing /api/home and aborting /api/stream; streamsAsRequests is gone, streamHome waits for
+the page's first home.watch item. The compositor's homeAs, homeRouted and homeStill sit on it (22 spec files moved,
+the idiom "streamsAsRequests + /api/stream aborted" now homeStill). The app repositories' tests (galaxia-browser's
+browserActors, galaxia-latex's claudeRuns, galaxia-notes' three) fake it through pageHomeAs where the Galaxia
+installed has it, on the old routes otherwise.
+
 
 ### Apps: the contract (protocol 1.3)
 
