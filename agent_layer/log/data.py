@@ -894,13 +894,20 @@ def replies(conn, channel: str, tables: Optional[set] = None) -> List[dict]:
 
 _SINCE: Dict[tuple, tuple] = {}   # (database, channel) -> (the newest row of the database then, its newest event of the
 _SINCE_LOCK = threading.Lock()    # conversation then)
+#: Rows (of every channel) a channel's newest event of the conversation is first looked for among, back from its newest
+#: row by their order (`_conversation_since`): where a session at work has it. Not there, a channel of few rows is read
+#: by its own index -- one with none (an actor just started) would else be looked for back to the database's first row.
+SINCE_BACK = 5_000
 
 
 def _conversation_since(conn, channel: str) -> Tuple[int, int]:
     """(The channel's newest event of the conversation -- not a record, nor what is told the agent: `replies` --, the
     database's newest row): kept (in memory, by the database's file), and read on from the newest row the last read
-    saw, by the rows' own order, as `_newest`; read by the channel's index again where the database has fewer rows than
-    then (made again), or many more (NEWEST_NEAR)."""
+    saw, by the rows' own order, as `_newest`; read again where the database has fewer rows than then (made again), or
+    many more (NEWEST_NEAR): back by the rows' order from the channel's newest row, SINCE_BACK rows of them -- where a
+    session at work has it -- then, not found there, by the channel's own index where it has few rows (NEWEST_BY_TYPE:
+    an actor just started, with no conversation yet, or one long idle), never back through every channel's rows to the
+    database's first; a long channel on back by the rows' order."""
     path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
     top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
     told = f"e.event_type_id NOT IN (SELECT event_type_id FROM event_types WHERE name IN ({TOLD_SQL}))"
@@ -910,10 +917,23 @@ def _conversation_since(conn, channel: str) -> Tuple[int, int]:
         new = conn.execute(f"SELECT max(e.row_id) FROM events e WHERE e.row_id > ? AND ifnull(+e.{CHANNEL}, '') = ? "
                            f"AND {NOT_RECORD} AND {told}", (held[0], channel)).fetchone()[0]
         since = max(held[1], new or 0)
-    else:                                        # back by the rows' order from the channel's newest (its index alone)
-        newest = conn.execute(f"SELECT max(row_id) FROM events WHERE ifnull({CHANNEL}, '') = ?", (channel,)).fetchone()[0]
-        got = conn.execute(f"SELECT e.row_id FROM events e WHERE e.row_id <= ? AND ifnull(+e.{CHANNEL}, '') = ? AND "
-                           f"{NOT_RECORD} AND {told} ORDER BY e.row_id DESC LIMIT 1", (newest or 0, channel)).fetchone()
+    else:
+        newest, mine = conn.execute(f"SELECT max(row_id), count(*) FROM events WHERE ifnull({CHANNEL}, '') = ?",
+                                    (channel,)).fetchone()          # (its index alone)
+        newest = newest or 0
+
+        def back(low: int):                      # back by the rows' order from the channel's newest, down to `low`
+            return conn.execute(f"SELECT e.row_id FROM events e WHERE e.row_id <= ? AND e.row_id > ? AND "
+                                f"ifnull(+e.{CHANNEL}, '') = ? AND {NOT_RECORD} AND {told} ORDER BY e.row_id DESC "
+                                f"LIMIT 1", (newest, low, channel)).fetchone()
+        got = back(max(0, newest - SINCE_BACK))
+        if got is None and newest > SINCE_BACK:
+            if mine <= NEWEST_BY_TYPE:           # few rows of its own: each of them, by its index
+                got = conn.execute(f"SELECT max(e.row_id) FROM events e WHERE ifnull(e.{CHANNEL}, '') = ? AND "
+                                   f"{NOT_RECORD} AND {told}", (channel,)).fetchone()
+                got = got if got and got[0] is not None else None
+            else:
+                got = back(0)
         since = got[0] if got else 0
     if path:
         with _SINCE_LOCK:

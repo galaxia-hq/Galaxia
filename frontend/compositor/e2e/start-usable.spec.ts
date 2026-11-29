@@ -1,0 +1,99 @@
+// A new actor started from the Sidebar's "+" -- really started, in a directory that is there -- is shown with its message
+// box ready to write in at once: the box waits on the actor as the home lists it (agents.view's `actor`), never on the
+// first read of its conversation (agents.view's `chat`), which on a big home is the slow one (a new channel's newest
+// event of the conversation was looked for back through every channel's rows). Here that read is held back on Chat's
+// own connection, every item of its stream after it with it, as a slow read holds them: the box comes all the same,
+// within START_MS of the click, while the conversation still says "Loading…"; then the conversation comes.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type { Page } from "@playwright/test";
+import { GATHERER } from "./home";
+import { openSidebar, popupPage, side, sideMenu, sidebarAs } from "./sidebar";
+import { chat, expect, galaxiaRouted, test } from "./test";
+
+type Home = Record<string, unknown>;
+type Args = Record<string, unknown>;
+type Item = Record<string, unknown>;
+type Group = { name: string; agents: Record<string, unknown>[] };
+
+/** The longest from the click to the new actor's message box, ready. */
+const START_MS = 3000;
+/** How long the first read of its conversation is held: longer than START_MS. */
+const HELD_MS = 6000;
+
+/** Chat's own connection: once `hold.on`, each agents.view stream's first {chat} held back HELD_MS, and every item of
+ * that stream after it with it, in order -- as a read of the conversation that takes that long holds them. */
+async function slowConversation(page: Page) {
+  const hold = { on: false, held: 0 };
+  const r = await galaxiaRouted(page);
+  const waiting = new Map<Args, Item[]>(); // a stream held (by its args): what came, in order
+  const done = new Set<Args>();
+  r.changes.push((call, args, item, later) => {
+    if (call !== "agents.view" || !hold.on || done.has(args)) return item;
+    const queue = waiting.get(args);
+    if (queue) {
+      queue.push(item);
+      return null;
+    }
+    if (!("chat" in item)) return item;
+    hold.held += 1;
+    const held: Item[] = [item];
+    waiting.set(args, held);
+    setTimeout(() => {
+      waiting.delete(args);
+      done.add(args); // (its first {chat} alone)
+      for (const x of held) later(x);
+    }, HELD_MS);
+    return null;
+  });
+  return hold;
+}
+
+test("a new actor started from the Sidebar's + is shown with its message box ready at once, not after the first read of its conversation", async ({
+  page,
+}) => {
+  const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "start-usable-")));
+  // the Sidebar's home with Claude Code running here and the group's actors in `cwd`: its "+" starts there
+  await sidebarAs(page, {
+    home: (home: Home) => {
+      for (const g of home.gatherers as Group[]) if (g.name === GATHERER) for (const a of g.agents) a.cwd = cwd;
+      home.harnesses = ["claude"];
+      const info = home.harness_info as Record<string, Record<string, unknown>>;
+      info.claude = { ...info.claude, runs: true };
+      return home;
+    },
+  });
+  const hold = await slowConversation(page);
+  try {
+    await openSidebar(page);
+    const row = side(page).locator(".gatherer-row", { hasText: GATHERER }).first();
+    await row.hover();
+    await row.locator("button.new-actor").click();
+    const item = sideMenu(page)
+      .getByRole("menuitem")
+      .filter({ has: popupPage(page).locator(".nm", { hasText: /^Claude Code$/ }) });
+    await expect(item).toHaveCount(1);
+    hold.on = true;
+    const clicked = Date.now();
+    await item.click();
+    // its pane, its box ready to write in -- while its conversation is still being read
+    const box = chat(page).locator("#composer-text");
+    const tab = page.locator(".lay-tabs:visible .lay-tab[aria-selected=true] .lay-name");
+    await expect(tab).toHaveText("No message yet", { timeout: START_MS });
+    await expect(box).toBeEnabled({ timeout: START_MS });
+    expect(Date.now() - clicked).toBeLessThan(START_MS);
+    await expect(chat(page).getByText("Loading…")).toBeVisible();
+    await expect.poll(() => hold.held).toBe(1); // (its conversation come by now, or soon: held)
+    await box.fill("typed while it loads");
+    // then its conversation: none yet
+    await expect(chat(page).locator(".fl-hello")).toBeVisible({ timeout: HELD_MS + 5000 });
+    await expect(box).toHaveValue("typed while it loads");
+  } finally {
+    // the actor started forgotten, never having had a message: the home as it was for the tests after
+    const sessions = (await (await page.request.get("/api/sessions")).json()) as { session_id: string; cwd: string }[];
+    for (const s of sessions.filter((x) => x.cwd === cwd))
+      await page.request.post("/api/discard", { data: { session_id: s.session_id } });
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
