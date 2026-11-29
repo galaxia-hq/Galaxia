@@ -2112,7 +2112,17 @@ group's instances (`apps.list`: four spec files and galaxia-browser's e2e/browse
 Both fake the page's own connection where they faked a route, and two routes of one WebSocket do not compose (each
 helper's own routeWebSocket): first, one router of it in the shipped helpers, as panel-as.ts's panelRouted is a panel's
 (calls taken, answered, items changed), which fakePanelSocket, a fake of the opens and of a group's apps, and the
-compositor's own galaxiaRouted all add to.
+compositor's own galaxiaRouted all add to. Measured (main 239e126a -> phase 2's head, as phase 1's; two runs of the first draw, 9 and 15 rounds, the
+machine's load 3-8): the tab bar 71.7 -> 69.8 and 68.6 -> 68.2 ms, the Sidebar's rows 116.0 -> 112.8 and 116.3 ->
+113.4, Chat's pane 205 -> 209 and 203 -> 209 (a load as the page is) and 189 -> 203 and 190 -> 204 (the second load,
+?sidebar) -- each load's Chat drawn in one frame or the next (~187 or ~207 ms, so a median of 9 or 15 is either: of
+the three runs since main, 19 of 33 base rounds and 14 of 33 branch rounds in the earlier frame; its frame made 81 ->
+82 and connected 137.7 -> 137.0 and 138 -> 136, nothing of its way changed), a new tab's box 30.8 -> 31.3 and 31.0 ->
+31.1, the Monitor 30.7 -> 29.5 and 19.2 -> 31.9 (one frame or the next again: 18 of 33 base rounds and 17 of 33 in the
+earlier), Settings 57.0 -> 50.8 and 54.1 -> 50.5; a screen tab switched 14.0 (15.6) -> 14.7 (15.9); a bar's move 14.0
+(16.2) -> 14.0 (16.4); the page's JS heap 13.0 -> 12.8 MB; every shipped panel open 385.3 -> 385.8 MB, 10 renderers.
+The desktop app's e2e as main's on this machine: its two specs of a page's keys in front (browser.spec's 701 and 803)
+fail on main's checkout too while the user's own Galaxia app runs beside it.
 
 
 ### Apps: the contract (protocol 1.3)
