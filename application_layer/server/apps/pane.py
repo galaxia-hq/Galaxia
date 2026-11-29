@@ -138,12 +138,14 @@ def view(c: Any, a: dict) -> Streamed:
                 else:
                     woken = home = changed = True
                 reads = []
+                # the agent as the home lists it first: what says it can be messaged (Chat's message box), a read of the
+                # home every stream shares -- never held behind its conversation's, which a session's first read makes
+                if actor and (home or not woken):
+                    reads.append(lambda: listed(c, group, channel, woken))
                 if chat and (changed or not woken):  # unwoken: time alone may have changed it
                     reads.append(lambda: [("chat", agent_pane.chat_of(c.agents, group, channel))])
                 if detail and changed:
                     reads.append(lambda: [("detail", agent_pane.detail_of(c.agents, group, channel))])
-                if actor and (home or not woken):
-                    reads.append(lambda: listed(c, group, channel, woken))
                 for read in reads:
                     for name, value in read():
                         sig = agent_pane.signature(value)

@@ -353,6 +353,100 @@ class InStretches(LongSession):
         self.assertLess(max(reads), sum(reads) / 4)
 
 
+class ConversationSince(unittest.TestCase):
+    """A channel's newest event of the conversation (data.py's `_conversation_since`), first read, where the database
+    holds many rows of another channel: an actor just started -- no conversation yet, its records alone -- found to have
+    none without the rows of every channel back to the database's first read (what kept a new actor's pane "Loading…",
+    its message box not there, for seconds on a big home); one whose conversation lies further back than SINCE_BACK rows,
+    by its own index; a long channel, back by the rows' order -- each what a read of every row finds."""
+
+    setUpClass = classmethod(LongSession.setUpClass.__func__)
+    tearDownClass = classmethod(LongSession.tearDownClass.__func__)
+    tearDown, grow = LongSession.tearDown, LongSession.grow
+    NEW = "0b0b0b0b-0000-4000-8000-00000000000a"
+
+    def add(self, channel: str, kind: str) -> int:
+        """A row of type `kind` for `channel`, a copy of the long session's newest of that type, after every row -> its
+        row's id."""
+        row = self.conn.execute("SELECT e.* FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
+                                "WHERE t.name = ? ORDER BY e.row_id DESC LIMIT 1", (kind,)).fetchone()
+        cols = [c for c in row.keys() if c != "row_id"]
+        values = dict(zip(cols, (row[c] for c in cols)), p_channel=channel,
+                      event_id=f"{channel}-{kind}-{self.conn.execute('SELECT count(*) FROM events').fetchone()[0]}")
+        got = self.conn.execute(f"INSERT INTO events ({', '.join(values)}) VALUES ({', '.join('?' * len(values))})",
+                                tuple(values.values())).lastrowid
+        self.conn.commit()
+        return got
+
+    def read_whole(self, channel: str) -> int:
+        """Its newest event of the conversation, by every row of the database."""
+        told = f"e.event_type_id NOT IN (SELECT event_type_id FROM event_types WHERE name IN ({data.TOLD_SQL}))"
+        got = self.conn.execute(f"SELECT max(e.row_id) FROM events e WHERE ifnull(+e.p_channel, '') = ? AND "
+                                f"{data.NOT_RECORD} AND {told}", (channel,)).fetchone()[0]
+        return got or 0
+
+    def steps(self, channel: str):
+        """`_conversation_since` of `channel`, read first (nothing kept) -> (what it found, the steps SQLite took for it,
+        in thousands)."""
+        data.forget_newest()
+        n = [0]
+        self.conn.set_progress_handler(lambda: n.__setitem__(0, n[0] + 1), 1000)
+        try:
+            since, _ = data._conversation_since(self.conn, channel)
+        finally:
+            self.conn.set_progress_handler(None, 0)
+        return since, n[0]
+
+    def setUp(self):
+        LongSession.setUp(self)
+        self.grow(self.top)
+        self.rows = self.conn.execute("SELECT count(*) FROM events").fetchone()[0]
+        was = data.SINCE_BACK
+        data.SINCE_BACK = 200                          # (the long session's rows many times that)
+        self.addCleanup(setattr, data, "SINCE_BACK", was)
+        self.said = next(t for (t,) in self.conn.execute(  # a type of the conversation the long session has
+            "SELECT DISTINCT t.name FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
+            "WHERE e.p_channel = ? ORDER BY t.name", (self.channel,)) if t not in data.RECORDS + data.APP_RECORDS
+            and t not in data.TOLD and "." not in t)
+
+    def test_an_actor_just_started_is_found_to_have_none_without_reading_every_row(self):
+        self.add(self.NEW, "model_call")                  # its records alone (as an actor just made has: session_made)
+        since, steps = self.steps(self.NEW)
+        self.assertEqual(since, 0)
+        n = [0]                                           # what reading every row back to the first takes
+        self.conn.set_progress_handler(lambda: n.__setitem__(0, n[0] + 1), 1000)
+        self.assertEqual(self.read_whole(self.NEW), 0)
+        self.conn.set_progress_handler(None, 0)
+        self.assertGreater(n[0], 20, f"{self.rows} rows read in {n[0]}k steps: too few to tell")
+        self.assertLess(steps, n[0] / 10, f"{steps}k steps, of {n[0]}k reading every row")
+
+    def test_one_whose_conversation_is_further_back_is_found_by_its_own_index(self):
+        said = self.add(self.NEW, self.said)               # its conversation, then the long session's many rows
+        for _ in range(3):
+            self.add(self.channel, self.said)
+        self.conn.execute("CREATE TEMP TABLE more AS SELECT * FROM events WHERE p_channel = ? ORDER BY row_id DESC "
+                          "LIMIT 500", (self.channel,))
+        self.conn.execute("UPDATE more SET event_id = event_id || '-again'")
+        self.conn.execute("INSERT INTO events (inserted_at, event_id, event_type_id, payload_json, tokens, text, counted, "
+                          "p_channel) SELECT inserted_at, event_id, event_type_id, payload_json, tokens, text, counted, "
+                          "p_channel FROM more")
+        self.conn.commit()
+        self.add(self.NEW, "model_call")                   # then a record of its own: its newest row
+        since, _ = self.steps(self.NEW)
+        self.assertEqual((since, self.read_whole(self.NEW)), (said, said))
+
+    def test_a_long_channel_s_is_what_every_row_says_either_way(self):
+        whole = self.read_whole(self.channel)
+        self.assertGreater(whole, 0)
+        for long in (False, True):                          # read by its own index, and back by the rows' order
+            with unittest.mock.patch.object(data, "NEWEST_BY_TYPE", 0 if long else data.NEWEST_BY_TYPE):
+                self.assertEqual(self.steps(self.channel)[0], whole, f"long {long}")
+        self.add(self.channel, "model_call")                # its records after its conversation: the same
+        for long in (False, True):
+            with unittest.mock.patch.object(data, "NEWEST_BY_TYPE", 0 if long else data.NEWEST_BY_TYPE):
+                self.assertEqual(self.steps(self.channel)[0], whole, f"long {long}, a record after")
+
+
 class RecordedRuns(unittest.TestCase):
     """The recorded runs replayed (chat_replay.py), what is kept moving on every turn: each view, made on what was
     kept, is the one made from the start (a copy of the database, of which nothing is kept)."""
