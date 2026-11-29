@@ -703,6 +703,14 @@ fails).
 | 13 | A database for each layer (step F), and Galaxia's data in `<home>/galaxia/`: dashboard.db split; app_settings.json, app_schedules.json and desktop-token, still shared with actor-gatherer, moved; no `home_kit` in the application layer; AgentAPI described as data, its clients (Python now, TypeScript for step 15) generated | nothing shared with actor-gatherer; the server's port unblocked |
 | 14 | ag out (stage 8): ag and harness_kit a dependency, a repository of their own (github.com/szeighami/ag: actor-gatherer's, with their history); the changes listed in stage 8 carried there; ag knowing nothing of Galaxia but where its address is (as built: below) | Galaxia holds only its own code |
 | 15 | The server in TypeScript (decided 2026-11-25): the platform's one process -- HTTP and WebSocket, app processes, the protocol and the capability check, panels' connections, instances, tasks, access, services, live documents (Yjs: the update format the browser and pycrdt share), the tool gateway (MCP's TypeScript SDK), the system tier, the home stream, what the reader keeps, the installer -- built beside the Python one until it passes every black-box suite (Playwright, conformance, the harness, the app repositories' own), then in its place. Stays Python: the agent layer, its daemon, ag, harness_kit, the Python app SDK and its harness | one language for Galaxia's own code but the agent layer |
+| 16 | One repo (decided 2026-11-28; the plan: "Steps 16-21: one repo, the plan" below): ag and harness_kit back in, with their history, from github.com/szeighami/ag -- undoing step 14's dependency; ag's tests their own CI job; the `ag` command kept until 21 | no ag dependency |
+| 17 | Harness classes: one folder and one class per harness (claude, codex, agy, pi, opencode, a stub for tests), one launch path each; the runtime calls the context code directly (no `ag new`, `ag home hold`, `ag home build`); the stub class in place of the AG_COMMAND stand-in | three launch paths become one |
+| 18 | The supervisor (core: processes, agents' terminals as rings), the agent service apart from it and reattaching with a redraw, one context server per home on `run/context.sock` (the TypeScript plugins on it), hook servers supervised, exit when the home disappears, the copied-home switch | every process owned |
+| 19 | The log service, on the existing database: every event write through it (insert, insert_at, withdraw / revive, record_counts, declaring), group commit, `follow` for the doorbell, the platform's insert path, the read schema declared, the 14 files' SQL in its raw queries or the query library; AgentAPI keeps `events` | one writer of events |
+| 20 | `context_source` (protocol 1.5) with `files_changed` in place of `FileChangePoller`; pollers removed; then `agents/files/` with `rules.json` | pollers an app kind |
+| 21 | Commands, environment and the home move, as one release: `galaxia` only (`ag` gone), `GALAXIA_*`, settings as in the plan's 3.11, the split into `log.db` and `agents/context.db` with the attach, the overlay's change, the context side's feed, the one-time move (a script outside the repo), szeighami/ag archived | one repo, one command |
+
+Steps 16-21 (the one-repo plan, approved by the user on 2026-11-28) run in order, each its own restart but 16 and 17 together. Step 12 continues beside them; step 15 comes after both, and ports only the application layer (core and the agent layer stay Python). The plan's choices (its section 7) are the user's: each is asked before the step that needs it -- 6 (who holds agents' terminals) before 18; 1, 5 and 7 before 21.
 
 Step 13 can run beside the others any time after step 2, and comes before 15. The user's switch from actor-gatherer to Galaxia (a one-time copy of their home, by hand, no code here) comes after 11, 13 and 14, with Galaxia's own home and command, and before 11b, 12 and 15 (decided 2026-11-28). The actor-gatherer repository is never
 changed: step 14 made ag a repository of its own; a change of ag a step needs is made there, at a new tag.
@@ -2172,6 +2180,474 @@ the idiom "streamsAsRequests + /api/stream aborted" now homeStill). The app repo
 browserActors, galaxia-latex's claudeRuns, galaxia-notes' three) fake it through pageHomeAs where the Galaxia
 installed has it, on the old routes otherwise.
 
+
+#### Steps 16-21: one repo, the plan
+
+Approved by the user on 2026-11-28 (revision 4 of the plan, written from a design discussion with the user and reviewed twice). The steps are 16-21 of the table above, which number this plan's own build order (section 4 below): its 1-6 are 16-21. Its choices (section 7) are the user's; 6 is decided (the supervisor).
+
+##### 1. Why: what is wrong with the line between ag and Galaxia today
+
+1. **Running an agent is split across two repos.**
+   - Launching lives in three places: `ag/cli/launch.py`, `ag/integrations/harnesses/<h>/setup/launch.py` and
+     `agent_layer/runtime/launch.py`.
+   - The runtime runs ag as subprocesses.
+   - `harness_kit` lives in ag's repo but is imported by 19 `agent_layer` files.
+2. **Galaxia reads ag's private tables directly:** 14 `agent_layer` files run SQL on `events` / `event_types`, and there
+   are 11 imports of `ag.ag_harness.store`.
+3. **ag holds platform code:** `ag apps`, `ag tasks`, `agapps`, `platform.json`, `ag actors new --<app>`. It has had 5
+   releases since the split.
+4. **Nobody owns some processes.**
+   - `galaxia start` is the parent of the daemon.
+   - A hook server's parent is the first harness process that needed it (a Claude Code process, then its hook server,
+     then that one's context server).
+   - pi and opencode start a context server per agent.
+   - Test daemons can be left running after their test home is gone.
+5. **Many processes write the log:** each context server's `Manager`, the daemon's in-process `Manager`
+   (`agent_layer/log/writer.py`), and the hook servers' `file_touched` inserts. That's behind the "database is locked"
+   stalls (0.7-15 s).
+6. **Apps' pollers duplicate apps.** The only poller in use, `file_changes`, is handed the whole raw part on every call.
+
+##### 2. What the user decided
+
+- **One repo:** ag and harness_kit back into Galaxia; szeighami/ag archived.
+- **`galaxia` is the only command.**
+- **One supervisor runs every process.**
+- **Agents are a built-in service,** following app rules, but not an installable app.
+- **`galaxia <harness>`** attaches your terminal to an agent that Galaxia runs.
+- **Pollers become an app kind, `context_source`.**
+- **A core layer that both layers reach,** with the agent layer handling only agent needs and AgentAPI changing to match.
+- **Direct reads where sockets aren't enough,** not another transport: stdio costs the same as a socket.
+
+##### 3. The design
+
+###### 3.1 Layers
+
+```
+ galaxia (the command): the only code that knows every layer; at start it has the supervisor run them
+ application layer  (platform + apps)       Python now, TypeScript after step 15
+        │  AgentAPI: agent operations, and agents' conversations as the agent layer reads them
+        ▼
+ agent layer        (agents)                Python
+        │                                    │
+        ▼  (both layers, the same way)       ▼
+ core layer         supervisor  ·  log service + query library  ·  home paths      Python
+```
+
+| Layer | The question it answers | Knows nothing of |
+|---|---|---|
+| **core** | What's running, which events were stored, and where is everything kept? | what any event means; agents, models, panels |
+| **agents** | How do agents run, what does each model see, and what do their events mean? | the page, panels, layout, installing apps |
+| **application** (the platform, today's `application_layer` kept where it is, plus apps) | What do you see, and which apps are there? | how a harness launches, how a context is built, a harness's format |
+
+**Rules:**
+- **core** imports nothing of the other two, and the **supervisor** imports nothing of Galaxia.
+- **Both layers reach core the same way:** the supervisor's socket, the log service's socket, and core's query library
+  for direct reads.
+- **The application layer** reaches the agent layer only through AgentAPI, and imports neither.
+- **Apps and `context_source`s** never reach core or the agent layer directly. They go through the platform or the agent
+  layer, which checks their capabilities first.
+- **Each client of core** has its own token.
+- **`tests/test_layers.py`** checks all of it.
+
+###### 3.2 What core offers
+
+**The supervisor** (`run/supervisor.sock`), its own process, tiny and rarely changed:
+- runs processes from specs: command, environment, folder, restart rule, a terminal or pipes;
+- **for each terminal it holds** (choice 6):
+  - drains the terminal into a ring with sequence numbers, so a harness never blocks on a full terminal while the agent
+    service is down;
+  - serves output after a sequence number, input, resize, signals;
+  - keeps the exit status until it's collected, so an exit during a restart is still recorded;
+  - nothing beyond that: no screen, no harness knowledge;
+- exits when its home folder disappears or its socket is unlinked.
+
+**The log service** (`run/log.sock`), its own process, the only writer of `log.db`:
+- `insert`: one batched call per request;
+- `insert_at`: a bulk insert with given times, for a harness's earlier history (today's `insert_at` / `bulk_load`);
+- declaring types and properties;
+- `withdraw` and `revive` (`_withdrawn`), atomic with the insert that revives;
+- `record_counts`: tokens and `counted` set after the provider counts;
+- `body`: one value of an event, whole;
+- `query`: raw paging by row, type or property;
+- `follow`: new rows, plus changes of kind `counts` and `withdrawn`, which replaces the first doorbell.
+
+Writes use one connection with group commit:
+- commit at once when idle; otherwise commit what queued during the previous commit;
+- each commit's duration is bounded;
+- a batch adds no fixed delay to a call.
+
+Schema upgrades of `events` and the migration reader move here.
+
+**The query library:** direct read-only reads of `log.db`, for heavy readers on this machine: the context server's
+policies, and the agent service's reading of conversations (AgentAPI's `events`). Reads are kept short, since a long-open
+read stops checkpoints. It's Python today; TypeScript can read SQLite directly too, if ever needed.
+
+**The read schema,** versioned like any interface:
+- **Tables:**
+  - `events (row_id, inserted_at, event_id, event_type_id, payload_json, tokens, text, counted, p_<property>…)`;
+  - `event_types (event_type_id, name, created_at)`;
+  - `event_type_properties (event_type_id, name, required, identifies)`;
+  - `_withdrawn (row_id, withdrawn_at, read_id)`.
+- **Rules:**
+  - each declared property is a `p_<name>` column;
+  - **identity:** `event_id` plus the properties that identify it make a re-sent event a duplicate;
+  - **kept:** a withdrawn row is left out of reads (today's `KEPT`);
+  - **can change:** `tokens` and `counted` (the rest of a row never does; rows are never deleted).
+
+**The home's paths:** handed to each process at start.
+
+**Who reads how:**
+- **Light readers use the log service's `query` and `follow`:** apps' own events (`galaxia_app`'s `events.*`), the
+  agent service's state reducer, and the platform's own records.
+- **Heavy readers read directly.** A policy is a plugin that runs its own SQL on every call. An API over a socket would
+  either take arbitrary SQL, which is SQLite over a pipe, or rewrite the policy interface.
+
+**If the log service is down:** writes fail fast. The context server answers `{"error"}` and builds nothing, since the
+request's newest messages couldn't be stored, and the harness's own messages go through. The agent service's writes
+(runtime facts) retry.
+
+###### 3.3 Processes
+
+| Process | Layer | Runs | Started by | Lives until |
+|---|---|---|---|---|
+| supervisor | core | every process below; agents' terminals | `galaxia start`, or `galaxia <harness>` | `galaxia stop`, or its home disappears |
+| log service (**New**) | core | `log.db`'s writer, raw queries, `follow` | `galaxia start`, through the supervisor | restarted if it dies |
+| agent service (**New** as its own process) | agents | runtime, state, coordination; AgentAPI on `run/galaxia.sock`; `agents.db`'s writer; the feed of `agents/context.db`'s changes | `galaxia start`, through the supervisor | restarted if it dies; agents keep running |
+| context server, one per home (**New**) | agents | the context manager on `run/context.sock`; `agents/context.db`'s writer | the agent service, through the supervisor | restarted if it dies |
+| hook servers (claude, codex, agy) | agents | the proxy, the adaptor, file records, the OS watcher | the agent service, through the supervisor | restarted if it dies |
+| agents | (harnesses) | Claude Code, Codex, agy, pi, opencode | the runtime, through the supervisor | exit or stop |
+| `context_source`s | (apps) | e.g. `files_changed` | the agent service, through the supervisor | while any group has it on |
+| web server | application | the platform | `galaxia start`, through the supervisor | can restart on its own |
+| apps with panels | (apps) | Notes, Files, … | the web server | the web server |
+| attach client | — | `galaxia <harness>` in your terminal | you | you detach |
+
+**The context server:**
+- **One per home,** not folded into the hook servers (pi and opencode have none), and not into the agent service.
+- **Serialized per group and per conversation,** with no process-wide lock.
+- **Answers `{"error"}` rather than blocking a call.** A restart mid-call is logged as a gap in `_reads`.
+
+**Who reaches what:**
+
+| Process | Writes | Reads |
+|---|---|---|
+| log service | `log.db` | `log.db` |
+| context server | `agents/context.db`; events through the log service | `log.db` directly, attached read-only to its own database |
+| agent service | `agents.db`; runtime facts through the log service | `log.db` and `agents/context.db` directly, for AgentAPI's `events` (harness parts, labels, file readings, model calls); the log service's `follow` for state |
+| hook servers | nothing directly: `file_touched` through the context server | — |
+| web server | `galaxia.db`; its records and apps' events (after its capability check) through the log service | **agents' conversations through AgentAPI** (Chat, History); apps' own events through the log service |
+| supervisor | nothing | nothing |
+| apps, `context_source`s, harnesses | nothing directly | nothing directly |
+
+###### 3.4 Code layout
+
+```
+galaxia/
+  supervisor/        processes, terminals' rings; imports nothing of galaxia
+  core/
+    log/             the store's events part: events, types, properties, _withdrawn, counts; the log service
+                     (group commit, feeds, schema upgrades, the migration reader); the query library; the read schema
+    home.py          the home's layout
+    clients/         Python clients of the supervisor and the log service (TypeScript ones generated)
+  agents/
+    harnesses/<h>/   one folder per harness (claude, codex, agy, pi, opencode, a stub for tests), one class in
+                     its __init__.py: facts.py (today's harness_kit/<h>.py, still dependency-free), adaptor.py
+                     (to_events, to_messages), hook.py (today's ag_orchestrator: the hook's logic, counting),
+                     launch.py (ONE launch path, merged from setup/launch.py, ag/cli/launch.py and the
+                     runtime's harness code); pi and opencode keep their TypeScript plugin files here. The
+                     class's own_folders() feed rules.json's "harnesses' own folders"
+    context/         hook server, proxy hooks, context server, manager, policies/, llm/, tokenizers; its tables
+                     (agents/context.db: _reads and its trigger, the _read_items view, _contexts, _preambles,
+                     _made_items, _made_folded, _stays, _polls, _open, _migrated, the policy's); following new
+                     properties; the overlay; context_sources.py and the context_source host
+    files/           shell, watch, touches, readings, writers, git, rules.json
+    history/         AgentAPI's events, event_body, watch_events, now (11b's agent_layer/log/events.py, data.py's parts)
+    runtime/         drivers (the terminal driver against the supervisor's rings), queues, resume
+    state/ coordination/ api/ service.py db.py (agents.db)
+  cli/               the `galaxia` command
+application_layer/   unchanged until step 15
+apps/                first-party apps, plus files_changed
+galaxia_app/         the SDK; adds ContextSource
+frontend/
+```
+
+**What's new in the code, beyond moves:**
+- `core/log`'s service, group commit and feeds;
+- the context server following new properties: when `follow` reports one, it adds the `p_<name>` column to `_reads` and
+  `_made_items` and rebuilds `_reads_context`, before it records a read with that property;
+- the overlay reading `events` from the attached database instead of copying it (below);
+- the terminal driver reading the supervisor's ring;
+- `agents/context.db`'s change feed, replacing the policy's own doorbell (`notify_changed`: builds, tasks) and the read
+  log's.
+
+`store/merge.py` (the one-time merge of the old per-group databases) is deleted, not ported.
+
+###### 3.5 Flows
+
+**A model call:**
+1. **The harness sends its request to its hook server** (pi and opencode: to their plugin).
+2. **The adaptor sends the request's new messages to the context server in one batch.** The context server inserts them
+   through the log service; the insert returns once committed. If the log service is down, it answers `{"error"}`.
+3. **The context server asks the group's `context_source`s,** for reads with a conversation only.
+4. **The policy builds the context** from `log.db`, read directly, plus its own tables. The read is logged in
+   `agents/context.db`.
+5. **The context goes to the provider.** The reply is recorded through the log service, and token counts through
+   `record_counts`.
+6. **`file_touched` records** go through the context server to the log service, off the call's path.
+7. **Feeds carry the changes:** the log service's `follow` to the agent service's state reducer; `agents/context.db`'s
+   feed to AgentAPI's watchers (Chat's model calls).
+
+**A side call** (a recap, a title) reads through the overlay, which changes nothing.
+- Today it copies the tables it touches into temp (`INSERT INTO temp.x SELECT * FROM main.x`) and reads
+  `main.sqlite_master`.
+- With `events` attached, it reads `events` in place and copies only the agent layer's tables. If a side call inserts
+  events, they go to a temp table read together with `log.events` (a union), never into a copy of 1 GB.
+
+**Start from the platform:**
+1. `AgentAPI.start`.
+2. The runtime makes a `sessions` row, and the harness class gives the command and environment.
+3. The supervisor starts the agent in a terminal it holds.
+4. The runtime writes `session_made` through the log service.
+
+**Start from a terminal:** `galaxia <harness> …` connects to AgentAPI, starts the agent, and attaches with `type`,
+`output_after` and `resize`. All input goes through the agent service, never straight to the supervisor, so held stop
+keys and the paste-then-Enter order still apply. Closing the terminal detaches.
+
+**A message from Chat:** `AgentAPI.send`, recorded as `message_queued`, typed in when the agent is idle.
+
+**Chat's view:** unchanged. Chat's backend reads `agents.events`, `agents.event_body`, `agents.watch_events` and
+`agents.now` through the platform, and the agent service answers them.
+
+**App events:** `events.insert`, then the platform's capability check, then the log service.
+
+**Restarts:**
+- **The web server** restarts on its own.
+- **The agent service** restarts on its own. Agents keep running in the supervisor's terminals.
+  - It rebuilds each one's screen from a forced full redraw (the driver's `redraw`). Until it has seen one
+    (`REDRAW_WAIT`), the box is "unknown" and nothing is typed.
+  - Input is refused while it's down.
+  - It rebuilds state from the log, where queued messages are kept as `message_queued`, and collects exit statuses.
+- **The log service** restarts: calls fail fast and go through unmanaged meanwhile.
+- **`galaxia stop`** stops everything.
+
+###### 3.6 `context_source`
+
+As in revision 3. It's a new protocol:
+- **manifest** `[context_source]`: `entry`, `outputs`, `before_call`, `texts` (opt-in, needs `transcript`), `watches`
+  (needs `reads`), `default` (first party only);
+- **asked only for reads with a conversation;**
+- **`texts`** comes from the same function the policy reads (`own_raw_texts` with `after_row`);
+- **`reset`** is decided by the row where the raw part starts, stored with each mark in `_polls`;
+- **marks** advance only when an answer is stored;
+- **an adaptive 200 ms deadline,** with errors skipped and three crashes in a minute turning it off;
+- **events** belong to the group by default;
+- **its host is in the agent layer:** `events.insert` (checked, then passed to the log service), `events.query`, its
+  data folder, logging;
+- **it ships in protocol 1.5.**
+
+`files_changed` is the first one.
+
+###### 3.7 `agents/files/`
+
+As in revision 3:
+- `shell.py`, `watch.py`, `touches.py`, `readings.py`, `writers.py`, `git.py`, and `rules.json`, the one list;
+- left out always: hidden folders, `__pycache__`, `node_modules`, `~/Library`, symbolic links for `files_changed`;
+- left out unless the call names the file: Galaxia's home, `~/.claude`, `~/.codex`;
+- marked: `temporary`, `git`, `named` = 0.
+
+Turns stay in Chat's backend.
+
+###### 3.8 Data on disk (`~/.galaxia`)
+
+| Today | After |
+|---|---|
+| `ag/context.db` (3.4 GB, measured with `dbstat`: 3,343 MB events side, 254 MB context side, 57 MB old tables) | **split:** `log.db` (the file itself, about 3.3 GB: `events`, `event_types`, `event_type_properties`, `_withdrawn`, their indexes) and `agents/context.db` (about 250 MB: `_reads` and its trigger, the `_read_items` view, `_contexts`, `_preambles`, `_made_items`, `_made_folded`, `_stays`, `_polls`, `_open`, `_migrated`, `_builds`, `_boundaries`, `cleaned_messages`, `tasks`). The old tables (`_pending`, `_recaps`, `_names`, `_touches`) are folded and dropped after the migration reader has run to completion. No foreign key points into `events`, and no view or trigger names it |
+| `ag/config.toml`, `ag/gatherers/<g>/gatherer.toml` | `config.toml`, `groups/<g>.toml`, without pollers, class paths renamed |
+| `ag/gatherers/<g>/context.db` (1.8 GB of leftovers) | delete, after confirming on the copy |
+| `agent_layer/agent.db` | `agents/agents.db` |
+| `agent_layer/chat_kept` (269 MB, an orphan since 11b) | delete |
+| `agent_layer/logs`, `ag/logs` | `agents/logs/`; core's logs in `logs/` |
+| `galaxia.db`, `apps/`, `desktop/`, `uploads/`, `logs/`, `app_*.json`, `first_run.json` | unchanged |
+| sockets, pid and lock files, `address.json`, `desktop-token`, `ag/{hook_server,listeners,readers,runs,platform.json}` | `run/`: `supervisor.sock`, `log.sock`, `galaxia.sock`, `context.sock`; `platform.json` gone |
+
+###### 3.9 Commands and environment
+
+- **Commands:** `galaxia [start] [--no-open] [--port]`, `stop`, `status`, `galaxia <harness> …`, `galaxia attach <id>`,
+  `galaxia actors|groups …`, `galaxia apps|tasks …`, `galaxia config …`.
+- **Environment:** `AG_*` becomes `GALAXIA_*`.
+- **Codex:** keep the instruction to run `galaxia actors` with `sandbox_permissions require_escalated`, and check
+  whether its sandbox blocks Unix sockets too.
+
+###### 3.10 Interfaces: what stays the same, what changes
+
+**Stays:**
+- AgentAPI's agent operations and its conversation reads (`events`, `event_body`, `watch_events`, `now`), so Chat and the
+  `chat` capability are untouched;
+- the app protocol and `galaxia_app`'s calls;
+- the manifest, except for pollers;
+- the proxy that harnesses call through;
+- the context server's messages;
+- the `Policy` interface, whose SQL is unchanged under the attach;
+- the events table's columns;
+- the page's interfaces with the server.
+
+**Changes:**
+
+| Interface | Change | Who's affected |
+|---|---|---|
+| AgentAPI | `insert` and the home's paths leave it: inserts go to the log service, paths are handed at start | the platform's insert path (apps' `events.insert`, its own records) |
+| The log service's API, the read schema, the supervisor's API | **New**, versioned, with generated clients | the platform, the agent service, the context server, `galaxia` |
+| The `ag` command, `AG_*` variables | become `galaxia`, `GALAXIA_*` | agents, scripts, the desktop app |
+| Python module paths | become `galaxia.…` | two class paths in `config.toml`, anyone's own policy |
+| Pollers | removed; `[context_source]` and `ContextSource` added in protocol 1.5 | nothing in use but `file_changes` |
+| `config.defaults` | loses `pollers` | the Settings app |
+| Context server transport | `run/context.sock`, same messages, inserts batched per request | the hook servers, `ag_client.py`, `ag_client.ts` |
+| The home's files | split and moved (3.8) | the one-time move |
+
+###### 3.11 Settings
+
+**What exists today:**
+
+| Where | What it sets |
+|---|---|
+| `ag/config.toml` | `[policies] default` (a new group's policy), `[policies.llm]` (the Gatherer's model), `[policies.available.*]` (the policy catalog, by class path), `[pollers]` (defaults and catalog), `[cli] gatherer`, `[cli.harnesses.<h>]` for each harness (launcher and adaptor class paths, `command`, `upstream`/`provider`, `port`, `log_dir`, `trace_root`, `system_messages`, `env`) |
+| `ag/gatherers/<g>/gatherer.toml` | each group's policy (fixed once read), pollers, policy options |
+| `ag/cli/harnesses.toml` | each harness's shipped defaults |
+| environment | `AG_HOME`, `AG_LLM_MODEL` / `_URL` / `_KEY`, `AG_PI_*` / `AG_OPENCODE_*` (timeouts, compaction); internal: `AG_PYTHON`, `AG_COMMAND`, `AG_ACTOR`, `AG_PLATFORM`, `AG_JOB`, `AG_GATHERER`, `AG_ADAPTOR`, `AG_APPS_PATH`, `AG_CODEX_AG_ROLE` |
+| the platform | the Apps page's choices and apps' own settings (`app_settings.py`; `from_config` defaults one from a `config.toml` key), `app_schedules.json`, `app_ports.json`, `first_run.json` |
+
+**After:**
+
+| Setting | Goes to | Owner |
+|---|---|---|
+| a new group's policy, the Gatherer's model | `config.toml` `[context]`, `[context.model]` | agent layer |
+| the policy catalog | built-in policies by name, with no class path; only the user's own as `file` + `class` in `plugins/` | agent layer |
+| pollers | removed; `[groups] context_sources = ["files_changed"]` for new groups, and `context_sources` in each group's file | agent layer |
+| `[cli] gatherer` | `[start] group`: the group `galaxia <harness>` uses by default | agent layer |
+| each harness | `[harnesses.<h>]`, options only (`command`, `upstream`, `port`, `log_dir`, `trace_root`, `system_messages`, `env`, pi's and opencode's timeouts and compaction); no launcher or adaptor class paths; the user's own harness as `class = "plugins/x.py:X"` | agent layer |
+| `harnesses.toml` | each harness class's defaults, in code | agent layer |
+| `gatherer.toml` | `groups/<g>.toml`: `policy` (fixed once read), `options`, `context_sources` | agent layer |
+| environment | `GALAXIA_HOME`, `GALAXIA_LLM_MODEL` / `_URL` / `_KEY`; internal ones removed or passed by the supervisor (`AG_ACTOR` becomes `GALAXIA_AGENT`) | agent layer, core |
+| the platform's settings | unchanged; `from_config` reads `config.toml` through AgentAPI's `config` | platform |
+| core | nothing to set: paths from `GALAXIA_HOME`, sockets in `run/` | core |
+
+**How settings are set:**
+- **The files are the source of truth,** hand-editable. Writes keep comments and other lines.
+- **Ways to change them,** each checked by the agent layer:
+  - by hand;
+  - `galaxia config …` (`model`, `defaults`, `group <g> …`, `edit`);
+  - the Settings app, through AgentAPI's config calls (`config.read`, `config.model`, `config.defaults`, minus `pollers`
+    and plus `context_sources`, and `config.save`);
+  - the Apps page, which turns a `context_source` on or off for a group by writing that group's file.
+- **When a change applies:** the agent service watches the files. Policy and model changes apply to the next context
+  build; harness changes to agents started after; a group's policy stays fixed once read.
+- **The one-time move** rewrites `config.toml` (section names, class paths, pollers removed) and turns each
+  `gatherer.toml` into `groups/<g>.toml`, keeping every custom value.
+- **Secrets:** harness `env` can hold API keys in plain text. Choice 7: move them to the macOS
+  Keychain or a file only the user can read, referred to by name.
+
+##### 4. Build order
+
+Each step lands with the full suite, e2e in three engines, and the app repos' CI green.
+
+1. **ag and harness_kit back in,** with history. ag's tests become their own CI job.
+2. **Harness classes,** with agy's quirks. The runtime calls the context code directly, and a stub harness class replaces
+   the AG_COMMAND stand-in.
+3. **Supervisor, agent service and context server:**
+   - the supervisor's terminal rings, and the terminal driver against them;
+   - reattaching with a forced redraw;
+   - one context server per home, with the TypeScript plugins on its socket;
+   - hook servers supervised;
+   - exit when the home disappears;
+   - the copied-home switch;
+   - measure keystroke-to-echo in the Terminal view, before and after.
+4. **The log service, on the existing single database:**
+   - every event write goes through it (`insert`, `insert_at`, `withdraw` / `revive`, `record_counts`, declaring);
+   - group commit;
+   - `follow` replaces the first doorbell;
+   - the platform's insert path moves to it;
+   - the read schema is declared, and the 14 files' SQL moves into the log service's raw queries or the query library.
+
+   Chat doesn't change. The context server keeps writing its own tables in the same file until the split, so there are
+   two writers for this step only. Measure insert latency while a long session's Chat opens for the first time.
+
+   Coordinate with whichever step 12 phase is then touching `application_layer/server`.
+5. **`context_source` and `files_changed`** (protocol 1.5), then `agents/files/`.
+6. **Commands, environment and the home move, as one release:**
+   - the split into `log.db` and `agents/context.db`;
+   - the attach;
+   - following new properties;
+   - the overlay's change;
+   - `agents/context.db`'s change feed;
+   - the file moves and renames;
+   - the deletions.
+
+**Step 12 continues in parallel. Step 15 comes after both.**
+
+**Restarts,** batched: {1+2}, {3}, {4}, {5}, {6}. Platform-only changes still go through `update-platform.sh`.
+
+##### 5. One-time home move (no migration code in Galaxia)
+
+A script outside the repo, run while Galaxia is stopped. A dry run on a copy goes first, with the stub harness, watches
+disarmed and the copied-home switch on.
+1. Run ag's migration reader to completion.
+2. **Split the database, moving the small part out:**
+   - the file itself becomes `log.db`;
+   - copy the context-building and policy tables (about 250 MB, with their trigger and view) into a new
+     `agents/context.db`;
+   - drop them from `log.db`;
+   - ANALYZE both.
+
+   No VACUUM is needed: SQLite reuses the freed pages. Only about 250 MB is copied.
+3. Move the files in 3.8, with each database's WAL and SHM files.
+4. Rewrite the two class paths, drop `[pollers]` and the groups' `pollers`, and list any policy in `ag/plugins/`.
+5. Drop the caches keyed by old paths: `git_read` / `git_found` and the home index.
+6. Fold and drop the four old tables.
+7. Delete `agent_layer/chat_kept`, then `ag/gatherers/*/context.db` with the user's OK.
+8. **On the dry run, test the start order:** the context server attaching `log.db` read-only before the log service has
+   opened it, with no `-wal` / `-shm` left after a clean stop.
+
+##### 6. Risks
+
+- **The model-call path:**
+  - batched inserts over a socket, then direct reads;
+  - reading one's own writes relies on an insert returning only after it commits;
+  - the log service being down means unmanaged calls;
+  - the context server's socket and restarts;
+  - `net.connect` under Bun for opencode.
+- **The log service is on every write path.** Keep it small, with group commit and bounded commits.
+- **The split:**
+  - the overlay;
+  - declaring a property across two files;
+  - policies' own views or triggers (a view or trigger in one database can't name a table in an attached one, so none
+    may name `events`);
+  - anything that ALTERs or reindexes `events` from the context server, which fails against a read-only attach.
+- **One context server for every group** shares one interpreter lock for CPU-bound policy work. Measure with several
+  groups calling at once. Today's is 112 MB for Claude alone.
+- **The agent service's restart:** the redraw before typing, and exits collected from the supervisor.
+- **Direct readers keep reads short.**
+- **The supervisor holds every terminal,** so it must stay tiny and rarely changed.
+- **Rename churn:** imports, `AG_*`, class paths, the agents' instructions, Codex's sandbox line.
+- **ag no longer runs on its own.** Accepted by the user.
+
+##### 7. Choices for the user
+
+1. Rename the home's files as in 3.8.
+2. Leave out `~/.claude` and `~/.codex` unless a call names the file.
+3. The `context_source` deadline: 200 ms, adaptive.
+4. The detach key.
+5. Delete the leftover per-group databases (1.8 GB) and `chat_kept` (269 MB).
+6. Who holds agents' terminals: **decided 2026-11-28, the supervisor** (its rings, input, size, signals, exit status; the screen and every input stay in the agent service), so the agent service restarts without ending agents.
+7. Harness secrets: keep them in `config.toml`'s `env` as now, or move them to the Keychain or a private file, referred
+   to by name.
+
+##### 8. To check while building
+
+- What a side call writes: whether the overlay needs a temp events table read together with `log.events`.
+- Every policy's own views and triggers: none may name `events`.
+- Declaring a property while reads are running: is the order (log.db first, then the context server's tables) safe?
+- Insert latency during a long Chat open; keystroke-to-echo; build times with several groups.
+- A read-only attach of a WAL database whose writer hasn't started.
+- Codex's sandbox and Unix sockets; `net.connect` under Bun.
 
 ### Apps: the contract (protocol 1.3)
 
