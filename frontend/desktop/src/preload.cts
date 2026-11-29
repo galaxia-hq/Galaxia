@@ -10,8 +10,9 @@
 // text box) about a word: whether it is misspelled, and its fixes (the panel kit's ui.spellingCheck, for apps' panels: a word
 // clicked in a Notes line), and add one to the user's dictionary.
 //
-// And it hands the page the app menu's tab keys (New Tab, Close Tab: keys.ts's appMenu), for its screen tabs, and the
-// user's presses on a native page, for it to close what floats over it (a menu, Settings), as a press on it would.
+// And it hands the page the app menu's tab keys (New Tab, Close Tab: keys.ts's appMenu), for its screen tabs; the
+// user's presses on a native page, for it to close what floats over it (a menu, Settings), as a press on it would; and
+// the releases of the mouse's button over one, for a drag of the page's own let go there to end.
 import { contextBridge, ipcRenderer, webFrame } from "electron";
 
 type Stage = { x: number; y: number; w: number; h: number; target: string; covered: boolean; app?: string; key?: string };
@@ -53,6 +54,19 @@ ipcRenderer.on("ag:pressed", () => {
   }
 });
 
+// The mouse's button let go over a native page (browsers.ts's onRelease), which the page never hears: a drag of its
+// own pressed on it and let go there ends (core/page/press-drag.ts)
+const releases = new Set<() => void>();
+ipcRenderer.on("ag:released", () => {
+  for (const cb of releases) {
+    try {
+      cb();
+    } catch {
+      // (the page's own trouble)
+    }
+  }
+});
+
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const WORD_MAX = 100; // characters: longer is no word
 const FIXES = 8; // the spellchecker's guesses given, at most
@@ -85,5 +99,8 @@ contextBridge.exposeInMainWorld("agApp", {
   },
   onPressed: (cb: () => void) => {
     if (typeof cb === "function") presses.add(cb);
+  },
+  onReleased: (cb: () => void) => {
+    if (typeof cb === "function") releases.add(cb);
   },
 });

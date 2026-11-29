@@ -27,6 +27,9 @@ interface Desktop {
   learn?: (word: string) => void;
   /** `cb` on each of the user's presses on a native page, which the page never hears. */
   onPressed?: (cb: () => void) => void;
+  /** `cb` on each release of the mouse's button over a native page, which the page never hears (core/page/press-drag.ts:
+   * a drag of the page's own let go there ends). */
+  onReleased?: (cb: () => void) => void;
 }
 export const desktop = (): Desktop | null => {
   const d = (window as unknown as { agApp?: Desktop }).agApp;

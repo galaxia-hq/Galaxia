@@ -31,6 +31,9 @@ const PICTURE_WAIT = 3000; // ms a hidden page has to give its still picture
 const STILL_WAIT = 500;
 // ms a page shown again keeps its still picture under it: the picture goes once the page is surely drawn over it
 const STILL_KEPT = 150;
+// ms between pictures of a covered page whose pane keeps changing size (a bar beside it dragged): each picture at the
+// pane's size then, so the panel never shows a picture smaller than its pane with nothing past it
+const RESTILL_WAIT = 100;
 // ms after the window comes in front before a page that took the keys meanwhile is decided on (`keysHome`): the click
 // that brought it, if on that page, told by then
 const STRAY_WAIT = 50;
@@ -43,7 +46,8 @@ type Log = (...parts: unknown[]) => void;
  * platform's covers its pane (`still`), or none to be had (`bare`: the page shown as it is); the dialog it waits on
  * (`asking`: page-preload.cts). Its `size`: its pane's when last placed (or, before any was, the one ag asked for),
  * which it is always laid out at (`Pages.emulate`: `sizedAt` the size last sent, `sizing` while Chrome has yet to
- * answer it). `pressed`: when the user last pressed on it (ms since the epoch), for `tookKeys`. */
+ * answer it). `pressed`: when the user last pressed on it (ms since the epoch), for `tookKeys`. `stillAt`: the size its
+ * still picture was taken at; `restill`, a picture at its size now on the way (`restill`). */
 type Page = {
   view: WebContentsView;
   app: string; // the platform's app it is of
@@ -57,7 +61,10 @@ type Page = {
   size: Size;
   sizedAt?: string;
   sizing?: boolean;
+  stillAt?: string;
+  restill?: boolean;
 };
+const sizeKey = (z: Size): string => `${z.width}x${z.height}`;
 type Asking = { event: IpcMainEvent; type: string; given: string };
 export type Dialog = { type: string; message: string; default: string };
 /** Where the pages' files go: page-preload.cjs; an app's downloads (`downloads(app)`: in its data folder in the home, so
@@ -137,6 +144,9 @@ export class Pages {
   } = {};
   /** The user's press on a page (or on the shield over a held one), told to the platform: its page never hears it. */
   onPress: (() => void) | null = null;
+  /** The mouse's button let go over a page (or the shield), told to the platform: its page never hears it, so a drag of
+   * its own let go there (a bar between its panels) would never end (its core/page/press-drag.ts). */
+  onRelease: (() => void) | null = null;
   private platform: WebContents | null = null; // the platform's page (`keysHome`): the keys' place unless a page has them
   private keys: WebContents | null = null; // where the user's keys are: the platform's page, or a page they pressed on
   private stray: WebContents | null = null; // a page that took the keys unasked while the window was not in front
@@ -414,8 +424,10 @@ export class Pages {
       }
     });
     // a press on it: the platform closes what floats over its page (a menu, Settings), as a press on the page would;
-    // and the keys it takes now are the user's to give it (`tookKeys`)
+    // and the keys it takes now are the user's to give it (`tookKeys`). A release on it: told the platform, which may
+    // have a drag of its own going on, pressed on its page and let go here.
     wc.on("before-mouse-event", (_e, mouse) => {
+      if (mouse.type === "mouseUp") this.onRelease?.();
       if (mouse.type !== "mouseDown") return;
       const p = this.pages.get(id);
       if (p) p.pressed = Date.now();
@@ -483,8 +495,11 @@ export class Pages {
       p.view.setBounds(bounds);
       this.emulate(p); // (laid out at its pane's size: its picture too, if covered)
       if (s.covered && !p.bare) {
-        if (!p.still) {
+        if (p.still) {
+          if (p.stillAt !== sizeKey(p.size)) this.restill(p, s.target); // (its pane resized since: pictured again)
+        } else {
           p.still = true;
+          p.stillAt = sizeKey(p.size);
           this.picture(p)
             .then((url) => {
               if (!p.still) return;
@@ -530,12 +545,37 @@ export class Pages {
         this.shield.setBackgroundColor("#00000000");
         this.shield.webContents.on("before-mouse-event", (_e, mouse) => {
           if (mouse.type === "mouseDown") this.onPress?.();
+          else if (mouse.type === "mouseUp") this.onRelease?.();
         });
       }
       this.win.contentView.addChildView(this.shield); // (again: on top)
       this.shield.setBounds(shielded);
       this.shield.setVisible(true);
     } else this.shield?.setVisible(false);
+  }
+
+  /** Covered page `p` pictured again at its pane's size now, after RESTILL_WAIT (one picture on the way at a time; one
+   * more after it while the size moves on): a bar beside its pane dragged makes the pane larger than the picture taken
+   * as the drag began, and the panel would show nothing past it (its own background, black in a dark theme). The page
+   * is out of sight by then, laid out at its pane's size (`emulate`): its picture is Chrome's own, drawn for it. */
+  private restill(p: Page, target: string): void {
+    if (p.restill) return;
+    p.restill = true;
+    setTimeout(() => {
+      const at = sizeKey(p.size);
+      const again = () => {
+        p.restill = false;
+        if (p.still && this.pages.get(target) === p && p.stillAt !== sizeKey(p.size)) this.restill(p, target);
+      };
+      if (!p.still || this.pages.get(target) !== p) return void (p.restill = false);
+      p.stillAt = at; // (tried at this size: none to be had, not tried again till it changes)
+      this.picture(p)
+        .then((url) => {
+          if (url && p.still && this.pages.get(target) === p) this.still(target, url);
+        })
+        .catch(() => {})
+        .finally(again);
+    }, RESTILL_WAIT);
   }
 
   /** The platform told to draw `target`'s still picture: done once it says it is drawn (ag:still-drawn, drawn), or
