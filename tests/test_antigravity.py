@@ -1,7 +1,7 @@
 """What the platform makes of the antigravity harness's events: Antigravity's CLI (agy) on its Gemini API route, its
 calls and results drawn, its notes and command labels, what it asks answered by its own dialog. The shapes are agy
-1.4.12's, from a live run, trimmed. ag's own tests of the harness (harness_kit's reading, its adaptor, its hook) are in
-ag's repository (github.com/szeighami/ag)."""
+1.4.12's, from a live run, trimmed. ag's own tests of the harness (harness_kit's reading, its adaptor, its hook) are
+ag's own suite's (ag_tests/test_antigravity.py)."""
 
 import json
 import os

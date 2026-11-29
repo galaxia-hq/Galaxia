@@ -16,7 +16,8 @@ takes each (harness_kit). Each session a row of the runtime's table (sessions.py
                                          the command line that runs it headless, or in a terminal (with its environment)
     unsaid(argv, told)                   a command line as its log has it
 
-ag is run as a command, never imported: this Python's own (Galaxia's dependency), not whichever `ag` the PATH has.
+ag is run as a command, never imported: this Python's own (Galaxia's, its ag/ package since step 16), not whichever
+`ag` the PATH has.
 """
 
 import contextlib
@@ -55,17 +56,20 @@ PARENT_SESSION = tuple(sorted({v for h in harness_kit.HARNESSES.values() for v i
 OWN_AG = ("-P", "-m", "ag.cli")
 _OWN: Dict[str, Optional[Dict[str, str]]] = {}      # this Python -> its own ag (`own_ag`), asked once
 _SAID: set = set()                                  # what was said of which ag runs (`_say_once`)
-# What `own_ag` asks a Python of its own: where it finds ag's command, and its distribution's version.
+# What `own_ag` asks a Python of its own: where it finds ag's command, and the distribution that installed it (Galaxia's
+# since step 16: ag is one of its packages) with its version.
 _FIND_AG = """import importlib.metadata as m, importlib.util as u, json, os
 try:
     s = u.find_spec("ag.cli")
 except ImportError:
     s = None
+d = (m.packages_distributions().get("ag") or [""])[0]
 try:
-    v = m.version("ag")
+    v = m.version(d) if d else ""
 except m.PackageNotFoundError:
     v = ""
-print(json.dumps({"package": os.path.dirname(os.path.dirname(s.origin)), "version": v} if s and s.origin else None))
+print(json.dumps({"package": os.path.dirname(os.path.dirname(s.origin)), "distribution": d, "version": v}
+                 if s and s.origin else None))
 """
 
 
@@ -77,10 +81,11 @@ def _say_once(text: str) -> None:
 
 
 def own_ag() -> Optional[Dict[str, str]]:
-    """This Python's own ag -- the one its installation has: Galaxia's dependency -- as this Python finds it with no
-    PYTHONPATH and no working directory on its path, either of which may hold another ag: {"package": its folder,
-    "version": its distribution's ("" for none)}; None where this Python has no ag, or could not be asked. Asked once,
-    of a process of its own: this one's own path may have come from such a PYTHONPATH."""
+    """This Python's own ag -- the one its installation has: Galaxia's own, installed with it -- as this Python finds it
+    with no PYTHONPATH and no working directory on its path, either of which may hold another ag: {"package": its
+    folder, "distribution": the one that installed it ("galaxia"; "" for none), "version": that one's}; None where this
+    Python has no ag, or could not be asked. Asked once, of a process of its own: this one's own path may have come
+    from such a PYTHONPATH."""
     if sys.executable not in _OWN:
         try:
             done = subprocess.run([sys.executable, "-E", "-P", "-c", _FIND_AG], capture_output=True, text=True,
@@ -149,10 +154,14 @@ def ag_folder() -> Optional[str]:
     return folder
 
 
-def _another_ag(folder: str) -> bool:
-    """Whether a folder of PYTHONPATH holds an ag, which an agent's ag would import before this Python's own: a
-    checkout of one (its `ag` or `harness_kit` package), or the modules an ag gives an agent's own Python (its
-    ag/cli/pylib: agapps), which would come before those of this ag (ag puts its own last)."""
+def _another_ag(folder: str, own: str) -> bool:
+    """Whether a folder of PYTHONPATH holds an ag other than this Python's own (`own`: its package's folder), which an
+    agent's ag would import before it: a checkout of one (its `ag` or `harness_kit` package) -- not the one this
+    Python's own ag is from (Galaxia's checkout, installed editable, which the daemon's PYTHONPATH names) -- or the
+    modules an ag gives an agent's own Python (its ag/cli/pylib: agapps), which would come before those of this ag (ag
+    puts its own last)."""
+    if os.path.realpath(os.path.join(folder, "ag")) == os.path.realpath(own):
+        return False
     return any(os.path.isfile(os.path.join(folder, *part)) for part in
                (("ag", "__init__.py"), ("harness_kit", "__init__.py"), ("agapps.py",)))
 
@@ -165,7 +174,7 @@ def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     ag (no AG_COMMAND, and `own_ag` has one), that ag is the agent's too: first on its PATH (`ag_folder`), and nothing
     of another ag's on its PYTHONPATH (`_another_ag`), which the agent's ag would import first -- the rest of it kept,
     the daemon's own folder first (client.py's `start_daemon`: what ag's process imports of Galaxia's: the apps'
-    pollers)."""
+    pollers), which holds this ag itself where Galaxia is installed editable."""
     env = {k: v for k, v in (os.environ if environ is None else environ).items() if k not in PARENT_SESSION}
     url = env.get("ANTHROPIC_BASE_URL")
     if url:
@@ -175,10 +184,11 @@ def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
             env.pop("ANTHROPIC_BASE_URL")
     env["AG_HOME"] = home.HOME
     env["GALAXIA_HOME"] = home.GALAXIA
-    if os.environ.get("AG_COMMAND") or not own_ag():
+    own = None if os.environ.get("AG_COMMAND") else own_ag()
+    if not own:
         return env
     held = [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p]
-    kept = [p for p in held if not _another_ag(p)]
+    kept = [p for p in held if not _another_ag(p, own["package"])]
     if kept != held:
         if kept:
             env["PYTHONPATH"] = os.pathsep.join(kept)

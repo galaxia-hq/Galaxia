@@ -1,13 +1,12 @@
-# Checks every pull request: the Python suite (tests/), and the front end -- one pnpm workspace at the root
-# (pnpm-workspace.yaml): the page, frontend/compositor/ (its types of the server's answers generated from the server's
-# schema and not stale), the packages it is built on (frontend/packages/), and the desktop app (frontend/desktop/): types,
-# lint, formatting, unit tests, and the page's browser tests on a home of recorded sessions, tests/web_home.py. Galaxia comes with no app but its own (apps/): each other app is a repository of its
+# Checks every pull request: the Python suite (tests/), ag's own suite (ag_tests/), and the front end -- one pnpm
+# workspace at the root (pnpm-workspace.yaml): the page, frontend/compositor/ (its types of the server's answers
+# generated from the server's schema and not stale), the packages it is built on (frontend/packages/), and the desktop
+# app (frontend/desktop/): types, lint, formatting, unit tests, and the page's browser tests on a home of recorded sessions, tests/web_home.py. Galaxia comes with no app but its own (apps/): each other app is a repository of its
 # own (github.com/szeighami/galaxia-<app>, Galaxia's index: application_layer/installer/index.toml), whose own workflow
 # runs its tests against Galaxia.
 #
-# Galaxia depends on ag, the context manager, and harness_kit (their own repository, github.com/szeighami/ag, private as
-# this one is: pyproject.toml's dependencies, a git URL at a tag), which pip fetches over SSH as Galaxia is installed:
-# with a read-only deploy key of szeighami/ag, this repository's secret AG_DEPLOY_KEY (README.md, "CI").
+# ag, the context manager, and harness_kit are packages of Galaxia's (ag/, harness_kit/: back in since step 16, with their
+# history); their tests, ag_tests/, are a job of their own (ag), on Linux and macOS as ag runs on both.
 #
 # The browser tests run in Chromium, Firefox and WebKit (Safari's engine), each engine on platforms of its own
 # (frontend/compositor/scripts/e2e.mjs) -- here one after the other (E2E_SERIAL): a runner's four cores are few for three
@@ -40,24 +39,37 @@ jobs:
       - uses: actions/setup-node@v4 # some tests run the page's code in Node
         with:
           node-version: "22"
-      - name: ag reached over SSH with its deploy key, as pip fetches it (pyproject.toml's dependency, at a tag)
-        env:
-          KEY: ${{ secrets.AG_DEPLOY_KEY }}
-        run: |
-          if [ -z "$KEY" ]; then
-            echo "::error title=No AG_DEPLOY_KEY::This repository has no secret AG_DEPLOY_KEY, so ag (szeighami/ag, private), which Galaxia depends on, can't be installed. Add a read-only deploy key to szeighami/ag (Settings > Deploy keys) and its private key here as the Actions secret AG_DEPLOY_KEY (Settings > Secrets and variables > Actions): README.md, CI."
-            exit 1
-          fi
-          printf '%s\n' "$KEY" > "$RUNNER_TEMP/ag_key" && chmod 600 "$RUNNER_TEMP/ag_key"
-          ssh-keyscan github.com > "$RUNNER_TEMP/ag_known_hosts" 2>/dev/null
-      - name: Galaxia installed, with the platform's dependencies (and ag, at its tag)
-        env:
-          GIT_SSH_COMMAND: "ssh -i ${{ runner.temp }}/ag_key -o IdentitiesOnly=yes -o UserKnownHostsFile=${{ runner.temp }}/ag_known_hosts"
+      - name: Galaxia installed, with the platform's dependencies
         run: pip install -e ".[platform]"
       - name: Build the platform's page (its tests serve it)
         run: python -m application_layer.server.page_build
       - working-directory: tests
         run: PYTHONPATH=.. python -m unittest discover -s .
+
+  ag:
+    # ag's own suite (ag_tests/), as its own repository ran it until step 16: its Python tests, on a home of their own
+    # (ag_tests/_suite_home), and the TypeScript plugins' tests (ag_tests/ts/, in Node's own test runner, their types
+    # stripped). Galaxia installed without the platform's extra: ag needs nothing of it.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4 # the TypeScript plugins' tests, and the tests that run them
+        with:
+          node-version: "22"
+      - name: Galaxia installed, ag and harness_kit with it, with their dependencies
+        run: pip install -e .
+      - name: ag's Python tests
+        working-directory: ag_tests
+        run: PYTHONPATH=.. python -m unittest discover -s .
+      - name: The TypeScript plugins' tests
+        run: node --test --experimental-strip-types --no-warnings ag_tests/ts/*.test.ts
 
   frontend:
     runs-on: ubuntu-latest
@@ -69,19 +81,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: ag reached over SSH with its deploy key, as pip fetches it (pyproject.toml's dependency, at a tag)
-        env:
-          KEY: ${{ secrets.AG_DEPLOY_KEY }}
-        run: |
-          if [ -z "$KEY" ]; then
-            echo "::error title=No AG_DEPLOY_KEY::This repository has no secret AG_DEPLOY_KEY, so ag (szeighami/ag, private), which Galaxia depends on, can't be installed. Add a read-only deploy key to szeighami/ag (Settings > Deploy keys) and its private key here as the Actions secret AG_DEPLOY_KEY (Settings > Secrets and variables > Actions): README.md, CI."
-            exit 1
-          fi
-          printf '%s\n' "$KEY" > "$RUNNER_TEMP/ag_key" && chmod 600 "$RUNNER_TEMP/ag_key"
-          ssh-keyscan github.com > "$RUNNER_TEMP/ag_known_hosts" 2>/dev/null
-      - name: Galaxia installed, with the platform's dependencies (and ag, at its tag)
-        env:
-          GIT_SSH_COMMAND: "ssh -i ${{ runner.temp }}/ag_key -o IdentitiesOnly=yes -o UserKnownHostsFile=${{ runner.temp }}/ag_known_hosts"
+      - name: Galaxia installed, with the platform's dependencies
         run: pip install -e ".[platform]"
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts # (no Electron download: nothing here runs it)
@@ -129,19 +129,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: ag reached over SSH with its deploy key, as pip fetches it (pyproject.toml's dependency, at a tag)
-        env:
-          KEY: ${{ secrets.AG_DEPLOY_KEY }}
-        run: |
-          if [ -z "$KEY" ]; then
-            echo "::error title=No AG_DEPLOY_KEY::This repository has no secret AG_DEPLOY_KEY, so ag (szeighami/ag, private), which Galaxia depends on, can't be installed. Add a read-only deploy key to szeighami/ag (Settings > Deploy keys) and its private key here as the Actions secret AG_DEPLOY_KEY (Settings > Secrets and variables > Actions): README.md, CI."
-            exit 1
-          fi
-          printf '%s\n' "$KEY" > "$RUNNER_TEMP/ag_key" && chmod 600 "$RUNNER_TEMP/ag_key"
-          ssh-keyscan github.com > "$RUNNER_TEMP/ag_known_hosts" 2>/dev/null
-      - name: Galaxia installed, with the platform's dependencies (and ag, at its tag)
-        env:
-          GIT_SSH_COMMAND: "ssh -i ${{ runner.temp }}/ag_key -o IdentitiesOnly=yes -o UserKnownHostsFile=${{ runner.temp }}/ag_known_hosts"
+      - name: Galaxia installed, with the platform's dependencies
         run: pip install -e "../..[platform]"
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts

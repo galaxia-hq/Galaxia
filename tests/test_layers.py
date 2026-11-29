@@ -1,8 +1,8 @@
 """The layers' import rules (DESIGN.md, "Two layers"), checked on every module's imports, at any depth -- an import
 inside a function counts as much as one at the top.
 
-    ag, harness_kit       import nothing of Galaxia: agent_layer, home_kit, application_layer -- a dependency now (its
-                          own repository, github.com/szeighami/ag), checked where it is installed
+    ag, harness_kit       import nothing of Galaxia: agent_layer, home_kit, application_layer (a dependency in steps
+                          14-15, its own repository's; back in since step 16, until steps 17-19 move them)
     home_kit              imports nothing of either layer (agent_layer, application_layer): the agent layer's kit
                           for the home, which the application layer never imports (step 13a: its data its own, at
                           the top of Galaxia's home; where the home is, AgentAPI's agent_layer.api.where); nor does it
@@ -12,9 +12,9 @@ inside a function counts as much as one at the top.
                           side behind it (agent_layer.api.local.testing), nor reaches its parts (`.parts`); and nothing
                           of ag or harness_kit, which lie beneath the agent layer -- in every one of its packages
                           (cli, server, installer, interface, sdk, testing), at any depth
-    the top level         holds no Python package of Galaxia's but agent_layer, application_layer, home_kit and
-                          tests: what is added goes into one of them (Galaxia comes with no app: each is
-                          a repository of its own)
+    the top level         holds no Python package of Galaxia's but ag, harness_kit, agent_layer, application_layer,
+                          home_kit, tests and ag_tests (ag's): what is added goes into one of them (Galaxia comes with
+                          no app: each is a repository of its own)
 
 Each rule has a list of the imports still allowed while the code moves (DESIGN.md, "Plan"). An entry is a known
 exception, not a permission: the test fails when a new one appears, and also when a listed one is gone, so the list is
@@ -22,7 +22,6 @@ kept to what is still true and only shrinks.
 """
 
 import ast
-import importlib.util
 import os
 import unittest
 
@@ -58,23 +57,15 @@ APPLICATION_STILL_IMPORTS_AG = {
 # these, which the Server no longer holds. (The hub, `srv.hub`, is the application's own: hub.py.)
 SERVER_PARTS = {"sessions", "crew", "known", "calls", "listener", "fallback"}
 ROUTES_STILL_USE = set()
-# The Python packages at the top level: the two layers, the agent layer's kit for the home, and the tests.
-TOP_LEVEL = {"agent_layer", "application_layer", "home_kit", "tests"}
+# The Python packages at the top level: the two layers, the agent layer's kit for the home, ag and harness_kit (until
+# steps 17-19 move them), and the tests: Galaxia's and ag's (ag_tests, its CI job of their own).
+TOP_LEVEL = {"ag", "harness_kit", "agent_layer", "application_layer", "home_kit", "tests", "ag_tests"}
 # Folders that hold no Python of the repository's: made by a tool (an install, a build), never committed.
 MADE = ("node_modules", "__pycache__", "build", "dist")
 
 
-def _folder(package):
-    """A package's folder: this repository's, else -- ag and harness_kit, a dependency -- where it is installed."""
-    here = os.path.join(ROOT, package)
-    if os.path.isdir(here) or os.sep in package:
-        return here
-    spec = importlib.util.find_spec(package)
-    return list(spec.submodule_search_locations)[0]
-
-
 def _files(package):
-    top = _folder(package)
+    top = os.path.join(ROOT, package)
     for folder, dirs, files in os.walk(top):
         dirs[:] = [d for d in dirs if d not in ("__pycache__", "node_modules", "static", "vendor")]
         for name in files:
@@ -124,7 +115,7 @@ def _crossings(packages, forbidden, allowed=lambda module: False, precise=False)
     found = set()
     for package in packages:
         for path in _files(package):
-            rel = os.path.relpath(path, os.path.dirname(_folder(package)) if package in AG else ROOT)
+            rel = os.path.relpath(path, ROOT)
             for module in _imported(path):
                 if _top(module) in forbidden and not allowed(module):
                     found.add((rel, module if precise else _top(module)))

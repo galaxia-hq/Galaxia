@@ -20,7 +20,7 @@ command (or among start's, stop's, restart's, status's and home's own options) -
     galaxia home        Galaxia's home, and ag's in it
 
 What runs ag's commands is this Python's ag (`python -P -m ag.cli`: its working directory not on its path, which
-may be a checkout of another ag), the one installed beside Galaxia."""
+may be a checkout of another ag), Galaxia's own (its ag/ package, installed with it)."""
 
 import os
 import subprocess

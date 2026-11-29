@@ -742,13 +742,13 @@ class CommandTest(HomeBase):
 
     def test_galaxia_is_the_platform_s_own_command(self):
         """`galaxia`, the console script Galaxia installs, is the platform's command (application_layer/cli: `galaxia
-        start` the server's main, `python -m application_layer.server`); `ag` is ag's own, from its package
-        (pyproject.toml's dependency), which starts no platform."""
+        start` the server's main, `python -m application_layer.server`); `ag`, the other, is ag's (its package, ag/,
+        Galaxia's since step 16, until step 21), which starts no platform."""
         import tomllib
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         with open(os.path.join(root, "pyproject.toml"), "rb") as fh:
             scripts = tomllib.load(fh)["project"]["scripts"]
-        self.assertEqual(scripts, {"galaxia": "application_layer.cli:main"})
+        self.assertEqual(scripts, {"galaxia": "application_layer.cli:main", "ag": "ag.cli.main:main"})
 
     def run_platform(self, *args):
         """application_layer.server's main on this home, its server stopped at once: (its exit code, the URLs it opened).
