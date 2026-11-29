@@ -47,6 +47,55 @@ test("two panes on History, side by side: each its own rows picked, its own pane
   await expect(rowsOf(here).first()).toHaveClass(/\bon\b/); // the first's kept
 });
 
+// History's rows picked by a drag, as text is (its press followed by the panel kit: galaxia.ui.followPress): from the
+// row pressed to the one the pointer is over -- and the drag over however it ends, its release unheard too (let go
+// where the frame never hears it: a move with no button held in its frame), what it picked kept, the pointer's moves
+// after it nothing to the rows.
+test("History's rows picked by a drag, which ends however its release goes", async ({ page }) => {
+  await openActor(page, CLAUDE);
+  const here = chat(page);
+  await here.locator("#controls").getByRole("button", { name: "History" }).click();
+  const rows = here.locator(".hist .h-list .h-row");
+  await expect(rows.nth(2)).toBeVisible();
+  const at = async (i: number) => {
+    const b = (await rows.nth(i).locator(".h-main").boundingBox())!;
+    return { x: b.x + Math.min(40, b.width / 2), y: b.y + b.height / 2 };
+  };
+  const [first, third] = [await at(0), await at(2)];
+  await rows
+    .first()
+    .evaluate(() =>
+      addEventListener(
+        "pointerdown",
+        (ev) => ((window as unknown as { __pointer: number }).__pointer = ev.pointerId),
+        true,
+      ),
+    );
+  await page.mouse.move(first.x, first.y);
+  await page.mouse.down();
+  await page.mouse.move(third.x, third.y, { steps: 6 });
+  await expect(here.locator(".hist .h-row.on")).toHaveCount(3);
+  await rows.first().evaluate(
+    (_row, [x, y]) =>
+      window.dispatchEvent(
+        new PointerEvent("pointermove", {
+          pointerId: (window as unknown as { __pointer: number }).__pointer,
+          pointerType: "mouse",
+          isPrimary: true,
+          buttons: 0,
+          clientX: x,
+          clientY: y,
+          bubbles: true,
+        }),
+      ),
+    [third.x, third.y],
+  );
+  await expect(here.locator(".h-side.open")).toHaveCount(1); // (over: the panel of what it picked)
+  await page.mouse.move(first.x, first.y, { steps: 4 }); // (Playwright's button still held)
+  await page.mouse.up();
+  await expect(here.locator(".hist .h-row.on")).toHaveCount(3);
+});
+
 test("Details opens beside the chat, and closes", async ({ page }) => {
   await openActor(page, CLAUDE);
   const details = chat(page).locator("#controls .details-btn").last();

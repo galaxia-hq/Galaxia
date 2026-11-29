@@ -1,6 +1,9 @@
 // Selecting the History's rows, as text is selected (HistoryView.tsx says how): the list's presses, and the keys while
-// it is on the page. While a drag goes on only what is selected changes; the panel follows once it ends.
+// it is on the page. While a drag goes on only what is selected changes; the panel follows once it ends -- however it
+// ends: the press, once it moves, followed by the kit (galaxia.ui.followPress), so a release the frame never hears (let
+// go over a native page of the desktop app, outside the window) ends it too.
 import { useEffect, useRef, type MouseEvent, type RefObject } from "react";
+import { galaxia } from "../core/features";
 import { select, toggleOpen, useHistStore } from "./store";
 import { nodeOfKey, rangeOf, withRows, type HNode, type Selection } from "./tree";
 
@@ -41,6 +44,8 @@ function keysOf(list: Element, t: Element | null): boolean {
 /** what a press on starts no selection: a row's twisty, its whole text (to select words in), a link, a button */
 const OWN = ".h-tw, .h-full, a, button";
 const EDGE = 36;
+/** How far (px) the pointer goes, pressed, before the press is a drag. */
+const STEP = 4;
 
 export function useSelecting(now: Selecting) {
   const st = useHistStore();
@@ -49,6 +54,8 @@ export function useSelecting(now: Selecting) {
     at.current = now;
   });
   const drag = useRef<Drag | null>(null);
+  /** The drag's press followed, once it moved: its end. */
+  const follow = useRef<(() => void) | null>(null);
 
   const to = (k: string) => {
     const d = drag.current;
@@ -78,7 +85,7 @@ export function useSelecting(now: Selecting) {
     }
     requestAnimationFrame(scrolling);
   };
-  const moved = (ev: globalThis.MouseEvent) => {
+  const moved = (ev: { clientX: number; clientY: number }) => {
     const d = drag.current;
     if (!d) return;
     d.x = ev.clientX;
@@ -86,12 +93,26 @@ export function useSelecting(now: Selecting) {
     const row = rowAt(ev.clientX, ev.clientY);
     if (row) to(row.dataset.key!);
   };
+  // the press moved a few pixels, its button held: a drag, followed from here -- the pointer kept on the list, each move
+  // told, its end however it goes (a click, a double-click, barely moved, its own: ends at its mouseup, on its row)
+  const pressMoved = (ev: PointerEvent) => {
+    const d = drag.current,
+      list = at.current.list.current;
+    if (!d || follow.current || !list) return;
+    if (!(ev.buttons & 1)) return up(); // (let go where the frame never heard it)
+    if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < STEP) return;
+    follow.current = galaxia.ui.followPress(list, ev, { move: moved, end: () => up() });
+    moved(ev);
+  };
   const up = () => {
     const d = drag.current;
-    document.removeEventListener("mousemove", moved);
-    document.removeEventListener("mouseup", up);
-    if (!d) return;
     drag.current = null;
+    document.removeEventListener("pointermove", pressMoved, true);
+    document.removeEventListener("mouseup", up);
+    const stop = follow.current;
+    follow.current = null;
+    stop?.(); // (its press let go)
+    if (!d) return;
     let sel = st.getState().sel;
     if (d.add && d.wasOn && !d.moved) {
       // ⌘-click on a selected row: out of the selection
@@ -153,7 +174,7 @@ export function useSelecting(now: Selecting) {
         y: ev.clientY,
       };
       if (!(add && drag.current.wasOn)) to(k); // a ⌘-click on a selected row: taken out, on release
-      document.addEventListener("mousemove", moved);
+      document.addEventListener("pointermove", pressMoved, true);
       document.addEventListener("mouseup", up);
       requestAnimationFrame(scrolling);
     },

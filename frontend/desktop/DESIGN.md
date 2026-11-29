@@ -172,7 +172,11 @@ A native view is drawn above the page's HTML, so anything the platform draws ove
   hears, so the app tells the page of it (`onRelease`, the preload's `agApp.onReleased`), and the page ends any drag of
   its own then -- and as the window loses the keys, the pointer's capture is lost, or the pointer moves with no button
   held (frontend/compositor/src/core/page/press-drag.ts). A drag left going had kept the resize cursor, the frames not
-  clickable and the page hidden, until the page was loaded again.
+  clickable and the page hidden, until the page was loaded again. A panel's own drag in its frame -- Chat's pane by its
+  head, a row out of the Sidebar, the line in a minimized Chat, rows picked in History -- never hears that release
+  either: the page tells every panel (`released`), and the panel kit ends the presses it follows (its
+  `galaxia.ui.followPress`, which ends them on the same signs in the frame's own window; ui.drag follows its press so).
+  e2e/drag.spec.ts: a bar, and Chat's pane by its head, let go over a native page.
 - **The agent's cues** (its outline, about to act, acting, done or not; its pointer and the ripple of a click; the key
   cap; the scroll arrow): drawn in the page itself by `CUES_JS` (browser.py), which ag adds to each page in a world of
   its own, as UI_JS is in its own Chrome, told what to draw as the Browser's state changes (`_draw_cues`). Its marks are

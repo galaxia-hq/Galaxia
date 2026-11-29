@@ -5,7 +5,9 @@
 // page hidden -- the pane black past its picture -- until the platform's page was loaded again. The release over a
 // native page is the native page's, which the platform's page never hears: the app tells it (browsers.ts's `onRelease`,
 // agApp.onReleased), and the page ends the drag (frontend/compositor/src/core/page/press-drag.ts; the other ways a drag
-// ends, frontend/compositor/e2e/layout-drag-ends.spec.ts). The Browser app's clone: GALAXIA_BROWSER_APP (e2e/apps.ts).
+// ends, frontend/compositor/e2e/layout-drag-ends.spec.ts). So does a drag of a panel's own, in its frame -- Chat's pane
+// picked up by its head -- which the page tells of that release (every panel's kit ends the presses it follows:
+// galaxia.ui.followPress). The Browser app's clone: GALAXIA_BROWSER_APP (e2e/apps.ts).
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -14,7 +16,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
-import { actorRow, platformShown } from "./page.ts";
+import { actorRow, chat, platformShown } from "./page.ts";
 import { portsOf } from "./ports.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -230,6 +232,51 @@ test("a bar beside a Browser dragged and let go over its native page: the drag o
     await page.mouse.up();
     await dragOver(page);
     expect((await over(app, page, "after")).width).toBe(now.width);
+  } finally {
+    await app.close();
+  }
+});
+
+test("Chat's pane dragged by its head and let go over the Browser's native page: the drag over, nothing moved", async () => {
+  const app = await electron.launch({ args: [DESKTOP, "--home", home, "--port", String(port)], env: env() });
+  if (process.env.AG_E2E_DEBUG) app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
+  try {
+    const page = await app.firstWindow();
+    await platformShown(page, port);
+    await actorRow(page).click();
+    await expect(panel(page)).toHaveCount(1);
+    expect((await ask(`/api/w/g/${key}/nav`, { url: site }, "browser")).done).toBe(site);
+    await over(app, page, "shown");
+    const here = page.locator("#pane-here"),
+      was = (await here.boundingBox())!;
+    const head = (await chat(page).locator("#pane-here > .pane-top").boundingBox())!;
+    const screen = await screenOf(page);
+    // picked up by its head (Chat's frame's drag: the pointer its own), over the Browser's screen: the page's cover
+    // over the work area while it goes
+    const x = head.x + 30, y = head.y + head.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 10, y + 10, { steps: 3 });
+    const at = { x: screen.x + screen.width / 2, y: screen.y + screen.height / 2 };
+    await page.mouse.move(at.x, at.y, { steps: 8 });
+    await expect(page.locator(".lay-cover")).toHaveCount(1);
+    // let go over the native page as the window has it: the release the native page's alone, which neither the page
+    // nor Chat's frame hears -- the app tells the page, the page Chat's frame
+    const released = await app.evaluate(({ BrowserWindow }, [x, y]) => {
+      const w = BrowserWindow.getAllWindows()[0];
+      const v = w.contentView.children.find((c) => (c as Electron.WebContentsView).webContents !== w.webContents)!;
+      const b = v.getBounds();
+      (v as Electron.WebContentsView).webContents.sendInputEvent({ type: "mouseUp", x: x - b.x, y: y - b.y, button: "left", clickCount: 1 });
+      return true;
+    }, [at.x, at.y]);
+    expect(released).toBe(true);
+    await expect(page.locator(".lay-cover")).toHaveCount(0);
+    // the pointer moved on (Playwright's button still held for the platform's page), then let go: nothing more
+    await page.mouse.move(at.x - 40, at.y, { steps: 4 });
+    await page.mouse.up();
+    await expect(page.locator(".lay-cover")).toHaveCount(0);
+    expect(await here.boundingBox()).toEqual(was);
+    await over(app, page, "after");
   } finally {
     await app.close();
   }

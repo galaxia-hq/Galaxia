@@ -105,11 +105,6 @@ function miniGripDown(ev: PointerEvent): void {
     lines = strip?.querySelector(":scope > .mini-hist");
   if (ev.button !== 0 || !box || !lines) return;
   ev.preventDefault();
-  try {
-    grip.setPointerCapture(ev.pointerId);
-  } catch {
-    /* followed in the frame all the same */
-  }
   miniCard.shut();
   const left = box.getBoundingClientRect().left,
     b = lines.getBoundingClientRect(),
@@ -126,25 +121,16 @@ function miniGripDown(ev: PointerEvent): void {
     f = Math.round((w / room) * 1000) / 1000;
     setMiniSplit(f);
   };
-  const move = (e: PointerEvent) => {
-    if (!(e.buttons & 1)) {
-      end(); // let go where the frame did not see it
-      return;
-    }
-    to(e.clientX);
-  };
-  const end = (e?: Event) => {
-    if (f !== null && e instanceof PointerEvent && e.type === "pointerup") to(e.clientX); // (dragged: where let go)
-    document.removeEventListener("pointermove", move);
-    document.removeEventListener("pointerup", end);
-    document.removeEventListener("pointercancel", end);
-    delete root.dataset.miniDrag;
-    if (pane) delete pane.dataset.miniDrag;
-    if (f !== null) prefs.setText(MINI_SPLIT_KEY, String(f));
-  };
-  document.addEventListener("pointermove", move);
-  document.addEventListener("pointerup", end);
-  document.addEventListener("pointercancel", end);
+  // (the press followed however it ends -- let go where the frame never heard it too: the kit's followPress)
+  galaxia.ui.followPress(grip, ev, {
+    move: (e) => to(e.clientX),
+    end: (up) => {
+      if (f !== null && up) to(up.clientX); // (dragged: where let go)
+      delete root.dataset.miniDrag;
+      if (pane) delete pane.dataset.miniDrag;
+      if (f !== null) prefs.setText(MINI_SPLIT_KEY, String(f));
+    },
+  });
 }
 // The actor's avatar, small and still -- a mark at its corner while it asks the reader or stopped on an error, its turn
 // over a green check, as Chat's done avatar -- alone right of the box; no avatar, the way back's icon.
