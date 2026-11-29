@@ -2266,6 +2266,28 @@ pane 211.2 -> 206.7 (?sidebar 209.7 -> 202.8), a new tab's box 30.9 -> 31.4, the
 51.3; a screen tab switched 15.3 (16.4) -> 15.2 (16.8); a bar's move 13.8 (16.3) -> 13.8 (16.2); the page's JS heap
 12.7 -> 12.7 MB; every shipped panel open 388.7 -> 388.6 MB, 10 renderers.
 
+As built (step 12, phase 6, begun): **the page's own parts drawn by the App.** index.html holds the React root (#app,
+no box of its own) and the snapshot's data alone; the top bar and the logo's menu, the list's column and the work area
+-- what it held -- are src/app/Chrome.tsx's, drawn as the page starts, before any module looks for them by id (the
+mark in the top bar src/app/logo.ts's, which application_layer/server/art/logo.py writes). The logo's menu is drawn over
+its store (core/store/chrome.ts: open or not, the page's state said in it and on the logo's title, Chat's earlier
+turns and the notifications' choices pressed), which the page's modules set where they set the nodes; the theme shown
+is set on the page by the App's provider (app/Theme.tsx) over core/store/theme.ts. **Not yet**: the tab bar, the task
+strips, the work area's well, cards and empty box, the panes' heads, the grips, the palette and a panel's ×, minimize
+and "⋯" are still drawn by hand into the parts the App draws; and the keyed frame host (every panel's frame rendered
+by one host in one stable parent per place) is still core/page/frames.ts's records over the hand-made nodes -- the
+panes beside held for their tab (phase 5) without it. Measured (origin/main e71790f6, phases 5
+and 7's head, and this, side by side, the machine's load 3-7, medians (p90), ms; three runs of the first draw, 9, 12 and
+9 rounds): the tab bar 68.9 / 69.2 / 69.7, 68.4 / 68.6 / 69.8, 70.0 / 68.7 / 69.8 -- a millisecond later than the
+two before it each time (its least too: 68.3 to 68.6 here, 66.5 to 67.6 theirs): the page's own parts are drawn by its
+script now, not by the parser before it; the Sidebar's rows (a plain load) 116.2 / 115.1 / 110.0, 116.8 / 116.8 /
+110.8, 116.3 / 112.8 / 110.7 -- its frame made 3 ms sooner -- and ?sidebar 114.2 / 114.1 / 119.2, 115.1 / 116.0 /
+118.4, 113.1 / 113.5 / 116.4; Chat's pane 207.6 / 210.1 / 205.5, 207.8 / 211.2 / 204.8, 211.2 / 206.7 / 204.4; a
+screen tab switched 14.9 / 14.8 / 14.9 and 15.3 / 15.2 / 15.3 (a first run 14.4 / 14.0 / 14.8 had the whole top bar and
+menu drawn again at each say of the page's clock; now its button and state alone); a bar's move 13.7 / 13.6 / 13.5 and
+13.8 / 13.8 / 13.9; the page's JS heap 13.0 / 12.7 / 12.5 and 12.7 / 12.7 / 12.9 MB; every shipped panel open 388.1 /
+384.4 / 388.5 and 388.7 / 388.6 / 391.9 MB, 10 renderers. Not landed: the tab bar's millisecond is the user's call.
+
 
 #### Steps 16-21: one repo, the plan
 
