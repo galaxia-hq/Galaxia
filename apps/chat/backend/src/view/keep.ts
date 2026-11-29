@@ -28,6 +28,9 @@ export const IDLE_MS = 120_000;
 export const SAVE_MS = 1000;
 export const KEPT = 32;
 export const ON_DISK = 64;
+/** How many of the views kept on disk, the latest written first, are read back and followed as the backend starts
+ * (`warm`): the panes a restart shows again find theirs read. */
+export const WARM = 8;
 
 export interface ChatsOptions {
   /** Seconds since the epoch, now. */
@@ -243,19 +246,48 @@ export class Chats {
     const e = this.#entry(agent, group);
     await this.#open(e);
     const source = this.source(agent, group);
-    if (e.view?.bare) {
-      const got = await e.view.earlier(source); // (each turn's end known: its events read)
-      await e.locked(async () => e.view!.takeEarlier(got));
-    }
+    if (e.view?.bare || e.view?.partial) await this.#filled(e); // (each turn's end known: its events read)
     const all = await e.locked(() => e.view!.filesPlanOf(source, null));
     const read: Read = async (ask) => (await this.#agents.events(agent, { group, ...ask } as never)) as never;
     return { path: file, changes: await fileChanges(read, all, file, since, cwd), home: os.homedir() };
+  }
+
+  /** The latest views kept on disk (`n`, the latest written first) read back and followed now -- as the backend
+   * starts with the platform, before any pane asks: what the panes shown before a restart ask first is read already.
+   * One unasked has its streams closed after IDLE_MS, as any. */
+  async warm(n: number = WARM): Promise<string[]> {
+    let root: string;
+    try {
+      root = path.join(await this.#folder, FOLDER);
+    } catch {
+      return [];
+    }
+    const kept: [string, string, number][] = [];
+    try {
+      for (const g of fs.readdirSync(root, { withFileTypes: true }))
+        if (g.isDirectory())
+          for (const f of fs.readdirSync(path.join(root, g.name)))
+            if (f.endsWith(".json"))
+              kept.push([g.name, f.slice(0, -5), fs.statSync(path.join(root, g.name, f)).mtimeMs]);
+    } catch {
+      return [];
+    }
+    kept.sort((a, b) => b[2] - a[2]);
+    const out: string[] = [];
+    for (const [g, a] of kept.slice(0, n)) {
+      const e = this.#entry(decodeURIComponent(a), decodeURIComponent(g));
+      out.push(e.key);
+      void this.#open(e).catch(() => {}); // (read back, followed from its cursor)
+    }
+    return out;
   }
 
   /** The agent's view now (module doc). */
   async view(agent: string, group: string, from?: number | null, to?: number | null): Promise<Obj> {
     const e = this.#entry(agent, group);
     await this.#open(e);
+    const k = e.view?.carry?.bareBefore;
+    if (k && from !== null && from !== undefined && from < k) await this.#filled(e); // (earlier than it kept whole)
     return this.#made(e, from, to);
   }
 
@@ -275,9 +307,17 @@ export class Chats {
 
   /** The earlier turns read, once a view of the latest was made (a first read's: its earlier turns by their messages
    * alone) -- read apart, the rest going on meanwhile, then taken in in turn. */
+  /** The earlier turns read now (`#fill`'s, waited on). */
+  async #filled(e: Entry): Promise<void> {
+    const v = e.view;
+    if (!v || !(v.bare || v.partial)) return;
+    const got = await v.earlier(this.source(e.agent, e.group));
+    await e.locked(async () => v.takeEarlier(got));
+  }
+
   #fill(e: Entry): void {
     const v = e.view;
-    if (e.filling || !v?.bare) return;
+    if (e.filling || !(v?.bare || v?.partial)) return;
     e.filling = true;
     void v
       .earlier(this.source(e.agent, e.group))

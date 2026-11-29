@@ -87,6 +87,9 @@ export interface Carry {
   /** Made of the earlier turns' messages alone (a first read of a session's latest turns): its heads hold their
    * messages, not what they did; filled once the earlier events are read. */
   bare?: boolean;
+  /** Read back from disk in its lighter form (agent.ts's `toJSON`): its heads before this one hold their messages
+   * alone, as a bare carry's; filled once the earlier events are read. */
+  bareBefore?: number;
 }
 
 export class Stale extends Error {}
@@ -489,6 +492,7 @@ export function carried(carry: Carry | null, left: Left, row: number, leftOut: n
     used: [...new Set([...(carry ? carry.used : []), ...left.used])],
     asked: [...(carry ? carry.asked : []), ...left.asked.map(([at, t]) => [at, strip(t)] as [number | null, string])],
     leftOut,
+    ...(carry?.bareBefore ? { bareBefore: carry.bareBefore } : {}), // (its earlier turns still to be read again)
   };
 }
 

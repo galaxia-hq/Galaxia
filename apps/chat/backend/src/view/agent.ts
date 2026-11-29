@@ -53,7 +53,9 @@ export const MORE_TURNS = 4;
 export const LIMIT = 5000;
 export const MOST = 20000;
 /** What is kept on disk changes in a way nothing else would tell. */
-export const FORMAT = 1;
+export const FORMAT = 2;
+/** What of a head its lighter form on disk keeps (`toJSON`): its message, what came with it, and when it ended. */
+const BARE_HEAD = ["n", "row_id", "at", "text", "kind", "more", "end", "stopped", "sent"];
 
 interface Reply {
   row: number;
@@ -102,6 +104,11 @@ export class AgentView {
 
   get bare(): boolean {
     return !!this.carry?.bare;
+  }
+
+  /** Read back in its lighter form: its turns before `carry.bareBefore` hold their messages alone (`toJSON`). */
+  get partial(): boolean {
+    return !!this.carry?.bareBefore;
   }
 
   // ---------------------------------------------------------------- pages read in
@@ -363,7 +370,7 @@ export class AgentView {
    * not taken in yet: none while the turns are not bare. What else is read meanwhile goes on (keep.ts reads them
    * apart, and takes them in in turn). */
   async earlier(source: Source): Promise<{ before: number; evs: Ev[] } | null> {
-    if (!this.carry?.bare) return null;
+    if (!this.carry?.bare && !this.carry?.bareBefore) return null;
     const before = this.carry.row;
     const known = this.store.readIds.length ? this.store.readIds[0] : Infinity;
     for (let reads = 0; ;) {
@@ -385,7 +392,7 @@ export class AgentView {
   /** What `earlier` read taken in: the turns passed over from the session's start -- unless what is kept was made
    * again meanwhile (its first read again, or read again whole). */
   takeEarlier(got: { before: number; evs: Ev[] } | null): void {
-    if (!got || !this.carry?.bare || this.carry.row !== got.before) return;
+    if (!got || !(this.carry?.bare || this.carry?.bareBefore) || this.carry.row !== got.before) return;
     this.conv = [...got.evs, ...this.conv.filter((e) => e.row! >= got.before)];
     this.others.sort((a, b) => a - b);
     this.carry = null;
@@ -584,7 +591,7 @@ export class AgentView {
       reads: [s.readIds, s.readAts, s.readRows],
       withdrawn: s.withdrawn,
       conv: this.conv,
-      carry: this.carry,
+      carry: lighter(this.carry),
       others: this.others,
       replies: this.replies,
       tests: [...this.tests],
@@ -613,6 +620,23 @@ export class AgentView {
     for (const id of (o.tests as string[]) || []) v.tests.add(id);
     return v;
   }
+}
+
+/** What is kept is lighter on disk (`toJSON`): of the earlier turns carried, all but the latest WINDOW hold their
+ * messages alone (BARE_HEAD), as a first read's bare carry does -- most of a long session's kept bytes are its earlier
+ * turns' replies -- and are read again from the events once the view is made (keep.ts's `fill`). */
+function lighter(carry: Carry | null): Carry | null {
+  if (!carry || carry.bare) return carry;
+  const k = Math.max(carry.bareBefore ?? 0, carry.heads.length - WINDOW);
+  if (k <= 0) return carry;
+  const heads = carry.heads.map((h, n) => {
+    if (n >= k) return h;
+    const out: Record<string, unknown> = { replies: [], now: null, last: null, calls: 0 };
+    for (const key of BARE_HEAD) if (key in h) out[key] = (h as Record<string, unknown>)[key];
+    if (!("more" in out)) out.more = [];
+    return out as Head;
+  });
+  return { ...carry, heads, bareBefore: k };
 }
 
 function valueAt(x: unknown, path: (string | number)[]): unknown {

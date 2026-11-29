@@ -155,7 +155,7 @@ class LongSession(unittest.TestCase):
         self.assertGreater(got["turns_count"], 100)
         kept = self.backend.kept(self.channel)
         self.assertGreater(kept["carried"], got["turns_count"] - 20)    # the earlier turns carried, the latest read
-        for mode in ("first", "fresh", "restart"):
+        for mode in ("first", "fresh", "restart", "back"):           # ("back": its lighter form on disk, not filled)
             self.same(mode)
         for at in range(0, got["turns_count"], 37):                     # the earlier turns, by their numbers
             self.same("follow", at, at + 37)

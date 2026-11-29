@@ -7,6 +7,7 @@
 //           "first"     a first read alone (nothing kept): its earlier turns by their messages
 //           "fresh"     a first read, its earlier turns read
 //           "restart"   as "follow", what was kept written out and read back first (as Chat's data folder keeps it)
+//           "back"      as "restart", its earlier turns not read again: the view a restart shows first
 //         {id, op: "forget", agent}                                       nothing kept of it any more
 //         {id, op: "turns", agent}                                        its kept carry's state: {carried, conv, bare}
 //         {id, op: "steps", tail, step}                                   what is kept moved on by these (heads.ts)
@@ -92,7 +93,7 @@ async function handle(m: Obj): Promise<unknown> {
     let v = views.get(agent);
     if (!v) views.set(agent, (v = new AgentView(agent)));
     await v.ready(source);
-    if (v.bare) await v.fill(source);
+    if (v.bare || v.partial) await v.fill(source);
     const all = await v.filesPlanOf(source, null);
     const read: Read = async (a) => (await ask_("events", a)) as never;
     const got = await fileChanges(read, all, String(m.path), Number(m.since), String(m.cwd ?? ""));
@@ -103,7 +104,7 @@ async function handle(m: Obj): Promise<unknown> {
     let v = views.get(agent);
     if (!v) views.set(agent, (v = new AgentView(agent)));
     await v.ready(source);
-    if (v.bare) await v.fill(source);
+    if (v.bare || v.partial) await v.fill(source);
     const turn = m.turn === null || m.turn === undefined ? null : Number(m.turn);
     const got = await v.filesPlanOf(source, turn);
     const turns = m.turns ? windowed({ turns: got.turns }) : {};
@@ -114,7 +115,8 @@ async function handle(m: Obj): Promise<unknown> {
   }
   const mode = String(m.mode || "follow");
   let v = mode === "first" || mode === "fresh" ? undefined : views.get(agent);
-  if (v && mode === "restart") v = AgentView.fromJSON(JSON.parse(JSON.stringify(v.toJSON())) as Obj) || undefined;
+  if (v && (mode === "restart" || mode === "back"))
+    v = AgentView.fromJSON(JSON.parse(JSON.stringify(v.toJSON())) as Obj) || undefined;
   if (!v) v = new AgentView(agent);
   views.set(agent, v);
   const ask = { now: (m.now as AgentNow) || null, at: Number(m.at), from: m.from as number, to: m.to as number };
@@ -124,7 +126,7 @@ async function handle(m: Obj): Promise<unknown> {
   const ready = performance.now() - t;
   let view = await v.viewOf(source, ask);
   const shown = performance.now() - t;
-  if (mode !== "first" && v.bare) {
+  if (mode !== "first" && mode !== "back" && (v.bare || v.partial)) {
     await v.fill(source); // the earlier turns read (keep.ts: after the first view), the view of them all
     view = await v.viewOf(source, ask);
   }

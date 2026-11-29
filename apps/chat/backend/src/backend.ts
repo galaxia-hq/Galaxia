@@ -37,7 +37,7 @@ export const VIEWS = "views";
 
 /** What a test changes: the records' owner, how a process is known to run, the clock (records.ts); how long an agent's
  * view is followed unasked, how soon what is kept is written (view/keep.ts). */
-export type ChatOptions = RecordsOptions & { chats?: ChatsOptions };
+export type ChatOptions = RecordsOptions & { chats?: ChatsOptions; warm?: boolean };
 
 /** The agents' views kept by the backend set up last (a test's, to close). */
 export let chats: Chats | null = null;
@@ -68,6 +68,7 @@ export function setup(galaxia: Galaxia, o: ChatOptions = {}): void {
   const folder = galaxia.data.folder();
   folder.catch(() => {}); // (asked again by each read of it)
   const views = (chats = new Chats(system.of(galaxia).agents, folder, o.chats));
+  if (o.warm !== false) void views.warm(); // the latest views kept read back as it starts (step 11b: a restart's)
   const groupOf = (here: { instance?: { gatherer?: string } } | null, query: Record<string, unknown>) => {
     const group = String(query.group || here?.instance?.gatherer || "");
     if (!group) throw new Invalid("chat: whose group? (?group=<group>)");

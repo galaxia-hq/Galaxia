@@ -244,6 +244,20 @@ describe("Chat's backend's views of agents", () => {
     assert.equal(log.asked[0].after, 7); // read on from its cursor: no first read again
     assert.equal(log.asked[0].types, undefined);
   });
+
+  it("reads back the latest views it kept as it starts, before any is asked for", async () => {
+    let fake = await start();
+    await view(fake);
+    await chats!.close();
+    await fake.close();
+    started.length = 0;
+    log.asked.length = 0;
+    fake = await start(); // (its setup reads back what it kept: `warm`)
+    const until = Date.now() + 5000;
+    while (!log.asked.some((a) => a.after === 7) && Date.now() < until) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(log.asked.some((a) => a.after === 7)); // followed from its cursor, unasked
+    assert.ok(!log.asked.some((a) => a.types !== undefined)); // no first read
+  });
 });
 
 describe("Python's ways with text", () => {
