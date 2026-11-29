@@ -16,6 +16,7 @@ from agent_layer.api import Contributions, Hook, ToolServer  # noqa: E402
 from agent_layer.api import local as agent_side  # noqa: E402
 from galaxia.agents.model.contributions import EDIT, NO_CONTRIBUTIONS  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
+from galaxia.agents.model.records import Agent  # noqa: E402
 from test_platform_sessions import FakeContributions, SessionsBase  # noqa: E402
 
 URL = "http://127.0.0.1:9/mcp/c1"
@@ -32,29 +33,29 @@ class ArgsTest(unittest.TestCase):
     def test_a_harness_that_takes_an_mcp_server_gets_it_the_instructions_and_the_guard(self):
         claude = harnesses.get("claude")
         s = {"session_id": "c1", "gatherer": "g", "harness": "claude"}
-        self.assertEqual(sessions.contributed_args(GIVEN, s),
+        self.assertEqual(sessions.contributed_args(GIVEN, Agent.from_session(s)),
                          [*claude.mcp_args("tools", URL), *claude.instruction_args("Use the tools."),
                           *claude.edit_guard_args(GUARD)])
-        self.assertEqual(sessions.taken_tools(GIVEN, s), GIVEN.tools)
-        default = sessions.contributed_args(GIVEN, {**s, "harness": None})     # none named: harness_kit's default
-        self.assertEqual(default, sessions.contributed_args(GIVEN, {**s, "harness": harnesses.DEFAULT}))
+        self.assertEqual(sessions.taken_tools(GIVEN, Agent.from_session(s)), GIVEN.tools)
+        default = sessions.contributed_args(GIVEN, Agent.from_session({**s, "harness": None}))     # none named: harness_kit's default
+        self.assertEqual(default, sessions.contributed_args(GIVEN, Agent.from_session({**s, "harness": harnesses.DEFAULT})))
 
     def test_one_that_takes_none_is_told_what_to_do_instead(self):
         agy = harnesses.get("antigravity")
         s = {"session_id": "c3", "gatherer": "g", "harness": "antigravity"}
         self.assertIsNone(agy.mcp_args("tools", URL))
-        self.assertEqual(sessions.contributed_args(GIVEN, s),
+        self.assertEqual(sessions.contributed_args(GIVEN, Agent.from_session(s)),
                          [*agy.instruction_args("Run `tools call` in your shell.\n\nUse the tools."),
                           *agy.edit_guard_args(GUARD)])
-        self.assertEqual(sessions.taken_tools(GIVEN, s), [])                  # nothing for a first message to wait on
+        self.assertEqual(sessions.taken_tools(GIVEN, Agent.from_session(s)), [])                  # nothing for a first message to wait on
 
     def test_an_agent_with_instructions_of_its_own_is_not_given_these_as_its_own(self):
         claude = harnesses.get("claude")
         s = {"session_id": "c1", "gatherer": "g", "harness": "claude", "role": "coordinator"}
-        self.assertEqual(sessions.contributed_args(GIVEN, s), [*claude.mcp_args("tools", URL),
+        self.assertEqual(sessions.contributed_args(GIVEN, Agent.from_session(s)), [*claude.mcp_args("tools", URL),
                                                                *claude.edit_guard_args(GUARD)])
         app_agent = {**s, "role": json.dumps({"app": "notes", "key": "k"})}  # an app's agent: these are its own
-        self.assertIn("Use the tools.", " ".join(sessions.contributed_args(GIVEN, app_agent)))
+        self.assertIn("Use the tools.", " ".join(sessions.contributed_args(GIVEN, Agent.from_session(app_agent))))
 
     def test_an_edit_hook_given_a_url_is_the_agent_layer_s_guard_asking_it(self):
         """The application names where to ask (its url); the agent layer runs its own guard as the harness runs one,
@@ -65,16 +66,16 @@ class ArgsTest(unittest.TestCase):
             h = harnesses.get(name)
             s = {"session_id": "c1", "gatherer": "g", "harness": name}
             guard = edit_guard.command("http://127.0.0.1:9/guard?gatherer=g&channel=c1", name)
-            self.assertEqual(sessions.contributed_args(given, s), list(h.edit_guard_args(guard)))
+            self.assertEqual(sessions.contributed_args(given, Agent.from_session(s)), list(h.edit_guard_args(guard)))
         self.assertIn(os.path.join("agent_layer", "runtime", "edit_guard.py"), guard)
-        self.assertEqual(sessions.contributed_args(Contributions(hooks=[Hook(EDIT)]), s), [])   # nothing to ask
+        self.assertEqual(sessions.contributed_args(Contributions(hooks=[Hook(EDIT)]), Agent.from_session(s)), [])   # nothing to ask
 
     def test_nothing_given_nothing_added(self):
         s = {"session_id": "c1", "gatherer": "g", "harness": "claude"}
-        self.assertEqual(sessions.contributed_args(Contributions(), s), [])
-        self.assertEqual(sessions.contributed_args(NO_CONTRIBUTIONS.launch(s), s), [])
+        self.assertEqual(sessions.contributed_args(Contributions(), Agent.from_session(s)), [])
+        self.assertEqual(sessions.contributed_args(NO_CONTRIBUTIONS.launch(s), Agent.from_session(s)), [])
         self.assertIsNone(NO_CONTRIBUTIONS.listed(s, GIVEN.tools[0]))
-        self.assertEqual(sessions.contributed_args(GIVEN, {**s, "harness": "unknown"}), [])   # no rules for it
+        self.assertEqual(sessions.contributed_args(GIVEN, Agent.from_session({**s, "harness": "unknown"})), [])   # no rules for it
 
 
 class LaunchTest(SessionsBase):
@@ -88,7 +89,7 @@ class LaunchTest(SessionsBase):
         given = FakeContributions(GIVEN)
         self.s.close()
         self.s = sessions.Sessions(contributions=given)
-        sid = self.s.create("g", self.work)["session_id"]
+        sid = self.s.create("g", self.work).id
         self.s.send(sid, "hi")
         self.until(lambda: os.path.exists(self.log) and self.argvs())
         [argv] = self.argvs()
@@ -99,7 +100,7 @@ class LaunchTest(SessionsBase):
 
     def test_with_no_provider_nothing_is_added(self):
         self.assertIs(self.s.contributions, NO_CONTRIBUTIONS)
-        sid = self.s.create("g", self.work)["session_id"]
+        sid = self.s.create("g", self.work).id
         self.s.send(sid, "hi")
         self.until(lambda: os.path.exists(self.log) and self.argvs())
         [argv] = self.argvs()

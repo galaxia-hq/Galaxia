@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from agent_layer.api import (AgentAPI, AgentAPIError, Invalid, NotFound,  # noqa: E402
                              Refused, Ring, Sent, StartSpec, Started, loopback)
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.model.records import Agent  # noqa: E402
 from agent_layer.api.local.rings import RingsHub  # noqa: E402
 from agent_layer.api.local.testing import local, parts as agent_parts, version as agent_version  # noqa: E402
 from agent_layer.log import data  # noqa: E402
@@ -38,7 +39,7 @@ class _Sessions:
 
     def create(self, group, cwd, permission_mode, harness, model, role=None, over=None):
         self.given.append(("create", group, cwd, permission_mode, harness, model, role, over))
-        return {"session_id": "a2"}
+        return Agent(id="a2", group=group, harness=harness, cwd=cwd, permission_mode=permission_mode, created_at="")
 
     def type(self, terminal, text):
         self.given.append(("type", terminal, text))

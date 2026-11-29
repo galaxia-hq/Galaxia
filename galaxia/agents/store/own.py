@@ -15,7 +15,7 @@ files the agent layer reads and ag writes."""
 import os
 from typing import Optional
 
-from home_kit import home
+from galaxia.agents.store import home
 
 FOLDER = "agent_layer"                  # the agent layer's own folder of Galaxia's home
 DATABASE = "agent.db"

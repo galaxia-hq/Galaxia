@@ -68,11 +68,12 @@ import zlib
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from home_kit import home as paths
+from galaxia.agents.store import home as paths
 from agent_layer.coordination import folders, gatherer_folders, placement
-from agent_layer.runtime import answers, merges, sessions
+from agent_layer.runtime import answers, sessions
+from galaxia.agents.store import merged as merges
 from agent_layer.state import live
-from home_kit import store
+from galaxia.agents.store import db as store
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import USERS, Kind
 from galaxia.agents.harnesses.base import output_of as _output  # noqa: F401 - a tool result's words, as files.py reads them

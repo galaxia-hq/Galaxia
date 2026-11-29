@@ -16,8 +16,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import actions, sessions  # noqa: E402
-from home_kit import store  # noqa: E402
-from home_kit import home as platform_home  # noqa: E402
+from galaxia.agents.model.records import Agent  # noqa: E402
+from galaxia.agents.store import db as store  # noqa: E402
+from galaxia.agents.store import home as platform_home  # noqa: E402
 
 THREAD = "01a16f39-7f0a-7531-a545-d854579d7d68"
 # A fake `ag ... codex`: writes its arguments (and an exec's stdin) to $FAKE_AG_LOG. `exec` answers as
@@ -110,11 +111,11 @@ class CodexBase(unittest.TestCase):
 class CreateTest(CodexBase):
     def test_a_codex_session_keeps_its_model_and_its_id_is_the_platform_s(self):
         made = self.s.create("g", self.work, harness="codex", model="gpt-5.6-luna")
-        self.assertEqual((made["harness"], made["model"], made["started_as"], made["harness_id"]),
+        self.assertEqual((made.harness, made.model, made.started_as, made.harness_id),
                          ("codex", "gpt-5.6-luna", None, None))           # its thread's, once its first call names it
-        self.assertEqual(sessions.channel_of(made), made["session_id"])
+        self.assertEqual(sessions.channel_of(made), made.id)
         claude = self.s.create("g", self.work)
-        self.assertEqual((claude["started_as"], sessions.channel_of(claude)), (None, None))   # its id is its own
+        self.assertEqual((claude.started_as, sessions.channel_of(claude)), (None, None))   # its id is its own
         for bad in ({"harness": "pi"}, {"harness": "codex", "model": "a b"}):
             with self.assertRaises(sessions.SessionError):
                 self.s.create("g", self.work, **bad)
@@ -141,7 +142,7 @@ class CreateTest(CodexBase):
 
 class ExecTest(CodexBase):
     def test_a_message_is_a_codex_exec_turn_its_session_keeping_its_id_and_resumed_by_its_thread(self):
-        sid = self.s.create("g", self.work, harness="codex", model="gpt-5.6-luna")["session_id"]
+        sid = self.s.create("g", self.work, harness="codex", model="gpt-5.6-luna").id
         self.s.send(sid, "Reply with pong")
         done = self.until(lambda: self.session(sid)["turns"] == 1 and self.session(sid))
         self.until(lambda: self.session(sid)["pid"] is None)
@@ -167,7 +168,7 @@ class ExecTest(CodexBase):
 
     def test_a_message_from_chat_is_kept_in_its_channel_at_once(self):
         with unittest.mock.patch.object(actions, "chat_sent") as kept:
-            sid = self.s.create("g", self.work, harness="codex")["session_id"]
+            sid = self.s.create("g", self.work, harness="codex").id
             before = time.time()
             self.s.send(sid, "Reply with pong")
             [(args, _)] = kept.call_args_list                       # kept as sent, before codex has named its thread
@@ -180,7 +181,7 @@ class ExecTest(CodexBase):
 
     def test_a_message_sent_while_a_turn_runs_is_the_next_turn(self):
         os.environ["FAKE_AG_DELAY"] = "0.4"
-        sid = self.s.create("g", self.work, harness="codex")["session_id"]
+        sid = self.s.create("g", self.work, harness="codex").id
         self.s.send(sid, "one")
         self.s.send(sid, "two")
         self.until(lambda: self.session(sid)["turns"] == 2)
@@ -191,7 +192,7 @@ class ExecTest(CodexBase):
     def test_a_failed_turn_says_why(self):
         os.environ["FAKE_AG_FAIL"] = "1"
         try:
-            sid = self.s.create("g", self.work, harness="codex")["session_id"]
+            sid = self.s.create("g", self.work, harness="codex").id
             self.s.send(sid, "hi")
             s = self.until(lambda: self.session(sid)["status"] == "failed" and self.session(sid))
             self.assertEqual((s["last_error"], s["turns"]), ("model_not_found", 0))
@@ -222,18 +223,18 @@ class OwnIdTest(CodexBase):
                     ("dash-1", {"session": "not-a-call"}, 2),
                     (THREAD, {"kind": "turn"}, 1)])                         # a session from before: its own id
         row = {"session_id": "dash-1", "gatherer": "g", "harness": "codex"}
-        self.assertEqual(sessions.own_id(row), THREAD)
-        self.assertEqual(sessions.own_id({**row, "harness_id": "kept"}), "kept")        # the row's, where it has one
-        self.assertEqual(sessions.own_id({**row, "session_id": THREAD, "started_as": "dash-0"}), THREAD)  # moved before
-        self.assertEqual(sessions.own_id({**row, "session_id": "dash-2"}), "dash-2")    # no call yet
-        self.assertEqual(sessions.own_id({**row, "harness": "claude"}), "dash-1")       # its id its own: not read
-        self.assertEqual(sessions.own_id({**row, "gatherer": "nowhere"}), "dash-1")     # no database yet
+        self.assertEqual(sessions.own_id(Agent.from_session(row)), THREAD)
+        self.assertEqual(sessions.own_id(Agent.from_session({**row, "harness_id": "kept"})), "kept")        # the row's, where it has one
+        self.assertEqual(sessions.own_id(Agent.from_session({**row, "session_id": THREAD, "started_as": "dash-0"})), THREAD)  # moved before
+        self.assertEqual(sessions.own_id(Agent.from_session({**row, "session_id": "dash-2"})), "dash-2")    # no call yet
+        self.assertEqual(sessions.own_id(Agent.from_session({**row, "harness": "claude"})), "dash-1")       # its id its own: not read
+        self.assertEqual(sessions.own_id(Agent.from_session({**row, "gatherer": "nowhere"})), "dash-1")     # no database yet
 
 
 @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a pseudo-terminal")
 class TerminalTest(CodexBase):
     def test_a_codex_terminal_runs_its_ui_under_its_id_for_good(self):
-        sid = self.s.create("g", self.work, harness="codex", model="gpt-5.6-luna")["session_id"]
+        sid = self.s.create("g", self.work, harness="codex", model="gpt-5.6-luna").id
         self.s.terminal(sid, 100, 30)
         self.until(lambda: self.logged())
         argv = self.logged()[0]["argv"]
@@ -244,7 +245,7 @@ class TerminalTest(CodexBase):
         self.assertNotIn("resume", argv)
         out = self.until(lambda: (self.s.output(sid, 0) or (b"",))[0])
         self.assertIn(b"fake codex", out)
-        self.until(lambda: sessions.own_id(self.session(sid)) == THREAD)      # its first call named its thread
+        self.until(lambda: sessions.own_id(Agent.from_session(self.session(sid))) == THREAD)      # its first call named its thread
         self.assertEqual([x["session_id"] for x in self.s.list()], [sid])    # one session, never renamed
         self.s.stop(sid)
         self.assertEqual(self.session(sid)["status"], "stopped")

@@ -17,7 +17,7 @@ import urllib.request
 from application_layer.server import server
 from agent_layer.runtime import config
 from agent_layer.state import live
-from home_kit import home
+from galaxia.agents.store import home
 from agent_layer.api.local import AgentParts, LocalAgentAPI
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

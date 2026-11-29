@@ -19,8 +19,8 @@ import json
 import sqlite3
 from typing import Any, Dict, List, Optional, Sequence
 
-from home_kit import home as paths
-from home_kit import store
+from galaxia.agents.store import home as paths
+from galaxia.agents.store import db as store
 
 from . import data
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)

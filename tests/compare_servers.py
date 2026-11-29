@@ -245,7 +245,7 @@ def main():
     try:
         os.environ["GALAXIA_HOME"] = home_dir                       # Galaxia's home, ag's in its ag/
         os.environ["AG_HOME"] = os.path.join(home_dir, "ag")
-        from home_kit import home as platform_home
+        from galaxia.agents.store import home as platform_home
         from application_layer.server import server
         platform_home.point_at(home_dir)
         views = os.path.join(home_dir, "platform", "views")

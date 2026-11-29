@@ -543,7 +543,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         time.time = lambda: real() - args.clock_behind
     home = os.path.abspath(os.path.expanduser(args.home or os.environ.get("GALAXIA_HOME") or "~/.galaxia"))
     os.environ["GALAXIA_HOME"] = home               # before the agent layer's and ag's modules read them, and in all
-    os.environ["AG_HOME"] = os.path.join(home, "ag")    # it starts: ag's home is Galaxia's (home_kit's home.py)
+    os.environ["AG_HOME"] = os.path.join(home, "ag")    # it starts: ag's home is Galaxia's (the store's home.py)
     from agent_layer.api import wire
     if args.stop:
         pid = wire.stop(home)

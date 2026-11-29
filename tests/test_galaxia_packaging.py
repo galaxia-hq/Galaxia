@@ -149,7 +149,7 @@ class StandaloneTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         where = subprocess.run([py, "-c", "import galaxia_app, galaxia_interface.definition, sys; "  # (its data read)
                                 "print(galaxia_app.__file__); print(sorted(m.split('.')[0] for m in sys.modules "
-                                "if m.split('.')[0] in ('application_layer', 'ag', 'agent_layer', 'home_kit')))"],
+                                "if m.split('.')[0] in ('application_layer', 'ag', 'agent_layer', 'galaxia')))"],
                                env=env, cwd=tmp, capture_output=True, text=True, timeout=60)
         lines = where.stdout.split("\n")
         self.assertTrue(lines[0].startswith(os.path.join(venv, "lib")), where.stdout + where.stderr)

@@ -22,8 +22,8 @@ from ag.integrations.tools.ag_orchestrator import migrate  # noqa: E402
 import chat_backend  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import migrating  # noqa: E402
-from home_kit import store  # noqa: E402
-from home_kit import home as platform_home  # noqa: E402
+from galaxia.agents.store import db as store  # noqa: E402
+from galaxia.agents.store import home as platform_home  # noqa: E402
 
 CALL = {"type": "tool_use", "id": "toolu_1", "name": "Read", "input": {"file_path": "/w/rows.csv"}}
 RESULT = {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": "1\ta,b\n2\t1,2"}]}

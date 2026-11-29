@@ -23,7 +23,7 @@ home is its own, apart from the user's own ag and anything else of theirs: GALAX
                           its data folder (data/), its process's log, its own Python environment
     first_run.json        the home's first run (application_layer/installer/first_run.py)
     agent_layer/          the agent layer's own: agent.db, gatherer_agent.md, its sessions' logs, bin/ag (the ag its
-                          agents run: home_kit/own.py) -- which the application never opens
+                          agents run: galaxia/agents/store/own.py) -- which the application never opens
     agent.sock, agent-daemon.lock, agent-daemon.pid
                           the home's agent daemon (agent_layer/api/wire.py's `paths`: the socket of a home at a
                           path too long for one is in the temporary folder)

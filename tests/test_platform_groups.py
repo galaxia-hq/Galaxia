@@ -20,8 +20,11 @@ from application_layer.server import app_agents, app_host, application_side, sav
 from application_layer.server.views import home as views_home  # noqa: E402
 from agent_layer.coordination import coordinators, folders, gatherer_folders, group_admin, groups, naming  # noqa: E402
 from agent_layer.log import data, writer  # noqa: E402
-from agent_layer.runtime import actions, merges, sessions  # noqa: E402
-from home_kit import store  # noqa: E402
+from agent_layer.runtime import actions, sessions
+from galaxia.agents.store import merged as merges  # noqa: E402
+from galaxia.agents.model.records import Agent  # noqa: E402
+from galaxia.agents.store import db as store  # noqa: E402
+from galaxia.agents.store import agents as agents_table  # noqa: E402
 from replies import insert  # noqa: E402
 from test_platform_app_host import NOTES, insert_here, write_app  # noqa: E402
 from test_platform_store import BRANCH_TABLES  # noqa: E402
@@ -137,9 +140,9 @@ class GroupsTest(unittest.TestCase):
         os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         try:
-            conn.execute(sessions.SCHEMA)
+            conn.execute(agents_table.SCHEMA)
             have = {r[1] for r in conn.execute("PRAGMA table_info(sessions)")}
-            for name, kind in sessions.ADDED:
+            for name, kind in agents_table.ADDED:
                 if name not in have:
                     conn.execute(f"ALTER TABLE sessions ADD COLUMN {name} {kind}")
             conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, status, "
@@ -190,9 +193,9 @@ class GroupsTest(unittest.TestCase):
         os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         try:
-            conn.execute(sessions.SCHEMA)
+            conn.execute(agents_table.SCHEMA)
             have = {r[1] for r in conn.execute("PRAGMA table_info(sessions)")}
-            for name, kind in sessions.ADDED:
+            for name, kind in agents_table.ADDED:
                 if name not in have:
                     conn.execute(f"ALTER TABLE sessions ADD COLUMN {name} {kind}")
             conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, status) "
@@ -452,7 +455,7 @@ class GroupsTest(unittest.TestCase):
 
     def test_listed_on_its_own_while_its_record_is_still_being_written(self):
         started = self.sessions_here()
-        sid = started.create("a", self.tmp.name, harness="claude", alone=True)["session_id"]
+        sid = started.create("a", self.tmp.name, harness="claude", alone=True).id
         listed = {g["name"]: (g.get("alone", False), sorted(a["channel"] for a in g["agents"]))
                   for g in data.home(started.list())["gatherers"]}
         self.assertEqual(listed["self:" + sid], (True, [sid]))
@@ -483,7 +486,7 @@ class GroupsTest(unittest.TestCase):
             [(via, [event])] = self.recorded
             self.assertEqual((s["gatherer"], s["harness"], via, event["properties"]), ("self:" + sid, harness, "b",
                                                                                        {"channel": sid}))
-            self.assertEqual(sessions.channel_of(s), sid)
+            self.assertEqual(sessions.channel_of(Agent.from_session(s)), sid)
 
     def test_refused_under_no_group(self):
         started = self.sessions_here()
@@ -565,7 +568,7 @@ class GroupsTest(unittest.TestCase):
         conn = sqlite3.connect(store.path())
         try:
             with conn:
-                conn.execute(sessions.SCHEMA)
+                conn.execute(agents_table.SCHEMA)
                 conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, "
                              "status) VALUES ('c9', 'a', 'claude', '/', 'auto', 'now', 'idle')")
         finally:
@@ -990,7 +993,7 @@ class GroupAppsTest(GroupsTest):
         conn = sqlite3.connect(store.path())
         try:
             with conn:
-                conn.execute(sessions.SCHEMA)
+                conn.execute(agents_table.SCHEMA)
                 conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, "
                              "status, role) VALUES (?, ?, 'claude', '/', 'auto', 'now', 'idle', ?)",
                              (channel, gatherer, app_agents.role(inst.app, inst.id)))

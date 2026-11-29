@@ -1,9 +1,15 @@
-"""An agent's role, as it is kept with its session: one of the agent layer's own (a coordinator), or an app's agent's,
-{"app": name, "key": instance id} -- the application starts an agent for an app's instance with that role, and the
-agent layer keeps it as it keeps any role. Standard library only."""
+"""An agent's role as AgentAPI says it: one of the agent layer's own (a coordinator), or an app's agent's attachment,
+{"app": name, "key": instance id}, as JSON -- the application starts an agent for an app's instance with that role. The
+agent layer keeps the two apart (records.py: Agent's `role` and `attached`); `parse` takes one said so apart, and
+Agent.session() says them as one again. Standard library only."""
 
 import json
 from typing import Optional, Tuple
+
+from .records import Attachment
+from .types import COORDINATOR
+
+ROLES = (COORDINATOR,)          # the agent layer's own roles
 
 
 def role(app: str, key: str) -> str:
@@ -27,3 +33,16 @@ def role_of(s: dict) -> Optional[Tuple[str, str]]:
             return name, key
     return None
 
+
+
+def parse(said: Optional[str]) -> Tuple[Optional[str], Optional[Attachment]]:
+    """A role as AgentAPI says it (StartSpec's `role`, `set_role`'s) -> (the agent layer's own role, the app's
+    attachment): ("coordinator", None), (None, Attachment), (None, None) for none. ValueError for any other."""
+    if not said:
+        return None, None
+    if said in ROLES:
+        return said, None
+    got = role_of({"role": said})
+    if got is None:
+        raise ValueError(f"role {said!r}: one of {', '.join(ROLES)}, or an app's actor's ({{\"app\": ..., \"key\": ...}})")
+    return None, Attachment(*got)

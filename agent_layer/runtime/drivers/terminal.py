@@ -1,5 +1,5 @@
 """An agent's terminal (the runtime's terminal driver): its harness's own interactive UI -- `ag --quiet --gatherer G
-claude ...`, as a terminal outside would run it -- in a pseudo-terminal of its own (home_kit's ptys), which the page
+claude ...`, as a terminal outside would run it -- in a pseudo-terminal of its own (the runtime's ptys), which the page
 draws (xterm.js). What it printed is kept, the last TERM_KEEP bytes, so a page that comes back redraws it (`output`);
 what the page types reaches it as typed (`type`), and its size (`resize`). A full screen draws only what changed, so once
 what is kept no longer holds the last time it was drawn whole, a page replaying it would miss whatever has not changed
@@ -28,10 +28,12 @@ from typing import Callable, List, Optional
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses.base import AT_DENY, AT_OPTION, Box
 from galaxia.agents.harnesses.screen import Screen
+from galaxia.agents.model.records import Agent
 
 from agent_layer.runtime import actions, sessions
 from agent_layer.runtime.errors import NotAtBox, SessionError
-from home_kit import ptys, store
+from agent_layer.runtime import ptys
+from galaxia.agents.store import db as store
 
 TERM_KEEP = 512 * 1024             # how much of a terminal's output is kept, for a page that comes back
 PASTE_ENTER = 0.15                 # after a message is pasted into a terminal, how long before its Enter
@@ -96,7 +98,7 @@ class Terminal(ptys.Pty):
         self.session_id = ""            # the session it runs, its harness and gatherer, as it was started
         self.harness: Optional[str] = None
         self.gatherer: Optional[str] = None
-        self.row: Callable[[], Optional[dict]] = lambda: None    # the session's row now, while this is its terminal
+        self.row: Callable[[], Optional[Agent]] = lambda: None   # the session's agent now, while this is its terminal
         self.ahead: Callable[[], bool] = lambda: False   # whether the platform's own keys are handed to its runner and
         #                                 not typed yet -- a message, an answer, keys: a stop key waits for them (`type`)
         self.on_change: Callable[[str, str], None] = lambda gatherer, session_id: None   # (gatherer, session id): what
@@ -344,7 +346,7 @@ class Terminal(ptys.Pty):
         box = self.box()
         self.box_seen = (self.box_seen or now) if box in (Box.EMPTY, Box.HOLDS) else 0.0
 
-    def at_box(self, s: dict) -> Optional[bool]:
+    def at_box(self, s: Agent) -> Optional[bool]:
         """Whether a message typed into it now goes into its message box, as `paste` types it in -- so not into a dialog,
         a menu, a question or a permission the harness asks, where its Enter would pick and the message be lost, nor
         onto what the reader typed in the box and has not sent. `s`: the session's row. The box may hold a message Claude
@@ -365,27 +367,27 @@ class Terminal(ptys.Pty):
                 return None
             if box == Box.EMPTY:
                 return False
-            if box == Box.HOLDS and sessions.takes_back(s["harness"]) \
-                    and sessions.took_back(s["gatherer"], s["session_id"], self.stopped):
+            if box == Box.HOLDS and sessions.takes_back(s.harness) \
+                    and sessions.took_back(s.group, s.id, self.stopped):
                 return True
             if time.time() >= end:
                 break
             time.sleep(0.05)
-        h = harnesses.get(s["harness"])
-        name = h.label if h is not None and h.label else s["harness"]
+        h = harnesses.get(s.harness)
+        name = h.label if h is not None and h.label else s.harness
         if box == Box.HOLDS:
             raise NotAtBox(f"{name}'s message box in the terminal has unsent text. "
                            f"Send or clear it there, then try again.", box)
         raise NotAtBox(f"{name}'s terminal is showing a dialog, menu or question. "
                        f"Finish it or press Esc there, then try again.", box)
 
-    def box_is_free(self, s: dict) -> bool:
+    def box_is_free(self, s: Optional[Agent]) -> bool:
         """Whether its input box is the harness's alone now, for a command the platform holds for it (a rename): no
         answer being typed, nothing the reader typed and has not sent (`drafted`), no message Claude Code put back there
-        (sessions.py's `took_back`), and its screen shows the box empty, with the keys (`box`). `s`: the session's row
-        ({}: none)."""
+        (sessions.py's `took_back`), and its screen shows the box empty, with the keys (`box`). `s`: the session's agent
+        (None: none)."""
         if not self.redrawn.is_set() or self.answering or self.drafted or (
-                s.get("gatherer") and sessions.took_back(s["gatherer"], self.session_id, self.stopped)):
+                s is not None and s.group and sessions.took_back(s.group, self.session_id, self.stopped)):
             return False
         box = self.box()
         if box is None and self.undrawn():
@@ -448,7 +450,7 @@ class Terminal(ptys.Pty):
         if s is None:
             return True
         from agent_layer.log import data                 # here: data.py reads the runtime
-        conn = store.gatherer(s["gatherer"])
+        conn = store.gatherer(s.group)
         if conn is None:
             return False
         since = datetime.fromtimestamp(self.prompted, timezone.utc).isoformat()
@@ -480,7 +482,8 @@ class Terminal(ptys.Pty):
             self.typed = time.time()
             self.stopped = self.typed if data in STOP_KEYS else 0.0
             self.drafted = drafted(self.drafted, REPORTS.sub("", data))
-            actions.terminal_input((self.row() or {}).get("gatherer"), self.session_id, self.typed)
+            s = self.row()
+            actions.terminal_input(s.group if s is not None else None, self.session_id, self.typed)
         self.write(data.encode("utf-8"))
 
     def paste(self, text: str, clear: bool = False) -> None:

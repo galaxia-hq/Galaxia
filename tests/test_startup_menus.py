@@ -202,7 +202,7 @@ class PickTest(SessionsBase):
         return [x["typed"] for x in self.logged() if "typed" in x]
 
     def started(self, prompt=None):
-        sid = self.s.create("g", self.work, harness="codex")["session_id"]
+        sid = self.s.create("g", self.work, harness="codex").id
         self.s.terminal(sid, 100, 30, prompt=prompt)
         self.until(lambda: "fake terminal" in self.s.output(sid, -1)[0].decode("utf-8", "replace"))
         return sid

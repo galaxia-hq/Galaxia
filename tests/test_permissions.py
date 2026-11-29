@@ -36,8 +36,8 @@ import chat_backend  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import answers, sessions  # noqa: E402
 from agent_layer.runtime.drivers import terminal  # noqa: E402
-from home_kit import store  # noqa: E402
-from home_kit import home as platform_home  # noqa: E402
+from galaxia.agents.store import db as store  # noqa: E402
+from galaxia.agents.store import home as platform_home  # noqa: E402
 from test_platform_answers import GathererBase, call  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 import socket_mode  # noqa: E402
@@ -365,7 +365,7 @@ class TypedTest(SessionsBase):
         return "".join(x["typed"] for x in self.logged() if "typed" in x)
 
     def started(self):
-        sid = self.s.create("g", self.work)["session_id"]
+        sid = self.s.create("g", self.work).id
         self.s.terminal(sid, 100, 30)
         self.until(lambda: "fake terminal" in self.s.output(sid, -1)[0].decode("utf-8", "replace"))
         self.sid = sid

@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import actions, facts, sessions  # noqa: E402
+from galaxia.agents.model.records import Agent  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 
 
@@ -40,7 +41,7 @@ class FactsTest(SessionsBase):
 
     def test_made_then_each_state_then_discarded_in_order(self):
         made = self.s.create("g", self.work, harness="claude")
-        sid = made["session_id"]
+        sid = made.id
         self.s._set(sid, status="failed", last_error="could not run ag")
         self.s._set(sid, harness_id="h-1")                       # no state field: no fact
         self.s.discard(sid)
@@ -55,12 +56,12 @@ class FactsTest(SessionsBase):
 
     def test_none_kept_where_actions_are_not(self):
         with unittest.mock.patch.object(actions, "ENABLED", False):
-            sid = self.s.create("g", self.work)["session_id"]
+            sid = self.s.create("g", self.work).id
             self.s._set(sid, status="failed")
         self.assertEqual(self.facts_of(sid), [])
 
     def test_what_a_process_from_before_left_running_is_kept_once_facts_are(self):
-        sid = self.s.create("g", self.work)["session_id"]
+        sid = self.s.create("g", self.work).id
         self.s._set(sid, status="terminal")
         self.s.close()
         with unittest.mock.patch.object(actions, "ENABLED", False):
@@ -74,13 +75,13 @@ class FactsTest(SessionsBase):
 
 
     def test_every_session_from_before_given_its_facts_once(self):
-        first = self.s.create("g", self.work)["session_id"]
-        other = self.s.create("h", self.work)["session_id"]
+        first = self.s.create("g", self.work).id
+        other = self.s.create("h", self.work).id
         self.s._set(first, status="stopped", turns=3, ended=12.0)
         inserted = []
         with unittest.mock.patch.object(actions, "insert", side_effect=lambda group, events: inserted.append(
                 (group, events))):
-            rows = sessions.Sessions.list(self.s)
+            rows = [Agent.from_session(r) for r in sessions.Sessions.list(self.s)]
             self.assertEqual(facts.keep_all_once(rows), 2)
             self.assertEqual(facts.keep_all_once(rows), 0)               # once for a home
         self.assertEqual(sorted(group for group, _ in inserted), ["g", "h"])  # one call a group

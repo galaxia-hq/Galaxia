@@ -13,7 +13,7 @@ from typing import Any, Optional, Sequence
 
 from agent_layer.log import data
 from agent_layer.log import events as log_events
-from home_kit import store
+from galaxia.agents.store import db as store
 
 from galaxia.agents.model.errors import NotFound, Refused
 from galaxia.agents.model.types import AgentId, AgentNow, EventPage

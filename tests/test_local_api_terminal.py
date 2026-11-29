@@ -22,6 +22,7 @@ from galaxia.agents import harnesses  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.api import Invalid, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.model.records import Agent  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.state import live  # noqa: E402
@@ -43,7 +44,7 @@ class TerminalBase(SessionsBase):
         return got[0].decode("utf-8", "replace") if got else ""
 
     def opened(self, cols=120, rows=32):
-        agent = self.s.create("g", self.work)["session_id"]
+        agent = self.s.create("g", self.work).id
         self.assertEqual(self.api.open_terminal(agent, cols, rows), agent)        # its id the agent's
         self.until(lambda: "fake terminal" in self.screen(agent))
         return agent
@@ -58,7 +59,7 @@ class TerminalCallsTest(TerminalBase):
         self.assertEqual((row["terminal"], row["status"], row["fullscreen"]), (True, "terminal", False))
 
     def test_full_screen_it_runs_the_screen_its_settings_choose(self):
-        agent = self.s.create("g", self.work)["session_id"]
+        agent = self.s.create("g", self.work).id
         with unittest.mock.patch.dict(os.environ, harnesses.get("claude").screen_env(False)):
             self.api.open_terminal(agent, 100, 30, fullscreen=True)
         self.until(lambda: "fake terminal" in self.screen(agent))
@@ -66,8 +67,8 @@ class TerminalCallsTest(TerminalBase):
         self.assertTrue(self.api.session(agent)["fullscreen"])
 
     def test_one_not_started_here_is_taken_in_by_its_group_first(self):
-        agent = self.s.create("g", self.work)["session_id"]
-        with unittest.mock.patch.object(self.s, "adopt", return_value=self.api.session(agent)) as adopted, \
+        agent = self.s.create("g", self.work).id
+        with unittest.mock.patch.object(self.s, "adopt", return_value=Agent.from_session(self.api.session(agent))) as adopted, \
                 unittest.mock.patch.object(self.s, "terminal") as started:
             self.assertEqual(self.api.open_terminal(agent, 80, 24, group="g"), agent)
         adopted.assert_called_once_with("g", agent)
@@ -112,7 +113,7 @@ class TerminalCallsTest(TerminalBase):
         self.until(lambda: self.api.output_after(agent, -1) is None)
 
     def test_what_it_refuses(self):
-        agent = self.s.create("g", self.work)["session_id"]
+        agent = self.s.create("g", self.work).id
         self.assertIsNone(self.api.output_after(agent, -1))                 # no terminal
         with self.assertRaisesRegex(Refused, "the session has no terminal open"):
             self.api.type(agent, b"x")
@@ -212,7 +213,7 @@ class RoutesTest(TerminalBase):
     @socket_mode.in_process('Sessions.adopt and .terminal, faked')
     def test_one_not_started_here_is_opened_by_its_group_and_channel(self):
         agent = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
-        row = self.api.session(agent)
+        row = Agent.from_session(self.api.session(agent))
         runtime_sessions = agent_parts(self.httpd.agent_api).sessions
         with unittest.mock.patch.object(runtime_sessions, "adopt", return_value=row) as adopted, \
                 unittest.mock.patch.object(runtime_sessions, "terminal") as started:

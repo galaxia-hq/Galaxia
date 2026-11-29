@@ -37,7 +37,7 @@ from typing import Dict, List, Optional, Tuple
 from galaxia.agents import harnesses
 from agent_layer.log import data, readings
 from agent_layer.runtime import sessions
-from home_kit import home, store
+from galaxia.agents.store import home, db as store
 
 CHANNEL = data.CHANNEL
 PREVIEW = 300               # the characters of an event's words the outline carries

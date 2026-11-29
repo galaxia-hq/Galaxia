@@ -19,7 +19,8 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agent_layer.runtime import launch, sessions  # noqa: E402
-from home_kit import home, own  # noqa: E402
+from galaxia.agents.model.records import Agent  # noqa: E402
+from galaxia.agents.store import home, own  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Another ag's `ag`, as the user's ~/.local/bin/ag is actor-gatherer's: it says it ran, in the file DECOY_LOG names.
@@ -114,7 +115,7 @@ class OwnAgTest(OwnAgBase):
         self.assertEqual(self.decoy_ran(), "")
         s = {"session_id": "s1", "harness": "claude", "gatherer": "g", "permission_mode": "auto", "cwd": self.tmp.name}
         with unittest.mock.patch.object(launch, "launch_group", return_value="g"):
-            args = launch.headless_command(s, False, lambda s: "s1", lambda s: [])
+            args = launch.headless_command(Agent.from_session(s), False, lambda s: "s1", lambda s: [])
         self.assertEqual(args[0], "-p")                                    # Claude Code's own: what its class is given
 
     def test_an_agent_s_ag_is_this_one(self):
@@ -136,7 +137,7 @@ class OwnAgTest(OwnAgBase):
         self.assertEqual(self.decoy_ran(), "")
         again = sessions.agent_env(env)                       # an agent's own, made again: the folder once
         self.assertEqual(again["PATH"], env["PATH"])
-        actor = sessions.actor_env({"session_id": "a1"}, env)
+        actor = sessions.actor_env(Agent.from_session({"session_id": "a1"}), env)
         self.assertEqual(actor["PATH"], env["PATH"])
 
     def test_the_folder_of_this_ag_itself_is_no_other(self):

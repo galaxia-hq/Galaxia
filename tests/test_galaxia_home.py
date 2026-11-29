@@ -16,7 +16,7 @@ sys.path.insert(0, ROOT)
 from agent_layer.api import where, wire  # noqa: E402
 from application_layer.installer import finding, first_run, installing  # noqa: E402
 from application_layer.server import galaxia_home, store  # noqa: E402
-from home_kit import home, own, store as agent_store  # noqa: E402
+from galaxia.agents.store import home, own, db as agent_store  # noqa: E402
 
 
 class HomeTest(unittest.TestCase):

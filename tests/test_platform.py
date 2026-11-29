@@ -28,8 +28,8 @@ from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.state import live  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from home_kit import store as dstore  # noqa: E402
-from home_kit import home as platform_home  # noqa: E402
+from galaxia.agents.store import db as dstore  # noqa: E402
+from galaxia.agents.store import home as platform_home  # noqa: E402
 import page_source  # noqa: E402
 from channels import ch  # noqa: E402
 from scripted import PREAMBLE, ScriptedLLM, agent, conversation, long_turn, user  # noqa: E402

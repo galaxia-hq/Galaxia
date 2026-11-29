@@ -35,7 +35,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Callable, Dict, Iterable, Iterator, Optional, Sequence, Set, Tuple, Union
 
-from home_kit import home, own
+from galaxia.agents.store import home, own
 
 TIMEOUT = 8                      # seconds a connection waits on another's lock before it raises
 
@@ -60,8 +60,8 @@ class Table:
 
 #: The modules that declare tables (a test checks it is all of them): each imported before a move, a merge or a
 #: discard, so every table is there to follow it, whatever the process has loaded so far.
-OWNERS = ("agent_layer.runtime.sessions", "agent_layer.runtime.merges", "agent_layer.coordination.gatherer_folders",
-          "agent_layer.coordination.folders", "agent_layer.coordination.coordination", "agent_layer.log.git_found",
+OWNERS = ("galaxia.agents.store.agents", "galaxia.agents.store.merged", "galaxia.agents.store.watches", "agent_layer.coordination.gatherer_folders",
+          "agent_layer.coordination.folders", "agent_layer.log.git_found",
           "agent_layer.state.follow", "agent_layer.runtime.facts", "agent_layer.log.home_index")
 TABLES: Dict[str, Table] = {}
 # (database file) -> (its schema's version then, the tables made and given their columns at it), in this process: a
@@ -92,6 +92,11 @@ def table(name: str, *statements: str, added: Iterable[Tuple[str, str]] = (), on
 
 def path() -> str:
     return own.database()
+
+
+def exists() -> bool:
+    """Whether the database is there yet (it is made at its first write)."""
+    return os.path.exists(path())
 
 
 def has(conn: sqlite3.Connection, name: str) -> bool:

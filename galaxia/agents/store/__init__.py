@@ -1,13 +1,16 @@
-"""The agent layer's kit for the home: a kit of its own, like harness_kit (DESIGN.md, "Plan"). The application layer no
-longer uses it (step 13a): it keeps its own data at the top of Galaxia's home
-(application_layer/server/galaxia_home.py), and asks the agent layer where the home is (agent_layer.api.where).
+"""The agent layer's store (DESIGN.md, "Step 19b"): its own records, each table with ONE owner, typed in and out (the
+model's records) -- nothing else of the agent layer reads or writes them -- and where the home's files are.
 
+    agents   the agents this layer started (table `sessions`): the model's Agent
+    watches  what agents asked to be told of others (`ag actors when`): the model's Watch
+    groups   a group's members: the log's `group` records, the one record of them (read, never kept beside them)
+    merged   the groups merged into another, gone from the list (`merged_groups`)
+    db       the agent layer's database, <galaxia home>/agent_layer/agent.db: each table declared by the module that
+             keeps it (OWNERS, loaded by their names), what a move, a merge or a discard does to its rows
     home     where Galaxia's home is (GALAXIA_HOME, default ~/.galaxia) and ag's in it (<galaxia home>/ag), and how ag
              lays its own out
     own      the agent layer's own folder of Galaxia's home, <galaxia home>/agent_layer/
-    store    the agent layer's own database there, agent.db: each table declared by the module that keeps it (OWNERS,
-             loaded by their names)
-    ptys     a process in a pseudo-terminal of its own, and what it printed: an agent's terminal's
 
-It imports neither layer (agent_layer, application_layer); tests/test_layers.py checks it.
+The application never imports it (it imports nothing of galaxia but core: tests/test_layers.py), nor names the agent
+layer's folder or its database.
 """

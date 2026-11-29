@@ -31,7 +31,7 @@ import uuid
 from typing import Dict, List, Optional, Tuple
 
 from agent_layer.log import writer
-from home_kit import home
+from galaxia.agents.store import home
 
 CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT = "chat_sent", "answer_given", "terminal_input"
 ASK_SETTLED = "ask_settled"     # a harness's fact (harness_kit's Facts), kept here for a permission answered here

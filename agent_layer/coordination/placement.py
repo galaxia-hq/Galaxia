@@ -1,7 +1,8 @@
 """Where each thing of the home is now, in its one database (ag's `paths.merged`): read from ag's records once per change
 of them, and kept, so every part of the platform that asks reads the same answer.
 
-    groups    {channel: its group}, as its latest `group` record names it
+    groups    {channel: its group}, as its latest `group` record names it: the store's record of a group's members
+              (galaxia/agents/store/groups.py), read with the rest
     folders   {id: {id, group, parent, name, at, closed}}, the folders there are (`folder` records; a gone one, none)
     placed    {item: (group, folder id or None)}: each actor's, by its `group` records; each app's and each group placed
               in another, by their `filed` records (items "app:<id>", "group:<name>": folders.py's)
@@ -24,7 +25,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Set, Tuple
 
-from home_kit import home
+from galaxia.agents.store import groups as members, home
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 GROUP, FOLDER, FILED = "group", "folder", "filed"
@@ -156,7 +157,6 @@ def _read(conn: sqlite3.Connection) -> Placement:
         folder = payload.get("folder")
         folder = folder if isinstance(folder, int) else None
         if kind == GROUP and ch is not None:
-            p.groups[ch] = payload.get("group")
             p.placed[ch] = (str(payload.get("group") or ""), folder)
         elif kind == FOLDER and ch is None and isinstance(payload.get("id"), int):
             fid = payload["id"]
@@ -173,4 +173,5 @@ def _read(conn: sqlite3.Connection) -> Placement:
                 p.apps[instance] = str(made["gatherer"])
         elif kind == REGROUPED and instance and instance in p.apps and payload.get("group"):
             p.apps[instance] = str(payload["group"])
+    p.groups = dict(members.of(conn))
     return p

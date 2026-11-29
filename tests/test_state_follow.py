@@ -30,8 +30,8 @@ from galaxia.agents.model.types import StatusCode  # noqa: E402
 from agent_layer.log import data, tail  # noqa: E402
 from agent_layer.state import follow, live, replay  # noqa: E402
 from galaxia.agents.harnesses.base import Fact, Facts  # noqa: E402
-from home_kit import home as platform_home  # noqa: E402
-from home_kit import store  # noqa: E402
+from galaxia.agents.store import home as platform_home  # noqa: E402
+from galaxia.agents.store import db as store  # noqa: E402
 
 ADAPTOR = ClaudeAdaptor()
 TEXT = {"type": "text", "text": "Counting."}

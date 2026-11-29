@@ -25,6 +25,8 @@ from wsproto.events import AcceptConnection, CloseConnection, RejectConnection, 
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.coordination import coordination  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
+from galaxia.agents.model import roles  # noqa: E402
+from galaxia.agents.model.records import Agent  # noqa: E402
 from agent_layer.state import live  # noqa: E402
 from application_layer.server import (app_agents, app_host, application_side, desktop, server,  # noqa: E402
                                          task_links, tool_gateway)
@@ -96,7 +98,7 @@ class GatewayTest(Hosted):
         self.assertIn("/api/apps/guard?gatherer=g&channel=c1", hook["hooks"][0]["command"])
         started = sessions.Sessions(contributions=tool_gateway.PROVIDER)   # as the server's sessions are
         self.addCleanup(started.close)
-        self.assertEqual(started.extra_args(s), args)                      # what its harness is started with
+        self.assertEqual(started.extra_args(Agent.from_session(s)), args)  # what its harness is started with
         other = launched({"session_id": "c2", "gatherer": "g", "harness": "claude", "cwd": self.root})
         self.assertNotIn("--append-system-prompt", other)                  # not attached: none of it
         self.assertNotIn("--settings", other)
@@ -176,7 +178,7 @@ class StartTest(Hosted):
         self.assertEqual((json.loads(s["role"]), s["cwd"]), ({"app": "scribe", "key": inst.id}, self.root))
         self.assertEqual(self.host.agents_of(inst), [s["session_id"]])
         self.assertEqual(app_agents.role_of(s), ("scribe", inst.id))
-        self.assertTrue(sessions.known_role(s["role"]))
+        self.assertEqual(roles.parse(s["role"])[1].instance, inst.id)          # the agent layer's: an attachment
         with self.assertRaises(Exception):
             app_agents.start(self.agents, self.host, "scribe", "g", os.path.join(self.root, "nope"), "claude")
         with self.assertRaises(Exception):                                # an app that offers no agent

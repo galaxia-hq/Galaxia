@@ -22,7 +22,7 @@ state stepped on, and kept (DESIGN.md, "Decisions": `state` keeps a snapshot and
     replayed(conn, agents)   the states of some agents of a database (None: all), from its start: their events alone
 
 A source is a database of the home's events (agent_layer/log/tail.py's `sources`): "" for the home's one, else a
-group's own. The snapshot is two tables of agent.db (home_kit's store): each agent's state (`agent_states`) and each
+group's own. The snapshot is two tables of agent.db (the store's db.py): each agent's state (`agent_states`) and each
 source's last row read (`agent_state_rows`), written together, so they always agree; one an older reducer kept,
 which remembered less, is read again from the start. A catch-up steps each agent's events on its memory, and works its state out once. A database whose newest row is below the last
 row read (made again) is read again from its start; one no longer in the home, forgotten.
@@ -41,7 +41,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 from galaxia.agents.model.types import ActorState, Change
 from agent_layer.log import tail
-from home_kit import home, store
+from galaxia.agents.store import home, db as store
 
 from . import step as reducer
 

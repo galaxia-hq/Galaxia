@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia_interface.manifest import parse  # noqa: E402
 from application_layer.server import app_policy, app_settings  # noqa: E402
-from home_kit import home as platform_home  # noqa: E402
+from galaxia.agents.store import home as platform_home  # noqa: E402
 
 
 class AppPolicyTest(unittest.TestCase):

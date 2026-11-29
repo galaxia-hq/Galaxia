@@ -58,7 +58,7 @@ Each message is kept in its sender's channel as an `actor_message` event (action
 kind: "send" or "new"} -- which Chat shows in the sender's turn; the message itself is the receiver's, in its
 conversation, where Chat knows it by its envelope (the page's `envelope`, ENVELOPE here).
 
-WATCHES, table `watches` in the agent layer's database (home_kit's store, beside sessions.py's), one row per watch:
+WATCHES, kept by the store (galaxia/agents/store/watches.py, typed as the model's Watch), one per watch:
 
     id            its number, by which it is dropped
     gatherer      the gatherer of both actors
@@ -101,7 +101,8 @@ from galaxia.agents.model.errors import AgentAPIError
 from agent_layer.coordination import coordinators, folders, groups, naming
 from agent_layer.log import data, events, files, readings
 from agent_layer.runtime import actions, sessions
-from home_kit import home, own, store
+from galaxia.agents.model.records import Watch
+from galaxia.agents.store import home, own, watches, db as store
 
 COORDINATOR = sessions.COORDINATOR
 ALIASES = ("gatherer", "gatherer-agent", "coordinator")   # what `send`, `show` and `when` take for a coordinator agent
@@ -139,21 +140,6 @@ ENVELOPE = re.compile(r'^Message from (the (?:gatherer|coordinator) agent(?: ove
 UPDATE_HEAD = "Update (you asked with `ag actors when`, watch {n}): actor {id}{name} is done: {how}."
 UPDATE = re.compile(r'^Update \(you asked with `ag actors when`, watch (\d+)\): actor ([\w-]+)(?: \(("(?:[^"\\]|\\.)*")\))?'
                     r' is done: ([^\n]*?)\.(?:\s+([\s\S]*))?$')
-
-SCHEMA = """CREATE TABLE IF NOT EXISTS watches (
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    gatherer     TEXT NOT NULL,
-    watcher      TEXT NOT NULL,
-    target       TEXT NOT NULL,
-    note         TEXT NOT NULL DEFAULT '',
-    created      REAL NOT NULL,
-    seen_running INTEGER NOT NULL DEFAULT 0,
-    fired        REAL NOT NULL DEFAULT 0,
-    outcome      TEXT
-)"""
-# a watch's group is followed by the watch itself (`_regrouped`: with its actors when both move, ended when they part)
-store.table("watches", SCHEMA, merged=store.STAY)
-
 
 class CoordinationError(sessions.SessionError):
     """What an actor asked that cannot be done: its command prints the text."""
@@ -212,7 +198,7 @@ def opened(text: str) -> Optional[dict]:
 def instructions(gatherer: str, over: Optional[str] = None, channel: Optional[str] = None) -> str:
     """What the coordinator agent of the session in `gatherer` over the node `over` (none: the group's) is told, on
     every run, besides its harness's own instructions: the INSTRUCTIONS file -- the home's own
-    (<home>/agent_layer/gatherer_agent.md: home_kit's own.py), else the platform's -- read anew for each run,
+    (<home>/agent_layer/gatherer_agent.md: the store's own.py), else the platform's -- read anew for each run,
     so a change to it is what the next run is told. In it, its node: `{over}` (as its messages name it), `{over_long}`,
     `{reads}` (whose requests it is shown), `{across}` (", across the groups in it" above groups), `{paths}` (how a
     folder's path starts there), `{id}` (its own, `channel`), and `{gatherer}` (the group it runs in)."""
@@ -360,7 +346,7 @@ class Coordination:
             if not above:
                 g = tree.group_of(node)
                 row = self.started.create(g, cwd, "auto", harness, model, role=COORDINATOR,
-                                          over=None if coordinators.kind(node) == "group" else node)
+                                          over=None if coordinators.kind(node) == "group" else node).session()
             else:
                 row = self._above(tree, node, cwd, harness, model)
         if self.ring is not None:
@@ -378,7 +364,7 @@ class Coordination:
         under = latest[0]["gatherer"] if latest else (reads or tree.groups or [""])[0]   # the group latest at work under it
         if not under:
             raise CoordinationError("no group in this home to run a coordinator agent under")
-        row = self.started.create(under, cwd, "auto", harness, model, role=COORDINATOR, alone=True, over=node)
+        row = self.started.create(under, cwd, "auto", harness, model, role=COORDINATOR, alone=True, over=node).session()
         ch = row["session_id"]
         role = self._role_payload(row, tree)
         events = [{"type": groups.GROUP, "id": f"{groups.GROUP}:{ch}:{uuid.uuid4().hex[:12]}", "properties": {"channel": ch},
@@ -672,7 +658,7 @@ class Coordination:
         if chosen:
             row, made = self._new_with_app(chosen[0].name, g, cwd or "", harness, model, name)
         else:
-            row = self.started.create(g, cwd or "", mode, harness, model)
+            row = self.started.create(g, cwd or "", mode, harness, model).session()
             if name:
                 threading.Thread(target=_name_it, args=(g, row["session_id"], name), daemon=True).start()
         if target is not None:                            # filed by the id it is started under
@@ -709,27 +695,16 @@ class Coordination:
         if to["channel"] == sc.me["channel"]:
             raise CoordinationError("that is you: your turn is over when you end it")
         note = (note or "").strip()[:NOTE_CHARS]
-        conn = self._db()
-        try:
-            n = conn.execute("INSERT INTO watches (gatherer, watcher, target, note, created, seen_running) VALUES (?, ?, ?, ?, ?, ?)",
-                             (to.get("group") or sc.g, sc.me["channel"], to["channel"], note, time.time(),
-                              int(to.get("status") in BUSY))).lastrowid
-        finally:
-            conn.close()
+        n = watches.add(to.get("group") or sc.g, sc.me["channel"], to["channel"], note,
+                        seen_running=to.get("status") in BUSY)
         return {"watch": n, "target": self._view(to, sc.me), "note": note}
 
     def watches(self, actor: str) -> dict:
         sc = self._scope(actor)
         by = {a["channel"]: a for a in sc.agents}
-        conn = self._db()
-        try:
-            rows = conn.execute("SELECT * FROM watches WHERE watcher = ? AND fired = 0 ORDER BY id",
-                                (sc.me["channel"],)).fetchall()
-        finally:
-            conn.close()
-        return {"watches": [{"watch": r["id"], "note": r["note"], "created": r["created"],
-                             "target": self._view(by[r["target"]], sc.me) if r["target"] in by else {"id": r["target"]}}
-                            for r in rows]}
+        return {"watches": [{"watch": w.id, "note": w.note, "created": w.created,
+                             "target": self._view(by[w.target], sc.me) if w.target in by else {"id": w.target}}
+                            for w in watches.waiting(sc.me["channel"])]}
 
     def unwatch(self, actor: str, n) -> dict:
         _, me, _ = self._asker(actor)
@@ -737,13 +712,7 @@ class Coordination:
             n = int(n)
         except (TypeError, ValueError):
             raise CoordinationError("which watch? Its number, as `ag actors watches` lists it") from None
-        conn = self._db()
-        try:
-            gone = conn.execute("DELETE FROM watches WHERE id = ? AND watcher = ? AND fired = 0",
-                                (n, me["channel"])).rowcount
-        finally:
-            conn.close()
-        if not gone:
+        if not watches.drop(n, me["channel"]):
             raise CoordinationError(f"you have no watch {n} waiting")
         return {"dropped": n}
 
@@ -1139,7 +1108,7 @@ class Coordination:
         while its message box cannot take it -- a dialog or a question open in its terminal, or something typed there
         and not sent: said to the sender as what it can do about it."""
         s = to.get("session")
-        sid = s["session_id"] if s else self.started.adopt(gatherer, to["channel"])["session_id"]
+        sid = s["session_id"] if s else self.started.adopt(gatherer, to["channel"]).id
         harness = (s or {}).get("harness") or to.get("harness")
         try:
             rules = harnesses.get(harness)          # its screen, as the page opens a terminal
@@ -1159,26 +1128,17 @@ class Coordination:
 
     # ---- the watches
 
-    def _db(self) -> sqlite3.Connection:
-        return store.write("watches", rows=True)
-
     def check(self, now: Optional[float] = None) -> List[int]:
         """The watches whose watcher was told now: their numbers."""
         now = time.time() if now is None else now
-        if not os.path.exists(store.path()):
-            return []
-        conn = self._db()
-        try:
-            waiting = conn.execute("SELECT * FROM watches WHERE fired = 0 ORDER BY id").fetchall()
-        finally:
-            conn.close()
+        waiting = watches.waiting()
         if not waiting:
             return []
         started = self.started.list()
         now_as = {r["started_as"]: r["session_id"] for r in started if r.get("started_as")}   # a codex session: its thread's
         by_gatherer: Dict[str, Dict[str, dict]] = {}
-        for g in {w["gatherer"] for w in waiting}:
-            channels = {now_as.get(w["target"], w["target"]) for w in waiting if w["gatherer"] == g}
+        for g in {w.group for w in waiting}:
+            channels = {now_as.get(w.target, w.target) for w in waiting if w.group == g}
             try:
                 by_gatherer[g] = {a["channel"]: a for a in data.actors(g, channels, started)}
             except sqlite3.Error:                # not read: left as it is, till the next look
@@ -1186,93 +1146,93 @@ class Coordination:
         told = []
         now_in = data.groups_now()           # the home's one database: where each actor is now (a move between groups)
         watching = {r["session_id"]: r for r in started if r.get("role") == COORDINATOR}
-        tree = self._tree() if any(w["watcher"] in watching for w in waiting) else None
+        tree = self._tree() if any(w.watcher in watching for w in waiting) else None
         for w in waiting:
-            target = now_as.get(w["target"], w["target"])
-            if w["watcher"] in watching:             # a coordinator agent's: while the actor stays under its node
-                if self._left(w, watching[w["watcher"]], tree, now_in.get(target), now):
-                    told.append(w["id"])
+            target = now_as.get(w.target, w.target)
+            if w.watcher in watching:             # a coordinator agent's: while the actor stays under its node
+                if self._left(w, watching[w.watcher], tree, now_in.get(target), now):
+                    told.append(w.id)
                     continue
-            elif self._regrouped(w, now_in.get(target), now_in.get(w["watcher"]), now):
-                told.append(w["id"])
+            elif self._regrouped(w, now_in.get(target), now_in.get(w.watcher), now):
+                told.append(w.id)
                 continue
-            if w["gatherer"] not in by_gatherer:
+            if w.group not in by_gatherer:
                 continue
-            a = by_gatherer[w["gatherer"]].get(now_as.get(w["target"], w["target"]))
+            a = by_gatherer[w.group].get(now_as.get(w.target, w.target))
             due = _due(w)                    # over before, its watcher's box busy then: told now, as it was then
             busy = a is not None and a.get("status") in BUSY
-            if busy and not w["seen_running"] and not due:
-                self._mark(w["id"], seen_running=1)
-            if not due and (busy or (not w["seen_running"] and now - w["created"] < WATCH_GRACE)):
+            if busy and not w.seen_running and not due:
+                self._mark(w.id, seen_running=True)
+            if not due and (busy or (not w.seen_running and now - w.created < WATCH_GRACE)):
                 continue
             status = due or (a or {}).get("status") or data.CLOSED
-            self._mark(w["id"], fired=now, outcome="telling")       # once: a slow message is not sent twice
+            self._mark(w.id, fired=now, outcome="telling")       # once: a slow message is not sent twice
             try:
                 self._tell(w, a, status)
-                self._mark(w["id"], outcome="told")
+                self._mark(w.id, outcome="told")
             except sessions.NotAtBox as exc:     # nothing typed: a dialog, a draft in its box -- told at a later look
-                self._mark(w["id"], fired=0, outcome=f"{DUE}{status}: {exc}"[:300])
+                self._mark(w.id, fired=0, outcome=f"{DUE}{status}: {exc}"[:300])
                 continue
             except Exception as exc:  # noqa: BLE001 - one watcher's trouble is not the others'
-                self._mark(w["id"], outcome=f"not told: {exc}"[:300])
-            told.append(w["id"])
+                self._mark(w.id, outcome=f"not told: {exc}"[:300])
+            told.append(w.id)
         return told
 
-    def _regrouped(self, w: sqlite3.Row, target_in: Optional[str], watcher_in: Optional[str], now: float) -> bool:
+    def _regrouped(self, w: Watch, target_in: Optional[str], watcher_in: Optional[str], now: float) -> bool:
         """A watch whose target or watcher changed group since it was made (groups.py): both in one group again, the
         watch goes with them (looked at in it next time); apart, it ends -- the watcher told only that, nothing of the
         target's work, which is no longer its group's. -> whether the watcher was told."""
-        g = w["gatherer"]
+        g = w.group
         target_in, watcher_in = target_in or g, watcher_in or g
         if target_in == g and watcher_in == g:
             return False
         if target_in == watcher_in:
-            self._mark(w["id"], gatherer=target_in)
+            self._mark(w.id, group=target_in)
             return False
         how = "it left your group, so this watch has ended" if watcher_in == g else \
             "you left its group, so this watch has ended"
-        self._mark(w["id"], fired=now, outcome="moved")
+        self._mark(w.id, fired=now, outcome="moved")
         try:
-            self._deliver(watcher_in, self._watcher(w, watcher_in), update(w["id"], w["target"], None, how, ""))
+            self._deliver(watcher_in, self._watcher(w, watcher_in), update(w.id, w.target, None, how, ""))
         except Exception as exc:  # noqa: BLE001 - one watcher's trouble is not the others'
-            self._mark(w["id"], outcome=f"moved, not told: {exc}"[:300])
+            self._mark(w.id, outcome=f"moved, not told: {exc}"[:300])
         return True
 
-    def _left(self, w: sqlite3.Row, row: dict, tree: "coordinators.Tree", target_in: Optional[str], now: float) -> bool:
+    def _left(self, w: Watch, row: dict, tree: "coordinators.Tree", target_in: Optional[str], now: float) -> bool:
         """A coordinator agent's watch: the actor still under its node, the watch goes on (looked at in the actor's
         group, should it have moved); left it, the watch ends -- the coordinator agent told only that. -> whether it was
         told."""
-        g = target_in or w["gatherer"]
-        started_as = next((r.get("started_as") for r in self.started.list() if r["session_id"] == w["target"]), None)
-        if coordinators.node_of(row) in tree.place(g, w["target"], started_as):
-            if g != w["gatherer"]:
-                self._mark(w["id"], gatherer=g)
+        g = target_in or w.group
+        started_as = next((r.get("started_as") for r in self.started.list() if r["session_id"] == w.target), None)
+        if coordinators.node_of(row) in tree.place(g, w.target, started_as):
+            if g != w.group:
+                self._mark(w.id, group=g)
             return False
-        self._mark(w["id"], fired=now, outcome="moved")
+        self._mark(w.id, fired=now, outcome="moved")
         try:
             self._deliver(row["gatherer"], self._watcher(w, row["gatherer"]),
-                          update(w["id"], w["target"], None, "it left your folder, so this watch has ended", ""))
+                          update(w.id, w.target, None, "it left your folder, so this watch has ended", ""))
         except Exception as exc:  # noqa: BLE001 - one watcher's trouble is not the others'
-            self._mark(w["id"], outcome=f"moved, not told: {exc}"[:300])
+            self._mark(w.id, outcome=f"moved, not told: {exc}"[:300])
         return True
 
-    def _watcher(self, w: sqlite3.Row, g: str) -> dict:
+    def _watcher(self, w: Watch, g: str) -> dict:
         """The watch's watcher, as an actor of `g`, else as the platform's table has it."""
         rows = self.started.list()
-        watcher = next((x for x in data.gatherer_actors(g, rows) if x["channel"] == w["watcher"]), None)
+        watcher = next((x for x in data.gatherer_actors(g, rows) if x["channel"] == w.watcher), None)
         if watcher is None:
-            row = next((r for r in rows if w["watcher"] in (r["session_id"], r.get("started_as"))), None)
+            row = next((r for r in rows if w.watcher in (r["session_id"], r.get("started_as"))), None)
             if row is None:
-                raise CoordinationError(f"no actor {w['watcher']} to tell")
+                raise CoordinationError(f"no actor {w.watcher} to tell")
             watcher = {"channel": row["session_id"], "session": row, "harness": row["harness"]}
         return watcher
 
-    def _tell(self, w: sqlite3.Row, a: Optional[dict], status: Optional[str] = None) -> None:
-        g = w["gatherer"]
+    def _tell(self, w: Watch, a: Optional[dict], status: Optional[str] = None) -> None:
+        g = w.group
         status = status or (a or {}).get("status") or data.CLOSED
         how = {data.IDLE: "its turn is over", data.CLOSED: "it is closed", data.ERROR: "its turn stopped on an error"}.get(status, status)
         name = (_name(a) or (NAME if self._is_coordinator(a) else None)) if a else None
-        target = (a or {}).get("channel") or w["target"]
+        target = (a or {}).get("channel") or w.target
         lines = []
         try:
             got = _latest(g, target, (a or {}).get("cwd"))
@@ -1282,16 +1242,12 @@ class Coordination:
             lines.append(f"It was asked: {_clip(_unwrapped(got['asked']), SAID_CHARS)}")
         if got.get("said"):
             lines.append(f"It said last: {_clip(got['said'], SAID_CHARS)}")
-        if w["note"]:
-            lines.append(f"Your note: {w['note']}")
-        self._deliver(g, self._watcher(w, g), update(w["id"], target, name, how, "\n\n".join(lines)))
+        if w.note:
+            lines.append(f"Your note: {w.note}")
+        self._deliver(g, self._watcher(w, g), update(w.id, target, name, how, "\n\n".join(lines)))
 
     def _mark(self, n: int, **values) -> None:
-        conn = self._db()
-        try:
-            conn.execute(f"UPDATE watches SET {', '.join(k + ' = ?' for k in values)} WHERE id = ?", (*values.values(), n))
-        finally:
-            conn.close()
+        watches.mark(n, **values)
 
     def _role_payload(self, row: dict, tree: Optional["coordinators.Tree"] = None) -> dict:
         """The role record a coordinator agent's channel should hold now: private; its node (`over`) unless its group's;
@@ -1501,9 +1457,9 @@ def _unwrapped(text: Optional[str]) -> Optional[str]:
     return f"(from {who}) {got['text']}"
 
 
-def _due(w: sqlite3.Row) -> Optional[str]:
+def _due(w: Watch) -> Optional[str]:
     """The status a watch's target was over with, when its watcher could not be told then (DUE); else None."""
-    outcome = w["outcome"] or ""
+    outcome = w.outcome or ""
     return outcome[len(DUE):].split(":", 1)[0] or None if outcome.startswith(DUE) else None
 
 

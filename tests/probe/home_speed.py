@@ -69,7 +69,7 @@ def reads(home: str, group: str = "", write: bool = False) -> dict:
     follower = follow.Follower(keep=False)
     out["follow_from_start_s"], _ = _timed(follower.catch_up)
     follow._started = follower                         # as the daemon's: the home's reads take their states from it
-    from home_kit import store
+    from galaxia.agents.store import db as store
     conn = store.gatherer(group or "x")
     group = group or _biggest(conn)
     members = data.members(conn, group)
@@ -190,7 +190,7 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
             out["idle_watch_items"] = len(items)
         conn = sqlite3.connect(os.path.join(home, "ag", "context.db"))
         from agent_layer.log import data
-        from home_kit import store
+        from galaxia.agents.store import db as store
         g = store.gatherer("x")
         group = group or _biggest(g)
         longest = _longest(g, data.members(g, group))[0]

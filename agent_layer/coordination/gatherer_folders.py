@@ -1,5 +1,5 @@
 """The folders the reader keeps GATHERERS in, above them in the list: only to organise it. Kept in the agent layer's
-own database (home_kit's store: agent.db, beside folders.py's), so every Galaxia platform on this home shows the same
+own database (the store's db.py: agent.db, beside folders.py's), so every Galaxia platform on this home shows the same
 ones. A gatherer in
 one is the same gatherer: its actors, what they share, its name, its hiding (hiding.py) are as they were. With none, the
 list is as it was without them: every gatherer at its top.
@@ -26,7 +26,7 @@ import sqlite3
 from datetime import datetime, timezone
 from typing import Iterable, Optional
 
-from home_kit import store
+from galaxia.agents.store import db as store
 from agent_layer.coordination.folders import FolderError, folder_name
 
 SCHEMA = (

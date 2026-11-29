@@ -37,11 +37,13 @@ from urllib.parse import urlsplit
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import launching, stub
 from galaxia.agents.model.contributions import EDIT
+from galaxia.agents.model.records import Agent
 from galaxia.agents.model.types import ACTOR_VAR, COORDINATOR, PLATFORM_VAR, Contributions, ToolServer
 from agent_layer.runtime import edit_guard
 from agent_layer.runtime.errors import SessionError
-from home_kit import home, ptys
-from home_kit.own import bin_folder
+from galaxia.agents.store import home
+from agent_layer.runtime import ptys
+from galaxia.agents.store.own import bin_folder
 
 #: What tells a command an actor runs which actor runs it, and which platform delivers its messages (coordination.py,
 #: `ag actors`): set in every session the platform starts (`actor_env`), as each harness also says (its own session's
@@ -208,10 +210,10 @@ def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     return env
 
 
-def actor_env(s: dict, env: Dict[str, str]) -> Dict[str, str]:
-    """`env` for the session `s` (a row of the table) to run in: who it is (ACTOR_VAR: the id it was started under --
+def actor_env(s: Agent, env: Dict[str, str]) -> Dict[str, str]:
+    """`env` for the agent `s` to run in: who it is (ACTOR_VAR: the id it was started under --
     a codex session's before its thread had one, which coordination.py knows it by) and the platform that runs it."""
-    return {**env, ACTOR_VAR: s.get("started_as") or s["session_id"], **({PLATFORM_VAR: PLATFORM} if PLATFORM else {})}
+    return {**env, ACTOR_VAR: s.started_as or s.id, **({PLATFORM_VAR: PLATFORM} if PLATFORM else {})}
 
 
 def entry_env(harness: str) -> Dict[str, str]:
@@ -232,46 +234,46 @@ def picks_id(harness: Optional[str]) -> bool:
     return bool(h and h.picks_session_id)
 
 
-def channel_of(s: dict) -> Optional[str]:
-    """The channel the session `s` (a row) is kept in, as its launch names it (`Run.channel`, `ag --channel`): for a
+def channel_of(s: Agent) -> Optional[str]:
+    """The channel the agent `s` is kept in, as its launch names it (`Run.channel`, `ag --channel`): for a
     harness that picks its session's id only at its first call (codex's thread, agy's conversation), the session's id,
     from that call on; None for one that is given its id (Claude Code's --session-id), which is the channel already."""
-    return s["session_id"] if picks_id(s.get("harness")) else None
+    return s.id if picks_id(s.harness) else None
 
 
-def launch_group(s: dict) -> str:
+def launch_group(s: Agent) -> str:
     """The group the session's process starts under: its own, or, an actor on its own, the one it left (groups.py)."""
     from agent_layer.coordination import groups       # here: groups.py imports the runtime
-    return groups.launch_group(s["session_id"], s["gatherer"])
+    return groups.launch_group(s.id, s.group)
 
 
-def instructions(s: dict) -> Optional[str]:
-    """What the session `s` (a row of the table) is told besides its harness's own instructions, on every run: its
+def instructions(s: Agent) -> Optional[str]:
+    """What the agent `s` is told besides its harness's own instructions, on every run: its
     role's (coordination.py); None for an actor like any other."""
-    if s.get("role") != COORDINATOR:
+    if s.role != COORDINATOR:
         return None
     from agent_layer.coordination import coordination  # it runs sessions: asked here, once both are loaded
-    return coordination.instructions(s["gatherer"], s.get("over"), s["session_id"])
+    return coordination.instructions(s.group, s.over, s.id)
 
 
-def taken_tools(given: Contributions, s: dict) -> List[ToolServer]:
-    """The tool servers the session `s` (a row of the table) is given (`given`) that its harness takes, as MCP servers
+def taken_tools(given: Contributions, s: Agent) -> List[ToolServer]:
+    """The tool servers the agent `s` is given (`given`) that its harness takes, as MCP servers
     (harness_kit's `mcp_args`)."""
-    h = harnesses.get(s.get("harness") or harnesses.DEFAULT)
+    h = harnesses.get(s.harness or harnesses.DEFAULT)
     if h is None:
         return []
     return [server for server in given.tools if h.mcp_args(server.name, server.url) is not None]
 
 
-def contributed_args(given: Contributions, s: dict) -> List[str]:
-    """What the session `s` (a row of the table) is started with for what the application gives it (`given`), besides
+def contributed_args(given: Contributions, s: Agent) -> List[str]:
+    """What the agent `s` is started with for what the application gives it (`given`), besides
     its harness's own options: each tool server as an MCP server, where its harness takes one (`mcp_args`) -- where it
     takes none, what the server says to do instead is told; as its own instructions (`instruction_args`), what it is
     told of them, unless it has instructions of its own (a role of the agent layer's: a coordinator's); and the hook it
     is given before its own file edits (EDIT), as its harness runs one (`edit_guard_args`): its command, or, given a
     url alone, the agent layer's guard asking that url (edit_guard.py). [] for a harness harness_kit has no rules
     for."""
-    h = harnesses.get(s.get("harness") or harnesses.DEFAULT)
+    h = harnesses.get(s.harness or harnesses.DEFAULT)
     if h is None:
         return []
     out: List[str] = []
@@ -283,7 +285,7 @@ def contributed_args(given: Contributions, s: dict) -> List[str]:
         else:
             out += served
     told = [t for t in (*told, given.instructions) if t]
-    own = bool(s.get("role")) and not str(s.get("role")).startswith("{")   # a role of its own: instructions of its own
+    own = bool(s.role)                       # a role of its own (an app's attachment is none): instructions of its own
     if told and not own:
         out += list(h.instruction_args("\n\n".join(told)) or [])
     for hook in given.hooks:
@@ -314,28 +316,28 @@ def unsaid(argv: List[str], told: Optional[str]) -> List[str]:
     return [a if not any(h in a for h in hidden) else "<the instructions of its role>" for a in argv]
 
 
-def headless_command(s: dict, resume: bool, own: Callable[[dict], str], extra: Callable[[dict], List[str]]) -> List[str]:
-    """The arguments its harness's class launches the session `s` (a row) headless with, as its harness says (its
+def headless_command(s: Agent, resume: bool, own: Callable[[Agent], str], extra: Callable[[Agent], List[str]]) -> List[str]:
+    """The arguments its harness's class launches the agent `s` headless with, as its harness says (its
     `headless_args`): resuming it (`resume`), by the harness's own id for it (`own(s)`), with what the application
     gives it (`extra(s)`). SessionError for a harness with no headless mode."""
-    h = harnesses.get(s["harness"])
+    h = harnesses.get(s.harness)
     if h is None or not h.headless:
-        raise SessionError(f"{s['harness']} has no headless mode. Open it in a terminal.")
-    return list(h.headless_args(own(s), resume=resume, model=s.get("model"), permission_mode=s["permission_mode"],
+        raise SessionError(f"{s.harness} has no headless mode. Open it in a terminal.")
+    return list(h.headless_args(own(s), resume=resume, model=s.model, permission_mode=s.permission_mode,
                                 instructions=instructions(s), extra=tuple(extra(s))))
 
 
-def terminal_command(s: dict, resume: bool, fullscreen: bool, prompt: Optional[str], typed_later: bool,
-                     own: Callable[[dict], str], extra: Callable[[dict], List[str]]
+def terminal_command(s: Agent, resume: bool, fullscreen: bool, prompt: Optional[str], typed_later: bool,
+                     own: Callable[[Agent], str], extra: Callable[[Agent], List[str]]
                      ) -> Tuple[List[str], Dict[str, str], List[str], Optional[str], Optional[str]]:
-    """What its harness's class launches the session `s` (a row) in a terminal with, its own interactive UI: in its
+    """What its harness's class launches the agent `s` in a terminal with, its own interactive UI: in its
     classic screen, or with `fullscreen` the screen its settings choose; resuming it (`resume`); `prompt` its first
     message on its command line, unless it is typed in later (`typed_later`); its folder trusted ahead where the config
     says to (`trusts_folders`). -> (its arguments, the environment, the part of them that is its first message, what its
     role tells it, why its folder could not be trusted ahead). SessionError for a harness there is no class for."""
-    h = harnesses.get(s["harness"])               # its own options: the harness's (its class's `command`)
+    h = harnesses.get(s.harness)               # its own options: the harness's (its class's `command`)
     if h is None:
-        raise SessionError(f"unknown harness {s['harness']!r}")
+        raise SessionError(f"unknown harness {s.harness!r}")
     first = h.first_prompt(prompt) if prompt and not typed_later else []   # its first message, never read as an option
     told = instructions(s)
     screen = h.screen_env(fullscreen)            # its screen as asked, whatever the platform's own environment says
@@ -344,22 +346,22 @@ def terminal_command(s: dict, resume: bool, fullscreen: bool, prompt: Optional[s
     trusted, untrusted = [], None                # its folder trusted: no question first, holding back its message
     if trusts_folders():
         try:
-            trusted = h.trust(s["cwd"], env)
+            trusted = h.trust(s.cwd, env)
         except (harnesses.TrustError, OSError) as exc:
             untrusted = str(exc)
-    args = [*trusted, *extra(s), *h.command(own(s), resume=resume, model=s.get("model"),
-                                            permission_mode=s["permission_mode"], fullscreen=fullscreen,
-                                            instructions=told, cwd=s["cwd"]), *first]
+    args = [*trusted, *extra(s), *h.command(own(s), resume=resume, model=s.model,
+                                            permission_mode=s.permission_mode, fullscreen=fullscreen,
+                                            instructions=told, cwd=s.cwd), *first]
     return args, env, first, told, untrusted
 
 
-def launched(s: dict, args: List[str], env: Dict[str, str], pid: int) -> launching.Launch:
+def launched(s: Agent, args: List[str], env: Dict[str, str], pid: int) -> launching.Launch:
     """The session `s` (a row) launched by its harness's class, the one launch path (launching.py's `launch`): its
     arguments `args` in the environment `env`, under its group and in its channel, for the process `pid` it will run as
     (drivers/later.py, which execs what this returns) -- its hook server started where none listens, its session
     claimed for that process. SessionError (the launch's words) where it cannot be started."""
-    run = launching.Run(list(args), [], dict(env), launch_group(s), s["cwd"], channel=channel_of(s), pid=pid)
+    run = launching.Run(list(args), [], dict(env), launch_group(s), s.cwd, channel=channel_of(s), pid=pid)
     try:
-        return launching.launch(s["harness"], run, home.HOME)
+        return launching.launch(s.harness, run, home.HOME)
     except launching.LaunchError as exc:
         raise SessionError(str(exc)) from exc

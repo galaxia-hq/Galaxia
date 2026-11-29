@@ -20,9 +20,9 @@ from ag.integrations.tools.ag_orchestrator import records  # noqa: E402
 import chat_backend  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
-from home_kit import store  # noqa: E402
+from galaxia.agents.store import db as store  # noqa: E402
 from galaxia.agents.harnesses.base import Fact, Facts  # noqa: E402
-from home_kit import home as platform_home  # noqa: E402
+from galaxia.agents.store import home as platform_home  # noqa: E402
 
 ADAPTOR = ClaudeAdaptor()
 

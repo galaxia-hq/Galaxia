@@ -1,4 +1,4 @@
-"""home_kit's store.py: the agent layer's database, agent.db -- every table declared once, made at its first write and
+"""The agent layer's store (galaxia/agents/store/db.py): the agent layer's database, agent.db -- every table declared once, made at its first write and
 given its columns since, what each does when an actor moves group, a group is merged or an actor is discarded, and a
 locked database never read as nothing kept. (The application's own database: test_application_store.py.)"""
 import os
@@ -11,14 +11,15 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from agent_layer.coordination import folders, gatherer_folders  # noqa: E402
-from agent_layer.runtime import merges  # noqa: E402
-from home_kit import store  # noqa: E402
-from home_kit import home as platform_home  # noqa: E402
+from galaxia.agents.store import merged as merges  # noqa: E402
+from galaxia.agents.store import db as store  # noqa: E402
+from galaxia.agents.store import agents as agents_table  # noqa: E402
+from galaxia.agents.store import home as platform_home  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: Where the modules that keep agent.db's tables are: the agent layer and its kit for the home, store.py's (the
 #: application keeps its own in a database of its own: application_layer/server/store.py).
-PACKAGES = ("agent_layer", "home_kit")
+PACKAGES = ("agent_layer", os.path.join("galaxia", "agents"))
 #: The tables agent branches kept (removed since), as a home from before has them: left as they are -- another
 #: platform on the same home may still keep them -- never read, moved, merged or discarded here.
 BRANCH_TABLES = """CREATE TABLE IF NOT EXISTS projects (
@@ -77,7 +78,7 @@ class DeclaredTest(StoreBase):
                 dirs[:] = [d for d in dirs if d not in ("__pycache__", "static", "vendor")]
                 for name in names:
                     path = os.path.join(folder, name)
-                    if name.endswith(".py") and os.path.relpath(path, ROOT) != os.path.join("home_kit", "store.py"):
+                    if name.endswith(".py") and os.path.relpath(path, ROOT) != os.path.join("galaxia", "agents", "store", "db.py"):
                         with open(path, encoding="utf-8") as fh:
                             found = re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)", fh.read())
                         made |= set(found)
@@ -111,7 +112,7 @@ class MadeTest(StoreBase):
         from agent_layer.runtime import sessions
         os.makedirs(os.path.dirname(store.path()))            # the agent layer's own folder
         conn = sqlite3.connect(store.path())
-        conn.execute(sessions.SCHEMA[:sessions.SCHEMA.index(",\n    kept")] + "\n)")   # the columns before `kept`
+        conn.execute(agents_table.SCHEMA[:agents_table.SCHEMA.index(",\n    kept")] + "\n)")   # the columns before `kept`
         conn.commit()
         conn.close()
         store.write("sessions").close()
@@ -141,7 +142,7 @@ class RemadeTest(StoreBase):
             version = c.execute("PRAGMA schema_version").fetchone()[0]
         os.remove(store.path())
         conn = sqlite3.connect(store.path())
-        conn.execute(sessions.SCHEMA[:sessions.SCHEMA.index(",\n    kept")] + "\n)")   # the columns before `kept`
+        conn.execute(agents_table.SCHEMA[:agents_table.SCHEMA.index(",\n    kept")] + "\n)")   # the columns before `kept`
         conn.execute(f"PRAGMA schema_version = {version}")    # as the old file's
         conn.commit()
         conn.close()
@@ -156,13 +157,14 @@ class RemadeTest(StoreBase):
 
 
 class FollowTest(StoreBase):
-    def test_an_actor_that_moves_takes_every_row_kept_of_it_and_leaves_its_old_branch(self):
+    def test_an_actor_that_moves_leaves_its_row_and_its_old_branch(self):
         for c in ("c1", "c2"):
             self.session(c, "a")
             self.branch(c, "a")
         with store.transaction() as conn:
             store.move_actors(conn, "a", "b", ["c1", "app:notes"])
-        self.assertEqual(self.rows("sessions", "gatherer", "session_id"), [("a", "c2"), ("b", "c1")])
+        # an agent's row keeps the group it was started in: its group now is the log's record (the store's groups.py)
+        self.assertEqual(self.rows("sessions", "gatherer", "session_id"), [("a", "c1"), ("a", "c2")])
         self.assertEqual(self.rows("branches", "gatherer", "session_id"), [("a", "c1"), ("a", "c2")])   # not read
 
     def test_a_group_merged_into_another_is_followed_as_each_table_says(self):

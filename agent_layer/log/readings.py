@@ -35,7 +35,7 @@ from galaxia.agents.harnesses.shell import (
 
 from agent_layer.log import data, git_found
 from agent_layer.log.work import doing  # noqa: F401 - one of the readings, as events.py takes them
-from home_kit import home as paths
+from galaxia.agents.store import home as paths
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 COMMAND_OUTPUT = 4000      # the most of a command's output sent
@@ -89,7 +89,7 @@ def under(path: str, roots) -> bool:
 
 
 def ags(path: str) -> bool:
-    """Whether `path` is in ag's home (<Galaxia's home>/ag: home_kit's home.HOME), whose files ag itself writes as
+    """Whether `path` is in ag's home (<Galaxia's home>/ag: the store's home.HOME), whose files ag itself writes as
     calls run: its databases at every model call, its logs."""
     return _ags(path, paths.HOME)
 

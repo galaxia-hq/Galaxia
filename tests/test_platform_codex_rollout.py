@@ -27,7 +27,7 @@ from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import answers, sessions  # noqa: E402
 from agent_layer.state import follow  # noqa: E402
 from agent_layer.state import step as reducer  # noqa: E402
-from home_kit import home as platform_home  # noqa: E402
+from galaxia.agents.store import home as platform_home  # noqa: E402
 from followed import Followed, schema as bare_db  # noqa: E402
 from galaxia.agents.harnesses.codex import facts as codex_rules  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
@@ -449,7 +449,7 @@ class TypedTest(SessionsBase):
     """The keys typed into the platform's codex terminal (the fake ag echoes each read)."""
 
     def test_refused_where_its_terminal_opened_after_it_asked(self):
-        sid = self.s.create("g", self.work, harness="codex")["session_id"]
+        sid = self.s.create("g", self.work, harness="codex").id
         self.s.terminal(sid, 100, 30)
         self.until(lambda: "fake terminal" in self.s.output(sid, -1)[0].decode("utf-8", "replace"))
         with self.assertRaisesRegex(sessions.SessionError, "no longer shows this question"):

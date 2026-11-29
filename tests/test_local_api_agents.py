@@ -17,6 +17,7 @@ from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.claude.facts import ClaudeCode  # noqa: E402
 from agent_layer.api import COORDINATOR, Harness, NotFound, Refused, Renamed, Sent, StartSpec, Started  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.model.records import Agent  # noqa: E402
 from agent_layer.coordination import coordination, groups  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
@@ -57,7 +58,7 @@ class StartTest(AgentsBase):
         self.assertEqual(self.api.sessions(), [])
 
     def test_on_its_own_it_is_started_by_groups(self):
-        row = self.s.create("g", self.work, "acceptEdits", "codex", "m1", alone=True)
+        row = self.s.create("g", self.work, "acceptEdits", "codex", "m1", alone=True).session()
         with unittest.mock.patch.object(groups, "start_alone", return_value=row) as alone:
             got = self.made(alone=True, harness="codex", permission_mode="acceptEdits", model="m1")
         alone.assert_called_once_with(self.s, "g", self.work, "codex", "acceptEdits", "m1")
@@ -68,7 +69,7 @@ class StartTest(AgentsBase):
                 self.made(alone=True)
 
     def test_a_coordinator_is_the_one_over_its_node(self):
-        row = self.s.create("g", self.work, role=COORDINATOR)
+        row = self.s.create("g", self.work, role=COORDINATOR).session()
         self.crew.page_coordinator.return_value = row
         got = self.api.start(StartSpec(group="", cwd="", harness="", role=COORDINATOR, over="all"))
         self.crew.page_coordinator.assert_called_once_with("all", None, None)
@@ -95,7 +96,7 @@ class SendTest(AgentsBase):
 
     def test_one_not_started_here_is_taken_in_by_its_group_first(self):
         sid = self.made()
-        with unittest.mock.patch.object(self.s, "adopt", return_value=self.api.session(sid)) as adopted:
+        with unittest.mock.patch.object(self.s, "adopt", return_value=Agent.from_session(self.api.session(sid))) as adopted:
             self.api.send(sid, "hi", group="g")
         adopted.assert_called_once_with("g", sid)
         with self.assertRaisesRegex(Refused, "not a session of a gatherer"):

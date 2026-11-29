@@ -21,7 +21,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence
 from agent_layer.coordination import groups
 from agent_layer.log import data, files, writer
 from agent_layer.runtime import sessions
-from home_kit import home, store
+from galaxia.agents.store import home, db as store
 
 from galaxia.agents.model.errors import Invalid, NotFound
 from galaxia.agents.model.types import AgentId, Event, Version

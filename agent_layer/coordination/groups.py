@@ -78,10 +78,12 @@ from typing import Dict, Iterable, List, Optional
 
 from galaxia.agents.model import roles
 from galaxia.agents.model.application import AgentsMoved, Application, AppInstance, GroupMade, GroupMerged
+from galaxia.agents.model.records import Attachment
 from agent_layer.coordination import folders, gatherer_folders
 from agent_layer.log import data
-from agent_layer.runtime import actions, merges, sessions
-from home_kit import home, store
+from agent_layer.runtime import actions, sessions
+from galaxia.agents.store import merged as merges
+from galaxia.agents.store import agents, home, db as store
 
 GROUP = "group"
 ALONE = "self:"                 # an actor on its own: the group of one `self:<its channel>` (the policy's ALONE too)
@@ -93,7 +95,7 @@ _CHANGING = threading.RLock()
 SETTLE_SECONDS = 10.0           # the most a home read waits for a change: one stuck, read all the same
 #: The packages whose tables in agent.db a change of groups moves itself (store.py's `within`): the agent layer's.
 #: The application's -- saved, seen, avatars, tasks, titles, hiding -- it moves itself, told (`groups_changed`).
-AGENT_LAYER = ("agent_layer",)
+AGENT_LAYER = ("agent_layer", "galaxia.agents")
 
 
 def _whole(change):
@@ -204,19 +206,12 @@ def _give_roles(kept: Dict[str, AppInstance], own: Dict[str, tuple]) -> None:
     """Each app's own agent `own` names, whose instance was closed for the other group's (`_folds`), given a role naming
     `kept`'s one from now on, as the host would make the one it named again for it at its next start (app_host.py's
     `adopt`) -- once its row is the group's."""
-    rows = [(roles.role(kept[i].app, kept[i].id), c) for i, channels in own.items() for c in channels]
-    if rows:
-        with store.transaction("sessions") as conn:
-            conn.executemany("UPDATE sessions SET role = ? WHERE session_id = ?", rows)
+    agents.attach([(c, Attachment(kept[i].app, kept[i].id)) for i, channels in own.items() for c in channels])
 
 
 def _over(channels: List[str], over: Optional[str]) -> None:
     """The coordinator agents `channels` over `over` (sessions.py's; None: their group's) from now on."""
-    if not channels:
-        return
-    with store.transaction("sessions") as conn:
-        conn.execute(f"UPDATE sessions SET over = ? WHERE session_id IN ({', '.join('?' * len(channels))})",
-                     (over, *channels))
+    agents.set_over(channels, over)
 
 
 def _group_name(title: str) -> str:
@@ -235,9 +230,7 @@ def _rows_all(gatherer: str, to: str, over: str) -> None:
     coordinator agent over it over `over` (its folder now); each of its tables' rows as it says (store.py's
     `merge_group` within AGENT_LAYER: an actor's moved, its place among the folders of groups dropped); and it kept as merged. The application's rows are its own, told (`groups_changed`)."""
     with store.transaction("merged_groups") as conn:
-        if store.has(conn, "sessions"):
-            conn.execute("UPDATE sessions SET over = ? WHERE gatherer = ? AND role = ? AND ifnull(over, '') = ''",
-                         (over, gatherer, sessions.COORDINATOR))
+        agents.over_merged(conn, gatherer, over)
         store.merge_group(conn, gatherer, to, within=AGENT_LAYER)
         merges.add(conn, gatherer, to)
 
@@ -331,7 +324,7 @@ def start_alone(started, gatherer: str, cwd: str, harness: str, permission_mode:
         raise GroupError("run `ag home merge` first to have an actor on its own")
     if is_alone(gatherer) or gatherer not in data.gatherer_names():
         raise GroupError(f"no group {gatherer!r} to run it under")
-    s = started.create(gatherer, cwd, permission_mode, harness, model, alone=True)
+    s = started.create(gatherer, cwd, permission_mode, harness, model, alone=True).session()
     channel = s["session_id"]
     event = {"type": GROUP, "id": f"{GROUP}:{channel}:{secrets.token_hex(6)}", "properties": {"channel": channel},
              "payload": {"group": ALONE + channel, "under": gatherer, "name": "", "folder": None}}
@@ -518,6 +511,7 @@ class Groups:
         events += _carried(gatherer, to, {f: (into if f == gone else f) for f in under})
         if is_alone(gatherer):                            # back in a group: its group of one placed nowhere
             events.append(_placed(gatherer, "", None))
+        own = _own_agents(gatherer, folds, moving)        # read while they are still `gatherer`'s: before ag's records
         kept = folders._records()[0]
         for fid in under:                                 # the folder at `into`, those in it where they were
             f = kept[fid]
@@ -534,7 +528,6 @@ class Groups:
         missed = [c for c in moving if c not in got]
         if missed:
             raise GroupError(f"ag didn't move {', '.join(missed)}. Nothing else changed.")
-        own = _own_agents(gatherer, folds, moving)        # read while their rows are still `gatherer`'s
         _rows(gatherer, to, items)
         if gone is not None:                          # its folder made a group: the coordinator agent over it,
             _over([c for c in _crews(to, [gone])], None)   # the group's
@@ -667,6 +660,7 @@ class Groups:
         events += _carried(gatherer, to, {None: fid, **{f: f for f in mine}})   # groups placed in it: where they were
         if gatherer in folders.places():              # it, placed in a group's folder: a folder there now, nowhere else
             events.append(_placed(gatherer, "", None))
+        own = _own_agents(gatherer, folds, channels)      # read while they are still `gatherer`'s: before ag's records
         try:
             actions.insert(to, events)                    # ag first: what the policy reads, and where the folders are
         except (RuntimeError, OSError, ValueError) as exc:
@@ -675,7 +669,6 @@ class Groups:
         if missed:
             raise GroupError(f"ag didn't move {', '.join(missed)}. Nothing else changed.")
         moved = [i.id for i in insts if i.id not in folds]
-        own = _own_agents(gatherer, folds, channels)      # read while their rows are still `gatherer`'s
         _rows_all(gatherer, to, f"folder:{fid}")
         _give_roles(folds, own)
         self.application.groups_changed(GroupMerged(

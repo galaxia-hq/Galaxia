@@ -23,7 +23,7 @@ from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from galaxia_interface.manifest import HOST_RECORDS  # noqa: E402
-from home_kit import home as platform_home  # noqa: E402
+from galaxia.agents.store import home as platform_home  # noqa: E402
 import codex_items  # noqa: E402
 from channels import ch  # noqa: E402
 from replies import insert  # noqa: E402

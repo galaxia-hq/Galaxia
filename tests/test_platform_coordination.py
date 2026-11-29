@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.base import Box  # noqa: E402
 from ag.cli import actors as cli  # noqa: E402
-from home_kit import store  # noqa: E402
+from galaxia.agents.store import db as store  # noqa: E402
 from application_layer.server import application_side, livedocs, saved, server, tasks, tool_gateway  # noqa: E402
 from agent_layer.coordination import coordination, coordinators, folders, gatherer_folders, groups  # noqa: E402
 from agent_layer.log import data, files  # noqa: E402
@@ -116,7 +116,7 @@ class InstructionsTest(unittest.TestCase):
 
     def test_its_instructions_are_a_file_the_homes_own_copy_first(self):
         import tempfile
-        from home_kit import home
+        from galaxia.agents.store import home
         with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(home, "GALAXIA", tmp):
             with open(coordination.INSTRUCTIONS) as fh:
                 self.assertIn("{over}", fh.read())
@@ -149,8 +149,8 @@ class CoordinationBase(SessionsBase):
         super().setUp()
         with open(os.path.join(self.tmp.name, "fake_ag.py"), "w") as fh:
             fh.write(FAKE)
-        self.a = self.s.create("g", self.work)["session_id"]
-        self.b = self.s.create("g", self.work)["session_id"]
+        self.a = self.s.create("g", self.work).id
+        self.b = self.s.create("g", self.work).id
         self.status, self.names = {}, {self.a: "Fix the editor", self.b: "Write the docs"}
         self.kept = []
         for target, fake in ((data, "gatherer_actors"), (data, "gatherer_names"), (data, "actors"),
@@ -286,7 +286,7 @@ class CoordinationTest(CoordinationBase):
     def test_a_new_actor_starts_like_another_with_the_message(self):
         other = os.path.join(self.tmp.name, "other")
         os.makedirs(other)
-        c = self.s.create("g", other, permission_mode="acceptEdits")["session_id"]
+        c = self.s.create("g", other, permission_mode="acceptEdits").id
         self.names[c] = "In other"
         got = self.crew.new(self.a, "Take over the docs: README.md is half done.", like=c[:8])
         new = got["actor"]["channel"]
@@ -424,9 +424,9 @@ class NodesTest(CoordinationBase):
 
     def setUp(self):
         super().setUp()
-        self.c = self.s.create("h", self.work)["session_id"]
-        self.d = self.s.create("g", self.work)["session_id"]
-        self.e = self.s.create("g", self.work)["session_id"]
+        self.c = self.s.create("h", self.work).id
+        self.d = self.s.create("g", self.work).id
+        self.e = self.s.create("g", self.work).id
         self.names.update({self.c: "Lab work", self.d: "Chat fixes", self.e: "Top work"})
         self.editor = folders.find_or_make("g", "Editor")
         self.latex = folders.find_or_make("g", "Editor/LaTeX")
@@ -444,7 +444,7 @@ class NodesTest(CoordinationBase):
         """A coordinator agent's session over `node`, as `ensure` would make it (one above groups: on its own)."""
         above = coordinators.above_groups(node)
         return self.s.create(gatherer, self.work, role=sessions.COORDINATOR, alone=above,
-                             over=None if node.startswith("group:") else node)["session_id"]
+                             over=None if node.startswith("group:") else node).id
 
     def test_the_tree_places_actors_and_nodes(self):
         tree = coordinators.Tree()
@@ -751,7 +751,7 @@ class CommandTest(CoordinationBase):
         self.assertEqual(code, 1)
         self.assertIn(f'ag actors: No coordinator agent is over you and actor {self.b}: the nearest folder holding you all '
                       'is "g"', err)
-        crew = self.s.create("g", self.work, role=sessions.COORDINATOR)["session_id"]     # the user's, over the group
+        crew = self.s.create("g", self.work, role=sessions.COORDINATOR).id     # the user's, over the group
         code, out, err = self.run_cli("send", "coordinator", "--with", self.b[:8], "We both edit x.py")
         self.assertEqual((code, err), (0, ""))
         self.assertIn(f'Sent to the coordinator agent over "g" ({crew})', out)
@@ -912,7 +912,7 @@ class AvatarTest(unittest.TestCase):
     def test_the_gatherer_agent_is_always_the_manager_and_no_one_else_is(self):
         import tempfile
         from application_layer.server import avatars
-        from home_kit import home
+        from galaxia.agents.store import home
         self.assertNotIn("roles/manager", avatars.pictures())                    # never given out at random
         with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(home, "GALAXIA", tmp):
             got = avatars.assign({"gatherers": [{"name": "g", "agents": [

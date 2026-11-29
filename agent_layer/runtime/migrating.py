@@ -17,7 +17,7 @@ from typing import Callable, List, Optional
 
 from agent_layer.log import data
 from agent_layer.runtime import sessions
-from home_kit import store
+from galaxia.agents.store import db as store
 
 OLD_TABLES = ("_pending", "_recaps", "_names", "_touches")
 SECONDS = 600                   # the most a run may take
