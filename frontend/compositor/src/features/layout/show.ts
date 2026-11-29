@@ -100,7 +100,6 @@ async function showIn(
       retarget(q, g, c);
       q.view = view || q.view;
       savePanes();
-      L.panel.connect();
       renderAgents();
       void paneGiven(q);
     } else if (view) setPaneView(q, view);

@@ -377,10 +377,18 @@ class SystemApps(parts.Part):
         into another) -- the page's frame host's (capability `layout`)"""
         return self._call("apps.watch", {"group": group, "id": id})
 
-    def handle(self, group: str, id: str, panel: str, handler: str, args: Optional[Dict[str, Any]] = None) -> None:
+    def handle(
+        self,
+        group: str,
+        id: str,
+        panel: str,
+        handler: str,
+        args: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
         """a handler of the instance's panel on connection `panel` called -- intent {kind, data}, link {form, values,
-        part}, notice_opened {where, id} -- as the page hands a panel what the user did (the page's frame host's)
-        (capability `layout`)"""
+        part}, notice_opened {where, id}, drop {item, x, y} -- as the page hands a panel what the user did (the
+        page's frame host's) -> {value}: for `drop`, whether the panel took it (waited for), else none (capability
+        `layout`)"""
         return self._call("apps.handle", {"group": group, "id": id, "panel": panel, "handler": handler, "args": args})
 
     def catalog(self) -> Dict[str, Any]:

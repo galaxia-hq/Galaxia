@@ -206,8 +206,14 @@ export interface GalaxiaSystem {
     sleep(group: string, id: string): Promise<void>;
     /** an open instance's word as it changes, what is now first: items {name, attached} -- the user's name for it, the agents attached -- and {closed: by} last as it is closed ("user", "app", "group": its group merged into another) -- the page's frame host's (capability `layout`) */
     watch(group: string, id: string, each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
-    /** a handler of the instance's panel on connection `panel` called -- intent {kind, data}, link {form, values, part}, notice_opened {where, id} -- as the page hands a panel what the user did (the page's frame host's) (capability `layout`) */
-    handle(group: string, id: string, panel: string, handler: string, options?: { args?: JSONObject }): Promise<void>;
+    /** a handler of the instance's panel on connection `panel` called -- intent {kind, data}, link {form, values, part}, notice_opened {where, id}, drop {item, x, y} -- as the page hands a panel what the user did (the page's frame host's) -> {value}: for `drop`, whether the panel took it (waited for), else none (capability `layout`) */
+    handle(
+      group: string,
+      id: string,
+      panel: string,
+      handler: string,
+      options?: { args?: JSONObject },
+    ): Promise<JSONObject>;
     /** every app installed -- what it gives agents and costs them, what it may do, where it came from, its windows open, its data, its settings -- those it can install from Galaxia's index, the folders that couldn't load, and the agents' requests waiting for the user's answer (each `who`: the agent as the home names it): {installed, available, found, broken, requests}, the app folders read again first (`found`: what changed since) (capability `manage_apps`) */
     catalog(): Promise<JSONObject>;
     /** the apps installed from git that have a newer commit: {name: commit} (asks each source) (capability `manage_apps`) */

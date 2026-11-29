@@ -29,7 +29,7 @@ export const agentApp = (): AppManifest | null => {
   return app && !app.failed ? app : null;
 };
 /** Whether the agent panes are Chat's panels. */
-export const framed = (): boolean => !snap() && !!agentApp();
+const framed = (): boolean => !snap() && !!agentApp();
 
 const frames = new Map<Pane, AppFrame>();
 
@@ -185,10 +185,9 @@ export function focusFramed(p: Pane): boolean {
   panel.frame.focus();
   return true;
 }
-/** The message box of pane `p` focused: its panel's frame given the keys (the box inside takes them), else its own. */
+/** The message box of pane `p` focused: its panel's frame given the keys (the box inside takes them). */
 export function focusBoxOf(p: Pane | null): void {
-  if (!p) return;
-  if (!focusFramed(p)) L.paneView.paneBox(p)?.focus();
+  if (p) focusFramed(p);
 }
 
 // The page's own pane aimed at another actor (the list's pick: the page's selection): its panel told in the task that

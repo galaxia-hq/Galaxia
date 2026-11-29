@@ -345,8 +345,9 @@ class PlatformTest(HomeBase):
         self.assertEqual(self.item(sid, lambda i: i.get("name") == "Other"), {"name": "Other", "attached": []})
         theirs = Panel(self.d, "side", type(self.inst).from_dict(other), timeout=20)
         self.addCleanup(theirs.close)
-        self.value("apps.handle", {"group": "g", "id": other["id"], "panel": theirs.id, "handler": "intent",
-                                   "args": {"kind": "open-url", "data": {"url": "https://example.com"}}})
+        url = {"kind": "open-url", "data": {"url": "https://example.com"}}
+        self.assertEqual(self.value("apps.handle", {"group": "g", "id": other["id"], "panel": theirs.id,
+                                                    "handler": "intent", "args": url}), {})   # (a drop's: {value})
         self.assertEqual(theirs.asked("intent"), {"kind": "open-url", "data": {"url": "https://example.com"}})
         self.assertEqual(self.error("apps.handle", {"group": "g", "id": other["id"], "panel": "nope",
                                                     "handler": "intent"})["error"], "not_found")

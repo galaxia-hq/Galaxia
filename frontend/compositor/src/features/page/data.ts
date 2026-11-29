@@ -1,13 +1,12 @@
 // ------------------------------------------------------------------ data
 // The page's data and its draws: the home (read once, then as the stream sends it: stream.ts); and the page drawn from
-// it -- the list and each pane (its panel told what it shows: Chat's draws the rest), only where what it draws from
-// changed (render), and the page's state said in the settings panel (setLive). What it draws is the features' (link.ts:
-// the list, the panes).
+// it -- the parts of it that read the home (the top bar's counts, the work area's blocks, the tabs' marks: the layout's
+// home-drawn.ts) and each pane (its panel told what it shows: Chat's draws the rest), only where what each draws from
+// changed (render), and the page's state said in the settings panel (setLive). What it draws is the features' (link.ts).
 import { SNAPSHOT, panes, state } from "../../core/page/state";
 import { clock } from "@galaxia/ui/format";
 import { signature } from "../../core/page/dom";
 import type { PageHome, Pane } from "../../core/page/types";
-import { fitBox } from "./box";
 import { link } from "./link";
 import { startLook } from "./look";
 import { drawPane } from "./main-view";
@@ -28,14 +27,10 @@ export async function loadHome(): Promise<void> {
     await link.home.moveHidingToServer();
   }
 }
-/** What was last drawn, so an update that brings nothing new draws nothing: no flash, and an open table, a scrolled list
- * or a tooltip stays as it is -- the list's here, each pane's in its record (`drawn`: pane-view.ts). */
+/** What the home's parts were last drawn from (`drawn.agents`, the layout's home-drawn.ts keeps it), so a home that
+ * brings them nothing new draws nothing. Not the clock: only what the time decides, the groups hidden for being
+ * inactive (`staleNames`). */
 export const drawn: { agents: string | null } = { agents: null };
-/** What the list draws from: kept as `drawn.agents` by renderAgents whoever calls it -- a home, or the reader's own
- * action, which draws at once -- so a home that only confirms that action draws nothing anew (a row drawn again under
- * the pointer as the reader presses it to drag starts no drag). Not the clock: its "ago" texts count where they are, as
- * every `data-ago` does (@galaxia/ui's clocks.ts), and a redraw for them alone would take the keyboard's place in the list
- * away every 30 s -- only what the time decides, the groups hidden for being inactive (`staleNames`). */
 export const listSignature = (): string => {
   const h = state.home as PageHome;
   return signature([
@@ -53,11 +48,6 @@ export const listSignature = (): string => {
     link.layout.paneSig(),
     link.home.staleNames(),
   ]);
-};
-/** The list drawn again only if what it draws from changed since: after an action's answer, which mostly says what the
- * page guessed and drew already -- a list drawn anew for nothing, as a drag begins, loses its row. */
-export const redrawList = (): void => {
-  if (listSignature() !== drawn.agents) link.home.renderAgents();
 };
 /** The home and the page's own pane's actor loaded again, and drawn (`userAction`: dimmed while it loads, and drawn
  * whole). */
@@ -86,25 +76,9 @@ export async function refresh(userAction = false): Promise<void> {
     main.classList.remove("stale");
   }
 }
-// Draw what changed since the last draw (everything, for what the reader asked for). An update that comes while the
-// reader types in a box of the page's own (the list's, a new tab's) waits TYPING_MS after a key.
-const TYPING_MS = 300;
-let lastKey = 0,
-  heldDraw: ReturnType<typeof setTimeout> | null = null;
+/** What changed since the last draw drawn (everything, for what the reader asked for). */
 export function render(userAction = false): void {
   if (!state.home) return;
-  const since = performance.now() - lastKey;
-  if (!userAction && since < TYPING_MS) {
-    if (!heldDraw)
-      heldDraw = setTimeout(
-        () => {
-          heldDraw = null;
-          render();
-        },
-        TYPING_MS - since + 10,
-      );
-    return;
-  }
   if (userAction || listSignature() !== drawn.agents) link.home.renderAgents();
   for (const p of allPanes()) {
     // each pane, drawn again if what it shows changed
@@ -139,17 +113,7 @@ export const setLive = (text: string): void => {
 };
 /** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {
-  document.addEventListener(
-    "input",
-    (ev) => {
-      // a box of the page's own (a new tab's): the page's draws held while it is typed in (render)
-      const box = ev.target as HTMLTextAreaElement | null;
-      if (box && box.id === "composer-text") lastKey = performance.now();
-    },
-    true,
-  );
   startLook(); // the page's look, as kept, and the settings panel's buttons
 }
 
-export { fitBox };
 export { earlierTurns, setAbout, setAvatarMode, setEarlierTurns, setTheme } from "./look";

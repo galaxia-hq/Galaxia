@@ -5,7 +5,8 @@
 // the browser's: a press waiting behind a busy main thread counts its wait). Run from a checkout's frontend/compositor.
 //
 //   tab        the page's own: its tab bar's first tab drawn                         (from the navigation)
-//   pageRows   the page's own list's rows drawn (a load without ?sidebar)
+//   pageRows   the page's own list's rows drawn (a load without ?sidebar; a checkout before step 11's switch)
+//   sidebarPlain the Sidebar's rows drawn in its frame (a load without ?sidebar: the list everywhere since that switch)
 //   sidebar    the Sidebar's rows drawn in its frame (a load with ?sidebar)
 //   chat       Chat's pane: the shown actor's latest message drawn in its frame
 //   made.<app> each panel's frame made (its document's navigation started)
@@ -186,16 +187,20 @@ async function load(url, query, asks) {
 
 async function round(url, asks) {
   const got = {};
-  // the page with its own list: its first draws
+  // the page as it loads (its own list, a checkout before step 11's switch; the Sidebar's frame, since): its first draws
   {
     const { context, page } = await load(url, "", asks);
     try {
-      await until(page, (m) => m.page?.rows && m.chat?.chat);
+      await until(
+        page,
+        (m) => (m.page?.rows || m.sidebar?.rows) && m.chat?.chat,
+      );
       const t0 = await t0Of(page);
       await page.waitForTimeout(600);
       const m = await marks(page);
       got.tab = m.page.tab - t0;
-      got.pageRows = m.page.rows - t0;
+      if (m.page.rows) got.pageRows = m.page.rows - t0;
+      if (m.sidebar?.rows) got.sidebarPlain = m.sidebar.rows - t0;
       got.chatPlain = m.chat.chat - t0;
       kept[url] ??= await context.storageState();
     } finally {

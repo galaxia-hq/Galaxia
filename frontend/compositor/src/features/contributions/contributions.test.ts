@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fakeGalaxia } from "../../core/api/testing";
 import { layout } from "../../core/features";
 import { closePalette, isOpen, isPaletteKey, matching, openPalette } from "./palette";
-import { badgesOf, offeredAt, paletteCommands } from "./points";
-import { contributed, setContributed, type Contributed } from "./store";
+import { offeredAt, paletteCommands } from "./points";
+import { setContributed, type Contributed } from "./store";
 import { drawStatus } from "./top";
 
 const BEACON: Contributed = {
@@ -153,11 +153,5 @@ describe("the apps' contributions, as the page draws them", () => {
     drawStatus(slot);
     expect(slot.childElementCount).toBe(0);
     Object.assign(layout, { overlayApps: () => [] });
-  });
-
-  it("gives an actor's badges", () => {
-    expect(badgesOf("g", "c1").map((b) => [b.badge, b.value, b.tip])).toEqual([["notes", "3", "three notes"]]);
-    expect(badgesOf("g", "c2")).toEqual([]);
-    expect(contributed().status.length).toBe(1);
   });
 });

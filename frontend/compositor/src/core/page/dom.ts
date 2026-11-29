@@ -1,5 +1,4 @@
 // The page's own way of building nodes, and the small parts it builds with it everywhere.
-import { ago } from "@galaxia/ui/format";
 
 /** What `el` sets on a node: its class, its text, a listener for each `on<event>`, any other attribute (none left out
  * for null or undefined). */
@@ -38,22 +37,6 @@ export function svgEl(tag: string, attrs: Attrs = {}): SVGElement {
 /** What a value is, as one text: drawn again only when it changes. */
 export const signature = (value: unknown): string => JSON.stringify(value);
 
-/** " (… <what> Ns ago)", counting: the time `t` (the server's seconds) set every second (@galaxia/ui's clocks.ts, by
- * `data-ago`); hidden from screen readers, so a status line holding it is not read out again each second. */
-export const agoEl = (what: string, t: number | null | undefined): HTMLSpanElement =>
-  el("span", { "aria-hidden": "true" }, ` (${what} `, el("span", { "data-ago": t || "", text: ago(t ?? null) }), ")");
-
-/** A status's dot and word. */
-export const statusEl = (cls: string, label: Kid): HTMLSpanElement =>
-  el("span", { class: "status " + cls }, el("i", { "aria-hidden": "true" }), label);
-
-/** A fold's mark: the chevron every fold shows (core/page/base.css), turned down while open. Its character stays for
- * its words ("▸ 2 closed"), the chevron drawn over it. */
-export const foldMark = (open: boolean): HTMLSpanElement =>
-  el("span", { class: open ? "caret open" : "caret", "aria-hidden": "true" }, open ? "▾" : "▸");
-
 const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
 /** A Mac (or an iPhone or iPad): ⌘ in place of Ctrl. */
 export const MAC = /mac|iphone|ipad/i.test((nav.userAgentData && nav.userAgentData.platform) || nav.platform || "");
-/** The key that opens a thing beside the one shown. */
-export const BESIDE_KEY = MAC ? "⌘" : "Ctrl";

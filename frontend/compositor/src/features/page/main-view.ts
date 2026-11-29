@@ -8,8 +8,6 @@ import { el } from "../../core/page/dom";
 import type { Pane } from "../../core/page/types";
 import { mainSignature } from "./data";
 import { link } from "./link";
-import { patch } from "./patch";
-import { allPanes, drawingPane } from "./pane-view";
 
 /** Pane `p`'s view drawn: Chat's panel told it, or a word of the page's own where there is no panel to draw it. */
 export function renderPane(p: Pane): void {
@@ -25,17 +23,12 @@ export function renderPane(p: Pane): void {
       : !p.c
         ? "No actors yet. Run a harness through ag and it appears here."
         : "Chat isn't here: its panel is not built (python -m application_layer.server.page_build).";
-  patch(p.main, [el("div", { class: "empty", text: why })]);
+  const said = p.main.firstElementChild;
+  if (p.main.childNodes.length === 1 && said?.className === "empty" && said.textContent === why) return; // (as it is)
+  p.main.replaceChildren(el("div", { class: "empty", text: why }));
 }
-/** A pane drawn again; every pane, by drawPanes. */
+/** A pane drawn again. */
 export function drawPane(p: Pane): void {
   renderPane(p);
   p.drawn.main = mainSignature(p);
 }
-export const drawPanes = (): void => {
-  for (const p of allPanes()) drawPane(p);
-};
-/** The page's own pane, drawn (what the list's select() and the old callers draw). */
-export const renderMain = (): void => renderPane(drawingPane());
-
-export { patch };

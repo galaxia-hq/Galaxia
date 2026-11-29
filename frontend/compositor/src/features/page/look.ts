@@ -5,7 +5,7 @@
 import * as prefs from "../../core/prefs";
 import { avatarMode, keepAvatarMode } from "../../core/page/avatar";
 import { useTheme, type ThemePick } from "../../core/store/theme";
-import { post } from "../../core/api/client";
+import { galaxia } from "../../core/features";
 import { link } from "./link";
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -65,9 +65,9 @@ export function setEarlierTurns(pick: string | null | undefined, keep: boolean):
   prefs.setText(EARLIER_KEY, earlierTurns);
   const chat = link.layout.agentApp(); // (the app of the agent slot: Chat)
   if (chat)
-    post("/api/apps/settings", { app: chat, settings: { earlier_turns: earlierTurns } }).catch((e: Error) =>
-      setAboutSaid(`Not kept: ${e.message}`),
-    );
+    galaxia.system.apps
+      .choose(chat, { settings: { earlier_turns: earlierTurns } })
+      .catch((e: Error) => setAboutSaid(`Not kept: ${e.message}`));
 }
 const setAboutSaid = (text: string) => {
   const live = document.getElementById("live");

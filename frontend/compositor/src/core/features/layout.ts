@@ -1,6 +1,6 @@
 // The panes, their tasks and the work area (features/layout/): what the other features ask of them -- the panes and
 // the actors open in them, the apps' panels and tabs above them, a minimized pane, where a new actor starts.
-import type { At, Pane, PageGatherer } from "../page/types";
+import type { Pane } from "../page/types";
 import type { GroupApp, GroupsChange, Keys } from "./home";
 
 /** What the page shows (features/layout/shown.ts), as the system tier's layout.watch tells it: the screen's tabs, the
@@ -28,13 +28,6 @@ export interface StartPlace {
 }
 
 export interface Layout {
-  /** the panes beside this page's own; the actors open in panes (panes.ts) */
-  actorPanes(): Pane[];
-  openActors(): At[];
-  /** whether `sel` is actor `c` of group `g` */
-  isAt(sel: At | null | undefined, g: string, c: string): boolean;
-  /** an actor shown as a plain click on its row does: where its task is open */
-  pick(g: string, c: string): void;
   /** the pane in focus; focused */
   focusedPane(): Pane | null;
   focusPane(p: Pane | null): void;
@@ -53,8 +46,6 @@ export interface Layout {
   paneNote(text: string): void;
   /** a pane's head watched for its height (the top row's) */
   watchTop(node: HTMLElement, who: string): void;
-  /** a link clicked in pane `p`: whether the page opened it */
-  linkClicked(href: string, ev: MouseEvent, p: Pane | null): boolean;
   /** the task the page opened on by itself; the tab shown as it was left; the work area placed from now on */
   setAutoShown(k: string | null): void;
   startTabs(): unknown;
@@ -62,48 +53,29 @@ export interface Layout {
   /** an app's actor: its app's panel above; the apps' panels kept in this browser opened again */
   showActorsApp(g: string, c: string): unknown;
   restoreAppPanes(): unknown;
-  /** an app's instance closed; an app opened in a tab of its own */
+  /** an app's instance closed */
   appClosed(id: string): void;
-  openAppTab(gname: string, app: string, cwd: string | null): Promise<void>;
-  /** a link to a place in an app (`ag://<app>/<path>`) opened in group `gname`: its panel shown, handed the link */
-  openAppLink(gname: string, href: string): Promise<void>;
   /** Settings (the home's own) shown in its tab, handed a link to a place in it; its instance opened ahead, no frame
    * made (settings-page.ts) */
   showSettings(href: string): Promise<void>;
   settingsAhead(): Promise<unknown>;
-  /** the work area's tabs: a tab opened on a page of its own (work-area.ts) */
-  workPlacer(): { tabs: { openPage(page: string): unknown } } | null;
   /** (1.4) each slot's app placed, as the apps found say; the overlay's apps, and one opened over the screen (none
    * named: the first) -> whether it is one */
   placeSlots(): Promise<void>;
   overlayApps(): { name: string; label: string }[];
   openOverlay(name?: string): boolean;
-  /** overlay app `name` kept laid out while out of sight (`on`), or no longer: drawn in the page's first frame once
-   * shown, as its opener is in sight (a frame not laid out is throttled: drawn a frame late) */
-  warmOverlay(name: string, on: boolean): void;
-  /** the overlay's app shown now (its name; null: none), and the overlay closed -- each time it opens or closes, the
-   * window told ("ag-overlay") */
-  overlayShown(): string | null;
-  closeOverlay(): void;
   /** the panes' buttons and the top row, as the apps known now say; its row put where it goes; an app's panel shown
    * above the panes (top.ts) */
   topChanged(): void;
   topMount(): void;
-  topShown(): boolean;
   /** a pane's chat minimized, and whether it can be */
   chatMin(p: Pane): boolean;
   /** pane `p` drawn by Chat's panel (chat-frames.ts), if the agent panes are its: whether it was -- the page draws
    * nothing of its own in it then */
   framedPane(p: Pane): boolean;
-  /** whether the agent panes are Chat's panels; the name of the app that draws them (the agent slot's), if found */
-  framed(): boolean;
+  /** the name of the app that draws the agent panes (the agent slot's), if found */
   agentApp(): string | null;
   canMinimize(p: Pane): boolean;
-  /** where a new tab starts things, its group, the real groups, the harness last started with (new-tab.ts) */
-  startPlace(): StartPlace | null;
-  ntGroup(p: StartPlace): PageGatherer | null;
-  realGroups(): PageGatherer[];
-  startHarness(): unknown;
   /** what the page shows now (layout.watch's items); fn() each time it may have changed -> what stops it */
   shown(): Shown;
   onShown(fn: () => void): () => void;

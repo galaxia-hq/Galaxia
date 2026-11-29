@@ -54,12 +54,14 @@ def watch(c: Any, a: dict) -> Streamed:
     return Streamed(items(), cancel=cancel)
 
 
-def handle(c: Any, a: dict) -> None:
-    """A handler's call -- intent, link, notice_opened -- handed to the instance's panel on connection `panel`."""
+def handle(c: Any, a: dict) -> dict:
+    """A handler's call -- intent, link, notice_opened, drop -- handed to the instance's panel on connection `panel` ->
+    {value}: a drop's, whether the panel took it (waited for, as /api/apps/handle waits), else none."""
     from ..api import panel_socket                   # (it imports the calls: here, once a call is made)
     inst = c.host.instance(str(a["group"]), str(a["id"]))
     args = a.get("args") if isinstance(a.get("args"), dict) else {}
-    panel_socket.deliver(str(a["panel"]), inst.app, inst.id, str(a["handler"]), args)
+    got = panel_socket.deliver(str(a["panel"]), inst.app, inst.id, str(a["handler"]), args)
+    return {"value": got} if str(a["handler"]) == "drop" else {}
 
 
 CALLS = {

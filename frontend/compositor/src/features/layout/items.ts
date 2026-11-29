@@ -22,33 +22,18 @@ const besideKey = (ev: Ev) => !!ev && !!(ev.ctrlKey || ev.metaKey);
 /** The keys held as a click, as a row's click event has them: what the page's tab rules read. */
 const click = (k: Keys): Ev => ({ altKey: !!k.alt, shiftKey: !!k.shift, ctrlKey: !!k.ctrl, metaKey: !!k.meta });
 
-/** An actor SELECTED: the page's own pane's, its chat drawn as soon as it is loaded -- its calls and context following
- * on the stream, which starts with them. */
+/** An actor SELECTED: the page's own pane's, its panel told it (Chat's, which draws it, kept or loading). */
 export async function select(g: string, c: string): Promise<void> {
-  const s = L.page.state as typeof state & {
-    readId?: unknown;
-    followLatest?: boolean;
-    context?: unknown;
-    agent?: unknown;
-    agentVersion?: number;
-    paused?: boolean;
-  };
-  s.selected = [g, c];
-  s.readId = null;
-  s.followLatest = true;
-  s.context = null;
-  s.agent = null;
-  s.agentVersion = (s.agentVersion || 0) + 1;
+  state.selected = [g, c];
   markSeen();
   P.savePanes();
   P.appsSelected();
   P.showActorsApp(g, c); // an app's actor: its app's panel above it (features/apps/app-actors.ts)
-  if (snap() || s.paused) {
+  if (snap() || state.paused) {
     await L.data.refresh(true);
     return;
   }
-  L.panel.connect();
-  L.data.render(true); // (the page's own pane's panel told its actor: Chat's, which draws it, kept or loading)
+  L.data.render(true);
 }
 
 /** An app SELECTED, as an actor is (open.ts's selectAppPane): its task entered first, if another is shown -- as a click on
@@ -246,7 +231,6 @@ async function followMoved(
       void P.paneGiven(p); // drawn for it there (its calls and view loaded again)
     }
   P.savePanes();
-  L.panel.connect();
   if (apps.length || Object.keys(joined).length) {
     await Promise.all([readApps(from, true), readApps(to, true)]);
     for (const p of pagePanes.apps.filter((q) => apps.includes(q.instance.id) && q.instance.gatherer === from))

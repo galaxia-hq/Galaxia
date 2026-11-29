@@ -14,11 +14,11 @@
 // and its × beside either. Its button (beside its ×, where it can be minimized) and its own ask (ui.set_mode) go to
 // the layout. Its POPUPS (ui.popup) are popups.ts's.
 import { MARK, PROTOCOL } from "@galaxia/protocol";
-import { get, post } from "../../core/api/client";
-import { contributions, layout, type Offered } from "../../core/features";
+import { get } from "../../core/api/client";
+import type { JSONObject } from "@galaxia/kit/galaxia";
+import { contributions, galaxia, layout, type Offered } from "../../core/features";
 import type { AppListed, Apps, Instance } from "../../core/api/types";
 import { glyph } from "@galaxia/ui/glyphs";
-import { stream, type Stream } from "../../core/api/stream";
 import "./apps.css";
 import { ANSWERS, isCall, uiServed } from "./calls";
 import { checked, isShell, openStream, SHELL, shellServed } from "./shell-calls";
@@ -87,7 +87,7 @@ if (typeof window !== "undefined") desktop()?.onReleased?.(() => openPanes.forEa
 
 /** A handler's call for the panel (the definition's panel handlers), from the page's own name for it: a link to
  * something in the app opened (its `link`), one of its notices clicked (`notice_opened`), any other intent (`intent`) --
- * handed to the panel over its own connection, by the platform (/api/apps/handle: api/panel_socket.py). */
+ * handed to the panel over its own connection, by the platform (the system tier's apps.handle: api/panel_socket.py). */
 function handlerOf(kind: string, data: Record<string, unknown>): [string, Record<string, unknown>] {
   if (kind === "link") return ["link", data];
   if (kind === "notice") return ["notice_opened", { where: data.where ?? null, id: data.id }];
@@ -100,7 +100,9 @@ export class AppPane {
   readonly frame: HTMLIFrameElement;
   /** Its panel's own connection to the platform (api/panel_socket.py), as the panel names it once it is open. */
   private conn = "";
-  private base: Stream | null = null;
+  /** The instance's word followed (openBase): its stream while open; `gone`, once the pane is, never again. */
+  private base: { close(): void } | null = null;
+  private gone = false;
   private attached: string[] = [];
   private ready = false;
   private held: [string, Record<string, unknown>][] = []; // intents for a panel whose connection is not open yet
@@ -255,9 +257,11 @@ export class AppPane {
   }
   private handle(kind: string, data: Record<string, unknown>): void {
     const [handler, args] = handlerOf(kind, data);
-    post("/api/apps/handle", { ...this.where(), conn: this.conn, handler, args }).catch((e: unknown) =>
-      console.error(`${this.app.label}: ${handler} not handed to its panel: ${(e as Error).message}`),
-    );
+    galaxia.system.apps
+      .handle(this.instance.gatherer, this.instance.id, this.conn, handler, { args: args as JSONObject })
+      .catch((e: unknown) =>
+        console.error(`${this.app.label}: ${handler} not handed to its panel: ${(e as Error).message}`),
+      );
   }
 
   /** (1.4) What apps offer on its frame: their [[menus]] at "panel" whose `when` holds of it (`app`, the app whose
@@ -291,12 +295,9 @@ export class AppPane {
    * connection (through the platform) -> whether it took it. */
   async drop(item: DragItem, x: number, y: number): Promise<boolean> {
     if (!this.conn) return false;
-    const got = await post<{ value?: unknown }>("/api/apps/handle", {
-      ...this.where(),
-      conn: this.conn,
-      handler: "drop",
-      args: { item, x: Math.round(x), y: Math.round(y) },
-    });
+    const got = (await galaxia.system.apps.handle(this.instance.gatherer, this.instance.id, this.conn, "drop", {
+      args: { item, x: Math.round(x), y: Math.round(y) } as unknown as JSONObject,
+    })) as { value?: unknown } | null;
     return got?.value === true;
   }
 
@@ -309,6 +310,7 @@ export class AppPane {
     this.native = null;
     nativePanes.delete(this);
     nativeSoon();
+    this.gone = true;
     this.base?.close();
     for (const stop of [...this.streams.values()]) stop();
     this.streams.clear();
@@ -552,24 +554,42 @@ export class AppPane {
     return ANSWERS[op](this, a);
   }
 
-  /** The page's own stream of the instance's word: its name and the agents attached to it. (What its backend tells
-   * its panels, and a tool its panel answers, reach the panel over its own connection.) Open once that connection is,
-   * while the pane is. */
+  /** The instance's word, followed on the page's own connection (the system tier's apps.watch): its name and the
+   * agents attached to it, and its close. (What its backend tells its panels, and a tool its panel answers, reach the
+   * panel over its own connection.) Open once that connection is, while the pane is; again a second after it ends --
+   * the platform restarting -- but once the instance is closed. */
   private openBase(): void {
-    if (this.base) return;
-    const p = new URLSearchParams({ ...this.where(), types: "", messages: "1" });
-    const s = stream(`/api/apps/stream?${p}`);
-    s.addEventListener("message", (ev) => {
-      const value = JSON.parse((ev as MessageEvent).data);
-      if (!value || value.ag !== "instance") return;
-      if (value.closed && value.closed !== "group") return this.hooks.closed?.(); // (a group's merge: its move's)
-      if (typeof value.name === "string") {
-        this.instance = { ...this.instance, name: value.name };
-        this.node.setAttribute("aria-label", paneName(this.app, this.instance));
+    if (this.base || this.gone) return;
+    const open = () => {
+      if (this.gone) return;
+      let s;
+      try {
+        s = galaxia.system.apps.watch(this.instance.gatherer, this.instance.id);
+      } catch {
+        setTimeout(open, 1000);
+        return;
       }
-      this.attached = value.attached || [];
-    });
-    this.base = s;
+      this.base = s;
+      let closed = false;
+      s.on((item) => {
+        const value = item as { name?: unknown; attached?: unknown; closed?: unknown };
+        if (value.closed) {
+          closed = true;
+          if (value.closed !== "group") this.hooks.closed?.(); // (a group's merge: its move's)
+          return;
+        }
+        if (typeof value.name === "string") {
+          this.instance = { ...this.instance, name: value.name };
+          this.node.setAttribute("aria-label", paneName(this.app, this.instance));
+        }
+        this.attached = Array.isArray(value.attached) ? (value.attached as string[]) : [];
+      });
+      void s.done.then(() => {
+        if (this.base === s) this.base = null;
+        if (!closed && !this.gone) setTimeout(() => this.openBase(), 1000);
+      });
+    };
+    open();
   }
 
   /** The agents attached to it, as it was last told. */

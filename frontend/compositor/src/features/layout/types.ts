@@ -29,10 +29,8 @@ export type PageHome = Omit<Home, "gatherers"> & { gatherers: Gatherer[] };
 export interface PageState {
   home: PageHome | null;
   selected: At | null;
+  paused: boolean;
 }
-
-/** What a pane's message box sends (Chat's), and whose draft it is. */
-export type ChatSend = ((text: string) => Promise<boolean>) & { draft?: string };
 
 /** An actor's pane (features/page/pane-view.ts's record, core/page/types.ts's Pane): its parts, its actor, and what it
  * shows of it -- and its head watched for its height (heads.ts). */

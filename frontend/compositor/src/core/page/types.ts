@@ -9,9 +9,6 @@ export type At = [string, string];
 /** A session the page started or keeps (sessions.py's). */
 export type PageSession = api.Session;
 
-/** What an actor's turn does now (work.py's summary): what it runs, what it ran last, how its last call ended. */
-export type Work = api.Work;
-
 /** An actor of a gatherer (data.py's), as the home has it -- and the page's key for it, its gatherer and channel
  * (features/layout/seen.ts's takeHome sets it). */
 export type PageActor = api.Actor & { key?: string };
@@ -65,15 +62,6 @@ export interface Pane extends PaneParts {
   size: number;
   /** the view picked */
   view: string;
-  /** Details open beside it */
-  details: boolean;
-  /** what ag recorded of its actor's calls, drawn again as `agentVersion` moves on */
-  agent: AgentCalls | null;
-  agentVersion: number;
-  /** Chat's files feed */
-  files: unknown;
-  /** what its message box sends with: the latest draw's */
-  chatSend: (...args: unknown[]) => Promise<boolean>;
   /** what was last drawn: its view's signature, its head's */
   drawn: { main: string | null; who: string | null };
 }
@@ -115,8 +103,5 @@ export interface PageFields {
   stream: PageStream | null;
 }
 
-/** The page's state as its modules read and write it: its own fields, and its own pane's actor's calls. */
-export interface PageState extends PageFields {
-  agent: AgentCalls | null;
-  agentVersion: number;
-}
+/** The page's state as its modules read and write it: its own fields (core/page/state.ts). */
+export type PageState = PageFields;

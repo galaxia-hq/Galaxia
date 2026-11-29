@@ -1,15 +1,9 @@
 // Each harness as harness_kit describes it (data.py's `harness_info`), by its name, read from the page's home
 // (core/model/harness.ts): the page names none itself. A session that names none is the home's `harness_default`'s.
-import {
-  canChat,
-  harnessLabel,
-  harnessOf,
-  runnableNames as runnableNamesIn,
-  runsHere as runsHereIn,
-} from "../model/harness";
+import { harnessLabel, harnessOf, runnableNames as runnableNamesIn, runsHere as runsHereIn } from "../model/harness";
 import { svgEl } from "./dom";
 import { state } from "./state";
-import type { PageActor, PageHarness } from "./types";
+import type { PageHarness } from "./types";
 
 type Home = Parameters<typeof harnessOf>[0];
 const home = (): Home => state.home as unknown as Home;
@@ -65,7 +59,5 @@ export const harnessBadge = (h: string | null | undefined): SVGSVGElement => har
 // other process has it open (data.py's `chattable`).
 /** Whether the platform runs harness `h`. */
 export const runsHere = (h: string | null | undefined): boolean => runsHereIn(home(), h);
-/** Whether actor `a` can be messaged here. */
-export const hasChat = (a: PageActor | null | undefined): boolean => canChat(home(), a);
 /** The harnesses the platform runs, by their names for a person: "Claude Code, Codex or Antigravity". */
 export const runnableNames = (join: string): string => runnableNamesIn(home(), join);
