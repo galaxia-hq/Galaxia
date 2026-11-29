@@ -1,8 +1,8 @@
 // The conversation kept where the reader has it: at its end as its box changes size and as what it holds grows, if they
 // had it there; further up, the same turn at the same place -- as the box is resized, hidden and shown, taken from the
-// page and put back, or made again for its actor -- whatever scrolls the browser and the list make meanwhile.
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { END_PX, HOLD_MS, followContent, followEnd, isAtEnd, placeAt, placeOf, placed, unfollow } from "./follow";
+// page and put back, or made again for its actor -- whatever scrolls the browser and the list make as it is.
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { END_PX, followContent, followEnd, isAtEnd, placeAt, placeOf, placed, unfollow } from "./follow";
 
 // jsdom lays nothing out: each box's sizes set by hand, its turns laid out from their heights (taller as the box is
 // narrower), and its size changes told by hand
@@ -75,25 +75,10 @@ function box(key = `g\0a${++made}`): Box {
   n.sized(500); // (its first size told)
   return n;
 }
-/** The reader's own scroll: their wheel in the frame, then the box scrolled. */
-function wheeled(n: Box, top: number) {
-  document.dispatchEvent(new Event("wheel"));
-  n.scrolled(top);
-}
-/** Time past the hold a box is in once sized: a scroll that is not the reader's moves its place again. */
-const holdOver = () => vi.advanceTimersByTime(HOLD_MS + 50);
-/** A frame on: what is held put back. */
-const frame = () => vi.advanceTimersByTime(17);
-
 let n: Box;
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "requestAnimationFrame", "performance"] });
   document.body.innerHTML = "";
   n = box();
-  holdOver();
-});
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("at its end", () => {
@@ -149,35 +134,27 @@ describe("further up", () => {
 
   it("is where the reader left it when its frame, shown again, passes through another size first", () => {
     n.scrolled(650);
-    // its frame hidden, laying nothing out (its box not told), shown at a passing size -- its window resized, then the
-    // browser and the list moving what is in sight as they lay it out so -- and at its own size again: no change of
-    // its box's to tell, but its window's
+    // its frame hidden, laying nothing out (its box not told), shown at a passing size -- laid out so, the browser and
+    // the list moving what is in sight, before its window's resize is told -- then back at its own size, moved again as
+    // it is laid out: no change of its box's to tell, but its window's
     n.sized(150, 20, false);
-    window.dispatchEvent(new Event("resize"));
     n.scrolled(4000);
-    n.sized(500, 800, false);
     window.dispatchEvent(new Event("resize"));
+    n.sized(500, 800, false);
     n.scrolled(400);
-    frame();
+    window.dispatchEvent(new Event("resize"));
     expect(n.yOf(3)).toBe(-50);
     expect(placeOf(`g\0a${made}`)).toEqual({ end: false, turn: 3, y: -50 });
   });
 
-  it("is moved by the reader's own scroll alone while it is held where it was put back", () => {
+  it("is not moved by a scroll of the box laid out at a size it was not told, but by one at its size", () => {
     n.scrolled(650);
-    n.sized(400); // put back, and held a moment
-    n.scrolled(300); // not the reader's: the list's, say, as it measures what it holds
-    frame();
+    n.sized(400, 800, false); // (shorter: its size not told yet)
+    n.scrolled(300);
+    n.sized(400); // told now: put back
     expect(n.yOf(3)).toBe(-50);
-    wheeled(n, 900);
-    n.sized(400);
-    expect(n.yOf(4)).toBe(-100); // where the reader went
-  });
-
-  it("is moved by a scroll that is not the reader's once the box holds still", () => {
-    n.scrolled(650);
-    n.scrolled(900); // the browser's find, say
-    n.sized(400);
+    n.scrolled(900); // the reader's, or the browser's find
+    n.sized(500);
     expect(n.yOf(4)).toBe(-100);
   });
 

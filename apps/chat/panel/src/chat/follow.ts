@@ -13,17 +13,10 @@
 // it, as keepingPlace has it, else the first turn whose bottom is in sight and how far below the box's top that turn's
 // top is -- or where Chat itself put it (`placed`, `placeAt`: the end, a turn picked brought to its top, a message kept
 // where it was as its turn folded). A turn, not a number of pixels: put back, its box's width and what is drawn above it
-// may have changed. Put back as the box is sized (shown, put back on the page, resized), and held there a moment after
-// (HOLD_MS), as what it holds is measured again at its size and react-virtuoso puts on the page what is in sight. Only
-// a scroll of a box laid out at the size it was last told moves it -- not those the browser and react-virtuoso make as
-// the box is hidden, shown at a passing size or put back on the page, before its size is told -- and while it is held,
-// only one the reader makes: that follows their wheel, finger, key or press in the frame.
+// may have changed. Put back as the box is sized: shown, put back on the page, resized. Only a scroll of a box laid out
+// at the size it was last told moves it -- not those the browser and react-virtuoso make as the box is hidden, shown at
+// a passing size or put back on the page, before its size is told: the place would be taken from where they left it.
 export const END_PX = 40;
-/** How long after its box is sized the place is put back again, as what it holds changes size. */
-export const HOLD_MS = 400;
-/** How long after the reader's wheel, touch, key or press a scroll of the box is taken to be theirs (a key's smooth
- * scroll, a wheel's run on); a pointer held down, as long as it is (the scrollbar dragged, a selection carried). */
-export const READER_MS = 600;
 
 /** Where the reader is in a conversation: at its end; or turn `turn`'s top `y` pixels below the box's top (above it: less
  * than 0); or, no turn drawn in it (the actor waving hello), scrolled `y` pixels down. */
@@ -36,9 +29,6 @@ interface Box {
   size: string | null;
   /** turn `n` brought `y` below the top where it is not drawn (Turns.tsx: react-virtuoso's scrollToIndex) */
   bring: ((n: number, y: number) => void) | null;
-  /** until when it is put back again as what it holds changes size (performance.now()'s), and on each frame (`holding`) */
-  holdTill: number;
-  holding: boolean;
 }
 const boxes = new WeakMap<Element, Box>();
 const listened = new WeakSet<Element>();
@@ -60,57 +50,36 @@ function measure(n: HTMLElement): Place {
   return { end: false, turn: null, y: n.scrollTop };
 }
 
-/** `n` put at `place`, if it is laid out -- brought there where its turn is not drawn (`bring`). */
-function putAt(n: HTMLElement, place: Place, bring = true): void {
+/** `n` put at `place`, if it is laid out -- brought there where its turn is not drawn. */
+function putAt(n: HTMLElement, place: Place): void {
   if (!sizeOf(n)) return;
   if (place.end) n.scrollTop = n.scrollHeight;
   else if (place.turn === null) n.scrollTop = place.y;
   else {
     const t = turnOf(n, place.turn);
     if (t) n.scrollTop += t.getBoundingClientRect().top - n.getBoundingClientRect().top - place.y;
-    else if (bring) boxes.get(n)?.bring?.(place.turn, place.y);
+    else boxes.get(n)?.bring?.(place.turn, place.y);
   }
 }
-
-// The reader's own: when they last wheeled, touched, typed or pressed in this frame, and whether a pointer is held down.
-// A scroll of a box soon after is theirs.
-let readAt = -Infinity,
-  pressing = false;
-function listenForReader(): void {
-  const read = () => (readAt = performance.now());
-  const opts = { capture: true, passive: true };
-  for (const t of ["wheel", "touchstart", "touchmove", "keydown"]) document.addEventListener(t, read, opts);
-  document.addEventListener("pointerdown", () => ((pressing = true), read()), opts);
-  for (const t of ["pointerup", "pointercancel"])
-    document.addEventListener(t, () => ((pressing = false), read()), opts);
-}
-const readerScrolls = () => pressing || performance.now() - readAt < READER_MS;
 
 function scrolled(n: HTMLElement) {
   const b = boxes.get(n);
   // in a box laid out at the size it was last told (one shown, put back or resized just now is put back as its size's
-  // change is told, which comes after its scroll); while it is held there, the reader's alone
-  if (!b || !b.size || sizeOf(n) !== b.size) return;
-  const reader = readerScrolls();
-  if (!reader && performance.now() < b.holdTill) return;
-  places.set(b.key, measure(n));
-  if (reader) b.holdTill = 0; // (the reader moved it: not put back to where it was)
+  // change is told, which comes after its scroll)
+  if (b && b.size && sizeOf(n) === b.size) places.set(b.key, measure(n));
 }
 
 function resized(seen: ResizeObserverEntry[]) {
   for (const { target } of seen) {
     const box = holds.get(target);
-    if (box) {
+    if (box)
       keepEnd(box); // what it holds grew or shrank
-      const b = boxes.get(box),
-        place = b && places.get(b.key);
-      if (b && place && !place.end && performance.now() < b.holdTill) putAt(box, place, false);
-    } else sized(target as HTMLElement);
+    else sized(target as HTMLElement);
   }
 }
 
-/** Box `n` laid out at the size it has now: put at its place, and held there a moment, if that size is another than it
- * was last told -- or, `again`, whatever it is. Hidden, or taken from the page: its place kept as it is till it is shown. */
+/** Box `n` laid out at the size it has now: put at its place, if that size is another than it was last told -- or,
+ * `again`, whatever it is. Hidden, or taken from the page: its place kept as it is till it is shown. */
 function sized(n: HTMLElement, again = false) {
   const b = boxes.get(n);
   if (!b) return;
@@ -118,10 +87,7 @@ function sized(n: HTMLElement, again = false) {
   if (size === b.size && !again) return;
   b.size = size;
   const place = places.get(b.key);
-  if (!size || !place) return;
-  putAt(n, place);
-  b.holdTill = performance.now() + HOLD_MS;
-  holdOn(n, b);
+  if (size && place) putAt(n, place);
 }
 
 // The frame's window resized: each box put at its place again, whether or not its own size is another now. A frame put
@@ -137,38 +103,17 @@ function windowResized() {
   }
 }
 
-/** The place put back on each frame after `n` is sized, while it is held: what it holds measured again at its size,
- * react-virtuoso putting on the page what is in sight. */
-function holdOn(n: HTMLElement, b: Box) {
-  if (b.holding || typeof requestAnimationFrame === "undefined") return;
-  b.holding = true;
-  const frame = () => {
-    const place = places.get(b.key);
-    if (!place || performance.now() >= b.holdTill || !sizeOf(n)) {
-      b.holding = false;
-      return;
-    }
-    putAt(n, place, false);
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
-}
-
 /** Where Chat has just put `node` -- the end, a turn brought into view, a message kept where it was -- as a scroll the
  * reader made would say. */
 export function placed(node: HTMLElement): void {
   const b = boxes.get(node);
-  if (!b || !sizeOf(node)) return;
-  places.set(b.key, measure(node));
-  b.holdTill = 0;
+  if (b && sizeOf(node)) places.set(b.key, measure(node));
 }
 
 /** Where Chat is putting `node` -- the end, a turn at a place -- before it is there: react-virtuoso brings it. */
 export function placeAt(node: HTMLElement, place: Place): void {
   const b = boxes.get(node);
-  if (!b) return;
-  places.set(b.key, place);
-  b.holdTill = 0;
+  if (b) places.set(b.key, place);
 }
 
 /** The place kept for actor `key` (null: none yet -- not shown in this frame). */
@@ -191,7 +136,7 @@ export function keepEnd(node: HTMLElement): void {
 export function followEnd(node: HTMLElement, key: string, bring: Box["bring"] = null): void {
   const b = boxes.get(node);
   if (b) Object.assign(b, { key, bring });
-  else boxes.set(node, { key, size: null, bring, holdTill: 0, holding: false }); // (put at its place, if any, once sized)
+  else boxes.set(node, { key, size: null, bring }); // (put at its actor's place, if it has one, once sized)
   if (!listened.has(node)) {
     listened.add(node);
     node.addEventListener("scroll", () => scrolled(node), { passive: true });
@@ -201,11 +146,10 @@ export function followEnd(node: HTMLElement, key: string, bring: Box["bring"] = 
   watch().observe(node);
 }
 
-/** The boxes' and their parts' sizes watched, the frame's window's, and the reader's doings: from the first box on. */
+/** The boxes' and their parts' sizes watched, and the frame's window's: from the first box on. */
 function watch(): ResizeObserver {
   if (sizes) return sizes;
   sizes = new ResizeObserver(resized);
-  listenForReader();
   window.addEventListener("resize", windowResized);
   return sizes;
 }
