@@ -11,7 +11,8 @@
 //   pnpm e2e --project=webkit     in one (chromium, firefox, webkit: the host's tests; chromium-bare, ...: the host
 //                                 with no app). Each app's own browser tests are in its repository, and the file
 //                                 editor's in galaxia-fileedit's
-//   pnpm e2e:update               write the screenshots again, after a change meant to change them (Chromium's)
+//   pnpm e2e:update               write the screenshots again, after a change meant to change them (Chromium's), on
+//                                 what scripts/e2e.mjs builds
 //   PW_CHANNEL=chrome pnpm e2e    Chromium's in the installed Google Chrome, without Playwright's own browser
 //
 // Chromium's page as shipped: each app's panel in a process of its own (api/apps.py's Origin-Agent-Cluster) -- but for
