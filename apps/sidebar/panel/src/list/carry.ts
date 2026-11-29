@@ -14,6 +14,7 @@
 import { parse as parseKey } from "@galaxia/ui/home/keys";
 import { galaxia } from "../frame/features";
 import { carriedIn, draggedWith, endDrag, listDrag } from "./drag";
+import { pressOver } from "./pressed";
 import { S } from "./link";
 import { actorTitle } from "./tasks";
 import type { Gatherer } from "./types";
@@ -156,6 +157,7 @@ function begin(ev: PointerEvent): void {
   document.body.classList.add("carrying");
   document.getSelection()?.removeAllRanges();
   fire("dragstart", p.node, x, y, p.over.data, null);
+  pressOver(); // (picked up from what was pressed: what came meanwhile drawn now -- pressed.ts)
   const item = itemOf();
   if (!item) return over(false); // (nothing picked up)
   overAt(p.over, x, y);
