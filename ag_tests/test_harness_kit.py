@@ -31,8 +31,8 @@ def item(role, text):
 class SeparateTest(unittest.TestCase):
     #: The modules of a harness's folder that run the context manager: in its hook server, or as a policy reads its
     #: adaptor. All else of the harnesses -- each one's facts, its class, its launch, the one launch path, the stub --
-    #: is the standard library's and its own alone (the launch path asks the context code, ag's, only inside functions,
-    #: never as it is imported).
+    #: is the standard library's, core's (galaxia/core: the standard library alone too) and its own alone (the launch
+    #: path asks the context code, ag's, only inside functions, never as it is imported).
     CONTEXT_SIDE = ("adaptor.py", "hook.py")
 
     def test_it_imports_nothing_but_the_standard_library_and_itself(self):
@@ -51,8 +51,9 @@ class SeparateTest(unittest.TestCase):
                         [node.module or ""] if isinstance(node, ast.ImportFrom) and not node.level else []
                     for m in mods:
                         rel = os.path.relpath(path, root)
-                        if m.startswith("galaxia.agents.harnesses"):
-                            continue
+                        if m.startswith("galaxia.agents.harnesses") or m.split(".")[:2] == ["galaxia", "core"]:
+                            continue                    # (core: the standard library alone too -- the supervisor's
+                            #                             client, the home's layout: hook_servers.py, the stub)
                         if m.split(".")[0] == "ag" and id(node) not in top_level and name == "launching.py":
                             continue                    # the context code, asked as a run is launched
                         self.assertIn(m.split(".")[0], sys.stdlib_module_names, f"{rel} imports {m}")
