@@ -2069,6 +2069,47 @@ the other tab's actor in Chat's frame; each move of the bar between two panes to
 pane at its new width; the page's own JS heap once settled), and every shipped panel open (tests/probe/busy_app.py
 --memory: the renderers' count and footprint).
 
+As built (step 12, phase 1: what nothing reaches, gone): **the compositor's dead parts removed, 1,300 lines**, each
+item of the survey's first point: features/page's patch.ts, place.ts, box.ts, panel.ts and the layout's five
+`L.panel.connect()`, data.ts's redrawList and its hold after a key in a box the page no longer has, main-view.ts's
+renderMain and drawPanes, pane-view.ts's drawingPane, drawingIn, paneBox, paneOf, paneKey (the focus given a pane's box
+is its Chat frame's alone: there is no box of the page's); the pane record's and the state's old Chat fields and
+select()'s; `PANE`; core/ui's frame.tsx and node.tsx; core/page/code.ts; core/model/items.ts; `usePlatform` (Markdown's
+reply blocks read `usePage`'s home); TanStack Query's client and provider and the compositor's unused dependencies
+(@tanstack/react-query, @radix-ui/react-dialog, -popover, -radio-group); new-tab.ts's start-place rules of the page's
+own start boxes (startPlace, realGroups, ntGroup: where things start is the Launcher's and the Sidebar's to decide,
+from the pick the page keeps); layout/gone.ts (the list's discard, the Sidebar's now); the registry's members no
+feature called (17 of the layout's, 9 of the shell's 12, the home's seenAt, the apps' named, the contributions'
+badges and palette) and what only they reached; core/api/types.ts's names but the 17 the page reads, testing.ts's 26
+makers no test uses; dom.ts's, icons.ts's, harness.ts's and home.ts's helpers no module uses; the helpers' barrel
+holding what the layout reads of it. Nothing the reader sees changed, nor any request the page makes. **The frames'
+test** (e2e/frames-kept.spec.ts) landed with it. Measured (main 239e126a -> phase 1, each its page built, side by side
+in Chrome on the browser tests' home, a round of each in turn, medians (p90), ms; the machine shared, its load 6-8):
+the first draw after a page load (panel_start_speed.py, 9 rounds; its load without ?sidebar waited for the page's own
+list, gone since step 11's switch, and timed out every round: it waits for the Sidebar's rows there now) -- the tab bar
+68.6 (73.3) -> 66.7 (70.1), the Sidebar's rows 115.9 (121.6) -> 116.0 (119.9), Chat's pane 209.5 (216) -> 208.4 (212),
+a new tab's box 30.6 -> 30.6, the Monitor 18.4 -> 18.4, Settings 65.2 -> 65.3; a screen tab switched to Chat showing
+its actor (layout_speed.py, 9 rounds of 6) 14.2 (15.8) -> 13.7 (15.9); a move of the bar between two panes to the frame
+with the pane at its new width (9 rounds of 12) 11.6 (17.3) -> 12.5 (15.7), means 11.9 -> 12.7 -- where in its frame a
+move lands decides most of it (7-15 ms), the drag's code untouched; the page's JS heap 13.0 -> 12.8 MB; every shipped
+panel open (busy_app.py --memory, 3 rounds): 10 renderers either way, 386.7 -> 385.5 MB.
+
+As built (step 12, phase 2, begun: the two routes no test outside Galaxia fakes): **an app's setting and an
+instance's word on the page's own connection.** The settings panel's picks that are apps' settings (Notifications'
+choices, Chat's earlier turns) are kept by `apps.choose` (in place of POST /api/apps/settings), and a panel's pane
+follows its instance's word -- its name, the agents attached, its close -- by `apps.watch` (in place of
+/api/apps/stream on the /api/ws multiplexer), opened once its panel's connection is, again a second after it ends but
+once the instance is closed; both routes stay, the harness's, `ag apps`', the tests' own requests. The browser tests
+that waited on those requests wait on the calls (notices.spec's `heed`: apps.choose answered; layout-move.spec's
+reload: the Notepad's apps.watch open). Left of phase 2 (each needs Galaxia's shipped test helpers and the app
+repositories' tests moved with it): `apps.open` (links.spec fakes POST /api/apps/open; so do galaxia-files'
+e2e/files-home.ts and galaxia-latex's e2e/latex-home.ts), the apps found and a group's instances (`apps.list`: four
+spec files and galaxia-browser's e2e/browser-home.ts fake /api/apps?gatherer=), and a handler's call (`apps.handle`,
+which answers nothing where the page's drop needs whether the panel took it -- the call to answer the handler's
+value first -- and whose fake, the shipped fakePanelSocket, then routes the page's own connection beside
+galaxiaRouted).
+
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
