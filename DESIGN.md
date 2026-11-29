@@ -3527,6 +3527,18 @@ As built (step 19b, phase 3 begun: the view):
   (the registry, the follower). Every AgentAPI read is one call of a view function, but the History view's layout
   (`outline`, `search`, `history_text`), still its own until it moves to Chat's backend, and the folders' (phase 4).
   A name typed into a terminal once the home's read shows its turn over is the api's, apart from the read.
+- *Live update*: the same one command, `galaxia restart --agents --context --hooks --web`, the supervisor unchanged
+  (its specs name galaxia.agents.service and galaxia.agents.context.server, which did not move); AgentAPI's protocol
+  stays 4. A pull leaves agent_layer/'s and home_kit/'s `__pycache__` folders behind: harmless, nothing imports them.
+  Rehearsed (step19b/rehearse/out3a.json): the supervisor and the agent's process the same, its terminal echoing, the
+  edit guard run by its old path refusing as the platform said.
+- *Measured* against phases 1-2 (two quieter rounds, the same harness as above): an agent's row 0.13-0.15 -> 0.12-0.13
+  ms, every agent 2.7-2.9 -> 2.5-2.6 ms, the home read warm 4.6-6.6 -> 4.9-5.8 s; an agent's start to a usable pane
+  9.8-10.3 -> 9.2-10.1 ms, the first model call to its upstream 97-127 -> 99-100 ms, an event stored to its stream
+  woken 35.4-35.6 -> 34.5-36.4 ms; Chat's first open of the longest session warm 71-78 -> 73-83 ms, each page after
+  17-19 -> 19-22 ms, the biggest body whole 1.7-3.0 -> 1.9-2.3 ms, an update told and read 1.3-2.2 -> 1.7-2.9 ms (a
+  process's first read, cold, 86-602 -> 354-414 ms: the disk's cache) -- the reads' code the same, called through
+  the view.
 
 ### Apps: the contract (protocol 1.3)
 
