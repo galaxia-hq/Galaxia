@@ -33,7 +33,7 @@ export type PageGalaxia = Pick<GalaxiaFirstParty, "protocol" | "has" | "system">
   readonly agents: Pick<GalaxiaFirstParty["agents"], "harnesses">;
 };
 
-/** The calls the page's connection serves (its hello says so too): what a fake of it serves (core/api/testing.ts). */
+/** The calls the page's connection serves (its hello says so too): what a fake of it serves (core/galaxia/testing.ts). */
 export const PAGE_CALLS: readonly string[] = [...new Set([...Object.keys(SYSTEM), ...PAGE_PUBLIC])].sort();
 
 /** The page's connection: a WebSocket to its own origin's /_galaxia/ws; `gone`, told each time it goes. */

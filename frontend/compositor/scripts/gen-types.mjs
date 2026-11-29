@@ -1,8 +1,9 @@
-// The page's types of what the server answers (src/core/api/types.gen.ts, and Chat's panel's copy), generated from the
+// The page's types of what the server answers (src/core/model/schema.gen.ts: those the page reads, PAGE_READS; and
+// Chat's panel's and the Sidebar's copies, whole), generated from the
 // server's OpenAPI schema --
 // FastAPI's, from each route's parameters and `response_model` (application_layer/server/models.py): `python -m application_layer.server
 // --openapi`, no server started -- by openapi-typescript, and formatted as Prettier formats the rest. The page names
-// them through core/api/types.ts, so a change of the server's that breaks what the page reads fails `tsc` where it is
+// them through core/model/types.ts, so a change of the server's that breaks what the page reads fails `tsc` where it is
 // read (application_layer/server/DESIGN.md, B2).
 //
 //   pnpm gen:types      write the file
@@ -17,7 +18,7 @@ import openapiTS, { astToString } from "openapi-typescript";
 import * as prettier from "prettier";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
-const OUT = path.resolve(import.meta.dirname, "../src/core/api/types.gen.ts");
+const OUT = path.resolve(import.meta.dirname, "../src/core/model/schema.gen.ts");
 // the same, for Chat's panel (apps/chat/panel: the agent pane, a first party app's) and the Sidebar's (apps/sidebar/
 // panel: the list), which read what their system calls answer -- the same models -- by the same names
 const OUTS = [
@@ -42,16 +43,58 @@ function schema() {
   return JSON.parse(out);
 }
 
-async function generated() {
+/** The schemas the page reads (src/core/model/types.ts names them): its file holds those and what they refer to alone --
+ * no route's, none of what the page reads no more (an actor's views are Chat's panel's). */
+const PAGE_READS = [
+  "Failed",
+  "Home",
+  "HomePatch",
+  "HomeChange",
+  "Gatherer",
+  "Actor",
+  "Session",
+  "Ask",
+  "AppNotices",
+  "Folder",
+  "Tasks",
+  "HarnessInfo",
+  "Agent",
+  "Item",
+  "Apps",
+  "AppListed",
+  "Instance",
+];
+
+/** The schema with its components' schemas `names` and those they refer to, on and on, alone; no paths. */
+function only(full, names) {
+  const all = full.components.schemas;
+  const kept = new Set();
+  const visit = (name) => {
+    if (kept.has(name) || !all[name]) return;
+    kept.add(name);
+    const refs = JSON.stringify(all[name]).matchAll(/"#\/components\/schemas\/([^"]+)"/g);
+    for (const [, ref] of refs) visit(ref);
+  };
+  names.forEach(visit);
+  const schemas = Object.fromEntries(Object.entries(all).filter(([name]) => kept.has(name)));
+  return { ...full, paths: {}, components: { schemas } };
+}
+
+async function generated(source) {
   // a field the schema does not require is optional (`?`), a default or not: the models fill nothing in
-  const ast = await openapiTS(schema(), { defaultNonNullable: false });
+  const ast = await openapiTS(source, { defaultNonNullable: false });
   const options = { ...(await prettier.resolveConfig(OUT)), filepath: OUT };
   return prettier.format(HEAD + astToString(ast), options);
 }
 
-const text = await generated();
+const full = schema();
+const texts = new Map([
+  [OUT, await generated(only(full, PAGE_READS))],
+  ...(await Promise.all(OUTS.slice(1).map(async (out) => [out, await generated(full)]))),
+]);
 if (process.argv.includes("--check")) {
   for (const out of OUTS) {
+    const text = texts.get(out);
     const there = fs.existsSync(out) ? fs.readFileSync(out, "utf8") : "";
     if (there !== text) {
       console.error(
@@ -61,5 +104,5 @@ if (process.argv.includes("--check")) {
     }
   }
 } else {
-  for (const out of OUTS) fs.writeFileSync(out, text);
+  for (const out of OUTS) fs.writeFileSync(out, texts.get(out));
 }

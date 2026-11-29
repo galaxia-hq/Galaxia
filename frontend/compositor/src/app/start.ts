@@ -9,7 +9,7 @@
 // actors is the Sidebar's, apps/sidebar: the side slot's app, in its frame.)
 import "../features/apps/host";
 import "../features/layout/work";
-import { pageConnection, pageGalaxia } from "../core/api/galaxia";
+import { pageConnection, pageGalaxia } from "../core/galaxia/galaxia";
 import { galaxia, provide } from "../core/features";
 import { markdown } from "@galaxia/ui/md";
 import "../styles";

@@ -4,7 +4,7 @@
 // group), one opened (apps.open); which take an intent (one started with an agent of its own: the system tier's
 // apps.start). The host's (host.ts re-exports them: the other features' `appHost`).
 import type { JSONObject } from "@galaxia/kit/galaxia";
-import type { AppListed, Apps, Instance } from "../../core/api/types";
+import type { AppListed, Apps, Instance } from "../../core/model/types";
 import { galaxia } from "../../core/features";
 
 type AppInfo = AppListed;

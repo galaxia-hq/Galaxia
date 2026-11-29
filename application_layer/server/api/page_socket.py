@@ -5,7 +5,7 @@ page's @galaxia/protocol Connection), dispatched by the one dispatcher and capab
 through (apps/calls.py's `serve`, apps/capabilities.py's `check`), as a principal of its own: the compositor
 (apps/compositor.py) -- Galaxia's own, trusted as a first party app: the system tier's calls and the public calls that
 need no instance, bound to no instance unless a call names one. The page's `galaxia` object is made over it
-(frontend/compositor/src/core/api/galaxia.ts), so a feature of the page written against it is written as a first party
+(frontend/compositor/src/core/galaxia/galaxia.ts), so a feature of the page written against it is written as a first party
 panel is: moving it into a frame is a change of transport, not a rewrite.
 
 Checked as the page's own routes are: only the platform's own page (`own_page`, as its stream socket /api/ws checks

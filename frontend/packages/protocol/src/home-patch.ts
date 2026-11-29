@@ -1,9 +1,8 @@
-// The home's patches (application_layer/server/sync), as a follower of the home makes them -- the page's stream, and the
-// system tier's home.watch ({v, base, changes}: the page, the shell's apps) alike: `applyHomePatch(home, changes)` makes
-// the home of a patch's version from the home of its base, as the server's `apply` does
-// (application_layer/server/sync/patch.py) -- tested on the same cases (the page's
-// core/api/fixtures/home-patches.json, written by tests/test_sync_patch.py: its core/api/home-patch.test.ts). What no
-// change reached is kept as it was, the same objects; neither `home` nor `changes` is changed.
+// The home's patches (application_layer/server/sync), as a follower of the home makes them -- the system tier's
+// home.watch ({v, base, changes}: the page, the shell's apps): `applyHomePatch(home, changes)` makes the home of a
+// patch's version from the home of its base, as the server's `apply` does (application_layer/server/sync/patch.py) --
+// tested on the same cases (fixtures/home-patches.json, written by tests/test_sync_patch.py: home-patch.test.ts). What
+// no change reached is kept as it was, the same objects; neither `home` nor `changes` is changed.
 //
 // The home is records, each known by its kind and id -- the keys on the way to it from the home: a group by its name,
 // an agent by its group's name and its channel. A change is one record's: `set` and `unset` (some of its own fields,
