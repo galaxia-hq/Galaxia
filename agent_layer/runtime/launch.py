@@ -35,7 +35,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
 from galaxia.agents import harnesses
-from galaxia.agents.harnesses import launching
+from galaxia.agents.harnesses import launching, stub
 from agent_layer.api import environment
 from agent_layer.api.contributions import EDIT
 from agent_layer.api.types import COORDINATOR, Contributions, ToolServer
@@ -171,7 +171,8 @@ def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     -- that session's own variables (PARENT_SESSION), and its API pointed at a hook server (HOOKED), which a launch
     refuses to hook again -- and with ag's home Galaxia's (<galaxia home>/ag: AG_HOME), and Galaxia's named
     (GALAXIA_HOME), so that `ag` and `galaxia` run in it are on the platform's home. Where Galaxia has its own ag
-    (`own_ag`), that ag is the agent's too: first on its PATH (`ag_folder`), and nothing of another ag's on its
+    (`own_ag`) and no stub stands in for the harnesses (GALAXIA_STUB_HARNESS: as AG_COMMAND before), that ag is the
+    agent's too: first on its PATH (`ag_folder`), and nothing of another ag's on its
     PYTHONPATH (`_another_ag`), which the agent's ag would import first -- the rest of it kept, the daemon's own folder
     first (client.py's `start_daemon`: what ag's process imports of Galaxia's: the apps' pollers), which holds this ag
     itself where Galaxia is installed editable."""
@@ -188,7 +189,7 @@ def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
             env.pop(name)
     env["AG_HOME"] = home.HOME
     env["GALAXIA_HOME"] = home.GALAXIA
-    own = own_ag()
+    own = None if stub.on() else own_ag()       # the stub in every harness's place: no agent runs an ag of its own
     if not own:
         return env
     held = [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p]

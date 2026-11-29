@@ -20,7 +20,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from home_kit import own, store  # noqa: E402
+from home_kit import store  # noqa: E402
 from application_layer.server import application_side, avatars, hiding, saved, seen, server, tasks, titles  # noqa: E402
 from application_layer.server import store as application_store  # noqa: E402
 from application_layer.server.apps import organize  # noqa: E402
@@ -360,7 +360,7 @@ class AgentTest(SessionsBase):
         self.assertNotIn("ANTHROPIC_BASE_URL", env)
         self.assertNotIn("CLAUDECODE", env)
         self.assertNotIn("CLAUDE_CODE_SESSION_ID", env)
-        self.assertEqual((env["PATH"], env["AG_HOME"]), (f"{own.bin_folder()}:/bin", platform_home.HOME))  # its ag first
+        self.assertEqual((env["PATH"], env["AG_HOME"]), ("/bin", platform_home.HOME))   # (the stub here: no ag of its own)
         mine = sessions.agent_env({"ANTHROPIC_BASE_URL": "https://gateway.example.com"})   # the user's own: kept
         self.assertEqual(mine["ANTHROPIC_BASE_URL"], "https://gateway.example.com")
         agy = sessions.agent_env({"GOOGLE_GEMINI_BASE_URL": "http://127.0.0.1:4213/h/g/l/256000"})   # any harness's
@@ -372,7 +372,7 @@ class AgentTest(SessionsBase):
         env = sessions.agent_env(inside)
         for v in ("CODEX_THREAD_ID", "CODEX_TOOL_CALL_ID", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED"):
             self.assertNotIn(v, env)
-        self.assertEqual(env["PATH"], f"{own.bin_folder()}:/bin")
+        self.assertEqual(env["PATH"], "/bin")
 
 
 @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
