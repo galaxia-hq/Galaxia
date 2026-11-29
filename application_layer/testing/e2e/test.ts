@@ -29,6 +29,9 @@ export const test = base.extend({
       if (!RESIZE_NOTICE.test(err.message)) errors.push(err.message);
     });
     await readOrigins(page);
+    // the page's own connection routed from the start (connection.ts): what a helper adds to it later takes the
+    // connection the page has open then, not only the next one
+    await pageRouted(page);
     await use(page);
     try {
       expect(errors, "errors thrown in the page").toEqual([]);
