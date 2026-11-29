@@ -1,7 +1,17 @@
 // A screen tab's map (tab-map.ts): the tab shown's panels as shares of the box round them; a map kept drawn while it
 // holds just the tab's tasks (by their keys now), else a box per task; each task's state on its lead's box.
 import { describe, expect, it } from "vitest";
-import { cellsFor, drawMap, drawnCells, sameMap, snapshot, type Cell } from "./tab-map";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { cellsFor, drawnCells, sameMap, snapshot, type Cell, type Drawn } from "./tab-map";
+import { TabMap } from "./TabBar";
+
+/** A map as the bar draws it (TabBar.tsx's TabMap). */
+function drawMap(cells: Drawn[]): HTMLElement {
+  const box = document.createElement("div");
+  flushSync(() => createRoot(box).render(<TabMap cells={cells} page={false} />));
+  return box.firstElementChild as HTMLElement;
+}
 
 const cell = (item: string, key: string, x: number, y: number, w: number, h: number): Cell => ({
   item,
@@ -77,7 +87,7 @@ describe("a screen tab's map", () => {
       mark: "",
       title: "",
     });
-    const map = drawMap([d(0, 0.5), d(0.5, 0.2), d(0.7, 0.3, 0.01)], () => document.createElement("i"));
+    const map = drawMap([d(0, 0.5), d(0.5, 0.2), d(0.7, 0.3, 0.01)]);
     const boxes = [...map.children] as HTMLElement[];
     expect(boxes.map((b) => [b.style.left, b.style.width, b.style.height])).toEqual([
       ["1px", "17px", "19px"],

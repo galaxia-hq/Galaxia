@@ -30,8 +30,8 @@ export interface Drawn {
 
 // the map's inside (place.css's .lay-map, less its frame and a hair all round), in px
 const IN_W = 36,
-  IN_H = 20,
-  FACE = 14, // a face at most, in a box
+  IN_H = 20;
+export const FACE = 14, // a face at most, in a box
   FACE_LEAST = 7; // a box with less room shows its hue alone
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
 
@@ -103,53 +103,12 @@ export function drawnCells(
   });
 }
 
-// a box's corners in the map, in whole px (its inside's): as drawMap draws it
-function corners(c: { x: number; y: number; w: number; h: number }): number[] {
+/** A box's corners in the map, in whole px (its inside's): as the bar draws it (TabBar.tsx's TabMap). */
+export function corners(c: { x: number; y: number; w: number; h: number }): number[] {
   return [c.x * IN_W, c.y * IN_H, (c.x + c.w) * IN_W, (c.y + c.h) * IN_H].map(Math.round);
 }
 /** Whether two maps look the same: the same panels, each box on the same pixels. */
 export function sameMap(a: Cell[], b: Cell[]): boolean {
   const look = (m: Cell[]): string => JSON.stringify(m.map((c) => [c.item, c.key, ...corners(c)]));
   return look(a) === look(b);
-}
-
-/** The map drawn: each box where it is, a hair apart from the next; its face (or mark) in it if there is room; its
- * task's state marked at its corner (`mark` draws it). */
-export function drawMap(cells: Drawn[], mark: (m: string) => HTMLElement): HTMLElement {
-  const map = document.createElement("span");
-  map.className = "lay-map";
-  for (const c of cells) {
-    const [x0, y0, x1, y1] = corners(c);
-    const x = 1 + x0,
-      y = 1 + y0,
-      w = Math.max(2, x1 - x0 - 1),
-      h = Math.max(2, y1 - y0 - 1);
-    const box = document.createElement("span");
-    box.className = c.app ? "lay-mcell app" : "lay-mcell";
-    Object.assign(box.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
-    if (c.hue) box.style.setProperty("--hue", c.hue);
-    const size = Math.min(FACE, Math.min(w, h) - 2);
-    if (c.src && size >= FACE_LEAST) {
-      const img = document.createElement("img");
-      Object.assign(img, { src: c.src, alt: "", draggable: false });
-      img.style.width = img.style.height = `${size}px`;
-      box.append(img);
-    }
-    if (c.title) box.title = c.title;
-    if (c.mark) box.append(mark(c.mark));
-    map.append(box);
-  }
-  return map;
-}
-
-/** A page's mark in its tab's map (tabs.ts's `page`): the Apps page's, four squares, one a "+". */
-export function pageMark(): SVGSVGElement {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 16 16");
-  svg.setAttribute("class", "lay-page");
-  svg.setAttribute("aria-hidden", "true");
-  svg.innerHTML =
-    '<rect x="2" y="2" width="5" height="5" rx="1.2"/><rect x="9" y="2" width="5" height="5" rx="1.2"/>' +
-    '<rect x="2" y="9" width="5" height="5" rx="1.2"/><path d="M11.5 9v5M9 11.5h5"/>';
-  return svg;
 }

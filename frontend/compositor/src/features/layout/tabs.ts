@@ -23,11 +23,14 @@
 // A PAGE of the platform's -- the Apps page -- is a tab's too (openPage): a tab holding no task shows it in place of
 // the new-tab page, named after it, kept when left as one with tasks is; a task clicked in the list goes in a tab of
 // its own, as from a tab with tasks. One tab at most shows a page: opened again, that tab is shown.
-import { glyph } from "@galaxia/ui/glyphs";
+import { flushSync } from "react-dom";
+import { createElement, type DragEvent as ReactDragEvent } from "react";
+import { create } from "zustand";
 import { ITEM_DRAG, ITEM_TYPE } from "../../core/features/contributions";
+import { mountIn } from "../../core/ui/mounts";
 import { BarDrag } from "./bar-drag";
-import { nameInPlace } from "./tab-naming";
-import { drawMap, pageMark, sameMap, snapshot, type CellLook } from "./tab-map";
+import { sameMap, snapshot, type CellLook } from "./tab-map";
+import { BAR, TabBar, type BarActs, type BarState, type BarStore } from "./TabBar";
 import type { Node, Rect } from "../../core/model/tree";
 import { MARKS, PAGES, pressing, tabLook, type State, type TabLook } from "./tab-look";
 import * as M from "../../core/model/layout";
@@ -92,12 +95,12 @@ export class Tabs {
   private settling: Promise<void> = Promise.resolve(); // the tab being shown (or made): done
   private started = false; // the page's first tab shown as it was left (start): the tab shown kept as it changes since
   private fill = false; // the tab shown's new-tab page opening something in it: its draft does not keep it from it
-  private readonly strip: HTMLElement;
-  private readonly list: HTMLElement;
-  private readonly add: HTMLButtonElement;
+  private readonly bar: BarStore = create<BarState>()(() => BAR); // what the bar shows (TabBar.tsx draws it)
+  private readonly place: HTMLElement; // where the bar is drawn
   private readonly drag: BarDrag; // what is dragged over the bar: a tab along it, or a task onto it
   private readonly slot: HTMLElement | null; // the top bar's place for it, if the page has one
   private later = false; // the bar to be drawn again once a tab dragged along it is let go (not till then)
+  private sig = ""; // what the bar was last drawn from
 
   /** (1.4) A tab right-clicked: its menu (what apps offer there: the contribution point "tab") opened for its tasks,
    * hung from it -> whether one opened (none: the browser's own menu). Set by the work area. */
@@ -109,62 +112,96 @@ export class Tabs {
   ) {
     store.startLayout(); // the layout model (core/model/layout.ts): the tabs kept read, or one new tab
     store.canonWith(hooks.canon);
-    this.strip = document.createElement("div");
-    this.strip.className = "lay-tabs";
-    this.list = document.createElement("div");
-    this.list.className = "lay-tab-list";
-    this.list.setAttribute("role", "tablist");
-    this.list.setAttribute("aria-label", "Screen tabs");
-    this.add = document.createElement("button");
-    this.add.type = "button";
-    this.add.className = "lay-tab-add";
-    this.add.append(glyph("plus", 16));
-    this.add.title = this.add.ariaLabel = "New tab";
-    this.add.addEventListener("click", () => void this.blank());
-    this.drag = new BarDrag(this.list);
-    this.strip.append(this.list, this.drag.ghost, this.add);
+    this.drag = new BarDrag(
+      () => this.place.querySelector<HTMLElement>(":scope > .lay-tabs > .lay-tab-list"),
+      (show) => this.show_(show),
+    );
     // in the page's top bar, beside its logo (its #tab-slot); with none (a test's bare page), over the work area
     this.slot = document.getElementById("tab-slot");
-    (this.slot ?? work).append(this.strip);
-    // a tab dragged along the bar: the others slid aside where it would go; let go, it goes there. A task dragged over
-    // it: where it would go marked; let go, it goes there. Taken on entering each part of the bar too: the browser lets
-    // go there by what the drag's last event over it said, and it is that one when the pointer has just come onto it
-    const over = (ev: DragEvent): void => {
-      if (this.drag.lifted) {
+    this.place = this.slot ?? work;
+    const bar = this.bar,
+      acts = this.acts();
+    flushSync(() => mountIn(this.place).render(createElement(TabBar, { bar, acts })));
+  }
+
+  // what the bar's parts do (TabBar.tsx)
+  private acts(): BarActs {
+    return {
+      show: (id) => void this.show(id),
+      close: (id) => void this.close(id),
+      blank: () => void this.blank(),
+      naming: (id) => this.show_({ naming: id }),
+      // its name typed in place: Enter or leaving it keeps it (none: its tasks' names again), Esc as it was
+      named: (id, name) => {
+        this.show_({ naming: null });
+        this.sig = "";
+        if (name !== null) this.rename(id, name);
+        else this.draw();
+      },
+      dragStart: (id, ev, chip) => {
+        const t = this.tabs.find((x) => x.id === id);
+        if (!t) return;
+        ev.dataTransfer?.setData("application/x-ag-tab", id);
+        if (ev.dataTransfer) ev.dataTransfer.effectAllowed = "move";
+        // (step 11) its tasks, for the side slot's panel alone (the Sidebar's: onto a folder's name, filed there)
+        ev.dataTransfer?.setData(
+          ITEM_TYPE,
+          JSON.stringify({ kind: "galaxia.tab", tab: id, label: chip.textContent || "", tasks: this.tasksOf(t) }),
+        );
+        document.documentElement.setAttribute(ITEM_DRAG, "side");
+        this.drag.lift(id);
+        this.hooks.dragged?.(id); // (onto the work area: its tasks there)
+      },
+      dragEnd: () => this.letGo(),
+      // a tab dragged along the bar: the others slid aside where it would go; let go, it goes there. A task dragged
+      // over it: where it would go marked; let go, it goes there. Taken on entering each part of the bar too: the
+      // browser lets go there by what the drag's last event over it said, and it is that one when the pointer has just
+      // come onto it
+      over: (ev) => {
+        if (this.drag.lifted) {
+          ev.preventDefault();
+          if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+          this.drag.slide(this.drag.slotAt(ev.clientX));
+          return;
+        }
+        if (!this.hooks.carried?.()) return;
+        const to = this.drag.into(ev, this.current);
+        this.drag.mark(to);
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = to ? "move" : "none";
+        if (to) ev.preventDefault();
+      },
+      leave: (ev) => {
+        if (ev.currentTarget.contains(ev.relatedTarget as globalThis.Node | null)) return;
+        this.drag.mark(null);
+        this.drag.slide(null); // (off the bar: onto the work area, or nowhere)
+      },
+      drop: (ev: ReactDragEvent) => {
+        if (this.drag.lifted) {
+          ev.preventDefault();
+          const id = this.drag.lifted,
+            at = this.drag.slotAt(ev.clientX);
+          this.letGo();
+          this.move(id, at);
+          return;
+        }
+        const task = this.hooks.carried?.(),
+          to = task ? this.drag.into(ev, this.current) : null;
+        this.drag.mark(null);
+        if (!task || !to) return;
         ev.preventDefault();
-        if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
-        this.drag.slide(this.drag.slotAt(ev.clientX));
-        return;
-      }
-      if (!this.hooks.carried?.()) return;
-      const to = this.drag.into(ev, this.current);
-      this.drag.mark(to);
-      if (ev.dataTransfer) ev.dataTransfer.dropEffect = to ? "move" : "none";
-      if (to) ev.preventDefault();
+        this.hooks.carry?.(task, to === "new" ? null : to);
+      },
+      menu: (id, chip) => {
+        const t = this.tabs.find((x) => x.id === id);
+        return !!t && !!this.menu?.(id, this.tasksOf(t), chip);
+      },
     };
-    this.strip.addEventListener("dragenter", over);
-    this.strip.addEventListener("dragover", over);
-    this.strip.addEventListener("dragleave", (ev) => {
-      if (this.strip.contains(ev.relatedTarget as globalThis.Node | null)) return;
-      this.drag.mark(null);
-      this.drag.slide(null); // (off the bar: onto the work area, or nowhere)
-    });
-    this.strip.addEventListener("drop", (ev) => {
-      if (this.drag.lifted) {
-        ev.preventDefault();
-        const id = this.drag.lifted,
-          at = this.drag.slotAt(ev.clientX);
-        this.letGo();
-        this.move(id, at);
-        return;
-      }
-      const task = this.hooks.carried?.(),
-        to = task ? this.drag.into(ev, this.current) : null;
-      this.drag.mark(null);
-      if (!task || !to) return;
-      ev.preventDefault();
-      this.hooks.carry?.(task, to === "new" ? null : to.dataset.id!);
-    });
+  }
+  // what the bar shows changed, drawn at once (what reads it next reads it drawn)
+  private show_(change: Partial<BarState>): void {
+    const was = this.bar.getState();
+    if ((Object.keys(change) as (keyof BarState)[]).every((k) => was[k] === change[k])) return;
+    flushSync(() => this.bar.setState(change));
   }
 
   /** How much of the work area's top the tabs' bar takes: none, in the page's top bar. */
@@ -426,7 +463,7 @@ export class Tabs {
     store.update(M.move, id, at);
     if (this.tabs.map((t) => t.id).join(" ") === was) return;
     this.save();
-    this.list.dataset.sig = "";
+    this.sig = "";
     this.draw();
     this.hooks.changed(); // (the list's numbers)
   }
@@ -449,16 +486,17 @@ export class Tabs {
   /** The bar drawn again: each tab's map, name and what its actors do (the tab shown kept as it is now). */
   draw(): void {
     this.note();
-    if (this.list.querySelector("input")) return; // a name being typed: left as it is
+    if (this.bar.getState().naming) return; // a name being typed: left as it is
     if (this.drag.lifted) {
       this.later = true; // a tab dragged: its name, the drag's own, kept till it is let go
       return;
     }
-    const want = this.tabs.map((t) => this.look(t));
-    const sig = JSON.stringify([want, this.tabs.length > 1]);
-    if (this.list.dataset.sig === sig) return;
-    this.list.dataset.sig = sig;
-    this.list.replaceChildren(...this.tabs.map((t, i) => this.tabEl(t, want[i])));
+    const looks = this.tabs.map((t) => this.look(t)),
+      many = this.tabs.length > 1;
+    const sig = JSON.stringify([looks, many]);
+    if (this.sig === sig) return;
+    this.sig = sig;
+    flushSync(() => this.bar.setState({ looks, many })); // (TabBar.tsx: each tab by its id)
   }
 
   private tab(): Tab {
@@ -486,73 +524,4 @@ export class Tabs {
   private save(): void {
     store.persist(); // the layout model, kept in this browser (core/model/layout.ts's KEY)
   }
-
-  private tabEl(t: Tab, look: ReturnType<Tabs["look"]>): HTMLElement {
-    const e = document.createElement("div");
-    e.className = "lay-tab";
-    e.setAttribute("role", "tab");
-    e.setAttribute("aria-selected", String(look.on));
-    e.draggable = true;
-    e.dataset.id = t.id;
-    e.title = [`${look.name}${look.given ? "" : " · double-click to name it"}`, ...look.says].join("\n");
-    const name = document.createElement("span");
-    name.className = "lay-name";
-    name.textContent = look.name;
-    const map = drawMap(look.map, mark);
-    if (look.page) map.append(pageMark()); // a page's tab: its mark in its map, where a tab's panels would be
-    e.append(map, name);
-    if (this.tabs.length > 1) {
-      const close = document.createElement("button");
-      close.type = "button";
-      close.className = "lay-close";
-      close.append(glyph("x", 13));
-      close.title = close.ariaLabel = "Close tab (actors keep running)";
-      close.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        void this.close(t.id);
-      });
-      e.append(close);
-    }
-    e.addEventListener("click", () => void this.show(t.id));
-    name.addEventListener("dblclick", (ev) => {
-      ev.stopPropagation();
-      this.naming(t, name, look.given ? look.name : "");
-    });
-    e.addEventListener("dragstart", (ev) => {
-      ev.dataTransfer?.setData("application/x-ag-tab", t.id);
-      if (ev.dataTransfer) ev.dataTransfer.effectAllowed = "move";
-      // (step 11) its tasks, for the side slot's panel alone (the Sidebar's: onto a folder's name, filed there)
-      ev.dataTransfer?.setData(
-        ITEM_TYPE,
-        JSON.stringify({ kind: "galaxia.tab", tab: t.id, label: e.textContent || "", tasks: this.tasksOf(t) }),
-      );
-      document.documentElement.setAttribute(ITEM_DRAG, "side");
-      this.drag.lift(t.id, e);
-      this.hooks.dragged?.(t.id); // (onto the work area: its tasks there)
-    });
-    e.addEventListener("dragend", () => this.letGo());
-    e.addEventListener("contextmenu", (ev) => {
-      if (this.menu?.(t.id, this.tasksOf(t), e)) ev.preventDefault();
-    });
-    return e;
-  }
-
-  // its name typed in place: Enter or leaving it keeps it (none: its tasks' names again), Esc as it was
-  private naming(t: Tab, span: HTMLElement, was: string): void {
-    nameInPlace(span, was, (keep, value) => {
-      this.list.dataset.sig = "";
-      if (keep) this.rename(t.id, value);
-      else this.draw();
-    });
-  }
-}
-
-// a state's mark: a dot in its colour -- at work, the list's dots going round, in step with the list's (one clock for all)
-function mark(m: string): HTMLElement {
-  const i = document.createElement("i");
-  i.className = "lay-dot";
-  i.dataset.status = m;
-  i.setAttribute("aria-hidden", "true");
-  if (m === "working") i.style.setProperty("--spin-at", `-${Date.now() % 1200}ms`);
-  return i;
 }
