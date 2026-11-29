@@ -4,12 +4,14 @@
 // Settings' Apps with none installed but Galaxia's own, a new tab, tabs and panes, and links to apps or to web pages,
 // which no app is there to take.
 import type { Page } from "@playwright/test";
-import { chat, expect, test } from "./test";
+import { chat, expect, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor } from "./home";
 import { claudeRuns } from "./app-home";
 import { newTabBox } from "./launcher";
 import { openSettings, settings } from "./settings-app";
 import { popupPage, side } from "./sidebar";
+
+oneProcess(); // (Esc in a popup of the Sidebar's, which closes it: e2e/test.ts)
 
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 

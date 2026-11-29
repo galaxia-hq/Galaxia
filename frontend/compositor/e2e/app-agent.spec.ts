@@ -1,9 +1,11 @@
 // An app that starts an agent of its own (its manifest's [agent] offered) -- Scribe, a test app (tests/apps/scribe/) --
 // set on the Apps page to open on its own: its one menu entry opens it alone. (Started with its agent from the list's
 // menu, its box first: sidebar-starts.spec.ts.)
-import { expect, homeAs, test } from "./test";
+import { expect, homeAs, oneProcess, test } from "./test";
 import { CLAUDE, openActor } from "./home";
 import { popupPage, side } from "./sidebar";
+
+oneProcess(); // (Esc in a popup of the Sidebar's, which closes it: e2e/test.ts)
 
 test("an app set on the Apps page to open on its own: its one menu entry opens it alone, with no box", async ({
   page,
