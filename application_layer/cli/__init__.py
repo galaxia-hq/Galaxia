@@ -3,12 +3,19 @@
 command (or among start's, stop's, restart's, status's and home's own options) -- and ag's in it, its ag/.
 
     galaxia [start] [--port N] [--open | --no-open] [--home DIR] ...
-                        the platform, until stopped: the server (python -m application_layer.server, its --help)
-    galaxia stop        the platform this home's address.json names, stopped as Ctrl-C stops it; its agents go on
-                        running in the home's agent daemon
-    galaxia restart [--host H] [--port N] [--open]
-                        stopped and started again, on the code now on disk (application_layer/server/restart.py)
-    galaxia status      where the platform listens and its process, the agent daemon's, or that none runs (exit 1)
+                        the platform: the home's supervisor started (galaxia/supervisor/), unless it runs, and through
+                        it the agent service and the web server (python -m application_layer.server, its --help:
+                        the options it takes, passed on), each started again if it dies; returns once the platform
+                        answers (application_layer/cli/supervised.py)
+    galaxia stop [--all]
+                        the platform stopped; its agents go on running in the supervisor -- with --all, everything
+                        stopped: the web server, the agent service, the context and hook servers, every agent
+    galaxia restart [--host H] [--port N] [--open] [--agents] [--context] [--hooks] [--web]
+                        started again on the code now on disk, the rest left running: the web server (the default,
+                        --web), the agent service (--agents: its agents go on, taken back as it starts), the context
+                        server (--context), the hook servers (--hooks: a model call under way through one is cut)
+    galaxia status      what runs: the supervisor and each of its processes, where the platform listens (exit 1:
+                        no platform)
     galaxia apps [list] | install <folder | git URL | name> | uninstall <name> [--data] | update <name> [--yes]
                         the apps: every one installed, those that couldn't load and those to install; installing,
                         uninstalling and updating one, each said and asked first (--yes: not) -- through the running
@@ -48,11 +55,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         return _error(f"no command {command!r}: one of {', '.join(COMMANDS)} (galaxia --help)")
     given = ["--home", home] if home else []
     if command == "start":
-        from application_layer.server.__main__ import main as serve
-        return serve(given + rest)
+        from . import supervised
+        if supervised.foreground(rest):
+            from application_layer.server.__main__ import main as serve
+            return serve(given + rest)
+        home, rest, wrong = _home_among(rest, home)
+        if wrong:
+            return _error(wrong)
+        _point(home)
+        from agent_layer.api import where
+        return supervised.start(where.home(), rest)
     if command == "restart":
-        from application_layer.server import restart
-        return restart.main(given + rest)
+        return restart(home, rest, given)
     if command in ("stop", "status", "home"):
         home, rest, wrong = _home_among(rest, home)
         if wrong:
@@ -60,10 +74,14 @@ def main(argv: Optional[List[str]] = None) -> int:
         if rest[:1] in (["-h"], ["--help"]):
             print(_help(command))
             return 0
+        everything = command == "stop" and "--all" in rest
+        rest = [r for r in rest if not (command == "stop" and r == "--all")]
         if rest:
             return _error(f"{command}: takes no {' '.join(rest)!r} (galaxia {command} --help)")
         _point(home)
-        return {"stop": stop, "status": status, "home": show_home}[command]()
+        if command == "stop":
+            return stop(everything)
+        return {"status": status, "home": show_home}[command]()
     _point(home)
     if command == "apps":
         if not rest or rest[0] == "list":
@@ -85,9 +103,44 @@ def platform() -> Tuple[Optional[dict], Optional[str]]:
     return restart.running()
 
 
-def stop() -> int:
+def restart(home: Optional[str], rest: List[str], given: List[str]) -> int:
+    """`galaxia restart`: through the home's supervisor where one runs (supervised.py), else the platform this home's
+    address file names, stopped and started again by a process of its own (application_layer/server/restart.py)."""
+    import argparse
+    from . import supervised
+    ap = argparse.ArgumentParser(prog="galaxia restart", description="Start again on the code now on disk what is "
+                                 "named (the web server by default), leaving the rest running.")
+    ap.add_argument("--home")
+    ap.add_argument("--host")
+    ap.add_argument("--port", type=int)
+    ap.add_argument("--open", action=argparse.BooleanOptionalAction, default=False)
+    for name, what in (("web", "the web server, the platform (the default)"),
+                       ("agents", "the agent service: its agents go on running, taken back as it starts"),
+                       ("context", "the context server"), ("hooks", "the hook servers: a model call under way is cut")):
+        ap.add_argument(f"--{name}", action="store_true", help=what)
+    args = ap.parse_args(rest)
+    _point(args.home or home)
+    from agent_layer.api import where
+    what = [n for n in ("agents", "context", "hooks", "web") if getattr(args, n)] or ["web"]
+    code = supervised.restart(where.home(), what, args.host, args.port, args.open)
+    if code != -1:
+        return code
+    if what != ["web"]:
+        return _error(f"no supervisor runs for {where.home()}: only the platform restarts (galaxia start runs one)")
+    from application_layer.server import restart as unsupervised
+    return unsupervised.main(given + rest)
+
+
+def stop(everything: bool = False) -> int:
     from agent_layer.api import where, wire
     from application_layer.server import restart
+    from . import supervised
+    code = supervised.stop(where.home(), everything)
+    if code != -1:
+        return code
+    if everything and wire.running(where.home()):
+        pid = wire.stop(where.home())
+        print(f"galaxia: stopped the agent daemon (pid {pid}): its agents ended", file=sys.stderr)
     old, problem = platform()
     if problem:
         return _error(problem)
@@ -106,12 +159,36 @@ def stop() -> int:
 
 def status() -> int:
     from agent_layer.api import where, wire
+    from . import supervised
     old, problem = platform()
     daemon = wire.running(where.home())
     platform_said = f"{old['url']} (pid {old['pid']})" if old else problem or "not running"
     print(f"home:          {where.home()} (ag's: {where.ag_home()})")
     print(f"platform:      {platform_said}")
-    print(f"agent daemon:  {'pid %d' % daemon if daemon else 'not running'}")
+    held = supervised.status(where.home())
+    if held is None:
+        print("supervisor:    not running")
+        print(f"agent daemon:  {'pid %d (outside a supervisor)' % daemon if daemon else 'not running'}")
+        return 0 if old else 1
+    procs = held["processes"]
+    print(f"supervisor:    pid {held['pid']}")
+    kinds = {}
+    for p in procs:
+        kind = (p.get("labels") or {}).get("kind") or "other"
+        kinds.setdefault(kind, []).append(p)
+    for p in procs:
+        kind = (p.get("labels") or {}).get("kind") or "other"
+        if kind in ("terminal", "headless"):
+            continue
+        what = {"agent_service": "agent service", "web": "web server", "context_server": "context server",
+                "hook_server": "hook server"}.get(kind, kind)
+        print(f"  {what + ':':<16}{p['name']}  pid {p['pid']}  {p['state']}"
+              + (f" (exit {p['code']})" if p["state"] == "exited" else "")
+              + (f"  restarted {p['restarts']}x" if p.get("restarts") else ""))
+    agents = kinds.get("terminal", []) + kinds.get("headless", [])
+    running = [p for p in agents if p["state"] == "running"]
+    print(f"  {'agents:':<16}{len(running)} running ({len(kinds.get('terminal', []))} terminals, "
+          f"{len(kinds.get('headless', []))} headless held)")
     return 0 if old else 1
 
 
