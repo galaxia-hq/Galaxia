@@ -5,6 +5,7 @@
 import type { Frame, FrameLocator, Locator, Page } from "@playwright/test";
 import {
   againItems,
+  expect,
   pageHome,
   pageRouted,
   routeSocket,
@@ -259,6 +260,24 @@ export async function listedAs(
 export const paneChat = (pane: Locator): FrameLocator => pane.frameLocator("iframe.app-frame");
 /** Chat's panel in the page's own pane (#pane-here). */
 export const chat = (page: Page): FrameLocator => paneChat(page.locator("#pane-here"));
+/** Scroll box `box` (a conversation: Chat's `.fl-talk`) holding still: what it holds, its height and its place the same
+ * over two looks 150 ms apart -- its turns measured and laid out (react-virtuoso), what Chat keeps at its end grown in,
+ * its box's size told (chat/follow.ts takes a reader's scroll only in a box laid out at the size it was last told). A
+ * scroll made before is undone as it settles. */
+export async function heldStill(box: Locator): Promise<void> {
+  let was = "";
+  await expect
+    .poll(
+      async () => {
+        const now = JSON.stringify(await box.evaluate((n) => [n.scrollHeight, n.clientHeight, n.scrollTop]));
+        const same = now === was;
+        was = now;
+        return same;
+      },
+      { intervals: [150] },
+    )
+    .toBe(true);
+}
 /** A minimized pane's card of its whole conversation: a popup of Chat's ("lines"), its own page in a frame over the
  * page (the popup open, not the frame kept ready). */
 export const chatCard = (page: Page): Locator =>
