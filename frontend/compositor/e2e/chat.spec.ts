@@ -9,6 +9,9 @@ test("shows a Claude Code actor's latest turn whole and its earlier turns folded
   const main = chat(page).locator("#main");
   await expect(main).toContainText("Ahoy, Bob!");
   await expect(main).toContainText("earlier turns");
+  // the pointer off the actor clicked: its hover card, come as the pointer rested there, not drawn over the turns
+  await pointerOffList(page);
+  await expect(popupPage(page).locator("#actor-card")).toBeHidden();
   await expect(main).toHaveScreenshot("chat-claude.png", { mask: masks(page) });
 });
 
