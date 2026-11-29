@@ -3,10 +3,10 @@
 // tab's page (the Launcher's: told the actor selected), the settings panel's Manage groups and foot (the home it reads,
 // the hook servers running) -- and what the page shows told again to the Sidebar (layout.watch).
 import * as HG from "@galaxia/ui/home/groups";
-import { layout } from "../../core/features";
 import { CTX, isHidden } from "./home";
 import { snap, state } from "./common";
 import { refreshNewTab } from "./new-tab";
+import { shownChanged } from "./shown";
 import { drawTotals } from "./Totals";
 import { placeIfShown, workPlacer } from "./work-area";
 import * as pageData from "../page/data";
@@ -16,7 +16,7 @@ export function homeDrawn(): void {
   const home = state.home;
   if (!home) return;
   pageData.drawn.agents = pageData.listSignature(); // what a home's draw compares with
-  layout.shownChanged(); // (what the page shows, told again to the Sidebar's frame: layout.watch)
+  shownChanged(); // (what the page shows, told again to the Sidebar's frame: layout.watch)
   const box = document.getElementById("top-totals");
   if (box) drawTotals(box, HG.totals(CTX as never, home.gatherers.filter((g) => !isHidden(g)) as never));
   placeIfShown(); // an actor or an app put in a task, or taken out: its block now

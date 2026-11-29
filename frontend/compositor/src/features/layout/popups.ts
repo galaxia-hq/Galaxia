@@ -2,7 +2,8 @@
 // that button's data-pop, so found again after it is drawn again): Radix's (Pops.tsx), which closes it by its button
 // pressed again, a press elsewhere, Esc, the page resizing, or the page or a box holding its button scrolling. `rowPop`:
 // what is open -- its button's key, and its content.
-import { contributions, type Offered } from "../../core/features";
+import { type Offered } from "../../core/features";
+import { contributions } from "../contributions/provide";
 
 import { popShown, showPop, type Pop, type PopItem, type PopMenu } from "./Pops";
 import * as pageData from "../page/data";

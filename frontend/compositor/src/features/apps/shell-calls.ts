@@ -10,7 +10,10 @@
 //   SHELL_STREAMS  the streams (layout.watch, notify.system, layout.new_tab): fn(pane, args, item, end) -> what stops it, the page's
 //                  items sent as they come (@galaxia/protocol's PageCalls.stream on the panel's side)
 import { check, failure, SYSTEM, type GalaxiaError } from "@galaxia/protocol";
-import { layout, notify, shell, type Keys, type StartPlace } from "../../core/features";
+import { type Keys, type StartPlace } from "../../core/features";
+import { layout } from "../layout/provide";
+import { notify } from "../notify/provide";
+import { shell } from "../page/provide";
 import type { AppInfo, AppPane } from "./host";
 
 type Args = Record<string, unknown>;

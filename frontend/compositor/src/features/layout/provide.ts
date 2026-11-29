@@ -1,8 +1,8 @@
-// What the panes, their tasks and the work area do for the other features (core/features/layout.ts), and what the page's
-// own home does for them (core/features/home.ts): filled as the page starts (app/start.ts), before any feature starts.
-// Each read through its module's namespace when called.
-import { home, layout, provide } from "../../core/features";
-import type { PageActor, PageGatherer } from "../../core/page/types";
+// What the panes, their tasks and the work area do for the other features (`layout`), and what the page's own home does
+// for them (`home`): each a call of the layout's modules, read through its namespace when called (the shapes of what
+// they take: core/features/).
+import type { GroupApp } from "../../core/features";
+import type { PageActor, PageGatherer, PageHome } from "../../core/page/types";
 import * as chatFrames from "./chat-frames";
 import { focusBoxOf } from "./chat-frames";
 import * as groupApps from "./group-apps";
@@ -18,74 +18,75 @@ import * as shown from "./shown";
 import * as slots from "./slots";
 import * as top from "./top";
 
-export function provideLayout(): void {
-  provide(layout, {
-    focusedPane: () => panes.focusedPane(),
-    focusPane: (p) => panes.focusPane(p),
-    closePane: (p) => panes.closePane(p),
-    closeHere: () => panes.closeHere(),
-    closeHerePane: () => panes.closeHerePane(),
-    savePanes: () => panes.savePanes(),
-    restorePanes: () => panes.restorePanes(),
-    taskKey: (g, c) => panes.taskKey(g, c),
-    drawWho: (p) => panes.drawWho(p),
-    paneSig: () => panes.paneSig(),
-    paneNote: (text) => panes.paneNote(text),
-    watchTop: (node, who) => panes.watchTop(node, who),
-    setAutoShown: (k) => panes.setAutoShown(k),
-    startTabs: () => panes.startTabs(),
-    startPlacing: () => panes.startPlacing(),
-    showActorsApp: (g, c) => panes.showActorsApp(g, c),
-    restoreAppPanes: () => panes.restoreAppPanes(),
-    appClosed: (id) => panes.appClosed(id),
-    showSettings: (href) => showSettings(href),
-    settingsAhead: () => settingsAhead(),
-    placeSlots: () => slots.placeSlots(),
-    overlayApps: () => slots.overlayApps(),
-    openOverlay: (name) => slots.openOverlay(name),
-    topChanged: () => top.topChanged(),
-    topMount: () => top.topMount(),
-    chatMin: (p) => top.chatMin(p),
-    canMinimize: (p) => top.canMinimize(p),
-    framedPane: (p) => chatFrames.framedPane(p),
-    agentApp: () => chatFrames.agentApp()?.name ?? null,
-    shown: () => shown.shown(),
-    onShown: (fn) => shown.onShown(fn),
-    shownChanged: () => shown.shownChanged(),
-    newTab: () => newTab.newTabShown(),
-    onNewTab: (fn) => newTab.onNewTab(fn),
-    setNewTabDraft: (text) => newTab.setNewTabDraft(text),
-    setStart: (pick) => newTab.setStart(pick),
-    focusBox: () => focusBoxOf(panes.focusedPane()),
-    panelMenu: (g, item, x, y) => panelMenuAt(g, item, x, y),
-    showItem: (g, item, keys, view) => items.showItem(g, item, keys, view),
-    closeItem: (g, item) => items.closeItem(g, item),
-    follow: (f) => items.follow(f),
-    appInfo: (gname, id) => groupApps.appInfo(gname, id),
-    readApps: (gname, now) => groupApps.readApps(gname, now),
-    selectApp: (gname, o) => items.selectApp(gname, o as Parameters<typeof items.selectApp>[1]),
-    filling: async (run) => {
-      const tabs = panes.workPlacer?.tabs;
-      tabs?.filling(true);
-      try {
-        return await run();
-      } finally {
-        tabs?.filling(false);
-      }
-    },
-  });
-}
+/** `get()`'s function, called as it is when called (late: a module of an import cycle may not have run yet when this
+ * one does). */
+const late = <F extends (...a: never[]) => unknown>(get: () => F): F => ((...a: Parameters<F>) => get()(...a)) as F;
 
-/** The page's own home's part (core/features/home.ts): its takes, its reads, what the reader has seen. */
-export function provideHome(): void {
-  const asGroup = (g: PageGatherer) => g as unknown as Parameters<typeof H.firstAgent>[0];
-  provide(home, {
-    takeHome: (h) => seen.takeHome(h as unknown as Parameters<typeof seen.takeHome>[0]),
-    markSeen: () => seen.markSeen(),
-    firstAgent: (g) => H.firstAgent(asGroup(g)) as PageActor | undefined,
-    isHidden: (g) => H.isHidden(asGroup(g)),
-    staleNames: () => H.staleNames(),
-    moveHidingToServer: () => seen.moveHidingToServer(),
-    renderAgents: () => homeDrawn(),
-  });
-}
+export const layout = {
+  focusedPane: late(() => panes.focusedPane),
+  focusPane: late(() => panes.focusPane),
+  closePane: late(() => panes.closePane),
+  closeHere: late(() => panes.closeHere),
+  closeHerePane: late(() => panes.closeHerePane),
+  savePanes: late(() => panes.savePanes),
+  restorePanes: late(() => panes.restorePanes),
+  taskKey: late(() => panes.taskKey),
+  drawWho: late(() => panes.drawWho),
+  paneSig: late(() => panes.paneSig),
+  paneNote: late(() => panes.paneNote),
+  watchTop: late(() => panes.watchTop),
+  setAutoShown: late(() => panes.setAutoShown),
+  startTabs: late(() => panes.startTabs),
+  startPlacing: late(() => panes.startPlacing),
+  showActorsApp: late(() => panes.showActorsApp),
+  restoreAppPanes: late(() => panes.restoreAppPanes),
+  appClosed: late(() => panes.appClosed),
+  showSettings: late(() => showSettings),
+  settingsAhead: late(() => settingsAhead),
+  placeSlots: late(() => slots.placeSlots),
+  overlayApps: late(() => slots.overlayApps),
+  openOverlay: late(() => slots.openOverlay),
+  topChanged: late(() => top.topChanged),
+  topMount: late(() => top.topMount),
+  chatMin: late(() => top.chatMin),
+  canMinimize: late(() => top.canMinimize),
+  framedPane: late(() => chatFrames.framedPane),
+  agentApp: (): string | null => chatFrames.agentApp()?.name ?? null,
+  shown: late(() => shown.shown),
+  onShown: late(() => shown.onShown),
+  shownChanged: late(() => shown.shownChanged),
+  newTab: late(() => newTab.newTabShown),
+  onNewTab: late(() => newTab.onNewTab),
+  setNewTabDraft: late(() => newTab.setNewTabDraft),
+  setStart: late(() => newTab.setStart),
+  focusBox: (): void => focusBoxOf(panes.focusedPane()),
+  panelMenu: late(() => panelMenuAt),
+  showItem: late(() => items.showItem),
+  closeItem: late(() => items.closeItem),
+  follow: late(() => items.follow),
+  appInfo: late(() => groupApps.appInfo),
+  readApps: late(() => groupApps.readApps),
+  selectApp: (gname: string, o: GroupApp) => items.selectApp(gname, o as Parameters<typeof items.selectApp>[1]),
+  /** `run` with the tab shown's new-tab page opening something meanwhile: what it routes goes in that tab */
+  filling: async <T>(run: () => Promise<T>): Promise<T> => {
+    const tabs = panes.workPlacer?.tabs;
+    tabs?.filling(true);
+    try {
+      return await run();
+    } finally {
+      tabs?.filling(false);
+    }
+  },
+};
+
+const asGroup = (g: PageGatherer) => g as unknown as Parameters<typeof H.firstAgent>[0];
+/** The page's own home: its takes, its reads, what the reader has seen. */
+export const home = {
+  takeHome: (h: PageHome) => seen.takeHome(h as unknown as Parameters<typeof seen.takeHome>[0]),
+  markSeen: late(() => seen.markSeen),
+  firstAgent: (g: PageGatherer) => H.firstAgent(asGroup(g)) as PageActor | undefined,
+  isHidden: (g: PageGatherer) => H.isHidden(asGroup(g)),
+  staleNames: late(() => H.staleNames),
+  moveHidingToServer: late(() => seen.moveHidingToServer),
+  renderAgents: late(() => homeDrawn),
+};

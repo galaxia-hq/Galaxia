@@ -15,10 +15,11 @@
 // the layout. Its POPUPS (ui.popup) are popups.ts's.
 import { MARK, PROTOCOL } from "@galaxia/protocol";
 import type { JSONObject } from "@galaxia/kit/galaxia";
-import { contributions, galaxia, layout, type Offered } from "../../core/features";
+import { galaxia, type Offered } from "../../core/features";
+import { contributions } from "../contributions/provide";
+import { layout } from "../layout/provide";
 import type { AppListed, Instance } from "../../core/model/types";
 import { glyph } from "@galaxia/ui/glyphs";
-import "./apps.css";
 import { ANSWERS, isCall, uiServed } from "./calls";
 import { checked, isShell, openStream, SHELL, shellServed } from "./shell-calls";
 import { groupApps } from "./found";

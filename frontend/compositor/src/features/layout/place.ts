@@ -3,7 +3,6 @@
 // actor's view drawn anew, a Browser's page with it -- only its spot changes. Placed again as the box changes size, as
 // a panel as long as what it shows does, or as the page says (place). A phone's width: none placed (the tree null), the
 // page's own stylesheet lays them out.
-import "./place.css";
 import { followPress } from "../../core/page/press-drag";
 import {
   drag,

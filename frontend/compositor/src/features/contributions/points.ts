@@ -2,7 +2,8 @@
 // each app's [[menus]] entries there whose `when` holds of its facts -- the palette's commands, the top bar's items; and a command the user picked, run (commands.run: the app's own process runs it, given only what it
 // was picked on), its refusal said.
 import { holds } from "@galaxia/protocol";
-import { galaxia, layout } from "../../core/features";
+import { galaxia } from "../../core/features";
+import { layout } from "../layout/provide";
 import type { Offered } from "../../core/features/contributions";
 import { said } from "./said";
 import { contributed } from "./store";

@@ -7,6 +7,9 @@ import { appListedOf } from "../../core/galaxia/testing";
 import type { Instance } from "../../core/model/types";
 import { AppPane, COMPACT, type PaneHooks } from "./host";
 
+// the features' parts this test stands in for, filled by each test as it needs them (the layout's whole graph not loaded)
+vi.mock("../layout/provide", () => ({ layout: {}, home: {} }));
+
 const inst: Instance = {
   id: "i1",
   app: "scribe",

@@ -2,7 +2,8 @@
 // of actors is the Sidebar's (apps/sidebar, its frame following the home itself): each home the page reads or the stream
 // sends taken into the page's state, its actors keyed, the tasks taken from whichever answer is newest; what the reader
 // looks at in the page's panes and panels kept as seen, by the server.
-import { apps, galaxia } from "../../core/features";
+import { galaxia } from "../../core/features";
+import { apps } from "../apps/provide";
 import { appItem, key } from "../../core/model/keys";
 import { newerTasks } from "../../core/model/home-read";
 import * as prefs from "../../core/prefs";

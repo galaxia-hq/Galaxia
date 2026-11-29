@@ -1,28 +1,15 @@
-// WHAT EACH FEATURE DOES FOR THE OTHERS: the calls one feature makes of another, typed here in the page's own terms
-// (core/page/types.ts), since a feature imports only core/ (application_layer/server/DESIGN.md's Rules). Each part is filled whole
-// by the feature it is named after (its provide.ts), as the page starts and before any feature starts (app/start.ts); a
-// feature calls another's as `home.renderAgents()`, reading the part when it calls, never before. A test fills what it
-// needs of a part itself (Object.assign).
-//
-// What a feature takes of the others that is not a call -- a module's namespace read as it changes, a component -- it
-// imports (features/ is one element of the boundary lint: the compositor's own modules import one another).
+// WHAT THE PAGE'S FEATURES SHARE BY TYPE (and the page's connection): the shapes of what one asks another -- what the
+// page shows, where things start, a change of groups, the keys of a press, a command offered, a badge -- typed here, in
+// the page's own terms (core/page/types.ts). The calls themselves each feature exports, as its provide.ts's part, and
+// the others import (features/ is one element of the boundary lint: the compositor's own modules import one another).
+// The page's `galaxia` (./galaxia.ts) is filled as the page starts (app/start.ts), before any feature starts.
 
-/** `part` filled with `given`, whole: what its feature does for the others. */
+/** `part` filled with `given`, whole. */
 export function provide<T extends object>(part: T, given: T): void {
   Object.defineProperties(part, Object.getOwnPropertyDescriptors(given));
 }
 
-export { shell, type Shell } from "./shell";
-export { home, type GroupsChange, type GroupApp, type Home, type Keys } from "./home";
-export { layout, type Layout, type NewTabShown, type Shown, type StartPlace } from "./layout";
-export { notify, type Notify } from "./notify";
-export { apps, type Apps } from "./apps";
+export type { GroupsChange, GroupApp, Keys } from "./home";
+export type { NewTabShown, Shown, StartPlace } from "./layout";
 export { galaxia, type PageGalaxia } from "./galaxia";
-export {
-  contributions,
-  ITEM_DRAG,
-  ITEM_TYPE,
-  type Contributions,
-  type Offered,
-  type BadgeShown,
-} from "./contributions";
+export { ITEM_DRAG, ITEM_TYPE, type Offered, type BadgeShown } from "./contributions";

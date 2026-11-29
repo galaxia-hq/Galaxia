@@ -1,13 +1,11 @@
-// What the page's shell does for the other features (core/features/shell.ts): filled as the page starts
-// (app/start.ts), before any feature starts.
-import { provide, shell } from "../../core/features";
+// What the page's shell does for the other features: the logo's menu opened or closed (look.ts), the page's look as
+// Settings picks it -- `theme`, `avatars`, each given set and kept in this browser -- -> both as they are now (the
+// system tier's config.look, the page's to answer), its live state said (data.ts).
 import { setLive } from "./data";
 import { look, setAbout } from "./look";
 
-export function provideShell(): void {
-  provide(shell, {
-    setAbout,
-    look: (a) => look(a),
-    setLive,
-  });
-}
+export const shell = {
+  setAbout,
+  look: (a: { theme?: unknown; avatars?: unknown }) => look(a),
+  setLive,
+};

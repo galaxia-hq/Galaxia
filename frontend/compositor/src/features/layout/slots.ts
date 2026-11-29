@@ -17,7 +17,6 @@
 // frame is -- the new tab's put in the work area's box for a tab showing nothing as it is placed (loaded and connected
 // before the first new tab, as a rule), and kept there: hidden while another tab is shown, or Settings' page.
 import { firstLine } from "@galaxia/ui/format";
-import "./slots.css";
 import { galaxia } from "../../core/features";
 import { frameHooks } from "./app-hooks";
 import { snap } from "./common";

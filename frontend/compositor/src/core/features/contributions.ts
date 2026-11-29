@@ -24,19 +24,6 @@ export interface BadgeShown {
   tip: string;
 }
 
-export interface Contributions {
-  /** The commands offered in the menu of `point` (a menu point: "actor.row", "tab", "panel", ...) for what it is on:
-   * those whose `when` holds of its `facts` (each app's own: `attached`, `own`), each run with `target` ({point, ...},
-   * its point's own keys). */
-  at(point: string, facts: (app: string) => Record<string, unknown>, target: Record<string, unknown>): Offered[];
-  /** fn told each time what is contributed changes; -> its stop. */
-  onChange(fn: () => void): () => void;
-  /** Contribution icon `name` as a node (null: none). */
-  icon(name: string, size?: number): Element | null;
-}
-
-export const contributions = {} as Contributions;
-
 /** (1.4) The type an HTML5 drag of the page's own carries an item as (JSON: {kind, label, ...}, as ui.drag names one) --
  * an actor's row of the list -- for a panel that takes drops to be given it (features/apps/drag.ts). */
 export const ITEM_TYPE = "application/x-galaxia-item";

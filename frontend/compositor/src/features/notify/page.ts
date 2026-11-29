@@ -13,7 +13,10 @@
 // in front), the app clears it, or the reader dismisses it. What it asks of the page's home, the panes, the apps' host and
 // the page's shell: their parts of the page's core (core/features/).
 import { failure } from "@galaxia/protocol";
-import { apps, galaxia, home, layout, shell } from "../../core/features";
+import { galaxia } from "../../core/features";
+import { apps } from "../apps/provide";
+import { home, layout } from "../layout/provide";
+import { shell } from "../page/provide";
 import * as prefs from "../../core/prefs";
 import { SNAPSHOT, state } from "../../core/page/state";
 import { frames } from "../../core/page/frames";
