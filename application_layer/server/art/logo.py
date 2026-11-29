@@ -2,8 +2,8 @@
 and ends in an antenna bulb like theirs -- with the avatars' own kit (avatars/kit.py: its palette, its kawaii face), and
 writes it where it is used:
 
-- frontend/compositor/index.html, between <!--LOGO--> and <!--/LOGO-->: the mark in the page's top bar, in the page's colours
-  (--side, the bar's, cut round each robot so the three stay apart);
+- frontend/compositor/src/app/logo.ts, between /*LOGO*/ and /*/LOGO*/: the mark in the page's top bar (the App draws it:
+  src/app/Chrome.tsx), in the page's colours (--side, the bar's, cut round each robot so the three stay apart);
 - frontend/compositor/index.html, between <!--FAVICON--> and <!--/FAVICON-->: the same as the page's icon, its colours fixed,
   light or dark as the browser is;
 - application_layer/server/icons/galaxia.svg: that icon, as a file;
@@ -31,6 +31,7 @@ from kit import CREAM, P, face, shine  # noqa: E402
 
 ROOT = os.path.join(HERE, "..", "..", "..")
 PAGE = os.path.join(ROOT, "frontend", "compositor", "index.html")
+MARK = os.path.join(ROOT, "frontend", "compositor", "src", "app", "logo.ts")
 ICON = os.path.join(ROOT, "application_layer", "server", "icons", "galaxia.svg")
 ICONS = os.path.join(ROOT, "application_layer", "server", "icons")
 DESKTOP_ICON = os.path.join(ROOT, "frontend", "desktop", "icon.png")
@@ -123,11 +124,19 @@ def icon():
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><style>{style}</style>{mark()}</svg>\n'
 
 
-def put(text, name, inner):
+def put(text, name, inner, where=PAGE):
     """`text` with what is between <!--name--> and <!--/name--> replaced by `inner`."""
     pat = re.compile(f"(<!--{name}-->).*?(<!--/{name}-->)", re.S)
     if not pat.search(text):
-        sys.exit(f"{PAGE}: no <!--{name}--> ... <!--/{name}--> in it")
+        sys.exit(f"{where}: no <!--{name}--> ... <!--/{name}--> in it")
+    return pat.sub(lambda m: m.group(1) + inner + m.group(2), text)
+
+
+def put_mark(text, inner):
+    """`text` (logo.ts) with the template string between /*LOGO*/ and /*/LOGO*/ made `inner`."""
+    pat = re.compile(r"(/\*LOGO\*/`).*?(`/\*/LOGO\*/)", re.S)
+    if not pat.search(text):
+        sys.exit(f"{MARK}: no /*LOGO*/`...`/*/LOGO*/ in it")
     return pat.sub(lambda m: m.group(1) + inner + m.group(2), text)
 
 
@@ -203,11 +212,16 @@ def main():
         fh.write(svg)
     with open(PAGE) as fh:
         text = fh.read()
-    text = put(text, "LOGO", page_mark())
     text = put(text, "FAVICON", f'<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,{quote(svg.strip(), safe=" =:;/,")}">')
     with open(PAGE, "w") as fh:
         fh.write(text)
-    print(f"wrote {os.path.relpath(ICON, ROOT)} and the mark and icon in {os.path.relpath(PAGE, ROOT)}")
+    with open(MARK) as fh:
+        text = fh.read()
+    text = put_mark(text, page_mark())
+    with open(MARK, "w") as fh:
+        fh.write(text)
+    print(f"wrote {os.path.relpath(ICON, ROOT)}, the icon in {os.path.relpath(PAGE, ROOT)} and the mark in "
+          f"{os.path.relpath(MARK, ROOT)}")
     os.makedirs(ICONS, exist_ok=True)
     for name, kind, px in APP_ICONS:
         draw(app_icon(kind, px), px, os.path.join(ICONS, name))

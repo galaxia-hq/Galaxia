@@ -21,4 +21,24 @@ describe("the App", () => {
     root.unmount();
     expect(node.innerHTML).toBe("<b>drawn</b>"); // (and by the test's own again, once the App is gone)
   });
+
+  it("draws the page's own parts, as index.html held them: the top bar and its menu, the list's column, the work area", () => {
+    const box = document.createElement("div");
+    const root = createRoot(box);
+    flushSync(() => root.render(<App start={() => {}} />));
+    expect([...box.children].map((e) => e.className)).toEqual(["topbar", "layout"]);
+    for (const id of ["about-btn", "about", "live", "pause", "tab-slot", "top-totals", "list-btns", "side-grip"])
+      expect(box.querySelector(`#${id}`), id).not.toBeNull();
+    expect(box.querySelector("#about")!.hasAttribute("hidden")).toBe(true);
+    expect(box.querySelector(".brand-mark > svg.ag-logo")).not.toBeNull();
+    const here = box.querySelector("#panes > #pane-here")!;
+    expect([...here.querySelectorAll("[id]")].map((e) => e.id)).toEqual([
+      "pane-head",
+      "pane-who",
+      "controls",
+      "pane-close",
+      "main",
+    ]);
+    root.unmount();
+  });
 });
