@@ -353,13 +353,19 @@ export class AgentView {
     this.conv = this.conv.filter((e) => e.row! >= row);
   }
 
-  /** The turns before the first read's read whole (module doc): the session's events from its start passed over. */
+  /** The turns before the first read's read whole (module doc): `earlier`, then `takeEarlier`. */
   async fill(source: Source): Promise<void> {
-    if (!this.carry?.bare) return;
+    this.takeEarlier(await this.earlier(source));
+  }
+
+  /** The turns before the first read's read (module doc) -- their events and the read log before the first read's --
+   * not taken in yet: none while the turns are not bare. What else is read meanwhile goes on (keep.ts reads them
+   * apart, and takes them in in turn). */
+  async earlier(source: Source): Promise<{ before: number; evs: Ev[] } | null> {
+    if (!this.carry?.bare) return null;
     const before = this.carry.row;
     const known = this.store.readIds.length ? this.store.readIds[0] : Infinity;
     for (let reads = 0; ;) {
-      // the read log before the first read's
       const page = await source.events({
         after: this.next,
         before: this.next + 1,
@@ -372,32 +378,41 @@ export class AgentView {
       reads = page.reads_next;
       if (!page.reads_more || got.length < page.reads.length) break;
     }
-    await this.#reread(source, before);
+    return { before, evs: await this.#events(source, before) };
+  }
+
+  /** What `earlier` read taken in: the turns passed over from the session's start -- unless what is kept was made
+   * again meanwhile (its first read again, or read again whole). */
+  takeEarlier(got: { before: number; evs: Ev[] } | null): void {
+    if (!got || !this.carry?.bare || this.carry.row !== got.before) return;
+    this.conv = [...got.evs, ...this.conv.filter((e) => e.row! >= got.before)];
+    this.others.sort((a, b) => a - b);
+    this.carry = null;
+    this.#turns = null;
+    this.changed++;
   }
 
   /** The session's events read again from its start (module doc): what was kept no longer held. */
   async refill(source: Source): Promise<void> {
+    this.others = [];
+    const evs = await this.#events(source, this.next + 1);
+    this.others.sort((a, b) => a - b);
+    this.conv = evs;
     this.carry = null;
-    this.conv = [];
-    await this.#reread(source, this.next + 1);
+    this.#turns = null;
+    this.changed++;
   }
 
-  async #reread(source: Source, before: number): Promise<void> {
+  /** The conversation's events of the rows before `before`, as the passes read them. */
+  async #events(source: Source, before: number): Promise<Ev[]> {
     const evs: Ev[] = [];
-    const tail = this.conv;
-    this.conv = [];
-    this.others = this.others.filter((r) => r >= before);
     for (let after = 0; ;) {
       const page = await source.events({ after, before, skip: SKIP_FIRST, limit: LIMIT });
       for (const e of page.events) if (!isRecord(e.type)) evs.push(await this.#lean(e, source));
       if (!page.more) break;
       after = page.next;
     }
-    this.others.sort((a, b) => a - b);
-    this.conv = [...evs, ...tail.filter((e) => e.row! >= before)];
-    this.carry = null;
-    this.#turns = null;
-    this.changed++;
+    return evs;
   }
 
   // ---------------------------------------------------------------- the turns

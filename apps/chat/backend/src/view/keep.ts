@@ -3,7 +3,8 @@
 // cursor by agents.watch_events, with what is its own now from agents.now (the home's record: its status, its
 // runtime's queue and sends, its terminal); on disk in Chat's data folder (<data>/chats/<group>/<agent>.json), so
 // that a restart reads on from the cursor kept. Every change to an agent's kept view is made in turn (one lock each):
-// a page taken in, the first read, the earlier turns read (`fill`, after the first view), a view made.
+// a page taken in, the first read, a view made; the earlier turns are read once a view of the latest was made (`fill`),
+// apart, and taken in in turn.
 //
 //   view(agent, group, from?, to?)   its view now: of its turns `from` to `to` (none: the latest WINDOW)
 //   watch(agent, group)              its view at once and each time it changes -- its events, its own now, or the time
@@ -46,6 +47,7 @@ class Entry {
   opened: Promise<void> | null = null;
   readonly listeners = new Set<() => void>();
   watching = 0;
+  filling = false;
   used = Date.now();
   saveTimer: ReturnType<typeof setTimeout> | null = null;
   wakeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -126,10 +128,6 @@ export class Chats {
         await e.view.ready(source);
       });
       this.#follow(e, source);
-      void e.locked(async () => {
-        await e.view!.fill(source); // the earlier turns, after the first view
-        e.changed();
-      });
       await e.nowSeen;
     })().catch((err) => {
       e.opened = null;
@@ -227,12 +225,36 @@ export class Chats {
   }
 
   #made(e: Entry, from?: number | null, to?: number | null): Promise<Obj> {
-    return e.locked(async () => {
+    const got = e.locked(async () => {
       const at = this.#now();
       const got = await e.view!.viewOf(this.source(e.agent, e.group), { now: e.now, at, from, to });
       this.#wakeAt(e, (got.wake as number | null | undefined) ?? null, at);
       return got;
     });
+    void got.then(
+      () => this.#fill(e),
+      () => {},
+    );
+    return got;
+  }
+
+  /** The earlier turns read, once a view of the latest was made (a first read's: its earlier turns by their messages
+   * alone) -- read apart, the rest going on meanwhile, then taken in in turn. */
+  #fill(e: Entry): void {
+    const v = e.view;
+    if (e.filling || !v?.bare) return;
+    e.filling = true;
+    void v
+      .earlier(this.source(e.agent, e.group))
+      .then((got) =>
+        e.locked(async () => {
+          v.takeEarlier(got);
+          this.#saveSoon(e);
+          e.changed();
+        }),
+      )
+      .catch(() => {})
+      .finally(() => (e.filling = false));
   }
 
   /** The time alone changes the view at `wake`: its watchers told then. */
