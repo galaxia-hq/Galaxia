@@ -42,7 +42,7 @@ export function connect(fresh = false): void {
 
 // What the stream says, one message at a time, in order: the home, whole or its changes made into it by `synced`.
 let streamQueue = Promise.resolve();
-export function streamTake(
+function streamTake(
   name: string,
   data: unknown,
   mine: () => boolean = () => true,

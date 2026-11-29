@@ -127,12 +127,11 @@ export interface LayoutPage {
     doneCheck(): Node;
     restDelay(a: Actor | null, turn: unknown): string | null;
   };
-  /** features/page/data.js: the home and each pane's actor, loaded; what the page says in passing; Chat's drafts */
+  /** features/page/data.js: the home loaded; what the page says in passing */
   data: {
     loadHome(): Promise<unknown>;
     setAbout(open: boolean): void;
     setLive(text: string): void;
-    fitBox(box: HTMLTextAreaElement): void;
     /** the home read again and the page drawn; the page drawn (`now`: at once) */
     refresh(now?: boolean): Promise<unknown>;
     render(now?: boolean): void;
@@ -140,8 +139,6 @@ export interface LayoutPage {
     readonly drawn: { agents: unknown };
     listSignature(): unknown;
   };
-  /** features/page/panel.ts: each pane's actor on the page's stream */
-  panel: { connect(): void };
   /** features/page/main-view.js and pane-view.js: a pane drawn, made, found */
   mainView: { drawPane(p: Pane, later?: boolean): void };
   paneView: {
@@ -152,9 +149,7 @@ export interface LayoutPage {
       opts: { g?: string; c?: string; view?: string | null; size?: number },
     ): Pane;
     paneAt(node: EventTarget | null | undefined): Pane | null;
-    paneBox(p: Pane | null): HTMLTextAreaElement | null;
     paneInfo(p: Pane | null): Actor | null;
-    paneOf(g: string, c: string): Pane | null;
   };
   /** features/apps: an app's own agent; the Apps page; the apps' host; links to apps */
   appActors: {

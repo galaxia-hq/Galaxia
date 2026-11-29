@@ -29,14 +29,10 @@ export interface Contributions {
    * those whose `when` holds of its `facts` (each app's own: `attached`, `own`), each run with `target` ({point, ...},
    * its point's own keys). */
   at(point: string, facts: (app: string) => Record<string, unknown>, target: Record<string, unknown>): Offered[];
-  /** The badges set on an actor. */
-  badges(group: string, channel: string): BadgeShown[];
   /** fn told each time what is contributed changes; -> its stop. */
   onChange(fn: () => void): () => void;
   /** Contribution icon `name` as a node (null: none). */
   icon(name: string, size?: number): Element | null;
-  /** The command palette opened. */
-  palette(): void;
 }
 
 export const contributions = {} as Contributions;

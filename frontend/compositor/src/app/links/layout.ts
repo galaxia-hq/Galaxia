@@ -3,7 +3,6 @@
 // the apps' actors and Settings (the app's opener), the apps' host, links and native pages -- each checked here against
 // what the layout says it reads of them. Called once by app/start.ts, before any
 // module starts.
-import * as avatar from "../../core/page/avatar";
 import * as helpers from "../../core/page/helpers";
 import * as pageState from "../../core/page/state";
 import * as appActors from "../../features/apps/app-actors";
@@ -15,7 +14,6 @@ import { snapshotPanel } from "../../features/apps/snapshot-side";
 import * as data from "../../features/page/data";
 import * as mainView from "../../features/page/main-view";
 import * as paneView from "../../features/page/pane-view";
-import * as panel from "../../features/page/panel";
 import { setLayoutPage, type LayoutPage } from "../../features/layout/link";
 
 export function linkLayout(): void {
@@ -24,9 +22,8 @@ export function linkLayout(): void {
     // (it makes and keeps them: more than core/page/types.ts says of them), and it reads more of the home (its tasks)
     // than the page's types say
     page: pageState as unknown as LayoutPage["page"],
-    helpers: { ...helpers, bareAvatar: avatar.bareAvatar, restDelay: avatar.restDelay, HUE_MAIN: avatar.HUE_MAIN },
+    helpers,
     data,
-    panel,
     mainView,
     paneView,
     appActors,

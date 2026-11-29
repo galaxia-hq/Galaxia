@@ -15,8 +15,6 @@ import { galaxia, provide } from "../core/features";
 import { markdown } from "@galaxia/ui/md";
 import "../styles";
 import "../core/page/state";
-import "../core/page/helpers";
-import { start as startPageCode } from "../core/page/code";
 import { start as startLostPress } from "../core/page/lost-press";
 import { start as startPageData } from "../features/page/data";
 import { start as startLayoutSeen } from "../features/layout/seen";
@@ -82,7 +80,6 @@ export function startPage(): void {
   startLayoutNewTab();
   startAppsSettings();
   startNotifyNotify();
-  startPageCode();
   startPageStart();
   startContributions(); // (1.4: the apps' contributions followed; the top bar's status, the command palette)
 }

@@ -97,7 +97,7 @@ function appFocusAgent(g: string, c: string): void {
     p = a && allPanes().find((q) => isAt([q.g, q.c], g, a.channel));
   if (!p) return;
   (window as { agApp?: { focusPlatform?: () => void } }).agApp?.focusPlatform?.();
-  if (!focusFramed(p)) L.paneView.paneBox(p)?.focus();
+  focusFramed(p);
 }
 /** Every hook a panel is given but its own close (app-panels.ts's addAppPane adds that). */
 export function frameHooks(): Omit<AppFrameHooks, "close"> {

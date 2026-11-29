@@ -124,7 +124,6 @@ export function renderPanes(): void {
   if (changed) {
     layout();
     savePanes();
-    L.panel.connect();
     if (state.home) renderAgents();
   }
 }

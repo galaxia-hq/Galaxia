@@ -11,7 +11,6 @@ import { homeDrawn } from "./home-drawn";
 import * as items from "./items";
 import { panelMenuAt } from "./moves";
 import * as newTab from "./new-tab";
-import { openAppLink } from "./pane-links";
 import { settingsAhead, showSettings } from "./settings-page";
 import * as panes from "./panes";
 import * as seen from "./seen";
@@ -21,10 +20,6 @@ import * as top from "./top";
 
 export function provideLayout(): void {
   provide(layout, {
-    actorPanes: () => panes.actorPanes(),
-    openActors: () => panes.openActors(),
-    isAt: (sel, g, c) => panes.isAt(sel, g, c),
-    pick: (g, c) => panes.pick(g, c, {}),
     focusedPane: () => panes.focusedPane(),
     focusPane: (p) => panes.focusPane(p),
     closePane: (p) => panes.closePane(p),
@@ -37,36 +32,23 @@ export function provideLayout(): void {
     paneSig: () => panes.paneSig(),
     paneNote: (text) => panes.paneNote(text),
     watchTop: (node, who) => panes.watchTop(node, who),
-    linkClicked: (href, ev, p) => panes.linkClicked(href, ev, false, p),
     setAutoShown: (k) => panes.setAutoShown(k),
     startTabs: () => panes.startTabs(),
     startPlacing: () => panes.startPlacing(),
     showActorsApp: (g, c) => panes.showActorsApp(g, c),
     restoreAppPanes: () => panes.restoreAppPanes(),
     appClosed: (id) => panes.appClosed(id),
-    openAppTab: (gname, app, cwd) => panes.openAppTab(gname, app, cwd),
-    openAppLink: (gname, href) => openAppLink(gname, null, href),
     showSettings: (href) => showSettings(href),
     settingsAhead: () => settingsAhead(),
-    workPlacer: () => panes.workPlacer,
     placeSlots: () => slots.placeSlots(),
     overlayApps: () => slots.overlayApps(),
     openOverlay: (name) => slots.openOverlay(name),
-    warmOverlay: (name, on) => slots.warmOverlay(name, on),
-    overlayShown: () => slots.overlayShown(),
-    closeOverlay: () => slots.closeOverlay(),
     topChanged: () => top.topChanged(),
     topMount: () => top.topMount(),
-    topShown: () => top.topShown(),
     chatMin: (p) => top.chatMin(p),
     canMinimize: (p) => top.canMinimize(p),
     framedPane: (p) => chatFrames.framedPane(p),
-    framed: () => chatFrames.framed(),
     agentApp: () => chatFrames.agentApp()?.name ?? null,
-    startPlace: () => newTab.startPlace(),
-    ntGroup: (p) => newTab.ntGroup(p),
-    realGroups: () => newTab.realGroups(),
-    startHarness: () => newTab.keptValue(newTab.START_HARNESS_KEY),
     shown: () => shown.shown(),
     onShown: (fn) => shown.onShown(fn),
     shownChanged: () => shown.shownChanged(),
@@ -99,7 +81,6 @@ export function provideHome(): void {
   const asGroup = (g: PageGatherer) => g as unknown as Parameters<typeof H.firstAgent>[0];
   provide(home, {
     takeHome: (h) => seen.takeHome(h as unknown as Parameters<typeof seen.takeHome>[0]),
-    seenAt: () => seen.seen.at,
     markSeen: () => seen.markSeen(),
     firstAgent: (g) => H.firstAgent(asGroup(g)) as PageActor | undefined,
     isHidden: (g) => H.isHidden(asGroup(g)),

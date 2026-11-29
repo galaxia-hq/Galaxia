@@ -13,8 +13,7 @@ export interface GroupApp {
 export interface Home {
   /** the home the stream sent, taken: the page's state, what the reader has seen (seen.ts) */
   takeHome(home: PageHome): void;
-  /** when the reader last looked at each item, by its key; what the page shows, seen */
-  seenAt(): Readonly<Record<string, number>>;
+  /** what the page shows, seen */
   markSeen(): void;
   /** the actor a group opens on; whether the home hides it; the groups hidden for being inactive, by name */
   firstAgent(g: PageGatherer): PageActor | undefined;

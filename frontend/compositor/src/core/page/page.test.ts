@@ -1,14 +1,14 @@
 // The page's shared parts (core/page/): its state in its store, the nodes it builds, what it looks up in its home, an
 // actor's avatar as it draws it.
 import { afterEach, describe, expect, it } from "vitest";
-import { actorOf, agentOf, gathererOf, homeOf, readOf } from "../api/testing";
+import { actorOf, gathererOf, homeOf } from "../api/testing";
 import { usePage } from "../store/page";
 import { avatarMode, bareAvatar, keepAvatarMode } from "./avatar";
-import { el, foldMark, signature, statusEl, svgEl } from "./dom";
+import { el, signature, svgEl } from "./dom";
 import * as helpers from "./helpers";
-import { gathererNamed, selectedInfo } from "./home";
+import { gathererNamed } from "./home";
 import { panes, state } from "./state";
-import type { Pane, PageHome } from "./types";
+import type { PageHome } from "./types";
 
 const home: PageHome = homeOf({
   now: 100,
@@ -30,18 +30,7 @@ describe("the page's state", () => {
     expect(usePage.getState().selected).toEqual(["g", "c1"]);
     usePage.setState({ paused: true });
     expect(state.paused).toBe(true);
-    expect(Object.keys(state)).toEqual(expect.arrayContaining(["home", "selected", "agent", "agentVersion"]));
-  });
-
-  it("keeps its own pane's actor's calls on that pane", () => {
-    expect(state.agent).toBeNull();
-    state.agent = agentOf(); // no pane: dropped
-    expect(state.agentVersion).toBe(0);
-    panes.here = { agent: null, agentVersion: 0 } as unknown as Pane;
-    state.agent = agentOf({ reads: [readOf(1)] });
-    state.agentVersion = 2;
-    expect(panes.here.agent).toEqual(agentOf({ reads: [readOf(1)] }));
-    expect(state.agentVersion).toBe(2);
+    expect(Object.keys(state)).toEqual(["home", "selected", "paused", "stream"]);
   });
 });
 
@@ -54,25 +43,31 @@ describe("the nodes it builds", () => {
     expect(pressed).toBe(1);
     expect(el("span", { text: "<b>" }).innerHTML).toBe("&lt;b&gt;");
     expect(svgEl("path", { d: "M0 0" }).namespaceURI).toBe("http://www.w3.org/2000/svg");
-    expect(foldMark(true).className).toBe("caret open");
-    expect(statusEl("idle", "Idle").outerHTML).toBe('<span class="status idle"><i aria-hidden="true"></i>Idle</span>');
     expect(signature([1, "a"])).toBe('[1,"a"]');
   });
 
-  it("keeps every name the old page's modules import", () => {
-    for (const k of ["el", "get", "post", "parseKey", "selectedInfo", "ICONS", "avatarMode", "harnessLogo", "usd"])
+  it("keeps every name the layout reads of it (features/layout/link.ts's LayoutPage)", () => {
+    for (const k of [
+      "el",
+      "MAC",
+      "ICONS",
+      "strokeIcon",
+      "doneCheck",
+      "harnessLogo",
+      "runsHere",
+      "bareAvatar",
+      "HUE_MAIN",
+    ])
       expect(helpers).toHaveProperty(k);
   });
 });
 
 describe("what it looks up in its home", () => {
-  it("a gatherer, the selected actor", () => {
-    expect(selectedInfo()).toBeNull();
+  it("a gatherer by its name", () => {
+    expect(gathererNamed("g")).toBeNull();
     state.home = home;
     expect(gathererNamed("g")?.agents.length).toBe(1);
     expect(gathererNamed("h")).toBeNull();
-    state.selected = ["g", "c1"];
-    expect(selectedInfo()?.channel).toBe("c1");
   });
 });
 

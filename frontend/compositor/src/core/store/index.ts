@@ -1,21 +1,10 @@
-// The page's state that more than one view reads: what the server streams. For now the old page's stream feeds it
-// (src/features/layout/seen.ts's takeHome, each home made from the stream's patches by `SyncedHome`: ./home.ts); the
-// stream moves here with the shell (application_layer/server/DESIGN.md, A6).
+// The page's stores (zustand): its own state -- the home the stream sends, each made from its patches by `SyncedHome`
+// (./home.ts), the page's own pane's actor, paused, the stream (./page.ts) -- and its theme (./theme.ts).
 import { replyBlocksFrom } from "@galaxia/ui/md";
-import { create } from "zustand";
-import type { Home } from "../api/types";
+import { usePage } from "./page";
 
 export { SyncedHome } from "./home";
-
-export interface PlatformState {
-  home: Home | null;
-  setHome: (home: Home | null) => void;
-}
-
-export const usePlatform = create<PlatformState>()((set) => ({
-  home: null,
-  setHome: (home) => set({ home }),
-}));
+export { usePage } from "./page";
 
 // The harnesses' reply blocks a message's Markdown draws as cards (@galaxia/ui's md.ts): the home's harness_info.
-replyBlocksFrom(() => usePlatform.getState().home?.harness_info || {});
+replyBlocksFrom(() => usePage.getState().home?.harness_info || {});

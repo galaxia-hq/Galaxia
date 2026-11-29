@@ -1,25 +1,6 @@
 // The page's icons, drawn as nodes: each a path in a 16x16 box (ICONS, by strokeIcon), and a few drawn whole.
 import { svgEl } from "./dom";
 
-/** An eye with a stroke through it: hide. */
-export function hideIcon(): SVGSVGElement {
-  const svg = svgEl("svg", {
-    viewBox: "0 0 16 16",
-    width: 14,
-    height: 14,
-    "aria-hidden": "true",
-    fill: "none",
-    stroke: "currentColor",
-    "stroke-width": 1.5,
-    "stroke-linecap": "round",
-  });
-  svg.append(
-    svgEl("path", { d: "M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z" }),
-    svgEl("circle", { cx: 8, cy: 8, r: 2 }),
-    svgEl("line", { x1: 2.5, y1: 13.5, x2: 13.5, y2: 2.5 }),
-  );
-  return svg;
-}
 /** An icon drawn as a stroke: `d`, an SVG path in a 16x16 box. */
 export function strokeIcon(d: string, size = 15): SVGSVGElement {
   const svg = svgEl("svg", {
@@ -101,40 +82,6 @@ export const ICONS: Readonly<Record<string, string>> = {
   move: "M8 2v12M2 8h12M6 4l2-2 2 2M6 12l2 2 2-2M4 6 2 8l2 2M12 6l2 2-2 2", // a pane moved, dragged by it: four ways
   takeOut: "M9 2.75h3.25v10.5H9M10.25 8H3m2.5-2.75L2.75 8l2.75 2.75", // out of its task: an arrow leaving a box
 };
-/** A circled cross: end the platform's own idle agent for a session, which then shows Closed. */
-export function closeIcon(): SVGSVGElement {
-  const svg = svgEl("svg", {
-    viewBox: "0 0 16 16",
-    width: 12,
-    height: 12,
-    "aria-hidden": "true",
-    fill: "none",
-    stroke: "currentColor",
-    "stroke-width": 1.5,
-    "stroke-linecap": "round",
-  });
-  svg.append(
-    svgEl("circle", { cx: 8, cy: 8, r: 6 }),
-    svgEl("line", { x1: 5.8, y1: 5.8, x2: 10.2, y2: 10.2 }),
-    svgEl("line", { x1: 10.2, y1: 5.8, x2: 5.8, y2: 10.2 }),
-  );
-  return svg;
-}
-/** A bookmark: the actor saved for later (filled), or to be. */
-export function saveIcon(on: boolean): SVGSVGElement {
-  const svg = svgEl("svg", {
-    viewBox: "0 0 16 16",
-    width: 12,
-    height: 12,
-    "aria-hidden": "true",
-    fill: on ? "currentColor" : "none",
-    stroke: "currentColor",
-    "stroke-width": 1.5,
-    "stroke-linejoin": "round",
-  });
-  svg.append(svgEl("path", { d: "M4.25 2.25h7.5v11.5L8 11l-3.75 2.75z" }));
-  return svg;
-}
 /** The white check at a done avatar's corner. */
 export function doneCheck(): SVGSVGElement {
   const ok = svgEl("svg", { viewBox: "0 0 10 10", "aria-hidden": "true" });

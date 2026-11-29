@@ -1995,10 +1995,11 @@ of unit tests beside):
   to a panel), /api/apps/stream (host.ts: an instance's word), /api/apps/settings (notify/page.ts: the notifications'
   choices; page/look.ts: Chat's earlier turns). galaxia.ts is the page's own connection (/_galaxia/ws), the right way,
   which the system tier answers -- and which already has a call for every route above (home.watch, apps.list,
-  apps.open, apps.handle, apps.watch, apps.choose). testing.ts is the unit tests' fake of it; types.gen.ts the server's
-  whole schema, of which the page reads the home's and the apps' types (Chat's, History's and the Transcript's, 50
-  of the 52 names of types.ts but those, are no one's now); home-patch.ts a re-export of @galaxia/protocol's; query.ts
-  the unused client.
+  apps.open, apps.handle, apps.watch, apps.choose). testing.ts is the unit tests' fake of it, and makers of the
+  server's answers (26 of them, Chat's turns and History's items, no test's now); types.gen.ts the server's whole
+  schema, of which the page reads the home's and the apps' types (43 of the 60 names types.ts gives it, Chat's,
+  History's and the Transcript's, are no one's now); home-patch.ts a re-export of @galaxia/protocol's; query.ts the
+  unused client.
 - *The layout's stores: three, and module state.* (1) `shadow` (shadow.ts's LayoutStore over model.ts's Layout): the
   screen tabs, the tab shown, each task's record (what it was left with, its arrangement, its own tabs), the panes and
   apps' panels wanted, and the page's own fields (the focus, the own pane out of sight, apps only, the tasks laid out,
