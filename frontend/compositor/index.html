@@ -10,10 +10,11 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 </head>
 <body>
-<!-- the page's one React root (src/main.tsx): it draws the page's own parts (src/app/Chrome.tsx: the top bar, the
-     list's column, the work area), each feature's mounts into the nodes it draws in (by portals), the rest drawn by
-     the features into those parts -->
-<div id="app"></div>
+<!-- the page's own parts -- the top bar, the list's column, the work area -- as the page's build draws them here
+     (src/app/Chrome.tsx, by vite.config.ts's chromeInHtml) -->
+<!--CHROME-->
+<!-- the page's one React root (src/main.tsx): it draws into the parts above, by portals, and shows nothing here -->
+<div id="app" hidden></div>
 <!--VENDOR-->
 <script>window.AG_SNAPSHOT = /*SNAPSHOT*/null;</script>
 <script type="module" src="/src/main.tsx"></script>

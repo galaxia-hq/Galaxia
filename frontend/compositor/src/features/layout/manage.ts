@@ -2,6 +2,7 @@
 // home-drawn.ts), its button opening Groups (apps/groups: a first party app of the overlay slot) over the screen -- who
 // shares context with whom, at a glance, and the switches, each change asked first.
 
+import { chromeActs, useChrome } from "../../core/store/chrome";
 import { openOverlay, warmOverlay } from "./slots";
 import { paneNote } from "./heads";
 import * as pageData from "./page-data";
@@ -13,15 +14,16 @@ const GROUPS = "groups";
  * the settings panel open, its row shown -- so Manage groups draws in the page's first frame once pressed
  * (slots.ts's warmOverlay). */
 export function start(): void {
-  document.getElementById("manage-groups")?.addEventListener("click", () => {
-    pageData.setAbout(false);
-    if (!openOverlay(GROUPS)) paneNote("Manage groups isn't here yet: Groups has not started");
+  chromeActs({
+    groups: () => {
+      pageData.setAbout(false);
+      if (!openOverlay(GROUPS)) paneNote("Manage groups isn't here yet: Groups has not started");
+    },
   });
-  const about = document.getElementById("about"),
-    row = document.getElementById("groups-cfg");
-  if (about && row)
-    new MutationObserver(() => warmOverlay(GROUPS, !about.hidden && !row.hidden)).observe(about, {
-      attributes: true,
-      attributeFilter: ["hidden"],
-    });
+  let warm = false;
+  useChrome.subscribe(({ about, groups }) => {
+    if (warm === (about && groups)) return;
+    warm = about && groups;
+    warmOverlay(GROUPS, warm);
+  });
 }

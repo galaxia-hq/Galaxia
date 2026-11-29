@@ -10,6 +10,7 @@ import { shownChanged } from "./shown";
 import { drawTotals } from "./Totals";
 import { placeIfShown, workPlacer } from "./work-area";
 import * as pageData from "./page-data";
+import { useChrome } from "../../core/store/chrome";
 
 /** The page's parts that read the home drawn again. */
 export function homeDrawn(): void {
@@ -22,12 +23,14 @@ export function homeDrawn(): void {
   placeIfShown(); // an actor or an app put in a task, or taken out: its block now
   if (workPlacer) workPlacer.tabs.draw(); // what each screen tab's actors do
   refreshNewTab(); // a new tab's page (the Launcher's) told the actor selected, as it is now
-  const groups = document.getElementById("groups-cfg"); // (the settings panel's Manage groups: one database's alone)
-  if (groups) groups.hidden = snap() || !(home as { merged?: boolean }).merged;
-  const homeLine = document.getElementById("home"); // (the settings panel's foot: the home it reads)
-  if (homeLine) homeLine.textContent = homeLine.title = (home as { home?: string }).home || "";
+  // the logo's menu: Manage groups (one database's alone), the home it reads, the hook servers running (app/About.tsx)
   const servers = (home as { hook_servers?: { port: number; upstream: string }[] }).hook_servers || [];
-  const said = document.getElementById("servers");
-  if (said)
-    said.textContent = servers.length ? servers.map((s) => `:${s.port} → ${s.upstream}`).join("\n") : "None running.";
+  const now = {
+    groups: !snap() && !!(home as { merged?: boolean }).merged,
+    homePath: (home as { home?: string }).home || "",
+    servers: servers.length ? servers.map((s) => `:${s.port} → ${s.upstream}`).join("\n") : "None running.",
+  };
+  const was = useChrome.getState();
+  if (now.groups !== was.groups || now.homePath !== was.homePath || now.servers !== was.servers)
+    useChrome.setState(now);
 }

@@ -254,7 +254,7 @@ test("draws the actor's first turn once stored, where the actor waved hello", as
   await expect(hello).toHaveText("No messages yet."); // read only here: no line of its own to say
   // the page drawn again (Details opened and closed): the same actor waving, its endless animations running on -- once
   // the stream has drawn it, live
-  await expect(page.locator("#live")).toContainText("Live");
+  await expect(page.locator("#about-btn")).toHaveAttribute("title", /^Settings · Live/);
   await page.waitForTimeout(500);
   const stage = hello.locator(":scope > .stage-box");
   await stage.evaluate((n) => {

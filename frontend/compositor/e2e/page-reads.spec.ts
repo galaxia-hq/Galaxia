@@ -34,7 +34,7 @@ test("the page follows its home and lists the apps on its own connection, and re
       });
   });
   await openActor(page, CLAUDE);
-  await expect(page.locator("#live")).toContainText("Live");
+  await expect(page.locator("#about-btn")).toHaveAttribute("title", /^Settings · Live/); // (its state, said on the logo)
   expect(asked.some((a) => a.endsWith(" home.watch"))).toBe(true);
   expect(asked.some((a) => a.endsWith(" apps.list"))).toBe(true); // (the apps found)
   expect(sockets.filter((s) => s === "/_galaxia/ws")).toHaveLength(1); // one connection of its own
@@ -46,7 +46,7 @@ test("a second tab gets its requests answered while the first stays open", async
   await openActor(page, CLAUDE);
   const second = await context.newPage();
   await openActor(second, CLAUDE);
-  await expect(second.locator("#live")).toContainText("Live");
+  await expect(second.locator("#about-btn")).toHaveAttribute("title", /^Settings · Live/);
   expect(
     await second.evaluate(
       (fn) => (new Function(`return (${fn})`)() as (ms: number) => Promise<string>)(5000),

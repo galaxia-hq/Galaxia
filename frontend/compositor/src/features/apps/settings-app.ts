@@ -9,6 +9,7 @@ import { galaxia } from "../../core/features";
 import { home, layout } from "../layout/provide";
 import { shell } from "../layout/shell";
 import { SNAPSHOT } from "../../core/page/state";
+import { chromeActs, useChrome } from "../../core/store/chrome";
 import { frames } from "../../core/page/frames";
 import * as appHost from "./host";
 
@@ -57,8 +58,7 @@ async function modelFlag(first = false): Promise<void> {
   }
   if (!s) return; // (none read: nothing said)
   const unset = !(s.llm && s.llm.model) && !(s.env || {}).AG_LLM_MODEL;
-  const flag = document.getElementById("cfg-flag");
-  if (flag) flag.hidden = !unset;
+  if (useChrome.getState().noModel !== unset) useChrome.setState({ noModel: unset }); // ("No model set": app/Live.tsx)
   if (first && unset && !modelAsked) {
     modelAsked = true;
     // once the page has its apps (Settings among them): a moment's wait at most (20 s)
@@ -76,12 +76,8 @@ function ahead(): void {
 /** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {
   if (SNAPSHOT) return;
-  for (const id of ["open-cfg", "apps-cfg"]) (document.getElementById(id) as HTMLElement).hidden = false;
-  for (const [id, where] of [
-    ["open-settings", "general"],
-    ["manage-apps", "apps"],
-  ] as const)
-    document.getElementById(id)?.addEventListener("click", () => void openSettings(where));
+  useChrome.setState({ settings: true }); // (Open Settings and Manage apps shown in the logo's menu: app/About.tsx)
+  chromeActs({ settings: (where) => void openSettings(where) });
   document.getElementById("about-btn")?.addEventListener("click", () => {
     ahead();
     void modelFlag();

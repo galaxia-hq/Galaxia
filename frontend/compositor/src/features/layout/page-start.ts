@@ -2,6 +2,7 @@
 // The page started, last of its modules: its Pause, its own pane's ×, the home followed (its first drawn whole), the
 // work area placed, the apps read and their panels opened again, the "ago" texts redrawn.
 import { AGO_MS, SNAPSHOT, state } from "../../core/page/state";
+import { chromeActs, useChrome } from "../../core/store/chrome";
 import { frames } from "../../core/page/frames";
 import { refresh, render } from "./page-data";
 import { connect } from "./page-stream";
@@ -12,15 +13,15 @@ const $ = (id: string) => document.getElementById(id) as HTMLElement;
 
 /** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {
-  $("pause").addEventListener("click", (ev) => {
-    state.paused = !state.paused;
-    const b = ev.currentTarget as HTMLButtonElement;
-    b.textContent = state.paused ? "Resume" : "Pause";
-    b.title = state.paused ? "Resume live updates" : "Pause live updates (agents keep running)";
-    connect(); // (resumed: followed again, its first home drawn whole)
-    if (state.paused) render();
+  chromeActs({
+    pause: () => {
+      state.paused = !state.paused;
+      useChrome.setState({ paused: state.paused }); // (its button says Resume: the App's, app/About.tsx)
+      connect(); // (resumed: followed again, its first home drawn whole)
+      if (state.paused) render();
+    },
   });
-  if (SNAPSHOT) $("pause").style.display = "none";
+  if (SNAPSHOT) useChrome.setState({ snapshot: true }); // (no Pause)
   $("pane-close").addEventListener("click", () => layout.closeHerePane());
   if (SNAPSHOT) $("pane-close").hidden = true; // (a page kept as it was: nothing else placed to show)
   $("pane-here").addEventListener("pointerdown", () => layout.focusPane(frames.here), true);

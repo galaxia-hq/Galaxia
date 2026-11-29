@@ -6,14 +6,11 @@ import * as prefs from "../../core/prefs";
 import { avatarMode, keepAvatarMode } from "../../core/page/avatar";
 import { useTheme, type ThemePick } from "../../core/store/theme";
 import { galaxia } from "../../core/features";
-import { useChrome } from "../../core/store/chrome";
+import { chromeActs, useChrome } from "../../core/store/chrome";
 import { flushSync } from "react-dom";
 import { layout } from "./provide";
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
-/** The pick a press in `ev` was on: the value of `attr` on the button pressed, if one. */
-const picked = (ev: Event, attr: string): HTMLElement | null =>
-  (ev.target as Element | null)?.closest<HTMLElement>(`[${attr}]`) ?? null;
 /** The platform's panel opened or closed: drawn so at once (the App's, over core/store/chrome.ts). */
 export function setAbout(open: boolean): void {
   if (useChrome.getState().about !== open) flushSync(() => useChrome.setState({ about: open }));
@@ -87,13 +84,12 @@ export function startLook(): void {
   });
   setAvatarMode(prefs.text(AVATAR_KEY), false, false);
   setEarlierTurns(prefs.text(EARLIER_KEY), false);
-  $("chat-earlier").addEventListener("click", (ev) => {
-    const b = picked(ev, "data-earlier-pick");
-    if (b) setEarlierTurns(b.dataset.earlierPick, true);
+  chromeActs({
+    earlier: (pick) => setEarlierTurns(pick, true),
+    close: () => setAbout(false), // its own ×, as Esc
   });
   setTheme(prefs.text(THEME_KEY) || "dark", false);
   $("about-btn").addEventListener("click", () => setAbout(!useChrome.getState().about));
-  $("about-x").addEventListener("click", () => setAbout(false)); // its own ×, as Esc
   document.addEventListener("click", (ev) => {
     if (!(ev.target as Element).closest(".about-wrap")) setAbout(false);
   });

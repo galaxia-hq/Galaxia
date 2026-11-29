@@ -18,7 +18,7 @@ import { apps } from "../apps/provide";
 import { home, layout } from "../layout/provide";
 import { shell } from "../layout/shell";
 import * as prefs from "../../core/prefs";
-import { useChrome } from "../../core/store/chrome";
+import { chromeActs, useChrome } from "../../core/store/chrome";
 import { SNAPSHOT, state } from "../../core/page/state";
 import { frames } from "../../core/page/frames";
 import type { AppNotice } from "../../core/page/types";
@@ -92,13 +92,7 @@ function drawHeed() {
 /** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {
   if (SNAPSHOT) return;
-  for (const id of ["notify-actors", "notify-system"])
-    document.getElementById(id)?.addEventListener("click", (ev) => {
-      const b = (ev.target as Element).closest<HTMLElement>("[data-heed]");
-      if (!b) return;
-      const [what, v] = (b.dataset.heed as string).split(":");
-      setHeed(what as keyof Heed, v === "on");
-    });
+  chromeActs({ heed: (what, on) => setHeed(what, on) });
   drawHeed();
   // the choices this browser made before Notifications was an app, given it once (the apps read first)
   if (prefs.json(HEED_KEY) && !prefs.text(CARRIED_KEY))

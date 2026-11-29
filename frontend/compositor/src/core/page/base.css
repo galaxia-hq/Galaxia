@@ -2,8 +2,6 @@
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
 body { margin: 0; background: var(--page); color: var(--ink); font: var(--fs-body)/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
   height: 100vh; display: flex; flex-direction: column; }
-/* the page's React root (main.tsx): no box of its own -- the top bar and the layout it draws are the body's rows */
-#app { display: contents; }
 /* AN ACTOR AT WORK, wherever the page shows one (the list's, the rail's and a tab's state dot; a status
    line's .spin): three dots in the colours of the logo's robots (pink, sky, teal) going round, as the robots sit in its
    G -- ag's own mark, not Claude Code's turning star. A box of its own size (1em: each place sets its font-size), so
