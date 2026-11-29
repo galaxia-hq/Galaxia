@@ -1857,8 +1857,8 @@ every view test_chat_view, test_chat_runs and test_chat_long make, made by the b
 five long sessions' shapes, up to 70k rows and 360 turns, 25-60 points each as they grow (203, none); test_app_chat's,
 in a platform, through the system tier unbound; chat.test.ts (FakeGalaxia: the routes, the watch, a restart reading on
 from its cursor). On the copy of the user's home: session c66d4911 (96.6k rows), its newest 3,000 rows held back and
-stored again 150 at a time, and its earlier turns 40 at a time: 28 of 29 views the same; its 200 longest sessions as
-they stand, first read and filled: 399 of 400. **Different on purpose**: a first read's view before its earlier turns
+stored again 150 at a time, and its earlier turns 40 at a time: 28 of 29 views the same; every one of its 997
+sessions as it stands, first read and filled: 1,993 of 1,994. **Different on purpose**: a first read's view before its earlier turns
 are read names no subagent one of them started (its report's name ""; codex's report handed back later shown in the
 turn it came in) -- the one difference found, gone once filled (~1 s); `current` is the home's record (agents.now:
 the follower's state, as the Sidebar shows it), where chat_view replays the reducer itself -- the same `as_read`, so
@@ -1868,7 +1868,15 @@ copy (Python answering the pages as AgentAPI does, no platform between: its hop 
 more): chat_view's view first ever 8.6-9.2 s, warm 0.03-0.04 s, a follow-up 0.04 s (0.08 at most); the backend's first
 view, nothing kept, 0.36-0.60 s (18-20 pages), its earlier turns read after it 1.5-1.6 s in all (95 pages); after a
 restart, what it kept read back 11 ms (2.7-3.0 MB) and its view 17-21 ms; warm 4 ms; a follow-up 5 ms (12 at most).
-Node's memory 160-240 MB at most (heap 30-65 MB). **Not done**: a turn's files and commands (agents.files) stay files.py's:
+Node's memory 160-240 MB at most (heap 30-65 MB). **Through a live platform** (tests/probe's long session, 94k rows,
+309 turns, in a scratch home: never the copy, which no platform may serve): the same views; warm 2 ms (chat_view
+through the page's stream 30 ms); the first view after the platform starts 2.0 s (chat_view 1.9 s) -- and **slower
+where the pane waits after a restart**: 0.19-0.27 s, chat_view's 0.04-0.05 s, the home read already (as the page reads
+it as it loads): Chat's backend started on its first request (~70 ms: the app host starts a backend the first time it is
+needed), what it kept read back (~60-100 ms: the data folder's first call, the JSON), the first view in a process just
+started (~60-100 ms: Node's code not yet compiled); before the home's first read, agents.now's first item waits on it
+(1.4 s on that home: the Sidebar's read, shared). The first view had waited on the read of the earlier turns too,
+queued ahead of it on the agent's lock (2.4 s of 2.8): read after the first view now, apart. **Not done**: a turn's files and commands (agents.files) stay files.py's:
 they need what the backend has no reading of -- harness_kit's shell (what a command read, changed, patched; git run),
 codex's scripts' own results, git's changes across every session (`_git`), difflib's counts -- phase 3's to give it
 (the agent layer's readings of each call, as `_read` gives `doing`) before files.py goes.
