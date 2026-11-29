@@ -242,6 +242,34 @@ class SupervisedTest(unittest.TestCase):
         self.assertTrue(until(lambda: turns()["turns"] >= 2 and turns()["status"] == "idle"), turns())
         self.assertEqual(self.agent_pid(sid), pid)                      # the same process: its next turn its own
 
+    def test_the_context_server_restarts_alone(self):
+        self.start()
+        sid, _ = self.terminal()
+        pid, context = self.agent_pid(sid), self.held()["context"]["pid"]
+        self.assertIn("restarted context", self.galaxia("restart", "--context").stderr)
+        self.assertTrue(until(lambda: self.held()["context"]["pid"] != context and self.held()["context"]["state"]
+                              == "running"))
+        from galaxia.agents.context import server as context_server
+        self.assertTrue(until(lambda: context_server.ping(homes.context_socket(self.home))))
+        self.assertEqual(self.agent_pid(sid), pid)
+
+    def test_start_refuses_beside_an_agent_daemon_outside_a_supervisor(self):
+        self.galaxia("stop", "--all")
+        self.supervisor.wait(30)
+        from agent_layer.api import wire
+        daemon = subprocess.Popen([sys.executable, "-P", "-m", "galaxia.agents.service", "--home", self.home,
+                                   "--no-live-updates"], env=self.env, stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        try:
+            self.assertTrue(until(lambda: wire.running(self.home)))
+            got = self.galaxia("start", "--port", str(self.port), "--no-open", "--no-build", check=False)
+            self.assertEqual(got.returncode, 1)
+            self.assertIn("outside a supervisor", got.stderr)
+            self.assertIsNone(sv.running(self.home))
+        finally:
+            wire.stop(self.home)
+            daemon.wait(30)
+
     def test_a_copied_home_never_starts_a_real_harness(self):
         self.galaxia("stop", "--all")
         self.supervisor.wait(30)
