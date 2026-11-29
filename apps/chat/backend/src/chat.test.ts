@@ -194,6 +194,39 @@ describe("Chat's backend's views of agents", () => {
     await items.return?.(undefined);
   });
 
+  it("follows again from its cursor where a page could not be taken in", async () => {
+    const fake = await start();
+    const s = await fake.request(null, "GET", `chat/${AGENT}/watch`, { query: { group: "g" } });
+    const items = (s.items as AsyncIterable<unknown>)[Symbol.asyncIterator]();
+    await items.next();
+    let fails = 1;
+    fake.platform.answers["agents.event_body"] = () => {
+      if (fails-- > 0) throw new Error("not now");
+      return { value: { kind: "agent_report", detail: { from: "x", text: "the whole report" } } };
+    };
+    log.add(
+      "user_message",
+      [
+        {
+          kind: "note",
+          name: "report",
+          text: "...",
+          said: { kind: "agent_report", detail: { from: "x", text: "the" } },
+        },
+      ],
+      {
+        cut: [{ path: ["parts", 0, "said", "detail", "text"], size: 16, kept: 3 }],
+      },
+    );
+    const watched = log.asked.length;
+    fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 7, skip: ["file_touched"] }) });
+    const got = (await items.next()).value as [string, { turns: { replies: { text: string }[] }[] }];
+    const last = got[1].turns[got[1].turns.length - 1];
+    assert.equal(last.replies[last.replies.length - 1].text, "the whole report"); // its body read whole, the second time
+    assert.ok(log.asked.slice(watched).some((a) => a.after === 7)); // followed again from its cursor
+    await items.return?.(undefined);
+  });
+
   it("keeps what it read on disk: started again, it reads on from its cursor", async () => {
     let fake = await start();
     await view(fake);

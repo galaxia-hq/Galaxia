@@ -139,25 +139,33 @@ export class Chats {
   }
 
   /** The agent's pages as they are stored, from the kept cursor, taken in in turn. */
+  /** The agent's pages as they are stored, from the kept cursor, taken in in turn -- one not taken in (a body not
+   * read), followed again from the cursor kept (what was taken in of it is taken in once). */
   #follow(e: Entry, source: Source): void {
     const v = e.view!;
-    e.events = this.#agents.watchEvents(
+    const events = (e.events = this.#agents.watchEvents(
       e.agent,
       { group: e.group, after: v.next, skip: SKIP_FOLLOW, reads_after: v.readsNext },
       (item) => {
         const page = (item as { page?: Page }).page;
         if (!page) return;
         void e.locked(async () => {
-          if (page.remade) {
-            e.events?.close();
-            await v.first(source); // (its database made again: read from its start, and followed from there)
-            this.#follow(e, source);
-          } else await v.follow(page, source);
+          if (e.events !== events) return; // (a stream let go of: its pages are another's to read)
+          try {
+            if (page.remade) {
+              events.close();
+              await v.first(source); // (its database made again: read from its start, and followed from there)
+              this.#follow(e, source);
+            } else await v.follow(page, source);
+          } catch {
+            events.close();
+            if (e.opened) this.#follow(e, source);
+          }
           this.#saveSoon(e);
           e.changed();
         });
       },
-    );
+    ));
   }
 
   async #load(e: Entry): Promise<AgentView> {
