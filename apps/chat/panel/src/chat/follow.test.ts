@@ -202,6 +202,27 @@ describe("followContent", () => {
     expect(isAtEnd(n)).toBe(true);
   });
 
+  it("keeps it at its end though a scroll there is told after what it holds grew; a scroll up takes it from there", () => {
+    const [p, grew] = part();
+    n.scrolled(1500);
+    n.remove(); // its tab left
+    n.sized(500);
+    document.body.append(n); // and shown again, turns come since...
+    n.scrollTop = 0;
+    n.sized(500); // ...put at its end
+    expect(n.scrollTop).toBe(1500);
+    n.grows(300); // and before that scroll is told, the turns come drawn below; then their size
+    n.dispatchEvent(new Event("scroll"));
+    told!([{ target: p } as unknown as ResizeObserverEntry]);
+    expect(n.scrollTop).toBe(1800);
+    expect(isAtEnd(n)).toBe(true);
+    n.grows(300); // a reply streaming in, the reader scrolling up as it does
+    n.scrolled(1750);
+    grew(0);
+    expect(n.scrollTop).toBe(1750);
+    expect(isAtEnd(n)).toBe(false);
+  });
+
   it("leaves a box read further up, or put elsewhere by Chat, where it is", () => {
     const [, grew] = part();
     n.scrolled(700);
