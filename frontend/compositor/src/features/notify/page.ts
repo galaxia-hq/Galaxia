@@ -13,8 +13,7 @@
 // in front), the app clears it, or the reader dismisses it. What it asks of the page's home, the panes, the apps' host and
 // the page's shell: their parts of the page's core (core/features/).
 import { failure } from "@galaxia/protocol";
-import { post } from "../../core/api/client";
-import { apps, home, layout, shell } from "../../core/features";
+import { apps, galaxia, home, layout, shell } from "../../core/features";
 import * as prefs from "../../core/prefs";
 import { SNAPSHOT, panes, state } from "../../core/page/state";
 import type { AppNotice } from "../../core/page/types";
@@ -67,7 +66,7 @@ async function giveHeed(): Promise<boolean> {
   const app = apps.inSlot("corner");
   if (!app) return false;
   try {
-    await post("/api/apps/settings", { app: app.name, settings: { actors: heed.actors, system: heed.system } });
+    await galaxia.system.apps.choose(app.name, { settings: { actors: heed.actors, system: heed.system } });
     return true;
   } catch (e) {
     shell.setLive(`Not kept: ${(e as Error).message}`);

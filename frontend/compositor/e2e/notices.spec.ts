@@ -7,7 +7,7 @@
 import type { FrameLocator, Locator, Page, WebSocketRoute } from "@playwright/test";
 import { applyHomePatch } from "../src/core/api/home-patch";
 import type { HomeChange } from "../src/core/api/types";
-import { appOrigin, attachTo, closePanel, expect, homeAs, oneProcess, test } from "./test";
+import { appOrigin, attachTo, closePanel, expect, galaxiaRouted, homeAs, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, openActor } from "./home";
 import { popupPage, side } from "./sidebar";
 
@@ -33,11 +33,22 @@ async function openNotepad(page: Page): Promise<{ pane: Locator; instance: strin
 }
 /** Once Notifications has its first home: what comes after it, it says. */
 const cornerReady = (page: Page) => expect(corner(page).locator("body[data-ready='1']")).toHaveCount(1);
-/** A choice of the settings' "Notifications" pressed, and kept (Notifications' settings, told its panel). */
+/** A choice of the settings' "Notifications" pressed, and kept (Notifications' settings, told its panel): the page's
+ * apps.choose answered (on its own connection, routed before the page opened: galaxiaRouted). */
 async function heed(page: Page, pick: string) {
-  const kept = page.waitForResponse((r) => r.url().endsWith("/api/apps/settings"));
+  const r = await galaxiaRouted(page);
+  let answered = false;
+  const kept = new Promise<unknown>((done) =>
+    r.replies.push((call, _args, value) => {
+      if (call === "apps.choose" && !answered) {
+        answered = true;
+        done(value);
+      }
+      return value;
+    }),
+  );
   await page.locator(`[data-heed="${pick}"]`).click();
-  expect((await kept).status()).toBe(200);
+  expect(await kept).toMatchObject({ settings: { actors: pick === "actors:on" } });
 }
 
 type Item = Record<string, unknown>;
