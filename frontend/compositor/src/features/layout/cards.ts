@@ -6,15 +6,12 @@ import { flushSync } from "react-dom";
 import type { Rect } from "../../core/model/tree";
 import { mountIn, type Mount } from "../../core/ui/mounts";
 
-/** Each block's frame where it is (React's: a mount of the page's root in the cards' box), by the block. */
-function Frames({ cards }: { cards: [string, Rect][] }): ReactNode {
-  return cards.map(([b, r]) =>
-    createElement("div", {
-      key: b,
-      className: "lay-card",
-      "aria-hidden": "true",
-      style: { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` },
-    }),
+/** Each block's frame (React's: a mount of the page's root in the cards' box), by its block -- where each is set on it
+ * as the work area is placed (Cards.draw): a bar dragged moves them at each of its moves, and React draws them only as
+ * the blocks framed change. */
+function Frames({ blocks }: { blocks: string[] }): ReactNode {
+  return blocks.map((b) =>
+    createElement("div", { key: b, className: "lay-card", "aria-hidden": "true", "data-block": b }),
   );
 }
 
@@ -29,14 +26,23 @@ export class Cards {
 
   /** Each of `blocks` framed where `rect` says it is (none: not framed); any other block's frame gone. */
   draw(blocks: string[], rect: (block: string) => Rect | undefined): void {
-    const cards = blocks.flatMap((b): [string, Rect][] => {
+    const framed = blocks.flatMap((b): [string, Rect][] => {
       const r = rect(b);
       return r ? [[b, r]] : [];
     });
-    const sig = JSON.stringify(cards);
-    if (sig === this.drawn) return;
-    this.drawn = sig;
-    flushSync(() => this.mount.render(createElement(Frames, { cards })));
+    const sig = JSON.stringify(framed.map(([b]) => b));
+    if (sig !== this.drawn) {
+      this.drawn = sig;
+      const shown = framed.map(([b]) => b);
+      flushSync(() => this.mount.render(createElement(Frames, { blocks: shown })));
+    }
+    const at = new Map(framed);
+    for (const e of this.el.querySelectorAll<HTMLElement>(":scope > .lay-card")) {
+      const r = at.get(e.dataset.block!);
+      if (!r) continue;
+      const s = e.style;
+      [s.left, s.top, s.width, s.height] = [r.x, r.y, r.w, r.h].map((n) => `${n}px`);
+    }
   }
 }
 
