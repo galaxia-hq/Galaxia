@@ -60,7 +60,7 @@ import time
 from datetime import datetime, timezone
 from typing import Dict, Iterable, List, Optional
 
-from agent_layer.api.application import Application
+from galaxia.agents.model.application import Application
 from agent_layer.coordination import placement
 from agent_layer.runtime import actions, sessions
 from home_kit import store

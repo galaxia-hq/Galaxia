@@ -34,7 +34,7 @@ from agent_layer.state import step as reducer  # noqa: E402
 from agent_layer.state.live import Hub  # noqa: E402
 from agent_layer.api import Invalid, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from agent_layer.api.types import Contributions, ToolServer  # noqa: E402
+from galaxia.agents.model.types import Contributions, ToolServer  # noqa: E402
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.base import Box  # noqa: E402
 from home_kit import home as platform_home  # noqa: E402
@@ -892,7 +892,7 @@ class ChatTerminalTest(SessionsBase):
 
 class FakeContributions:
     """What an application gives each agent at launch, as the platform's tool gateway gives its apps' tools
-    (agent_layer/api/contributions.py; tool_gateway.py's PROVIDER): `given`, to every session -- each launch asking
+    (galaxia/agents/model/contributions.py; tool_gateway.py's PROVIDER): `given`, to every session -- each launch asking
     for it with the session's row (`asked`) -- and a tool server's listing of its tools, when the test lists them
     (`list_tools`), whichever session it is for."""
 

@@ -95,9 +95,9 @@ import uuid
 from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional, Tuple
 
 from galaxia.agents import harnesses
-from agent_layer.api import roles
-from agent_layer.api.application import Application, NoApplication
-from agent_layer.api.errors import AgentAPIError
+from galaxia.agents.model import roles
+from galaxia.agents.model.application import Application, NoApplication
+from galaxia.agents.model.errors import AgentAPIError
 from agent_layer.coordination import coordinators, folders, groups, naming
 from agent_layer.log import data, events, files, readings
 from agent_layer.runtime import actions, sessions

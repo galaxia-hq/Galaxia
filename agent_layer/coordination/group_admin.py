@@ -27,7 +27,7 @@ through the application's side (agent_layer.api.application), handed to `manage`
 
 from typing import Dict, List, Optional, Tuple
 
-from agent_layer.api.application import Application
+from galaxia.agents.model.application import Application
 from agent_layer.coordination import folders, groups
 from agent_layer.log import data
 from agent_layer.coordination.groups import GroupError

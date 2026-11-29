@@ -30,9 +30,7 @@ An app's refusal (app_backend.py's AppError) is the agent layer's own Refused he
 
 from typing import Any, Dict, Iterable, List, Optional
 
-from agent_layer.api.application import (AgentsMoved, App, AppAgent, AppInstance, GroupChange, GroupMade,
-                                         GroupMerged)
-from agent_layer.api.errors import Refused
+from agent_layer.api import AgentsMoved, App, AppAgent, AppInstance, GroupChange, GroupMade, GroupMerged, Refused
 from application_layer.server.app_backend import AppError
 
 from . import access, app_agents, saved, store, task_links, tasks, titles, tool_gateway

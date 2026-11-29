@@ -15,8 +15,9 @@ import typing
 import unittest
 
 from agent_layer import api
-from agent_layer.api import application, calls, contributions, definition, errors, generate
-from agent_layer.api import types as t
+from galaxia.agents.model import application, contributions, errors
+from agent_layer.api import calls, definition, generate
+from galaxia.agents.model import types as t
 
 try:
     import jsonschema

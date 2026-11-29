@@ -13,6 +13,8 @@ inside a function counts as much as one at the top.
                           side behind it (agent_layer.api.local.testing), nor reaches its parts (`.parts`); and nothing
                           of ag or galaxia, which lie beneath the agent layer -- in every one of its packages
                           (cli, server, installer, interface, sdk, testing), at any depth
+    model                 galaxia/agents/model (step 19b): the agent layer's typed records, which every part of it
+                          imports, import the standard library alone -- no part of the agent layer, no I/O
     core                  galaxia/core (step 18): imports nothing of the layers above it -- agent_layer, application_layer,
                           home_kit, ag, galaxia.agents -- which both reach it the same way (the application layer
                           imports nothing else of galaxia); and the supervisor, galaxia/supervisor, imports nothing of
@@ -203,6 +205,17 @@ class LayersTest(unittest.TestCase):
             for module in _imported(path):
                 if _top(module) in GALAXIA + ("ag",) or module == "galaxia.agents" or module.startswith("galaxia.agents."):
                     found.add((os.path.relpath(path, ROOT), module))
+        self.assertEqual(found, set())
+
+    def test_the_model_imports_nothing_but_the_standard_library(self):
+        """galaxia/agents/model: the records the agent layer's parts pass one another, each part importing them -- so
+        they import none of the parts, nor anything but the standard library (and one another)."""
+        import sys
+        stdlib = set(sys.stdlib_module_names)
+        own = "galaxia.agents.model"
+        found = {(os.path.relpath(path, ROOT), module) for path in _files(os.path.join("galaxia", "agents", "model"))
+                 for module in _imported(path)
+                 if _top(module) not in stdlib and module != own and not module.startswith(own + ".")}
         self.assertEqual(found, set())
 
     def test_the_supervisor_imports_nothing_of_galaxia(self):

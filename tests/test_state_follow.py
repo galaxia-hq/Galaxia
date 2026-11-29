@@ -26,7 +26,7 @@ from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
 from ag.integrations.tools.ag_orchestrator import records  # noqa: E402
 from agent_layer.api import NotFound  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from agent_layer.api.types import StatusCode  # noqa: E402
+from galaxia.agents.model.types import StatusCode  # noqa: E402
 from agent_layer.log import data, tail  # noqa: E402
 from agent_layer.state import follow, live, replay  # noqa: E402
 from galaxia.agents.harnesses.base import Fact, Facts  # noqa: E402

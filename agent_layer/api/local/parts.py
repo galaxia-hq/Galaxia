@@ -5,7 +5,7 @@ application's side, AgentAPI's own (application.py)."""
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
-from ..application import Application, NoApplication
+from galaxia.agents.model.application import Application, NoApplication
 
 
 @dataclass

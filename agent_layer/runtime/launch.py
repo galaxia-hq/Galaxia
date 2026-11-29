@@ -1,6 +1,6 @@
 """How an agent is launched (DESIGN.md, "The agent layer": the runtime): what its harness's class is given to start it
 -- its arguments, the environment it runs in, its group and channel -- and what the application contributes to it
-(agent_layer/api/contributions.py), as its harness takes each; the launch itself is the harness class's, through the
+(galaxia/agents/model/contributions.py), as its harness takes each; the launch itself is the harness class's, through the
 one launch path (galaxia/agents/harnesses/launching.py) that `ag <harness>` takes too. Each session a row of the
 runtime's table (sessions.py).
 
@@ -36,9 +36,8 @@ from urllib.parse import urlsplit
 
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import launching, stub
-from agent_layer.api import environment
-from agent_layer.api.contributions import EDIT
-from agent_layer.api.types import COORDINATOR, Contributions, ToolServer
+from galaxia.agents.model.contributions import EDIT
+from galaxia.agents.model.types import ACTOR_VAR, COORDINATOR, PLATFORM_VAR, Contributions, ToolServer
 from agent_layer.runtime import edit_guard
 from agent_layer.runtime.errors import SessionError
 from home_kit import home, ptys
@@ -46,9 +45,8 @@ from home_kit.own import bin_folder
 
 #: What tells a command an actor runs which actor runs it, and which platform delivers its messages (coordination.py,
 #: `ag actors`): set in every session the platform starts (`actor_env`), as each harness also says (its own session's
-#: variable: Claude Code's CLAUDE_CODE_SESSION_ID, codex's CODEX_THREAD_ID). Named in agent_layer/api/environment.py,
-#: for the application to leave out of a process it starts from an agent's shell.
-ACTOR_VAR, PLATFORM_VAR = environment.ACTOR_VAR, environment.PLATFORM_VAR
+#: variable: Claude Code's CLAUDE_CODE_SESSION_ID, codex's CODEX_THREAD_ID). Named in the model (types.py), for the
+#: application to leave out of a process it starts from an agent's shell (agent_layer/api/environment.py).
 PLATFORM: Optional[str] = None                # this platform's address, as its server set it (lifecycle.py's `serve_at`)
 # What says the platform itself runs inside a harness's session (its class's `session_env`); its agents are sessions
 # of their own.

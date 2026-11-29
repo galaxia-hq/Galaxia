@@ -117,7 +117,7 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
 from galaxia.agents import harnesses
-from agent_layer.api import roles
+from galaxia.agents.model import roles
 from agent_layer.runtime.errors import NotAtBox, SessionError  # noqa: F401 - the runtime's errors, by these names
 from agent_layer.runtime.launch import (  # noqa: F401 - how an agent is launched, by the names its callers use
     ACTOR_VAR, PLATFORM_VAR, PARENT_SESSION, actor_env, agent_env, channel_of, contributed_args, entry_env, home_command,

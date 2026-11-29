@@ -14,6 +14,9 @@ from .definition import load, python
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "calls.py")
+#: The agent layer's model (galaxia/agents/model/): the types the calls take and answer, and the application's side
+MODEL = os.path.join(os.path.dirname(os.path.dirname(HERE)), "galaxia", "agents", "model")
+MODEL_PACKAGE = "galaxia.agents.model"
 WIDTH = 120
 
 HEAD = '''"""AgentAPI's calls, typed: GENERATED from data/agent_api.json by `python -m agent_layer.api.generate` -- not edited by
@@ -148,9 +151,9 @@ def _named(data: Dict[str, Any]) -> List[str]:
 
 
 def _defined(module: str) -> Set[str]:
-    """The names a module of this package defines at its top (read, not imported: calls.py may be stale as this runs,
+    """The names a module of the model defines at its top (read, not imported: calls.py may be stale as this runs,
     and the package imports it)."""
-    with open(os.path.join(HERE, module), encoding="utf-8") as fh:
+    with open(os.path.join(MODEL, module), encoding="utf-8") as fh:
         tree = ast.parse(fh.read())
     found = set()
     for node in tree.body:
@@ -164,10 +167,10 @@ def _defined(module: str) -> Set[str]:
 def _imports(module: str, names: List[str]) -> List[str]:
     if not names:
         return []
-    one = f"from .{module} import {', '.join(names)}"
+    one = f"from {module} import {', '.join(names)}"
     if len(one) <= WIDTH:
         return [one]
-    head = f"from .{module} import ("
+    head = f"from {module} import ("
     return textwrap.wrap(f"{head}{', '.join(names)})", WIDTH, subsequent_indent=" " * len(head))
 
 
@@ -183,9 +186,9 @@ def made() -> str:
     if unknown:
         raise SystemExit(f"generate: types the data names that neither types.py nor application.py has: {unknown}")
     out = [HEAD.rstrip("\n"), ""]
-    out += _imports("application", of_application)
-    out.append("from .definition import Call, Param")
-    out += _imports("types", of_types)
+    out += _imports(f"{MODEL_PACKAGE}.application", of_application)
+    out += _imports(f"{MODEL_PACKAGE}.types", of_types)
+    out += ["", "from .definition import Call, Param"]
     out += ["", f"PROTOCOL_VERSION = {data['protocol']!r}", "", ""]
 
     out.append("class AgentAPI(Protocol):")

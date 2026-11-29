@@ -8,7 +8,7 @@ import contextlib
 
 from agent_layer.runtime import sessions
 
-from ..errors import Refused
+from galaxia.agents.model.errors import Refused
 
 
 @contextlib.contextmanager

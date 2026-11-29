@@ -39,6 +39,10 @@ AgentId = str      # an agent's id: the session id its harness keeps it under (a
 Version = int      # a point in the `changes` feed; every command answers the one its effect appears at
 
 COORDINATOR = "coordinator"      # the role of a coordinator agent (StartSpec's `role`, AgentSummary's)
+#: What ties a process to an agent the agent layer runs, in its environment: who the agent is (the id it was started
+#: under) and where the platform that delivers its messages listens -- set in every agent's (`ag actors` and `agapps`
+#: read them)
+ACTOR_VAR, PLATFORM_VAR = "AG_ACTOR", "AG_PLATFORM"
 
 
 class StatusCode(str, enum.Enum):

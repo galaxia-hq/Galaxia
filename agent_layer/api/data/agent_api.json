@@ -3082,7 +3082,7 @@
  },
  "services": {
   "contributions": {
-   "doc": "what the application gives each agent it starts (agent_layer/api/contributions.py): asked as an agent is launched",
+   "doc": "what the application gives each agent it starts (galaxia/agents/model/contributions.py): asked as an agent is launched",
    "calls": {
     "launch": {
      "doc": "What the session's agent is given at launch (contributions.py's module doc).",

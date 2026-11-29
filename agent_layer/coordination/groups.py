@@ -76,8 +76,8 @@ import sqlite3
 import threading
 from typing import Dict, Iterable, List, Optional
 
-from agent_layer.api import roles
-from agent_layer.api.application import AgentsMoved, Application, AppInstance, GroupMade, GroupMerged
+from galaxia.agents.model import roles
+from galaxia.agents.model.application import AgentsMoved, Application, AppInstance, GroupMade, GroupMerged
 from agent_layer.coordination import folders, gatherer_folders
 from agent_layer.log import data
 from agent_layer.runtime import actions, merges, sessions

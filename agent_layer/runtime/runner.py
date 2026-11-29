@@ -30,7 +30,7 @@ import time
 from typing import Any, Callable, List, Optional, Tuple
 
 from galaxia.agents import harnesses
-from agent_layer.api.types import ToolServer
+from galaxia.agents.model.types import ToolServer
 from agent_layer.runtime import actions, answers, facts, launch, sessions
 from agent_layer.runtime.drivers import held
 from agent_layer.runtime.drivers.headless import HeadlessAgent

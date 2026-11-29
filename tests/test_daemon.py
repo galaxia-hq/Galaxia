@@ -27,8 +27,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from galaxia.agents import service as agent_daemon  # noqa: E402
 from agent_layer.api import (AgentAPIError, Contributions, NotFound,  # noqa: E402
                              Refused, Ring, ToolServer, callbacks, client, wire)
-from agent_layer.api.application import AgentsMoved, App, AppInstance, GroupChange, GroupMade  # noqa: E402
-from agent_layer.api.types import plain, typed  # noqa: E402
+from galaxia.agents.model.application import AgentsMoved, App, AppInstance, GroupChange, GroupMade  # noqa: E402
+from galaxia.agents.model.types import plain, typed  # noqa: E402
 from agent_layer.runtime import launch  # noqa: E402
 from test_platform_sessions import FAKE_AG  # noqa: E402
 

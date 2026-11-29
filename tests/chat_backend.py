@@ -25,7 +25,7 @@ from typing import Any, List, Optional
 import atexit
 import time
 
-from agent_layer.api.types import AgentNow, EventPage
+from galaxia.agents.model.types import AgentNow, EventPage
 from agent_layer.log import data, events
 from home_kit import store
 

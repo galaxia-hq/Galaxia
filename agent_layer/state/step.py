@@ -54,7 +54,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from galaxia.agents import harnesses
-from agent_layer.api.types import ActorState, Ask, AskKind, Failing, Option, StatusCode, Task
+from galaxia.agents.model.types import ActorState, Ask, AskKind, Failing, Option, StatusCode, Task
 from agent_layer.log.data import APP_RECORDS, GOES_ON, HUNG_UP, OVER, RECORDS, STREAMING, TOLD
 
 STALE_SECONDS = 1800             # an unfinished turn with no process known to run: over, after this long

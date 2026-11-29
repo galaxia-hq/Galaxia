@@ -27,8 +27,8 @@ from agent_layer.coordination import folders, gatherer_folders, group_admin, gro
 from agent_layer.log import data
 from agent_layer.runtime import sessions
 
-from ..errors import Invalid, Refused
-from ..types import AgentId, NodeKind, Version
+from galaxia.agents.model.errors import Invalid, Refused
+from galaxia.agents.model.types import AgentId, NodeKind, Version
 from .parts import AgentParts
 from .today import today_errors
 

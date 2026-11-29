@@ -16,10 +16,12 @@ hand (`--check`, and tests/test_agent_api.py, fail when it is stale). What the d
 
 from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence, Tuple
 
-from .application import App, AppAgent, AppInstance, GroupChange
+from galaxia.agents.model.application import App, AppAgent, AppInstance, GroupChange
+from galaxia.agents.model.types import (ActorState, AgentId, AgentNow, AgentSummary, Change, Contributions, Event,
+                                        EventPage, Harness, ModelSet, Node, Renamed, Ring, Sent, StartSpec, Started,
+                                        ToolServer, Version)
+
 from .definition import Call, Param
-from .types import (ActorState, AgentId, AgentNow, AgentSummary, Change, Contributions, Event, EventPage, Harness,
-                    ModelSet, Node, Renamed, Ring, Sent, StartSpec, Started, ToolServer, Version)
 
 PROTOCOL_VERSION = 4
 

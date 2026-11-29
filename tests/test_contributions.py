@@ -1,4 +1,4 @@
-"""What the application gives each agent at launch, as the agent layer asks for it (agent_layer/api/contributions.py):
+"""What the application gives each agent at launch, as the agent layer asks for it (galaxia/agents/model/contributions.py):
 a fake provider driving the runtime's sessions as the platform's tool gateway does (tool_gateway.py's PROVIDER) --
 what the agent is started with, made its harness's own options (sessions.py's `contributed_args`), and which tool
 servers a terminal's first message waits for (`taken_tools`; test_platform_sessions.py's ChatToolsTest)."""
@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from galaxia.agents import harnesses  # noqa: E402
 from agent_layer.api import Contributions, Hook, ToolServer  # noqa: E402
 from agent_layer.api import local as agent_side  # noqa: E402
-from agent_layer.api.contributions import EDIT, NO_CONTRIBUTIONS  # noqa: E402
+from galaxia.agents.model.contributions import EDIT, NO_CONTRIBUTIONS  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from test_platform_sessions import FakeContributions, SessionsBase  # noqa: E402
 

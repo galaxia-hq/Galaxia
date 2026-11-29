@@ -10,7 +10,7 @@ Standard library only, but for `without_agent`, which asks the runtime.
 
 from typing import Dict, Optional
 
-ACTOR_VAR, PLATFORM_VAR = "AG_ACTOR", "AG_PLATFORM"
+from galaxia.agents.model.types import ACTOR_VAR, PLATFORM_VAR
 
 
 def without_agent(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:

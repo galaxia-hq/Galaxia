@@ -10,8 +10,8 @@ from typing import Any, Callable, Dict, List, Optional
 
 from agent_layer.runtime import config as ag_config
 
-from ..errors import Invalid, Refused
-from ..types import ModelSet, Version
+from galaxia.agents.model.errors import Invalid, Refused
+from galaxia.agents.model.types import ModelSet, Version
 from .parts import AgentParts
 from .today import today_errors
 

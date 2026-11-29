@@ -1,4 +1,4 @@
-"""The application's side, as coordination asks it (agent_layer/api/application.py): coordination and groups driven by
+"""The application's side, as coordination asks it (galaxia/agents/model/application.py): coordination and groups driven by
 a fake one -- what they read of it, what they ask of it, and what they tell it when groups change -- and the platform's
 own (application_layer/server/application_side.py) keeping titles, saved and seen marks, tasks and task links right through a move,
 a merge and a split, while the agent layer, alone, moves only its own rows."""
@@ -15,9 +15,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from application_layer.server import app_host, application_side, saved, seen, task_links, tasks, titles, tool_gateway  # noqa: E402
-from agent_layer.api import Refused, roles  # noqa: E402
-from agent_layer.api.application import (AgentsMoved, App, AppAgent, Application, AppInstance, GroupMade,  # noqa: E402
-                                         GroupMerged, NoApplication)
+from agent_layer.api import Refused
+from galaxia.agents.model import roles  # noqa: E402
+from galaxia.agents.model.application import (AgentsMoved, App, AppAgent, Application, AppInstance, GroupMade,
+                                              GroupMerged, NoApplication)
 from agent_layer.coordination import coordination, folders, group_admin, groups  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from home_kit import store  # noqa: E402

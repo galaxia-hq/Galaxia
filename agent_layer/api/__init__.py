@@ -1,16 +1,26 @@
-"""AgentAPI: the one interface the application layer uses (DESIGN.md, "AgentAPI"). Import from here only."""
+"""AgentAPI: the one interface the application layer uses (DESIGN.md, "AgentAPI"). Import from here only: its calls
+(protocol.py), and the agent layer's model they take and answer (galaxia/agents/model/), named here for the
+application, which imports nothing of galaxia's agents but this."""
 
-from .errors import AgentAPIError, Gone, Invalid, NotFound, Refused
+from galaxia.agents.model.application import (AgentsMoved, App, AppAgent, AppInstance, Application, GroupChange,
+                                              GroupMade, GroupMerged)
+from galaxia.agents.model.contributions import EDIT
+from galaxia.agents.model.errors import AgentAPIError, Gone, Invalid, NotFound, Refused
+from galaxia.agents.model.roles import role, role_of
+from galaxia.agents.model.types import (COORDINATOR, ActorState, AgentId, AgentNow, AgentSummary, Ask, AskKind, Change,
+                                        ContextSize, Contributions, Driver, Event, Failing, Harness, Hook, ModelSet,
+                                        Node, NodeKind, Option, PollerSpec, Renamed, Ring, Sent, StartSpec, Started,
+                                        StatusCode, Task, ToolServer, Version, plain)
+
 from .protocol import PROTOCOL_VERSION, AgentAPI
-from .types import (COORDINATOR, ActorState, AgentId, AgentSummary, Ask, AskKind, Change, ContextSize, Contributions,
-                    Driver, Event, Failing, Harness, Hook, ModelSet, Node, NodeKind, Option, PollerSpec,
-                    Renamed, Ring, Sent, StartSpec, Started, StatusCode, Task, ToolServer, Version)
 
 __all__ = [
     "AgentAPI", "PROTOCOL_VERSION",
     "AgentAPIError", "NotFound", "Refused", "Gone", "Invalid",
-    "ActorState", "AgentId", "AgentSummary", "Ask", "AskKind", "Change", "ContextSize", "Contributions",
+    "ActorState", "AgentId", "AgentNow", "AgentSummary", "Ask", "AskKind", "Change", "ContextSize", "Contributions",
     "Driver", "Event", "Failing", "Harness", "Hook", "ModelSet", "Node", "NodeKind", "Option",
     "PollerSpec", "Renamed", "Ring", "Sent", "StartSpec", "Started", "StatusCode", "Task", "ToolServer",
-    "Version", "COORDINATOR",
+    "Version", "COORDINATOR", "EDIT", "plain",
+    "Application", "App", "AppAgent", "AppInstance", "GroupChange", "GroupMade", "AgentsMoved", "GroupMerged",
+    "role", "role_of",
 ]

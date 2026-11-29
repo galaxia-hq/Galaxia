@@ -19,8 +19,8 @@ from agent_layer.coordination import coordination, groups, naming
 from agent_layer.log import data
 from agent_layer.runtime import sessions
 
-from ..errors import NotFound, Refused
-from ..types import COORDINATOR, AgentId, Harness, Renamed, Sent, StartSpec, Started, Version
+from galaxia.agents.model.errors import NotFound, Refused
+from galaxia.agents.model.types import COORDINATOR, AgentId, Harness, Renamed, Sent, StartSpec, Started, Version
 from .parts import AgentParts
 from .today import today_errors
 

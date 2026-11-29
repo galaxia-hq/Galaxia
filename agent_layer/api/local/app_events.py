@@ -23,8 +23,8 @@ from agent_layer.log import data, files, writer
 from agent_layer.runtime import sessions
 from home_kit import home, store
 
-from ..errors import Invalid, NotFound
-from ..types import AgentId, Event, Version
+from galaxia.agents.model.errors import Invalid, NotFound
+from galaxia.agents.model.types import AgentId, Event, Version
 from .parts import AgentParts
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 

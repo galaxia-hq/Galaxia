@@ -54,9 +54,9 @@ import threading
 import time
 from typing import Any, Callable, Dict, Iterator, Optional
 
-from .errors import AgentAPIError, Refused
+from galaxia.agents.model.errors import AgentAPIError, Refused
 from .protocol import PROTOCOL_VERSION
-from .types import PLAIN_TYPES, plain
+from galaxia.agents.model.types import PLAIN_TYPES, plain
 
 SOCKET, LOCK, PID, LOG = "agent.sock", "agent-daemon.lock", "agent-daemon.pid", os.path.join("logs", "agent-daemon.log")
 HELLO_WAIT = 30.0           # how long a side waits for the other's hello (the daemon accepts once built)

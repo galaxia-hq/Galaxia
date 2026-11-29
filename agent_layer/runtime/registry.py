@@ -20,7 +20,7 @@ import uuid
 from typing import Callable, Dict, List, Optional
 
 from galaxia.agents import harnesses
-from agent_layer.api.contributions import NO_CONTRIBUTIONS, ContributionsProvider
+from galaxia.agents.model.contributions import NO_CONTRIBUTIONS, ContributionsProvider
 from agent_layer.runtime import actions, facts, launch, sessions
 from agent_layer.runtime.drivers import held
 from agent_layer.runtime.drivers.terminal import STOP_KEYS
@@ -35,9 +35,9 @@ CLOSE_WAIT = 5.0                   # the platform's end: how long the commands s
 class Sessions:
     """The sessions started from the page, and their agents. Thread-safe: the server's handlers share one.
     `on_change(gatherer, session_id)` is told each time a session's state changes (the server rings its streams with
-    it). `contributions`: what the application gives each agent at its launch (agent_layer/api/contributions.py), asked
+    it). `contributions`: what the application gives each agent at its launch (galaxia/agents/model/contributions.py), asked
     as it starts; None, nothing. `on_discarded(gatherer, session_id)` is told of a session discarded, once its rows are
-    gone (the application's side, which lets go of its own: agent_layer/api/application.py's `agent_discarded`)."""
+    gone (the application's side, which lets go of its own: galaxia/agents/model/application.py's `agent_discarded`)."""
 
     def __init__(self, on_change: Optional[Callable[[str, str], None]] = None,
                  contributions: Optional[ContributionsProvider] = None,

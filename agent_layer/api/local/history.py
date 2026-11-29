@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from agent_layer.log import data, files, history
 from agent_layer.runtime import saves
 
-from ..errors import NotFound, Refused
+from galaxia.agents.model.errors import NotFound, Refused
 from .parts import AgentParts
 from .today import today_errors
 

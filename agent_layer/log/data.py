@@ -118,7 +118,7 @@ SENT_SECONDS = 30.0            # a message sent from the queue: shown as written
 PROMPT_SECONDS = 120.0         # one sent between turns: the same
 CHAT_SECONDS = 60.0            # one sent from Chat the harness has not had: shown as pending at most this long
 GROUP_TITLES: Callable[[], Dict[str, str]] = dict   # the user's titles of groups, {group: title}: the application's,
-#                                                   given at build (agent_layer/api/application.py's `group_titles`)
+#                                                   given at build (galaxia/agents/model/application.py's `group_titles`)
 COORDINATOR_NAME = "Coordinator agent"   # a coordinator agent's name where its node's is not known (coordinators.py's `names`)
 #: The apps' records: the app host's own of their instances and agents -- an instance opened, closed, named or moved to
 #: another group, an agent attached or detached, told of what it may use, a tool call passed to an app, a notification

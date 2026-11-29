@@ -131,7 +131,7 @@ def insert(group, events, *, agent=None, properties=None, types=()):
     """The agent layer's own write (agent_layer/log/writer.py), as AgentAPI's `insert` did it before step 19 (the apps'
     are the platform's now: test_log_service.py): under the group ag runs the group's writes under."""
     from agent_layer.log import writer
-    from agent_layer.api.types import plain
+    from galaxia.agents.model.types import plain
     return writer.insert(groups.runs_under(group), list(events),
                          {**(properties or {}), **({"channel": agent} if agent else {})}, plain(list(types)))
 

@@ -516,7 +516,7 @@ class PlatformTest(HomeBase):
         self.cancel(sid)
 
     def test_its_own_now_is_what_the_home_lists(self):
-        from agent_layer.api.types import AgentNow
+        from galaxia.agents.model.types import AgentNow
 
         def listed(channel):
             home = self.d.get("/api/home")

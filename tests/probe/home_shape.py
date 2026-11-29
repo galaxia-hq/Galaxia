@@ -35,7 +35,7 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
     os.environ["AG_HOME"] = os.path.join(home, "ag")
     from agent_layer.api.where import point_at
     point_at(home)
-    from agent_layer.api.application import NoApplication
+    from galaxia.agents.model.application import NoApplication
     from agent_layer.api.local import side
     from agent_layer.coordination import groups as coordination_groups
     from agent_layer.log import data

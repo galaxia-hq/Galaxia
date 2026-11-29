@@ -39,7 +39,7 @@ import threading
 import time
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
-from agent_layer.api.types import ActorState, Change
+from galaxia.agents.model.types import ActorState, Change
 from agent_layer.log import tail
 from home_kit import home, store
 
