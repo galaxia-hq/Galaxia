@@ -119,7 +119,10 @@ export function startCard(popup: GalaxiaPopupSelf): void {
       joinOver: () => {},
       dropLeave: () => {},
       joinDrop: () => {},
-      cardHide: () => act("cardHide"),
+      // put away once what the press does has gone to the panel (a row's click hides the card, then shows its item):
+      // the hide first, the panel has the page close the card, and is told so -- its end of their port closed, what
+      // came after the hide on it dropped -- on the page's own way, which may beat the port's messages (Firefox's)
+      cardHide: () => queueMicrotask(() => act("cardHide")),
       takeOut: (g, k) => act("takeOut", g, k),
       openNotice: (g, id, n) => act("openNotice", g, id, n),
       dismissNotice: (g, id, n) => act("dismissNotice", g, id, n),
