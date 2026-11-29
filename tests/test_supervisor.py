@@ -145,11 +145,16 @@ class RulesTest(Base):
         log = os.path.join(self.home, "svc.log")
         self.client.start({"name": "svc", "argv": ["/bin/sh", "-c", "echo up; exit 1"], "env": ENV, "cwd": self.home,
                            "restart": "always", "log": log})
-        self.assertTrue(until(lambda: [p for p in self.client.list() if p["name"] == "svc" and p["restarts"] >= 2], 15))
+        def ran() -> int:
+            try:
+                with open(log) as fh:
+                    return fh.read().count("up")
+            except OSError:
+                return 0
+        self.assertTrue(until(lambda: ran() >= 3, 15))                  # started, then started again twice
+        self.assertGreaterEqual(next(p for p in self.client.list() if p["name"] == "svc")["restarts"], 2)
         self.client.stop("svc")
         self.assertTrue(until(lambda: next(p for p in self.client.list() if p["name"] == "svc")["state"] == "exited"))
-        with open(log) as fh:
-            self.assertGreaterEqual(fh.read().count("up"), 3)
         once = self.client.start({"argv": ["/bin/sh", "-c", "exit 1"], "env": ENV, "cwd": self.home})
         self.assertEqual(self.client.wait(once["name"], 10), 1)  # "never", by default: kept, not started again
         self.assertEqual(next(p for p in self.client.list() if p["name"] == once["name"])["restarts"], 0)
