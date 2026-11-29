@@ -1826,6 +1826,53 @@ agent_now 12 ms, then 2 ms, over a started follower (as the daemon's; caught up 
 in a process with none (each read replays the channel, as a one-off read of the home does). Phase 2's backend keeps
 its view from a cursor: its pane's warm read is its own, its first one these pages.
 
+As built (step 11b, phase 2; nothing switched, nothing removed: the panel still draws agents.view's `chat`): **Chat's
+backend makes Chat's view of an agent from its events**, apps/chat/backend/src/view/, chat_view.py and files.py's
+turn-building for the view ported: heads.ts (`_turn_starts`, `_pass` for no turn's files, `_Carry` moved on as
+files.py's `_boundary` and `_carried` move it, `_held_earlier`), esc.ts (data.py's `on_esc`, `sent_again`,
+`withdrawn_reads`, `taken_back`; files.py's `_kept`, `_stops`), chat.ts (`view`, `windowed`, `unstored`; `current`
+chat_view's `_state` over agents.now's record: no reducer), store.ts (the records by type, every user message, the
+read log, the withdrawn rows), text.ts (Python's ways with text: code points, its whitespace, `_said`, `_clip`).
+agent.ts keeps one agent's: its cursor, its records, its earlier turns carried, its latest turns' events -- its first
+read the records and user messages by type (preview none), the latest WINDOW + 4 turns but file touches, model calls
+and task activity, the answer's pieces and model calls after the conversation's newest row, and the rows before those
+where its 24 newest opening messages open fewer turns (many joined a running turn); the earlier turns known by their
+messages (a `bare` carry) until read (`fill`, after the first view); what is kept found stale (a held message matched
+with an earlier turn's, an earlier row withdrawn or no longer), the session read again (`refill`). keep.ts serves it:
+per agent asked for, agents.now's stream, agents.watch_events from the cursor, each change in turn (one lock), the view
+again at a time alone changes it (an opening unseen, a take-back's wait), written to <data>/chats/<group>/<agent>.json
+a second after it changes (64 kept, 32 in memory; one unasked 120 s has its streams closed). Routes `chat/<agent>`
+(`from`, `to`: earlier turns) and `chat/<agent>/watch` (server-sent views). What it needed beside phase 1's: the
+events' parts say what the harness's rules say of them (events.py's `_read`: a call's `label` and `doing`, a result's
+`spawned`, a `reply_part`'s parts, a user message stored before ag kept its kind and words read by its harness's rules),
+AgentNow its `harness` and that harness's `esc_takes_back` and `queue_ends_with_process` (the home record's `state`);
+and **a first party app's backend makes system calls bound to no instance** (calls.py's `serve`; `system.of(galaxia)`
+in both SDKs): Chat's panels are bound to none, so its backend had no instance to bind agents.events to. **Checked**,
+the two views the same JSON (`version` aside, each its own): tests/chat_backend.py runs the backend in Node
+(view/driver.ts) beside chat_view.view on one database, its pages answered by events.py through EventPage, agents.now
+made as the home makes it of chat_view's own replay; tests/test_chat_backend.py, every moment of every recorded run
+(chat_runs, esc_runs: in time, each source late, typed, what is kept moved on every turn; read on, read first and
+filled, read back from what was written: 8,760 moments, none different) and a long made-up session as it grows;
+every view test_chat_view, test_chat_runs and test_chat_long make, made by the backend too (3,846, none different);
+five long sessions' shapes, up to 70k rows and 360 turns, 25-60 points each as they grow (203, none); test_app_chat's,
+in a platform, through the system tier unbound; chat.test.ts (FakeGalaxia: the routes, the watch, a restart reading on
+from its cursor). On the copy of the user's home: session c66d4911 (96.6k rows), its newest 3,000 rows held back and
+stored again 150 at a time, and its earlier turns 40 at a time: 28 of 29 views the same; its 200 longest sessions as
+they stand, first read and filled: 399 of 400. **Different on purpose**: a first read's view before its earlier turns
+are read names no subagent one of them started (its report's name ""; codex's report handed back later shown in the
+turn it came in) -- the one difference found, gone once filled (~1 s); `current` is the home's record (agents.now:
+the follower's state, as the Sidebar shows it), where chat_view replays the reducer itself -- the same `as_read`, so
+they differ only for the moment one has read a row the other has not; a user message stored before ag kept its kind
+read by its own harness's rules (files.py's `_turn_starts` read it by the default harness's). **Measured** on that
+copy (Python answering the pages as AgentAPI does, no platform between: its hop is two JSON passes and a socket a page
+more): chat_view's view first ever 8.6-9.2 s, warm 0.03-0.04 s, a follow-up 0.04 s (0.08 at most); the backend's first
+view, nothing kept, 0.36-0.60 s (18-20 pages), its earlier turns read after it 1.5-1.6 s in all (95 pages); after a
+restart, what it kept read back 11 ms (2.7-3.0 MB) and its view 17-21 ms; warm 4 ms; a follow-up 5 ms (12 at most).
+Node's memory 160-240 MB at most (heap 30-65 MB). **Not done**: a turn's files and commands (agents.files) stay files.py's:
+they need what the backend has no reading of -- harness_kit's shell (what a command read, changed, patched; git run),
+codex's scripts' own results, git's changes across every session (`_git`), difflib's counts -- phase 3's to give it
+(the agent layer's readings of each call, as `_read` gives `doing`) before files.py goes.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
