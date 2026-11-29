@@ -17,7 +17,7 @@ export {
   sidebarMenu as sideMenu,
   sidebarBox as sideBox,
 } from "../../../application_layer/testing/e2e/sidebar";
-import { sidebarRows as sideRows } from "../../../application_layer/testing/e2e/sidebar";
+import { SIDEBAR as SIDEBAR_FRAME, sidebarRows as sideRows } from "../../../application_layer/testing/e2e/sidebar";
 
 /** The Sidebar's own connection routed (set before the page opens): the home it follows passed through `home`, the
  * calls named in `answers` answered by them (PASS: passed on, kept still). */
@@ -70,6 +70,16 @@ export async function sidebarHeld(page: Page, ops: string[]) {
         op,
       ),
   };
+}
+
+/** The pointer taken off the list, to (x, y) on the page: first onto the Sidebar's frame below its rows, so a row hovered
+ * there is no longer and its card goes. (As shipped, the Sidebar's frame in a process of its own, Chromium as driven
+ * here tells that frame nothing of a pointer moved out of it in one step: a row under it stays hovered, its card shown.)
+ */
+export async function pointerOffList(page: Page, x = 700, y = 700): Promise<void> {
+  const f = await settledBox(page.locator(SIDEBAR_FRAME));
+  await page.mouse.move(f.x + f.width / 2, f.y + f.height - 4);
+  await page.mouse.move(x, y);
 }
 
 type At = { x: number; y: number };
