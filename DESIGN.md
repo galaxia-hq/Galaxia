@@ -2187,6 +2187,21 @@ Sidebar's rows 145.4 -> 142.5, Chat's pane 273 -> 270 (base 71-109, phase 3 74-1
 that tells them apart). The desktop app's e2e passed whole (browser.spec's 701 and 803 among them, the user's app not
 in front this time).
 
+As built (step 12, phase 4): **core/api gone.** The page's connection and its fake are core/galaxia/ (galaxia.ts,
+testing.ts); the types the page reads of the server's schema core/model/types.ts, over core/model/schema.gen.ts -- the
+schemas those name and what they refer to, alone (1,005 lines; types.gen.ts had the whole schema, 4,691), which
+scripts/gen-types.mjs prunes for the page (PAGE_READS) and writes whole for Chat's panel and the Sidebar as before, CI
+checking all three; home-patch.ts's re-export gone (the page and its tests import @galaxia/protocol's), its test on the
+server's cases moved to the protocol package with the cases (frontend/packages/protocol/src/home-patch.test.ts and
+fixtures/, which tests/test_sync_patch.py writes); client.ts, which nothing called after phase 3, gone. Nothing the
+page does changed: its built script is the same size to the byte (851,519) as main's. Measured all the same (main
+660c51fc -> phase 4, the machine loaded by others, load 13-32): the tab bar 79.1 -> 72.2, a new tab's 72.2 -> 72.7,
+the Sidebar's rows 132.5 -> 125.4 (?sidebar 115.4 -> 115.9), Chat's pane 214 -> 212.6 (?sidebar 191.6 -> 209.4, one
+frame or the next), a new tab's box 31.1 -> 30.0; every shipped panel open 386.7 -> 391.4 MB (the same script, the
+load's); a screen tab switched 15.3 -> 15.8, a bar's move 13.8 -> 13.5, the heap 12.7 either way (the probe's first
+round alone: its second timed out on main's side waiting for the pane beside to be shown -- twice so far, once on
+phase 3's side, each in a run of two or three sides under load; none in 12 rounds of one side, 8 of them loaded).
+
 
 #### Steps 16-21: one repo, the plan
 
