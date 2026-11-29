@@ -1,9 +1,11 @@
-// The conversation kept at its end as its box changes size, and as what it holds does: only when the reader had it
-// there, and not when the page put it elsewhere, nor when it comes back to the page.
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { END_PX, followContent, followEnd, isAtEnd, placed, unfollow } from "./follow";
+// The conversation kept where the reader has it: at its end as its box changes size and as what it holds grows, if they
+// had it there; further up, the same turn at the same place -- as the box is resized, hidden and shown, taken from the
+// page and put back, or made again for its actor -- whatever scrolls the browser and the list make meanwhile.
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { END_PX, HOLD_MS, followContent, followEnd, isAtEnd, placeAt, placeOf, placed, unfollow } from "./follow";
 
-// jsdom lays nothing out: each box's sizes set by hand, and its size changes told by hand
+// jsdom lays nothing out: each box's sizes set by hand, its turns laid out from their heights (taller as the box is
+// narrower), and its size changes told by hand
 let told: ((seen: ResizeObserverEntry[]) => void) | null = null;
 beforeAll(() => {
   vi.stubGlobal(
@@ -20,61 +22,177 @@ beforeAll(() => {
 });
 afterAll(() => vi.unstubAllGlobals());
 
+const TURNS = 10;
 type Box = HTMLDivElement & {
-  sized: (h: number, all?: number) => void;
-  holds: (all: number) => void;
+  /** its height and width now -- told, as a ResizeObserver would; or not (`tell` false: a frame laying nothing out) */
+  sized: (h: number, w?: number, tell?: boolean) => void;
+  /** what it holds grown by `by`, its own size the same */
+  grows: (by: number) => void;
   scrolled: (top: number) => void;
+  /** turn `n`'s top, below the box's top */
+  yOf: (n: number) => number;
 };
-function box(): Box {
+let made = 0;
+/** A box of TURNS turns, each 200 high at 800 wide (taller as it is narrower), 500 high: actor `key`'s. */
+function box(key = `g\0a${++made}`): Box {
   const n = document.createElement("div") as Box;
   let h = 500,
-    all = 2000;
-  Object.defineProperty(n, "clientHeight", { get: () => h });
-  Object.defineProperty(n, "scrollHeight", { get: () => all });
-  n.sized = (to, content = all) => {
+    w = 800,
+    extra = 0,
+    top = 0;
+  const turnH = () => Math.round((200 * 800) / w);
+  const all = () => TURNS * turnH() + extra;
+  const shown = () => n.isConnected && h > 0;
+  Object.defineProperty(n, "clientHeight", { get: () => (shown() ? h : 0) });
+  Object.defineProperty(n, "clientWidth", { get: () => (shown() ? w : 0) });
+  Object.defineProperty(n, "scrollHeight", { get: () => (shown() ? all() : 0) });
+  Object.defineProperty(n, "scrollTop", {
+    get: () => top,
+    set: (v: number) => (top = Math.max(0, Math.min(v, all() - h))),
+  });
+  n.getBoundingClientRect = () => ({ top: 100 }) as DOMRect;
+  for (let i = 0; i < TURNS; i++) {
+    const item = n.appendChild(document.createElement("div"));
+    item.className = "fl-item";
+    const t = item.appendChild(document.createElement("div"));
+    t.id = `fl-turn-${i}`;
+    t.getBoundingClientRect = () =>
+      ({ top: 100 + i * turnH() - top, bottom: 100 + (i + 1) * turnH() - top }) as DOMRect;
+  }
+  n.yOf = (i) => i * turnH() - top;
+  n.sized = (to, wide = w, tell = true) => {
     h = to;
-    all = content;
-    told!([{ target: n } as unknown as ResizeObserverEntry]);
+    w = wide;
+    if (tell) told!([{ target: n } as unknown as ResizeObserverEntry]);
   };
-  n.holds = (content) => (all = content); // what it holds grown: its own size the same
-
-  n.scrolled = (top) => {
-    n.scrollTop = top;
+  n.grows = (by) => (extra += by);
+  n.scrolled = (at) => {
+    n.scrollTop = at;
     n.dispatchEvent(new Event("scroll"));
   };
   document.body.append(n);
-  followEnd(n);
+  followEnd(n, key);
+  n.sized(500); // (its first size told)
   return n;
 }
+/** The reader's own scroll: their wheel in the frame, then the box scrolled. */
+function wheeled(n: Box, top: number) {
+  document.dispatchEvent(new Event("wheel"));
+  n.scrolled(top);
+}
+/** Time past the hold a box is in once sized: a scroll that is not the reader's moves its place again. */
+const holdOver = () => vi.advanceTimersByTime(HOLD_MS + 50);
+/** A frame on: what is held put back. */
+const frame = () => vi.advanceTimersByTime(17);
 
 let n: Box;
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "requestAnimationFrame", "performance"] });
   document.body.innerHTML = "";
   n = box();
+  holdOver();
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
-describe("followEnd", () => {
-  it("keeps a box read to its end at its end as it gets shorter or narrower", () => {
-    n.scrolled(1500); // at its end
+describe("at its end", () => {
+  it("is kept there as its box gets shorter or narrower", () => {
+    n.scrolled(1500); // at its end (2000 - 500)
     n.sized(300);
-    expect(n.scrollTop).toBe(2000);
-    n.sized(300, 2600); // narrower: the same turns, taller
-    expect(n.scrollTop).toBe(2600);
+    expect(n.scrollTop).toBe(1700);
+    n.sized(300, 400); // narrower: the same turns, taller
+    expect(n.scrollTop).toBe(3700);
+    expect(isAtEnd(n)).toBe(true);
   });
 
   it("counts a reader near the end as at it", () => {
     n.scrolled(1500 - END_PX + 1);
     n.sized(300);
-    expect(n.scrollTop).toBe(2000);
+    expect(n.scrollTop).toBe(1700);
   });
 
-  it("leaves a box read further up where the reader has it", () => {
+  it("is there again when its box, hidden, is shown -- or, taken from the page, is put back", () => {
+    n.scrolled(1500);
+    n.sized(0); // a file shown beside it in a narrow window
+    n.sized(500);
+    expect(n.scrollTop).toBe(1500);
+    n.remove(); // another actor shown in its pane
+    n.sized(500);
+    document.body.append(n);
+    n.scrollTop = 0; // (a box put back on the page starts at its top)
+    n.sized(500);
+    expect(n.scrollTop).toBe(1500);
+  });
+});
+
+describe("further up", () => {
+  it("keeps the turn at its top where it was as its box gets narrower: by the turn, not the pixels", () => {
+    n.scrolled(650); // turn 3 at -50
+    n.sized(500, 400); // each turn twice as high
+    expect(n.yOf(3)).toBe(-50);
+    expect(n.scrollTop).toBe(1250);
+  });
+
+  it("is where the reader left it when its box is shown again, or put back on the page", () => {
+    n.scrolled(650);
+    n.sized(0);
+    n.sized(500);
+    expect(n.yOf(3)).toBe(-50);
+    n.remove();
+    n.sized(500);
+    document.body.append(n);
+    n.scrollTop = 0;
+    n.sized(500);
+    expect(n.yOf(3)).toBe(-50);
+  });
+
+  it("is where the reader left it when its frame, shown again, passes through another size first", () => {
+    n.scrolled(650);
+    // its frame hidden, laying nothing out (its box not told), shown at a passing size -- its window resized, then the
+    // browser and the list moving what is in sight as they lay it out so -- and at its own size again: no change of
+    // its box's to tell, but its window's
+    n.sized(150, 20, false);
+    window.dispatchEvent(new Event("resize"));
+    n.scrolled(4000);
+    n.sized(500, 800, false);
+    window.dispatchEvent(new Event("resize"));
     n.scrolled(400);
-    n.sized(300);
-    expect(n.scrollTop).toBe(400);
+    frame();
+    expect(n.yOf(3)).toBe(-50);
+    expect(placeOf(`g\0a${made}`)).toEqual({ end: false, turn: 3, y: -50 });
   });
 
-  it("leaves where the page put it, though it sent no scroll", () => {
+  it("is moved by the reader's own scroll alone while it is held where it was put back", () => {
+    n.scrolled(650);
+    n.sized(400); // put back, and held a moment
+    n.scrolled(300); // not the reader's: the list's, say, as it measures what it holds
+    frame();
+    expect(n.yOf(3)).toBe(-50);
+    wheeled(n, 900);
+    n.sized(400);
+    expect(n.yOf(4)).toBe(-100); // where the reader went
+  });
+
+  it("is moved by a scroll that is not the reader's once the box holds still", () => {
+    n.scrolled(650);
+    n.scrolled(900); // the browser's find, say
+    n.sized(400);
+    expect(n.yOf(4)).toBe(-100);
+  });
+
+  it("is where the reader left it in a box made again for its actor", () => {
+    const key = "g\0again";
+    const a = box(key);
+    a.scrolled(650);
+    unfollow(a);
+    a.remove();
+    const b = box(key); // ("Loading…" between: its box made anew)
+    expect(b.yOf(3)).toBe(-50);
+    expect(placeOf(key)).toEqual({ end: false, turn: 3, y: -50 });
+  });
+
+  it("is where Chat put it, though no scroll said so", () => {
     n.scrolled(1500);
     n.scrollTop = 400; // a message kept in place (keepTurn), a turn picked brought to its top
     placed(n);
@@ -82,61 +200,50 @@ describe("followEnd", () => {
     expect(n.scrollTop).toBe(400);
   });
 
-  it("puts a box hidden at its end back at its end when shown", () => {
-    n.scrolled(1500);
-    n.sized(0, 0); // a file shown beside it, in a narrow window
-    n.scrollTop = 0;
-    n.sized(500, 2000);
-    expect(n.scrollTop).toBe(2000);
-  });
-
-  it("leaves a box back on the page where the page puts it", () => {
-    n.scrolled(1500);
-    n.remove(); // another actor shown
-    n.sized(0, 0);
-    document.body.append(n);
-    n.scrollTop = 300; // the page's place for it
-    n.sized(400, 2000);
-    expect(n.scrollTop).toBe(300);
+  it("is where Chat is putting it, before it is there", () => {
+    n.scrolled(650);
+    placeAt(n, { end: true }); // the latest, brought into view by the list
+    n.sized(300);
+    expect(n.scrollTop).toBe(1700);
   });
 });
 
 describe("followContent", () => {
   /** A part of what the box holds -- a turn's item box, the list's footer -- that grows: told by hand, as the box is. */
-  function part(): [HTMLElement, (content: number) => void] {
+  function part(): [HTMLElement, (by: number) => void] {
     const p = document.createElement("div");
     n.append(p);
     followContent(n, p);
-    return [p, (content) => (n.holds(content), told!([{ target: p } as unknown as ResizeObserverEntry]))];
+    return [p, (by) => (n.grows(by), told!([{ target: p } as unknown as ResizeObserverEntry]))];
   }
 
   it("keeps a box read to its end at its end as what it holds grows: a reply streaming in, a turn added", () => {
     const [, grew] = part();
     n.scrolled(1500);
-    grew(2300);
-    expect(n.scrollTop).toBe(2300);
+    grew(300);
+    expect(n.scrollTop).toBe(1800);
     expect(isAtEnd(n)).toBe(true);
   });
 
-  it("leaves a box read further up, or put elsewhere by the page, where it is", () => {
+  it("leaves a box read further up, or put elsewhere by Chat, where it is", () => {
     const [, grew] = part();
     n.scrolled(700);
-    grew(2300);
+    grew(300);
     expect(n.scrollTop).toBe(700);
     n.scrolled(1500);
     n.scrollTop = 900; // a turn kept in place as it was folded (keepTurn)
     placed(n);
-    grew(2600);
+    grew(300);
     expect(n.scrollTop).toBe(900);
   });
 
-  it("watches a part no more once let go of", () => {
+  it("watches a part no more once let go of, the box itself still", () => {
     const [p, grew] = part();
     n.scrolled(1500);
     unfollow(n, [p]);
-    followEnd(n); // the box itself still followed
-    n.scrolled(1500);
-    grew(2300);
+    grew(300);
     expect(n.scrollTop).toBe(1500);
+    n.sized(300);
+    expect(n.scrollTop).toBe(2000);
   });
 });

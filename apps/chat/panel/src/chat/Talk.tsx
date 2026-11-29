@@ -4,7 +4,7 @@
 // reader is there; brought to its end as a message is sent from here.
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { useChat } from "./context";
-import { followEnd, keepEnd, unfollow } from "./follow";
+import { followEnd, keepEnd, placeAt, unfollow } from "./follow";
 import { FirstTurns } from "./Hello";
 import { Turns } from "./Turns";
 import { openingOf, turnsOf } from "./view";
@@ -21,12 +21,13 @@ export function Talk({ ref, interrupting }: { ref: RefObject<HTMLDivElement | nu
 /** Before the first turn is stored. */
 function Before({ talkRef, interrupting }: { talkRef: RefObject<HTMLDivElement | null>; interrupting: boolean }) {
   const { feed } = useChat();
+  const key = feed.key;
   useLayoutEffect(() => {
     const n = talkRef.current;
     if (!n) return;
-    followEnd(n);
+    followEnd(n, key);
     return () => unfollow(n);
-  }, [talkRef]);
+  }, [talkRef, key]);
   // what it holds grown (the turn opened, the line under it) as the stream says: still at its end, if it was
   useLayoutEffect(() => {
     if (talkRef.current) keepEnd(talkRef.current);
@@ -36,7 +37,10 @@ function Before({ talkRef, interrupting }: { talkRef: RefObject<HTMLDivElement |
     before = useRef(sent);
   useLayoutEffect(() => {
     const n = talkRef.current;
-    if (n && sent > before.current) n.scrollTop = n.scrollHeight;
+    if (n && sent > before.current) {
+      n.scrollTop = n.scrollHeight;
+      placeAt(n, { end: true });
+    }
     before.current = sent;
   }, [talkRef, sent]);
   return (
