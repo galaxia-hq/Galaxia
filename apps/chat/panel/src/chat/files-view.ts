@@ -208,8 +208,9 @@ function talkFeed(p: Pane, ctx: ViewCtx, afresh: boolean): PageFeed {
 function filesMount(ctx: ViewCtx): HTMLDivElement {
   const p = ctx.pane;
   // the view opened afresh (from another view, or the page's first draw): the conversation and the commands start
-  // where they would for a new turn -- the commands at their end, the conversation at its end or at the turn picked
-  const afresh = !p.main.querySelector(".files .fl-grid");
+  // where they would for a new turn -- the commands at their end, the conversation at its end or at the turn picked.
+  // Not the pane shown whole again (minimized: its strip, mini/): the conversation where the reader left it (follow.ts)
+  const afresh = !p.main.querySelector(".files .fl-grid, :scope > .chat.mini");
   return drawChat(talkFeed(p, ctx, afresh), CHAT_HOST);
 }
 

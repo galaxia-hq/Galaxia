@@ -34,13 +34,13 @@ import { Measured, OVERSCAN_PX, holdHeight } from "@galaxia/ui/lists";
 import { TurnBoundary } from "./Boundary";
 import { PAGE, fetchEarlier, isStub, loadedAfter } from "./earlier";
 import { useChat } from "./context";
-import { followContent, followEnd, placed, unfollow } from "./follow";
+import { followContent, followEnd, placeAt, placed, unfollow } from "./follow";
 import { OpenedTurn } from "./Pending";
 import { drawn, drawnAt, holdTurn, keepHeld, reachedTop } from "./pull";
-import { TURNS_SHOWN, foldsOf, onPage } from "./store";
+import { TURNS_SHOWN, foldsOf, onPage, shownOf } from "./store";
 import { Turn, type TurnPlace } from "./Turn";
 import type { ChatFeed, Turn as TurnData } from "./types";
-import { currentOf, nowWords, openingOf, pickedOf, turnsOf } from "./view";
+import { currentOf, nowWords, openingOf, turnsOf } from "./view";
 import { Done, Status } from "./Working";
 
 /** The most turns put on the page as the list is made, before it has measured its box: all of an ordinary one. */
@@ -96,14 +96,16 @@ export function Turns({ talkRef, interrupting }: { talkRef: RefObject<HTMLDivEle
   });
   useShown(feed, talkRef, list, at);
   useSent(feed, talkRef, list, last);
-  // the same from draw to draw: Virtuoso takes another as its scroller made again
+  // the same from draw to draw: Virtuoso takes another as its scroller made again. Kept where the reader has it (follow.ts):
+  // a turn not drawn brought where it was, as a turn picked is (toTurn)
+  const key = feed.key;
   const scroller = useCallback(
     (n: HTMLElement | Window | null) => {
       if (!(n instanceof HTMLDivElement)) return;
-      followEnd((talkRef.current = n));
+      followEnd((talkRef.current = n), key, (turn, y) => bringTurn(n, list.current, turn, y, at.current.first));
       holdHeight(n); // (Safari's: @galaxia/ui's lists.tsx)
     },
-    [talkRef],
+    [talkRef, key],
   );
   return (
     <DrawingContext value={{ placeOf, first, firstDrawn, setFirstDrawn, interrupting }}>
@@ -219,6 +221,7 @@ const PARTS = { Header: Top, Footer: Foot, Item };
 
 /** The reader put at the end: at once where the last turn is drawn, else as Virtuoso reckons it. */
 function toEnd(talk: HTMLElement, list: VirtuosoHandle | null, last: number) {
+  placeAt(talk, { end: true });
   if (talk.querySelector(`#fl-turn-${last}`) || !list) {
     talk.scrollTop = talk.scrollHeight;
     placed(talk);
@@ -232,22 +235,29 @@ function toTurn(talk: HTMLElement, list: VirtuosoHandle | null, n: number, first
     if (turn) talk.scrollTop += turn.getBoundingClientRect().top - talk.getBoundingClientRect().top;
     placed(talk);
   } else {
-    holdTurn(talk, n, 0);
-    list.scrollToIndex({ index: n - first, align: "start", offset: TURN_GAP });
+    placeAt(talk, { end: false, turn: n, y: 0 });
+    bringTurn(talk, list, n, 0, first);
   }
 }
 
+/** Turn `n` brought `y` below the top where it is not drawn, as Virtuoso reckons it -- and held there as it is drawn. */
+function bringTurn(talk: HTMLElement, list: VirtuosoHandle | null, n: number, y: number, first: number) {
+  if (!list || n < first) return;
+  holdTurn(talk, n, y);
+  list.scrollToIndex({ index: n - first, align: "start", offset: TURN_GAP - y });
+}
+
 /** The turn shown brought into view, once each time one is shown: the latest at its end, one picked at its top -- on the
- * frame after the draw, once the page has put the frame where it goes. */
+ * frame after the draw, once the page has put the frame where it goes. The latest is shown once, whichever turn it is:
+ * a turn come after it is followed where the reader is at the end (follow.ts), and moves nothing where they are not. */
 function useShown(
   feed: ChatFeed,
   talkRef: RefObject<HTMLDivElement | null>,
   list: RefObject<VirtuosoHandle | null>,
   at: RefObject<{ first: number; last: number }>,
 ) {
-  const picked = pickedOf(feed, turnsOf(feed));
   useLayoutEffect(() => {
-    const shown = `${feed.key}:${picked}`,
+    const shown = shownOf(feed.key, feed.picked),
       folds = foldsOf(feed.key);
     const mine = () => onPage(feed.key); // its frame on the page
     if (folds.getState().shown === shown || !mine()) return;

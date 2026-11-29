@@ -27,10 +27,10 @@ export interface Folds {
 interface TurnsState extends Folds {
   /** the page's files feed the folds are of */
   files: object | null;
-  /** the turn last brought into view ("<actor's key>:<turn>"): once each time one is shown, the latest or one picked */
+  /** the turn last brought into view (shownOf): once each time one is shown, the latest or one picked */
   shown: string | null;
-  /** the folds of this files feed: started over for another */
-  forFiles: (files: object) => void;
+  /** the folds of this files feed: started over for another (-> whether they were) */
+  forFiles: (files: object) => boolean;
   /** a latest reply folded or opened by a click */
   fold: (id: string, open: boolean) => void;
   /** a turn's earlier messages all shown, or folded behind its + again */
@@ -62,7 +62,9 @@ const makeFolds = () =>
     files: null,
     shown: null,
     forFiles: (files) => {
-      if (get().files !== files) set({ ...fresh(), files });
+      if (get().files === files) return false;
+      set({ ...fresh(), files });
+      return true;
     },
     fold: (id, open) =>
       set((st) => {
@@ -97,6 +99,11 @@ const makeFolds = () =>
         return { dirs };
       }),
   }));
+
+/** The turn shown, as `shown` has it: one picked, by its number; the latest (`picked` null), as the latest whichever it is
+ * -- a turn come after it is not one shown, to bring into view: the conversation follows its end where the reader has
+ * it there (follow.ts), and stays where they have it else. */
+export const shownOf = (key: string, picked: number | null): string => `${key}:${picked ?? "latest"}`;
 
 const folds = new Map<string, StoreApi<TurnsState>>();
 /** Actor `key`'s Chat state (made the first time it is asked for). */

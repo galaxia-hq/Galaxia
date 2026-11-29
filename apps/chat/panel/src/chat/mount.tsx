@@ -9,10 +9,11 @@ import { flushSync } from "react-dom";
 import { mountIn, type Mount } from "../core/ui/mounts";
 import { ChatMain } from "./ChatMain";
 import { ChatContext } from "./context";
+import { placeOf } from "./follow";
 import { drawn, listenForPulls } from "./pull";
 import { commandsAfresh } from "./side/Side";
 import { sideFolded } from "./side/store";
-import { TURNS_SHOWN, foldsOf, useOnPage } from "./store";
+import { TURNS_SHOWN, foldsOf, shownOf, useOnPage } from "./store";
 import { feedOf } from "./feed";
 import type { TurnsHost, PageFeed } from "./types";
 import { pickedOf, turnsOf } from "./view";
@@ -50,15 +51,22 @@ export function drawChat(page: PageFeed, host: TurnsHost, name = "Chat"): HTMLDi
   if (!was.has(feed.key) || [...was].some((k) => !frames.get(k)?.node.isConnected))
     useOnPage.setState({ keys: new Set([...was].filter((k) => frames.get(k)?.node.isConnected).concat(feed.key)) });
   const folds = foldsOf(feed.key).getState();
-  folds.forFiles(feed.files);
+  // given its pane again (another screen tab's actor shown in it, and this one's again; another actor and back): its
+  // folds start over, but the conversation is where the reader left it (follow.ts) -- the turn they were at drawn, and
+  // not the latest brought into view
+  const pulled = folds.first;
+  const back = folds.forFiles(feed.files) ? placeOf(feed.key) : null;
   const turns = turnsOf(feed);
   if (feed.afresh) commandsAfresh(); // its view opened again: each turn's commands at their end again as it shows
   if (turns.length) {
-    if (feed.afresh) folds.setShown(null); // and the turn shown brought into view again
-    // the first turn drawn: the latest few, at first; then where the reader pulled it to, or the turn they picked. Kept
-    // as the conversation grows: a new turn is drawn at the end, none taken from the top.
-    const first = foldsOf(feed.key).getState().first ?? turns.length - TURNS_SHOWN;
-    folds.setFirst(Math.max(0, Math.min(pickedOf(feed, turns) ?? 0, first)));
+    if (back) folds.setShown(shownOf(feed.key, feed.picked));
+    else if (feed.afresh) folds.setShown(null); // and the turn shown brought into view again
+    // the first turn drawn: the latest few, at first; then where the reader pulled it to (kept as they come back), or the
+    // turn they picked, or the one they were at. Kept as the conversation grows: a new turn is drawn at the end, none
+    // taken from the top.
+    const first = (back ? pulled : null) ?? foldsOf(feed.key).getState().first ?? turns.length - TURNS_SHOWN;
+    const at = back && !back.end && back.turn !== null ? back.turn : first;
+    folds.setFirst(Math.max(0, Math.min(pickedOf(feed, turns) ?? 0, first, at)));
   }
   const node = frame.node;
   Object.assign(node, { className: "chat-frame files", id: "chat-list" });

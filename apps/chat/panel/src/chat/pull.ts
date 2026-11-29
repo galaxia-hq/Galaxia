@@ -4,7 +4,7 @@
 import { flushSync } from "react-dom";
 import { fetchEarlier, missing } from "./earlier";
 import { placed } from "./follow";
-import { TURNS_MORE, foldsOf } from "./store";
+import { TURNS_MORE, foldsOf, shownOf } from "./store";
 import type { ChatFeed } from "./types";
 import { turnsOf } from "./view";
 
@@ -39,7 +39,7 @@ export async function keepTurn(key: string, n: number, change: () => unknown): P
   });
   await changed;
   const feed = drawn.get(key);
-  if (feed?.data) foldsOf(key).getState().setShown(`${feed.key}:${feed.data.turn}`);
+  if (feed?.data) foldsOf(key).getState().setShown(shownOf(feed.key, feed.picked));
   const now = talkNow(key),
     again = turnIn(now, n);
   if (y !== null && now && again) now.scrollTop += top(again) - top(now) - y;
