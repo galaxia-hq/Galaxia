@@ -16,7 +16,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
-import { actorRow, chat, platformShown } from "./page.ts";
+import { actorRow, appWindow, chat, platformShown } from "./page.ts";
 import { portsOf } from "./ports.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -181,7 +181,7 @@ test("a bar beside a Browser dragged and let go over its native page: the drag o
   const app = await electron.launch({ args: [DESKTOP, "--home", home, "--port", String(port)], env: env() });
   if (process.env.AG_E2E_DEBUG) app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
   try {
-    const page = await app.firstWindow();
+    const page = await appWindow(app, port);
     await platformShown(page, port);
     await actorRow(page).click();
     await expect(panel(page)).toHaveCount(1); // the Browser above its actor's pane
@@ -241,7 +241,7 @@ test("Chat's pane dragged by its head and let go over the Browser's native page:
   const app = await electron.launch({ args: [DESKTOP, "--home", home, "--port", String(port)], env: env() });
   if (process.env.AG_E2E_DEBUG) app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
   try {
-    const page = await app.firstWindow();
+    const page = await appWindow(app, port);
     await platformShown(page, port);
     await actorRow(page).click();
     await expect(panel(page)).toHaveCount(1);

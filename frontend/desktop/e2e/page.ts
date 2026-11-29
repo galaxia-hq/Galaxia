@@ -1,7 +1,7 @@
 // The platform's page in the app's window as these tests reach it: the list of actors is the Sidebar's (Galaxia's own app
 // in the screen's side slot: its rows in its frame, its hover card and menus popups of their own -- Galaxia's shipped
 // helpers, application_layer/testing/e2e/sidebar.ts), an actor's pane Chat's panel in its frame.
-import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import { expect, type ElectronApplication, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import { sidebar } from "../../../application_layer/testing/e2e/sidebar.ts";
 
 export {
@@ -25,6 +25,21 @@ export const ONE_PROCESS = "--disable-site-isolation-trials";
 /** Chat's panel in an actor's pane (its frame); none given, the pane picked's (#pane-here). */
 export const chat = (page: Page, pane?: Locator): FrameLocator =>
   (pane ?? page.locator("#pane-here")).frameLocator("iframe.app-frame");
+
+/** The app's window, as Playwright has it: its own page -- the app's note, or the platform's at `port` -- not one of the
+ * Browsers' native pages, each a page of Playwright's too, which may come first (a Browser's tabs reopened as the app
+ * starts: `firstWindow()` then one of them). */
+export async function appWindow(app: ElectronApplication, port: number): Promise<Page> {
+  await app.firstWindow();
+  const ours = (p: Page) => p.url().startsWith("data:") || p.url().startsWith(`http://127.0.0.1:${port}/`);
+  const end = Date.now() + 60_000;
+  for (;;) {
+    const page = app.windows().find(ours);
+    if (page) return page;
+    if (Date.now() > end) throw new Error(`no window of the app's own: ${app.windows().map((p) => p.url()).join(", ")}`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
 
 /** The window showing the platform at `port`: its page loaded, its list drawn in the Sidebar's frame. */
 export async function platformShown(page: Page, port: number, timeout = 60_000): Promise<void> {

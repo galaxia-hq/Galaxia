@@ -9,7 +9,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
-import { actorRow, chat, platformShown } from "./page.ts";
+import { actorRow, appWindow, chat, platformShown } from "./page.ts";
 import { portsOf } from "./ports.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -144,7 +144,7 @@ test("a link opens a Browser in the actor's task, then new tabs of it, each a na
       shell.openExternal = async (url: string) => void sent.push(url);
     });
     const sent = () => app.evaluate(() => (globalThis as { sent?: string[] }).sent || []);
-    const page = await app.firstWindow();
+    const page = await appWindow(app, port);
     await platformShown(page, port);
     await actorRow(page, agent).click();
     const panels = page.locator("#top-row .app-pane[data-app=browser]");

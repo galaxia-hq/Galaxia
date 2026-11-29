@@ -12,7 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { closePanel as closePanelOf } from "../../../application_layer/testing/e2e/test.ts";
 import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
-import { actorRow, chat, ONE_PROCESS, platformShown, sidebarPopupPage } from "./page.ts";
+import { actorRow, appWindow, chat, ONE_PROCESS, platformShown, sidebarPopupPage } from "./page.ts";
 import { portsOf } from "./ports.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -190,7 +190,7 @@ async function launch(oneProcess = false): Promise<{ app: ElectronApplication; p
   const args = [DESKTOP, ...(oneProcess ? [ONE_PROCESS] : []), "--home", home, "--port", String(port)];
   const app = await electron.launch({ args, env: env() });
   if (process.env.AG_E2E_DEBUG) app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
-  const page = await app.firstWindow();
+  const page = await appWindow(app, port);
   await platformShown(page, port);
   await actorRow(page).click(); // the Browser's actor: its Browser opens above it
   await expect(panel(page).locator(".bw-stage")).toBeVisible();

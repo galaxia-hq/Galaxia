@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
-import { chat, ONE_PROCESS, platformShown, sidebar, sidebarCard, sidebarPopup } from "./page.ts";
+import { appWindow, chat, ONE_PROCESS, platformShown, sidebar, sidebarCard, sidebarPopup } from "./page.ts";
 import { portsOf } from "./ports.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -140,11 +140,14 @@ const narrower = (app: ElectronApplication, by: number) =>
     const [cw, ch] = w.getContentSize();
     w.setContentSize(cw - by, ch);
   }, by);
-/** The app, its window in front (one behind others gets no new sizes until it is in front: Chromium's occlusion). */
-async function launchInFront(): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ args: [DESKTOP, ONE_PROCESS, "--home", home, "--port", String(port)], env: env() });
+/** The app, its window in front (one behind others gets no new sizes until it is in front: Chromium's occlusion); its
+ * frames in one process (page.ts's ONE_PROCESS: the Sidebar's rows hovered, and left) unless `apart` -- a test of when
+ * a native page is hidden, which a page of noise sharing the platform's process would slow. */
+async function launchInFront(apart = false): Promise<{ app: ElectronApplication; page: Page }> {
+  const args = [DESKTOP, ...(apart ? [] : [ONE_PROCESS]), "--home", home, "--port", String(port)];
+  const app = await electron.launch({ args, env: env() });
   if (process.env.AG_E2E_DEBUG) app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
-  const page = await app.firstWindow();
+  const page = await appWindow(app, port);
   await platformShown(page, port);
   await app.evaluate(({ app: a, BrowserWindow }) => {
     const w = BrowserWindow.getAllWindows()[0];
@@ -212,7 +215,7 @@ test("an actor with two Browsers opened: both panels above it, each one's page s
   if (process.env.AG_E2E_DEBUG) app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
   let page: Page | null = null;
   try {
-    page = await app.firstWindow();
+    page = await appWindow(app, port);
     await platformShown(page, port);
     await alone(page, agent); // its task: both its Browsers above it
     const panels = page.locator("#top-row .app-pane[data-app=browser]");
@@ -247,7 +250,7 @@ test("an actor with two Browsers opened beside another's Browser (⌘), then on 
   const shown = async () => (await pagesOf(app)).filter((p) => p.visible && p.bounds.width > 50 && p.bounds.height > 50).map((p) => p.url);
   const both = async () => { const s = await shown(); return s.some((u) => u.endsWith("one")) && s.some((u) => u.endsWith("two")); };
   try {
-    const page = await app.firstWindow();
+    const page = await appWindow(app, port);
     await platformShown(page, port);
     const panels = page.locator("#top-row .app-pane[data-app=browser]");
     await alone(page, otherAgent); // the other actor: its Browser alone
@@ -271,7 +274,7 @@ test("its pages shown again after the page is reloaded, and after the platform r
   const shown = async () => (await pagesOf(app)).filter((p) => p.visible && p.bounds.width > 50 && p.bounds.height > 50).map((p) => p.url);
   const both = async () => { const s = await shown(); return s.some((u) => u.endsWith("one")) && s.some((u) => u.endsWith("two")); };
   try {
-    const page = await app.firstWindow();
+    const page = await appWindow(app, port);
     await platformShown(page, port);
     const panels = page.locator("#top-row .app-pane[data-app=browser]");
     await alone(page, agent);
@@ -380,7 +383,7 @@ test("a Browser shown while its still picture is being taken keeps up with its p
 // the app, only once that page is out of sight under its picture (features/apps/native.ts's onceUncovered), not under it
 // while the picture is made. A page of noise: its picture slow to make (a PNG of it is big), as a page of photos is.
 test("the hidden list slides out over a Browser's page, never under it: the page out of sight first", async () => {
-  const { app, page } = await launchInFront();
+  const { app, page } = await launchInFront(true);
   const url = `${site}heavy`;
   try {
     await alone(page, agent);
