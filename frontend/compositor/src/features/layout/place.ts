@@ -4,6 +4,7 @@
 // a panel as long as what it shows does, or as the page says (place). A phone's width: none placed (the tree null), the
 // page's own stylesheet lays them out.
 import "./place.css";
+import { followPress } from "../../core/page/press-drag";
 import {
   drag,
   draggable,
@@ -193,10 +194,12 @@ export class Placer {
     return !b.split.still && fit.length === 1 && this.hooks.folds?.(b.split.key, fit[0]) != null;
   }
 
-  // A bar dragged: the split's sizes as the pointer has moved since it was pressed, told as it moves and once let go
-  // -- the frames letting the pointer by meanwhile, so it goes on over them. A kid beside it that can be minimized
-  // (folds), dragged shorter than it says, minimized -- its sizes as they were before the drag kept, to show it whole
-  // again so; dragged longer again, whole, as long as the pointer says. Double-clicked: its kids even.
+  // A bar dragged: the split's sizes as the pointer has moved since it was pressed, told as it moves and once the drag
+  // is over -- the frames letting the pointer by meanwhile, so it goes on over them -- however it ends, its release
+  // heard or not (followPress: let go over a native page of the desktop app, the window losing the keys). A kid beside
+  // it that can be minimized (folds), dragged shorter than it says, minimized -- its sizes as they were before the drag
+  // kept, to show it whole again so; dragged longer again, whole, as long as the pointer says. Double-clicked: its kids
+  // even.
   private newBar(): HTMLElement {
     const e = document.createElement("div");
     e.className = "lay-bar";
@@ -205,7 +208,6 @@ export class Placer {
       const b = this.barOf(e);
       if (!b || ev.button !== 0 || !this.drags(b)) return;
       ev.preventDefault();
-      e.setPointerCapture(ev.pointerId);
       const key = b.split.key,
         at = b.at,
         row = b.split.dir === "row",
@@ -244,17 +246,12 @@ export class Placer {
         sizes = drag(now.split, at, now.lengths, a - now.lengths[at]);
         this.hooks.resized(key, sizes, false);
       };
-      const up = (): void => {
-        e.removeEventListener("pointermove", move);
-        e.removeEventListener("pointerup", up);
-        e.removeEventListener("pointercancel", up);
+      const end = (): void => {
         e.classList.remove("on");
         delete this.work.dataset.resizing;
         if (sizes) this.hooks.resized(key, sizes, true);
       };
-      e.addEventListener("pointermove", move);
-      e.addEventListener("pointerup", up);
-      e.addEventListener("pointercancel", up);
+      followPress(e, ev, { move, end });
     });
     e.addEventListener("dblclick", () => {
       const b = this.barOf(e);

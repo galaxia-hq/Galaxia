@@ -4,6 +4,7 @@
 // sliding out when wanted. Every actor full screen is the Monitor (apps/monitor: the overlay slot's app), opened and
 // closed by the top bar's button (or Esc, or an actor picked there) -- whether it was open kept with the list's shape, so
 // a reload opens it again. Under it, the panes stay as they are: their terminals not resized, nor typed into.
+import { followPress } from "../../core/page/press-drag";
 import * as prefs from "../../core/prefs";
 import { L, snap } from "./link";
 import { carriedRow } from "./moves";
@@ -53,22 +54,18 @@ function widthGrip(
   grip.addEventListener("pointerdown", (ev) => {
     if (ev.button !== 0) return;
     ev.preventDefault();
-    grip.setPointerCapture(ev.pointerId);
     const box = document.getElementById("panes")!;
     grip.classList.add("on");
     box.classList.add("resizing"); // the frames let the pointer by while it drags
-    const move = (e: PointerEvent) => set(at(e.clientX));
-    const up = () => {
-      grip.classList.remove("on");
-      box.classList.remove("resizing");
-      grip.removeEventListener("pointermove", move);
-      grip.removeEventListener("pointerup", up);
-      grip.removeEventListener("pointercancel", up);
-      prefs.setText(key, String(parseInt(node.style.getPropertyValue(prop)) || ""));
-    };
-    grip.addEventListener("pointermove", move);
-    grip.addEventListener("pointerup", up);
-    grip.addEventListener("pointercancel", up);
+    // (over however the drag ends: followPress)
+    followPress(grip, ev, {
+      move: (e) => set(at(e.clientX)),
+      end: () => {
+        grip.classList.remove("on");
+        box.classList.remove("resizing");
+        prefs.setText(key, String(parseInt(node.style.getPropertyValue(prop)) || ""));
+      },
+    });
   });
   grip.addEventListener("dblclick", () => {
     set(0);
