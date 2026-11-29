@@ -36,6 +36,7 @@ from galaxia.agents.harnesses.shell import (
 from agent_layer.log import data, git_found
 from agent_layer.log.work import doing  # noqa: F401 - one of the readings, as events.py takes them
 from home_kit import home as paths
+from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 COMMAND_OUTPUT = 4000      # the most of a command's output sent
 
@@ -355,11 +356,11 @@ def git(conn) -> dict:
     read: a gatherer's calls and what they did to files are many, what git did far fewer. Kept on disk too
     (git_found.py): a platform started again reads on from where it was kept up to, not from the database's start.
     Of every session, as another's git changes the files a session's calls find changed."""
-    types = dict(conn.execute("SELECT name, event_type_id FROM event_types WHERE name IN ('tool_call', 'file_touched')"))
+    types = query.type_ids(conn, ("tool_call", "file_touched"))
     if "file_touched" not in types:
         return NO_GIT
     path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
-    top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+    top = query.high_water(conn)
     with _GIT_LOCK:
         held = _GIT.get(path)
         if held is None:                             # not read in this process: as kept
@@ -483,18 +484,18 @@ def worktrees(conn, channel: str, cwd: str, harness: Optional[str]) -> frozenset
     (by the type's index where cheaper), read by its harness's rules. Kept, by the database's file, the channel, the
     directory and the newest row: asked only where a touch found a file made in a work tree another call made."""
     path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
-    top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+    top = query.high_water(conn)
     key = (path, channel, cwd)
     with _TREES_LOCK:
         got = _TREES.get(key)
         if got is not None and got[0] == top:
             return got[1]
-    tid = conn.execute("SELECT event_type_id FROM event_types WHERE name = 'tool_call'").fetchone()
+    tid = query.type_ids(conn, ["tool_call"]).get("tool_call")
     out = set()
     if tid is not None:
         for raw, text in conn.execute(
                 f"SELECT payload_json, text FROM events WHERE event_type_id = ? AND ifnull(+{data.CHANNEL}, '') = ? "
-                f"AND instr(payload_json, 'worktree') > 0", (tid[0], channel)):
+                f"AND instr(payload_json, 'worktree') > 0", (tid, channel)):
             for p in data.parts("tool_call", raw, text, None, harness):       # (a script's own: not its calls')
                 line, workdir = command(p)
                 if p.get("kind") == "call" and p.get("id") and "worktree" in line:

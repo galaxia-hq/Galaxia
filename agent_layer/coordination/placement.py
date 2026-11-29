@@ -25,6 +25,7 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional, Set, Tuple
 
 from home_kit import home
+from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 GROUP, FOLDER, FILED = "group", "folder", "filed"
 OPENED, REGROUPED = "app_opened", "app_regrouped"
@@ -135,7 +136,7 @@ def of(conn: sqlite3.Connection) -> Placement:
 
 
 def _read(conn: sqlite3.Connection) -> Placement:
-    cols = {r[1] for r in conn.execute("PRAGMA table_info(events)")}
+    cols = query.columns(conn)
     inst = "e.p_instance" if "p_instance" in cols else "NULL"
     if "p_channel" not in cols:                    # no channel's column yet: nothing placed
         return NONE
