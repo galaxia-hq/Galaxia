@@ -2305,22 +2305,77 @@ and its frame made a millisecond sooner by the marks (31 rounds, load 4: the fir
 -> 77.0); a new tab's box 31.0 -> 30.9, 31.3 -> 31.3; the Monitor 32.9 -> 31.2, 32.7 -> 32.7; Settings 52.1 -> 64.3,
 51.6 -> 52.5 (one frame or the next); a screen tab switched (9 rounds of 6) 15.4 (16.7) -> 15.1 (16.3); a bar's move (of
 12) 13.9 (16.5) -> 13.8 (17.1); the page's JS heap 12.7 -> 12.7 MB; every shipped panel open (3 rounds) 395.2 -> 387.8 MB,
-10 renderers. **Left of phase 6**: the tab bar, the task strips, the work area's well, cards and empty box, the panes'
-heads, the grips, the palette and a panel's ×, minimize and "⋯" are still drawn by hand into the parts the build draws;
-and the keyed frame host is still core/page/frames.ts's records over the hand-made nodes.
+10 renderers.
 
-As built (step 12, beside phase 6): **the Sidebar keeps what a press is on.** A home taken between a press on the list
-and the drag it starts drew the list anew under the press: a tile whose folder the home changed is drawn under its new
-folder -- a new element -- and the press, on the one gone, started no drag (carry.ts fired its dragstart on a detached
-tile) or lost its click (WebKit's rail-move.spec:18, 2 of 16 runs without its 500 ms wait). apps/sidebar/panel's
-list/pressed.ts: what comes to the list from elsewhere while a primary press is down -- a home, what the page shows, the
-apps found, their contributions -- waits for the press to be over: released (a moment after, once its click has gone
-where it was pressed), or become a drag (carry.ts, once its dragstart has gone to what was pressed); the latest of each
-kind, in turn; released unheard, over at the next move with no button down, or 3 s on at most. rail-move.spec's wait is
-gone, and a test hands the Sidebar a home moving the pressed actor to another folder between its press and its drag
-(sidebarAs' again()): it failed before in all three engines, as the drag never started; rail-move.spec 48 of 48 in
-WebKit since.
+As built (step 12, phase 6, second part): **the tab bar, a task's strip, the cards, a panel's own parts and the palette
+in React; the work area's and the list's own parts drawn by the build.** Each is drawn by React into the place the
+hand-built code keeps for it -- a mount of the page's one root (core/ui/mounts.tsx), drawn at once (flushSync: what reads
+it next reads it drawn) -- over a store of its own, what a press, a drag or a key on it does left to the module whose
+it is:
+- features/layout/TabBar.tsx, the screen tabs' bar (in the top bar's #tab-slot; a test's bare page, the work area): each
+  tab its map of its panels (TabMap), its name (typed in place once double-clicked), its ×; the "New tab" a task dragged
+  over the bar may go to; "+". tabs.ts's Tabs keeps what the bar does (its `acts`) and sets the bar's store (BarState) as
+  it draws; bar-drag.ts marks what a drag shows there and slides the tabs drawn as before (React draws no tab's
+  transform). Each tab drawn by its id: the same element as the bar is drawn again (tab-naming.ts and tab-map.ts's DOM
+  drawing gone).
+- features/layout/TaskStrip.tsx, a task's strip, in the strip work.ts places (its grip, faces, name and what is in it,
+  its tabs as a switch, "+", ×); cards.ts's Cards, each block's frame, by its block.
+- features/apps/PanelParts.tsx, an app's panel's own parts after its frame -- its "⋯", minimize button, ×, and,
+  minimized, its one-line bar -- over the pane's store (host.ts's AppPane); drawn after the frame, which never moves.
+- heads.ts's drawWho: whose a pane's head says it is (its face and name), drawn by React in the head's who.
+- features/contributions/PaletteBox.tsx, the command palette (palette.ts opens and closes it).
+- app/Chrome.tsx (drawn into index.html by the build): the work area's own parts (its well, the strips' box, the cards'
+  box, a tab's showing nothing: each hidden till the work area is placed, as before), the folded rail's grip and the
+  hidden list's edge; work.ts (cards.ts's workPart) and side.ts find them there.
+Drawn by React, the first draw came half a millisecond later at first (the start timed by marks 10.2 ms, 8.5 in the
+first part; the tab bar 69.8, main 69.1, 31 rounds): the tab bar mounted empty, then drawn, and the Sidebar's panel's
+parts drawn at once though its slot shows none of them; now the bar is mounted with its first draw, a side's or a
+corner's panel's parts drawn with the page's next draw (the start 9.8, the tab bar 69.3, main 69.5). Measured (origin/main
+21140369 -> this, side by side in Chrome, two runs of 15 rounds, the machine's load 3.7-5, medians (p90), ms; pooled
+over both): the tab bar 69.1 (72.0) -> 68.4 (71.9) and 67.8 (72.2) -> 68.8 (70.9), pooled 69.0 -> 68.8 (means 69.6 ->
+68.9); a new tab's bar 73.1 -> 72.6 and 73.0 -> 73.0, pooled 73.1 -> 73.0; the Sidebar's rows 117.5 -> 114.5 and 114.7
+-> 114.1 (?sidebar 114.4 -> 114.7 and 114.9 -> 114.3); Chat's pane 210.5 -> 208.4 and 210.3 -> 209.1 (?sidebar 209.4 ->
+204.7 and 211.5 -> 195.2) -- one frame or the next (~187 or ~210 ms): main 4 of 30 rounds in the earlier frame, this 10
+of 30 (?sidebar 12 and 16 of 30); its frame made 81.5 -> 81.7 pooled; a new tab's box 30.9 -> 31.7 and 30.8 -> 30.8;
+the Monitor 18.6 -> 19.6 and 19.5 -> 31.2 (one frame or the next: 20 of 30 rounds in the earlier, 17 of 30); Settings
+66.3 -> 67.3 and 66.6 -> 65.0. A bar's move came a frame later more often while React drew the cards at each placing
+(11.6 -> 13.1 and 11.2 -> 12.9 ms; under 10 ms 46 -> 27 and 44 -> 26 of 108 moves): React draws a block's card as the
+blocks framed change, its place set on it at each placing as before; measured then (9 rounds, load 2.6-5.5): a screen tab
+switched 13.9 (15.2) -> 14.2 (15.9) and 14.5 (16.1) -> 14.0 (15.9); a bar's move 10.9 (17.2) -> 11.3 (17.6) and 12.2
+(17.5) -> 10.8 (16.2) (under 10 ms 45 -> 48 and 41 -> 48 of 108); the page's JS heap 12.8 -> 13.2 and 12.2 -> 13.0 MB
+(performance.memory, as the probe reads it; after a garbage collection 5.44 -> 5.72 MB, 5.96 -> 6.25 after three new
+tabs and back: the components' own, nothing kept as it goes); every shipped panel open (3 rounds) 388.3 -> 389.4 MB, 10
+renderers.
+**Left of phase 6**: the keyed frame host -- every panel's frame rendered by one host, keyed, in one stable parent per
+place: core/page/frames.ts's records still stand for it, each pane's and panel's box and frame made by hand
+(pane.ts's newPane, apps/host.ts's AppPane), put in its place by render.ts and slots.ts and placed by place.ts (the
+frames' test, frames-kept.spec, as it is). A note for it: React moves a keyed child it reorders (insertBefore), and an
+<iframe> moved loads again -- each place's frames kept in the order they were made, placed by position, never
+reordered. Also by hand still: the panes' bars (place.ts's .lay-bar), a drag's label and a move's cover (move.ts,
+moves.ts), the popups' frames (popups.ts).
 
+As built (step 12, beside phase 6): **the Sidebar keeps what a press is on; Groups takes no keys out of sight.** Two
+causes of WebKit's rail-move.spec:18 (no folders shown for a drag; it waited 500 ms after the drop before for them), each
+its own fix, the wait gone:
+(1) *A home taken between a press on the list and the drag it starts* drew the list anew under the press: a tile whose
+folder the home changed is drawn under its new folder -- a new element -- and the press, on the one gone, started no
+drag (carry.ts fired its dragstart on a detached tile) or lost its click. apps/sidebar/panel's list/pressed.ts: what
+comes to the list from elsewhere while a primary press is down -- a home, what the page shows, the apps found, their
+contributions -- waits for the press to be over: released (a moment after, once its click has gone where it was
+pressed), or become a drag (carry.ts, once its dragstart has gone to what was pressed); the latest of each kind, in
+turn; released unheard, over at the next move with no button down, or 3 s on at most. A test hands the Sidebar a home
+moving the pressed actor to another folder between its press and its drag (sidebarAs' again()): it failed before in all
+three engines, the drag never started.
+(2) *Manage groups took the keys as the home changed*, the cause of most of the flake: Groups' panel draws it as it
+starts, out of sight, a modal Radix dialog, open; Radix's focus trap focuses the dialog when what was focused in it is
+gone, and with nothing focused in a frame out of sight every change of the home that took a row out (a folder gone, an
+actor moved) focused it -- in WebKit a frame's focus() takes the keys from whichever frame has them, and the kit ends a
+press it follows as its frame's window loses the keys: the Sidebar's drag given up (10 of 20 runs in WebKit, the
+Sidebar's own hold or not, a log of each frame's focus showing Groups' dialog focused at the drop's home), a box typed in
+elsewhere left without its keys. apps/groups' Manage.tsx: the dialog open to Radix -- its trap -- only while Groups'
+frame has the keys (the page gives them as it shows the overlay), kept drawn meanwhile (forceMount). groups-app.spec:
+the keys in the Sidebar's frame kept as a row of Manage groups is made and taken out -- failed before in WebKit
+(Chromium and Firefox keep a frame out of sight from taking them). rail-move.spec:18 30 of 30 in WebKit since.
 
 #### Steps 16-21: one repo, the plan
 
