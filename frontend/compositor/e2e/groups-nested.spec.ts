@@ -6,7 +6,7 @@
 // with no switch of theirs; a drop follows the default rule (into a folder: its group). Manage groups has the switches,
 // each asking first.
 import type { Page } from "@playwright/test";
-import { expect, homeRouted, streamsAsRequests, test } from "./test";
+import { expect, homeRouted, homeStill, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
 import { closeManage, groupsCalls, groupsHome, manage, mgRow, panel, question, type Asked } from "./manage";
@@ -272,8 +272,7 @@ test("Manage groups: rows dragged and dropped as in the list, asking the same qu
 test("a group whose actors are long idle stays in view once something is moved into it", async ({ page }) => {
   let moved = false;
   // the home as given here only: the stream's own, without the long-idle group, held back (as home() does)
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
+  await homeStill(page);
   await homeRouted(page, (home) => {
     const demo = home.gatherers.find((x: Group) => x.name === GATHERER) as Group;
     const codex = demo.agents.find((a) => a.harness === "codex")!;

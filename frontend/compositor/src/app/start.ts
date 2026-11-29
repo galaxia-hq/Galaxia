@@ -9,8 +9,7 @@
 // actors is the Sidebar's, apps/sidebar: the side slot's app, in its frame.)
 import "../features/apps/host";
 import "../features/layout/work";
-import { pageGalaxia } from "../core/api/galaxia";
-import { stream } from "../core/api/stream";
+import { pageConnection, pageGalaxia } from "../core/api/galaxia";
 import { galaxia, provide } from "../core/features";
 import { markdown } from "@galaxia/ui/md";
 import "../styles";
@@ -25,6 +24,7 @@ import { start as startLayoutNewTab } from "../features/layout/new-tab";
 import { start as startAppsSettings } from "../features/apps/settings-app";
 import { start as startNotifyNotify } from "../features/notify/page";
 import { start as startPageStart } from "../features/page/start";
+import { connectionGone } from "../features/page/stream";
 import { provideShell } from "../features/page/provide";
 import { provideHome, provideLayout } from "../features/layout/provide";
 import { provideApps } from "../features/apps/provide";
@@ -33,11 +33,9 @@ import { provideContributions } from "../features/contributions/provide";
 import { start as startContributions } from "../features/contributions/contributions";
 import { linkLayout } from "./links/layout";
 
-/** What the page's tests, and a reader at the console, reach: its stream (e2e/streams.spec.ts), its `galaxia` and its
- * markdown (app-links, notes-links, latex). */
+/** What the page's tests, and a reader at the console, reach: its `galaxia` and its markdown (app-links, notes-links,
+ * latex). */
 const agPage = Object.freeze({
-  /** A stream of the platform's, as `new EventSource(url)`, on the page's one WebSocket (core/api/stream.ts). */
-  stream,
   /** The page's `galaxia` (core/api/galaxia.ts): the calls its features make of Galaxia's interface, over its own
    * connection. */
   galaxia,
@@ -54,7 +52,7 @@ let started = false;
 /** Each feature's part of the page's core filled: what it does for the others (core/features/) -- and the page's
  * `galaxia`, what a feature ported to the interface talks to Galaxia through (core/features/galaxia.ts). */
 export function provideParts(): void {
-  provide(galaxia, { ...pageGalaxia() });
+  provide(galaxia, { ...pageGalaxia(pageConnection({ gone: connectionGone })) });
   provideShell();
   provideHome();
   provideLayout();

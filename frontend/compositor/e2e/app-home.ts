@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { appFrame, expect, homeRouted, streamsAsRequests } from "./test";
+import { appFrame, expect, homeRouted, homeStill } from "./test";
 import { popupPage, side } from "./sidebar";
 
 export function project(): { repo: string; plot: string } {
@@ -62,6 +62,5 @@ export async function claudeRuns(page: Page) {
     info.claude = { ...info.claude, runs: true };
     return home;
   });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
+  await homeStill(page);
 }

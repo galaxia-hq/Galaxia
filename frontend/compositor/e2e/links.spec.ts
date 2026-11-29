@@ -2,9 +2,20 @@
 // intent, in the actor's task -- a new one put in the task of an actor that has none, else told the one it has. A page
 // an app's panel asks for (the same intent): in one of no task, beside it. The app is Scribe, a test app
 // (tests/apps/scribe/), whose panel says what it is handed and asks its backend to open it; the host's answers and its
-// backend's are the routes here.
+// backend's are the routes here, and the page's calls of the host on its own connection (apps.open, apps.list).
 import type { Page } from "@playwright/test";
-import { appOrigin, chat, closePanel, expect, fakePanelSocket, homeRouted, streamsAsRequests, test } from "./test";
+import {
+  appOrigin,
+  appsListedAs,
+  chat,
+  closePanel,
+  expect,
+  fakePanelSocket,
+  homeRouted,
+  homeStill,
+  opensAs,
+  test,
+} from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
 import { raise } from "./app-home";
 import { listAppsAs } from "./list-calls";
@@ -21,10 +32,17 @@ const scribeAsked = (url: URL, what: string) =>
   (what ? url.pathname === `/api/${what}` : url.pathname.startsWith("/api/")) &&
   url.searchParams.get("instance") === KEY;
 
+/** Scribe KEY, as the platform lists it. */
+const SCRIBE = { id: KEY, app: "scribe", gatherer: GATHERER, folder: "/work", title: "work", data: {} };
 /** The host as the test sets it: the Claude Code actor attached to Scribe KEY (the two one task) once `attached`
- * says so; POST /api/apps/open answered with that Scribe and recorded; its backend answering {}, the links it is asked
+ * says so; the page's opens of an app (apps.open, on its own connection) of a group each recorded and answered with
+ * what `open` makes of it (that Scribe, by default; null: passed on); its backend answering {}, the links it is asked
  * to open recorded. */
-async function host(page: Page, attached: () => boolean) {
+async function host(
+  page: Page,
+  attached: () => boolean,
+  open: (args: Record<string, unknown>) => unknown = () => SCRIBE,
+) {
   const seen = { channel: "", opened: [] as Record<string, unknown>[], links: [] as string[] };
   const task = () => ({ tasks: [{ id: 99, name: "" }], tasked: { [seen.channel]: 99, [`app:${KEY}`]: 99 } });
   await homeRouted(page, (home) => {
@@ -34,24 +52,23 @@ async function host(page: Page, attached: () => boolean) {
     if (attached()) home.tasks = { ...(home.tasks || {}), [GATHERER]: task() };
     return home;
   });
-  await page.route("**/api/apps?gatherer=*", async (route) => {
-    const got = await (await route.fetch()).json();
-    if (attached()) {
-      got.instances.push({ id: KEY, app: "scribe", gatherer: GATHERER, folder: "/work", title: "work", data: {} });
+  await appsListedAs(page, (got, group) => {
+    if (group !== undefined && attached()) {
+      got.instances.push(SCRIBE);
       got.attached[KEY] = [seen.channel];
       got.tasks = task();
     }
-    await route.fulfill({ json: got });
+    return got;
   });
-  await page.route("**/api/apps/open", async (route) => {
-    if (route.request().postDataJSON().gatherer === "") return route.continue(); // (the home's own: the slots')
-    seen.opened.push(route.request().postDataJSON());
-    await route.fulfill({
-      json: { id: KEY, app: "scribe", gatherer: GATHERER, folder: "/work", title: "work", data: {} },
-    });
+  await opensAs(page, (args, go) => {
+    if (args.group === "") return false; // (the home's own: the slots')
+    const made = open(args);
+    if (made === null) return false;
+    seen.opened.push(args);
+    go.answer(made);
+    return true;
   });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
+  await homeStill(page);
   await page.route(
     (url) => scribeAsked(url, ""),
     (route) => route.fulfill({ json: {} }),
@@ -90,20 +107,19 @@ async function addLink(page: Page) {
 
 test("a link of an actor with no app for it opens a new one in its task, at the link", async ({ page }) => {
   let opened = false;
-  const seen = await host(page, () => opened);
-  await page.route("**/api/apps/open", async (route) => {
-    if (route.request().postDataJSON().gatherer === "") return route.continue(); // (the home's own: the slots')
-    seen.opened.push(route.request().postDataJSON());
-    opened = true; // the server puts the two in one task, the actor attached
-    await route.fulfill({
-      json: { id: KEY, app: "scribe", gatherer: GATHERER, folder: "/work", title: "work", data: {} },
-    });
-  });
+  const seen = await host(
+    page,
+    () => opened,
+    () => {
+      opened = true; // the server puts the two in one task, the actor attached
+      return SCRIBE;
+    },
+  );
   await openActor(page, CLAUDE);
   await (await addLink(page)).click();
   await expect(appPane(page)).toHaveCount(1);
   await expect.poll(() => seen.links).toEqual([LINK]); // told its panel, which asked its backend to open it
-  expect(seen.opened).toEqual([expect.objectContaining({ app: "scribe", gatherer: GATHERER, channel: seen.channel })]);
+  expect(seen.opened).toEqual([expect.objectContaining({ app: "scribe", group: GATHERER, channel: seen.channel })]);
   await expect(page).toHaveURL(/127\.0\.0\.1/); // still the platform, no tab of its own
 });
 
@@ -145,9 +161,18 @@ test("a link clicked with a key held is left to the browser, as before", async (
 test("a page a panel asks for opens in an app beside it; its panel closed, that one is shown again", async ({
   page,
 }) => {
-  const seen = await host(page, () => false);
   let made = false; // the one the first page opened: in no task, no agent attached, the server's from then on
   const scribe = { id: KEY, app: "scribe", gatherer: GATHERER, folder: null, title: "Scribe", data: {} };
+  const seen = await host(
+    page,
+    () => false,
+    (args) => {
+      if (args.app !== "scribe") return null; // the asking panel's own app
+      made = true;
+      setTimeout(() => list.again()); // (once the page has it)
+      return scribe;
+    },
+  );
   await listAppsAs(page, (got) => {
     if (made) (got.instances as unknown[]).push(scribe);
     return got;
@@ -157,18 +182,11 @@ test("a page a panel asks for opens in an app beside it; its panel closed, that 
   list.change.push((home) =>
     made ? { ...home, app_groups: { ...(home.app_groups as Record<string, string>), [KEY]: GATHERER } } : home,
   );
-  await page.route("**/api/apps/open", async (route) => {
-    if (route.request().postDataJSON().app !== "scribe") return route.continue(); // the asking panel's own app
-    seen.opened.push(route.request().postDataJSON());
-    made = true;
-    await route.fulfill({ json: scribe });
-    list.again();
-  });
   await openActor(page, CLAUDE);
   await raise(page, "open-url", { url: LINK });
   await expect(appPane(page)).toHaveCount(1);
   await expect.poll(() => seen.links).toEqual([LINK]); // told its panel, which asked its backend to open it
-  expect(seen.opened).toEqual([expect.objectContaining({ app: "scribe", gatherer: GATHERER, folder: null })]);
+  expect(seen.opened).toEqual([{ app: "scribe", group: GATHERER }]); // (no folder: one of no task)
   await raise(page, "open-url", { url: LINK }); // shown: told it
   await expect.poll(() => seen.links).toEqual([LINK, LINK]);
   await closePanel(page, appPane(page)); // the panel closed, the app still open

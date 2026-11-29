@@ -6,6 +6,7 @@
 // openTaskApps), so one a test left attached would open above a later test's view. The instances stay. Then what a
 // helper of the test's asked to have undone (`atEnd`). All of it whether the test passed or not: one that failed half
 // way must not leave the home changed under the tests after it.
+import { isPageOwn, pageRouted } from "./connection";
 import { sidebar, sidebarPopupPage } from "./sidebar";
 import {
   expect,
@@ -28,6 +29,9 @@ export const test = base.extend({
       if (!RESIZE_NOTICE.test(err.message)) errors.push(err.message);
     });
     await readOrigins(page);
+    // the page's own connection routed from the start (connection.ts): what a helper adds to it later takes the
+    // connection the page has open then, not only the next one
+    await pageRouted(page);
     await use(page);
     try {
       expect(errors, "errors thrown in the page").toEqual([]);
@@ -59,9 +63,9 @@ export function appOrigin(name: string): string {
 }
 /** The panel's own connection to the platform (application_layer/server/api/panel_socket.py), played by the test for
  * an instance the test made up (the platform knows none such, so it refuses the panel's): its hellos, its message
- * stream, and each handler's call the page hands it (the system tier's apps.handle, on the page's own connection to
- * its origin's /_galaxia/ws, which is passed through to the platform but for those) passed on to it, as the platform
- * would. Calls are answered null. */
+ * stream, and each handler's call the page hands it (the system tier's apps.handle, on the page's own connection --
+ * connection.ts's pageRouted -- passed through to the platform but for those) passed on to it, as the platform would.
+ * Calls are answered null. */
 export async function fakePanelSocket(page: Page, instance: string) {
   const conn = `fake-${instance}`;
   let socket: WebSocketRoute | null = null;
@@ -86,34 +90,16 @@ export async function fakePanelSocket(page: Page, instance: string) {
       });
     },
   );
-  // the page's own connection (no query: a panel's names its instance)
-  await page.routeWebSocket(
-    (url) => url.pathname === "/_galaxia/ws" && !url.search,
-    (ws) => {
-      const server = ws.connectToServer();
-      ws.onMessage((raw) => {
-        const m =
-          typeof raw === "string" && raw.startsWith("{")
-            ? (JSON.parse(raw) as {
-                id?: number;
-                call?: string;
-                args?: { panel?: string; handler?: string; args?: unknown };
-              })
-            : null;
-        if (m?.call !== "apps.handle" || m.args?.panel !== conn)
-          return server.send(raw);
-        socket?.send(
-          JSON.stringify({
-            id: (ids += 2),
-            call: m.args.handler,
-            args: m.args.args ?? {},
-          }),
-        );
-        ws.send(JSON.stringify({ reply: m.id, value: {} }));
-      });
-      server.onMessage((raw) => ws.send(raw));
-    },
-  );
+  (await pageRouted(page)).calls.push((call, args, go, url) => {
+    const a = args as { panel?: string; handler?: string; args?: unknown };
+    if (call !== "apps.handle" || a.panel !== conn || !isPageOwn(url))
+      return false;
+    socket?.send(
+      JSON.stringify({ id: (ids += 2), call: a.handler, args: a.args ?? {} }),
+    );
+    go.answer({});
+    return true;
+  });
 }
 /** App `name`'s panel's frame: the first on its origin (its panel's, before any frame of its own in it). */
 export function appFrame(page: Page, name: string): Frame | undefined {
@@ -154,6 +140,23 @@ async function clearApps(page: Page) {
 }
 export { expect };
 export { holdCalls, Refusal, type HeldCall } from "./calls";
+export {
+  againItems,
+  appsListedAs,
+  isPageOwn,
+  opensAs,
+  pageHome,
+  pageHomeAs,
+  pageRouted,
+  routeSocket,
+  type Args,
+  type CallGo,
+  type Item,
+  type OpenStream,
+  type PageHome,
+  type Routed,
+  type StreamAs,
+} from "./connection";
 
 /** The engines the tests run in (a playwright config's projects, each named after its engine: "chromium", or
  * "chromium-<what>"). */
@@ -346,9 +349,3 @@ export async function desktopApp(page: Page) {
       ),
   };
 }
-
-/** The page's streams each its own HTTP request, as before they shared a WebSocket (src/core/api/stream.ts): the socket
- * refused, so the page opens each as an EventSource -- which `page.route` can hold back or answer, as a socket's
- * messages it cannot. */
-export const streamsAsRequests = (page: Page) =>
-  page.routeWebSocket(/\/api\/ws$/, (ws) => ws.close());

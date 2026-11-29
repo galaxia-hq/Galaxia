@@ -32,13 +32,13 @@ export async function appsChanged(): Promise<void> {
 // An agent's request to install, update or uninstall an app (the home's app_requests): Settings opened at it, once
 const asked = new Set<string>();
 /** A home taken (the page's, features/layout/seen.ts), its requests waiting: Settings opened at the first not handed to it
- * yet. */
+ * yet -- once the page has its apps (Settings among them: the page's first home can come before them). */
 export function homeCame(requests: readonly { id: string }[]): void {
   if (SNAPSHOT) return;
   const r = requests.find((x) => !asked.has(x.id));
   if (!r) return;
   asked.add(r.id);
-  void openSettings(`request/${encodeURIComponent(r.id)}`);
+  void appHost.loaded().then(() => openSettings(`request/${encodeURIComponent(r.id)}`));
 }
 
 // "No model set" -- in config.toml or for this platform (AG_LLM_MODEL): every Gatherer call fails until one is -- on the

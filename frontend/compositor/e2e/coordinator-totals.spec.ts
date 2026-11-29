@@ -18,7 +18,6 @@ test("a coordinator agent counted in the top bar waiting, failed, at work and fi
     );
     return home;
   };
-  await page.route("**/api/home", async (route) => route.fulfill({ json: change(await (await route.fetch()).json()) }));
   const homes = await homeAs(page, change);
   const totals = page.locator("#top-totals");
   // a state's number, 0 with no chip (read without waiting: the chips are drawn again on every change)

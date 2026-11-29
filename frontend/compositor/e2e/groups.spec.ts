@@ -6,7 +6,7 @@
 // (an app's own agent takes that along: groups-app-agents.spec.ts);
 // with a database per gatherer, a drop into another group is refused, as every one was before.
 import type { Page } from "@playwright/test";
-import { expect, galaxiaAs, homeRouted, oneProcess, streamsAsRequests, test } from "./test";
+import { expect, galaxiaAs, homeRouted, homeStill, oneProcess, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { appsFoundAs, listAppsAs, listCalls } from "./list-calls";
 import {
@@ -268,8 +268,7 @@ async function startingAlone(page: Page, merged: boolean, started: string) {
     home.merged = merged;
     return home;
   });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
+  await homeStill(page);
   const asked: Record<string, unknown>[] = [];
   await galaxiaAs(page, {
     "agents.create": (body) => {
@@ -313,8 +312,7 @@ test("an actor on its own, closed, goes from the top of the list into a closed l
     home.merged = true;
     return home;
   });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
+  await homeStill(page);
   const stopped: string[] = [];
   await listCalls(
     page,
