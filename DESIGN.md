@@ -2093,21 +2093,26 @@ with the pane at its new width (9 rounds of 12) 11.6 (17.3) -> 12.5 (15.7), mean
 move lands decides most of it (7-15 ms), the drag's code untouched; the page's JS heap 13.0 -> 12.8 MB; every shipped
 panel open (busy_app.py --memory, 3 rounds): 10 renderers either way, 386.7 -> 385.5 MB.
 
-As built (step 12, phase 2, begun: the two routes no test outside Galaxia fakes): **an app's setting and an
-instance's word on the page's own connection.** The settings panel's picks that are apps' settings (Notifications'
-choices, Chat's earlier turns) are kept by `apps.choose` (in place of POST /api/apps/settings), and a panel's pane
-follows its instance's word -- its name, the agents attached, its close -- by `apps.watch` (in place of
-/api/apps/stream on the /api/ws multiplexer), opened once its panel's connection is, again a second after it ends but
-once the instance is closed; both routes stay, the harness's, `ag apps`', the tests' own requests. The /api/ws
-multiplexer (core/api/stream.ts) carries the page's home alone now, and window.agPage's `stream`. The browser tests
-that waited on those requests wait on the calls (notices.spec's `heed`: apps.choose answered; layout-move.spec's
-reload: the Notepad's apps.watch open). Left of phase 2 (each needs Galaxia's shipped test helpers and the app
-repositories' tests moved with it): `apps.open` (links.spec fakes POST /api/apps/open; so do galaxia-files'
-e2e/files-home.ts and galaxia-latex's e2e/latex-home.ts), the apps found and a group's instances (`apps.list`: four
-spec files and galaxia-browser's e2e/browser-home.ts fake /api/apps?gatherer=), and a handler's call (`apps.handle`,
-which answers nothing where the page's drop needs whether the panel took it -- the call to answer the handler's
-value first -- and whose fake, the shipped fakePanelSocket, then routes the page's own connection beside
-galaxiaRouted).
+As built (step 12, phase 2, begun: the three routes no test outside Galaxia fakes but through Galaxia's helpers):
+**an app's setting, an instance's word and a handler's call on the page's own connection.** The settings panel's
+picks that are apps' settings (Notifications' choices, Chat's earlier turns) are kept by `apps.choose` (in place of
+POST /api/apps/settings); a panel's pane follows its instance's word -- its name, the agents attached, its close -- by
+`apps.watch` (in place of /api/apps/stream on the /api/ws multiplexer), opened once its panel's connection is, again a
+second after it ends but once the instance is closed; and what the page hands a panel -- an intent, a link, a notice
+clicked, a drop -- goes by `apps.handle` (in place of POST /api/apps/handle), which answers {value} for a drop (whether
+the panel took it, waited for as the route waited; the definition's answer "object" now, the kit's, the Node SDK's and
+the Python SDK's types generated again), {} else. The routes stay: the harness's, `ag apps`', the tests' own
+requests. The /api/ws multiplexer (core/api/stream.ts) carries the page's home alone now, and window.agPage's
+`stream`. The browser tests that waited on those requests wait on the calls (notices.spec's `heed`: apps.choose
+answered; layout-move.spec's reload: the Notepad's apps.watch open), and Galaxia's shipped fakePanelSocket takes a
+made-up panel's handler calls on the page's own connection, passing every other through. Left of phase 2, each with
+Galaxia's shipped helpers and the app repositories' tests moved with it: `apps.open` (links.spec fakes POST
+/api/apps/open; so do galaxia-files' e2e/files-home.ts and galaxia-latex's e2e/latex-home.ts) and the apps found and a
+group's instances (`apps.list`: four spec files and galaxia-browser's e2e/browser-home.ts fake /api/apps?gatherer=).
+Both fake the page's own connection where they faked a route, and two routes of one WebSocket do not compose (each
+helper's own routeWebSocket): first, one router of it in the shipped helpers, as panel-as.ts's panelRouted is a panel's
+(calls taken, answered, items changed), which fakePanelSocket, a fake of the opens and of a group's apps, and the
+compositor's own galaxiaRouted all add to.
 
 
 ### Apps: the contract (protocol 1.3)
