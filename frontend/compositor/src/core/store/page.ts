@@ -1,5 +1,5 @@
 // The page's own state (core/page/state.ts's `state`): the home it draws from, the actor of its own pane, whether live
-// updates are paused, its stream. One store, so a view in React can follow it; the old page's modules read and write it
+// updates are paused, its follow of the home. One store, so a view in React can follow it; the old page's modules read and write it
 // as `state.<field>`, which reads and sets it here.
 import { create } from "zustand";
 import type { PageFields } from "../page/types";

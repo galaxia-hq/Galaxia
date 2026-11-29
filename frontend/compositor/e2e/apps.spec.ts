@@ -3,7 +3,7 @@
 // finds (tests/web_home.py: AG_APPS_PATH). The server and its home are one for the whole run: a test leaves what it
 // opened as it found it, or asserts nothing another test changes.
 import type { FrameLocator, Locator, Page } from "@playwright/test";
-import { appFrame, appOrigin, attachTo, chat, closePanel, expect, test } from "./test";
+import { appFrame, appOrigin, attachTo, chat, closePanel, expect, galaxiaHeld, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor } from "./home";
 import { newTabBox } from "./launcher";
 import { popupPage, side } from "./sidebar";
@@ -168,14 +168,8 @@ test("a panel that connects before the page has read its agents is told them whe
   await page.request.post("/api/apps/open", {
     data: { app: "notepad", gatherer: GATHERER, folder: "/w/late", channel: CODEX_CHANNEL },
   });
-  await page.route(
-    (url) => url.pathname === "/api/apps" && url.searchParams.has("gatherer"),
-    async (route) => {
-      const got = await route.fetch();
-      await new Promise((r) => setTimeout(r, 800)); // after the panel's hello
-      await route.fulfill({ response: got });
-    },
-  );
+  // (a group's apps, as the page lists them: apps.list of it, on its own connection)
+  await galaxiaHeld(page, (call, args) => call === "apps.list" && !!args.group && 800); // after the panel's hello
   await openActor(page, CODEX); // its task's app opened with it, above it
   const panel = page.locator("#top-row > .app-pane[data-app=notepad]").filter({ visible: true }).frameLocator("iframe");
   await expect(panel.locator("body[data-ready='1']")).toHaveCount(1);
@@ -225,12 +219,10 @@ test("an app's panel is kept in this browser", async ({ page }) => {
   // the apps' instances read late after the reload (the first read): its tab shown before the page knows them, as on a
   // slow server
   let held = false;
-  await page.route("**/api/apps?gatherer=*", async (route) => {
-    if (!held) {
-      held = true;
-      await new Promise((r) => setTimeout(r, 1500));
-    }
-    await route.continue().catch(() => {});
+  await galaxiaHeld(page, (call, args) => {
+    if (call !== "apps.list" || !args.group || held) return false;
+    held = true;
+    return 1500;
   });
   await page.reload();
   await expect(page.locator("#top-row > .app-pane[data-app=notepad]")).toHaveCount(1);

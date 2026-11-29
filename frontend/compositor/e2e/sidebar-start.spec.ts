@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 import { NOW } from "./home";
 import { sideCard } from "./sidebar";
 import { panelRouted } from "./panel-as";
-import { appOrigin, expect, test } from "./test";
+import { appOrigin, expect, galaxiaHeld, test } from "./test";
 
 const KEPT = "ag-platform-side-app";
 const side = (page: Page) => page.locator("#slot-side > .app-pane[data-app=sidebar] > iframe");
@@ -20,14 +20,11 @@ async function openFramed(page: Page) {
   await expect(rows(page).first()).toBeVisible();
   await expect.poll(() => page.evaluate((k) => !!localStorage.getItem(k), KEPT)).toBe(true);
 }
-/** The apps found (the page's /api/apps) held from now: what lets them go. */
+/** The apps found (the page's apps.list of none, on its own connection) held from now: what lets them go. */
 async function holdApps(page: Page): Promise<() => void> {
   let go = () => {};
   const held = new Promise<void>((r) => (go = r));
-  await page.route(/\/api\/apps$/, async (route) => {
-    await held;
-    await route.continue().catch(() => {});
-  });
+  await galaxiaHeld(page, (call, args) => call === "apps.list" && !args.group && held);
   return go;
 }
 

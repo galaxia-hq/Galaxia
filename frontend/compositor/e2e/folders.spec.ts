@@ -2,7 +2,7 @@
 // saved and closed lines in its folder; several actors moved at once; actors started in a folder; and in the rail, a
 // folder's and a gatherer's cards, with their buttons and their tree, what it shows over every gatherer, and where an
 // actor's bookmark sits however deep its folder.
-import { expect, homeRouted, oneProcess, streamsAsRequests, test } from "./test";
+import { expect, homeRouted, homeStill, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { homeOf, newFolder, noFolders, treeOf } from "./folder-tree";
 import { listCalls } from "./list-calls";
@@ -137,8 +137,7 @@ test("lists a closed saved actor in its folder's saved line, folded till opened"
     };
     return home;
   });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
+  await homeStill(page);
   await open(page);
   const lines = side(page).locator("#agents .folder-line");
   await expect(lines.locator(".fname")).toHaveText(["Empty", "Paper"]);
@@ -332,8 +331,7 @@ test("over every gatherer, the rail shows the folders with an actor not closed i
       agents.find((a) => a.harness === "claude")!.status = "closed";
       return home;
     });
-    await streamsAsRequests(page);
-    await page.route("**/api/stream*", (route) => route.abort());
+    await homeStill(page);
     await open(page);
     await side(page).locator("#agents .lb-fold").click();
     const rail = side(page).locator("#rail");
@@ -407,8 +405,7 @@ test("in the rail, an actor's bookmark sits as far from its avatar in a folder i
       for (const a of home.gatherers.find((x: { name: string }) => x.name === GATHERER).agents) a.status = "idle";
       return home;
     });
-    await streamsAsRequests(page);
-    await page.route("**/api/stream*", (route) => route.abort());
+    await homeStill(page);
     await open(page);
     await side(page).locator("#agents .lb-fold").click();
     const rail = side(page).locator("#rail");

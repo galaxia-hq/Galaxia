@@ -26,7 +26,7 @@ export type PageHarness = api.HarnessInfo;
 /** What of the home only a running platform sends (server.py's `read_home`): a snapshot's home has none of it. */
 type Served = "app_groups" | "cwd" | "permission_modes" | "terminals" | "harnesses" | "home_dir" | "app_requests";
 
-/** The home as the page has it: the server's (/api/home, the stream's `home`), its actors keyed by the page -- or a
+/** The home as the page has it: the server's (home.watch's, home.read's), its actors keyed by the page -- or a
  * snapshot's, without what only a running platform sends. */
 export type PageHome = Omit<api.Home, Served | "gatherers"> &
   Partial<Pick<api.Home, Served>> & { gatherers: PageGatherer[] };
@@ -87,7 +87,7 @@ export interface Panes {
   top: number | null;
 }
 
-/** The page's stream (core/api/stream.ts's, as an EventSource is). */
+/** The page's follow of its home (features/page/stream.ts): open (EventSource.OPEN) once a home has come on it. */
 export interface PageStream {
   readonly readyState: number;
   close(): void;

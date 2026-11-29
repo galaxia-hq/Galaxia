@@ -1,80 +1,86 @@
-// The server's stream of the home: `home` at once, then each time it changes (the server is woken by ag's
-// notifications) -- as `home-patch`, the changes to the one before, made into the whole home here (core/store/home.ts),
-// or, where they can't be, the stream opened again for the home whole. It reconnects by itself, as an EventSource
-// does, and a new stream starts with both again, so nothing is missed while it was down. Closed while paused. It goes
-// on the page's one WebSocket with its other streams (src/core/api/stream.ts), not on one of the six connections a
-// browser keeps open to a server. The home alone (`agent=0`): what an actor's pane shows -- its conversation (Chat's
-// backend's), what ag recorded of its calls (agents.view) -- Chat's panel follows itself (apps/chat), so the stream is
-// the same whichever actors the panes show, and is not opened again as they change.
-import { stream } from "../../core/api/stream";
-import { SyncedHome } from "../../core/store";
-import { SNAPSHOT, panes, state } from "../../core/page/state";
+// THE HOME FOLLOWED: the system tier's home.watch on the page's own connection, as every first party panel follows it
+// (@galaxia/kit/home's followHome) -- the home whole first, then each change made into it; asked whole again where a
+// change doesn't fit it; followed again a second after the platform ends it (restarting) -- asked as the page's script
+// starts, where it asked GET /api/home before. (Not from the page's head, as the Sidebar asks its own: asked there, the
+// home is read while the server still serves the page's script, and the first draw came ~3 ms later -- DESIGN.md, step
+// 12's phase 3.) Each home handed to the page as a copy of its own (core/store/home.ts). The home alone: what an actor's pane shows -- its conversation
+// (Chat's backend's), what ag recorded of its calls (agents.view) -- Chat's panel follows itself (apps/chat), so the
+// follow is the same whichever actors the panes show. Stopped while paused.
+import { followHome, type HomeFollow, type Watching } from "@galaxia/kit/home";
+import { galaxia } from "../../core/features";
+import { HomeCopies } from "../../core/store";
+import { SNAPSHOT, state } from "../../core/page/state";
 import type { PageHome } from "../../core/page/types";
-import { render, setLive } from "./data";
+import { firstHome, render, setLive } from "./data";
 import { link } from "./link";
 
-/** The page's stream opened (again: `fresh`, the home asked for whole), if it is not open (none while paused). */
+let follow: HomeFollow<PageHome> | null = null;
+let came = false; // a home has come on the follow since it (or the page's connection) last began
+let first = true; // the follow's first home: drawn whole
+
+/** The home followed from now (`fresh`: asked whole again), if it is not (none while paused: stopped). */
 export function connect(fresh = false): void {
-  if (state.stream && !fresh && !state.paused) return; // (the home alone: whatever the panes show)
-  if (state.stream) {
-    state.stream.close();
-    state.stream = null;
+  if (SNAPSHOT) return;
+  if (state.paused) {
+    stop();
+    return;
   }
-  if (SNAPSHOT || state.paused) return;
-  const es = stream("/api/stream?agent=0");
-  state.stream = es;
-  const mine = () => state.stream === es;
-  const data = (ev: Event) => (ev as MessageEvent<string>).data;
-  const synced = new SyncedHome(); // the home as this stream sent it
-  es.addEventListener("home", (ev) => {
-    if (mine()) streamTake("home", data(ev), mine, synced);
-  });
-  es.addEventListener("home-patch", (ev) => {
-    if (mine()) streamTake("home-patch", data(ev), mine, synced);
-  });
-  es.addEventListener("open", () => {
-    if (mine()) render();
-  });
-  es.addEventListener("error", () => {
-    if (mine() && !state.paused) setLive("Reconnecting…");
-  });
+  if (follow) {
+    if (fresh) follow.again();
+    return;
+  }
+  const copies = new HomeCopies();
+  came = false;
+  first = true; // (the page's first, or the first since it was paused)
+  const mine = followHome<PageHome>(galaxia as unknown as Watching, null, (home) => take(copies.copy(home)));
+  follow = mine;
+  state.stream = {
+    get readyState() {
+      return follow === mine && came ? EventSource.OPEN : EventSource.CONNECTING;
+    },
+    close: () => {
+      if (follow === mine) stop();
+    },
+  };
 }
 
-// What the stream says, one message at a time, in order: the home, whole or its changes made into it by `synced`.
-let streamQueue = Promise.resolve();
-function streamTake(
-  name: string,
-  data: unknown,
-  mine: () => boolean = () => true,
-  synced: SyncedHome | null = null,
-): void {
-  streamQueue = streamQueue.then(async () => {
-    if (!mine() || state.paused) return;
-    try {
-      const got = typeof data === "string" ? JSON.parse(data) : data;
-      if (name !== "home" && name !== "home-patch") return;
-      const made = name === "home-patch" ? synced && synced.patch(got) : synced ? synced.whole(got) : got;
-      if (!made) {
-        connect(true); // not made from the home this stream sent: the stream again, for the home whole
-        return;
-      }
-      const home = made as PageHome;
-      link.home.takeHome(home);
-      if (!panes.checked) link.layout.restorePanes(); // (come before refresh's answer: what the page kept, first)
-      if (!state.selected) {
-        // the first agent to appear: shown
-        const first = home.gatherers.find((g) => g.agents.length);
-        if (first) {
-          state.selected = [first.name, link.home.firstAgent(first)!.channel];
-          link.layout.setAutoShown(link.layout.taskKey(...state.selected)); // shown by itself: the tab's as if empty (features/layout/panes.js's viaTabs)
-          link.layout.showActorsApp(...state.selected); // an app's actor: its panel above (features/apps/app-actors.ts)
-          render(true);
-        }
-      }
-      link.layout.startTabs(); // the tab shown as it was left (features/layout/panes.js)
-      render();
-    } catch (err) {
-      setLive(`Not updated: ${(err as Error).message}`);
+/** The follow stopped (paused). */
+function stop(): void {
+  follow?.stop();
+  follow = null;
+  state.stream = null;
+}
+
+/** The page's connection gone (the platform restarting): said, till the home comes again. */
+export function connectionGone(): void {
+  came = false;
+  if (follow && !state.paused) setLive("Reconnecting…");
+}
+
+/** A home followed, taken: the page's first drawn whole -- what the page kept restored, the first actor shown -- and
+ * each after it drawn where it changed. */
+function take(home: PageHome): void {
+  try {
+    came = true;
+    if (first) {
+      first = false;
+      firstHome(home);
+      return;
     }
-  });
+    link.home.takeHome(home);
+    if (!state.selected) {
+      // the first agent to appear: shown
+      const g = home.gatherers.find((x) => x.agents.length);
+      if (g) {
+        state.selected = [g.name, link.home.firstAgent(g)!.channel];
+        link.layout.setAutoShown(link.layout.taskKey(...state.selected)); // shown by itself: the tab's as if empty (features/layout/panes.js's viaTabs)
+        link.layout.showActorsApp(...state.selected); // an app's actor: its panel above (features/apps/app-actors.ts)
+        render(true);
+      }
+    }
+    link.layout.startTabs(); // the tab shown as it was left (features/layout/panes.js)
+    render();
+  } catch (err) {
+    setLive(`Not updated: ${(err as Error).message}`);
+  }
 }

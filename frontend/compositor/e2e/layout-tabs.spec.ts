@@ -7,7 +7,7 @@
 // each task's state marked on its lead's box in the tab's map. The list numbers each row open by its tab.
 // Kept in this browser.
 import type { Locator, Page } from "@playwright/test";
-import { chat, chatDocument, expect, galaxiaHeld, galaxiaRouted, homeAs, test } from "./test";
+import { chat, chatDocument, expect, galaxiaAs, galaxiaHeld, galaxiaRouted, homeAs, PASS, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, settledBox } from "./home";
 import { launcher } from "./launcher";
 import { appsSlow } from "./list-calls";
@@ -165,10 +165,7 @@ test("reloaded, the page shows the tab shown's actor again, whichever of its fir
   await twoTabs(page);
   await tabs(page).nth(0).click(); // Claude's tab: not the actor the page opens on by itself
   await expect(row(page, CLAUDE).locator(".a-main")).toHaveAttribute("aria-current", "true");
-  await page.route("**/api/home", async (route) => {
-    await new Promise((r) => setTimeout(r, 1500)); // the stream's home first
-    await route.continue();
-  });
+  await galaxiaHeld(page, (call) => call === "home.watch" && 1500); // the apps first, then the home
   await page.reload();
   await expect(row(page, CLAUDE).locator(".a-main")).toHaveAttribute("aria-current", "true");
   await expect(tabs(page).nth(0)).toHaveAttribute("aria-selected", "true");
@@ -529,7 +526,7 @@ test("a tab shown whose app was closed since the page last read its apps: its pa
   const claude = await tabOf(page, CLAUDE);
   const known = await (await page.request.get(`/api/apps?gatherer=${GATHERER}`)).json();
   let stale = true; // the page's reads answered as before, as if read before the Notepad was closed
-  await page.route("**/api/apps?*", (route) => (stale ? route.fulfill({ json: known }) : route.continue()));
+  await galaxiaAs(page, { "apps.list": (args) => (stale && args.group ? known : PASS) });
   const closed = await page.request.post("/api/apps/close", { data: { gatherer: GATHERER, instance: made.c } });
   expect(closed.ok()).toBe(true); // closed elsewhere (another window)
   stale = false;

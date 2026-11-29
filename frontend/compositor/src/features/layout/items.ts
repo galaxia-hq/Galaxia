@@ -185,12 +185,12 @@ export async function showItem(g: string, item: string, keys: Keys, view: string
   const n = taskNumber(item);
   if (n !== null) {
     const known = () => !!state.home?.tasks?.[g]?.tasks.some((t) => t.id === n);
-    if (!known()) await L.data.loadHome(); // (one made a moment ago, the page's stream not come with it yet: read now)
+    if (!known()) await L.data.loadHome(); // (one made a moment ago, the page's follow not come with it yet: read now)
     if (!known()) throw failure("not_found", `${item}: no such task of ${g}`);
     return openTask(g, n, null, ev);
   }
   const has = () => !!named(g)?.agents.some((a) => a.channel === item);
-  if (!has()) await L.data.loadHome(); // (one started a moment ago, the page's stream not come with it yet: read now)
+  if (!has()) await L.data.loadHome(); // (one started a moment ago, the page's follow not come with it yet: read now)
   if (!has()) throw failure("not_found", `${item}: no such actor of ${g}`);
   await P.pick(g, item, ev as never);
   if (view) await P.show(g, item, view);

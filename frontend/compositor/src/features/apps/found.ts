@@ -1,14 +1,19 @@
-// THE APPS FOUND, as the page has them (/api/apps): read, and read again as they change; the apps the reader opens in a
-// task (`found`) and those drawing a place of the screen's own (`slotted`: 1.4's slots, Chat's every agent's pane);
-// an app's instances for a group, an actor's; which take an intent (one started with an agent of its own: the system
-// tier's apps.start). The host's (host.ts re-exports them: the other features' `appHost`).
-import { get, post } from "../../core/api/client";
+// THE APPS FOUND, as the page has them (the system tier's apps.list, on the page's own connection): read, and read again
+// as they change; the apps the reader opens in a task (`found`) and those drawing a place of the screen's own
+// (`slotted`: 1.4's slots, Chat's every agent's pane); an app's instances for a group, an actor's (apps.list of the
+// group), one opened (apps.open); which take an intent (one started with an agent of its own: the system tier's
+// apps.start). The host's (host.ts re-exports them: the other features' `appHost`).
+import type { JSONObject } from "@galaxia/kit/galaxia";
 import type { AppListed, Apps, Instance } from "../../core/api/types";
+import { galaxia } from "../../core/features";
 
 type AppInfo = AppListed;
 type Listed = Apps;
 
 let listed: Listed = { apps: [], broken: [], instances: [], attached: {} };
+/** The apps found, and -- `group` named -- its open instances, the agents attached to each, its tasks (apps.list). */
+const list = async (group?: string): Promise<Listed> =>
+  (await galaxia.system.apps.list(group ? { group } : {})) as unknown as Listed;
 let first: Promise<AppInfo[]> | null = null, // the first read of the apps found
   readOnce = false;
 
@@ -16,7 +21,7 @@ let first: Promise<AppInfo[]> | null = null, // the first read of the apps found
 export function load(gatherer?: string): Promise<AppInfo[]> {
   const read = (async () => {
     try {
-      listed = await get<Listed>("/api/apps" + (gatherer ? `?gatherer=${encodeURIComponent(gatherer)}` : ""));
+      listed = await list(gatherer);
     } catch {
       listed = { apps: [], broken: [], instances: [], attached: {} };
     }
@@ -45,23 +50,26 @@ export const named = (name: string): AppInfo | undefined => listed.apps.find((a)
 
 /** The app's instance for a gatherer and folder (the open one, where it has one per folder), `channel` attached (an
  * app that joins tasks). `reuse`: of an app with any number, one open at `folder` and in no task, if there is one. */
-export const open = (app: string, gatherer: string, folder: string | null, channel?: string | null, reuse = false) =>
-  post<Instance>("/api/apps/open", {
-    app,
-    gatherer,
-    folder,
+export const open = async (
+  app: string,
+  gatherer: string,
+  folder: string | null,
+  channel?: string | null,
+  reuse = false,
+): Promise<Instance> =>
+  (await galaxia.system.apps.open(app, gatherer, {
+    ...(folder ? { folder } : {}),
     ...(channel ? { channel } : {}),
     ...(reuse ? { reuse } : {}),
-  });
+  } as JSONObject)) as unknown as Instance;
 
 /** A group's apps as the host lists them: its open instances, the agents attached to each, its tasks (the list's read of
  * them; null: not read). */
-export const groupApps = (gatherer: string): Promise<Listed | null> =>
-  get<Listed>(`/api/apps?gatherer=${encodeURIComponent(gatherer)}`).catch(() => null);
+export const groupApps = (gatherer: string): Promise<Listed | null> => list(gatherer).catch(() => null);
 
 /** The instance, if it is still open in its gatherer. */
 export async function instanceOf(app: string, gatherer: string, id: string): Promise<Instance | null> {
-  const got = await get<Listed>(`/api/apps?gatherer=${encodeURIComponent(gatherer)}`).catch(() => null);
+  const got = await groupApps(gatherer);
   return (got && got.instances.find((i) => i.id === id && i.app === app)) || null;
 }
 
@@ -70,7 +78,7 @@ const attachedRead = new Map<string, { at: number; got: Promise<Listed | null> }
 export async function attachedTo(gatherer: string, channel: string): Promise<Instance[]> {
   let r = attachedRead.get(gatherer);
   if (!r || Date.now() - r.at > 1000) {
-    r = { at: Date.now(), got: get<Listed>(`/api/apps?gatherer=${encodeURIComponent(gatherer)}`).catch(() => null) };
+    r = { at: Date.now(), got: groupApps(gatherer) };
     attachedRead.set(gatherer, r);
   }
   const got = await r.got;

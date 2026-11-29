@@ -8,7 +8,7 @@ import type { FrameLocator, Locator, Page, WebSocketRoute } from "@playwright/te
 import { applyHomePatch } from "../src/core/api/home-patch";
 import type { HomeChange } from "../src/core/api/types";
 import { panelRouted, type PanelRouted } from "./panel-as";
-import { appOrigin, expect, streamsAsRequests } from "./test";
+import { appOrigin, expect, homeStill, pageHomeRouted } from "./test";
 
 /** Groups' panel, where the overlay slot draws it. */
 export const groups = (page: Page): FrameLocator =>
@@ -147,8 +147,8 @@ async function routed(page: Page): Promise<Route> {
   return r;
 }
 
-/** The home as `change` makes it of the server's, for the page (/api/home, its stream held back: the page reads the
- * home again after each change, as the test's home says it is then), for the list (the Sidebar's home.watch, on its
+/** The home as `change` makes it of the server's, for the page (the home it follows, held still: the page reads the
+ * home again after each change, home.read, as the test's home says it is then), for the list (the Sidebar's home.watch, on its
  * own connection: panel-as.ts) and for Manage groups (its home.watch's: each item sent whole, as `change` makes it
  * then); `apps`, the apps found as Manage groups reads them (apps.list's). */
 export async function groupsHome(
@@ -156,12 +156,8 @@ export async function groupsHome(
   change: (home: HomeJson) => HomeJson,
   apps: ((listed: Listed) => Listed) | null = null,
 ) {
-  await page.route("**/api/home", async (route) => {
-    const home = (await (await route.fetch()).json()) as HomeJson;
-    await route.fulfill({ json: change(home) });
-  });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
+  (await pageHomeRouted(page)).change.push((home) => change(home as HomeJson));
+  await homeStill(page);
   const list = await panelRouted(page, "sidebar");
   list.change.push((home) => change(home as HomeJson));
   const r = await routed(page);

@@ -6,7 +6,7 @@
 // request to install one put to the reader. The server's side (the panel's `galaxia`'s apps.* calls, over its own
 // connection) is the test's own here: the run's home is shared, and installing would change it.
 import type { Page } from "@playwright/test";
-import { expect, holdCalls, test } from "./test";
+import { expect, holdCalls, pageHomeRouted, test } from "./test";
 import { GATHERER, open } from "./home";
 import { openSettings, settings, settingsPane } from "./settings-app";
 import { launcher } from "./launcher";
@@ -377,10 +377,7 @@ test("an agent's request to install an app: the page opens Settings at it, put t
   };
   state.requests = [request];
   // the home lists it, as the agent's `ag apps install` made it (app_requests.py): the page's first home
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
-    await route.fulfill({ json: { ...home, app_requests: [request] } });
-  });
+  (await pageHomeRouted(page)).change.push((home) => ({ ...home, app_requests: [request] }));
   await open(page);
   await expect(settingsPane(page)).toHaveCount(1); // opened by the page, at the request
   await expect(dialog(page).locator("h2")).toHaveText("Parser fixes (demo) asks to install Pager");

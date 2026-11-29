@@ -1,10 +1,20 @@
 // A task moved to another group with its app (05-group-moves.js; groups.py): the list never shows it in both. The list
-// knows each group's apps from /api/apps, read apart from the home -- so after a move, the home has the task in its new
+// knows each group's apps from apps.list, read apart from the home -- so after a move, the home has the task in its new
 // group while the old group's apps, as last read, still hold its app: drawn there on its own, a second row, until that
 // group's apps are read again. The home says which group each open app is in now (`app_groups`), and the list takes
 // that over what it read before.
 import type { Page } from "@playwright/test";
-import { expect, homeRouted, oneProcess, streamsAsRequests, test } from "./test";
+import {
+  appsListedAs,
+  type CallGo,
+  expect,
+  homeRouted,
+  homeStill,
+  isPageOwn,
+  oneProcess,
+  pageRouted,
+  test,
+} from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
 import { panelRouted } from "./panel-as";
@@ -51,26 +61,23 @@ async function taskWithApp(page: Page, state: { moved: boolean; claude: string; 
     got.tasks = g === at ? task() : { tasks: [], tasked: {} };
     return got;
   };
-  // as the page reads them (/api/apps, ?gatherer=) ...
-  await page.route(/\/api\/apps(\?gatherer=[^&]*)?$/, async (route) => {
-    const g = new URL(route.request().url()).searchParams.get("gatherer");
-    if (g === GATHERER && state.moved) await state.held; // the old group's, slow to come
-    await route.fulfill({ json: listed(await (await route.fetch()).json(), g) });
-  });
-  // ... and as the list does (the Sidebar's apps.list, of a group or of none: the apps found)
-  const list = await panelRouted(page, "sidebar");
-  list.takers.push((call, args, go) => {
+  // as the page reads them (apps.list, of a group or of none, on its own connection) ...
+  const slow = (call: string, args: Record<string, unknown>, go: CallGo) => {
     if (call !== "apps.list" || args.group !== GATHERER || !state.moved) return false;
     void state.held.then(() => go.pass()); // the old group's, slow to come
     return true;
-  });
+  };
+  (await pageRouted(page)).calls.push((call, args, go, url) => isPageOwn(url) && slow(call, args, go));
+  await appsListedAs(page, (got, g) => listed(got, g ?? null));
+  // ... and as the list does (the Sidebar's apps.list, of a group or of none: the apps found)
+  const list = await panelRouted(page, "sidebar");
+  list.takers.push(slow);
   list.replies.push((call, args, value) =>
     call === "apps.list" && value && typeof value === "object"
       ? listed(structuredClone(value) as Record<string, unknown>, typeof args.group === "string" ? args.group : null)
       : value,
   );
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
+  await homeStill(page);
   return list;
 }
 

@@ -1,10 +1,12 @@
-// The home as the stream sends it (home.ts): whole, then as patches -- each home handed to the page a copy of its own,
-// the same objects as before where no patch reached; a patch not made from the home here refused, for the whole again.
+// The home as the page follows it (home.ts): each home -- the whole first, then each made from the one before by its
+// changes (applyHomePatch, as followHome makes them) -- handed to the page as a copy of its own, the same objects as
+// before where no change reached.
 import fs from "node:fs";
 import path from "node:path";
+import { applyHomePatch } from "@galaxia/protocol";
 import { describe, expect, it } from "vitest";
 import type { Home, HomeChange } from "../api/types";
-import { SyncedHome } from "./home";
+import { HomeCopies } from "./home";
 
 interface Cases {
   homes: Home[];
@@ -26,71 +28,55 @@ const home = () =>
     seen: null,
   }) as unknown as Home;
 
-describe("SyncedHome", () => {
-  it("hands each home a copy of the page's own: what the page changes in it, never the home patched next", () => {
-    const synced = new SyncedHome();
-    const sent = { ...home(), v: 3 };
-    const got = synced.whole(sent);
-    expect(synced.v).toBe(3);
+describe("HomeCopies", () => {
+  it("hands each home a copy of the page's own: what the page changes in it, never the home changed next", () => {
+    const copies = new HomeCopies();
+    const sent = home();
+    const got = copies.copy(sent);
     expect(got).toEqual(home());
-    expect("v" in got).toBe(false);
     expect(got.gatherers[0]).not.toBe(sent.gatherers[0]); // a copy
     got.gatherers[0].agents[0].status = "changed here"; // as the page's modules change what they take
-    const next = synced.patch({ v: 4, base: 3, changes: [{ kind: "agent", id: ["a", "a1"], set: { last: 2 } }] })!;
+    const next = copies.copy(applyHomePatch(sent, [{ kind: "agent", id: ["a", "a1"], set: { last: 2 } }]));
     expect(next.gatherers[0].agents[0]).toMatchObject({ status: "idle", last: 2 });
   });
 
-  it("keeps the agents and groups no patch reached the same objects, and those it reached new", () => {
-    const synced = new SyncedHome();
-    const first = synced.whole({ ...home(), v: 1 });
-    const second = synced.patch({
-      v: 2,
-      base: 1,
-      changes: [
-        { kind: "home", id: [], set: { now: 2 } },
-        { kind: "agent", id: ["a", "a2"], set: { status: "running" } },
-      ],
-    })!;
+  it("keeps the agents and groups no change reached the same objects, and those it reached new", () => {
+    const copies = new HomeCopies();
+    const h1 = home();
+    const first = copies.copy(h1);
+    const h2 = applyHomePatch(h1, [
+      { kind: "home", id: [], set: { now: 2 } },
+      { kind: "agent", id: ["a", "a2"], set: { status: "running" } },
+    ]);
+    const second = copies.copy(h2);
     expect(second).not.toBe(first);
     expect(second.gatherers[1]).toBe(first.gatherers[1]); // group b: untouched
     expect(second.gatherers[0]).not.toBe(first.gatherers[0]); // group a: one of its agents changed
     expect(second.gatherers[0].agents[0]).toBe(first.gatherers[0].agents[0]); // a1 the same
-    expect(second.gatherers[0].agents[1]).not.toBe(first.gatherers[0].agents[1]);
     expect(second.gatherers[0].agents[1].status).toBe("running");
-    const third = synced.patch({
-      v: 3,
-      base: 2,
-      changes: [
+    const third = copies.copy(
+      applyHomePatch(h2, [
         { kind: "group", id: ["a"], set: { agents: ["a3", "a1", "a2"] } },
         { kind: "agent", id: ["a", "a3"], put: AGENT("a3") },
-      ],
-    })!;
+      ]),
+    );
     expect(third.gatherers[0].agents.map((a) => a.channel)).toEqual(["a3", "a1", "a2"]);
     expect(third.gatherers[0].agents[1]).toBe(first.gatherers[0].agents[0]);
     expect(third.gatherers[0].agents[2]).toBe(second.gatherers[0].agents[1]);
     expect(third.gatherers[1]).toBe(first.gatherers[1]);
   });
 
-  it("refuses a patch whose base is not the home it has, or whose changes don't fit it", () => {
-    const synced = new SyncedHome();
-    expect(synced.patch({ v: 2, base: 1, changes: [] })).toBeNull(); // none yet
-    synced.whole({ ...home(), v: 5 });
-    expect(synced.patch({ v: 7, base: 6, changes: [] })).toBeNull(); // one missed
-    expect(synced.patch({ v: 6, base: 5, changes: [{ kind: "agent", id: ["a", "nope"], set: { x: 1 } }] })).toBeNull();
-    expect(synced.v).toBe(5); // the home it has kept: the page asks for the whole again
-    const got = synced.patch({ v: 6, base: 5, changes: [{ kind: "agent", id: ["a", "a1"], set: { x: 1 } }] });
-    expect(got && synced.v).toBe(6);
-  });
-
-  it("makes the server's homes one patch after another, as the stream sends them", () => {
+  it("makes the server's homes one change after another, as the watch sends them", () => {
     const { homes, cases } = fixtures();
     const steps = cases.filter((c) => c.new === c.old + 1 && c.name.startsWith("made at random, step"));
     expect(steps.length).toBeGreaterThan(5);
-    const synced = new SyncedHome();
-    let got = synced.whole({ ...homes[steps[0].old], v: steps[0].old });
+    const copies = new HomeCopies();
+    let followed = homes[steps[0].old];
+    let got = copies.copy(followed);
     for (const c of steps) {
       const before = got;
-      got = synced.patch({ v: c.new, base: c.old, changes: c.changes })!;
+      followed = applyHomePatch(followed, c.changes);
+      got = copies.copy(followed);
       expect(got, c.name).toEqual(homes[c.new]);
       for (const g of got.gatherers || [])
         for (const a of g.agents || []) {

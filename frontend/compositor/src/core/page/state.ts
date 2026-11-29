@@ -5,7 +5,7 @@ import type { PageFields, PageState, Panes, Snapshot } from "./types";
 
 /** A snapshot's data (index.html), or none. */
 export const SNAPSHOT: Snapshot | null = (window as unknown as { AG_SNAPSHOT?: Snapshot | null }).AG_SNAPSHOT ?? null;
-/** The server pushes each change (/api/stream); this is only how often the "ago" texts are redrawn. */
+/** The server pushes each change (home.watch); this is only how often the "ago" texts are redrawn. */
 export const AGO_MS = 30000;
 
 // The actors open side by side: this page's own pane (`here`, its actor state.selected), the first, and the others

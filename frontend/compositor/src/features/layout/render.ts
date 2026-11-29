@@ -128,8 +128,8 @@ export function renderPanes(): void {
   }
 }
 /** A pane of its own for an actor (pane.ts), put at `at` among the others, and drawn: its actor's calls and view loaded
- * from the page's own (its stream: connect). Nothing else on the page is moved: an app's frame moved is a frame loaded
- * again. */
+ * from the page's own (its home followed: connect). Nothing else on the page is moved: an app's frame moved is a frame
+ * loaded again. */
 function addPane(g: string, c: string, view: string | null, at: number, size = 1): OtherPane {
   const p = L.paneView.makePane(newPane(), false, { g, c, view, size }) as OtherPane;
   p.close.addEventListener("click", () => {

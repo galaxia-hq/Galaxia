@@ -1,6 +1,6 @@
 // ------------------------------------------------------------------ start
-// The page started, last of its modules: its Pause, its own pane's ×, the home and the actor loaded and drawn, the
-// stream connected, the work area placed, the apps read and their panels opened again, the "ago" texts redrawn.
+// The page started, last of its modules: its Pause, its own pane's ×, the home followed (its first drawn whole), the
+// work area placed, the apps read and their panels opened again, the "ago" texts redrawn.
 import { AGO_MS, SNAPSHOT, panes, state } from "../../core/page/state";
 import { refresh, render } from "./data";
 import { link } from "./link";
@@ -11,13 +11,12 @@ const $ = (id: string) => document.getElementById(id) as HTMLElement;
 /** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {
   const { layout } = link;
-  $("pause").addEventListener("click", async (ev) => {
+  $("pause").addEventListener("click", (ev) => {
     state.paused = !state.paused;
     const b = ev.currentTarget as HTMLButtonElement;
     b.textContent = state.paused ? "Resume" : "Pause";
     b.title = state.paused ? "Resume live updates" : "Pause live updates (agents keep running)";
-    if (!state.paused) await refresh(true);
-    connect();
+    connect(); // (resumed: followed again, its first home drawn whole)
     if (state.paused) render();
   });
   if (SNAPSHOT) $("pause").style.display = "none";
@@ -25,7 +24,11 @@ export function start(): void {
   if (SNAPSHOT) $("pane-close").hidden = true; // (a page kept as it was: nothing else placed to show)
   $("pane-here").addEventListener("pointerdown", () => layout.focusPane(panes.here), true);
   layout.watchTop($("pane-head"), "here");
-  refresh(true).then(() => connect());
+  if (SNAPSHOT) void refresh(true);
+  else {
+    $("main").classList.add("stale"); // dimmed till the first home has come (data.ts's firstHome)
+    connect();
+  }
   if (!SNAPSHOT) {
     layout.startPlacing(); // the work area placed from now on (features/layout/panes.js's placeWork)
     link.apps
