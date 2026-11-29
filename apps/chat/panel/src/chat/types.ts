@@ -29,8 +29,8 @@ export type {
  * all Chat reads of the home but its actors. agents.view's {harnesses} ({info, default}), as Chat keeps them. */
 export type Harnesses = Pick<Home, "harness_info" | "harness_default">;
 
-/** agents.files: the actor's turns, and the one shown (`turn`, its index) -- the latest, unless one is picked -- with its
- * files and commands. */
+/** Chat's backend's `chat/<agent>/files`: the actor's turns, and the one shown (`turn`, its index) -- the latest, unless
+ * one is picked -- with its files and commands. */
 export type FilesData = Files;
 
 /** A message sent from this page's box (features/chat/chat.js's send), by its id: shown until the view has it. */

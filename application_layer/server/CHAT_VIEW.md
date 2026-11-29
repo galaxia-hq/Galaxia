@@ -1,7 +1,9 @@
 # Chat from one view: plan
 
 Status: branch `chat-view`. Steps 1-4 built (2026-11-05): the view is made on the server and pushed to the page as
-`chat` on its stream, sends carry an id, and Chat draws from the view. Step 5 (old server paths out) is next.
+`chat` on its stream, sends carry an id, and Chat draws from the view. Since step 11b (DESIGN.md, "Step 11b: the
+plan"), the view is Chat's backend's, made of the agent's events (apps/chat/backend/src/view: chat_view.py and
+files.py's turn-building ported, then removed); what follows is the plan as it was.
 
 ## Why
 
