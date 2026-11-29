@@ -28,6 +28,7 @@ import {
   type GalaxiaStream,
 } from "@galaxia/protocol";
 import type { GalaxiaInstance } from "../galaxia";
+import { endPresses, followPress } from "./press.js";
 import type { GalaxiaFirstParty } from "../galaxia-system";
 
 /** What a call is answered with: a value, or fn(args) -> its value (or a promise of it; thrown: refused). A stream's:
@@ -241,6 +242,11 @@ export class FakeGalaxia {
   dropOn(item: Record<string, unknown>, x = 0, y = 0): Promise<unknown> {
     return this.#handle("drop", { item, x, y });
   }
+  /** (1.4) The mouse's button let go where the panel's frame never hears it (over a native page of the desktop app):
+   * every press it follows (ui.followPress) ended, as the page's word ends them. */
+  released(): void {
+    endPresses();
+  }
   /** The user's change of its settings: kept, and its settings_changed handler told. */
   setSettings(values: Record<string, unknown>): Promise<unknown> {
     this.settings = { ...this.settings, ...values };
@@ -295,6 +301,7 @@ export class FakeGalaxia {
       });
     ui.popup = (name: string, opts?: Record<string, unknown>) =>
       this.#ask("ui.popup", { name, ...(opts || {}) }, false);
+    ui.followPress = followPress; // (the kit's own, as it is: the panel's window's events, nothing of Galaxia's)
     Object.assign(o, {
       protocol: PROTOCOL,
       instance: inst,

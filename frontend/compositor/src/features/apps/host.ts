@@ -81,7 +81,9 @@ export function startedInSight(): Promise<void>[] {
   return [...openPanes].filter((p) => p.node.isConnected && p.node.getClientRects().length > 0).map((p) => p.started);
 }
 
-/** One app's pane: its frame, and the bridge to the panel in it. */
+// The desktop app's word that the button went up over one of its native pages, which neither the page nor any frame
+// hears: told every panel (the page's own drags: core/page/press-drag.ts).
+if (typeof window !== "undefined") desktop()?.onReleased?.(() => openPanes.forEach((p) => p.released()));
 
 /** A handler's call for the panel (the definition's panel handlers), from the page's own name for it: a link to
  * something in the app opened (its `link`), one of its notices clicked (`notice_opened`), any other intent (`intent`) --
@@ -310,6 +312,12 @@ export class AppPane {
     this.base?.close();
     for (const stop of [...this.streams.values()]) stop();
     this.streams.clear();
+  }
+
+  /** (1.4) The mouse's button let go where no frame hears it (over a native page of the desktop app): told the panel,
+   * whose kit ends each press it follows (galaxia.ui.followPress; its ui.drag's), as the page ends its own. */
+  released(): void {
+    this.push("released", {});
   }
 
   private push(kind: string, body: Record<string, unknown>): void {

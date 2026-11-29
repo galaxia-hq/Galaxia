@@ -276,13 +276,15 @@ export type NativeStage = {
  * `window.agApp`), so the page takes itself to be in the desktop app. Called before the page loads. `stages()`: where
  * the page last asked the native pages kept; `still(target, url)`: a page's still picture sent, as the desktop app
  * sends one while the page is covered (url null: none); `drawn()`: the pages whose still picture a panel has said it
- * drew (galaxia.ui.nativeDrawn), in order. */
+ * drew (galaxia.ui.nativeDrawn), in order; `released()`: the mouse's button let go over a native page, which the page
+ * never hears, as the desktop app tells it (agApp.onReleased). */
 export async function desktopApp(page: Page) {
   await page.addInitScript(() => {
     const w = window as unknown as Record<string, unknown>;
     const placed: unknown[] = [];
     const drawn: string[] = [];
-    w.__galaxiaDesktop = { placed, drawn, still: null };
+    const released: (() => void)[] = [];
+    w.__galaxiaDesktop = { placed, drawn, still: null, released };
     w.agApp = {
       native: true,
       place: (stages: unknown) => placed.push(stages),
@@ -290,12 +292,14 @@ export async function desktopApp(page: Page) {
         ((w.__galaxiaDesktop as Record<string, unknown>).still = cb),
       stillDrawn: (target: string) => drawn.push(target),
       focusPlatform: () => {},
+      onReleased: (cb: () => void) => released.push(cb),
     };
   });
   type Played = {
     placed: NativeStage[][];
     drawn: string[];
     still: ((s: { target: string; url: string | null }) => void) | null;
+    released: (() => void)[];
   };
   type InPage = { __galaxiaDesktop: Played };
   return {
@@ -316,6 +320,12 @@ export async function desktopApp(page: Page) {
     drawn: () =>
       page.evaluate(() =>
         (window as unknown as InPage).__galaxiaDesktop.drawn.slice(),
+      ),
+    released: () =>
+      page.evaluate(() =>
+        (window as unknown as InPage).__galaxiaDesktop.released.forEach((cb) =>
+          cb(),
+        ),
       ),
   };
 }

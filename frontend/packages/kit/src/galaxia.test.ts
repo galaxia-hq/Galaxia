@@ -36,6 +36,7 @@ describe("the panel's galaxia object", () => {
     }
     (want.agents ||= []).push("tell"); // the kit's own (galaxia.js's "THE KIT'S OWN")
     (want.events ||= []).push("on");
+    (want.ui ||= []).push("followPress");
     const own = ["protocol", "instance", "origin", "request", "stream", "has", "url", "popup", "system"]; // system: the tier apart, below
     const parts = Object.keys(g).filter((k) => !own.includes(k));
     expect(parts.sort()).toEqual(Object.keys(want).sort());
