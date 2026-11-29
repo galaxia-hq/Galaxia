@@ -712,12 +712,13 @@ fails).
 | 17 | Harness classes: one folder and one class per harness (claude, codex, agy, pi, opencode, a stub for tests), one launch path each; the runtime calls the context code directly (no `ag new`, `ag home hold`, `ag home build`); the stub class in place of the AG_COMMAND stand-in (as built: "As built (step 17)", under "Steps 16-21") | three launch paths become one |
 | 18 | The supervisor (core: processes, agents' terminals as rings), the agent service apart from it and reattaching with a redraw, one context server per home on `run/context.sock` (the TypeScript plugins on it), hook servers supervised, exit when the home disappears, the copied-home switch (as built: "As built (step 18)", under "Steps 16-21") | every process owned |
 | 19 | The log service, on the existing database: every event write through it (insert, insert_at, withdraw / revive, record_counts, declaring), group commit, `follow` for the doorbell, the platform's insert path, the read schema declared, the 14 files' SQL in its raw queries or the query library; AgentAPI keeps `events` | one writer of events |
+| 19b | Folders out of the agent layer (decided 2026-11-29; the plan: "Step 19b: folders out of the agent layer, the plan" below): the agent layer keeps groups (who shares context) and coordinators' SCOPES (whom a coordinator agent coordinates: groups and single agents, or all), ordered by inclusion; the list's folders, and which coordinator is over which, are the platform's own, which sets each coordinator's scope from them | no folder in the agent layer |
 | 20 | `context_source` (protocol 1.5) with `files_changed` in place of `FileChangePoller`; pollers removed; then `agents/files/` with `rules.json` | pollers an app kind |
 | 21 | Commands, environment and the home move, as one release: `galaxia` only (`ag` gone), `GALAXIA_*`, settings as in the plan's 3.11, the split into `log.db` and `agents/context.db` with the attach, the overlay's change, the context side's feed, the one-time move (a script outside the repo), szeighami/ag archived | one repo, one command |
 
 Steps 16-21 (the one-repo plan, approved by the user on 2026-11-28) run in order, each its own restart but 16 and 17 together. Step 12 continues beside them; step 15 comes after both, and ports only the application layer (core and the agent layer stay Python). The plan's choices (its section 7) are the user's: each is asked before the step that needs it -- 6 (who holds agents' terminals) before 18; 1, 5 and 7 before 21.
 
-Step 13 can run beside the others any time after step 2, and comes before 15. The user's switch from actor-gatherer to Galaxia (a one-time copy of their home, by hand, no code here) comes after 11, 13 and 14, with Galaxia's own home and command, and before 11b, 12 and 15 (decided 2026-11-28). The actor-gatherer repository is never
+Step 19b comes right after 19 (it rewrites the same coordination files 19 moves SQL out of), before 20 and 21 (21's home move carries the folder tables to the platform) and before 15 (the TypeScript server ports the platform's folder code once). Step 13 can run beside the others any time after step 2, and comes before 15. The user's switch from actor-gatherer to Galaxia (a one-time copy of their home, by hand, no code here) comes after 11, 13 and 14, with Galaxia's own home and command, and before 11b, 12 and 15 (decided 2026-11-28). The actor-gatherer repository is never
 changed: step 14 made ag a repository of its own, and step 16 brought it back (as built: "As built (step 16, one
 repo)", under "Steps 16-21"); a change of ag a step needs is made here.
 
@@ -3147,6 +3148,90 @@ without ending an agent.**
     of it going on.
 - *ag changed* where this needed it: ag_client.py and ag_client.ts (the context server's socket), ag's server (`build`,
   `gap`), the store's `record_gap` and the manager's, hook_server.py (its own record, its lifeline).
+
+#### Step 19b: folders out of the agent layer, the plan
+
+Decided by the user on 2026-11-29. The agent layer keeps what agents need and nothing more: which agents share
+context (groups), and whom a coordinator agent coordinates (scopes). The folders of the list are how the user sees and
+organises agents: the platform's own, with no tie to the agent layer.
+
+##### Today
+
+- `agents.db` holds the list's tree: `folders` and `filed` (folders in a group, and the actors in them),
+  `gatherer_folders` and `gatherers_filed` (folders above groups), `folders_in_home`, and `sessions.over` (the node a
+  coordinator agent is over).
+- AgentAPI has ten calls about folders (`make_folder`, `move_folder`, `rename_folder`, `close_folder`,
+  `reopen_folder`, `delete_folder`, `place_group`, `places`, `folders_in_groups`, `folders_of_groups`), and
+  `merge_groups` / `split_group` take folder arguments.
+- `ag actors folders | folder | move | save` are answered by agent_layer/coordination.
+- A coordinator agent is over a NODE of the list -- a folder in a group, a group, a folder of groups, or everything --
+  one a node, the first made. It reaches the actors under its node, across groups, and the coordinator agents under
+  it. An actor reaches its group's actors and the coordinator agents over it, the nearest first; `ag actors send
+  coordinator --with X` goes to the coordinator of the nearest node over them all; when two disagree, the one over
+  the wider node is followed.
+
+##### The agent layer after
+
+1. **Groups (context), as today.** Each agent is in one group; its context is its group's; an agent on its own is a
+   group of one. `make_group`, `rename_group`, `split_group(group, agents)` (agents into a new group),
+   `merge_groups(source, into)` (all of a group's agents, its log joined to the other's) -- with no folder arguments.
+2. **Scopes (coordination).** A coordinator agent has one scope, a set:
+
+   ```
+   Scope = { all: bool,           # every agent of the home, now and later
+             groups: [group ids], # every agent of these groups, now and later
+             agents: [agent ids], # these agents
+             label: "<the platform's name for it, shown to agents>" }
+   ```
+
+   - An agent is COVERED by a scope if `all`, or its group is in `groups`, or it is in `agents`. Both groups and
+     single agents are kept so that what happens today stays the same (the user's decision): a node above groups is a
+     set of groups, a folder in a group a set of agents, everything `all`.
+   - Order is by inclusion, not by a tree: the scopes covering an agent, smallest first, are "the coordinator agents
+     over you, the nearest first"; `send coordinator --with X` goes to the smallest scope covering the asker and X;
+     "the wider one is followed" is the larger scope. The platform's scopes come from a tree, so they nest; two equal
+     ones are ordered by their coordinators' age, the older nearer (as "one a node, the first made" today).
+   - Reach, as today: a coordinator agent reaches the agents its scope covers and the coordinator agents whose
+     scopes its own includes; an actor reaches its group's actors and the coordinator agents whose scopes cover it.
+   - Calls: `set_scope(coordinator, scope)` (the whole scope, replaced: a repeat is harmless), `scopes()`,
+     `covering(agent)` (nearest first, with each one's label: what `ag actors` shows).
+3. **Watches** stay (coordination), reaching as `ag actors` reaches today.
+
+##### The platform after
+
+- **Folders are the platform's,** in its own database (`galaxia.db`): the tree above and in groups, which agent is
+  filed where, and which coordinator agent is over which folder.
+- **The Sidebar does not change:** the system tier's `organize` calls keep their shape, answered by the platform
+  itself instead of passed to AgentAPI. `ag actors folders | folder | move | save` are answered by the platform too.
+- **Scopes follow the folders:** after any change to what a folder holds (filing, a move, a folder deleted, a group
+  put in one, a merge or split), the platform works out the scopes of the coordinator agents over that folder and
+  those above it and sets them (`set_scope`); at its start, it sets them all, so they never drift.
+- **Agent operations stay AgentAPI's:** a folder closed is its agents stopped through AgentAPI (and its coordinator
+  agent's); a coordinator started on a folder is `start` with its role, then `set_scope`; an actor dragged onto a
+  folder of another group is a move between groups (`split_group`).
+- **One join:** the home view is given its folders by the platform, in the one path the page and the apps both read
+  (as avatars are).
+- What agents are told keeps its words, with "scope" where it says "folder", and the platform's label as each
+  coordinator's name.
+
+##### Data, tests
+
+- No migration code: step 21's one-time home move carries the folder tables from `agents.db` to `galaxia.db`, and
+  `sessions.over` into the platform's record of which coordinator agent is over which folder. The platform sets
+  every scope at its first start.
+- Tests, black-box through the Sidebar and `ag actors`: the nearest coordinator, `--with`, the wider one; scopes
+  following moves, merges and splits; a folder closed ending its agents; reach unchanged on today's cases (a folder
+  in a group, a group, a folder of groups, everything). `tests/test_layers.py`: the agent layer names no folder.
+
+##### TODO: what is not enforced (kept as it is for now, the user's decision)
+
+- **Who asks is not proven.** `ag actors` takes the asker from the session variable in its environment (or `--as`),
+  so a process can name another actor -- a coordinator agent included -- and act with its reach.
+- **Reach is checked in `ag actors` alone.** The platform's routes behind it answer any process on this machine, and
+  an agent runs as the user: it can run `galaxia` and `ag` itself, stop processes, and change any file the user can.
+- **A scope bounds whom a coordinator lists and messages (`send`, `when`), not everything it does.** To check: what
+  `ag actors new` lets a coordinator start outside its scope, and anything else a coordinator does that its scope
+  does not bound.
 
 ### Apps: the contract (protocol 1.3)
 
