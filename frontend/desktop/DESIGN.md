@@ -11,7 +11,7 @@ A throwaway prototype (an Electron shell around a test platform, kept outside th
 the Browser app's -- since 2026-11-25 a repository of its own, github.com/szeighami/galaxia-browser (its package
 `galaxia_browser/`: `core.py` was `ag_dashboard/browser.py`, `video.py` was `browser_video.py`) -- its view a panel in
 an iframe on its own origin above its actor. The app's end-to-end tests that drive it (browser, links and tasks specs)
-take it from a clone, `GALAXIA_BROWSER_APP` (e2e/apps.ts), and are skipped without one. What below names those files means
+take it from a clone, `GALAXIA_BROWSER_APP` (e2e/apps.ts), and are skipped without one (spelling's, Notes: `GALAXIA_NOTES_APP`). What below names those files means
 them there. Three things work differently, and generally -- for any app that asks the `native_view` capability, not the
 Browser alone:
 - **Where a page goes:** the page no longer marks its panes for the preload to scan. The app's panel reports where its
@@ -236,6 +236,12 @@ Electron's app, this package's postinstall -- which the page's build, installing
     pnpm start -- --home DIR --port N   # another home, or port
     pnpm test                           # unit tests (CI runs these, with the types)
     AG_PYTHON=<a Python with ag's platform packages> pnpm e2e   # the app end to end, with real platforms
+
+The end-to-end tests take the Browser and Notes apps from clones, `GALAXIA_BROWSER_APP` and `GALAXIA_NOTES_APP`
+(`e2e/apps.ts`; a spec without its app is skipped), and listen on `AG_E2E_PORT` and the ports after it if it is given
+(`e2e/ports.ts`: each spec a block of its own, its homes' apps' panels' ports too), else on free ones the system gives.
+They reach the platform's page as its own browser tests do: the list is the Sidebar's, in its frame
+(`application_layer/testing/e2e/sidebar.ts`, through `e2e/page.ts`), an actor's pane Chat's.
 
 The app's own files (its window's place, the sites' permissions, the Browsers' profiles) are in Galaxia's home,
 `<home>/desktop/` (`src/profile.ts`). A platform it starts writes to `<home>/logs/desktop.log`.

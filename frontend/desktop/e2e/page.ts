@@ -13,6 +13,15 @@ export {
 } from "../../../application_layer/testing/e2e/sidebar.ts";
 export { settledBox } from "../../../application_layer/testing/e2e/home.ts";
 
+/** What the app is launched with where a test's pointer crosses from the page into a panel's frame and out (a hover card
+ * of the Sidebar's rows, its popup's own frame): the apps' frames in the page's process, as Galaxia's own browser tests
+ * run such files (application_layer/testing/e2e/test.ts's oneProcess). The pointer Playwright gives Chromium, sent to
+ * the frame under it, crosses into and out of a frame of another process without the events a hand's pointer brings:
+ * the Sidebar never hears it leave a row, so it neither shows the row's card again nor puts it away. (Electron keeps
+ * each origin's frames apart whatever OriginIsolationHeader says, the switch those tests use: site isolation off here,
+ * so the native pages share processes too -- not for a test of where a page's keys go.) */
+export const ONE_PROCESS = "--disable-site-isolation-trials";
+
 /** Chat's panel in an actor's pane (its frame); none given, the pane picked's (#pane-here). */
 export const chat = (page: Page, pane?: Locator): FrameLocator =>
   (pane ?? page.locator("#pane-here")).frameLocator("iframe.app-frame");

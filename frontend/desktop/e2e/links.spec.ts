@@ -9,6 +9,8 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
+import { actorRow, chat, platformShown } from "./page.ts";
+import { portsOf } from "./ports.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(DESKTOP, "..", ".."); // the repository: this folder is its frontend/desktop/
@@ -32,13 +34,7 @@ function env(): Record<string, string> {
   Object.assign(out, appsEnv(true)); // no index of apps; the Browser app (e2e/apps.ts)
   return out;
 }
-const freePort = () =>
-  new Promise<number>((resolve) => {
-    const s = http.createServer().listen(0, "127.0.0.1", () => {
-      const { port: p } = s.address() as AddressInfo;
-      s.close(() => resolve(p));
-    });
-  });
+const ports = portsOf("links");
 /** A request to the platform, as its page makes one: its JSON answer. */
 function ask(route: string, body?: unknown): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
@@ -81,9 +77,10 @@ const pagesOf = (app: ElectronApplication) =>
   );
 const shown = async (app: ElectronApplication) =>
   (await pagesOf(app)).filter((p) => p.visible && p.bounds.width > 50 && p.bounds.height > 50);
-/** A link in the actor's pane, where a message's is -- as messages draw them (@galaxia/ui's md.ts). */
+/** A link in the actor's pane, where a message's is -- as messages draw them (@galaxia/ui's md.ts): in Chat's panel, its
+ * frame, which hands its links to the page. */
 async function addLink(page: Page, id: string, href: string) {
-  await page.locator("#pane-here").evaluate(
+  await chat(page).locator("#pane-here").evaluate(
     (pane, [i, h]) => {
       const a = Object.assign(document.createElement("a"), { id: i, href: h, target: "_blank", rel: "noopener noreferrer" });
       a.textContent = i;
@@ -92,7 +89,7 @@ async function addLink(page: Page, id: string, href: string) {
     },
     [id, href],
   );
-  return page.locator(`#${id}`);
+  return chat(page).locator(`#${id}`);
 }
 
 test.beforeAll(async () => {
@@ -114,9 +111,10 @@ test.beforeAll(async () => {
     res.setHeader("content-type", "text/html");
     res.end(`<!doctype html><title>${name}</title><h1>${name}</h1>`);
   });
-  await new Promise<void>((r) => siteServer!.listen(0, "127.0.0.1", r));
+  await new Promise<void>((r) => siteServer!.listen(ports.site, "127.0.0.1", r));
   site = `http://127.0.0.1:${(siteServer.address() as AddressInfo).port}/`;
-  port = await freePort();
+  port = await ports.platform();
+  ports.keepApps(home);
   const withAg = { ...env(), AG_COMMAND: `${PYTHON} -m ag.cli` };
   platform = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
@@ -147,8 +145,8 @@ test("a link opens a Browser in the actor's task, then new tabs of it, each a na
     });
     const sent = () => app.evaluate(() => (globalThis as { sent?: string[] }).sent || []);
     const page = await app.firstWindow();
-    await page.waitForURL(`http://127.0.0.1:${port}/`, { timeout: 60_000 });
-    await page.locator(`#agents .agent[data-key$="${agent}"]`).click();
+    await platformShown(page, port);
+    await actorRow(page, agent).click();
     const panels = page.locator("#top-row .app-pane[data-app=browser]");
     await expect(panels).toHaveCount(0);
 

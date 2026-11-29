@@ -8,6 +8,8 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
+import { chat, ONE_PROCESS, platformShown, sidebar, sidebarCard, sidebarPopup } from "./page.ts";
+import { portsOf } from "./ports.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(DESKTOP, "..", ".."); // the repository: this folder is its frontend/desktop/
@@ -42,13 +44,7 @@ function env(): Record<string, string> {
   Object.assign(out, appsEnv(true)); // no index of apps; the Browser app (e2e/apps.ts)
   return out;
 }
-const freePort = () =>
-  new Promise<number>((resolve) => {
-    const s = http.createServer().listen(0, "127.0.0.1", () => {
-      const { port: p } = s.address() as AddressInfo;
-      s.close(() => resolve(p));
-    });
-  });
+const ports = portsOf("tasks");
 /** Each app's panel's origin, as the platform lists it: a port of the app's own (application_layer/server/
  * app_ports.py), kept in the home. */
 const origins: Record<string, string> = {};
@@ -93,13 +89,16 @@ async function until(check: () => Promise<boolean>, ms = 60_000): Promise<void> 
   }
   throw new Error("timed out");
 }
-/** The list's row of actor `c`: its task's, as the server keeps it (an actor and the Browsers it works with, one task:
- * the platform's task_links.py), else its own. */
+/** The list's row of actor `c` (the Sidebar's, in its frame): its task's, as the server keeps it (an actor and the
+ * Browsers it works with, one task: the platform's task_links.py), else its own. */
 async function rowOf(page: Page, c: string) {
   const tasks = ((await ask("/api/home")).tasks || {}) as Record<string, { tasked: Record<string, number> }>;
   const t = tasks.g?.tasked?.[c];
-  return page.locator(t === undefined ? `#agents .agent[data-key$="${c}"]` : `#agents .agent.task[data-key$="/task:${t}"]`);
+  return sidebar(page).locator(t === undefined ? `#agents .agent[data-key$="${c}"]` : `#agents .agent.task[data-key$="/task:${t}"]`);
 }
+/** Actor `c`'s task shown alone in the tab shown: its row ⌥-clicked (a plain click on a task shown already only puts it
+ * in focus; on one shown nowhere, it opens in a tab of its own: the platform's screen tabs, features/layout/tabs.ts). */
+const alone = async (page: Page, c: string) => (await rowOf(page, c)).click({ modifiers: ["Alt"] });
 /** The app's native pages: each one's address, whether it shows, and where. */
 const pagesOf = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) =>
@@ -128,8 +127,9 @@ async function fits(app: ElectronApplication, url: string, what: string, wanted 
   await until(async () => {
     last = await sizeOf(app, url);
     return !!last && wanted(last.view) && last.page.width === last.view.width && last.page.height === last.view.height;
-  }, 10_000).catch(() => {
-    throw new Error(`${what}: the page is ${JSON.stringify(last?.page)}, its view ${JSON.stringify(last?.view)}`);
+  }, 10_000).catch(async () => {
+    const pages = JSON.stringify(await pagesOf(app));
+    throw new Error(`${what}: the page is ${JSON.stringify(last?.page)}, its view ${JSON.stringify(last?.view)}; the pages: ${pages}`);
   });
   return last!.view;
 }
@@ -142,10 +142,10 @@ const narrower = (app: ElectronApplication, by: number) =>
   }, by);
 /** The app, its window in front (one behind others gets no new sizes until it is in front: Chromium's occlusion). */
 async function launchInFront(): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ args: [DESKTOP, "--home", home, "--port", String(port)], env: env() });
+  const app = await electron.launch({ args: [DESKTOP, ONE_PROCESS, "--home", home, "--port", String(port)], env: env() });
   if (process.env.AG_E2E_DEBUG) app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
   const page = await app.firstWindow();
-  await page.waitForURL(`http://127.0.0.1:${port}/`, { timeout: 60_000 });
+  await platformShown(page, port);
   await app.evaluate(({ app: a, BrowserWindow }) => {
     const w = BrowserWindow.getAllWindows()[0];
     w.show();
@@ -176,9 +176,10 @@ test.beforeAll(async () => {
     const u = req.url || "";
     res.end(u.includes("heavy") ? HEAVY : u.includes("two") ? "<!doctype html><title>Two</title><h1>Two</h1>" : "<!doctype html><title>One</title><h1>One</h1>");
   });
-  await new Promise<void>((r) => siteServer!.listen(0, "127.0.0.1", r));
+  await new Promise<void>((r) => siteServer!.listen(ports.site, "127.0.0.1", r));
   site = `http://127.0.0.1:${(siteServer.address() as AddressInfo).port}/`;
-  port = await freePort();
+  port = await ports.platform();
+  ports.keepApps(home);
   const withAg = { ...env(), AG_COMMAND: `${PYTHON} -m ag.cli` };
   platform = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
@@ -207,13 +208,13 @@ test.afterAll(async () => {
 });
 
 test("an actor with two Browsers opened: both panels above it, each one's page shown over its own", async () => {
-  const app = await electron.launch({ args: [DESKTOP, "--home", home, "--port", String(port)], env: env() });
+  const app = await electron.launch({ args: [DESKTOP, ONE_PROCESS, "--home", home, "--port", String(port)], env: env() });
   if (process.env.AG_E2E_DEBUG) app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
   let page: Page | null = null;
   try {
     page = await app.firstWindow();
-    await page.waitForURL(`http://127.0.0.1:${port}/`, { timeout: 60_000 });
-    await page.locator(".agent:not(.coordinator)").first().click(); // its task: both its Browsers above it
+    await platformShown(page, port);
+    await alone(page, agent); // its task: both its Browsers above it
     const panels = page.locator("#top-row .app-pane[data-app=browser]");
     await expect(panels).toHaveCount(2);
     await expect(panels.nth(0).frameLocator("iframe").locator(".bw-stage")).toBeVisible();
@@ -241,23 +242,22 @@ test("an actor with two Browsers opened: both panels above it, each one's page s
 });
 
 test("an actor with two Browsers opened beside another's Browser (⌘), then on its own: its pages shown each time", async () => {
-  const app = await electron.launch({ args: [DESKTOP, "--home", home, "--port", String(port)], env: env() });
+  const app = await electron.launch({ args: [DESKTOP, ONE_PROCESS, "--home", home, "--port", String(port)], env: env() });
   if (process.env.AG_E2E_DEBUG) app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
   const shown = async () => (await pagesOf(app)).filter((p) => p.visible && p.bounds.width > 50 && p.bounds.height > 50).map((p) => p.url);
   const both = async () => { const s = await shown(); return s.some((u) => u.endsWith("one")) && s.some((u) => u.endsWith("two")); };
   try {
     const page = await app.firstWindow();
-    await page.waitForURL(`http://127.0.0.1:${port}/`, { timeout: 60_000 });
-    const row = (c: string) => rowOf(page, c);
+    await platformShown(page, port);
     const panels = page.locator("#top-row .app-pane[data-app=browser]");
-    await (await row(otherAgent)).click(); // the other actor: its Browser alone
+    await alone(page, otherAgent); // the other actor: its Browser alone
     await expect(panels).toHaveCount(1);
-    await (await row(agent)).click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] }); // beside it: its two
+    await (await rowOf(page, agent)).click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] }); // beside it: its two
     await expect(panels).toHaveCount(3);
     await until(both, 30_000).catch(async (e) => { console.log("after ⌘:", JSON.stringify(await pagesOf(app))); throw e; });
-    await (await row(otherAgent)).click(); // back to the other: its Browser alone
+    await alone(page, otherAgent); // back to the other: its Browser alone
     await expect(panels).toHaveCount(1);
-    await (await row(agent)).click(); // the two-Browser actor alone: its pages shown again
+    await alone(page, agent); // the two-Browser actor alone: its pages shown again
     await expect(panels).toHaveCount(2);
     await until(both, 30_000).catch(async (e) => { console.log("again:", JSON.stringify(await pagesOf(app))); throw e; });
   } finally {
@@ -266,24 +266,23 @@ test("an actor with two Browsers opened beside another's Browser (⌘), then on 
 });
 
 test("its pages shown again after the page is reloaded, and after the platform restarts under the open app", async () => {
-  const app = await electron.launch({ args: [DESKTOP, "--home", home, "--port", String(port)], env: env() });
+  const app = await electron.launch({ args: [DESKTOP, ONE_PROCESS, "--home", home, "--port", String(port)], env: env() });
   if (process.env.AG_E2E_DEBUG) app.process().stdout?.on("data", (d) => process.stdout.write(`[app] ${d}`));
   const shown = async () => (await pagesOf(app)).filter((p) => p.visible && p.bounds.width > 50 && p.bounds.height > 50).map((p) => p.url);
   const both = async () => { const s = await shown(); return s.some((u) => u.endsWith("one")) && s.some((u) => u.endsWith("two")); };
   try {
     const page = await app.firstWindow();
-    await page.waitForURL(`http://127.0.0.1:${port}/`, { timeout: 60_000 });
-    const row = (c: string) => rowOf(page, c);
+    await platformShown(page, port);
     const panels = page.locator("#top-row .app-pane[data-app=browser]");
-    await (await row(agent)).click();
+    await alone(page, agent);
     await expect(panels).toHaveCount(2);
     await until(both, 30_000);
     await page.reload(); // ⌘R
-    await page.waitForURL(`http://127.0.0.1:${port}/`, { timeout: 60_000 });
+    await platformShown(page, port);
     await expect(panels).toHaveCount(2);
     await until(both, 30_000).catch(async (e) => { console.log("after reload:", JSON.stringify(await pagesOf(app))); throw e; });
-    await (await row(otherAgent)).click();
-    await (await row(agent)).click();
+    await alone(page, otherAgent);
+    await alone(page, agent);
     await until(both, 30_000).catch(async (e) => { console.log("after reload, switched:", JSON.stringify(await pagesOf(app))); throw e; });
     // the platform restarted, the app left open (it links to the new one)
     const gone = new Promise((r) => platform!.once("exit", r));
@@ -294,9 +293,9 @@ test("its pages shown again after the page is reloaded, and after the platform r
       stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
     await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
     await page.reload();
-    await page.waitForURL(`http://127.0.0.1:${port}/`, { timeout: 60_000 });
-    await (await row(otherAgent)).click();
-    await (await row(agent)).click();
+    await platformShown(page, port);
+    await alone(page, otherAgent);
+    await alone(page, agent);
     await expect(panels).toHaveCount(2);
     await until(both, 30_000).catch(async (e) => { console.log("after restart:", JSON.stringify(await pagesOf(app))); throw e; });
   } finally {
@@ -314,22 +313,21 @@ test("a Browser shown again at another size keeps up with its pane: the chat min
   const url = `${site}one`;
   let narrowed = false;
   try {
-    const row = (c: string) => rowOf(page, c);
     const panels = page.locator("#top-row .app-pane[data-app=browser]");
-    await (await row(otherAgent)).click();
+    await alone(page, otherAgent);
     await expect(panels).toHaveCount(1);
     expect((await ask(`/api/w/g/${keys[2]}/nav`, { url }, "browser")).done).toBe(url);
     const first = await fits(app, url, "shown");
-    await (await row(agent)).click();
+    await alone(page, agent);
     await expect(panels).toHaveCount(2);
     await narrower(app, 200);
     narrowed = true;
-    await (await row(otherAgent)).click();
+    await alone(page, otherAgent);
     await expect(panels).toHaveCount(1);
     const again = await fits(app, url, "shown again, narrower", (v) => v.width < first.width);
-    await page.locator('button[aria-label="Minimize the chat"]').first().click();
+    await chat(page).locator("button[aria-label='Minimize the chat']:visible").first().click();
     await fits(app, url, "the chat minimized", (v) => v.height > again.height + 100);
-    await page.locator("button.mini-back").first().click();
+    await chat(page).locator("#main > .chat.mini button.mini-me").click();
     await fits(app, url, "the chat shown again", (v) => v.height === again.height);
   } finally {
     if (narrowed) await narrower(app, -200).catch(() => {});
@@ -344,14 +342,13 @@ test("a Browser shown while its still picture is being taken keeps up with its p
   const url = `${site}two`;
   let narrowed = false;
   try {
-    const row = (c: string) => rowOf(page, c);
     const panels = page.locator("#top-row .app-pane[data-app=browser]");
-    await (await row(otherAgent)).click();
+    await alone(page, otherAgent);
     await expect(panels).toHaveCount(1);
     expect((await ask(`/api/w/g/${keys[2]}/nav`, { url }, "browser")).done).toBe(url);
     await fits(app, url, "shown");
     const pane = (await panels.first().boundingBox())!;
-    await (await row(agent)).click();
+    await alone(page, agent);
     await expect(panels).toHaveCount(2);
     await narrower(app, 200);
     narrowed = true;
@@ -363,7 +360,7 @@ test("a Browser shown while its still picture is being taken keeps up with its p
         height: `${b.height}px`, zIndex: "99999", background: "rgba(128,128,128,0.2)" });
       document.body.append(d);
     }, pane);
-    await (await row(otherAgent)).click();
+    await alone(page, otherAgent);
     await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height + 150); // (off the list: no hover card)
     await expect(panels).toHaveCount(1);
     await until(async () => (await pagesOf(app)).some((p) => p.url === url && !p.visible), 5_000); // under its picture
@@ -371,7 +368,7 @@ test("a Browser shown while its still picture is being taken keeps up with its p
     await page.evaluate(() => document.getElementById("e2e-cover")?.remove()); // the card gone: the page shown
     const shown = await fits(app, url, "shown after the card went", (v) => v.width < pane.width);
     await new Promise((r) => setTimeout(r, 3500)); // (its picture made by now: PICTURE_WAIT)
-    await page.locator('button[aria-label="Minimize the chat"]').first().click();
+    await chat(page).locator("button[aria-label='Minimize the chat']:visible").first().click();
     await fits(app, url, "the chat minimized", (v) => v.height > shown.height + 100);
   } finally {
     if (narrowed) await narrower(app, -200).catch(() => {});
@@ -386,11 +383,11 @@ test("the hidden list slides out over a Browser's page, never under it: the page
   const { app, page } = await launchInFront();
   const url = `${site}heavy`;
   try {
-    await (await rowOf(page, agent)).click();
+    await alone(page, agent);
     await expect(page.locator("#top-row .app-pane[data-app=browser]")).toHaveCount(2);
     expect((await ask(`/api/w/g/${keys[0]}/nav`, { url }, "browser")).done).toBe(url);
     await until(async () => (await pagesOf(app)).some((p) => p.visible && p.url === url), 30_000);
-    await page.locator("#agents .lb-hide").click(); // the list hidden: the panes the window's whole width
+    await page.locator(".lb-hide:visible").click(); // the list hidden: the panes the window's whole width
     await expect(page.locator("html.list-hidden")).toHaveCount(1);
     await until(async () => (await pagesOf(app)).some((p) => p.visible && p.url === url && p.bounds.x < 40), 10_000);
     await new Promise((r) => setTimeout(r, 500)); // (its noise drawn)
@@ -436,17 +433,17 @@ test("a hover card in the rail over the Browsers: the pages under it covered whi
   const { app, page } = await launchInFront();
   const shown = async () => (await pagesOf(app)).filter((p) => p.visible && /\/(one|two)$/.test(p.url));
   try {
-    await (await rowOf(page, agent)).click();
+    await alone(page, agent);
     await expect(page.locator("#top-row .app-pane[data-app=browser]")).toHaveCount(2);
     expect((await ask(`/api/w/g/${keys[0]}/nav`, { url: `${site}one` }, "browser")).done).toBe(`${site}one`);
     expect((await ask(`/api/w/g/${keys[1]}/nav`, { url: `${site}two` }, "browser")).done).toBe(`${site}two`);
     await until(async () => (await shown()).length === 2, 30_000);
-    await page.locator("#agents .lb-fold").click(); // the list folded into the rail
-    const card = page.locator("#actor-card:not([hidden])");
+    await sidebar(page).locator("#agents .lb-fold").click(); // the list folded into the rail
+    const card = sidebarPopup(page); // (the Sidebar's hover card: a popup of its own, over the page)
     const panels = (await page.locator("#top-row .app-pane[data-app=browser]").first().boundingBox())!;
     const hovered = async (tile: ReturnType<Page["locator"]>, what: string) => {
       await tile.hover();
-      await expect(card).toBeVisible();
+      await expect(sidebarCard(page)).toBeVisible();
       const c = (await card.boundingBox())!; // (the window's pixels: the platform at zoom 1)
       const under = (b: Electron.Rectangle) => c.x < b.x + b.width && c.x + c.width > b.x && c.y < b.y + b.height && c.y + c.height > b.y;
       const pages = (await pagesOf(app)).filter((p) => /\/(one|two)$/.test(p.url) && under(p.bounds));
@@ -459,10 +456,10 @@ test("a hover card in the rail over the Browsers: the pages under it covered whi
       await until(async () => (await shown()).length === 2, 5_000);
     };
     const tasks = ((await ask("/api/home")).tasks || {}) as Record<string, { tasked: Record<string, number> }>;
-    await hovered(page.locator(`#rail .r-task[data-card$="task:${tasks.g.tasked[otherAgent]}"]`), "the other task's tile");
+    await hovered(sidebar(page).locator(`#rail .r-task[data-card$="task:${tasks.g.tasked[otherAgent]}"]`), "the other task's tile");
     // the other actor on its own: an actor's tile, its card the pointer's to pass through
     await ask("/api/tasks", { gatherer: "g", do: "out", items: [otherAgent] });
-    const tile = page.locator(`#rail .r-actor:not(.r-task)[data-card$="${otherAgent}"]`);
+    const tile = sidebar(page).locator(`#rail .r-actor:not(.r-task)[data-card$="${otherAgent}"]`);
     await expect(tile).toHaveCount(1);
     await hovered(tile, "the other actor's tile");
   } finally {
