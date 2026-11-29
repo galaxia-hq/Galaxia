@@ -326,19 +326,22 @@ back; when it goes, the one before it.
 
 ## The daemon
 
-`python -m agent_layer.daemon --home H` (`agent_layer/daemon.py`): the agent layer in its own process. It builds the
-agent side (`side.py`'s `build`) with the callbacks over the socket, follows ag (`start_watching`), and serves AgentAPI
-on `<home>/agent.sock`. It holds the agents' processes and their terminals, so that a platform's restart ends none.
+`python -m galaxia.agents.service --home H` (`galaxia/agents/service.py`, `agent_layer/daemon.py` until step 18): the
+agent layer in its own process, the agent service. It builds the agent side (`side.py`'s `build`) with the callbacks
+over the socket, follows ag (`start_watching`), and serves AgentAPI on `<home>/agent.sock`. Under the supervisor
+(`galaxia start`, since step 18: "As built (step 18)", under "Steps 16-21") its agents' processes and terminals are the
+supervisor's, and it restarts without ending any; started alone (below: the tests', the platform's where it finds
+none), it holds them itself, so that a platform's restart ends none.
 
-- **Started** by the platform (`client.py`) when it connects and none runs: detached, in a session of its own, its
-  output in its log, so it outlives the platform. Its arguments: `--no-live-updates` for a platform served without
-  them. By hand: `python -m agent_layer.daemon --home H`.
+- **Started** by the supervisor (`galaxia start`), or, alone, by a platform not run by one (`client.py`) when it
+  connects and none runs: detached, in a session of its own, its output in its log, so it outlives the platform. Its
+  arguments: `--no-live-updates` for a platform served without them. By hand: `python -m galaxia.agents.service --home H`.
 - **One per home**: it holds `<home>/agent-daemon.lock` (flock) while it runs and writes its pid in
   `<home>/agent-daemon.pid`. Another started for the home exits at once (`ALREADY_RUNS`), saying which runs; two
   platforms starting at once share the one that took the lock.
 - **Logs** to `<home>/logs/agent-daemon.log`: what it does (connections, refusals, calls back with no application) and
   its output and errors.
-- **Stops** on SIGTERM (SIGINT, SIGHUP), or `python -m agent_layer.daemon --home H --stop`, which sends it and waits;
+- **Stops** on SIGTERM (SIGINT, SIGHUP), or `python -m galaxia.agents.service --home H --stop`, which sends it and waits;
   also when its socket or its lock is gone (its home removed, or another daemon in its place). Stopping, it closes its connections
   and shuts the agent side down -- every agent's process ended, as the platform's end did before -- and removes its
   socket and pid file. The platform's end does not stop it: the client's `shutdown` ends only its connection.
@@ -367,9 +370,10 @@ without saying it leaves. The test suite in socket mode and the browser tests ru
 its scratch home.
 
 **After a pull.** The daemon runs the code it started with, and outlives the platform: a restarted platform runs the
-new code, its agents' side the old, until the daemon is stopped (`python -m agent_layer.daemon --home H --stop`, which
-ends its agents) and started again by the next platform. A change of the protocol between them (`PROTOCOL_VERSION`)
-makes the two refuse each other, saying so.
+new code, its agents' side the old, until the agent service is started again -- under the supervisor `galaxia restart
+--agents`, its agents going on; alone, stopped (`python -m galaxia.agents.service --home H --stop`, which ends its
+agents) and started again by the next platform. A change of the protocol between them (`PROTOCOL_VERSION`) makes the
+two refuse each other, saying so.
 
 ## The front end
 
@@ -706,7 +710,7 @@ fails).
 | 15 | The server in TypeScript (decided 2026-11-25): the platform's one process -- HTTP and WebSocket, app processes, the protocol and the capability check, panels' connections, instances, tasks, access, services, live documents (Yjs: the update format the browser and pycrdt share), the tool gateway (MCP's TypeScript SDK), the system tier, the home stream, what the reader keeps, the installer -- built beside the Python one until it passes every black-box suite (Playwright, conformance, the harness, the app repositories' own), then in its place. Stays Python: the agent layer, its daemon, ag, harness_kit, the Python app SDK and its harness | one language for Galaxia's own code but the agent layer |
 | 16 | One repo (decided 2026-11-28; the plan: "Steps 16-21: one repo, the plan" below): ag and harness_kit back in, with their history, from github.com/szeighami/ag -- undoing step 14's dependency; ag's tests their own CI job; the `ag` command kept until 21 | no ag dependency |
 | 17 | Harness classes: one folder and one class per harness (claude, codex, agy, pi, opencode, a stub for tests), one launch path each; the runtime calls the context code directly (no `ag new`, `ag home hold`, `ag home build`); the stub class in place of the AG_COMMAND stand-in (as built: "As built (step 17)", under "Steps 16-21") | three launch paths become one |
-| 18 | The supervisor (core: processes, agents' terminals as rings), the agent service apart from it and reattaching with a redraw, one context server per home on `run/context.sock` (the TypeScript plugins on it), hook servers supervised, exit when the home disappears, the copied-home switch | every process owned |
+| 18 | The supervisor (core: processes, agents' terminals as rings), the agent service apart from it and reattaching with a redraw, one context server per home on `run/context.sock` (the TypeScript plugins on it), hook servers supervised, exit when the home disappears, the copied-home switch (as built: "As built (step 18)", under "Steps 16-21") | every process owned |
 | 19 | The log service, on the existing database: every event write through it (insert, insert_at, withdraw / revive, record_counts, declaring), group commit, `follow` for the doorbell, the platform's insert path, the read schema declared, the 14 files' SQL in its raw queries or the query library; AgentAPI keeps `events` | one writer of events |
 | 20 | `context_source` (protocol 1.5) with `files_changed` in place of `FileChangePoller`; pollers removed; then `agents/files/` with `rules.json` | pollers an app kind |
 | 21 | Commands, environment and the home move, as one release: `galaxia` only (`ag` gone), `GALAXIA_*`, settings as in the plan's 3.11, the split into `log.db` and `agents/context.db` with the attach, the overlay's change, the context side's feed, the one-time move (a script outside the repo), szeighami/ag archived | one repo, one command |
@@ -2961,6 +2965,137 @@ per harness -- `claude/`, `codex/`, `agy/` (the harness keeps its name, "antigra
 - *ag changed* where this needed it: ag/cli (the launch through launching.py; config.py's template from the classes,
   harnesses.toml gone, the stale keys refused), ag/ag_harness/home (`Home.new_gatherer`), ag/ag_harness/store/paths.py
   (`at`), and the imports of harness_kit across ag/.
+
+As built (step 18, the supervisor): **every process of a home is the supervisor's, and the agent service restarts
+without ending an agent.**
+
+- *The supervisor* (`galaxia/supervisor/supervisor.py`): run as a script (`python -I -S`), the standard library alone
+  (tests/test_layers.py holds it to that), one per home (run/supervisor.lock), one thread -- a selector over its socket,
+  each terminal's and ring pipe's output and a self-pipe for SIGCHLD and its signals. It runs processes from specs:
+  argv, the environment given whole, the folder, a restart rule ("never", "always", "on-failure"; backing off from 0.5 s,
+  doubling to 30 s, while a process dies within 10 s of its start), a terminal (pty.fork, sized before it runs) or pipes
+  (stdin held, output into a ring or a log file), each in a session of its own; with labels kept for its client, file
+  descriptors sent with the start (SCM_RIGHTS: drivers/later.py's launch pipe, at the number the child expects),
+  `ends_all` (a test's web server: everything ends with it) and `stop_order` (the agent service's -1: it lets go of its
+  agents before they are hung up). Each terminal and ring pipe is drained as it prints into a ring of its last 512 KB,
+  numbered by all it printed: `output` answers what came after a number, waiting up to `wait` (a long poll); input,
+  resize, size, signals (to the process group); an exit status kept until collected; a terminal whose process has
+  ended read 2 s more (DRAIN_WAIT), then over, whatever it left holding it. It ends -- every process stopped by its
+  stop order, its socket and token removed -- on `shutdown` (the owner's), SIGTERM, SIGINT or SIGHUP, its home folder
+  gone or made again (its inode), its socket unlinked or replaced, or, with --watch-stdin (a test's), its standard input
+  closed. Its protocol: JSON lines, raw bytes after a line that says `bytes` (its module doc). Tokens: run/
+  supervisor.token is the owner's (the `galaxia` command's); a process started with `client` is given one of its own
+  (GALAXIA_SUPERVISOR_TOKEN, beside GALAXIA_SUPERVISOR) and reaches only what it started; every process is told
+  GALAXIA_SUPERVISOR_PID, its lifeline (galaxia/core/lifeline.py: one whose parent is no longer the supervisor ends --
+  the agent service, the web server, the context server and the hook servers watch it). In a home marked as a copy it
+  puts GALAXIA_STUB_HARNESS=1 in every process it starts, whatever the spec says but a stand-in command of its own.
+- *Core* (`galaxia/core/`): home.py (run/ and its sockets -- a temporary file for a home whose path is too long for one,
+  named by a hash of its real path -- the copy mark, the home a process's environment names), clients/supervisor.py
+  (the client: one connection, requests side by side; `running`, `start`, `connect`, `supervised`; `use`/`current`, the
+  client this process holds its agents through), lifeline.py. The application layer imports galaxia.core and nothing
+  else of galaxia; core imports nothing of the layers; the supervisor nothing of Galaxia (tests/test_layers.py).
+- *The agent service* (`galaxia/agents/service.py`, agent_layer/daemon.py moved with `git mv`: `python -m
+  galaxia.agents.service`). Started by the supervisor with a token of its own, it starts every agent's process through
+  it (agent_layer/runtime/drivers/held.py: `HeldTerminal`, the terminal driver's Terminal on a `Held` pty -- ptys.Pty's
+  IO over the supervisor's socket -- and `HeldProc`, a headless agent's process: Popen's part the headless driver uses,
+  its stdout's lines from its ring, where it has read to kept in its labels), each labelled {kind, session, gatherer,
+  harness, fullscreen, since}; and the context server. On SIGTERM it lets go of them (the registry's `detach`: commands
+  refused, none ended, no end recorded; its readers end with the supervisor's connection, `Detached`), and ends.
+  Started again -- the supervisor's restart rule, or `galaxia restart --agents` -- it takes back, before it accepts a
+  connection, what the supervisor held for its sessions (the registry's `reattach`): a terminal's ring read whole into
+  its Terminal, its screen drawn from it, then drawn all again by its harness (`redraw_whole`: its height a row less,
+  then put back, each a SIGWINCH, whatever its screen, classic or full; `redrawn` once it has drawn after that and gone
+  quiet 0.15 s, or after REDRAW_WAIT twice). Until then its box is not known and no dialog is read from it, and what
+  the platform types into it -- a message (`at_box`, `paste`), an answer, a rename -- waits for it (REDRAWN_WAIT, 3 s)
+  or is refused (NotAtBox); keys the reader types go in as typed. A headless agent is read on from where the last
+  reader left off, busy as its row says. An end that came while it was away (an exit status the supervisor kept) is
+  recorded as its reader records one; a session the supervisor holds nothing for is stopped and kept, as before.
+  Queued messages: the harness's are its own (Claude Code's, in its record: `message_queued`); the runtime's queue of
+  a headless agent's messages waiting for its turn's end is not kept across a restart (there is none in terminal mode,
+  the user's). Under the supervisor it ignores GALAXIA_DAEMON_STOPS_WITH_PLATFORM (the supervisor ends everything with a
+  test's web server), and ends once the supervisor's connection is gone. Alone -- a test's daemon, or one a platform
+  starts where it finds none -- it holds its agents itself, as before.
+- *The platform's side* (agent_layer/api/client.py): the supervisor's web server (`--agents supervised`) waits for its
+  agent service and never starts one; a read (READS, the calls that only read) whose connection ends before it is
+  answered is asked again on the next, up to three times, so a stream -- a terminal's output, Chat's pages of events,
+  an agent's now -- goes on through an agent service's restart; a call that changes something is not asked twice.
+- *One context server per home* (galaxia/agents/context/server.py, `python -P -m galaxia.agents.context.server --home H`:
+  started by the agent service through the supervisor, restarted if it dies) on run/context.sock: ag's messages, each
+  line routed as it came -- the clients write id, op and group first, the router puts an id of its own in place and
+  never parses a history -- to a worker of its group (ag's server over stdio, in a session of its own, started on the
+  group's first request, let go of after 10 minutes unused, ending with its input; logs/context/<group>.log), its
+  answer sent back with the client's id. So each group is serialized by its worker's lanes and each conversation by its
+  lane, with no process-wide lock, and groups build in processes of their own: in one interpreter, four groups calling
+  at once took 117-135 ms a call where one alone took 9-10 ms (Python's lock with SQLite's connections in one process:
+  twice the CPU spent; ag's server shared by groups, as a hook server's per-gatherer clients avoided); through the
+  router, 10-14 ms. The agent layer's `build` (agent_layer/log/history.py) asks it (galaxia/agents/context/client.py)
+  where the agent service runs one, else `ag home build` as before; `ag home complete` and `model` stay processes of
+  their own (a job is stopped alone). ag's server gained the ops `build` and `gap`.
+- *Its clients* (ag/integrations/tools/ag_connection/ag_client.py and .ts): where GALAXIA_CONTEXT_SOCKET names it (the
+  agent service's environment, so its launches' and their hook servers'), they connect there -- on first use, again
+  once the connection has ended -- else start a server of their own over stdio, as before (ag's tests; ag outside
+  Galaxia). A server not there answers {"error"} within CONNECT_WAIT (1 s); one gone answers each request waiting
+  {"error"} (the harness's own messages sent); a read so cut off is told once connected again (`gap`: its gatherer,
+  properties, process, run, when, what was lost), which the worker logs in the read log (the store's `record_gap`: a
+  `_reads` row whose manager is "gap", with no context and no item, the stays as they were -- what the read before made
+  goes on). Under Bun 1.2.23 (opencode's runtime; a scratch check, Bun is in no CI): node:net's `createConnection({path})`
+  connects, is answered, a cut and its gap told, no server refused in 5 ms.
+- *Hook servers supervised* (galaxia/agents/harnesses/hook_servers.py): where the launching process holds its processes
+  through the supervisor (the agent service), a hook server is the supervisor's -- `hook-<port>`, restarted if it dies,
+  one per harness kind and upstream as before -- its record naming it (`supervised`), its pid written by the hook
+  server itself as it starts again (GALAXIA_HOOK_RECORD), found while its port answers, stopped through the supervisor
+  alone (`ag stop` outside it says so).
+- *The copied-home switch*: `copy.json` in Galaxia's home (galaxia/core/home.py's COPY_MARK; what it holds is the copy's
+  own note, e.g. what it is a copy of): the supervisor puts GALAXIA_STUB_HARNESS=1 in what it starts, the agent service
+  in its own environment, and the stub class stands in for every harness wherever the home is a copy (stub's `on`: the
+  home GALAXIA_HOME names, or the one holding AG_HOME), whatever the variable says.
+- *`galaxia`* (application_layer/cli/supervised.py): `galaxia start` starts the home's supervisor unless one runs
+  (detached; logs/supervisor.log), then the agent service (`agents`: client, restart always, stop order -1, its log
+  logs/agent-daemon.log as before) and the web server (`web`: `--agents supervised`, restart always -- with
+  GALAXIA_DAEMON_STOPS_WITH_PLATFORM, never and `ends_all`; logs/platform.log) unless they run, and returns once the
+  platform answers; a test's server (--port 0, --ready-file, --watch-stdin, --test-control, another --agents,
+  GALAXIA_AGENT_API) and the one-offs (--out, --routes, --openapi) run in its own process, as before. It refuses where
+  an agent daemon runs for the home outside a supervisor (stopping that one ends its agents). `galaxia stop` stops the
+  web server, the agents left running; `--all` everything (the supervisor's shutdown). `galaxia restart` restarts the
+  web server alone, on its host, port and options (`--host`, `--port` move it), as update-platform.sh relies on;
+  `--agents`, `--context`, `--hooks` the others, alone. `galaxia status` lists the supervisor and what it runs. Where no
+  supervisor runs, stop and restart do as before (restart.py). The desktop app is unchanged but for a start that
+  returns once the platform answers (platform.ts's `waitFor`).
+- *Files*: none moved -- the agent service's socket, pid and lock files, address.json and the rest stay where they are
+  until step 21 moves the home. New, in run/ (0700): supervisor.sock, supervisor.pid, supervisor.lock,
+  supervisor.token, context.sock; new logs: supervisor.log, platform.log (the web server's output, which `galaxia
+  start` printed before), context-server.log, context/<group>.log.
+- *Tests*: tests/test_supervisor.py, tests/test_galaxia_supervised.py (the platform under the supervisor end to end:
+  the agent service restarted under a terminal and under a headless agent, an end while it was away, the web server
+  restarted alone, stop and stop --all, a copied home), tests/test_context_server.py, ag_tests/test_ag_client_socket.py,
+  ag_tests/ts/ag_client.test.ts. A test's supervisor ends with the test (its standard input the test's pipe, its group
+  killed at the end); the harness's Platform stops whatever its home still runs as it closes (`ended_left`); the
+  browser tests' serve.py runs the platform under a supervisor, as `galaxia start` does, ended with it.
+- *Measured* on scratch homes as `galaxia start` runs them (scratchpad's one-repo-18/measure/: before, bb59ce69's platform
+  starting its agent daemon; after, the supervisor), the stub but where said, on an M-series Mac shared with other test
+  runs (load 6-15; medians of warm rounds, two or three runs each):
+  - keystroke to echo in the Terminal view (the page's galaxia, agents.type to agents.terminal, in Chrome, 150 keys):
+    1.6 / 1.5 ms before, 1.6 / 1.5 ms after (p90 4.2 / 2.3 -> 2.7 / 2.2); through the supervisor alone, 0.36 ms;
+  - an actor's start to a usable pane (POST /api/sessions and /api/terminal answered): 14-20 ms before, 15-29 ms
+    after; timed in its parts: the terminal spawned 1.8 -> 2.0 ms, launched 6.9 -> 4.3 ms, the stand-in running 64.0 ->
+    63.3 ms, its first words in the page's stream 65.6 -> 65.1 ms -- unchanged, so the page's 0.15-0.25 s stays;
+  - the first model call reaching the hook server and its upstream (a stand-in `claude` through the real launch path,
+    a dummy upstream): 106-190 ms before, 119-175 ms after (the hook server and the context server's part of it 9-16
+    ms both); the first of a kind, its hook server started: 1.31 s -> 0.38-0.43 s (its group's context server is no
+    longer started on the call);
+  - an event stored (as a hook stores it, through the context server) to the agent's stream woken (the hub Chat's
+    backend is woken by): 37-42 ms before, 37-40 ms after;
+  - the context server per request: ping 0.1-0.3 ms both; an insert 2.3-5.2 -> 2.1-3.4 ms; a read 3.4-6.6 -> 2.9-6.3
+    ms; a rewrite of a few turns 5.2-8.0 -> 6.0-7.6 ms; of a 160 KB history 10-18 -> 15-27 ms, of 1.6 MB 96-99 ->
+    103-106 ms (the router forwards a line once it has it whole: 3-6 ms a MB, there and back);
+  - builds with several groups at once (rewrites of 20 turns on, 8 a group): one group 11-30 -> 10-13 ms a call; four
+    at once 12-16 -> 13-18 ms; the same four in one interpreter, as one shared server would have them, 117-130 ms; eight
+    groups of 60 turns at once, 21-49 ms a server per group, 37-58 ms through the router;
+  - the agent service restarted under three terminals (`galaxia restart --agents`): the command answered in 0.25-0.39
+    s, each terminal typed into and echoing 0.28-0.62 s after it was given, its process the same, the page's stream
+    of it going on.
+- *ag changed* where this needed it: ag_client.py and ag_client.ts (the context server's socket), ag's server (`build`,
+  `gap`), the store's `record_gap` and the manager's, hook_server.py (its own record, its lifeline).
 
 ### Apps: the contract (protocol 1.3)
 
