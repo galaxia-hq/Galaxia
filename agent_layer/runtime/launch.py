@@ -30,6 +30,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import threading
 from typing import Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
@@ -62,6 +63,7 @@ OWN_AG = ("-P", "-m", "ag.cli")
 #: The context code's command line (`home_command`): ag's home, on this Python, with no working directory on its path.
 HOME = ("-P", "-m", "ag.ag_harness.home")
 _OWN: Dict[str, Optional[Dict[str, str]]] = {}      # this Python -> its own ag (`own_ag`), asked once
+_OWN_ASKED = threading.Lock()
 _SAID: set = set()                                  # what was said of which ag runs (`_say_once`)
 # What `own_ag` asks a Python of its own: where it finds ag's command, and the distribution that installed it (Galaxia's
 # since step 16: ag is one of its packages) with its version.
@@ -93,6 +95,11 @@ def own_ag() -> Optional[Dict[str, str]]:
     folder, "distribution": the one that installed it ("galaxia"; "" for none), "version": that one's}; None where this
     Python has no ag, or could not be asked. Asked once, of a process of its own: this one's own path may have come
     from such a PYTHONPATH."""
+    with _OWN_ASKED:                                   # asked once: a caller meanwhile waits for that answer
+        return _own_ag()
+
+
+def _own_ag() -> Optional[Dict[str, str]]:
     if sys.executable not in _OWN:
         try:
             done = subprocess.run([sys.executable, "-E", "-P", "-c", _FIND_AG], capture_output=True, text=True,

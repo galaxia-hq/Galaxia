@@ -54,6 +54,9 @@ class Sessions:
             conn.execute(f"UPDATE sessions SET status = 'stopped', kept = ? {live}", (time.time(),))
         finally:
             conn.close()
+        # this Python's own ag, asked once (a process of its own, about 0.25 s): ahead of what needs it first -- an
+        # agent's environment, its start -- not on it
+        threading.Thread(target=launch.own_ag, name="own-ag", daemon=True).start()
 
     # -- the runners
 

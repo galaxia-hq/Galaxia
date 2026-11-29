@@ -2772,15 +2772,19 @@ per harness -- `claude/`, `codex/`, `agy/` (the harness keeps its name, "antigra
   compaction at 256,000 tokens -- now its class's OWN_LIMIT, stated in its hook's URL (/l/256000) as Claude Code's and
   codex's limits are, so ag keeps a call under 90% of it (230,400, where the policy's default 200,000 stood) -- its
   untrusted folder's run directory kept for its hook, Esc's CANCELED step, its instructions added by its hook.
-- *Measured* (an M-series Mac under other workers' test runs, load 14-27; a scratch home on the black-box platform,
-  median of 10 warm starts, two passes interleaved with origin/main b9a0728a): the pane usable (POST /api/terminal
-  done) 21-26 ms before, 18-43 ms after; with the real launch path and a stand-in `claude`, its process running
-  480 ms before (ag's interpreter, its contract and claim subprocesses, then exec) and 135 ms after, its first model
-  call reaching the hook server 480 -> 134 ms and its upstream 494 -> 146 ms (a hook server's first start, once:
-  0.95-1.0 s -> 0.70-0.81 s); the stub's stand-in drawn 44 -> 128 ms (two processes started where one was). `ag
-  claude --version` from a terminal with a stand-in: 0.28-0.46 s -> 0.23-0.29 s; with the real Claude Code (its
-  /context probe; a scratch config folder): 0.73-1.52 s -> 0.65-1.44 s. The first start after a daemon starts paid
-  `own_ag`'s 0.25 s on the click before (hidden in measurements by AG_COMMAND); the daemon asks it as it starts now.
+- *Measured* on a scratch home through the black-box platform, against origin/main b9a0728a, on an M-series Mac
+  under other workers' test runs (tests/probe-style scripts kept with the report; medians of the warm starts; the
+  platform up 2 s before the first): the pane usable -- POST /api/terminal answered -- 14-18 ms before and after
+  (the first start 32-36 ms before, 34-50 ms after); with the real launch path and a stand-in `claude`, the harness
+  running and its first model call reaching the hook server 310 ms before (ag's interpreter, its contract and claim
+  subprocesses, then exec) and 124 ms after, its upstream 319 -> 134 ms; the first of a kind, its hook server started,
+  562 -> 449 ms; the stub's stand-in drawn 33 -> 50 ms (two processes started where one was). Under heavier load
+  (14-27), two passes: 480 -> 135 ms for the harness, 494 -> 146 ms upstream. `ag claude --version` from a terminal
+  with a stand-in: 0.28-0.46 s -> 0.23-0.29 s; with the real Claude Code (its /context probe; a scratch config
+  folder): 0.73-1.52 s -> 0.65-1.44 s. The first start after the platform starts paid `own_ag`'s 0.25 s on its click
+  before (hidden in measurements by AG_COMMAND): the runtime asks it as it starts now (registry.py), once, its callers
+  meanwhile waiting for that answer -- which also took webkit's long-lists.spec.ts:107 from 2 failures in 3 back to
+  none (a 0.25 s stall in a request as the page laid out).
 - *ag changed* where this needed it: ag/cli (the launch through launching.py; config.py's template from the classes,
   harnesses.toml gone, the stale keys refused), ag/ag_harness/home (`Home.new_gatherer`), ag/ag_harness/store/paths.py
   (`at`), and the imports of harness_kit across ag/.
