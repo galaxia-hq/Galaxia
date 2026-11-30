@@ -3501,7 +3501,7 @@ Each phase lands green, with no change anyone sees:
 2. `store`: one owner per table, typed records; `role` split; one record of a group's members.
 3. `view/`, and AgentAPI's reads through it; `history.py` to Chat's backend.
 4. Folders out, scopes in (the platform's side and `set_scope`). Done (below, as built).
-5. `log/data.py` split and gone; `coordination/` split by direction.
+5. `log/data.py` split and gone; `coordination/` split by direction. Done (below, as built).
 6. `service.py`'s wiring; the layering test strict.
 
 Checked black-box: AgentAPI against its data description; Chat's replay tests (identical views); the browser tests;
@@ -3738,6 +3738,70 @@ As built (step 19b, phase 4: folders out, scopes in):
   restart run (1.1 s): the supervisor and the agent's process the same, its terminal echoing, the sessions as before,
   AgentAPI 5 -> 6 on both sides, all ten agents' reach and coordinators over and under the same 1.3 s after the
   restart began, and the home as the Sidebar reads it (folders, places, coordinators' nodes and names) the same.
+
+As built (step 19b, phase 5: log/data.py split by concern, coordination split by direction):
+
+- *No `log/` any more.* `log/data.py` (2,316 lines) split by concern, each top-level name moved with its comments and
+  every reference rewritten by a tool that reads the code (scratchpad 19b-5/tools/split.py: the moved code's names
+  made the new module's, or `<alias>.<name>`; every other module's `data.X`, `patch.object(data, "X")` and dotted
+  strings; a conflict with a local of the same name an error): `store/log.py` (new: the log as the agent layer reads
+  it -- the channel's column, the records' types, the SQL conditions on a row, a row's time and payload, an event's
+  readable words), `model/status.py` (new: the home's status words, WORDS), `state/records.py` (new: what an agent's
+  records say beside the reducer -- the harness's record of a session, what the user wrote as it worked, what Esc
+  took back, the answers given, the replies no call has stored, its harness -- each read of its newest rows kept and
+  read on), `store/placement.py` (coordination/placement.py moved, with `members`, `groups_now`, `alone_names`,
+  `changed`), `store/groups.py` (with `gatherer_names`, and from coordination/groups.py `is_alone`, `runs_under`,
+  `launch_group`, `settled` and the lock a change of groups holds), and the view: `agents.py` (each agent of a
+  database as the home lists it, by its SQL: `agents_of`; its process, names, app records, `harness_info`),
+  `status.py` (`with_states`, the asks, `chattable`, `answer_result`), `home.py` (`home`, `actors`,
+  `gatherer_actors`, Kept, `snapshot`, and AgentAPI's `agent_now` and `home_records`), `reads.py` (new: an agent's
+  model calls -- `agent`, `read`, `context`, `history`, the read log's sums, the Gatherer's calls), `events.py`
+  (`transcript`), `parts.py` (`parts`). The rest of `log/`: `tail.py` to `state/`, `git_found.py` to the store
+  (the cache table it keeps, its one owner: step 20 moves it with the files' readings), `writer.py` to core
+  (`galaxia/core/log/writer.py`, given Galaxia's home per call: `insert(home, group, ...)`, `put(home, ...)`; the
+  agent layer's callers give `store.home.galaxia()`). The replay tool `python -m galaxia.agents.state.replay` is the
+  view's now (`python -m galaxia.agents.view.replay`): it reads the home as the view lists it.
+- *Coordination split by direction.* `coordination/coordination.py` (1,173 lines) gone: `reach.py` (who an agent
+  reaches -- the asker found, its group's agents, the coordinator agents over and under it, the agent a reference
+  names: the Reacher every answer starts from; an agent as `ag actors` shows it), `actors.py` (the actions: `send`,
+  `new`, coordinator agents started and their scopes set, delivery and the kept `actor_message`; Coordination, as
+  before), `watches.py` (`when`, `watches`, `unwatch`, `check` and the telling), `messages.py` (the envelope and a
+  watch's news, written and read back), `errors.py` (CoordinationError), `scopes.py` (with each coordinator agent's
+  name and its `instructions`); what only reads -- `ag actors list | coordinators | show | who`, the application's
+  `reach` and `find` -- is the view's (`view/actors.py`, functions of the Coordination, on its Reacher), and AgentAPI's
+  `actors_op` answers them there. What coordination reads of agents -- the home's records of a group's agents, of some
+  of them, an agent's latest turn -- it is given (`records`, the view's Records), so it imports nothing of the view;
+  what a coordinator agent is told is given to the runtime the same way (the registry's `instructions`, scopes.py's),
+  so the runtime imports nothing of coordination.
+- *The home read, each database once.* With nothing kept between reads (no live updates: a test's platform, a page
+  with no server, a copy measured), a read of the home read each group's agents by `_agents` -- whose whole-database
+  queries (every channel's newest user message, recap and names) ran again for every group: in the home's one
+  database, once a group, the groups of one of the agents on their own included. Now the database is read once a read
+  (`_Reading.agents`) and each group given its members of it; with Kept (the agent service's) nothing changed.
+- *The same as before*, old (origin/main, bdbca740) against new, on a read-only copy of the live home (VACUUM INTO;
+  539 agents, 3.68 GB log): every agent's `ag actors list --all` and `coordinators`, and GET /api/home (the volatile
+  fields left out; tools/live_check.py, phase 4's): all 539 the same (every one answered, none refused), the home the same (its 18 groups); Chat's view of 40 sessions (the 8 longest, 32 of the
+  rest at random, seed 19; Chat's backend in Node over each tree's reads, at one fixed moment: tools/chat_views.py,
+  8.2 MB of views) and AgentAPI's first page of each one's events: all identical. Python suite 1,870 tests OK but three timing tests that fail under load and pass alone, on origin/main too (test_platform_sessions' TerminalTest.test_nothing_reaches_its_number_once_it_is_gone, test_runtime_runners' CloseTest's two); the touched areas' browser specs in Chromium (the Sidebar's list, groups, folders and coordinator agents, Chat and its turns, the home's reads: 27 files, 132 tests) passed.
+- *Measured* (scratchpad 19b-5/tools/: measure_kept.py, measure_home.py, measure_reach.py, measure_list.py; old
+  then new, two rounds each, on that copy; the machine shared with other workers' runs, its load 6-7 throughout, so
+  every number is noisy): the home read with Kept (the agent service's, what the platform reads at every change)
+  warm 44 / 39 -> 42 / 42 ms (median of five), its first read (the index read on from its snapshot, every agent's
+  state replayed with no follower) 10.2 / 9.0 -> 10.5 / 8.6 s; with nothing kept, in-process, the states replayed
+  once and given again as phase 4 measured it, warm 30.7 / 6.8 -> 9.0 / 7.3 s, and through the platform (its
+  read_home) 20.3 / 7.3 -> 8.7 / 8.4 s (min 18.1 / 6.7 -> 4.9 / 4.6); the part phase 5 changed alone (every group's
+  agents read as the home read reads them, 12 groups, 527 agents, the results the same digest), 17.2 / 11.0 -> 8.8 /
+  7.5 s (min 6.9 / 8.9 -> 6.2 / 2.3); an agent's `ag actors list --all` and `coordinators` through the platform, 1,039 /
+  950 -> 952 / 966 ms (median of 120); the Sidebar's folders.file 6.3 / 5.4 -> 3.9 / 5.7 ms; Chat's view of the 40
+  sessions 20.3 -> 20.4 s all told. What is left of the home read with nothing kept is `agents_of`'s read of the
+  whole log once (each channel's events counted, its first and last, over every event: seconds on a 3.7 GB log);
+  only the home's index (Kept) reads on from where it was, and it is kept only where ag tells it of what changes in
+  place (a read's sizes counted after its call): with no live updates it would show those sizes stale. Making the
+  index read again each newest read's sizes where nothing tells it would let every read use it -- a change of its
+  own, not made here.
+- *Live update*: `galaxia restart --agents --context --hooks --web`, the supervisor unchanged; AgentAPI's protocol stays
+  6 (the definition's words only: "data.py's" made the modules'). A pull leaves `galaxia/agents/log/`'s
+  `__pycache__` behind: harmless, nothing imports it. Rehearsed with phase 6 (below).
 
 ### Apps: the contract (protocol 1.3)
 
