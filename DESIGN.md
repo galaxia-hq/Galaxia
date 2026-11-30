@@ -714,6 +714,7 @@ fails).
 | 19b | The agent layer restructured, and folders out of it (decided 2026-11-29; the plan: "Step 19b: the agent layer restructured, the plan" below): typed records (`model`), its tables' owners (`store`), `runtime`, `state`, `coordination`, `context`, and a VIEW, the one place information about agents leaves the layer, with AgentAPI over the view and the operations; no cycles between its parts; groups and coordinators' scopes, the list's folders the platform's; the History view's layout to Chat | the agent layer modular, and nothing in it designed for apps |
 | 20 | `galaxia/utils/`, the plain libraries of no layer, first (decided 2026-11-29; the plan: "Utilities: `galaxia/utils/`, the plan" below); `context_source` (protocol 1.5) and pollers removed; FILE ACTIVITY an app: `apps/file_activity/` (no panel, hosted by the supervisor) records `file_touched` from agents' calls and folders and is the `files_changed` context source, its records read through the agents' view; `galaxia/utils/files/` a library (a tool call's files, `rules.json`) | pollers an app kind; nothing of files in the agent layer |
 | 20b | `state/` the reducer alone (decided 2026-11-30; the plan: "Step 20b: `state/` the reducer alone, the plan" below): `state/records.py` to `store/`, `state/live.py`'s hub to `view/feed.py`, `view/replay.py` to `state/`; moves, nothing rewritten | `state/` works out what each agent is doing, `view/` publishes it |
+| 20c | The agent layer's data model (decided 2026-11-30; the plan: "Step 20c: the agent layer's data model, the plan" below): first an inventory of every concept and where each is defined, reviewed by the user; then `model/` the domain alone, wire types in `api/` generated from the definition, the store returning domain types only, no dicts past it, pyright on `galaxia/agents/`, one vocabulary; ag's concepts (harness, group, event, settings, home) integrated | each concept defined once |
 | 21 | Commands, environment and the home move, as one release: `galaxia` only (`ag` gone), `GALAXIA_*`, settings as in the plan's 3.11, the split into `log.db` and `agents/context.db` with the attach, the overlay's change, the context side's feed, AG'S CODE INTO `galaxia/agents/context/` and `ag/` gone (decided 2026-11-30; the plan: "Step 21: ag's code into the agent layer, the plan" below), the one-time move (a script outside the repo), szeighami/ag archived | one repo, one command, no `ag/` |
 
 Steps 16-21 (the one-repo plan, approved by the user on 2026-11-28) run in order, each its own restart but 16 and 17 together. Step 12 continues beside them; step 15 comes after both, and ports only the application layer (core and the agent layer stay Python). The plan's choices (its section 7) are the user's: each is asked before the step that needs it -- 6 (who holds agents' terminals) before 18; 1, 5 and 7 before 21.
@@ -3294,6 +3295,56 @@ Moves only, nothing rewritten (about 1,000 lines), importers updated; `tests/tes
 only `model` and `store`". Checked by the Python suite and the old-vs-new comparisons on a read-only copy of the home
 (every agent's status, reach and the home read identical); applied with `galaxia restart --agents --context --hooks
 --web`, agents kept running, forwarders left where a running process imports a moved module lazily.
+
+#### Step 20c: the agent layer's data model, the plan
+
+Decided by the user on 2026-11-30, after step 20b and before step 21 (whose move of ag lands on what this unifies).
+Common practice keeps four kinds of data type apart: the DOMAIN MODEL (the system's nouns, each defined once, no I/O;
+code passes these, never rows), REPOSITORIES (the store: each table one owner, the SQL and schema inside, returning
+domain objects), WIRE TYPES (what crosses a boundary, versioned, apart from the domain, generated from a schema and
+mapped explicitly) and READ MODELS (shapes computed for reading). The log is the truth and state is derived from it by
+a reducer (event sourcing): the reducer's state is a domain type. Where Galaxia stood: `model/` mixed domain records,
+AgentAPI's wire types (`types.py`) and the platform's interfaces; no Group type; the agent's state (`state/step.py`'s
+`Tracked`) built on the wire type `ActorState`; Event three times (ag's interface, AgentAPI's, the log's rows in
+`store/log.py`); about 350 reads of dict fields in the agent layer (`view/` 145, `coordination/` 129, `state/` 39) and
+312 in the platform; several names for one thing (group and gatherer; agent id, session id and channel); no Python
+type checker. And the concepts that came from ag are not integrated, the HARNESS the clearest case:
+
+- *Its class:* `harnesses/base.py`'s `Harness`, about 40 members mixing launching, reading the terminal, reading the
+  transcript, a call's files, renaming, trust and saving memory files; each harness's `facts.py` (`ClaudeCode(Harness)`)
+  and `__init__.py` (`Claude(ClaudeCode)`), registered in `harnesses/__init__.py`.
+- *Its model-call side, ag's framework:* each harness's `adaptor.py` (ag's `HarnessAdaptor`, which makes its own
+  instance of the facts class, apart from the registry's) and `hook.py` (ag's `ProxyHook`).
+- *Its settings:* ag's `config.toml`, `[cli.harnesses.<name>]` (named for ag's command, which launched them).
+- *Its description:* `model/types.py`'s `Harness` (AgentAPI's) and the platform's `HarnessInfo`.
+- *An agent's harness, found four ways:* the store's `sessions.harness`; `state/records.py`'s `harness_of`; `view/
+  events.py`'s `harness_of` (cached, from the log); `view/home_index.py`, from `model_call` events. And `launching.py`'s
+  `harness_of`, which is something else: the class by name.
+
+**Phase 1, the inventory (reviewed by the user before any code moves):** every concept of the agent layer and of ag --
+agent, group, coordinator and scope, watch, event and event type, model call (read), build and task, harness, policy,
+context source, settings, home, session/channel/agent id, status and ask, terminal, message queue, attachment and
+role -- each with every place it is defined or derived, its names, its sources of truth, and the one definition it
+should have: a glossary, in DESIGN.md, the vocabulary every later step uses.
+
+**Then, as approved:**
+1. `model/` the domain only, a module per concept, each defined once (`Agent` with `Role` and `Attachment`, `Group`,
+   `Scope`, `Watch`, `Event`, `AgentState` and its values); the platform's interfaces in `model/ports.py`.
+2. Wire types in `api/`, generated from `agent_api.json`, the view mapping domain to wire; the doing side never sees
+   them. The platform's own copies (`HarnessInfo` and the like) replaced by the generated ones.
+3. The store returns domain types only; what is not a store goes where it belongs (`home.py`, `own.py`: core's home
+   paths; `placement.py` a cache of the view's).
+4. No dicts past the store; pyright on `galaxia/agents/`, run as a test.
+5. One vocabulary in Galaxia's code (as the glossary says; the log's columns keep their names, translated in the store).
+6. The harness: one plugin per harness, as policies are (named in settings, `class = "module:Class"` for one of the
+   user's own), its contract split by who uses it -- launching, reading the terminal, the transcript's format, the
+   model call (adaptor and hook), a call's files -- one instance per harness, one registry; its settings
+   `[harnesses.<name>]` (the one-repo plan's 3.11), no `cli`; an agent's harness one field of `Agent`, set when it
+   starts or first seen in the log, read one way.
+7. The policies' `Event`: the domain's, if they describe the same thing; the policy interface re-exports it, stable.
+
+Checked as 19b was: the Python suite, AgentAPI conformance, Chat's replay tests, old-vs-new comparisons on a read-only
+copy of the home, the live update rehearsed with agents kept running.
 
 #### Step 21: ag's code into the agent layer, the plan
 
