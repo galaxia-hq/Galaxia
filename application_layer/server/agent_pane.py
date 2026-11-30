@@ -8,16 +8,12 @@ thing. Where a route is one AgentAPI call, the app's call makes that same call (
     signature(value)                     what a stream compares to send only a change: the value, less its `now`
     terminal_output(printed, terminal, wait)   what a terminal prints, from all that is kept, until its process ends:
                                          GET /api/terminal's events, agents.terminal's items
-    start_job(agents, group, rows, instruction, request, purpose)   the group's model run over picked history, in the
-                                         background: the job, as it is given (the History view's extracts, and
-                                         history.complete)
-    export(agents, group, rows, fmt)     picked history as a file to save (POST /api/history/export, history.export)
 
-Each takes AgentAPI (`agents`) as the caller has it; none keeps anything."""
+Each takes AgentAPI (`agents`) as the caller has it; none keeps anything. (The History view's layout of a group's
+history, its export and what its model is given are Chat's backend's: apps/chat/backend/src/history/.)"""
 
 import json
-from datetime import datetime
-from typing import Any, Callable, Iterator, Optional, Sequence, Tuple
+from typing import Any, Callable, Iterator, Optional, Tuple
 
 from galaxia.agents.api import AgentAPI
 
@@ -65,24 +61,3 @@ def terminal_output(printed: Printed, terminal: str, wait: float = WAIT) -> Iter
             yield "exit", {"code": code}
             return
 
-
-def start_job(agents: AgentAPI, group: str, rows: Sequence[Any], instruction: str, request: str = "",
-              purpose: str = "complete") -> dict:
-    """The group's model asked, in the background, for what `instruction` (its system message) says of the events
-    `rows` (each a row, or a [first, last] run of them), `request` before them (AgentAPI's `complete`): the job as it
-    is given -- {id, rows, messages, turns, channels, dirs, tokens, prompt_tokens, running, ...} (AgentAPI's `job`) --
-    its answer in it once it is over. Refused when the transcript is too long for one call."""
-    return agents.job(agents.complete(group, rows, instruction, request=request, purpose=purpose))
-
-
-def export(agents: AgentAPI, group: str, rows: Sequence[Any], fmt: str = "md") -> dict:
-    """The events `rows` as a file to save: {name, text} -- the transcript the model would be given, whole ("md"), or
-    each event as stored, its payload parsed ("json")."""
-    stamp = datetime.now().strftime("%Y%m%d-%H%M")
-    if fmt == "json":
-        events = agents.stored_events(group, rows)
-        return {"name": f"history-{group}-{stamp}.json",
-                "text": json.dumps({"gatherer": group, "events": events}, ensure_ascii=False, indent=1)}
-    if fmt != "md":
-        raise ValueError("a format of md or json")
-    return {"name": f"history-{group}-{stamp}.md", "text": agents.history_text(group, rows)}

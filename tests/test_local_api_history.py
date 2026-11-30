@@ -1,6 +1,7 @@
-"""LocalAgentAPI's history calls (galaxia/agents/api/local/history.py): each answers what today's code does -- the reads of
-a group's log (data.py, history.py, files.py), as the page reads them, a group with no log's error included -- the
-group's model run over picked events as a job, and today's errors as AgentAPI's. The routes answer what the calls do."""
+"""LocalAgentAPI's history calls (galaxia/agents/api/local/history.py): each answers what the view's function does -- the
+reads of a group's log (galaxia/agents/view/: data.py's, group.py's, tasks.py's, files.py's), a group with no log's error
+included -- ag asked to build an agent's history (context/builds.py), the group's model asked of a prompt as a job
+(runtime/jobs.py), and their errors as AgentAPI's. The routes answer what the calls do."""
 import json
 import os
 import sqlite3
@@ -15,8 +16,10 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import server  # noqa: E402
-from galaxia.agents.log import data, history
-from galaxia.agents.view import files  # noqa: E402
+from galaxia.agents.context import builds  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.runtime import jobs  # noqa: E402
+from galaxia.agents.view import files, group as group_view, parts, tasks as view_tasks  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 from galaxia.agents.api import NotFound, Refused  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
@@ -81,47 +84,59 @@ class AgentReadsTest(HomeBase):
 class GroupHistoryTest(HistoryBase):
     """A group's history: gatherer g, c1 in two turns with ag's two tasks, c2 with one message."""
 
-    def test_the_outline_one_event_and_a_search(self):
+    def test_the_group_s_events_its_tasks_one_event_and_a_search(self):
         api = self.agents
-        self.assertEqual(api.outline("g"), history.outline("g"))
-        self.assertEqual(api.outline("g", agent="c1", after=4), history.outline("g", "c1", 4))
-        self.assertEqual(api.event_parts(3, group="g"), history.event("g", 3))
+        self.assertEqual(api.group_events("g"), group_view.events("g"))
+        light = api.group_events("g", agent="c1", after=4, limit=2, preview=4)
+        self.assertEqual([(e["row_id"], e["text"]) for e in light["events"]], [(5, "Depl"), (7, "now ")])
+        self.assertTrue(light["more"])
+        self.assertEqual(api.group_events("nope"), {"error": "no database for gatherer 'nope'"})
+        self.assertEqual(api.tasks("g"), view_tasks.tasks("g"))
+        self.assertEqual([t["name"] for t in api.tasks("g", agent="c1")["tasks"]], ["Deploy", "Roll back"])
+        self.assertEqual(api.tasks("g", agent="c2"), {"tasks": [], "builds": {"c2": {"since": 1}}})
+        self.assertEqual(api.event_parts(3, group="g"), parts.event_parts("g", 3))
         self.assertIn("error", api.event_parts(99, group="g"))
-        self.assertEqual(api.search("g", "ROLL"), history.search("g", None, "ROLL"))
-        self.assertEqual([h["row_id"] for h in api.search("g", "make deploy", agent="c1")["hits"]], [3, 5])
-        self.assertEqual(api.search("g", "deploy", agent="c2"), {"hits": [], "more": False})
+        self.assertEqual(api.find("g", "ROLL"), group_view.find("g", "ROLL"))
+        self.assertEqual(api.find("g", "ROLL", around=4)["hits"][0], {"row_id": 7, "text": "now roll it ",
+                                                                       "before": False, "after": True})
+        self.assertEqual([h["row_id"] for h in api.find("g", "make deploy", agent="c1")["hits"]], [3, 5])
+        self.assertEqual(api.find("g", "deploy", agent="c2"), {"hits": [], "more": False})
 
-    def test_picked_events_as_one_transcript_or_as_stored(self):
-        text = self.agents.history_text("g", [[2, 5], 6, 8])
-        self.assertEqual(text, history.render("g", [[2, 5], 6, 8], None)[0])
-        self.assertIn("# Session c2", text)
+    def test_picked_events_whole_or_as_stored(self):
+        picked = self.agents.picked_events("g", [[2, 5], 6, 8])
+        self.assertEqual(picked["rows"], [[2, 6], [8, 8]])
+        self.assertEqual([(e["row_id"], e["channel"]) for e in picked["events"]],
+                         [(2, "c1"), (3, "c1"), (4, "c1"), (5, "c1"), (6, "c2"), (8, "c1")])
+        self.assertEqual(picked["events"][1]["parts"][0]["input"], {"command": "make deploy"})
+        self.assertEqual(picked["agents"], {"c1": {"cwd": None, "user_messages": [2, 7]},
+                                            "c2": {"cwd": None, "user_messages": [6]}})
         stored = self.agents.stored_events("g", [[1, 2]])
         self.assertEqual([(e["row_id"], e["type"]) for e in stored], [(1, "context"), (2, "user_message")])
         self.assertEqual(stored[1]["payload"]["content"][0]["text"], "deploy the site")       # parsed
         self.assertEqual(stored[1]["at"], "2026-10-24T10:00:00+00:00")                       # as stored
-        for picked in ([], [[1, 10 ** 9]], ["x"]):
+        for picked in ([], [[1, 10 ** 9]], ["x"], [[90, 99]]):
             with self.subTest(picked=picked), self.assertRaises(Refused):
-                self.agents.history_text("g", picked)
+                self.agents.picked_events("g", picked)
         with self.assertRaises(Refused):
             self.agents.stored_events("nope", [1])
 
     def test_a_build_is_ag_s_and_what_it_says_came_of_it(self):
         class Done:
             returncode, stdout, stderr = 0, '{"started": 7, "messages": 12}\n', ""
-        with unittest.mock.patch.object(history.subprocess, "run", return_value=Done()) as run, \
-                unittest.mock.patch.object(history.sessions, "home_command", return_value=["home"]):
+        with unittest.mock.patch.object(builds.subprocess, "run", return_value=Done()) as run, \
+                unittest.mock.patch.object(builds.sessions, "home_command", return_value=["home"]):
             self.assertEqual(self.agents.build("c1", group="g"), {"started": 7, "messages": 12})
         self.assertEqual(run.call_args[0][0][:3], ["home", "build", "g"])
         with self.assertRaises(Refused) as refused:
             self.agents.build("", group="g")
         self.assertEqual(str(refused.exception), "which actor's history to build")
-        with unittest.mock.patch.object(history.subprocess, "run", side_effect=OSError("no ag")), \
-                unittest.mock.patch.object(history.sessions, "home_command", return_value=["home"]):
+        with unittest.mock.patch.object(builds.subprocess, "run", side_effect=OSError("no ag")), \
+                unittest.mock.patch.object(builds.sessions, "home_command", return_value=["home"]):
             with self.assertRaises(Refused) as refused:
                 self.agents.build("c1", group="g")
         self.assertEqual(str(refused.exception), "could not run ag: no ag")
 
-    def test_the_model_over_picked_events_is_a_job_with_its_answer_in_it(self):
+    def test_the_model_asked_of_a_prompt_is_a_job_with_its_answer_in_it(self):
         seen = {}
 
         class Answers:
@@ -134,25 +149,26 @@ class GroupHistoryTest(HistoryBase):
                 seen["prompt"] = prompt
                 return json.dumps({"text": "It deployed.", "model": "m/x", "error": ""}), ""
 
-        with unittest.mock.patch.object(history.subprocess, "Popen", Answers), \
-                unittest.mock.patch.object(history.sessions, "home_command", return_value=["home"]):
-            job_id = self.agents.complete("g", [[2, 5]], "Sum it up.", request="Summarize it.", purpose="platform-summary")
+        prompt = "Summarize it.\n\n# The history\n\n# Session c1 ✓"
+        with unittest.mock.patch.object(jobs.subprocess, "Popen", Answers), \
+                unittest.mock.patch.object(jobs.sessions, "home_command", return_value=["home"]):
+            job_id = self.agents.complete("g", prompt, "Sum it up.", purpose="platform-summary", agent="c1")
             done = self.agents.job(job_id, wait=10)
-        self.assertEqual({k: done[k] for k in ("id", "running", "model", "output", "error", "rows", "messages", "channels")},
-                         {"id": job_id, "running": False, "model": "m/x", "output": "It deployed.", "error": "",
-                          "rows": [[2, 5]], "messages": 4, "channels": ["c1"]})
+        self.assertEqual({k: done[k] for k in ("id", "group", "purpose", "agent", "running", "model", "output", "error")},
+                         {"id": job_id, "group": "g", "purpose": "platform-summary", "agent": "c1", "running": False,
+                          "model": "m/x", "output": "It deployed.", "error": ""})
         self.assertIsNotNone(done["finished"])
         self.assertEqual(seen["argv"][seen["argv"].index("--system") + 1], "Sum it up.")
         self.assertEqual(seen["argv"][seen["argv"].index("--purpose") + 1], "platform-summary")
-        self.assertTrue(seen["prompt"].startswith("Summarize it.\n\n# The history\n\n# Session c1"))
-        self.assertEqual(done["prompt_tokens"], len(seen["prompt"]) // 4)
+        self.assertEqual(seen["prompt"], prompt)
+        self.assertEqual(done["prompt_tokens"], len(prompt) // 4)
         self.assertEqual(seen["job"], {"gatherer": "g", "job": "platform-summary", "id": job_id,
-                                       "properties": {"channel": "c1"}})               # one agent's events: put to it
+                                       "properties": {"channel": "c1"}})               # put to the agent named
         with self.assertRaises(NotFound):
             self.agents.job("0123456789ab")
         self.agents.stop_job("0123456789ab")                                            # none: nothing to stop
 
-    def test_a_job_stopped_says_so_and_too_much_is_refused(self):
+    def test_a_job_stopped_says_so(self):
         started, stopped = threading.Event(), threading.Event()
 
         class Waits:                                       # no pid: stopped by its own kill, not its process group's
@@ -169,9 +185,9 @@ class GroupHistoryTest(HistoryBase):
                 self.returncode = -15
                 stopped.set()
 
-        with unittest.mock.patch.object(history.subprocess, "Popen", Waits), \
-                unittest.mock.patch.object(history.sessions, "home_command", return_value=["home"]):
-            job_id = self.agents.complete("g", [6], "Sum it up.")
+        with unittest.mock.patch.object(jobs.subprocess, "Popen", Waits), \
+                unittest.mock.patch.object(jobs.sessions, "home_command", return_value=["home"]):
+            job_id = self.agents.complete("g", "# The history", "Sum it up.")
             self.assertTrue(started.wait(10))
             self.assertTrue(self.agents.job(job_id)["running"])
             for _ in range(100):                           # its process known once Popen returns
@@ -179,12 +195,7 @@ class GroupHistoryTest(HistoryBase):
                 if stopped.wait(0.05):
                     break
             done = self.agents.job(job_id, wait=10)
-        self.assertEqual((done["running"], done["error"], done["channels"]), (False, "stopped", ["c2"]))
-        with unittest.mock.patch.object(history, "PROMPT_CHARS", 10), self.assertRaises(Refused) as refused:
-            self.agents.complete("g", [[1, 8]], "Sum it up.")
-        self.assertIn("too much history for one call", str(refused.exception))
-        with self.assertRaises(Refused):
-            self.agents.complete("g", [], "Sum it up.")
+        self.assertEqual((done["running"], done["error"], done["agent"]), (False, "stopped", None))
 
 
 class FilesCallsTest(unittest.TestCase):
@@ -240,7 +251,7 @@ class FilesCallsTest(unittest.TestCase):
             urllib.request.urlopen(f"{url}/api/image?gatherer=g&row_id={self.image_row}&id=other", timeout=10)
         self.assertEqual((caught.exception.code, caught.exception.read()), (404, b"no image"))
         self.assertEqual(json.load(urllib.request.urlopen(f"{url}/api/event?gatherer=g&row_id=2", timeout=10)),
-                         json.loads(json.dumps(history.event("g", 2))))
+                         json.loads(json.dumps(parts.event_parts("g", 2))))
         build = urllib.request.Request(f"{url}/api/history/build", method="POST", headers={"Content-Type": "application/json"},
                                        data=json.dumps({"gatherer": "g", "channel": ""}).encode())
         with self.assertRaises(urllib.error.HTTPError) as caught:

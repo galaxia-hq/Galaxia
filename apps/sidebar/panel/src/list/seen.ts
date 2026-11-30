@@ -161,6 +161,7 @@ function appsMoved() {
   }
   appsVersion = v;
 }
+const APP_PREFIX = appItem(""); // (an app's item: "app:<its id>")
 // An actor is looked at while it is open in a pane -- not this page's own, out of sight while a screen tab without it
 // shows (features/layout/open.ts's isAway). An app is looked at as an actor is: its panel shown (not held out of sight)
 // -- while the page is in FRONT of the reader, not only visible, as what it notified them of is said on the computer
@@ -181,15 +182,20 @@ export function markSeen(): void {
   }
   let apps = false;
   // (the page in front -- in sight and in focus, any of its frames -- as the page says it: this frame's own focus is
-  // not the page's)
-  for (const p of shown.front ? L.page.panes.apps : []) {
-    const g = !p.held && state.home.gatherers.find((x) => x.name === p.instance.gatherer),
-      got = g && (g.apps || {})[p.instance.id];
+  // not the page's); its apps' panels in sight as the page says what it shows (layout.watch's `shown`: "app:<id>",
+  // a panel held out of sight not among them). Seen here at once, as the page sees them too: the server rings no
+  // stream for a look (api/home.py's /api/seen), so this list would have it only with its next home, up to its
+  // stream's KEEPALIVE on.
+  for (const it of shown.front ? shown.shown : []) {
+    if (!it.item.startsWith(APP_PREFIX)) continue;
+    const id = it.item.slice(APP_PREFIX.length);
+    const g = state.home.gatherers.find((x) => x.name === it.group),
+      got = g && (g.apps || {})[id];
     if (!g || !got || !got.last) continue;
-    const k = LS.appKey(g.name, p.instance.id);
+    const k = LS.appKey(g.name, id);
     if ((seen.at[k] || 0) >= got.last) continue;
     seen.at[k] = got.last;
-    looked.push([g.name, appItem(p.instance.id), got.last]);
+    looked.push([g.name, appItem(id), got.last]);
     apps = true;
   }
   void tellSeen(looked);

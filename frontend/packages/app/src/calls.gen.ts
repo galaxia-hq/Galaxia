@@ -322,6 +322,24 @@ export interface SystemAgents {
   ): Promise<void>;
   /** an agent that never started -- no process, no conversation -- forgotten (capability `chat`) */
   discard(channel: string): Promise<void>;
+  /** the group's events after row `after` (the agent's alone, with `channel`), light, oldest first, `limit` at most (5000): {events: [{row_id, channel, type, tokens, at, text}], more} -- each one's `text` the first `preview` characters (300) of its words, its spaces made one: a user message's as ag cleaned it, a tool call's line; {error}: no database, nothing stored yet (capability `chat`) */
+  groupEvents(options?: {
+    group?: string;
+    channel?: string;
+    after?: number;
+    limit?: number;
+    preview?: number;
+  }): Promise<JSONObject>;
+  /** what ag's context made of the group's history (the agent's alone, with `channel`): {tasks: [{channel, index, name, description, first_row, last_row, tokens}], builds: {channel: {since, build_id, status, reason, started, finished, error}}} -- each agent's tasks, and its latest build with the user messages it has since (capability `chat`) */
+  tasks(options?: { group?: string; channel?: string }): Promise<JSONObject>;
+  /** the group's events (the agent's alone, with `channel`) whose words hold `q`, any case, oldest first, `limit` at most (2000): {hits: [{row_id, text, before, after}], more} -- `text` the words around the first match, `around` characters (90) either side, `before` and `after` whether its words go on past it (capability `chat`) */
+  find(q: string, options?: { group?: string; channel?: string; around?: number; limit?: number }): Promise<JSONObject>;
+  /** picked events (each a row, or a [first, last] run), whole, oldest first, each in parts: {rows (as runs), events: [{row_id, channel, type, tokens, at, parts}], agents: {channel: {cwd, user_messages}}} -- of each agent among them its working directory and the rows of all its user messages; refused: none picked, too many, none of the group's (capability `chat`) */
+  pickedEvents(rows: unknown[], options?: { group?: string }): Promise<JSONObject>;
+  /** picked events (each a row, or a [first, last] run) as stored, oldest first: {events: [{row_id, channel, type, at, tokens, text, payload}]}, each payload parsed (capability `chat`) */
+  storedEvents(rows: unknown[], options?: { group?: string }): Promise<JSONObject>;
+  /** one event, as the transcript shows it, in parts: {row_id, type, parts} (capability `chat`) */
+  eventParts(row: number, options?: { group?: string }): Promise<JSONObject>;
   /** a new actor of `group`, with no message yet -- on `harness` (none: the default), in `cwd`; `alone`: on its own from its start, run under `group` -> its session ({session_id, gatherer, harness, cwd, status, ...}), which agents.send messages (capability `organize`) */
   create(
     group: string,
@@ -455,21 +473,13 @@ export interface SystemGroups {
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `history.*`. */
 export interface SystemHistory {
-  /** the group's events after a row (the agent's alone, with `channel`), light, with ag's tasks of them and each agent's latest build (capability `chat`) */
-  outline(options?: { group?: string; channel?: string; after?: number }): Promise<JSONObject>;
-  /** one event, as the transcript shows it, in parts (capability `chat`) */
-  event(row: number, options?: { group?: string }): Promise<JSONObject>;
-  /** the events whose words hold `q` (the agent's alone, with `channel`): {hits: [{row_id, snippet}], more} (capability `chat`) */
-  search(q: string, options?: { group?: string; channel?: string }): Promise<JSONObject>;
   /** ag asked to build the agent's history now: what its group's policy says came of it (capability `chat`) */
   build(channel: string, options?: { group?: string }): Promise<JSONObject>;
-  /** picked events (each a row, or a [first, last] run) as a file to save: {name, text} -- one Markdown transcript ("md") or the events as stored ("json") (capability `chat`) */
-  export(rows: unknown[], options?: { format?: string; group?: string }): Promise<JSONObject>;
-  /** the group's model run, in the background, over picked events, `instruction` its system message and `request` before the events, logged as `purpose`: the job as it is given -- {id, rows, messages, turns, channels, dirs, tokens, prompt_tokens, running}; refused when the history is too long for one call (capability `chat`) */
+  /** the group's model run, in the background, over `prompt`, `instruction` its system message, logged as `purpose` and put to the agent `channel` too, where one is named: the job as it is given -- {id, group, purpose, agent, prompt_tokens, running} (capability `chat`) */
   complete(
-    rows: unknown[],
+    prompt: string,
     instruction: string,
-    options?: { request?: string; purpose?: string; group?: string },
+    options?: { purpose?: string; channel?: string; group?: string },
   ): Promise<JSONObject>;
   /** a history.complete job as it is once it is over, or `wait` seconds (60 at most) have passed: as it was given, and running, model, output, error, finished (capability `chat`) */
   job(job: string, options?: { wait?: number }): Promise<JSONObject>;

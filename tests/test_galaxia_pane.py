@@ -101,8 +101,9 @@ class DefinitionTest(unittest.TestCase):
         self.assertLessEqual({"agents.view", "agents.terminal", "agents.type", "agents.resize", "agents.upload",
                               "agents.image", "agents.history",
                               "agents.context", "agents.detail", "agents.rename", "agents.close", "agents.reopen",
-                              "agents.discard", "history.outline", "history.event", "history.search",
-                              "history.build", "history.export", "history.complete", "history.job", "history.stop",
+                              "agents.discard", "agents.group_events", "agents.tasks", "agents.find",
+                              "agents.picked_events", "agents.stored_events", "agents.event_parts",
+                              "history.build", "history.complete", "history.job", "history.stop",
                               "history.save"}, {c.name for c in OWN})
         for c in PANE:
             with self.subTest(c.name):
@@ -590,11 +591,17 @@ class PlatformTest(HomeBase):
         for call, args, route in (
                 ("agents.history", {"channel": "c2", "first": 1}, f"/api/history?gatherer={g}&channel=c2&from=1"),
                 ("agents.transcript", {"channel": "c2", "after": 2}, f"/api/transcript?gatherer={g}&channel=c2&after=2"),
-                ("history.outline", {"channel": "c2"}, f"/api/outline?gatherer={g}&channel=c2"),
-                ("history.event", {"row": 2}, f"/api/event?gatherer={g}&row_id=2"),
-                ("history.search", {"q": "the"}, f"/api/search?gatherer={g}&q=the")):
+                ("agents.event_parts", {"row": 2}, f"/api/event?gatherer={g}&row_id=2")):
             with self.subTest(call):
                 self.assertEqual(self.value(call, args), self.d.get(route))
+        light = self.value("agents.group_events", {"channel": "c2", "limit": 1})          # the view's general reads
+        self.assertEqual(([e["channel"] for e in light["events"]], light["more"]), (["c2"], True))
+        self.assertEqual(set(self.value("agents.tasks", {})), {"tasks", "builds"})
+        self.assertEqual(self.value("agents.find", {"q": "zzz-nowhere"}), {"hits": [], "more": False})
+        picked = self.value("agents.picked_events", {"rows": [[1, 3]]})
+        self.assertEqual(picked["rows"], [[1, 3]])
+        self.assertEqual([e["row_id"] for e in self.value("agents.stored_events", {"rows": [[1, 3]]})["events"]],
+                         [e["row_id"] for e in picked["events"]])
         detail = self.value("agents.detail", {"channel": "c1"})
         self.assertEqual(sorted(detail), sorted(self.d.get(f"/api/agent?gatherer={g}&channel=c1")))
         reads = [r for r in (detail.get("reads") or detail.get("calls") or []) if isinstance(r, dict)
@@ -603,9 +610,6 @@ class PlatformTest(HomeBase):
             rid = reads[0]["read_id"]
             self.assertEqual(self.value("agents.context", {"read": rid}),
                              self.d.get(f"/api/context?gatherer={g}&read_id={rid}"))
-        exported = self.value("history.export", {"rows": [[1, 3]]})
-        self.assertEqual(exported["text"], self.d.post("/api/history/export", {"gatherer": g, "rows": [[1, 3]]})["text"])
-        self.assertEqual(self.error("history.export", {"rows": [1], "format": "pdf"})["error"], "invalid")
         self.assertEqual(self.error("agents.image", {"row": 1, "call": "nope"})["error"], "not_found")
 
     def test_a_pasted_file_kept_for_its_agent(self):
@@ -628,17 +632,17 @@ class PlatformTest(HomeBase):
         self.assertNotIn(made, [s["session_id"] for s in self.d.get("/api/sessions")])
         self.assertEqual(self.error("agents.discard", {"channel": "c1"})["error"], "not_found")  # not started here
 
-    def test_the_group_s_model_over_picked_history_and_what_it_made_saved(self):
-        job = self.value("history.complete", {"rows": [[1, 4]], "instruction": "Summarize.", "request": "Briefly.",
-                                              "purpose": "chat-summary"})
+    def test_the_group_s_model_over_a_prompt_and_what_it_made_saved(self):
+        job = self.value("history.complete", {"prompt": "# The history\n\nBriefly.", "instruction": "Summarize.",
+                                              "purpose": "chat-summary", "channel": "c1"})
         self.assertTrue(job["id"] and job["running"])
-        self.assertEqual(job["rows"], [[1, 4]])
+        self.assertEqual((job["group"], job["agent"], job["prompt_tokens"]), ("g", "c1", 5))
         done = self.value("history.job", {"job": job["id"], "wait": 30})
         self.assertFalse(done["running"])                                       # (the fake ag has no model: an error)
         self.assertIsNone(self.value("history.stop", {"job": job["id"]}))
-        got = self.error("history.complete", {"rows": [[1, 10_000_000]], "instruction": "Summarize."})
-        self.assertEqual(got["error"], "refused")                    # the agent layer's refusal, with its reason (too
-        self.assertIn("events at once", got["message"])               # much history for a call: test_local_api_history)
+        got = self.error("agents.picked_events", {"rows": [[1, 10_000_000]]})
+        self.assertEqual(got["error"], "refused")                    # the agent layer's refusal, with its reason
+        self.assertIn("events at once", got["message"])
         made = {"output": "## Commands\n- Run `make test`."}
         plan = self.value("history.save", {"kind": "agents", "made": made, "target": "dir", "directory": self.work})
         self.assertEqual([(os.path.basename(f["path"]), f["action"]) for f in plan["files"]], [("AGENTS.md", "create")])

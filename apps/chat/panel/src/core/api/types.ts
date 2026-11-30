@@ -104,13 +104,50 @@ export type Opening = Schemas["Opening"];
 export type Current = Schemas["Current"];
 export type Waits = Schemas["Waits"];
 
-// ---- the History view: /api/outline, /api/search, /api/event
+// ---- the History view: what Chat's backend answers (apps/chat/backend/src/history/: history/outline, history/search),
+// and one event in parts (agents.event_parts, /api/event)
 
-export type Outline = Schemas["Outline"];
-export type OutlineEvent = Schemas["OutlineEvent"];
-export type OutlineTask = Schemas["OutlineTask"];
-export type BuildState = Schemas["BuildState"];
-export type Search = Schemas["Search"];
+/** An event of the outline: light, its text cut short. */
+export interface OutlineEvent {
+  row_id: number;
+  channel: string;
+  type: string;
+  tokens: number;
+  at: number | null;
+  text: string;
+}
+/** A task ag found (its build's), from its first row. */
+export interface OutlineTask {
+  channel: string;
+  index: number;
+  name: string;
+  description: string | null;
+  first_row: number;
+  last_row: number;
+  tokens: number | null;
+}
+/** How a channel's latest build of its own history stands, and the user messages since. */
+export interface BuildState {
+  since: number;
+  build_id?: number | null;
+  status?: string | null;
+  started?: number | null;
+  finished?: number | null;
+  error?: string | null;
+  reason?: string | null;
+}
+/** A gatherer's events after a row, the tasks ag made of them, each channel's latest build. */
+export interface Outline {
+  events: OutlineEvent[];
+  tasks: OutlineTask[];
+  builds: Record<string, BuildState>;
+  more: boolean;
+}
+/** What a search of a history found: each matching row's snippet, and whether there were more. */
+export interface Search {
+  hits: { row_id: number; snippet: string }[];
+  more: boolean;
+}
 export type Event = Schemas["Event"];
 
 // ---- the apps: /api/apps, the Apps page's /api/apps/catalog

@@ -158,7 +158,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 | Agents | `start`, `send`, `stop`, `answer`, `close`, `reopen`, `discard`, `rename`; `agents`, `state`, `agent_now`, `detail`, `harnesses`, `models` |
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
 | Organization | `tree`; `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `make_folder`, `rename_folder`, `move_folder`, `close_folder`, `file`. A coordinator is `start` with `role="coordinator"` and `over=<node>`. |
-| History | `events`, `event_body`, `event`, `transcript`, `read`, `search`, `image`, `build`, `complete`, `save_for_harness` |
+| History | `events`, `event_body`, `event`, `transcript`, `read`, `group_events`, `tasks`, `find`, `picked_events`, `image`, `build`, `complete`, `save_for_harness` |
 | Apps' events | `app_events` |
 | Settings, identity | `config`, `set_model`, `set_defaults`, `save_config`, `whoami`, `contribute` |
 | Feeds | `changes(since)`, `new_events(after)`, `output(terminal)` |
@@ -218,10 +218,12 @@ step; "now" what changed.
 | `make_folder` | parent node, name; group | the folder's id | yes | |
 | `rename_folder`, `move_folder`, `file` | folder node, name or parent node, or agents; group, groups | `v` | yes | |
 | `close_folder` | folder node; group | [{channel, why}] | yes | |
-| `transcript`, `read`, `search`, `build` | agent or a read's id, query; group | dict | yes | |
+| `transcript`, `read`, `build` | agent or a read's id; group | dict | yes | |
+| `group_events`, `tasks`, `find`, `picked_events` | group; agent, after, limit, preview, a query, around, or rows | dict | new | step 19b, phase 3b: the view's general reads of a group's history -- its events light after a row, ag's tasks and each agent's latest build, the events whose words hold a query (each one's words around the match), the rows picked whole in parts with their agents' working directories and user messages -- of which Chat's backend makes the History view (apps/chat/backend/src/history/) |
+| `outline`, `search`, `history_text` | group; agent, after, a query, or rows | dict, text | yes | gone, step 19b, phase 3b: the History view's layout -- its outline, a search's snippets, the Markdown transcript -- is Chat's backend's, of the reads above |
 | `files`, `file_changes` | agent, turn, path, since; group | dict | yes | gone, step 11b: a turn's files and a file's changes are Chat's backend's (apps/chat/backend: view/files.ts), asked by the platform through its app host (application_layer/server/chat_turns.py) |
 | `image` | row, call_id; group | (media type, bytes) | no: bytes | bytes as base64 |
-| `complete` | group, rows, instruction; request, purpose | the job's id | yes | |
+| `complete` | group, prompt, instruction; purpose, agent | the job's id | yes | step 19b, phase 3b: given the prompt, which Chat's backend makes of the rows picked (before: the rows, and `request` before them) |
 | `save_for_harness` | kind, made: dict, target; directory, harness, version | dict: the plan, or what was written | yes | new: what the History view's extracts did with harness_kit's `saves` (application_layer/server/extracts.py's `plan`, `save`), done where the harnesses are known (agent_layer/runtime/saves.py) |
 | `insert` | group, events: [dict]; agent, properties, types: [`EventTypeSpec`] | `v` | yes | gone, step 19: the platform writes apps' events to the log service itself, after its capability check (application_layer/server/events_log.py); before, types as AgentAPI's own `EventTypeSpec` (a name, its `PropertySpec`s: plain data), of which ag makes its EventTypes; the application made ag's types of the manifest's before, importing ag. Step 13b: written with ag's own code in the agent layer's process (`log/writer.py`), not `ag home insert` |
 | `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
@@ -232,8 +234,8 @@ step; "now" what changed.
 | `home_records` | group, agents | [dict] | yes | |
 | `put_away` | agent, unused_since | bool | yes | |
 | `actors_op`, `groups_op` | (actor, op,) body: dict | dict | yes | |
-| `read_by_kind`, `agent_history`, `outline`, `event_parts` | a read's id, agent and rows, or a row; group | dict | yes | |
-| `history_text`, `stored_events` | group, rows | text, [dict] | yes | |
+| `read_by_kind`, `agent_history`, `event_parts` | a read's id, agent and rows, or a row; group | dict | yes | |
+| `stored_events` | group, rows | [dict] | yes | |
 | `job`, `stop_job` | job's id; wait | dict, nothing | yes | |
 | `output_after` | terminal, since, wait | (bytes, end, reset, exit code) or None | no: bytes | bytes as base64 |
 | `folders_in_groups`, `folders_of_groups`, `places` | nothing | dict | yes | |
@@ -3540,6 +3542,68 @@ As built (step 19b, phase 3 begun: the view):
   process's first read, cold, 86-602 -> 354-414 ms: the disk's cache) -- the reads' code the same, called through
   the view.
 
+As built (step 19b, phase 3b: the History view's layout to Chat's backend):
+
+- *General reads in the view*: `view/group.py`, a group's events across its agents -- `events` (light, after a row:
+  each one's row, agent, type, tokens, time and a preview of its words, a user message's as ag cleaned it, a tool
+  call's line), `find` (the events whose words hold a query, each with its words around the first match: `around`
+  characters either side, and whether they go on past it), `rows`, `stored` and `picked` (the rows a request picks: as
+  stored; or whole, in parts, with each agent's working directory and the rows of all its user messages) -- and
+  `view/tasks.py`, what ag's context made of the history: each agent's tasks, and its latest build with the user
+  messages since. Their SQL is history.py's, moved. AgentAPI's `group_events`, `tasks`, `find`, `picked_events` (each
+  one call of the view's), and the system tier's `agents.group_events`, `agents.tasks`, `agents.find`,
+  `agents.picked_events`, `agents.stored_events` and `agents.event_parts` (history.event's, renamed: one event in
+  parts is a general read).
+- *Chat's backend* (`apps/chat/backend/src/history/`): `history.ts` makes the outline (`group_events` and `tasks`,
+  asked at once), a search's snippets, the export (the Markdown transcript whole, or `stored_events` as JSON) and what
+  the model is given (the transcript clipped, tightly past PROMPT_CHARS, refused past it again; `request` before it)
+  -- the job as Chat's panel is given it, with what it is made of (rows, messages, turns, channels, dirs, tokens);
+  `render.ts` the Markdown transcript (history.py's render, `_part`, `_cut`, `_fenced`, `_input`, CLIP, TIGHT);
+  `py.ts` text as Python wrote it -- lengths and slices by code points, Python's whitespace, `{:,}`, f-strings,
+  json.dumps(ensure_ascii=False, indent=1) -- so each is what it was, character for character. Its routes: GET
+  `history/outline`, `history/search`, POST `history/export`, `history/complete`, which Chat's panel asks
+  (`galaxia.request`) for what it asked the system tier's history.outline, search, export and complete; its tests
+  (`src/history.test.ts`), and `driver.ts`, which tests/chat_history.py drives to hold it to a database through the
+  agent layer's reads as the platform answers them (tests/test_platform_history.py).
+- *AgentAPI* loses `outline`, `search` and `history_text`; `complete(group, prompt, instruction, purpose, agent)` takes
+  the prompt Chat's backend made and the agent it is put to too (one agent's rows), and a job says {id, group, purpose,
+  agent, prompt_tokens, running, model, output, error, finished}. `build`, `job` and `stop_job` stay:
+  `context/builds.py` and `runtime/jobs.py`, history.py's, moved. `galaxia/agents/log/history.py` is gone. The
+  platform's own routes `/api/outline`, `/api/search` and `/api/history/export` are gone with it (no page has read
+  them since Chat became an app), and models.py's `Outline` and `Search` (Chat's panel types its backend's answers
+  itself); `/api/event` and `/api/history/build` stay, answered by `event_parts` and `build`. The e2e helpers name the
+  backend's routes as the calls they were (frontend/compositor/e2e/test.ts), so the specs answer them as before.
+- *Protocols*: AgentAPI's 4 -> 5. The app protocol stays 1.4: only the system tier changed, which the interface
+  versions with Galaxia itself, free to change in any commit and never in the public schema (README.md, "The
+  definition"). Generated again from the definition: the kit's (definition.gen.ts, galaxia-system.d.ts), the Node
+  SDK's (calls.gen.ts), galaxia_app's system.py, and of models.py, Chat's and the Sidebar's types.gen.ts.
+- *The same as before*, old (origin/main's history.py, in-process) against new (Chat's backend in Node, of the view's
+  reads through the system tier's answers), every outline page, search, export and prompt compared exactly
+  (scratchpad 19b-3b/identity/): on tests/web_home.py's home (91 cases; 172 with it merged into one database with a
+  second group), on the recorded runs (tests/chat_runs, tests/esc_runs: 343), and on a copy of the live home (VACUUM
+  INTO; 785,161 events, 523 agents: 2,581 cases -- every page of the outline of the 30 longest sessions and 40 others
+  and the first pages of every group's, 1,379 searches, 555 exports, 492 prompts for summary, memory and skill and 72
+  picks refused as too long or not picked): none differs.
+- *Measured* (scratchpad 19b-3b/measure/: measure_history.mjs; origin/main, then this; one round each on the copy of
+  the live home, `galaxia start` under the supervisor, in Chrome from a page on Chat's origin as its panel asks):
+  the History view's first open (the outline from row 0, a page after another as data.ts loads them), median of five
+  warm ones, of the longest session (9,571 events listed, two pages) 476 -> 440 ms, of one of 2,124 events 93 -> 80
+  ms, of one of 2,672 events 85 -> 89 ms; a search of "the" (2,000 hits) 173 -> 157, 38 -> 36, 34 -> 40 ms, of
+  "parser" (25, 12, 5 hits) 102 -> 107, 12.3 -> 12.9, 8.4 -> 10.0 ms. What the hop through Chat's backend costs, on
+  one platform: its history/search 1.3-1.8 ms more than the system tier's agents.find over the panel's connection
+  (40.1 against 38.3, 9.4 against 7.9; 12.3 both), a request of its own (`records`) 0.7-0.8 ms; in-process the view's
+  find is quicker than history.py's search (20.9 against 25.0 ms: no snippets made), its outline the same (60 against
+  58 ms). The differences beyond that hop are a run's noise on a machine shared with other test runs.
+- *Live update*: `galaxia restart --agents --context --hooks --web` -- the agent service and the platform together, as
+  AgentAPI's protocol moves (its hello refuses one side's 4 to the other's 5) -- the supervisor unchanged; then the page
+  reloaded (the browser's tab, the desktop app's window): a restart reloads no page, and a Chat panel loaded before it
+  asks the system tier's history.outline, which the platform no longer serves, so its History says "Not loaded" until
+  then. Rehearsed (scratchpad 19b-3b/rehearse/out3b.json): origin/main started on a scratch home, an agent in a
+  terminal, the tree replaced in place and the one restart run (1.0 s): the supervisor and the agent's process the
+  same, its terminal echoing, the sessions as before, AgentAPI 4 -> 5 on both sides, the History view's outline (103
+  events) and a search (48 hits) the same through Chat's backend after as through the system tier before, and the
+  system tier's history.outline and history.search refused (not_found) to a panel not reloaded.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
@@ -3839,11 +3903,9 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `actors_op(actor, op, body)` | What an agent's `ag actors <op>` asks, done by `coordination.py` | stage 7 |
 | `read_by_kind` | What one model call was given, by kind: each kind's and each name's tokens and items (`/api/read`) | stage 6 |
 | `agent_history` | An agent's own events from a row, each clipped, and what its model answered that no call has stored yet (`/api/history`) | stage 6 |
-| `outline` | A group's events after a row, light, with ag's tasks of them and each agent's latest build (`/api/outline`) | stage 6 |
-| `event_parts` | One event as the transcript shows it, in parts (`/api/event`) | stage 6 |
-| `history_text` | Picked events as one Markdown transcript, by agent, task and turn (`/api/history/export`) | stage 6 |
-| `stored_events` | Picked events as stored, each payload parsed (`/api/history/export`) | stage 6 |
-| `job` | A `complete` job: what its model is given, and once it is over, its answer (an extract's record) | stage 4 |
+| `event_parts` | One event as the transcript shows it, in parts (`/api/event`, the system tier's `agents.event_parts`) | stage 6 |
+| `stored_events` | Picked events as stored, each payload parsed (the system tier's `agents.stored_events`: Chat's backend's export) | stage 6 |
+| `job` | A `complete` job: its prompt's size, and once it is over, its answer (an extract's record) | stage 4 |
 | `stop_job` | Nothing: a `complete` job's process stopped (an extract deleted) | stage 4 |
 | `output_after(terminal, since, wait)` | What a terminal printed after a byte: those bytes, where they end, whether they start over from all that is kept (a full screen then drawn again), its exit code (`GET /api/terminal`) | stage 6 |
 | `folders_in_groups` | Every group's folders and the agents and apps filed in them, as the home has them (`/api/folders`, `/api/groups`) | stage 6 |

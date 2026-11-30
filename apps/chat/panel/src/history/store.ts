@@ -212,7 +212,9 @@ export async function make(st: HistStore, gatherer: string, kind: string, again:
     if (!KINDS[what]) throw new Error(`one of ${Object.keys(KINDS).join(", ")}`);
     if (ask.length > MAX_ASK)
       throw new Error(`instructions can be at most ${MAX_ASK.toLocaleString("en-US")} characters`);
-    const job = (await galaxia.system.history.complete(rows, KINDS[what][1], {
+    const job = (await galaxia.request("history/complete", {
+      rows,
+      instruction: KINDS[what][1],
       request: requestFor(what, ask),
       purpose: "platform-" + what,
       group,
@@ -253,7 +255,11 @@ export async function exportRows(
     s = st.getState();
   if (!s.sel.size) return;
   try {
-    const got = (await galaxia.system.history.export(ranges(s.sel.keys()), { format: fmt, group: gatherer })) as {
+    const got = (await galaxia.request("history/export", {
+      rows: ranges(s.sel.keys()),
+      format: fmt,
+      group: gatherer,
+    })) as {
       name: string;
       text: string;
     };

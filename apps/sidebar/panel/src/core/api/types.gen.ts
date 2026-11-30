@@ -594,26 +594,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/outline": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Outline
-     * @description history.outline(G, C, A): the events after row A (the channel's only, with one), light, and the tasks.
-     */
-    get: operations["outline_api_outline_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/event": {
     parameters: {
       query?: never;
@@ -623,51 +603,11 @@ export interface paths {
     };
     /**
      * Event
-     * @description history.event(G, R): one event, as the transcript shows it.
+     * @description agents.event_parts(G, R): one event, as the transcript shows it.
      */
     get: operations["event_api_event_get"];
     put?: never;
     post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/search": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Search
-     * @description history.search(G, C, Q): the events whose words hold Q (the channel's only, with one).
-     */
-    get: operations["search_api_search_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/history/export": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Export
-     * @description {gatherer, rows, format}: those events as a file -> {name, text} (agent_pane.py's `export`).
-     */
-    post: operations["export_api_history_export_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1835,19 +1775,6 @@ export interface components {
       reason: string | null;
     };
     /**
-     * BuildState
-     * @description How a channel's latest build of its own history stands, and the user messages since.
-     */
-    BuildState: {
-      since: number;
-      build_id?: number;
-      status?: string;
-      started?: number | null;
-      finished?: number | null;
-      error?: string | null;
-      reason?: string | null;
-    };
-    /**
      * CallRun
      * @description A turn's latest call, while nothing readable followed it (files.py's `last`).
      */
@@ -2280,11 +2207,6 @@ export interface components {
       group?: string;
       made_id?: number | null;
     };
-    /** Hit */
-    Hit: {
-      row_id: number;
-      snippet: string;
-    };
     /**
      * Holder
      * @description The process that has its session open (ag's launcher, its calls).
@@ -2641,43 +2563,6 @@ export interface components {
       stopped?: components["schemas"]["Stopped"] | null;
     };
     /**
-     * Outline
-     * @description A gatherer's events after a row (/api/outline), the tasks ag made of them, each channel's latest build.
-     */
-    Outline: {
-      events: components["schemas"]["OutlineEvent"][];
-      tasks: components["schemas"]["OutlineTask"][];
-      builds: {
-        [key: string]: components["schemas"]["BuildState"];
-      };
-      more: boolean;
-    };
-    /**
-     * OutlineEvent
-     * @description An event of the outline (history.py's `outline`): light, its text cut short.
-     */
-    OutlineEvent: {
-      row_id: number;
-      channel: string;
-      type: string;
-      tokens: number;
-      at: number | null;
-      text: string;
-    };
-    /**
-     * OutlineTask
-     * @description A task ag found (its build's), from its first row.
-     */
-    OutlineTask: {
-      channel: string;
-      index: number;
-      name: string;
-      description: string | null;
-      first_row: number;
-      last_row: number;
-      tokens: number | null;
-    };
-    /**
      * Part
      * @description A part of an event, as the transcript shows it, whatever harness wrote it (data.py's `parts`), by `kind`: "text"
      *     (`role`: user, assistant, system), "thinking" ("" when encrypted), "call" (`id`, `name`, `input`; what it does and
@@ -2774,14 +2659,6 @@ export interface components {
       open: string;
       close: string;
       title: string;
-    };
-    /**
-     * Search
-     * @description What a search of a history found (/api/search): each matching row's snippet, and whether there were more.
-     */
-    Search: {
-      hits: components["schemas"]["Hit"][];
-      more: boolean;
     };
     /**
      * Sent
@@ -3785,30 +3662,6 @@ export interface operations {
       };
     };
   };
-  outline_api_outline_get: {
-    parameters: {
-      query: {
-        gatherer: string;
-        channel?: string | null;
-        after?: number;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Outline"] | components["schemas"]["Failed"];
-        };
-      };
-    };
-  };
   event_api_event_get: {
     parameters: {
       query: {
@@ -3828,50 +3681,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Event"] | components["schemas"]["Failed"];
-        };
-      };
-    };
-  };
-  search_api_search_get: {
-    parameters: {
-      query: {
-        gatherer: string;
-        channel?: string | null;
-        q?: string;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Search"] | components["schemas"]["Failed"];
-        };
-      };
-    };
-  };
-  export_api_history_export_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
         };
       };
     };

@@ -29,11 +29,15 @@ not only those attached to its instance: an agent's group is the call's `group`,
     agents.close          POST /api/stop (the list's ×: its process closed): AgentAPI's stop
     agents.reopen         POST /api/terminal (the Terminal view's "Open again"): AgentAPI's open_terminal
     agents.discard        POST /api/discard: AgentAPI's discard
-    history.outline,      GET /api/outline, /api/event, /api/search, POST /api/history/build (the History view):
-    event, search, build  AgentAPI's outline, event_parts, search, build
-    history.export        POST /api/history/export: agent_pane's export
-    history.complete,     the group's model run over picked history (what the History view's records are made with,
-    job, stop             kept by Chat's backend): agent_pane's start_job, AgentAPI's job, stop_job
+    agents.group_events,  a group's history, as the History view reads it -- Chat's backend lays it out, and makes
+    tasks, find,          what its model is given (apps/chat/backend/src/history/): AgentAPI's group_events, tasks,
+    picked_events,        find, picked_events, stored_events, event_parts (GET /api/event)
+    stored_events,
+    event_parts
+    history.build         POST /api/history/build: AgentAPI's build
+    history.complete,     the group's model run over a prompt Chat's backend made of picked history (what the History
+    job, stop             view's records are made with, kept by Chat's backend): AgentAPI's complete and job, job,
+                          stop_job
     history.save          what the model made, saved where a harness reads it: AgentAPI's save_for_harness
 
 Each is `fn(c, args)`, c being calls.py's _Ctx: its host, app, instance, AgentAPI (`c.agents`) and the call's
@@ -280,11 +284,18 @@ def rename(c: Any, a: dict) -> dict:
 # ---------------------------------------------------------------- the group's history
 
 
-def _export(c: Any, a: dict) -> dict:
-    try:
-        return agent_pane.export(c.agents, group_of(c, a), list(a["rows"]), str(a.get("format") or "md"))
-    except ValueError as exc:
-        raise AppError(str(exc), 400) from None
+def _optional(a: dict, name: str) -> Optional[str]:
+    return str(a[name]) if a.get(name) else None
+
+
+def _number(a: dict, name: str, default: int) -> int:
+    return default if a.get(name) is None else int(a[name])
+
+
+def complete(c: Any, a: dict) -> dict:
+    """The group's model run over the prompt, in the background (AgentAPI's complete): the job as it is given."""
+    return c.agents.job(c.agents.complete(group_of(c, a), str(a["prompt"]), str(a["instruction"]),
+                                          purpose=str(a.get("purpose") or "complete"), agent=_optional(a, "channel")))
 
 
 def job(c: Any, a: dict) -> dict:
@@ -462,15 +473,17 @@ CALLS: Dict[str, Callable[[Any, dict], Any]] = {
     "agents.close": lambda c, a: (c.agents.stop(_channel(a)), None)[1],
     "agents.reopen": reopen,
     "agents.discard": lambda c, a: (c.agents.discard(_channel(a)), None)[1],
-    "history.outline": lambda c, a: c.agents.outline(group_of(c, a), agent=a.get("channel"),
-                                                     after=int(a.get("after") or 0)),
-    "history.event": lambda c, a: c.agents.event_parts(int(a["row"]), group=group_of(c, a)),
-    "history.search": lambda c, a: c.agents.search(group_of(c, a), str(a["q"]), agent=a.get("channel")),
+    "agents.group_events": lambda c, a: c.agents.group_events(
+        group_of(c, a), agent=a.get("channel"), after=int(a.get("after") or 0),
+        limit=_number(a, "limit", 5000), preview=_number(a, "preview", 300)),
+    "agents.tasks": lambda c, a: c.agents.tasks(group_of(c, a), agent=a.get("channel")),
+    "agents.find": lambda c, a: c.agents.find(group_of(c, a), str(a["q"]), agent=a.get("channel"),
+                                              around=_number(a, "around", 90), limit=_number(a, "limit", 2000)),
+    "agents.picked_events": lambda c, a: c.agents.picked_events(group_of(c, a), list(a["rows"])),
+    "agents.stored_events": lambda c, a: {"events": c.agents.stored_events(group_of(c, a), list(a["rows"]))},
+    "agents.event_parts": lambda c, a: c.agents.event_parts(int(a["row"]), group=group_of(c, a)),
     "history.build": lambda c, a: c.agents.build(_channel(a), group=group_of(c, a)),
-    "history.export": lambda c, a: _export(c, a),
-    "history.complete": lambda c, a: agent_pane.start_job(c.agents, group_of(c, a), list(a["rows"]),
-                                                          str(a["instruction"]), str(a.get("request") or ""),
-                                                          str(a.get("purpose") or "complete")),
+    "history.complete": complete,
     "history.job": job,
     "history.stop": lambda c, a: (c.agents.stop_job(str(a["job"])), None)[1],
     "history.save": save,

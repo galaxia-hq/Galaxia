@@ -6,7 +6,10 @@ General facts only: turns and bubbles, the History view's layout, avatars and fo
     agents     who exists -- every agent the agent layer started, its session; the groups; what an agent can run on
     status     each agent's state now (the reducer's), the feed of its changes, what is its own beside its events
     events     an agent's events: a page from a cursor, bodies cut to previews and fetched whole, apps' records, the
-               rows picked whole; its model calls (the read log): each read's size and contents
+               rows picked as stored (group.py's); its model calls (the read log): each read's size and contents
+    group      a group's events across its agents: light, after a row; those whose words hold a query; the rows
+               picked, whole -- as stored, or in parts
+    tasks      what ag's context made of a group's history: each agent's tasks, its latest build
     parts      one event read into plain parts through its harness's rules
     calls      each tool call's one-line label, its kind of work, the files it touched (work.py: what one at work does)
     files      across agents: who changed which files lately; an image a call's result holds

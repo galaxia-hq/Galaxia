@@ -39,11 +39,11 @@ async function latestAsks(url) {
     for (const a of g.agents) {
       const o = await (
         await fetch(
-          `${url}api/outline?gatherer=${encodeURIComponent(g.name)}&channel=${encodeURIComponent(a.channel)}`,
+          `${url}api/history?gatherer=${encodeURIComponent(g.name)}&channel=${encodeURIComponent(a.channel)}&from=1`,
         )
       ).json();
-      const asks = (o.events || []).filter(
-        (e) => e.type === "user_message" && e.text && e.text.trim(),
+      const asks = (o.items || []).filter(
+        (e) => e.name === "user_message" && e.text && e.text.trim(),
       );
       if (asks.length)
         out.push(asks[asks.length - 1].text.trim().split("\n")[0].slice(0, 30));

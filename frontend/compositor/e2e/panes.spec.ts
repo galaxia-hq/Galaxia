@@ -1,7 +1,7 @@
 // Panes (page.html: "panes"): actors side by side, a ⌘/Ctrl+click on one in the list opening it beside.
 import { expect, paneChat, test } from "./test";
 import { CLAUDE, CODEX, masks, openActor } from "./home";
-import { side, popupPage } from "./sidebar";
+import { pointerOffList, side, popupPage } from "./sidebar";
 
 const beside = process.platform === "darwin" ? "Meta" : "Control";
 
@@ -13,7 +13,7 @@ test("opens a second actor beside the first, and closes it", async ({ page }) =>
   const panes = page.locator("#panes > .pane");
   await expect(panes).toHaveCount(2);
   // the pointer off the actor clicked: its hover card not drawn over the panes
-  await page.mouse.move(700, 700);
+  await pointerOffList(page);
   await expect(popupPage(page).locator("#actor-card")).toBeHidden();
   await expect(page).toHaveScreenshot("panes-two.png", { mask: masks(page) });
   // each pane beside the first is a pane of the page too, its × in its head

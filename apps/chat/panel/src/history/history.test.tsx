@@ -320,7 +320,7 @@ describe("the outline", () => {
     await loadOutline(ACTOR);
     await waitFor(() => expect(outlineOf(ACTOR)!.builds.c1.status).toBe("running"));
     await loadOutline(ACTOR); // not held by the ask's own load
-    expect(fake.calls.map((c) => c.call)).toEqual([
+    expect(fake.calls.map((c) => c.call).filter((c) => c !== "request")).toEqual([
       "history.outline",
       "history.build",
       "history.outline",

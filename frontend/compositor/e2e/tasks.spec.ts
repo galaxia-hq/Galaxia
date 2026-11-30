@@ -184,6 +184,45 @@ test("an app added to an actor on its own makes a task of the two: its card list
   expect(mark!.x + mark!.width).toBeGreaterThan(face!.x + face!.width); // outside it, at its right
 });
 
+test("an app picked in a task's card is shown, however late the card's word reaches the list: the card put away after", async ({
+  page,
+}) => {
+  // every panel's port messages each 80 ms after the one before -- as they can come behind the page's own word (in
+  // Firefox): the card closed for its "put away" is said to the list before what the same click said after it, its
+  // port then closed
+  await page.context().addInitScript(() => {
+    if (window === window.top || location.search.includes("popup=1")) return;
+    const d = Object.getOwnPropertyDescriptor(MessagePort.prototype, "onmessage")!;
+    Object.defineProperty(MessagePort.prototype, "onmessage", {
+      set(fn) {
+        let next = 0;
+        const late = (ev: MessageEvent) => {
+          const at = Math.max(Date.now(), next);
+          next = at + 80;
+          setTimeout(() => fn.call(this, ev), at - Date.now());
+        };
+        d.set!.call(this, fn ? late : fn);
+      },
+      get() {
+        return d.get!.call(this);
+      },
+    });
+  });
+  await taskHome(page, false);
+  await open(page);
+  const claude = side(page).locator("#agents .agent:not(.task)", { hasText: CLAUDE });
+  await claude.click();
+  await addNotepad(page, claude);
+  const notes = page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])");
+  await expect(notes).toHaveCount(1);
+  await page.mouse.move(0, 0);
+  await closePanel(page, notes);
+  await expect(notes).toHaveCount(0);
+  await (await cardOf(page, taskRow(page))).locator(".c-app-row .c-row").click(); // its panel back
+  await expect(notes).toHaveCount(1);
+  await expect(popupPage(page).locator("#actor-card")).toHaveCount(0); // and the card put away
+});
+
 test("a task's card lists its apps: one selected by a click, taken out by its ×, a row of its own then", async ({
   page,
 }) => {

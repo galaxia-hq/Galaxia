@@ -1354,62 +1354,6 @@ class Stream(Model):
 
 # --------------------------------------------------------------------------------------------- the History view
 
-class OutlineEvent(Model):
-    """An event of the outline (history.py's `outline`): light, its text cut short."""
-
-    row_id: int
-    channel: str
-    type: str
-    tokens: int
-    at: Optional[Number]
-    text: str
-
-
-class OutlineTask(Model):
-    """A task ag found (its build's), from its first row."""
-
-    channel: str
-    index: int
-    name: str
-    description: Optional[str]
-    first_row: int
-    last_row: int
-    tokens: Optional[int]
-
-
-class BuildState(Model):
-    """How a channel's latest build of its own history stands, and the user messages since."""
-
-    since: int
-    build_id: Maybe[int]
-    status: Maybe[str]
-    started: Maybe[Optional[Number]]
-    finished: Maybe[Optional[Number]]
-    error: Maybe[Optional[str]]
-    reason: Maybe[Optional[str]]
-
-
-class Outline(Model):
-    """A gatherer's events after a row (/api/outline), the tasks ag made of them, each channel's latest build."""
-
-    events: List[OutlineEvent]
-    tasks: List[OutlineTask]
-    builds: Dict[str, BuildState]
-    more: bool
-
-
-class Hit(Model):
-    row_id: int
-    snippet: str
-
-
-class Search(Model):
-    """What a search of a history found (/api/search): each matching row's snippet, and whether there were more."""
-
-    hits: List[Hit]
-    more: bool
-
-
 class Event(Model):
     """One event as the transcript shows it (/api/event)."""
 

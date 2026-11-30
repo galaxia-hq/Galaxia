@@ -57,9 +57,10 @@ RETRY = 0.2                 # between tries to connect
 #: asked twice: it may have been done.)
 READS = frozenset({
     "agents", "state", "agent_now", "detail", "harnesses", "models", "output", "output_after", "events",
-    "event_body", "event", "transcript", "read", "search", "image", "app_events", "config", "whoami", "home_records",
+    "event_body", "event", "transcript", "read", "group_events", "tasks", "find", "picked_events", "image",
+    "app_events", "config", "whoami", "home_records",
     "session", "sessions", "scopes", "covering", "merge_plan", "move_plan",
-    "agent_history", "event_parts", "history_text", "job", "outline", "read_by_kind", "stored_events", "group_names",
+    "agent_history", "event_parts", "job", "read_by_kind", "stored_events", "group_names",
     "has_calls", "runs_under", "writers", "home_agents", "listening", "snapshot",
     "start_options"})
 ASKED_AGAIN = 3             # how many times a read is asked again so

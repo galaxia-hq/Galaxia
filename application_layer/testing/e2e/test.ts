@@ -177,7 +177,10 @@ export function fixmeIn(engines: Engine[], why: string) {
  * Sidebar's rows and their hover card): the pointer Playwright gives Chrome (DevTools' Input domain, sent to the frame
  * under it) crosses into and out of a frame of another process without the events a hand's pointer brings -- the page
  * hears no pointerleave, a drag's capture is not kept, the frame left is not told (a plain cross-site frame the same) --
- * nor does the clock it holds reach such a frame as it does one in the page's process. Called at the file's top. */
+ * nor does the clock it holds reach such a frame as it does one in the page's process. And for a file whose keys close
+ * the frame they are pressed in -- Esc in a popup (the Sidebar's menu, its start box), which its page hands the page,
+ * which takes the popup away: the frame gone before it has told Chrome it took the key (a slower machine's way), the
+ * press is never done, and the test times out. Called at the file's top. */
 export function oneProcess(): void {
   test.use({ launchOptions: ONE_PROCESS });
 }
