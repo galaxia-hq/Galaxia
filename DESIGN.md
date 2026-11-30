@@ -3514,6 +3514,71 @@ old-vs-new comparisons on a read-only copy of the home (every agent's status, re
 view of recorded sessions), and the live update rehearsed with agents kept running. Left to step 15's port of the
 platform: the platform's own copy of the store framework (`application_layer/server/store.py`).
 
+As built (step 20c, phase 1: the glossary, "group" in code, the event type catalog):
+
+- *The glossary* is DESIGN.md's "Glossary", after the introduction: one name a concept, and what it is not called.
+- *"group" in code*: about 1,000 identifiers of the agent layer and ag renamed by a tool that reads the code -- each name
+  by its role (a local, a parameter, a keyword, a definition, an import), an attribute by its receiver, a collision in
+  one scope refused (two were: renamed by hand first) -- `store.gatherer()` is `store.group_db()`, `Home.gatherer()`
+  `Home.group()`, `sessions.new_gatherer` `new_group`, `store_groups.gatherer_names` `group_names`, `view.home`'s
+  `gatherer_actors` `group_agents`; comments and docstrings the same, by their words. Kept, each said why: the policy
+  interface's public names (`gatherer_id`, `GathererStore`, `Gatherers`, a policy's constructor's `gatherers`, a
+  store's `gatherer`, the `gatherer_guide` option); AgentAPI's wire (`set_defaults(gatherer=)`, the `gatherer` keys of
+  the answers -- phase 5); what lies outside code (the columns, `gatherers/`, `gatherer.toml`, `AG_GATHERER`,
+  `--gatherer`, the `{gatherer}` of a coordinator's instructions, URLs' `/h/<gatherer>/`); argparse's `args.gatherer`
+  (its flag's); the hook classes (`ClaudeContextManager`, ...: running hook servers are found by that name, their
+  `--hook`, so a rename would start a second one per harness -- step 21's restart renames them); and the platform's
+  (`application_layer/`, the testing harness's `GATHERER` its app repositories import). The coordination part,
+  `crew`, is `coordination` (`parts.coordination`; `Scopes.coordinators`, `coordinator_name`); the coordinator's
+  instructions `coordination/coordinator.md` -- `gatherer_agent.md` beside it a link to it, for an agent service started
+  before the update (it reads that name for each coordinator's run until the restart; deleted at step 21), and the
+  home's own copy keeps its name (`<home>/agent_layer/gatherer_agent.md`: step 21's move).
+- *The event type catalog*, `galaxia/agents/model/event_types.py`: the conversation's types, what an agent is told,
+  the hooks' records, the harness's facts, the runtime's facts and actions, coordination's records, the platform's and
+  the app host's, every record (RECORDS, in the order the store's SQL had them) and every property, with ACTION_EDIT.
+  Named from there by the adaptors (claude, codex, agy: OUTPUTS is CONVERSATION), the hooks' records (records.py's
+  RECORDS: HOOK_RECORDS and the harness's facts), `harnesses/base.py`'s Facts, the store's log.py, the runtime's facts
+  and actions, the reducer, coordination's and the store's group and role records, the view, the context sources' marks,
+  ag's server and merge, and the built-in policy's toolkit (groups.py, channel.py, cwd.py, poller.py, events.py,
+  parallel_sessions.py). The policy interface re-exports it, `ag.ag_interface.event_types`, and gains one optional
+  declaration, `Policy.reads` (the records a policy reads besides its own types; the built-in's: group, role): its
+  shapes -- Event, Row, EventType, Property, TypeIds -- unchanged. pi's and opencode's TypeScript import
+  `harnesses/event_types.gen.ts`, generated (`python -m galaxia.agents.model.event_types --ts`), and so does ag's
+  `adaptor.ts`. tests/test_event_types.py: the copy current, no module's top naming a catalog type again (but
+  `galaxia/utils/files/mentions.py`: a utility imports nothing of Galaxia), the records every type but the
+  conversation's and what is told, the built-in policy's types the catalog's and its imports none of a harness.
+- *The built-in policy imports no harness*: a call of a harness's editing tool is one whose `action` property is
+  `ACTION_EDIT`, as its adaptor read it by its harness's rules; its path argument by the editing tools' keys
+  (`EDIT_PATH`: the five keys `get_edit_patterns` found). Found as it was built: pi's and opencode's TypeScript
+  adaptors set no `action` -- they now set it on a call of their editing tools (pi's edit, write; opencode's edit,
+  write, multiedit), the property ag's server declares on the type as it first sees it. The same answers on the live
+  home: every tool call there since row 31,015 carries `action` (none of pi or opencode). Tests of a Claude Code
+  `Edit` sent as a codex item now give it its `action`, as Claude Code's adaptor would.
+- *Three fixes with it* (a diagnosis of test_platform_scopes' flake): `Reacher.asker` took a session whose id STARTS
+  with the asker's (`--as <start>`) before the asker's whole id among the groups' agents -- a log-only agent c5 taken
+  for a coordinator session c5000000-... -- now a whole id among the sessions, then among the groups' agents, then a
+  start (a test makes that collision); the platform's `folders/coordinators.follow` one at a time (its own lock: an
+  older tree's scopes could be set after a newer one's, and kept by `_known`; a test interleaves two, failing without
+  it); the scopes test waits for a headless agent's pid to clear as its process exits.
+- *The same as before*, old (origin/main ff74303d) against new, on a read-only copy of the live home (VACUUM INTO; 539
+  agents, 3.7 GB log; APFS clones for each tree, watches disarmed, the stand-in AG_COMMAND): every agent's status
+  (539: closed 519, idle 20), its `ag actors list --all` and `coordinators` (539), and GET /api/home -- identical but
+  the home's own path; Chat's view of 40 sessions (the 8 longest, 32 at random) and AgentAPI's first page of each one's
+  events, identical. The Python suite (1,948 tests: ten new) as on origin/main -- WatchTest alone fails, FSEvents in the
+  tool's sandbox, on both; ag_tests 1,285 OK and the TypeScript plugins' 52; Chat's backend 35 OK.
+- *Measured*, old then new, alternating, the machine shared: the home read with nothing kept, warm, median of five
+  12.6 / 10.3 s -> 6.4 / 6.4 s (noise: the same reads); an agent's start to a usable pane 9.7 / 19.9 / 21.4 ->
+  15.9 / 14.0 / 21.2 ms (median of ten each run), an event stored to its stream woken 41.8 -> 41.6 ms; Chat's view of
+  the 40 sessions 24.7 -> 24.7 s.
+- *Live update*: `galaxia restart --agents --context --hooks --web`, the supervisor unchanged, no page reload (AgentAPI
+  6, its definition's words only; no TypeScript of a page or panel). Rehearsed (scratchpad step20c/rehearse/:
+  20b's, and a coordinator agent started in the window): origin/main on a scratch merged home, an agent in a terminal;
+  the tree replaced in place; in the window the old service started an agent and a coordinator agent (its instructions
+  read by the old name) and their terminals echoed; the one restart (0.95 s): the supervisor and the agent's process
+  the same, its terminal echoing and resized, a new agent started and resized, the sessions, all ten agents' reach and
+  the home as the Sidebar reads it the same, a page's stream told of a new agent in 0.04-0.05 s before, in the window
+  and after, the edit guard by its old path refusing as asked.
+
 #### Step 21: ag's code into the agent layer, the plan
 
 Decided by the user on 2026-11-30, part of step 21's release. The agreed layout (19b) has the context server, the
