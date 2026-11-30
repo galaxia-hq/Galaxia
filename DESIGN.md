@@ -3324,6 +3324,28 @@ moved them, as `ag` was kept largely as it is. They move here, as renames: the c
 - The `ag` command goes (as step 21 had it). Agents' instructions come from the new code: from their first call after
   the update they say `galaxia actors`. The user's own terminals' `ag` (actor-gatherer's) is not touched.
 
+**Policies stay pluggable, as in ag** (the user's requirement): a new context management policy is plugged in
+without changing Galaxia's code.
+- *The contract* is `context/interface/` (ag's `ag_interface`, its classes unchanged: `Policy`, `Read`, `Context`,
+  the store, `Event`, `LLM`, `Tokenizer`, `Jobs`): the one public, documented interface a policy builds on, kept
+  stable; a change to it is a versioned change, said in its module doc. The tables a policy reads stay as they are:
+  the context server attaches `log.db`, so its SQL runs unchanged after the split.
+- *Named in settings, never in code:* a group picks its policy by name (`policy = "..."`); a policy is a class
+  named `module:Class` (any importable package) or a file in the home's `plugins/` folder (`file = "mine.py"`,
+  `class = "MyPolicy"`), with its `options`, built with whichever of `format=`, `llm=`, `options=`, `tokenizer=`,
+  `jobs=` it takes, the same keys as ag's `config.toml`. Variants are the same class with other options. The model a
+  policy calls is chosen the same way (`[policies.llm]`: provider/model, endpoint).
+- *The built-in policy is one plugin among others:* `context/policies/proactive_context_manager/` imports only
+  `context/interface/`, its policies' shared tools (`context/policies/tools/`) and its declared packages; nothing in
+  `context/` (the manager, the worker, the router) imports a policy by name, it loads the one settings name.
+  `tests/test_layers.py` enforces both.
+- *Proved by a test:* a policy that is not in the `galaxia` package, once as a file in a scratch home's `plugins/`
+  and once as a separately installed package, chosen only through settings, builds a model call's context end to end.
+- *Changed while agents run:* a policy or its options changed applies with `galaxia restart --context`, as now.
+- A policy written against `ag.ag_interface` changes one import line; none exists outside the repo.
+- Pollers are no longer classes named in settings: they are `context_source` apps (step 20, as planned), pluggable
+  without a code change, in any language.
+
 **Why in step 21's release:** it already takes a full restart (the home move, and the supervisor's new code), so no
 process from before keeps running, and no forwarder is needed at the old paths. At any other restart one would be:
 running agents start these modules by path.
