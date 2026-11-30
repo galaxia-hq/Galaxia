@@ -1,4 +1,4 @@
-"""Which ag the agent layer runs (agent_layer/runtime/launch.py's `home_command`, `own_ag`, `ag_folder`, `agent_env`):
+"""Which ag the agent layer runs (galaxia/agents/runtime/launch.py's `home_command`, `own_ag`, `ag_folder`, `agent_env`):
 this Python's own -- the one its installation has, Galaxia's own (its ag/) -- whatever `ag` comes first on the PATH, and
 whatever ag's checkout the working directory or PYTHONPATH hold (the user's ~/.local/bin/ag, actor-gatherer's checkout:
 another ag): the context code it still runs as a command, and an agent's `ag`, the same one, first on its PATH, no
@@ -18,7 +18,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from agent_layer.runtime import launch, sessions  # noqa: E402
+from galaxia.agents.runtime import launch, sessions  # noqa: E402
 from galaxia.agents.model.records import Agent  # noqa: E402
 from galaxia.agents.store import home, own  # noqa: E402
 

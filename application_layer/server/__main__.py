@@ -27,7 +27,7 @@ import time
 import webbrowser
 from typing import List, Optional
 
-from agent_layer.api import AgentAPIError, client as agent_client, local as agent_side, loopback, where
+from galaxia.agents.api import AgentAPIError, client as agent_client, local as agent_side, loopback, where
 
 from . import galaxia_home, page_build, server
 from .views import home as views_home

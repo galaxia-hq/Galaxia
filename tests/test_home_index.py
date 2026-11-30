@@ -1,4 +1,4 @@
-"""The home's index (agent_layer/log/home_index.py) on a home made up as tests/probe/big_home.py makes one, small: a group
+"""The home's index (galaxia/agents/view/home_index.py) on a home made up as tests/probe/big_home.py makes one, small: a group
 of 40 actors (and the seed's two) -- one long session, a few middling, most short, some at work -- in the home's one
 database. Each read of the index is the SQL read of every agent (`_agents`) to the field, after each of a few rounds of
 writes to random actors, and what a read costs is what was written since: as many rows folded in as were written, none
@@ -19,7 +19,8 @@ sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(HERE, "probe"))
 
 import big_home  # noqa: E402
-from agent_layer.log import data, home_index  # noqa: E402
+from galaxia.agents.log import data
+from galaxia.agents.view import home_index  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 
 
@@ -27,7 +28,7 @@ class BigHomeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from ag.ag_harness.store import paths
-        from agent_layer.api import where
+        from galaxia.agents.api import where
         cls.tmp = tempfile.TemporaryDirectory()
         cls.saved = paths.TRACE_DIR, paths.AG_HOME, where.home()
         home = os.path.join(cls.tmp.name, "home")
@@ -40,7 +41,7 @@ class BigHomeTest(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         from ag.ag_harness.store import paths
-        from agent_layer.api import where
+        from galaxia.agents.api import where
         paths.TRACE_DIR, paths.AG_HOME, home = cls.saved
         where.point_at(home)
         cls.env.stop()

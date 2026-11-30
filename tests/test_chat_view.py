@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import chat_backend  # noqa: E402
 import chat_replay  # noqa: E402
-from agent_layer.log import data  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
 
 SENT = {"cid": "p1", "text": "Hello", "at": 100.0}
 #: A long message as Claude Code keeps and sends it: in the tags of what was pasted.

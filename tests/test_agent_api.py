@@ -1,4 +1,4 @@
-"""agent_layer.api, described as data (agent_layer/api/data/agent_api.json, definition.py): the data well formed, every
+"""galaxia.agents.api, described as data (galaxia/agents/api/data/agent_api.json, definition.py): the data well formed, every
 type it names described; what is generated of it (calls.py) current; what is written by hand -- LocalAgentAPI's calls,
 types.py's and application.py's types, errors.py's errors, the services' interfaces -- what the data says; the calls
 the ones DESIGN.md's tables name, no more, no fewer. And its types turn into JSON and back unchanged (as they go over
@@ -14,9 +14,9 @@ import re
 import typing
 import unittest
 
-from agent_layer import api
+from galaxia.agents import api
 from galaxia.agents.model import application, contributions, errors
-from agent_layer.api import calls, definition, generate
+from galaxia.agents.api import calls, definition, generate
 from galaxia.agents.model import types as t
 
 try:
@@ -151,13 +151,13 @@ class DataTest(unittest.TestCase):
             self.assertTrue(all("away" in c for c in service["calls"].values()), name)
 
     def test_the_wire_speaks_the_data_s_protocol(self):
-        from agent_layer.api import wire
+        from galaxia.agents.api import wire
         self.assertEqual(api.PROTOCOL_VERSION, DATA["protocol"])
         self.assertEqual(wire.hello()["protocol"], DATA["protocol"])
 
     def test_calls_py_is_what_the_data_makes(self):
         with open(generate.OUT, encoding="utf-8") as fh:
-            self.assertEqual(fh.read(), generate.made(), "stale: python -m agent_layer.api.generate")
+            self.assertEqual(fh.read(), generate.made(), "stale: python -m galaxia.agents.api.generate")
         self.assertEqual(generate.main(["--check"]), 0)
 
 
@@ -183,7 +183,7 @@ class HeldToTheDataTest(unittest.TestCase):
         self.assertEqual(definition.expression(answer), _plain(call.get("returns", "null")), f"{where}: its answer")
 
     def test_what_is_served_is_local_api_s_calls_as_the_data_declares_them(self):
-        from agent_layer.api.local import LocalAgentAPI
+        from galaxia.agents.api.local import LocalAgentAPI
         local = {n: f for n, f in inspect.getmembers(LocalAgentAPI, inspect.isfunction) if not n.startswith("_")}
         served = {n for n, c in DATA["calls"].items() if c.get("served", True)}
         self.assertEqual(set(local), served)
@@ -288,7 +288,7 @@ class CallsTest(unittest.TestCase):
     def test_the_boundary_s_calls_are_the_loopback_s(self):
         """DESIGN.md's "The boundary": each call the application makes is one the loopback answers -- through JSON --
         but those it says are gone."""
-        from agent_layer.api import loopback
+        from galaxia.agents.api import loopback
         section = _design().split("## The boundary", 1)[1].split("\n## ", 1)[0]
         table = section.split("| Calls |", 1)[1].split("\n\n", 1)[0]
         named, gone = set(), set()

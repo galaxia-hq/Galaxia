@@ -1,4 +1,4 @@
-"""What an actor at work is doing, for its avatar to act out (agent_layer/log/work.py): each call's kind, from its
+"""What an actor at work is doing, for its avatar to act out (galaxia/agents/view/work.py): each call's kind, from its
 tool or the programs its shell command runs (how a turn's calls ended: Chat's backend's, its work.test.ts)."""
 import os
 import sys
@@ -7,7 +7,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents import harnesses  # noqa: E402
-from agent_layer.log import work  # noqa: E402
+from galaxia.agents.view import work  # noqa: E402
 
 
 def shell(command):

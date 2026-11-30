@@ -1,5 +1,5 @@
 """How a harness is started with the context manager set up in it: the ONE launch path, for an agent the runtime starts
-(agent_layer/runtime/launch.py) and for `ag <harness>` in a terminal (ag/cli/main.py) alike.
+(galaxia/agents/runtime/launch.py) and for `ag <harness>` in a terminal (ag/cli/main.py) alike.
 
     launch(name, run, home)       the harness `name`'s class (`harness_of`: a built-in one by its name, a harness of
                                   the user's own by its `class`; the stub in its place where GALAXIA_STUB_HARNESS is
@@ -19,7 +19,7 @@ for the run alone.
 
 The process the harness runs as is there before its launch, so that the launch knows its id: `ag <harness>` is that
 process itself, which execs the harness once launched; the runtime starts a process that waits for its launch and
-then execs it (agent_layer/runtime/drivers/later.py), so that what a launch takes (a probe, a hook server's start)
+then execs it (galaxia/agents/runtime/drivers/later.py), so that what a launch takes (a probe, a hook server's start)
 is not waited for before the agent's terminal is there.
 """
 

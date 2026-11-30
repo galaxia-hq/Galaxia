@@ -159,7 +159,7 @@ class ServerModulesTest(HomeBase):
 
     def test_a_setting_taken_from_config_toml_the_first_time(self):
         """Its value of the home's config.toml, as the agent layer reads it (AgentAPI's `config`)."""
-        from agent_layer.api import local
+        from galaxia.agents.api import local
         from application_layer.server import app_settings
         from galaxia_interface.manifest import parse
         config = local.alone().config

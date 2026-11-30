@@ -1,6 +1,6 @@
 """An older gatherer's tables -- what ag kept before its hooks recorded it as events -- copied into records once
 (ag/integrations/tools/ag_orchestrator/migrate.py, through ag's server's `old_tables`, `insert` and `migrated`), and the
-platform then reading the records as it read the tables (agent_layer/runtime/migrating.py starts the copy)."""
+platform then reading the records as it read the tables (galaxia/agents/runtime/migrating.py starts the copy)."""
 import asyncio
 import io
 import json
@@ -20,8 +20,8 @@ from ag.ag_harness.store import paths  # noqa: E402
 from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
 from ag.integrations.tools.ag_orchestrator import migrate  # noqa: E402
 import chat_backend  # noqa: E402
-from agent_layer.log import data  # noqa: E402
-from agent_layer.runtime import migrating  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.runtime import migrating  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 

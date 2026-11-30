@@ -14,7 +14,7 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import chat_backend  # noqa: E402
-from agent_layer.log import data  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 from followed import Followed, insert, schema  # noqa: E402
 from galaxia.agents.harnesses.claude import facts as claude_rules  # noqa: E402

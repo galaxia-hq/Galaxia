@@ -3496,6 +3496,49 @@ As built (step 19b, phases 1-2: the model and the store):
   old code would read an app's agent's attachment as no role). home_kit/ is gone from the tree (a `__pycache__` left in
   it by a pull is harmless: no module imports it). agent_layer/runtime/edit_guard.py stays where it is: running Claude
   Code agents attached to an app run it by its path (their --settings), before every edit.
+- *Measured* (scratchpad step19b/measure/: measure_store.py, step 19's measure18/19.py and measure_view.py; before
+  origin/main aa5597ac, after phases 1-2; two rounds each, alternating, an M-series Mac shared with other test runs):
+  on a copy of the live home (agents.db of 538 agents, the 3.6 GB log) an agent's row as the runtime reads it for each
+  command 0.10-0.11 -> 0.11-0.13 ms (the store's, its group from the log's records; 0.55 ms before those were read
+  through one kept connection), every agent read (what the registry's list and the home read start from) 1.5-1.6 ->
+  2.4-2.6 ms, the home read whole (in-process, warm) 3.4-3.7 -> 3.4-4.3 s (noise: the same code but the start); under
+  the supervisor with the stub, an agent's start to a usable pane 9.4-9.5 -> 9.2-10.3 ms, the first model call to its
+  upstream 97-127 -> 93-97 ms (hook and context 9.2-9.3 -> 9.0-9.5), an event stored to its stream woken 36.6 ->
+  36.5-36.8 ms; on the copy, Chat's first open of its longest session (111,800 events) 78-82 -> 90-114 ms (a
+  process's first read; under load, 536-699 -> 579-932 ms both), warm 68-103 -> 72-134 ms, each page after 17-43 ->
+  17-32 ms, the biggest body whole 1.6-2.1 -> 1.8-2.0 ms, an update told and read 1.2-3.8 -> 1.7-3.9 ms -- the events'
+  code unchanged by these phases.
+
+As built (step 19b, phase 3 begun: the view):
+
+- *The agent layer is galaxia/agents/ whole*: its parts moved there with `git mv` in a commit of renames alone --
+  api, runtime, state, coordination, log (what is left of it) -- every import and path made `galaxia.agents.*`'s. The
+  application imports `galaxia.agents.api` (AgentAPI) and `galaxia.core` alone (tests/test_layers.py). agent_layer/
+  holds one script, runtime/edit_guard.py: the Claude Code agents launched before this run it by that path before
+  every edit (their --settings name it), and a path that ran nothing would refuse every edit (Python's exit 2 is a
+  hook's refusal); it runs the guard where it is now, galaxia/agents/runtime/edit_guard.py. Delete it once no agent
+  launched before 19b runs (step 21 at the latest).
+- *The view* (`galaxia/agents/view/`): agents.py (the sessions, the groups, what an agent can run on), status.py (the
+  reducer's state, the feed of changes, an agent's now), events.py (log/events.py's pages and bodies, and AgentAPI's
+  reads of events: apps' records, the rows picked whole, the model calls of the read log), parts.py (one event in
+  parts), calls.py (log/readings.py: a call's label, its kind, its files) with work.py, files.py (log/files.py: who
+  changed which files lately), terminal.py (output after a byte), home.py (the home's agents at once) with
+  home_index.py (log/home_index.py). It only reads and keeps none of the parts it reads: each function is given them
+  (the registry, the follower). Every AgentAPI read is one call of a view function, but the History view's layout
+  (`outline`, `search`, `history_text`), still its own until it moves to Chat's backend, and the folders' (phase 4).
+  A name typed into a terminal once the home's read shows its turn over is the api's, apart from the read.
+- *Live update*: the same one command, `galaxia restart --agents --context --hooks --web`, the supervisor unchanged
+  (its specs name galaxia.agents.service and galaxia.agents.context.server, which did not move); AgentAPI's protocol
+  stays 4. A pull leaves agent_layer/'s and home_kit/'s `__pycache__` folders behind: harmless, nothing imports them.
+  Rehearsed (step19b/rehearse/out3a.json): the supervisor and the agent's process the same, its terminal echoing, the
+  edit guard run by its old path refusing as the platform said.
+- *Measured* against phases 1-2 (two quieter rounds, the same harness as above): an agent's row 0.13-0.15 -> 0.12-0.13
+  ms, every agent 2.7-2.9 -> 2.5-2.6 ms, the home read warm 4.6-6.6 -> 4.9-5.8 s; an agent's start to a usable pane
+  9.8-10.3 -> 9.2-10.1 ms, the first model call to its upstream 97-127 -> 99-100 ms, an event stored to its stream
+  woken 35.4-35.6 -> 34.5-36.4 ms; Chat's first open of the longest session warm 71-78 -> 73-83 ms, each page after
+  17-19 -> 19-22 ms, the biggest body whole 1.7-3.0 -> 1.9-2.3 ms, an update told and read 1.3-2.2 -> 1.7-2.9 ms (a
+  process's first read, cold, 86-602 -> 354-414 ms: the disk's cache) -- the reads' code the same, called through
+  the view.
 
 ### Apps: the contract (protocol 1.3)
 

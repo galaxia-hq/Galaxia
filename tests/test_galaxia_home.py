@@ -13,7 +13,7 @@ import unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from agent_layer.api import where, wire  # noqa: E402
+from galaxia.agents.api import where, wire  # noqa: E402
 from application_layer.installer import finding, first_run, installing  # noqa: E402
 from application_layer.server import galaxia_home, store  # noqa: E402
 from galaxia.agents.store import home, own, db as agent_store  # noqa: E402
@@ -47,12 +47,12 @@ class LayoutTest(HomeTest):
                                          "pid": f"{h}/agent-daemon.pid", "log": f"{h}/logs/agent-daemon.log"})
 
     def test_the_agents_it_starts_are_told_both_homes(self):
-        from agent_layer.runtime import sessions
+        from galaxia.agents.runtime import sessions
         env = sessions.agent_env({"PATH": "/bin", "AG_HOME": "/the/user/s/.ag"})
         self.assertEqual((env["GALAXIA_HOME"], env["AG_HOME"]), (self.home, f"{self.home}/ag"))
 
     def test_the_home_read_names_galaxia_s_home(self):
-        from agent_layer.log import data
+        from galaxia.agents.log import data
         self.assertEqual(data.home([])["home"], self.home)                     # /api/home's, as the desktop app asks
 
 
@@ -62,7 +62,7 @@ class DefaultTest(unittest.TestCase):
         user = tempfile.mkdtemp()
         self.addCleanup(lambda: __import__("shutil").rmtree(user, ignore_errors=True))
         env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_HOME", "AG_HOME")} | env | {"HOME": user}
-        got = subprocess.run([sys.executable, "-c", "from agent_layer.api import where; "
+        got = subprocess.run([sys.executable, "-c", "from galaxia.agents.api import where; "
                               "print(where.home()); print(where.ag_home())"],
                              cwd=ROOT, env={**env, "PYTHONPATH": ROOT}, capture_output=True, text=True, timeout=60)
         self.assertEqual(got.returncode, 0, got.stderr)

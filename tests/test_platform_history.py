@@ -1,5 +1,5 @@
 """The platform's History view: a gatherer's history, light, with its tasks, searched, and the events picked rendered as
-one transcript (agent_layer/log/history.py); those exported (application_layer/server/agent_pane.py); and `ag home
+one transcript (galaxia/agents/log/history.py); those exported (application_layer/server/agent_pane.py); and `ag home
 complete`, how AgentAPI's `complete` asks the Gatherer's model, as a policy does. (What the model made, the History
 view's records, are Chat's backend's, tested with it: apps/chat/backend, tests/test_app_chat.py.)"""
 import io
@@ -14,8 +14,8 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import agent_pane  # noqa: E402
-from agent_layer.log import history  # noqa: E402
-from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.log import history  # noqa: E402
+from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 
 

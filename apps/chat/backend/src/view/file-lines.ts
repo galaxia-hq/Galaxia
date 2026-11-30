@@ -1,4 +1,4 @@
-// A file's lines as a turn's calls saw them, and how a change is counted (agent_layer/log/files.py's Sheet, `place`,
+// A file's lines as a turn's calls saw them, and how a change is counted (galaxia/agents/view/files.py's Sheet, `place`,
 // `_runs`, `_changed`, ported): the lines known of each file, an edit placed among them; the lines a change added and
 // removed, as difflib counts them; and the temporary folders, as readings.py has them.
 import fs from "node:fs";

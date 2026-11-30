@@ -166,7 +166,7 @@ class StreamsOverOneSocketTest(HomeBase):
         s.close()
         self.assertTrue(until(lambda: not self.httpd.hub.watches, 3))
         self.assertTrue(until(lambda: not h.subs, 3))
-        self.assertTrue(until(lambda: not waiting("after", "agent_layer/runtime/ptys.py"), 3))
+        self.assertTrue(until(lambda: not waiting("after", "galaxia/agents/runtime/ptys.py"), 3))
 
     def test_a_stream_that_ends_says_so(self):
         agent = agent_terminal(self)

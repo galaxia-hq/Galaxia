@@ -1,5 +1,5 @@
-"""The platform's own actions on a session, kept in its gatherer (agent_layer/runtime/actions.py): each an event put in
-by the agent layer's log writer with ag's own code (agent_layer/log/writer.py), in the background and in the order
+"""The platform's own actions on a session, kept in its gatherer (galaxia/agents/runtime/actions.py): each an event put in
+by the agent layer's log writer with ag's own code (galaxia/agents/log/writer.py), in the background and in the order
 taken, and only while a server runs the page; and what keeps state in a gatherer (`insert`), waited for."""
 import io
 import json
@@ -14,7 +14,7 @@ from contextlib import redirect_stderr
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from agent_layer.runtime import actions  # noqa: E402
+from galaxia.agents.runtime import actions  # noqa: E402
 from application_layer.testing.apps import until  # noqa: E402
 from application_layer.testing.home import HomeBase  # noqa: E402
 from galaxia.agents.store.home import db_path  # noqa: E402

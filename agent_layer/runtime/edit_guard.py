@@ -1,47 +1,9 @@
-"""The guard an agent's harness runs before each of its own file edits, when the application gives the agent one: an
-EDIT hook with a `url` (galaxia/agents/model/contributions.py; the platform's, for an agent attached to an app that asks
-`edit_guard`). What the harness gives it -- the file the edit would change -- and how it refuses are the harness's
-(harness_kit's `guard_path`, `guard_refusal`; its hook is `edit_guard_args`: Claude Code's PreToolUse). It POSTs
-{"path"} to the url, and refuses the edit with the answer's `deny` (why, and what to use instead: DocWriter's edit_doc,
-say, which proposes the change for the author to accept); none, a url it cannot reach, or any trouble lets the edit go.
-Run as a script, by the command `command(url, harness)` makes (launch.py's `contributed_args`):
-
-    python edit_guard.py "http://127.0.0.1:4200/api/apps/guard?gatherer=<g>&channel=<c>" <harness>
-                                                                                (the hook's input on stdin)
-"""
-import json
+"""Where Claude Code agents launched before step 19b run the edit guard from: their --settings name this path, before
+every edit, until they are started again. The guard is galaxia/agents/runtime/edit_guard.py now, run here as it is run
+there. A path that ran nothing would refuse every edit (Python's exit 2 is a hook's refusal): delete this file once no
+agent launched before step 19b runs (step 21's home move at the latest)."""
 import os
-import shlex
-import sys
-import urllib.request
+import runpy
 
-HERE = os.path.abspath(__file__)
-
-
-def command(url: str, harness: str) -> str:
-    """The command line that runs this guard for an agent of `harness`, asking `url`: with this Python, so it runs
-    wherever the agent's shell does."""
-    return f"{shlex.quote(sys.executable)} {shlex.quote(HERE)} {shlex.quote(url)} {shlex.quote(harness)}"
-
-
-def main() -> int:
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(HERE))))     # harness_kit, at the top
-    from galaxia.agents import harnesses
-    try:
-        rules = harnesses.get(sys.argv[2] if len(sys.argv) > 2 else harnesses.DEFAULT)
-        path = rules.guard_path(json.load(sys.stdin)) if rules is not None else None
-        if not path:
-            return 0
-        req = urllib.request.Request(sys.argv[1], data=json.dumps({"path": path}).encode(),
-                                     headers={"Content-Type": "application/json"}, method="POST")
-        with urllib.request.urlopen(req, timeout=5) as res:
-            why = json.load(res).get("deny")
-    except Exception:  # noqa: BLE001 - the edit is not held up by the hook's own trouble
-        return 0
-    if why:
-        print(rules.guard_refusal(why))
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+runpy.run_path(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                            "galaxia", "agents", "runtime", "edit_guard.py"), run_name="__main__")

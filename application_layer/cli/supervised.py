@@ -83,7 +83,7 @@ def _url(host: str, port: int) -> str:
 def _env(home: str) -> Dict[str, str]:
     """What the agent service and the web server run in: this command's environment less what ties it to an agent
     (or to another supervisor), the homes named, this Galaxia first on PYTHONPATH (as client.py's start_daemon)."""
-    from agent_layer.api import environment
+    from galaxia.agents.api import environment
     from galaxia.core.clients import supervisor as sv
     env = sv.without_own(environment.without_agent())
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -94,7 +94,7 @@ def _env(home: str) -> Dict[str, str]:
 
 
 def agents_spec(home: str, env: Dict[str, str], cwd: str, live_updates: bool = True) -> dict:
-    from agent_layer.api import wire
+    from galaxia.agents.api import wire
     return {"name": "agents", "argv": [sys.executable, "-P", "-m", "galaxia.agents.service", "--home", home]
             + ([] if live_updates else ["--no-live-updates"]),
             "env": env, "cwd": cwd, "restart": "always", "client": True, "stop_order": -1, "stop_wait": 30,
@@ -174,7 +174,7 @@ def _answers(client, url: str, spec: dict, wait: float = START_WAIT) -> bool:
 
 
 def start(home: str, rest: List[str]) -> int:
-    from agent_layer.api import wire
+    from galaxia.agents.api import wire
     from galaxia.core.clients import supervisor as sv
     host, port, opened, passed = _options(rest)
     url = _url(host, port)
@@ -255,7 +255,7 @@ def stop(home: str, everything: bool = False) -> int:
 
 def restart(home: str, what: List[str], host: Optional[str], port: Optional[int], opened: bool) -> int:
     """What is named started again (module doc): "web", "agents", "context", "hooks". -1: no supervisor runs."""
-    from agent_layer.api import wire
+    from galaxia.agents.api import wire
     from galaxia.core.clients import supervisor as sv
     pid = sv.running(home)
     if pid is None:

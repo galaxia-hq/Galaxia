@@ -20,7 +20,7 @@ import os
 import time
 from typing import Any, Callable, Dict, Optional
 
-from agent_layer.api import COORDINATOR, StartSpec
+from galaxia.agents.api import COORDINATOR, StartSpec
 
 from application_layer.server.app_backend import AppError
 

@@ -72,7 +72,7 @@ def point_at(home: str) -> None:
     what every read and write of a home in this process uses."""
     from ag.ag_harness import home as ag_home
     from ag.ag_harness.store import paths
-    from agent_layer.api import where
+    from galaxia.agents.api import where
     where.point_at(home)
     os.makedirs(where.ag_home(), exist_ok=True)
     paths.AG_HOME = where.ag_home()
@@ -153,7 +153,7 @@ def _store(group: str, actors: Sequence[Actor], cwd: str) -> None:
 
 def _avatars() -> None:
     """Each actor of the home pointed at given its avatar now (one it has kept), and the line it says."""
-    from agent_layer.api import local                   # each actor's avatar given now, and the line it says chosen
+    from galaxia.agents.api import local                   # each actor's avatar given now, and the line it says chosen
     from application_layer.server import avatars     # by a fixed seed: the platform keeps them, not choosing anew
     random.seed(0)
     avatars.assign(local.alone().home_agents())
@@ -175,7 +175,7 @@ class HomeBase(unittest.TestCase):
 
     def setUp(self):
         from ag.ag_harness.store import paths
-        from agent_layer.api import where
+        from galaxia.agents.api import where
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = paths.TRACE_DIR, paths.AG_HOME, where.home()
         home = os.path.join(self.tmp.name, "home")
@@ -197,7 +197,7 @@ class HomeBase(unittest.TestCase):
         for h in self.hosts:
             h.close()
         from ag.ag_harness.store import paths
-        from agent_layer.api import where
+        from galaxia.agents.api import where
         paths.TRACE_DIR, paths.AG_HOME, home = self.saved
         where.point_at(home)
         self.env.stop()

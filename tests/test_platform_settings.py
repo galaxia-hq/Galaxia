@@ -1,4 +1,4 @@
-"""ag's settings (agent_layer/runtime/config.py): config.toml read, a new gatherer's defaults and the file itself
+"""ag's settings (galaxia/agents/runtime/config.py): config.toml read, a new gatherer's defaults and the file itself
 written with its comments kept, and the system tier's config.* that do it through AgentAPI (Settings' calls), from the
 page only. Its
 model is set through AgentAPI, by the real `ag model` (test_local_api_settings.py)."""
@@ -15,10 +15,10 @@ import urllib.error
 import urllib.request
 
 from application_layer.server import server
-from agent_layer.runtime import config
-from agent_layer.state import live
+from galaxia.agents.runtime import config
+from galaxia.agents.state import live
 from galaxia.agents.store import home
-from agent_layer.api.local import AgentParts, LocalAgentAPI
+from galaxia.agents.api.local import AgentParts, LocalAgentAPI
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

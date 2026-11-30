@@ -1,4 +1,4 @@
-// A session's turns, from its events (agent_layer/log/files.py's turn-building, ported for Chat's view: `_turn_starts`
+// A session's turns, from its events (galaxia/agents/view/files.py's turn-building, ported for Chat's view: `_turn_starts`
 // and `_pass` for no turn's files). A turn is what follows one of the user's messages, up to the next -- not counting
 // one written while the turn ran (sent mid-turn, held until it ended, an answer to what it asked), which is part of it.
 // Each turn's head: {n, row_id, at, text, kind, replies, now, more, last, end, stopped, calls, sent?, ran?, output?,

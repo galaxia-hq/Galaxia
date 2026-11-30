@@ -3,7 +3,7 @@ own process (DESIGN.md, "The daemon"; "Steps 16-21", 3.3), so that restarting th
 and, under the supervisor, so that restarting it leaves them running too.
 
 SUPERVISED (`galaxia start`: the supervisor started it, with "client": its GALAXIA_SUPERVISOR and token): its agents'
-terminals and headless processes are the supervisor's (agent_layer/runtime/drivers/held.py), as are the context server
+terminals and headless processes are the supervisor's (galaxia/agents/runtime/drivers/held.py), as are the context server
 (galaxia/agents/context/server.py: started here, through the supervisor, unless it runs) and the hook servers its
 launches start. On SIGTERM it lets go of its agents -- none ended, no end recorded -- and ends; the supervisor starts it
 again, and it takes back what the supervisor held meanwhile (the registry's `reattach`: each terminal read from its
@@ -13,11 +13,11 @@ COPY_MARK) has the stub stand in for every harness here, whatever the environmen
 ALONE (a test's, `python -m galaxia.agents.service` by hand, the platform starting one where it finds none): it holds
 its agents itself, and its end ends them, as below.
 
-It builds the agent side (agent_layer/api/local/side.py's `build`) with the application's callbacks made over the socket
+It builds the agent side (galaxia/agents/api/local/side.py's `build`) with the application's callbacks made over the socket
 (Remote: each call made of the application connected, or as callbacks.py's rule says while none is), follows ag
 (`start_watching`), and serves AgentAPI on `<home>/agent.sock` (mode 0600; `<home>` Galaxia's: ag's is <home>/ag) in the
-socket's protocol (agent_layer/api/ wire.py) to the applications that connect -- the platform, through
-agent_layer/api/client.py, which starts it, detached, when none runs. It holds the agents' processes and their
+socket's protocol (galaxia/agents/api/ wire.py) to the applications that connect -- the platform, through
+galaxia/agents/api/client.py, which starts it, detached, when none runs. It holds the agents' processes and their
 terminals.
 
     one per home      it holds `<home>/agent-daemon.lock` (flock) while it runs, and writes its pid in
@@ -71,14 +71,14 @@ class Connection:
 
 
 class Remote:
-    """A service the application registered (agent_layer/api/callbacks.py), as the agent layer calls it: each call
+    """A service the application registered (galaxia/agents/api/callbacks.py), as the agent layer calls it: each call
     made of the newest application connected; with none, as the call's rule says (the daemon's `call_back`)."""
 
     def __init__(self, daemon: "Daemon", service: str):
         self._daemon, self._service = daemon, service
 
     def __getattr__(self, call: str):
-        from agent_layer.api import callbacks
+        from galaxia.agents.api import callbacks
         if call.startswith("_") or call not in callbacks.calls(self._service):
             raise AttributeError(f"{self._service} has no call {call!r}")
         return functools.partial(self._daemon.call_back, self._service, call)
@@ -94,7 +94,7 @@ class RemoteContributions(Remote):
 
 class Daemon:
     def __init__(self, home: str, live_updates: bool = True):
-        from agent_layer.api import wire
+        from galaxia.agents.api import wire
         self.home, self.live_updates = home, live_updates
         self.where = wire.paths(home)
         self.stopping = threading.Event()
@@ -137,7 +137,7 @@ class Daemon:
     def _log_service(self) -> None:
         """The home's log service (galaxia/core/log/service.py): through the supervisor, unless it runs (`galaxia start`
         starts it first); or, where this service runs alone, one of its own, ending with it -- unless one answers for the
-        home already. Its socket then named in this process's environment, which its writes (agent_layer/log/writer.py)
+        home already. Its socket then named in this process's environment, which its writes (galaxia/agents/log/writer.py)
         and what it starts -- the context server, the hook servers, the harnesses and the context code's commands --
         go by (ag's store/log.py)."""
         from galaxia.core import home as homes
@@ -172,7 +172,7 @@ class Daemon:
     # -- its life
 
     def run(self) -> None:
-        from agent_layer.api.local import side
+        from galaxia.agents.api.local import side
         self._listen()                              # bound first, while nothing else runs (its umask); accepted later
         self._supervised()                          # its agents the supervisor's, where one started it
         if self.supervisor is None:
@@ -270,7 +270,7 @@ class Daemon:
             threading.Thread(target=self._greet, args=(sock,), name="agent-daemon-hello", daemon=True).start()
 
     def _greet(self, sock: socket.socket) -> None:
-        from agent_layer.api import callbacks, wire
+        from galaxia.agents.api import callbacks, wire
         connection = Connection()
         link = wire.Link(sock, serve=functools.partial(self._serve, connection),
                          tell=functools.partial(self._told, connection),
@@ -315,7 +315,7 @@ class Daemon:
     def _attach(self, connection: Connection) -> bool:
         """The application told, in order, what was called back while none was connected; then the one called back
         from now on. False: it went away meanwhile (what it was not told stays queued)."""
-        from agent_layer.api import AgentAPIError, wire
+        from galaxia.agents.api import AgentAPIError, wire
         with self.attaching:
             told = 0
             while True:
@@ -381,7 +381,7 @@ class Daemon:
     # -- what an application asks
 
     def _serve(self, connection: Connection, service: str, call: str, args: Dict[str, Any]) -> Any:
-        from agent_layer.api import AgentAPIError, Refused, callbacks, loopback
+        from galaxia.agents.api import AgentAPIError, Refused, callbacks, loopback
         if service == "daemon":
             if call == "leave":                     # this connection gone from here on: how many others are left
                 self._gone(connection, connection.link, why="it left")
@@ -406,7 +406,7 @@ class Daemon:
         return getattr(self.local, call)(**arguments)
 
     def _told(self, connection: Connection, service: str, call: str, args: Dict[str, Any]) -> None:
-        from agent_layer.api import callbacks
+        from galaxia.agents.api import callbacks
         known = callbacks.SERVICES.get(service)
         if known is None or call not in known.told:
             say(f"an event no one takes: {service}.{call}")
@@ -420,7 +420,7 @@ class Daemon:
     def call_back(self, service: str, call: str, *args, **kwargs) -> Any:
         """`call` of the application's `service` (callbacks.py), made of the newest application connected; with none,
         or should it go away before it answers, as the call's rule says."""
-        from agent_layer.api import Refused, callbacks, wire
+        from galaxia.agents.api import Refused, callbacks, wire
         from galaxia.agents.model.types import typed
         known = callbacks.SERVICES[service]
         declared = callbacks.declared(service, call)
@@ -448,7 +448,7 @@ class Daemon:
         return self._away(service, call, arguments, rule, kind)
 
     def _away(self, service: str, call: str, arguments: Dict[str, Any], rule: str, kind: Any) -> Any:
-        from agent_layer.api import Refused, callbacks
+        from galaxia.agents.api import Refused, callbacks
         from galaxia.agents.model.types import typed
         known = callbacks.SERVICES[service]
         if rule == callbacks.QUEUE:
@@ -470,7 +470,7 @@ class Daemon:
 
     @staticmethod
     def _key(service: str, call: str, arguments: Dict[str, Any]) -> Tuple[str, str, str]:
-        from agent_layer.api import wire
+        from galaxia.agents.api import wire
         return service, call, json.dumps(wire.made_plain(arguments, f"{service}.{call}"), sort_keys=True)
 
 
@@ -544,7 +544,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     home = os.path.abspath(os.path.expanduser(args.home or os.environ.get("GALAXIA_HOME") or "~/.galaxia"))
     os.environ["GALAXIA_HOME"] = home               # before the agent layer's and ag's modules read them, and in all
     os.environ["AG_HOME"] = os.path.join(home, "ag")    # it starts: ag's home is Galaxia's (the store's home.py)
-    from agent_layer.api import wire
+    from galaxia.agents.api import wire
     if args.stop:
         pid = wire.stop(home)
         print(f"agent daemon: {'stopped the one of ' + home + f' (pid {pid})' if pid else 'none runs for ' + home}",
@@ -561,7 +561,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             json.dump({"pid": os.getpid(), "started": time.time(), "protocol": wire.hello()["protocol"],
                        "socket": where["socket"], "home": home}, fh)
         _log_to(where["log"])
-        from agent_layer.api.where import point_at, reading
+        from galaxia.agents.api.where import point_at, reading
         point_at(home)
         reading()                                   # ag's migrations wait for no reader of its databases (where.py)
         daemon = Daemon(home, args.live_updates)

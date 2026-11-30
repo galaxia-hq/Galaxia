@@ -8,9 +8,9 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from agent_layer.coordination import folders, gatherer_folders  # noqa: E402
+from galaxia.agents.coordination import folders, gatherer_folders  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
-from agent_layer.coordination.folders import FolderError  # noqa: E402
+from galaxia.agents.coordination.folders import FolderError  # noqa: E402
 
 
 class GathererFoldersTest(unittest.TestCase):

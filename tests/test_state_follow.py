@@ -1,4 +1,4 @@
-"""The reducer followed over a home (agent_layer/state/follow.py): what it says of each agent is what the home lists, on
+"""The reducer followed over a home (galaxia/agents/state/follow.py): what it says of each agent is what the home lists, on
 a gatherer ag's own server wrote, as the hooks send their records -- the platform's follower, caught up at each read,
 or each read's own; a snapshot resumed says what a replay from the start says, having read only what came after;
 changes come by version; a database made again is read from its start; a ring of the hub wakes it; AgentAPI's `state`
@@ -24,11 +24,11 @@ from ag.ag_harness.server.__main__ import server_for  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
 from ag.integrations.tools.ag_orchestrator import records  # noqa: E402
-from agent_layer.api import NotFound  # noqa: E402
-from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.api import NotFound  # noqa: E402
+from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.types import StatusCode  # noqa: E402
-from agent_layer.log import data, tail  # noqa: E402
-from agent_layer.state import follow, live, replay  # noqa: E402
+from galaxia.agents.log import data, tail  # noqa: E402
+from galaxia.agents.state import follow, live, replay  # noqa: E402
 from galaxia.agents.harnesses.base import Fact, Facts  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
@@ -285,7 +285,7 @@ class LifecycleTest(HomeTest):
 
 
 class ReplayTest(HomeTest):
-    """`python -m agent_layer.state.replay`: the home's statuses now, and a snapshot kept set beside a replay from the
+    """`python -m galaxia.agents.state.replay`: the home's statuses now, and a snapshot kept set beside a replay from the
     start, read-only."""
 
     def test_a_snapshot_kept_says_what_a_replay_from_the_start_says(self):

@@ -1,0 +1,39 @@
+"""An agent's events and what is its own beside them (DESIGN.md, "Step 11b: the plan"): `events`, `event_body` (the
+History group) and `agent_now` (the Agents group) -- the queries an app makes its own view of an agent from, as Chat's
+backend does, where the agent layer makes no conversation of them.
+
+    events(agent, group=, ...)     a page of its events from a cursor (the view's events.events)
+    event_body(agent, row, path)   one body of an event, whole: what a page's preview cut (events.event_body)
+    agent_now(agent, group=)       its record as the home lists it, read for it alone, as an AgentNow: the status the
+                                   Sidebar shows, the runtime's queue and terminal (the view's status.agent_now)
+"""
+
+from typing import Any, Optional, Sequence
+
+from galaxia.agents.model.types import AgentId, AgentNow, EventPage
+from galaxia.agents.view import events as view_events, status
+
+from .parts import AgentParts
+
+
+class EventsCalls:
+    parts: AgentParts
+
+    def events(self, agent: AgentId, *, group: str, after: int = 0, before: Optional[int] = None,
+               types: Optional[Sequence[str]] = None, skip: Optional[Sequence[str]] = None,
+               turns: Optional[int] = None, limit: int = view_events.LIMIT,
+               preview: Optional[int] = view_events.PREVIEW, stored: bool = False,
+               reads_after: Optional[int] = None, cwd: Optional[str] = None,
+               calls: Optional[Sequence[str]] = None) -> EventPage:
+        """An agent's events, a page from a cursor (the view's events.events)."""
+        return view_events.events(group, agent, after=after, before=before, types=types, skip=skip, turns=turns,
+                                  limit=limit, preview=preview, stored=stored, reads_after=reads_after, cwd=cwd,
+                                  calls=calls)
+
+    def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: str) -> Any:
+        """One value of an event, whole (the view's events.event_body)."""
+        return view_events.event_body(group, agent, row, path)
+
+    def agent_now(self, agent: AgentId, *, group: str) -> AgentNow:
+        """What is the agent's own now beside its events (the view's status.agent_now)."""
+        return status.agent_now(self.parts.sessions, group, agent)

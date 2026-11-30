@@ -23,10 +23,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from ag.ag_harness.store import schema  # noqa: E402
 from application_layer.server import server  # noqa: E402
 import chat_backend  # noqa: E402
-from agent_layer.log import data  # noqa: E402
-from agent_layer.runtime import answers, sessions  # noqa: E402
-from agent_layer.state import follow  # noqa: E402
-from agent_layer.state import step as reducer  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.runtime import answers, sessions  # noqa: E402
+from galaxia.agents.state import follow  # noqa: E402
+from galaxia.agents.state import step as reducer  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 from followed import Followed, schema as bare_db  # noqa: E402
 from galaxia.agents.harnesses.codex import facts as codex_rules  # noqa: E402
@@ -151,7 +151,7 @@ class RolloutBase(unittest.TestCase):
         return data.record_of(self.db, THREAD)
 
     def state(self):
-        """The thread's state, as the reducer has it from what its record says (agent_layer/state)."""
+        """The thread's state, as the reducer has it from what its record says (galaxia/agents/state)."""
         return follow.replayed(self.db, {THREAD}).get(THREAD) or reducer.fresh(THREAD)
 
     def stopped(self, since):

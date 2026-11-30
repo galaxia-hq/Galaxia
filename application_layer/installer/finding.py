@@ -47,7 +47,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _BUILT = os.path.join(_HERE, "apps")                     # a wheel's: the repository's apps/, copied in by its build
 SHIPPED = _BUILT if os.path.isdir(_BUILT) else os.path.join(os.path.dirname(os.path.dirname(_HERE)), "apps")
 APPS = "apps"                          # the home's apps: <home>/apps/
-AG = "ag"                              # ag's home in Galaxia's: <home>/ag/ (agent_layer.api.where's `ag_home`)
+AG = "ag"                              # ag's home in Galaxia's: <home>/ag/ (galaxia.agents.api.where's `ag_home`)
 
 
 def apps_dir(home: str) -> str:

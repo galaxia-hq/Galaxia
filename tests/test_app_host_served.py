@@ -22,12 +22,12 @@ sys.path.insert(0, ROOT)
 from wsproto import ConnectionType, WSConnection  # noqa: E402
 from wsproto.events import AcceptConnection, CloseConnection, RejectConnection, Request, TextMessage  # noqa: E402
 
-from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from agent_layer.coordination import coordination  # noqa: E402
-from agent_layer.runtime import sessions  # noqa: E402
+from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.coordination import coordination  # noqa: E402
+from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.model import roles  # noqa: E402
 from galaxia.agents.model.records import Agent  # noqa: E402
-from agent_layer.state import live  # noqa: E402
+from galaxia.agents.state import live  # noqa: E402
 from application_layer.server import (app_agents, app_host, application_side, desktop, server,  # noqa: E402
                                          task_links, tool_gateway)
 from application_layer.testing import until  # noqa: E402
@@ -35,7 +35,7 @@ from test_platform import HomeBase  # noqa: E402
 from test_platform_app_host import insert_here, launched  # noqa: E402
 
 APPS = os.path.join(ROOT, "tests", "apps")
-GUARD = os.path.join(ROOT, "agent_layer", "runtime", "edit_guard.py")      # the agent layer's, the app's url asked
+GUARD = os.path.join(ROOT, "galaxia", "agents", "runtime", "edit_guard.py")      # the agent layer's, the app's url asked
 
 
 class Hosted(HomeBase):

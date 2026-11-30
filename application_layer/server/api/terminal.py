@@ -1,5 +1,5 @@
 """The terminals the platform runs: a session's (its harness's own UI) -- opened, typed into, resized, and what it prints
-streamed to the page -- through AgentAPI (agent_layer/api/local/terminal.py, DESIGN.md's stage 2). A plain shell is the
+streamed to the page -- through AgentAPI (galaxia/agents/api/local/terminal.py, DESIGN.md's stage 2). A plain shell is the
 Terminal app's (github.com/szeighami/galaxia-terminal), no agent's."""
 
 import base64

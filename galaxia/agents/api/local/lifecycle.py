@@ -1,0 +1,124 @@
+"""The agent side's life in the platform's process, and what the Server's home read and streams still take of it
+whole (DESIGN.md, "Transitional calls"): all transitional, gone once the agent layer has its own process (stage 7) and
+pages are sent patches (stage 6). Each answers what JSON holds: nothing live -- the hub, a lock -- crosses.
+
+    rings(since)             the changes rung on the agent layer's hub after a version, then each as it comes: what the
+                             application's own hub, which its streams and apps wait on, is rung with (rings.py)
+    start_watching()         ag followed: its notifications, the fallback check, an older gatherer's tables, `state`
+                             (galaxia/agents/state/follow.py: what the home's statuses are read from), the first read
+    serve_at(url)            where agents' `ag actors` reach the platform
+    listening()              how the home's changes are known, as the platform says when it starts
+    shutdown()               everything of the agent side stopped, its feeds ended
+    home_agents(app_record_types)
+                             every group and its agents, as the home lists them, read with no change of groups half
+                             made; the app records of those types of each group's instances; then names queued for
+                             agents' terminals typed where a turn is over
+    start_options()          what a new agent can start with: permission modes, terminals, harnesses
+    tree_text(actor, where)  platform_ls: the platform as an agent walks it
+    snapshot(app_record_types)
+                             the agents' part of the home as a page shows it without a server
+"""
+
+import sys
+import threading
+from typing import Any, Dict, Iterator, Optional, Sequence
+
+from galaxia.agents.log import data
+from galaxia.agents.runtime import actions, launch, migrating
+from galaxia.agents.state import live
+from galaxia.agents.view import agents as view_agents, home as view_home, home_index
+
+from galaxia.agents.model.types import Ring, Version
+from .parts import AgentParts
+from .today import today_errors
+
+
+class LifecycleCalls:
+    parts: AgentParts
+
+    def rings(self, since: Optional[Version] = None) -> Iterator[Ring]:
+        """The agent layer's hub's changes after version `since` (None: from now on), each as it comes, until it shuts
+        down (rings.py's `RingsHub.rings`). Over parts with no hub of rings -- the log's calls alone -- none ever."""
+        rings = getattr(self.parts.hub, "rings", None)
+        return rings(since) if rings is not None else iter(())
+
+    def start_watching(self) -> None:
+        parts = self.parts
+        if not parts.live_updates:
+            return
+        parts.keeps_actions = not actions.ENABLED        # the reader's actions kept in the gatherers (actions.py)
+        actions.ENABLED = True
+        parts.keeps_index = not home_index.KEEP          # the home's index kept in agent.db (home_index.py)
+        home_index.KEEP = True
+        if parts.sessions is not None:                  # and the runtime's facts (facts.py): those of its start first,
+            parts.sessions.record_stopped_at_start()    # and every session's from before facts were kept, once
+            parts.sessions.keep_facts_of_all_once()
+        parts.migrating = migrating.start(parts.hub.ring)  # an older gatherer's tables, once
+        parts.log_follower = live.LogFollower(parts.hub)    # the log service's feed of events, where one runs
+        parts.listener = live.Listener(parts.hub)            # ag's doorbell: what is not the events'
+        parts.fallback = live.Fallback(parts.hub)
+        self._follow_state()
+        if parts.known is not None:                     # its agents all read once, now: a page's first read waits less
+            threading.Thread(target=lambda: data.home([], parts.known), name="ag-home-first", daemon=True).start()
+
+    def _follow_state(self) -> None:
+        """`state` followed (galaxia/agents/state/follow.py), the follower each read of the home takes its agents' statuses
+        from. Should it not start, each read works them out itself (follow.py's `states`)."""
+        from galaxia.agents.state.follow import Follower
+        try:
+            self.state_follower = Follower(keep=True, version=lambda: self.parts.hub.version).start(self.parts.hub)
+        except Exception as exc:  # noqa: BLE001 - never in the platform's way
+            self.state_follower = None
+            print(f"platform: state not followed: {exc!r}", file=sys.stderr, flush=True)
+
+    def serve_at(self, url: str) -> None:
+        launch.PLATFORM = url
+
+    def listening(self) -> str:
+        listener, follower = self.parts.listener, getattr(self.parts, "log_follower", None)
+        if follower is not None and follower.ok:
+            return "the log service's feed and ag's notifications"
+        if listener is not None and listener.ok:
+            return "ag's notifications"
+        return f"a check of the files every {live.FALLBACK_SECONDS:g}s"
+
+    def shutdown(self) -> None:
+        parts = self.parts
+        for part in (getattr(parts, "log_follower", None), parts.listener, parts.fallback, parts.crew,
+                     self.state_follower):
+            if part is not None:
+                part.close()
+        if hasattr(parts.hub, "rings"):                 # its feeds ended (rings.py)
+            parts.hub.close()
+        if parts.keeps_actions:
+            actions.ENABLED = False
+        if parts.keeps_index:
+            home_index.save_all()
+            home_index.KEEP = False
+        if parts.sessions is not None:
+            parts.sessions.close()
+
+    def home_agents(self, app_record_types: Sequence[str] = ()) -> Dict[str, Any]:
+        """Every group and its agents (the view's home.agents); then a name held for an agent's terminal typed there,
+        once its turn is over (`_renames_due`)."""
+        home = view_home.agents(self.parts.sessions, self.parts.known, app_record_types)
+        self._renames_due(home)
+        return home
+
+    def _renames_due(self, home: Dict[str, Any]) -> None:
+        """Names queued for agents' terminals typed where a turn is over, of the agents the home lists."""
+        started = self.parts.sessions
+        if started is not None and started.renames:
+            started.rename_due(agent["channel"] for group in home["gatherers"] for agent in group["agents"]
+                               if agent.get("turn_over") and agent.get("status") not in (data.ASKING, data.RUNNING))
+
+    def start_options(self) -> Dict[str, Any]:
+        return view_agents.start_options()
+
+    def tree_text(self, actor: str, where: str) -> str:
+        with today_errors():
+            return self.parts.crew.tree_text(actor, where)
+
+    def snapshot(self, app_record_types: Sequence[str] = ()) -> Optional[Dict[str, Any]]:
+        """The agents' part of a page with no server (the view's home.snapshot)."""
+        return view_home.snapshot(app_record_types)

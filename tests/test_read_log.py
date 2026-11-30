@@ -1,4 +1,4 @@
-"""The read log as the platform sums it (agent_layer/log/data.py's `_sent_by_read`): each read's tokens from the stays
+"""The read log as the platform sums it (galaxia/agents/log/data.py's `_sent_by_read`): each read's tokens from the stays
 are its items added up, and they are the same before and after a gatherer's file is moved to stays. ag's own tests of
 the read log and its move are ag's own suite's (ag_tests/test_read_log.py)."""
 import os
@@ -83,7 +83,7 @@ class Base(unittest.TestCase):
 
 class PlatformTest(Base):
     def test_each_read_s_sum_from_the_stays_is_its_items_added_up(self):
-        from agent_layer.log import data
+        from galaxia.agents.log import data
         rng, sizes, logged, items = random.Random(5), {}, {}, []
         made = [store.make_item(self.conn, "x" * n, TOK, name="n", source=str(n)) for n in range(1, 12)]
         sizes = dict(self.conn.execute("SELECT made_id, tokens FROM _made_items"))
@@ -145,7 +145,7 @@ class OldFile(Base):
 
 class MoveTest(OldFile):
     def test_the_platform_s_sums_are_the_same_before_and_after_the_move(self):
-        from agent_layer.log import data
+        from galaxia.agents.log import data
         self.conn = schema.connect("g")
         before = migrate._bytes(self.path)
         sums = {r: sum(1 for _, m in want if m is not None) for r, want in self.expected.items()}   # each made item 1
@@ -169,11 +169,11 @@ class MoveTest(OldFile):
 
 
 class ReaderTest(unittest.TestCase):
-    """The platform and the agent daemon each say, as they start, that they read ag's databases (agent_layer.api's
+    """The platform and the agent daemon each say, as they start, that they read ag's databases (galaxia.agents.api's
     where.reading): ag's move of a database to stays does not wait for them, as it waits for an older ag."""
 
     def test_this_process_is_said_to_read_the_home_s_databases(self):
-        from agent_layer.api import where
+        from galaxia.agents.api import where
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.addCleanup(where.point_at, where.point_at(tmp.name))

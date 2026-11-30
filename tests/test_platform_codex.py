@@ -1,4 +1,4 @@
-"""Codex sessions started from the platform (agent_layer/runtime/sessions.py): a turn per process through
+"""Codex sessions started from the platform (galaxia/agents/runtime/sessions.py): a turn per process through
 `ag ... codex exec`, the interactive UI in a terminal, and the session kept under the platform's id
 from its start (`ag --channel`), codex's own thread its `harness_id` -- here a fake ag standing in for
 codex. No real agent runs."""
@@ -14,8 +14,8 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from agent_layer.log import data  # noqa: E402
-from agent_layer.runtime import actions, sessions  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.runtime import actions, sessions  # noqa: E402
 from galaxia.agents.model.records import Agent  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402

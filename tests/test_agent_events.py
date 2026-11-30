@@ -1,4 +1,4 @@
-"""An agent's events as AgentAPI's `events` answers them (DESIGN.md, "Step 11b: the plan"; agent_layer/log/events.py):
+"""An agent's events as AgentAPI's `events` answers them (DESIGN.md, "Step 11b: the plan"; galaxia/agents/view/events.py):
 a page from a cursor, a range, some types, from its latest turns on; every event once, in order, as rows are stored
 between pages; each body past the preview cut, where told, and fetched whole by `event_body`; the events withdrawn and
 the model calls beside them; the first read of a long session its latest turns' rows, whatever else the database
@@ -15,8 +15,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe"))
 
 from galaxia.agents.model.types import AgentNow, EventPage, StatusCode  # noqa: E402
-from agent_layer.log import data  # noqa: E402
-from agent_layer.log import events  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.view import events  # noqa: E402
 from application_layer.testing import HomeBase  # noqa: E402
 
 
@@ -51,7 +51,7 @@ class LongSession(unittest.TestCase):
         import long_session
         from ag.ag_harness import home as ag_home
         from ag.ag_harness.store import paths
-        from agent_layer.api import where
+        from galaxia.agents.api import where
         cls.tmp = tempfile.mkdtemp(prefix="agent-events-")
         home = os.path.join(cls.tmp, "made")
         was = paths.AG_HOME, paths.TRACE_DIR, where.home()
@@ -293,8 +293,8 @@ class AgentNowTest(HomeBase):
 
     def setUp(self):
         super().setUp()
-        from agent_layer.api import loopback
-        from agent_layer.api.local import AgentParts, LocalAgentAPI
+        from galaxia.agents.api import loopback
+        from galaxia.agents.api.local import AgentParts, LocalAgentAPI
         self.local = LocalAgentAPI(AgentParts(sessions=None, hub=None))
         self.api = loopback.Loopback(self.local)
 
@@ -310,7 +310,7 @@ class AgentNowTest(HomeBase):
                 self.assertEqual(got.status, record["status"])
                 self.assertEqual(data.WORDS[got.code.value], got.status)     # its own code, the page's word of it
                 self.assertEqual(record["state"]["code"], got.code.value)
-        from agent_layer.api import NotFound
+        from galaxia.agents.api import NotFound
         with self.assertRaises(NotFound):
             self.api.agent_now("nope", group="g")
 

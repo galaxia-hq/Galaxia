@@ -14,7 +14,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from agent_layer.api import where  # noqa: E402
+from galaxia.agents.api import where  # noqa: E402
 from application_layer.server import galaxia_home, restart  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -148,7 +148,7 @@ class RestartTest(unittest.TestCase):
     def test_the_new_one_s_environment_is_not_an_actor_s(self):
         hooked = {"ANTHROPIC_BASE_URL": "http://127.0.0.1:4113/h/g/l/1", "AG_ACTOR": "a1", "CLAUDECODE": "1",
                   "AG_PLATFORM": "http://127.0.0.1:4200", "GALAXIA_STUB_HARNESS": "1"}
-        from agent_layer.runtime import launch           # (no ag of this Python's own put first on its PATH here)
+        from galaxia.agents.runtime import launch           # (no ag of this Python's own put first on its PATH here)
         with unittest.mock.patch.dict(os.environ, hooked), unittest.mock.patch.object(launch, "own_ag", return_value=None):
             env = restart.environ()
         for name in ("ANTHROPIC_BASE_URL", "AG_ACTOR", "CLAUDECODE", "AG_PLATFORM"):
@@ -158,11 +158,11 @@ class RestartTest(unittest.TestCase):
         self.assertEqual(env["PATH"], os.environ["PATH"])
 
     def test_what_ties_a_process_to_an_actor_is_what_the_agent_layer_sets(self):
-        """The names agent_layer.api gives the application (environment.py) are those the runtime sets in each agent's
+        """The names galaxia.agents.api gives the application (environment.py) are those the runtime sets in each agent's
         environment and ag's commands read."""
         from ag.cli import actors
-        from agent_layer.api import environment
-        from agent_layer.runtime import sessions
+        from galaxia.agents.api import environment
+        from galaxia.agents.runtime import sessions
         from galaxia.agents.model.records import Agent
         self.assertEqual((environment.ACTOR_VAR, environment.PLATFORM_VAR), (sessions.ACTOR_VAR, sessions.PLATFORM_VAR))
         self.assertIn(environment.ACTOR_VAR, actors.ACTOR_VARS)

@@ -1,4 +1,4 @@
-"""LocalAgentAPI's history calls (agent_layer/api/local/history.py): each answers what today's code does -- the reads of
+"""LocalAgentAPI's history calls (galaxia/agents/api/local/history.py): each answers what today's code does -- the reads of
 a group's log (data.py, history.py, files.py), as the page reads them, a group with no log's error included -- the
 group's model run over picked events as a job, and today's errors as AgentAPI's. The routes answer what the calls do."""
 import json
@@ -15,10 +15,11 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import server  # noqa: E402
-from agent_layer.log import data, files, history  # noqa: E402
+from galaxia.agents.log import data, history
+from galaxia.agents.view import files  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
-from agent_layer.api import NotFound, Refused  # noqa: E402
-from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.api import NotFound, Refused  # noqa: E402
+from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
 from test_platform_files import asked, call, result, said  # noqa: E402
 from test_platform_history import HistoryBase  # noqa: E402

@@ -1,0 +1,417 @@
+"""The reducer (step.py) run over the home: each database's new events read after the last row read, each agent's
+state stepped on, and kept (DESIGN.md, "Decisions": `state` keeps a snapshot and the last row read).
+
+    Follower(keep, version)  `keep`: the snapshot kept in agent.db, so a restart reads only what came after;
+                             `version`: the count a change's version never goes below (the hub's)
+      catch_up(now)          every database's new events stepped on, then the clock (`now`, default the time) for each
+                             agent due: the agents whose state changed, by id
+      start(hub)             catching up in a thread of its own, woken by each change the hub rings and by the next
+                             deadline -- the follower that answers the home's reads from then on (`states`); `after`
+                             its callbacks, run after each catch-up
+      close()                the thread stopped, the snapshot kept
+      state(agent)           its ActorState (None: not known)
+      tracked(agent)         its state with what the reducer remembers (step.py's Tracked)
+      changes(since)         the agents changed after version `since` (None: every one), each its state now, by version
+      at_row(source)         the last row read of a database
+      say(line)              a line in the platform's log, the same one at most every ERROR_SECONDS
+
+    states(source, agents, now)   the states of some agents of a database (None: all), as a read of the home finds them:
+                             the started follower's, caught up first, where one follows this home; else read for them
+                             alone, from the database's start (`replayed`): a test's home, `galaxia --out`, a
+                             command's read
+    replayed(conn, agents)   the states of some agents of a database (None: all), from its start: their events alone
+
+A source is a database of the home's events (galaxia/agents/log/tail.py's `sources`): "" for the home's one, else a
+group's own. The snapshot is two tables of agent.db (the store's db.py): each agent's state (`agent_states`) and each
+source's last row read (`agent_state_rows`), written together, so they always agree; one an older reducer kept,
+which remembered less, is read again from the start. A catch-up steps each agent's events on its memory, and works its state out once. A database whose newest row is below the last
+row read (made again) is read again from its start; one no longer in the home, forgotten.
+
+A version is a count of this follower's: each change of an agent's state (its ActorState, not what it remembers)
+takes the next, never below `version()`, so a command that answers the hub's count after its change finds its effect
+at that version or later.
+"""
+
+import json
+import os
+import sys
+import threading
+import time
+from typing import Callable, Dict, Iterable, List, Optional, Tuple
+
+from galaxia.agents.model.types import ActorState, Change
+from galaxia.agents.log import tail
+from galaxia.agents.store import home, db as store
+
+from . import step as reducer
+
+STATES, ROWS = "agent_states", "agent_state_rows"
+store.table(STATES, "CREATE TABLE IF NOT EXISTS agent_states (source TEXT NOT NULL, agent TEXT NOT NULL, "
+                    "v INTEGER NOT NULL, state TEXT NOT NULL, PRIMARY KEY (source, agent))")
+store.table(ROWS, "CREATE TABLE IF NOT EXISTS agent_state_rows (source TEXT PRIMARY KEY, last_row INTEGER NOT NULL, "
+                  "kept_at REAL NOT NULL)")
+
+BATCH = 5000                 # events read at once
+FEW = 40                     # agents read alone by their channel (its index); more: the database's events all read
+SAVE_SECONDS = 5.0           # the snapshot written at most this often (and when the follower stops)
+WAIT_SECONDS = 5.0           # caught up at least this often with no ring: a ring lost
+SETTLE_SECONDS = 0.05        # after a ring, this long for the rest of a write's rings to come
+ERROR_SECONDS = 60.0         # the same failure said again at most this often
+
+Key = Tuple[str, str]        # (source, agent)
+
+
+class Follower:
+    def __init__(self, keep: bool = True, version: Optional[Callable[[], int]] = None):
+        self.keep, self.version = keep, version
+        self.lock = threading.RLock()
+        self.states: Dict[Key, reducer.Tracked] = {}
+        self.where: Dict[str, Key] = {}          # agent -> its key (its newest source's)
+        self.rows: Dict[str, int] = {}           # source -> the last row read there
+        self.v = 0
+        self.dirty: set = set()                  # the keys changed since the snapshot was kept
+        self.gone: set = set()                   # the keys forgotten since
+        self.saved_at = 0.0
+        self.loaded = not keep
+        self.caught_up = False                   # every source read to its end once
+        self.after: List[Callable[[], None]] = []
+        self.wakened = threading.Event()
+        self.stopping = threading.Event()
+        self.thread: Optional[threading.Thread] = None
+        self.said: Dict[str, float] = {}         # a failure's words -> when last said
+        self.home = home.HOME                    # the home it follows
+
+    # ---- reading
+
+    def catch_up(self, now: Optional[float] = None) -> List[str]:
+        """Every source's new events stepped on, then the clock at `now` for each agent due; the snapshot kept, at most
+        every SAVE_SECONDS. The agents whose state changed."""
+        with self.lock:
+            if not self.loaded:
+                self._load()
+            touched: Dict[Key, Optional[dict]] = {}
+            names = tail.sources()
+            for source in [s for s in self.rows if s not in names]:
+                self._forget(source, touched)
+            for source in names:
+                self._read(source, touched)
+            now = time.time() if now is None else now
+            for key, s in list(self.states.items()):
+                if s.due is not None and s.due <= now:
+                    self._step(key, [{"type": reducer.TICK, "at": now}], touched)
+            changed = self._versioned(touched)
+            self.caught_up = True
+            if self.keep and (self.dirty or self.gone) and time.time() - self.saved_at >= SAVE_SECONDS:
+                try:
+                    self.save()
+                except Exception as exc:  # noqa: BLE001 - kept the next time
+                    self.say(f"state: its snapshot not kept: {exc!r}")
+            return changed
+
+    def _read(self, source: str, touched: Dict[Key, Optional[dict]]) -> None:
+        conn = tail.opened(source)
+        if conn is None:
+            return
+        try:
+            after = self.rows.get(source, 0)
+            if after and tail.newest_row(conn) < after:          # made again: read from its start
+                self._forget(source, touched)
+                after = 0
+            working: Dict[Key, dict] = {}        # each agent's memory stepped on, its state worked out once after
+            while True:
+                events = tail.events_after(conn, after, BATCH)
+                for e in events:
+                    if not e["agent"]:
+                        continue
+                    key = (source, e["agent"])
+                    memory = working.get(key)
+                    if memory is None:
+                        before = self.states.get(key)
+                        touched.setdefault(key, _shown(before) if before is not None else None)
+                        memory = working[key] = reducer.memory_of(before)
+                    reducer.remember(memory, e)
+                if events:
+                    after = self.rows[source] = events[-1]["row"]
+                if len(events) < BATCH:
+                    break
+        finally:
+            conn.close()
+        for key, memory in working.items():
+            self.states[key] = reducer.worked_out(self.states.get(key), key[1], memory)
+            self.where[key[1]] = key
+            self.dirty.add(key)
+
+    def _step(self, key: Key, events: List[dict], touched: Dict[Key, Optional[dict]]) -> None:
+        """The agent's state stepped on `events`, in order, worked out once after them."""
+        before = self.states.get(key)
+        if key not in touched:
+            touched[key] = _shown(before) if before is not None else None
+        self.states[key] = reducer.step_all(before, events)
+        self.where[key[1]] = key
+        self.dirty.add(key)
+
+    def _forget(self, source: str, touched: Dict[Key, Optional[dict]]) -> None:
+        for key in [k for k in self.states if k[0] == source]:
+            touched.setdefault(key, _shown(self.states[key]))
+            del self.states[key]
+            self.dirty.discard(key)
+            self.gone.add(key)
+            if self.where.get(key[1]) == key:
+                del self.where[key[1]]
+        self.rows.pop(source, None)
+        self.gone.add((source, None))
+
+    def _versioned(self, touched: Dict[Key, Optional[dict]]) -> List[str]:
+        """Each touched agent whose shown state changed given the next version."""
+        changed = []
+        for key, before in touched.items():
+            s = self.states.get(key)
+            if s is None:
+                self.v += 1                          # forgotten: a deletion, with nothing kept to say it
+                changed.append(key[1])
+                continue
+            if _shown(s) != before:
+                self.v = max(self.v + 1, self.version() if self.version else 0)
+                s.v = self.v
+                changed.append(key[1])
+        return changed
+
+    def tick(self, now: float) -> None:
+        """Every agent told the time is `now`."""
+        with self.lock:
+            touched: Dict[Key, Optional[dict]] = {}
+            for key in list(self.states):
+                self._step(key, [{"type": reducer.TICK, "at": now}], touched)
+            self._versioned(touched)
+
+    # ---- answering
+
+    def tracked(self, agent: str) -> Optional[reducer.Tracked]:
+        with self.lock:
+            key = self.where.get(agent)
+            s = self.states.get(key) if key else None
+            return s if s is not None and reducer.listed(s) else None
+
+    def state(self, agent: str) -> Optional[ActorState]:
+        s = self.tracked(agent)
+        return reducer.public(s) if s is not None else None
+
+    def agents(self) -> Dict[Key, reducer.Tracked]:
+        with self.lock:
+            return dict(self.states)
+
+    def at_row(self, source: str) -> int:
+        with self.lock:
+            return self.rows.get(source, 0)
+
+    def changes(self, since: Optional[int] = None) -> List[Change]:
+        """The agents whose state changed after version `since`, each as it is now, oldest change first: one discarded
+        as a deletion. `since` None: every agent listed, a snapshot."""
+        with self.lock:
+            found = [(s.v, key, s) for key, s in self.states.items() if since is None or s.v > since]
+        out = []
+        for v, key, s in sorted(found, key=lambda f: f[0]):
+            if not reducer.listed(s):
+                if since is not None and s.memory.get("discarded"):
+                    out.append(Change(v=v, kind="agent", id=key[1], deleted=True))
+                continue
+            out.append(Change(v=v, kind="agent", id=key[1], set=reducer.public(s).to_dict()))
+        return out
+
+    # ---- the snapshot
+
+    def _load(self) -> None:
+        self.loaded = True
+        try:
+            with store.reading() as conn:
+                if conn is None or not (store.has(conn, STATES) and store.has(conn, ROWS)):
+                    return
+                rows = {source: last for source, last in conn.execute(f"SELECT source, last_row FROM {ROWS}")}
+                states = conn.execute(f"SELECT source, agent, v, state FROM {STATES}").fetchall()
+        except Exception as exc:  # noqa: BLE001 - read from the start instead
+            self.say(f"state: its snapshot not read ({exc}); reading the log from its start")
+            return
+        for source, agent, v, raw in states:
+            if source not in rows:
+                continue
+            try:
+                s = reducer.Tracked.from_dict(json.loads(raw))
+            except (ValueError, TypeError, KeyError):
+                rows.pop(source, None)                      # read that source again whole
+                continue
+            if not reducer.of_this_reducer(s.memory):      # kept by a reducer that remembered less: all read again,
+                self.say("state: its snapshot is an older reducer's; reading the log from its start")   # versions on
+                self.states, self.where = {}, {}                                                        # from its own
+                self.v = max([self.v] + [kept for _, _, kept, _ in states])
+                self.gone |= {(src, kept) for src, kept, _, _ in states}
+                return
+            s.v = v
+            self.states[(source, agent)] = s
+            self.where[agent] = (source, agent)
+            self.v = max(self.v, v)
+        self.states = {k: s for k, s in self.states.items() if k[0] in rows}
+        self.where = {a: k for a, k in self.where.items() if k in self.states}
+        self.rows = rows
+
+    def save(self) -> None:
+        """The agents changed since, and the last row read of each source, kept in one transaction."""
+        with self.lock:
+            dirty, gone = list(self.dirty), list(self.gone)
+            states = [(k[0], k[1], self.states[k].v, json.dumps(self.states[k].to_dict())) for k in dirty
+                      if k in self.states]
+            rows = list(self.rows.items())
+            self.dirty, self.gone = set(), set()
+        try:
+            with store.transaction(STATES, ROWS) as conn:
+                for source, agent in gone:
+                    if agent is None:
+                        conn.execute(f"DELETE FROM {ROWS} WHERE source = ?", (source,))
+                    conn.execute(f"DELETE FROM {STATES} WHERE source = ? AND (? IS NULL OR agent = ?)",
+                                 (source, agent, agent))
+                conn.executemany(f"INSERT OR REPLACE INTO {STATES} (source, agent, v, state) VALUES (?, ?, ?, ?)", states)
+                conn.executemany(f"INSERT OR REPLACE INTO {ROWS} (source, last_row, kept_at) VALUES (?, ?, ?)",
+                                 [(source, last, time.time()) for source, last in rows])
+        except Exception:
+            with self.lock:                                 # kept the next time
+                self.dirty |= set(dirty)
+                self.gone |= set(gone)
+            raise
+        self.saved_at = time.time()
+
+    # ---- the thread
+
+    def start(self, hub=None) -> "Follower":
+        """Caught up in a thread of its own from now on, woken by `hub`'s rings (live.py's Hub) and its deadlines."""
+        global _started
+        if hub is not None:
+            hub.listen(self.wake)
+        self.thread = threading.Thread(target=self._run, name="agent-state", daemon=True)
+        _started = self
+        self.wake()                                         # caught up at once: before a page's first read, if it can
+        self.thread.start()
+        return self
+
+    def wake(self, *_) -> None:
+        self.wakened.set()
+
+    def _run(self) -> None:
+        while not self.stopping.is_set():
+            self.wakened.wait(self._wait())
+            if self.stopping.is_set():
+                break
+            self.stopping.wait(SETTLE_SECONDS)
+            self.wakened.clear()
+            if not os.path.isdir(home.HOME):
+                continue                                    # its home gone (a test's): nothing to read
+            try:
+                self.catch_up()
+            except Exception as exc:  # noqa: BLE001 - the platform goes on without it
+                self.say(f"state: the log not followed: {exc!r}")
+                continue
+            for fn in list(self.after):
+                try:
+                    fn()
+                except Exception as exc:  # noqa: BLE001
+                    self.say(f"state: {getattr(fn, '__qualname__', fn)} failed: {exc!r}")
+
+    def _wait(self) -> float:
+        with self.lock:
+            due = min((s.due for s in self.states.values() if s.due is not None), default=None)
+        if due is None:
+            return WAIT_SECONDS
+        return min(WAIT_SECONDS, max(0.0, due - time.time()))
+
+    def close(self) -> None:
+        global _started
+        if _started is self:
+            _started = None
+        self.stopping.set()
+        self.wakened.set()
+        if self.thread is not None and self.thread is not threading.current_thread():
+            self.thread.join(timeout=10)
+        if self.keep and self.loaded and (self.dirty or self.gone) and os.path.isdir(home.HOME):
+            try:
+                self.save()
+            except Exception as exc:  # noqa: BLE001
+                self.say(f"state: its snapshot not kept: {exc!r}")
+
+    def say(self, line: str) -> None:
+        """`line` in the platform's log -- the same line at most every ERROR_SECONDS."""
+        now = time.time()
+        if now - self.said.get(line, 0.0) >= ERROR_SECONDS:
+            self.said[line] = now
+            print(f"platform: {line}", file=sys.stderr, flush=True)
+
+
+_started: Optional[Follower] = None     # the follower started (`start`), till it is closed
+
+
+def states(source: str, agents: Optional[Iterable[str]] = None,
+           now: Optional[float] = None) -> Dict[str, reducer.Tracked]:
+    """The states of `agents` of the database `source` (None: every one it has), by agent, as a read of the home finds
+    them (module doc): the started follower's where it follows this home -- caught up first, so it has read at least
+    what the database held as the read began -- else read for them alone (`replayed`). An agent nothing is known of is
+    left out. sqlite3.Error: the database could not be read."""
+    follower = _started
+    wanted = None if agents is None else set(agents)
+    if follower is not None and follower.home == home.HOME:
+        try:
+            follower.catch_up(now)
+        except Exception as exc:  # noqa: BLE001 - this read works them out itself
+            follower.say(f"state: the log not followed: {exc!r}")
+        else:
+            with follower.lock:
+                return {agent: s for (src, agent), s in follower.states.items()
+                        if src == source and (wanted is None or agent in wanted)}
+    conn = tail.opened(source)
+    if conn is None:
+        return {}
+    try:
+        got = replayed(conn, wanted)
+    finally:
+        conn.close()
+    if now is not None:
+        got = {agent: reducer.step(s, {"type": reducer.TICK, "at": now}) if s.due is not None and s.due <= now else s
+               for agent, s in got.items()}
+    return got
+
+
+def replayed(conn, agents: Optional[Iterable[str]] = None) -> Dict[str, reducer.Tracked]:
+    """The states of `agents` (None: every one) from the events of the database `conn`, from its start: by their
+    channel's index where they are FEW, else every event read, the rest passed over."""
+    wanted = None if agents is None else set(agents)
+    if wanted is not None and not wanted:
+        return {}
+    by_channel = wanted is not None and len(wanted) <= FEW
+    memories: Dict[str, dict] = {}
+    after = 0
+    while True:
+        events = tail.events_after(conn, after, BATCH, sorted(wanted) if by_channel else None)
+        for e in events:
+            agent = e["agent"]
+            if agent and (wanted is None or agent in wanted):
+                memory = memories.get(agent)
+                if memory is None:
+                    memory = memories[agent] = reducer.memory_of(None)
+                reducer.remember(memory, e)
+        if events:
+            after = events[-1]["row"]
+        if len(events) < BATCH:
+            return {agent: reducer.worked_out(None, agent, memory) for agent, memory in memories.items()}
+
+
+def _by_agent(events: List[dict]) -> Dict[str, List[dict]]:
+    """Events by their agent, each agent's in order; those of no agent left out."""
+    out: Dict[str, List[dict]] = {}
+    for e in events:
+        if e["agent"]:
+            out.setdefault(e["agent"], []).append(e)
+    return out
+
+
+def _shown(s: reducer.Tracked) -> dict:
+    """What a change of an agent's state is told by: its ActorState but its version, and whether it is listed."""
+    shown = reducer.public(s).to_dict()
+    shown.pop("v", None)
+    shown["listed"] = reducer.listed(s)
+    return shown

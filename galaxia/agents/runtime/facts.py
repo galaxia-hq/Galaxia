@@ -1,0 +1,116 @@
+"""What the runtime did to an agent, kept in ag's log as events of its channel (DESIGN.md, "The agent layer": the
+runtime reports what it did as events, and never decides status; `state` reads them). ag's policies read only their
+own event types, so none of these reaches a model.
+
+    session_made       harness, cwd, permission_mode, model, role, over, adopted: a session the runtime runs, made (or
+                       one started elsewhere, taken in to be messaged: `adopted`)
+    session_state      status, turns, last_error, kept, ended: its runtime row as it is now, each time one of these
+                       changed -- status: starting | running (a headless turn) | idle (between headless turns) |
+                       terminal (its terminal open) | stopped | failed; kept: when its process was ended to be resumed
+                       (0: not); ended: when it was closed (0: not)
+    session_discarded  a session that never started, forgotten
+
+The sessions kept from before facts were kept are given theirs once (`keep_all_once`): each one's `session_made` and
+its `session_state` as its row now says, so `state` knows every session the runtime has.
+
+Each carries `at`, when it happened, and `seq`, its place among this process's facts. They are written by one thread,
+in the order they happened, so ag's rows keep that order for a channel; a write that fails is a line in the platform's
+log, never in the way of what the runtime does. Only a runtime that serves a page writes them (`actions.ENABLED`).
+"""
+
+import itertools
+import queue
+import sys
+import threading
+import time
+from typing import Dict, Iterable, List, Optional
+
+from galaxia.agents.model.records import Agent
+from galaxia.agents.runtime import actions
+from galaxia.agents.store import db as store
+
+SESSION_MADE, SESSION_STATE, SESSION_DISCARDED = "session_made", "session_state", "session_discarded"
+FACTS = (SESSION_MADE, SESSION_STATE, SESSION_DISCARDED)
+STATE_FIELDS = ("status", "turns", "last_error", "kept", "ended")
+KEPT_ALL = "runtime_facts_kept"         # agent.db: when every session from before was given its facts (`keep_all_once`)
+store.table(KEPT_ALL, "CREATE TABLE IF NOT EXISTS runtime_facts_kept (at REAL NOT NULL)")
+
+_order = itertools.count(1)
+_waiting: "queue.Queue" = queue.Queue()
+_writer: Optional[threading.Thread] = None
+_writer_lock = threading.Lock()
+
+
+def made(gatherer: str, channel: str, agent: Agent, adopted: bool = False) -> None:
+    _put(gatherer, channel, SESSION_MADE, adopted=adopted,
+         **{k: row.get(k) for k in ("harness", "cwd", "permission_mode", "model", "role", "over")
+            for row in [agent.session()]})
+
+
+def state(gatherer: str, channel: str, agent: Agent) -> None:
+    row = agent.session()
+    _put(gatherer, channel, SESSION_STATE, **{k: row.get(k) for k in STATE_FIELDS})
+
+
+def discarded(gatherer: str, channel: str) -> None:
+    _put(gatherer, channel, SESSION_DISCARDED)
+
+
+def _put(gatherer: Optional[str], channel: Optional[str], kind: str, **payload) -> None:
+    if not actions.ENABLED or not gatherer or not channel:
+        return
+    event = actions._event(kind, seq=next(_order), **payload)
+    _waiting.put((gatherer, channel, event))
+    _ensure_writer()
+
+
+def _ensure_writer() -> None:
+    global _writer
+    with _writer_lock:
+        if _writer is None or not _writer.is_alive():
+            _writer = threading.Thread(target=_write_all, name="runtime-facts", daemon=True)
+            _writer.start()
+
+
+def _write_all() -> None:
+    while True:
+        gatherer, channel, event = _waiting.get()
+        try:
+            actions.record(gatherer, channel, [event], wait=True)
+        finally:
+            _waiting.task_done()
+
+
+def keep_all_once(agents: Iterable[Agent]) -> int:
+    """The agents `agents` (the store's) given their facts, once for a home: each one's `session_made` and
+    `session_state` as its row now says, put in by ag in one call per group. -> how many sessions were given them (0
+    once done before). A group ag will not take them for is said in the platform's log and left; the rest are kept."""
+    conn = store.write(KEPT_ALL)
+    try:
+        if conn.execute(f"SELECT 1 FROM {KEPT_ALL}").fetchone():
+            return 0
+        conn.execute(f"INSERT INTO {KEPT_ALL} (at) VALUES (?)", (time.time(),))
+    finally:
+        conn.close()
+    by_group: Dict[str, List[dict]] = {}
+    for row in (a.session() for a in agents):
+        made = actions._event(SESSION_MADE, seq=next(_order), adopted=False,
+                              **{k: row.get(k) for k in ("harness", "cwd", "permission_mode", "model", "role", "over")})
+        now = actions._event(SESSION_STATE, seq=next(_order), **{k: row.get(k) for k in STATE_FIELDS})
+        for event in (made, now):
+            event["properties"] = {"channel": row["session_id"]}
+        by_group.setdefault(row["gatherer"], []).extend((made, now))
+    for group, events in by_group.items():
+        try:
+            actions.insert(group, events)
+        except Exception as exc:  # noqa: BLE001 - never in the way: what `state` lacks, it logs as a disagreement
+            print(f"platform: the runtime's facts of {group}'s sessions not kept: {exc}", file=sys.stderr, flush=True)
+    return sum(len(events) // 2 for events in by_group.values())
+
+
+def flushed(timeout: float = 10.0) -> bool:
+    """Whether every fact put so far has been written (or given up on) within `timeout` seconds: for tests."""
+    end = time.time() + timeout
+    while _waiting.unfinished_tasks and time.time() < end:
+        time.sleep(0.02)
+    return not _waiting.unfinished_tasks

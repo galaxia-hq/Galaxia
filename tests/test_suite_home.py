@@ -150,7 +150,7 @@ class GuardTest(unittest.TestCase):
 
 
 #: Galaxia's code: where none may read ag's own home.
-GALAXIA_CODE = ("agent_layer", "application_layer", "galaxia/agents/store", "galaxia/agents/model")
+GALAXIA_CODE = ("application_layer", *(f"galaxia/agents/{p}" for p in ("api", "runtime", "state", "coordination", "log", "store", "model")))
 
 
 def reads_ag_s_own_home(path: str) -> list:

@@ -1,4 +1,4 @@
-"""Organization through AgentAPI (agent_layer/api/local/organization.py): groups made, moved, merged and split, the
+"""Organization through AgentAPI (galaxia/agents/api/local/organization.py): groups made, moved, merged and split, the
 folders in a group and the folders of groups -- each done with today's groups.py, folders.py, gatherer_folders.py and
 group_admin.py -- and the routes of api/home.py, which call them, answering as they did before."""
 
@@ -18,14 +18,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ag.ag_harness.store import paths  # noqa: E402
 from application_layer.server import application_side, saved, server, task_links, tasks, titles  # noqa: E402
 from application_layer.server.apps import organize  # noqa: E402
-from agent_layer.coordination import folders, gatherer_folders, group_admin, groups  # noqa: E402
-from agent_layer.log import data  # noqa: E402
-from agent_layer.runtime import sessions  # noqa: E402
-from agent_layer.state import live  # noqa: E402
+from galaxia.agents.coordination import folders, gatherer_folders, group_admin, groups  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.state import live  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
-from agent_layer.api import Invalid, Refused  # noqa: E402
-from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from agent_layer.api.local.testing import version as agent_version  # noqa: E402
+from galaxia.agents.api import Invalid, Refused  # noqa: E402
+from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.api.local.testing import version as agent_version  # noqa: E402
 # test_platform_groups.GroupsTest's home -- groups a (c1, c3) and b (c2) in the home's one database -- borrowed by its
 # methods: the class itself is not named in this module, so its own tests run in theirs only
 import test_platform_groups  # noqa: E402

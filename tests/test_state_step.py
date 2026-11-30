@@ -1,4 +1,4 @@
-"""The reducer (agent_layer/state/step.py): each rule of data.py's module doc, as a sequence of ag's events of one
+"""The reducer (galaxia/agents/state/step.py): each rule of data.py's module doc, as a sequence of ag's events of one
 agent's channel and the clock's ticks -- what the hook records, what the harness's record says, the platform's actions
 and the runtime's facts -- and the status it comes to. Made-up sessions throughout."""
 
@@ -10,8 +10,8 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.model.types import AskKind, StatusCode  # noqa: E402
-from agent_layer.log import data  # noqa: E402
-from agent_layer.state import step as reducer  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.state import step as reducer  # noqa: E402
 
 START = 1_800_000_000.0
 

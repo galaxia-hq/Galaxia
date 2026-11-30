@@ -19,7 +19,7 @@ import json
 from datetime import datetime
 from typing import Any, Callable, Iterator, Optional, Sequence, Tuple
 
-from agent_layer.api import AgentAPI
+from galaxia.agents.api import AgentAPI
 
 WAIT = 1.0                       # the longest one look at a terminal's output waits for something
 

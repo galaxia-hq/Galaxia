@@ -1,4 +1,4 @@
-// What the agent layer reads of a turn's calls beside their parts, as Chat's backend takes it (agent_layer/log/
+// What the agent layer reads of a turn's calls beside their parts, as Chat's backend takes it (galaxia/agents/log/
 // readings.py's call_reading, result_reading, touch_reading: their shapes here), and a file touch's record as the
 // files pass reads it.
 import type { Obj } from "./types.ts";

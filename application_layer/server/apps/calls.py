@@ -60,7 +60,7 @@ import sqlite3
 import time
 from typing import Any, Callable, Collection, Dict, List, Optional, Tuple, Union
 
-from agent_layer.api import COORDINATOR, AgentAPIError, StartSpec
+from galaxia.agents.api import COORDINATOR, AgentAPIError, StartSpec
 from galaxia_interface import definition
 from galaxia_interface.contributions import target_of
 from galaxia_interface.errors import GalaxiaError
@@ -228,7 +228,7 @@ def _list(c: _Ctx, a: dict) -> list:
 def _plain(x: Any) -> Any:
     if x is None:
         return None
-    from agent_layer.api import plain
+    from galaxia.agents.api import plain
     return plain(x)
 
 
@@ -323,7 +323,7 @@ def _send(c: _Ctx, a: dict) -> dict:
 
 
 #: How long a message sent from Chat to an agent's terminal opens a turn its state does not have yet: as long as its
-#: state counts it at work (agent_layer/state/step.py's UNSEEN_SECONDS, `_sent_pending`).
+#: state counts it at work (galaxia/agents/state/step.py's UNSEEN_SECONDS, `_sent_pending`).
 OPENING_SECONDS = 15.0
 
 

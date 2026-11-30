@@ -10,8 +10,8 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import application_side, saved  # noqa: E402
-from agent_layer.coordination import folders  # noqa: E402
-from agent_layer.runtime import sessions  # noqa: E402
+from galaxia.agents.coordination import folders  # noqa: E402
+from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 

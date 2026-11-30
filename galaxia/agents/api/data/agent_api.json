@@ -1,0 +1,3318 @@
+{
+ "$schema": "./agent_api.schema.json",
+ "protocol": 4,
+ "groups": {
+  "agents": "Agents",
+  "terminal": "An agent's terminal",
+  "organization": "Organization",
+  "history": "History",
+  "app_events": "Apps' events",
+  "settings": "Settings, identity",
+  "feeds": "Feeds",
+  "lifecycle": "The agent side's own life (transitional)"
+ },
+ "errors": {
+  "error": {
+   "class": "AgentAPIError",
+   "doc": "A call refused or failed. `kind` names which. One the agent layer did not mean to raise comes back as this kind, its text kept, `raised` its type's name."
+  },
+  "not_found": {
+   "class": "NotFound",
+   "doc": "No such agent, group, folder, terminal, read or event."
+  },
+  "refused": {
+   "class": "Refused",
+   "doc": "Not done, for the reason given: no dialog on the agent's screen, another process holds the session, ..."
+  },
+  "gone": {
+   "class": "Gone",
+   "doc": "The agent's process has ended."
+  },
+  "invalid": {
+   "class": "Invalid",
+   "doc": "The call's arguments are not what it takes."
+  }
+ },
+ "types": {
+  "AgentId": {
+   "doc": "an agent's id: the session id its harness keeps it under (ag's channel)",
+   "alias": "string"
+  },
+  "Version": {
+   "doc": "a point in the `changes` feed; every command answers the one its effect appears at",
+   "alias": "integer"
+  },
+  "StatusCode": {
+   "doc": "What an agent is doing. Only what the agent layer knows: whether the person has seen a finished turn (Finished) or kept the agent for later (Saved) is the application layer's to add.",
+   "enum": [
+    {
+     "value": "starting",
+     "doc": "its process is starting, or its first message is on its way"
+    },
+    {
+     "value": "running",
+     "doc": "in a turn"
+    },
+    {
+     "value": "background",
+     "doc": "its turn is over, but tasks it started still run"
+    },
+    {
+     "value": "asking",
+     "doc": "waiting on the person: a question, a plan, a permission, a menu"
+    },
+    {
+     "value": "idle",
+     "doc": "its turn is over"
+    },
+    {
+     "value": "stopped",
+     "doc": "its turn was cut off: Esc, or its process ended in the middle of it"
+    },
+    {
+     "value": "failed",
+     "doc": "it could not start, or its process is gone"
+    },
+    {
+     "value": "error",
+     "doc": "its model calls fail"
+    },
+    {
+     "value": "closed",
+     "doc": "closed: no process, and none wanted"
+    }
+   ]
+  },
+  "AskKind": {
+   "doc": "What an agent asks the person.",
+   "enum": [
+    {
+     "value": "question"
+    },
+    {
+     "value": "plan"
+    },
+    {
+     "value": "permission"
+    },
+    {
+     "value": "menu",
+     "doc": "a menu its terminal shows as it starts"
+    }
+   ]
+  },
+  "NodeKind": {
+   "doc": "The organization tree: everything, then folders of groups, then groups, then folders in a group, then agents.",
+   "enum": [
+    {
+     "value": "all"
+    },
+    {
+     "value": "groups",
+     "doc": "a folder of groups"
+    },
+    {
+     "value": "group"
+    },
+    {
+     "value": "folder",
+     "doc": "a folder in a group"
+    },
+    {
+     "value": "agent"
+    }
+   ]
+  },
+  "Driver": {
+   "doc": "What holds an agent's process.",
+   "enum": [
+    {
+     "value": "terminal",
+     "doc": "the harness in a pty, its own screen"
+    },
+    {
+     "value": "headless",
+     "doc": "the harness's programmatic mode"
+    }
+   ]
+  },
+  "Option": {
+   "doc": "One of the options an Ask offers: its id, which an answer names, and its words.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string"
+    },
+    {
+     "name": "label",
+     "type": "string"
+    }
+   ]
+  },
+  "Ask": {
+   "doc": "What an agent is waiting on the person for: a question, a plan, a permission, a menu.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string"
+    },
+    {
+     "name": "kind",
+     "type": "AskKind"
+    },
+    {
+     "name": "text",
+     "type": "string"
+    },
+    {
+     "name": "options",
+     "type": {
+      "list": "Option"
+     },
+     "default": []
+    }
+   ]
+  },
+  "Failing": {
+   "doc": "Why an agent's model calls fail now, and when it tries again.",
+   "fields": [
+    {
+     "name": "error",
+     "type": "string"
+    },
+    {
+     "name": "retry_at",
+     "type": {
+      "optional": "number"
+     },
+     "default": null
+    }
+   ]
+  },
+  "Task": {
+   "doc": "A task an agent started that runs in the background.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string"
+    },
+    {
+     "name": "text",
+     "type": "string"
+    }
+   ]
+  },
+  "ContextSize": {
+   "doc": "How much of its model's context an agent's conversation takes: its tokens, of the model's limit.",
+   "fields": [
+    {
+     "name": "tokens",
+     "type": "integer",
+     "default": 0
+    },
+    {
+     "name": "limit",
+     "type": {
+      "optional": "integer"
+     },
+     "default": null
+    }
+   ]
+  },
+  "ActorState": {
+   "doc": "What one agent is doing now, and the version it was at.",
+   "fields": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    },
+    {
+     "name": "v",
+     "type": "Version"
+    },
+    {
+     "name": "status",
+     "type": "StatusCode"
+    },
+    {
+     "name": "asking",
+     "type": {
+      "optional": "Ask"
+     },
+     "default": null
+    },
+    {
+     "name": "failing",
+     "type": {
+      "optional": "Failing"
+     },
+     "default": null
+    },
+    {
+     "name": "stopped",
+     "type": {
+      "optional": "string"
+     },
+     "default": null
+    },
+    {
+     "name": "queued",
+     "type": {
+      "list": "string"
+     },
+     "default": [],
+     "doc": "messages waiting for its turn to end"
+    },
+    {
+     "name": "background",
+     "type": {
+      "list": "Task"
+     },
+     "default": []
+    },
+    {
+     "name": "context",
+     "type": "ContextSize",
+     "default": {
+      "tokens": 0,
+      "limit": null
+     }
+    },
+    {
+     "name": "recap",
+     "type": {
+      "optional": "string"
+     },
+     "default": null
+    }
+   ]
+  },
+  "AgentSummary": {
+   "doc": "An agent as a list shows it.",
+   "fields": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    },
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "name",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "harness",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "model",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "cwd",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "role",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "created",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "status",
+     "type": "StatusCode"
+    },
+    {
+     "name": "last_activity",
+     "type": {
+      "optional": "number"
+     },
+     "default": null
+    },
+    {
+     "name": "recap",
+     "type": {
+      "optional": "string"
+     },
+     "default": null
+    }
+   ]
+  },
+  "AgentTerminal": {
+   "doc": "What the terminal the platform runs for an agent shows (`AgentNow`'s): whether it has one open, the dialog its screen shows that no hook reported (its driver's, as seen: title, question, lines, options, cursor, menu, since), what its message box shows since a key that stops a turn was typed (harness_kit's Box: \"empty\", \"holds\"; None: not known, or no such key the last typed), and when that key, and any key, were last typed there.",
+   "fields": [
+    {
+     "name": "open",
+     "type": "boolean",
+     "default": false
+    },
+    {
+     "name": "shown",
+     "type": {
+      "optional": "object"
+     },
+     "default": null
+    },
+    {
+     "name": "box",
+     "type": {
+      "optional": "string"
+     },
+     "default": null
+    },
+    {
+     "name": "stopped_at",
+     "type": {
+      "optional": "number"
+     },
+     "default": null
+    },
+    {
+     "name": "typed",
+     "type": {
+      "optional": "number"
+     },
+     "default": null
+    }
+   ]
+  },
+  "AgentNow": {
+   "doc": "What is the agent's now and not an event, as the home lists it (`agent_now`; AgentNow.from_record of the home's record): its status in the page's words and its state's own code, how its turn stopped or was cut off, what it waits on the person for, its tasks that run, what Esc took back -- the reducer's, read with the runtime's row and what is seen of its process and terminal (step.py's `as_read`), the one the Sidebar shows -- and the runtime's: its queue for the agent's terminal, the sends from Chat as each came, when its process ended, and what its terminal shows.",
+   "fields": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    },
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "doc": "the page's word: running, background, asking, idle, error, closed (data.py's WORDS)"
+    },
+    {
+     "name": "code",
+     "type": "StatusCode",
+     "doc": "the state's own"
+    },
+    {
+     "name": "turn_over",
+     "type": "boolean",
+     "default": true
+    },
+    {
+     "name": "running",
+     "type": "boolean",
+     "default": false,
+     "doc": "at work, or a build running for it"
+    },
+    {
+     "name": "stopped",
+     "type": {
+      "optional": "object"
+     },
+     "default": null,
+     "doc": "how its turn stopped short: {kind (interrupted, error), at, text, status}"
+    },
+    {
+     "name": "cut_off",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "doc": "how its turn was cut off: \"esc\", \"closed\" (the state's `stopped`)"
+    },
+    {
+     "name": "cut",
+     "type": {
+      "optional": "number"
+     },
+     "default": null,
+     "doc": "when its newest call was hung up on (Esc), as its turn ran"
+    },
+    {
+     "name": "stop",
+     "type": {
+      "optional": "object"
+     },
+     "default": null,
+     "doc": "how its harness's record says the turn stopped, where that ended it: {how, at, error, status}"
+    },
+    {
+     "name": "failing",
+     "type": {
+      "optional": "object"
+     },
+     "default": null
+    },
+    {
+     "name": "asking",
+     "type": {
+      "optional": "object"
+     },
+     "default": null
+    },
+    {
+     "name": "background",
+     "type": {
+      "list": "object"
+     },
+     "default": []
+    },
+    {
+     "name": "taken_back",
+     "type": {
+      "optional": "object"
+     },
+     "default": null,
+     "doc": "the message Esc took back into its harness's box: {text, at, since}"
+    },
+    {
+     "name": "queued",
+     "type": {
+      "list": "string"
+     },
+     "default": [],
+     "doc": "the runtime's queue for its terminal"
+    },
+    {
+     "name": "sent",
+     "type": {
+      "list": "object"
+     },
+     "default": [],
+     "doc": "the messages sent from Chat, as the runtime had each: {cid, text, at}"
+    },
+    {
+     "name": "ended",
+     "type": "number",
+     "default": 0.0,
+     "doc": "when the runtime's process for it last ended (0: never)"
+    },
+    {
+     "name": "terminal",
+     "type": "AgentTerminal",
+     "default": {
+      "open": false,
+      "shown": null,
+      "box": null,
+      "stopped_at": null,
+      "typed": null
+     }
+    },
+    {
+     "name": "harness",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "doc": "the harness it runs on, as its calls named it (None: none named)"
+    },
+    {
+     "name": "esc_takes_back",
+     "type": "boolean",
+     "default": false,
+     "doc": "its harness puts a message Esc stopped before any of its answer back in its box (harness_kit's esc_takes_back)"
+    },
+    {
+     "name": "queue_ends_with_process",
+     "type": "boolean",
+     "default": false,
+     "doc": "the messages its harness holds for its turn's end go with its process (harness_kit's queue_ends_with_process)"
+    }
+   ]
+  },
+  "Harness": {
+   "doc": "A harness an agent can run on here (`harnesses`): one the home can start -- ag's config.toml has an entry for it whose command is on the PATH.",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string",
+     "doc": "what StartSpec's `harness` names it"
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "doc": "what the user calls it"
+    },
+    {
+     "name": "default",
+     "type": "boolean",
+     "default": false,
+     "doc": "the one an agent starts on when its StartSpec names none (\"\")"
+    },
+    {
+     "name": "terminal",
+     "type": "boolean",
+     "default": true,
+     "doc": "it runs in a terminal here, its own screen"
+    },
+    {
+     "name": "headless",
+     "type": "boolean",
+     "default": false,
+     "doc": "it has a headless mode (Driver.HEADLESS)"
+    }
+   ]
+  },
+  "ToolServer": {
+   "doc": "A tool server the application gives the agents it starts: an MCP server, or, for a harness that takes none, what its agent is told instead.",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "url",
+     "type": "string",
+     "doc": "an MCP server; the agent layer adds the agent's token to its calls"
+    },
+    {
+     "name": "instead",
+     "type": "string",
+     "default": "",
+     "doc": "what an agent whose harness takes no MCP server is told instead: how to reach the same tools another way (its shell's commands)"
+    }
+   ]
+  },
+  "Hook": {
+   "doc": "What an agent's harness runs at a point of its own (`when`): a url asked, or a command run, with what the harness says of it -- an edit's guard (contributions.py's EDIT), which may refuse the edit.",
+   "fields": [
+    {
+     "name": "when",
+     "type": "string",
+     "doc": "e.g. \"pre_tool_use\"; \"edit\" (contributions.py's EDIT)"
+    },
+    {
+     "name": "url",
+     "type": "string",
+     "default": "",
+     "doc": "called with what the harness says of it (an edit's: contributions.py)"
+    },
+    {
+     "name": "command",
+     "type": "string",
+     "default": "",
+     "doc": "or run, what the harness says of it on its stdin (an edit's guard, which may refuse the edit)"
+    }
+   ]
+  },
+  "PollerSpec": {
+   "doc": "A poller the application gives ag for a group: its name, the class ag loads, its arguments.",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "module",
+     "type": "string",
+     "doc": "\"package.module:Class\", loaded as ag loads its plugins"
+    },
+    {
+     "name": "args",
+     "type": "object",
+     "default": {}
+    }
+   ]
+  },
+  "Contributions": {
+   "doc": "What the application layer gives the agents it starts: its tools, its hooks, what their instructions say of it, and its pollers for ag.",
+   "fields": [
+    {
+     "name": "tools",
+     "type": {
+      "list": "ToolServer"
+     },
+     "default": []
+    },
+    {
+     "name": "hooks",
+     "type": {
+      "list": "Hook"
+     },
+     "default": []
+    },
+    {
+     "name": "instructions",
+     "type": "string",
+     "default": ""
+    },
+    {
+     "name": "pollers",
+     "type": {
+      "list": "PollerSpec"
+     },
+     "default": []
+    }
+   ]
+  },
+  "StartSpec": {
+   "doc": "How to start an agent: its group, folder and harness, its model and name, how it runs, its first message, its role (a coordinator over a node of the tree), and what it is given.",
+   "fields": [
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "cwd",
+     "type": "string"
+    },
+    {
+     "name": "harness",
+     "type": "string",
+     "doc": "\"\": the default one (Harness's `default`)"
+    },
+    {
+     "name": "model",
+     "type": {
+      "optional": "string"
+     },
+     "default": null
+    },
+    {
+     "name": "name",
+     "type": {
+      "optional": "string"
+     },
+     "default": null
+    },
+    {
+     "name": "permission_mode",
+     "type": "string",
+     "default": "auto"
+    },
+    {
+     "name": "driver",
+     "type": "Driver",
+     "default": "terminal"
+    },
+    {
+     "name": "message",
+     "type": {
+      "optional": "string"
+     },
+     "default": null
+    },
+    {
+     "name": "role",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "doc": "COORDINATOR"
+    },
+    {
+     "name": "over",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "doc": "a coordinator's node of the tree"
+    },
+    {
+     "name": "alone",
+     "type": "boolean",
+     "default": false,
+     "doc": "in a group of its own from its start, run under `group`"
+    },
+    {
+     "name": "contributions",
+     "type": {
+      "optional": "Contributions"
+     },
+     "default": null
+    }
+   ]
+  },
+  "Started": {
+   "doc": "What `start` answers: the new agent, and the version it appears at.",
+   "fields": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    },
+    {
+     "name": "v",
+     "type": "Version"
+    }
+   ]
+  },
+  "Sent": {
+   "doc": "What `send` answers: the version the message appears at, and whether it waits for the agent's turn to end.",
+   "fields": [
+    {
+     "name": "v",
+     "type": "Version"
+    },
+    {
+     "name": "queued",
+     "type": "boolean",
+     "doc": "waiting for the agent's turn to end"
+    }
+   ]
+  },
+  "Renamed": {
+   "doc": "What `rename` answers: the name as kept, and what came of it in the harness's own store and terminal.",
+   "fields": [
+    {
+     "name": "v",
+     "type": "Version"
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "doc": "the name as it is kept: one line, its spaces single"
+    },
+    {
+     "name": "store",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "doc": "what was done in the harness's own store, in a few words"
+    },
+    {
+     "name": "error",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "doc": "why it was not given there"
+    },
+    {
+     "name": "terminal",
+     "type": "boolean",
+     "default": false,
+     "doc": "held for its terminal, typed there once its turn is over"
+    }
+   ]
+  },
+  "ModelSet": {
+   "doc": "What `set_model` answers: the version, and what ag says the model now runs on.",
+   "fields": [
+    {
+     "name": "v",
+     "type": "Version"
+    },
+    {
+     "name": "said",
+     "type": "string",
+     "default": "",
+     "doc": "what ag says the model now runs on, in its words"
+    }
+   ]
+  },
+  "Change": {
+   "doc": "One change in the `changes` feed: a record of a kind (an agent, a group, a folder, a job) set or deleted, at a version.",
+   "fields": [
+    {
+     "name": "v",
+     "type": "Version"
+    },
+    {
+     "name": "kind",
+     "type": "string",
+     "doc": "\"agent\", \"group\", \"folder\", \"job\""
+    },
+    {
+     "name": "id",
+     "type": "string"
+    },
+    {
+     "name": "set",
+     "type": "object",
+     "default": {}
+    },
+    {
+     "name": "deleted",
+     "type": "boolean",
+     "default": false
+    }
+   ]
+  },
+  "Event": {
+   "doc": "One event of ag's log: its row, type, time, the agent whose channel it is in, its text and payload, and the properties ag keeps beside it -- and, as `events` answers it, a conversation's event as its harness's rules read it (`parts`) and where its bodies were cut (`cut`).",
+   "fields": [
+    {
+     "name": "row",
+     "type": "integer"
+    },
+    {
+     "name": "type",
+     "type": "string"
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "agent",
+     "type": {
+      "optional": "AgentId"
+     }
+    },
+    {
+     "name": "text",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "payload",
+     "type": "any",
+     "default": null
+    },
+    {
+     "name": "properties",
+     "type": "object",
+     "default": {},
+     "doc": "kept beside it by ag: its channel, an app's own, ..."
+    },
+    {
+     "name": "parts",
+     "type": {
+      "list": "object"
+     },
+     "default": [],
+     "doc": "a conversation's event as its harness's rules read it (data.py's `parts`): each {kind: text, thinking, call, result or note, ...}; none for a record, or where not read (`app_events`)"
+    },
+    {
+     "name": "cut",
+     "type": {
+      "list": "Cut"
+     },
+     "default": [],
+     "doc": "where `events` cut its bodies to a preview: fetched whole by `event_body`"
+    },
+    {
+     "name": "reading",
+     "type": "object",
+     "default": {},
+     "doc": "what the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's {ags, changed, trees} (readings.py's touch_reading); {} for none"
+    }
+   ]
+  },
+  "Cut": {
+   "doc": "Where `events` cut a body of an event to its preview: its path in the event (keys and indexes: [\"parts\", 3, \"text\"]), its whole size (a string's characters, a list's items) and how much of it was kept. `event_body` answers it whole.",
+   "fields": [
+    {
+     "name": "path",
+     "type": {
+      "list": "any"
+     }
+    },
+    {
+     "name": "size",
+     "type": "integer"
+    },
+    {
+     "name": "kept",
+     "type": "integer"
+    }
+   ]
+  },
+  "Withdrawn": {
+   "doc": "An event of the agent's ag withdrew: stored for a model call hung up on (Esc) and not sent again -- in no context since. `read`: the call's read (None: not known); `at`: when.",
+   "fields": [
+    {
+     "name": "row",
+     "type": "integer"
+    },
+    {
+     "name": "read",
+     "type": {
+      "optional": "integer"
+     },
+     "default": null
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "number"
+     },
+     "default": null
+    }
+   ]
+  },
+  "Read": {
+   "doc": "One model call of the agent's, as ag's read log has it: its id, when ag read its context, and the row of the event it answered (the newest it carried).",
+   "fields": [
+    {
+     "name": "id",
+     "type": "integer"
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "row",
+     "type": {
+      "optional": "integer"
+     },
+     "default": null
+    }
+   ]
+  },
+  "EventPage": {
+   "doc": "A page of an agent's events (`events`): those from row `first` on, oldest first; `next` the cursor -- every event of the agent from `first` to it is in this page -- and `more` whether more came before the page's end (past its limit: read on from `next`); `newest` the database's newest row when it was read, which bounds it; `remade` a database with fewer rows than the cursor (made again: read it from its start). With them what changes in place, whole: the agent's events withdrawn now; and its model calls after the read cursor asked (`reads_next` the cursor on, `reads_more` more past the limit).",
+   "fields": [
+    {
+     "name": "events",
+     "type": {
+      "list": "Event"
+     }
+    },
+    {
+     "name": "first",
+     "type": "integer"
+    },
+    {
+     "name": "next",
+     "type": "integer"
+    },
+    {
+     "name": "more",
+     "type": "boolean",
+     "default": false
+    },
+    {
+     "name": "newest",
+     "type": "integer",
+     "default": 0
+    },
+    {
+     "name": "remade",
+     "type": "boolean",
+     "default": false
+    },
+    {
+     "name": "withdrawn",
+     "type": {
+      "list": "Withdrawn"
+     },
+     "default": []
+    },
+    {
+     "name": "reads",
+     "type": {
+      "list": "Read"
+     },
+     "default": []
+    },
+    {
+     "name": "reads_next",
+     "type": "integer",
+     "default": 0
+    },
+    {
+     "name": "reads_more",
+     "type": "boolean",
+     "default": false
+    }
+   ]
+  },
+  "Ring": {
+   "doc": "A change rung on the agent layer's hub (the `rings` feed): of `group` (None: of any), for `agent` (None: of any of its agents), `what` it was -- \"list\" (what the list shows besides its agents' records), \"file\" (a group's files), what ag wrote (\"events\", \"counts\", ...), or \"\" (the agent layer's own) -- at version `v`.",
+   "fields": [
+    {
+     "name": "v",
+     "type": "Version"
+    },
+    {
+     "name": "group",
+     "type": {
+      "optional": "string"
+     },
+     "default": null
+    },
+    {
+     "name": "agent",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null
+    },
+    {
+     "name": "what",
+     "type": "string",
+     "default": ""
+    }
+   ]
+  },
+  "Node": {
+   "doc": "One node of the organization tree: everything, a folder of groups, a group, a folder in a group, an agent -- its children, and the coordinator over it, if one is.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "doc": "\"all\", \"groups:<id>\", \"group:<name>\", \"folder:<id>\", \"agent:<id>\""
+    },
+    {
+     "name": "kind",
+     "type": "NodeKind"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "children",
+     "type": {
+      "list": "Node"
+     },
+     "default": []
+    },
+    {
+     "name": "coordinator",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null
+    }
+   ]
+  },
+  "App": {
+   "doc": "An app the application runs.",
+   "frozen": true,
+   "fields": [
+    {
+     "name": "name",
+     "type": "string",
+     "doc": "what an agent's role and `ag actors new --<name>` call it"
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "doc": "what the user calls it (its manifest's label)"
+    },
+    {
+     "name": "starts_agent",
+     "type": "boolean",
+     "doc": "it starts an agent of its own: one `ag actors new --<name>` may ask for"
+    },
+    {
+     "name": "about",
+     "type": "string",
+     "default": "",
+     "doc": "what it is, in its own words (its manifest's description): `ag actors apps`"
+    }
+   ]
+  },
+  "AppInstance": {
+   "doc": "One opened copy of an app, in a group.",
+   "frozen": true,
+   "fields": [
+    {
+     "name": "id",
+     "type": "string"
+    },
+    {
+     "name": "app",
+     "type": "string",
+     "doc": "the app's name"
+    },
+    {
+     "name": "title",
+     "type": "string",
+     "doc": "what the user named it, else its own title (\"\" none)"
+    },
+    {
+     "name": "directory",
+     "type": {
+      "optional": "string"
+     },
+     "doc": "what it works on, where it has one"
+    },
+    {
+     "name": "shown",
+     "type": "string",
+     "doc": "as an agent reads it: its app's label, its name and its id"
+    },
+    {
+     "name": "used_by",
+     "type": "string",
+     "doc": "who may use it, as agents are told (\"the agents in its task\")"
+    },
+    {
+     "name": "one_per_group",
+     "type": "boolean",
+     "doc": "a group has one at most: it is the group's, and stays with it"
+    }
+   ]
+  },
+  "AppAgent": {
+   "doc": "A new instance of an app, and the agent it started to work with it.",
+   "frozen": true,
+   "fields": [
+    {
+     "name": "agent",
+     "type": "string",
+     "doc": "the agent's id: its session's"
+    },
+    {
+     "name": "instance",
+     "type": "string",
+     "doc": "the instance's id"
+    },
+    {
+     "name": "directory",
+     "type": {
+      "optional": "string"
+     },
+     "doc": "what the instance works on"
+    }
+   ]
+  },
+  "GroupMade": {
+   "doc": "A new group, made after what the user called it (a folder made a group of its own, or one made on the list): `group` its name as ag took it, `title` what the user called it -- the same, where ag took that.",
+   "tag": "group_made",
+   "frozen": true,
+   "fields": [
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "title",
+     "type": "string"
+    }
+   ]
+  },
+  "AgentsMoved": {
+   "doc": "Agents moved from the group `source` into `group`: by a move, a folder made a group of its own, an agent taken out of every group (`group` its group of one, \"self:<channel>\") or back. The rest of each one's task went with it, and the apps of its task or folder. Told once ag's records and the agent layer's own rows have them in `group`.",
+   "tag": "agents_moved",
+   "frozen": true,
+   "fields": [
+    {
+     "name": "source",
+     "type": "string"
+    },
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "items",
+     "type": {
+      "list": "string"
+     },
+     "doc": "all that moved: agents by channel, app instances as \"app:<id>\" (none closed)"
+    },
+    {
+     "name": "agents",
+     "type": {
+      "list": "string"
+     },
+     "doc": "the agents among them"
+    },
+    {
+     "name": "apps",
+     "type": {
+      "list": "string"
+     },
+     "doc": "the app instances that went with them, `group`'s now (by id)"
+    },
+    {
+     "name": "replaced",
+     "type": {
+      "map": "string"
+     },
+     "default": {},
+     "doc": "instances not moved but closed, each for `group`'s own one of its app (a group has one at most): {closed: kept} -- the agents that moved and used the closed one work with the kept one from now on"
+    },
+    {
+     "name": "own_agents",
+     "type": {
+      "map": {
+       "list": "string"
+      }
+     },
+     "default": {},
+     "doc": "of each instance closed, the agents it started among those that moved: their roles name the kept one already"
+    }
+   ]
+  },
+  "GroupMerged": {
+   "doc": "The group `source` merged into `group`: a folder of it now (`folder`), every agent of it `group`'s, its apps moved or closed for `group`'s own one (`replaced`, as AgentsMoved's), and `source` gone from the list.",
+   "tag": "group_merged",
+   "frozen": true,
+   "fields": [
+    {
+     "name": "source",
+     "type": "string"
+    },
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "folder",
+     "type": "integer"
+    },
+    {
+     "name": "agents",
+     "type": {
+      "list": "string"
+     }
+    },
+    {
+     "name": "apps",
+     "type": {
+      "list": "string"
+     }
+    },
+    {
+     "name": "replaced",
+     "type": {
+      "map": "string"
+     },
+     "default": {}
+    },
+    {
+     "name": "own_agents",
+     "type": {
+      "map": {
+       "list": "string"
+      }
+     },
+     "default": {}
+    }
+   ]
+  },
+  "GroupChange": {
+   "doc": "what a change of groups did, told with the application's `groups_changed`: one of these, each naming itself by its tag",
+   "union": [
+    "GroupMade",
+    "AgentsMoved",
+    "GroupMerged"
+   ]
+  }
+ },
+ "calls": {
+  "start": {
+   "group": "agents",
+   "doc": "A new agent, started as `spec` says (a coordinator: role \"coordinator\", `over` its node of the tree).",
+   "params": [
+    {
+     "name": "spec",
+     "type": "StartSpec"
+    }
+   ],
+   "returns": "Started"
+  },
+  "send": {
+   "group": "agents",
+   "doc": "A message to the agent: now if its turn is over, else queued for when it is. `sender`: another agent's id or an app's name, which the agent is told. `cid`: the message's id, as the caller knows it. `group`: the group of an agent not started here, taken in to be messaged. A terminal the message opens: `cols` x `rows`, `fullscreen` as `open_terminal` takes it (None: as its harness runs best).",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    },
+    {
+     "name": "text",
+     "type": "string"
+    },
+    {
+     "name": "sender",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "cid",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "group",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "cols",
+     "type": "integer",
+     "default": 120,
+     "keyword": true
+    },
+    {
+     "name": "rows",
+     "type": "integer",
+     "default": 32,
+     "keyword": true
+    },
+    {
+     "name": "fullscreen",
+     "type": {
+      "optional": "boolean"
+     },
+     "default": false,
+     "keyword": true
+    }
+   ],
+   "returns": "Sent"
+  },
+  "stop": {
+   "group": "agents",
+   "doc": "Its turn stopped (Esc); an idle agent's process ended.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    }
+   ],
+   "returns": "Version"
+  },
+  "answer": {
+   "group": "agents",
+   "doc": "What it asks (its `asking`, the one whose id is `ask_id`) answered with `choice`: a question's answers, a plan taken or not, a permission given or not, a menu's option picked.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    },
+    {
+     "name": "ask_id",
+     "type": "string"
+    },
+    {
+     "name": "choice",
+     "type": "object"
+    }
+   ],
+   "returns": "Version"
+  },
+  "close": {
+   "group": "agents",
+   "served": false,
+   "doc": "Closed: its process ended, and none wanted until it is opened again (`reopen`); kept in the list's Closed.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    }
+   ],
+   "returns": "Version"
+  },
+  "reopen": {
+   "group": "agents",
+   "served": false,
+   "doc": "A closed agent open again: its process started anew on its conversation.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    }
+   ],
+   "returns": "Version"
+  },
+  "discard": {
+   "group": "agents",
+   "doc": "An agent that never started, forgotten.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    }
+   ],
+   "returns": "Version"
+  },
+  "rename": {
+   "group": "agents",
+   "doc": "Its name, here and inside its harness: what came of it there.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "group",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "harness",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "cwd",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "Renamed"
+  },
+  "agents": {
+   "group": "agents",
+   "served": false,
+   "doc": "The agents, as a list shows them: `group`'s (None: every group's), the closed ones with `closed`, a page of them at a time (`page`).",
+   "params": [
+    {
+     "name": "group",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "closed",
+     "type": "boolean",
+     "default": false,
+     "keyword": true
+    },
+    {
+     "name": "page",
+     "type": {
+      "optional": "integer"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": {
+    "list": "AgentSummary"
+   }
+  },
+  "state": {
+   "group": "agents",
+   "doc": "What the agent is doing now (`state`'s reducer over ag's log), at the version it was at. NotFound: no such agent.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    }
+   ],
+   "returns": "ActorState"
+  },
+  "agent_now": {
+   "group": "agents",
+   "doc": "What is the agent's now and not an event (`AgentNow`): its record as the home lists it, read for it alone (data.py's `actors`) -- the status the Sidebar shows -- and the runtime's queue and terminal. NotFound: the home lists no such agent of the group.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    },
+    {
+     "name": "group",
+     "type": "string",
+     "keyword": true
+    }
+   ],
+   "returns": "AgentNow"
+  },
+  "detail": {
+   "group": "agents",
+   "doc": "Its model calls and the context each was given. `group`: as the history calls' -- the group the caller names the agent under, whose log holds it.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    },
+    {
+     "name": "group",
+     "type": "string",
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "harnesses": {
+   "group": "agents",
+   "doc": "The harnesses an agent can run on here, and what is known of each: the default first.",
+   "params": [],
+   "returns": {
+    "list": "Harness"
+   }
+  },
+  "models": {
+   "group": "agents",
+   "doc": "The models a new agent of the harness can run on: {models: [{slug, name, description}], default}.",
+   "params": [
+    {
+     "name": "harness",
+     "type": "string"
+    }
+   ],
+   "returns": "object"
+  },
+  "open_terminal": {
+   "group": "terminal",
+   "doc": "The agent's own terminal, started if it has none: its id, for `type`, `resize` and `output`. `group`: as `send`'s, the group of an agent not started here, taken in to be opened.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    },
+    {
+     "name": "cols",
+     "type": "integer"
+    },
+    {
+     "name": "rows",
+     "type": "integer"
+    },
+    {
+     "name": "fullscreen",
+     "type": "boolean",
+     "default": false,
+     "keyword": true
+    },
+    {
+     "name": "group",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "string"
+  },
+  "type": {
+   "group": "terminal",
+   "doc": "What was typed, as typed (sessions.py's `type`: a key that stops a turn held while the platform's own keys go in). `data` is UTF-8, the page's keys as it sends them.",
+   "params": [
+    {
+     "name": "terminal",
+     "type": "string"
+    },
+    {
+     "name": "data",
+     "type": "bytes"
+    }
+   ],
+   "returns": "null"
+  },
+  "resize": {
+   "group": "terminal",
+   "doc": "Its process told its new size (sessions.py's `resize`).",
+   "params": [
+    {
+     "name": "terminal",
+     "type": "string"
+    },
+    {
+     "name": "cols",
+     "type": "integer"
+    },
+    {
+     "name": "rows",
+     "type": "integer"
+    }
+   ],
+   "returns": "null"
+  },
+  "output": {
+   "group": "terminal",
+   "served": false,
+   "doc": "What the terminal prints, from what it shows now.",
+   "params": [
+    {
+     "name": "terminal",
+     "type": "string"
+    }
+   ],
+   "returns": "bytes",
+   "feed": true
+  },
+  "tree": {
+   "group": "organization",
+   "served": false,
+   "doc": "The organization tree: everything, its folders of groups, their groups, each group's folders and agents, and the coordinator over each node that has one.",
+   "params": [],
+   "returns": "Node"
+  },
+  "make_group": {
+   "group": "organization",
+   "doc": "A new group -> {group: its name, title}. `as_title`: `name` is what the reader calls it, the group named after it as ag takes a name, in the folder of groups `under` (None: the list's top).",
+   "params": [
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "as_title",
+     "type": "boolean",
+     "default": false,
+     "keyword": true
+    },
+    {
+     "name": "under",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "rename_group": {
+   "group": "organization",
+   "served": false,
+   "doc": "The group called `to` from now on.",
+   "params": [
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "to",
+     "type": "string"
+    }
+   ],
+   "returns": "Version"
+  },
+  "merge_groups": {
+   "group": "organization",
+   "doc": "`source` made a folder of `into`, in its folder `to_folder` (None: its top), everything of it going too -> what moved. `into` None: the group whose folder `source` is placed in, there.",
+   "params": [
+    {
+     "name": "source",
+     "type": "string"
+    },
+    {
+     "name": "into",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "to_folder",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "split_group": {
+   "group": "organization",
+   "doc": "A group of its own made of the group's folder `folder`, or of one of its agents (on its own) -> what moved. `here`: placed where it was, in the group's folder. `into` None: named after what it is made of.",
+   "params": [
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "agents",
+     "type": {
+      "list": "AgentId"
+     }
+    },
+    {
+     "name": "into",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "folder",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "here",
+     "type": "boolean",
+     "default": false,
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "move": {
+   "group": "organization",
+   "doc": "The agents of the group `source` -- and every agent in its folder `folder`, the folder going too -- moved to `group`, in its folder `to_folder` (None: its top), each with the rest of its task -> what moved.",
+   "params": [
+    {
+     "name": "agents",
+     "type": {
+      "list": "AgentId"
+     }
+    },
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "source",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "folder",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "to_folder",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "make_folder": {
+   "group": "organization",
+   "doc": "A folder under the node `parent`: a group's, or a folder of groups -> its id.",
+   "params": [
+    {
+     "name": "parent",
+     "type": "string"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "group",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "integer"
+  },
+  "rename_folder": {
+   "group": "organization",
+   "doc": "The folder (\"folder:<id>\" of `group`, or \"groups:<id>\") named `name`, what is in it still in it.",
+   "params": [
+    {
+     "name": "folder",
+     "type": "string"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "group",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "Version"
+  },
+  "move_folder": {
+   "group": "organization",
+   "doc": "The folder, and all in it, put under the node `parent`: a folder in a group (\"folder:<id>\" of `group`) at the group's top (\"group:<name>\") or in another of its folders; a folder of groups (\"groups:<id>\") at the list's top (\"all\") or in another.",
+   "params": [
+    {
+     "name": "folder",
+     "type": "string"
+    },
+    {
+     "name": "parent",
+     "type": "string"
+    },
+    {
+     "name": "group",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "Version"
+  },
+  "close_folder": {
+   "group": "organization",
+   "doc": "The folder closed, and every agent in it -> the agents in it left open, each {channel, why}.",
+   "params": [
+    {
+     "name": "folder",
+     "type": "string"
+    },
+    {
+     "name": "group",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": {
+    "list": "object"
+   }
+  },
+  "file": {
+   "group": "organization",
+   "doc": "The agents put in the folder; None: at their group's top. `groups`: groups, put in a folder of groups (\"all\": the list's top).",
+   "params": [
+    {
+     "name": "agents",
+     "type": {
+      "list": "AgentId"
+     }
+    },
+    {
+     "name": "folder",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "group",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "groups",
+     "type": {
+      "list": "string"
+     },
+     "default": [],
+     "keyword": true
+    }
+   ],
+   "returns": "Version"
+  },
+  "events": {
+   "group": "history",
+   "doc": "A page of the agent's events (`EventPage`; galaxia/agents/view/events.py): after row `after` (its cursor) and before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`, `limit` at most -- or from the `turns`-th newest message that opens a turn (a long session's first read: its latest turns' rows), where that is later. Each event as it was stored, a conversation's as its harness's rules read it (`parts`; its text and payload too with `stored`), every body longer than `preview` characters cut to it (None: none), but the user's and the model's words and its thinking. With them the agent's events withdrawn now, and its model calls after read `reads_after` (-1: from the one before the page's first row; None: none). Read in the session's directory `cwd`, each call's reading of files too (`files` in its parts, a file touch's `reading`). `calls`: the file touches of these calls alone, wherever they were stored. `group`: as the history calls'.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    },
+    {
+     "name": "group",
+     "type": "string",
+     "keyword": true
+    },
+    {
+     "name": "after",
+     "type": "integer",
+     "default": 0,
+     "keyword": true
+    },
+    {
+     "name": "before",
+     "type": {
+      "optional": "integer"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "types",
+     "type": {
+      "optional": {
+       "list": "string"
+      }
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "skip",
+     "type": {
+      "optional": {
+       "list": "string"
+      }
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "turns",
+     "type": {
+      "optional": "integer"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "limit",
+     "type": "integer",
+     "default": 2000,
+     "keyword": true
+    },
+    {
+     "name": "preview",
+     "type": {
+      "optional": "integer"
+     },
+     "default": 4000,
+     "keyword": true
+    },
+    {
+     "name": "stored",
+     "type": "boolean",
+     "default": false,
+     "keyword": true
+    },
+    {
+     "name": "reads_after",
+     "type": {
+      "optional": "integer"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "cwd",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "calls",
+     "type": {
+      "optional": {
+       "list": "string"
+      }
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "EventPage"
+  },
+  "event_body": {
+   "group": "history",
+   "doc": "One body of the agent's event of row `row`, whole: the value at `path` in it (a Cut's), as `events` has it with nothing cut. NotFound: no such event of the agent, or nothing there.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    },
+    {
+     "name": "row",
+     "type": "integer"
+    },
+    {
+     "name": "path",
+     "type": {
+      "list": "any"
+     }
+    },
+    {
+     "name": "group",
+     "type": "string",
+     "keyword": true
+    }
+   ],
+   "returns": "any"
+  },
+  "event": {
+   "group": "history",
+   "served": false,
+   "doc": "One event of ag's log, by its row. NotFound: none.",
+   "params": [
+    {
+     "name": "row",
+     "type": "integer"
+    }
+   ],
+   "returns": "Event"
+  },
+  "transcript": {
+   "group": "history",
+   "doc": "data.transcript: its conversation, after row `after` or before row `before`.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    },
+    {
+     "name": "group",
+     "type": "string",
+     "keyword": true
+    },
+    {
+     "name": "after",
+     "type": {
+      "optional": "integer"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "before",
+     "type": {
+      "optional": "integer"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "read": {
+   "group": "history",
+   "doc": "What one model call was given: each item, in order.",
+   "params": [
+    {
+     "name": "read_id",
+     "type": "integer"
+    },
+    {
+     "name": "group",
+     "type": "string",
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "search": {
+   "group": "history",
+   "doc": "The events whose words hold the query: {hits: [{row_id, snippet}], more (there are others)}.",
+   "params": [
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "query",
+     "type": "string"
+    },
+    {
+     "name": "agent",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "image": {
+   "group": "history",
+   "doc": "The image a call's result holds: its media type and its bytes. NotFound: none.",
+   "params": [
+    {
+     "name": "row",
+     "type": "integer"
+    },
+    {
+     "name": "call_id",
+     "type": "string"
+    },
+    {
+     "name": "group",
+     "type": "string",
+     "keyword": true
+    }
+   ],
+   "returns": {
+    "tuple": [
+     "string",
+     "bytes"
+    ]
+   }
+  },
+  "build": {
+   "group": "history",
+   "doc": "The agent's group's policy asked to build its history now: what the policy says came of it (ag's {started}, {running}, {few}, {failed}; {} for a policy that does not build). The build is in the log.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    },
+    {
+     "name": "group",
+     "type": "string",
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "complete": {
+   "group": "history",
+   "doc": "The group's model run over those events (each a row, or a [first, last] run of them) with the instruction (its system message), `request` before the events in its prompt, logged as `purpose`: a job's id, its result in `changes`. Refused: no rows picked of the group's, or too many for one call.",
+   "params": [
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "rows",
+     "type": {
+      "list": "any"
+     }
+    },
+    {
+     "name": "instruction",
+     "type": "string"
+    },
+    {
+     "name": "request",
+     "type": "string",
+     "default": "",
+     "keyword": true
+    },
+    {
+     "name": "purpose",
+     "type": "string",
+     "default": "complete",
+     "keyword": true
+    }
+   ],
+   "returns": "string"
+  },
+  "save_for_harness": {
+   "group": "history",
+   "doc": "What the group's model made of picked history -- an AGENTS.md (\"agents\"), memories (\"memory\"), a skill (\"skill\"): `made` {output, memories, name} -- saved where `harness` reads it, its paths and formats the harness's: `target` \"dir\" (the sessions of `directory`) or \"user\" (every one of this user's). Without `version`, the plan: {files: [{path, action, text}], where, note, home, harness, version}; with the plan's `version`, written -> {saved: [paths], where}. Refused: what can't be saved there, or a file changed since the plan.",
+   "params": [
+    {
+     "name": "kind",
+     "type": "string"
+    },
+    {
+     "name": "made",
+     "type": "object"
+    },
+    {
+     "name": "target",
+     "type": "string"
+    },
+    {
+     "name": "directory",
+     "type": "string",
+     "default": "",
+     "keyword": true
+    },
+    {
+     "name": "harness",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "version",
+     "type": "string",
+     "default": "",
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "app_events": {
+   "group": "app_events",
+   "doc": "The group's events of `types` after row `after`, oldest first, `limit` at most: in `agent`'s channel, in one of `agents`', and with `properties` beside them (an app's instance's: {app, instance}), as many as are given.",
+   "params": [
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "types",
+     "type": {
+      "list": "string"
+     }
+    },
+    {
+     "name": "after",
+     "type": "integer",
+     "default": 0,
+     "keyword": true
+    },
+    {
+     "name": "agent",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "agents",
+     "type": {
+      "optional": {
+       "list": "AgentId"
+      }
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "properties",
+     "type": {
+      "optional": {
+       "map": "string"
+      }
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "limit",
+     "type": {
+      "optional": "integer"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": {
+    "list": "Event"
+   }
+  },
+  "config": {
+   "group": "settings",
+   "doc": "ag's settings (its config.toml): the model its policies call, its policies, its pollers.",
+   "params": [],
+   "returns": "object"
+  },
+  "set_model": {
+   "group": "settings",
+   "doc": "The model ag's policies call, run on `api_base` with the key in the environment variable `key_env` (None: as they are; \"\": none): what ag says it now runs on.",
+   "params": [
+    {
+     "name": "model",
+     "type": "string"
+    },
+    {
+     "name": "api_base",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "key_env",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "ModelSet"
+  },
+  "set_defaults": {
+   "group": "settings",
+   "doc": "What a new group gets -- its policy, its pollers -- and the group ag files a harness it starts into when none is named, each given set in ag's settings as they were read (`version`, as `config` answers it): ag's settings now. Invalid: one ag does not take. Refused: no settings yet, or they changed since they were read.",
+   "params": [
+    {
+     "name": "version",
+     "type": "string"
+    },
+    {
+     "name": "policy",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "pollers",
+     "type": {
+      "optional": {
+       "list": "string"
+      }
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "gatherer",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "save_config": {
+   "group": "settings",
+   "doc": "ag's settings, its config.toml, replaced by `text`, as the reader edited the one they read (`version`): as `config` answers them. Invalid: it does not parse. Refused: it changed since it was read.",
+   "params": [
+    {
+     "name": "text",
+     "type": "string"
+    },
+    {
+     "name": "version",
+     "type": "string"
+    }
+   ],
+   "returns": "object"
+  },
+  "whoami": {
+   "group": "settings",
+   "served": false,
+   "doc": "The agent a token was given to (NotFound: none).",
+   "params": [
+    {
+     "name": "token",
+     "type": "string"
+    }
+   ],
+   "returns": "AgentId"
+  },
+  "contribute": {
+   "group": "settings",
+   "served": false,
+   "doc": "What every agent started from now on is given.",
+   "params": [
+    {
+     "name": "contributions",
+     "type": "Contributions"
+    }
+   ],
+   "returns": "null"
+  },
+  "changes": {
+   "group": "feeds",
+   "doc": "The agents whose state changed after version `since`, each as it is now, oldest change first (one discarded as a deletion); `since` None: every agent listed, a snapshot. A list for now; a feed, every change then each as it comes, once the application follows it (DESIGN.md's plan).",
+   "params": [
+    {
+     "name": "since",
+     "type": {
+      "optional": "Version"
+     },
+     "default": null
+    }
+   ],
+   "returns": {
+    "list": "Change"
+   }
+  },
+  "new_events": {
+   "group": "feeds",
+   "served": false,
+   "doc": "Each event of ag's log after row `after` (of `group`, None: every group's), then each as it is written: a feed.",
+   "params": [
+    {
+     "name": "after",
+     "type": "integer",
+     "keyword": true
+    },
+    {
+     "name": "group",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "Event",
+   "feed": true
+  },
+  "actors_op": {
+   "group": "agents",
+   "transitional": "stage 7",
+   "doc": "What the agent `actor`'s `ag actors <op>` asked, `body` its options: coordination.py's answer.",
+   "params": [
+    {
+     "name": "actor",
+     "type": "string"
+    },
+    {
+     "name": "op",
+     "type": "string"
+    },
+    {
+     "name": "body",
+     "type": "object"
+    }
+   ],
+   "returns": "object"
+  },
+  "home_records": {
+   "group": "agents",
+   "transitional": "stage 4",
+   "doc": "The records of those agents of the group, each with its session, as the home lists them (data.py's `actors`): read for them alone.",
+   "params": [
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "agents",
+     "type": {
+      "list": "AgentId"
+     }
+    }
+   ],
+   "returns": {
+    "list": "object"
+   }
+  },
+  "put_away": {
+   "group": "agents",
+   "transitional": "stage 5",
+   "doc": "The platform's own process for the agent ended as the platform's own end ends it, kept -- shown Idle, and resumed by its next message or terminal -- if nothing was done with it since `unused_since` (sessions.py's `put_away`): whether it was.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    },
+    {
+     "name": "unused_since",
+     "type": "number"
+    }
+   ],
+   "returns": "boolean"
+  },
+  "session": {
+   "group": "agents",
+   "transitional": "stage 5",
+   "doc": "The agent's session, as `sessions` lists it.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    }
+   ],
+   "returns": "object"
+  },
+  "sessions": {
+   "group": "agents",
+   "transitional": "stage 5",
+   "doc": "Every session started from the platform, newest first, as its table has it (sessions.py's `list`).",
+   "params": [],
+   "returns": {
+    "list": "object"
+   }
+  },
+  "output_after": {
+   "group": "terminal",
+   "transitional": "stage 6",
+   "doc": "What the terminal printed after byte `since`, waiting up to `wait` seconds for something (sessions.py's `output`): (those bytes, where they end, whether they start further back than asked -- all that is kept --, its exit code or None). None: it has no terminal. A reading that starts over has a full screen drawn all again by its process (sessions.py's `redraw`), as what is kept may not hold all of it.",
+   "params": [
+    {
+     "name": "terminal",
+     "type": "string"
+    },
+    {
+     "name": "since",
+     "type": "integer"
+    },
+    {
+     "name": "wait",
+     "type": "number",
+     "default": 0.0
+    }
+   ],
+   "returns": {
+    "optional": {
+     "tuple": [
+      "bytes",
+      "integer",
+      "boolean",
+      {
+       "optional": "integer"
+      }
+     ]
+    }
+   }
+  },
+  "delete_folder": {
+   "group": "organization",
+   "transitional": "stage 3",
+   "doc": "The folder (\"folder:<id>\" of `group`, or \"groups:<id>\") gone, what was in it moved up into the one it was in (folders.py's `delete`, gatherer_folders.py's).",
+   "params": [
+    {
+     "name": "folder",
+     "type": "string"
+    },
+    {
+     "name": "group",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "Version"
+  },
+  "folders_in_groups": {
+   "group": "organization",
+   "transitional": "stage 6",
+   "doc": "Every group's folders and what is filed in them, as the home has them (folders.py's `stored`): {group: {folders: [{id, parent, name, closed}], filed: {channel: folder id}}}.",
+   "params": [],
+   "returns": {
+    "map": "object"
+   }
+  },
+  "folders_of_groups": {
+   "group": "organization",
+   "transitional": "stage 6",
+   "doc": "The folders groups are kept in, and the groups in each (gatherer_folders.py's `stored`): {folders: [{id, parent, name}], filed: {group: folder id}}.",
+   "params": [],
+   "returns": "object"
+  },
+  "groups_op": {
+   "group": "organization",
+   "transitional": "stage 7",
+   "doc": "What `ag groups` asked, `body` its `op` and options: group_admin.py's answer, {said: [lines], done, ...}; the list rung once something was done.",
+   "params": [
+    {
+     "name": "body",
+     "type": "object"
+    }
+   ],
+   "returns": "object"
+  },
+  "merge_plan": {
+   "group": "organization",
+   "transitional": "stage 6",
+   "doc": "What `merge_groups` would do, nothing done, for the page to ask first (groups.py's `merge_plan`): {from, to, into, folder: the name it would have, actors, before, apps}.",
+   "params": [
+    {
+     "name": "source",
+     "type": "string"
+    },
+    {
+     "name": "into",
+     "type": "string"
+    },
+    {
+     "name": "to_folder",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "move_plan": {
+   "group": "organization",
+   "transitional": "stage 6",
+   "doc": "What `move` would do, nothing done, for the page to ask first (groups.py's `plan`): {actors, from, to, folder, before, after, apps}.",
+   "params": [
+    {
+     "name": "agents",
+     "type": {
+      "list": "AgentId"
+     }
+    },
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "source",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "folder",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "place_group": {
+   "group": "organization",
+   "transitional": "stage 3",
+   "doc": "groups.py's `place`: the group put in group `to`'s folder `to_folder` (None: its top), keeping its own group; `to` \"\" or None: back at the list's top -> {group, in, folder}.",
+   "params": [
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "to",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "to_folder",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "places": {
+   "group": "organization",
+   "transitional": "stage 6",
+   "doc": "Each group placed in another group's folder (groups.py's `places`): {group: {in, folder}}.",
+   "params": [],
+   "returns": {
+    "map": "object"
+   }
+  },
+  "reopen_folder": {
+   "group": "organization",
+   "transitional": "stage 3",
+   "doc": "A closed folder in a group open again, and the folders in it, its agents as they are (folders.py's `reopen`).",
+   "params": [
+    {
+     "name": "folder",
+     "type": "string"
+    },
+    {
+     "name": "group",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "Version"
+  },
+  "agent_history": {
+   "group": "history",
+   "transitional": "stage 6",
+   "doc": "data.history: the agent's own events from row `first_row` (to `last_row`), each clipped; to its newest, what its model answered that no call has stored yet.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "string"
+    },
+    {
+     "name": "first_row",
+     "type": "integer"
+    },
+    {
+     "name": "last_row",
+     "type": {
+      "optional": "integer"
+     },
+     "default": null
+    },
+    {
+     "name": "group",
+     "type": "string",
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "event_parts": {
+   "group": "history",
+   "transitional": "stage 6",
+   "doc": "history.event: one event as the transcript shows it, in parts.",
+   "params": [
+    {
+     "name": "row",
+     "type": "integer"
+    },
+    {
+     "name": "group",
+     "type": "string",
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "history_text": {
+   "group": "history",
+   "transitional": "stage 6",
+   "doc": "history.render, whole: the events `rows` as one Markdown transcript, by agent, task and turn.",
+   "params": [
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "rows",
+     "type": {
+      "list": "any"
+     }
+    }
+   ],
+   "returns": "string"
+  },
+  "job": {
+   "group": "history",
+   "transitional": "stage 4",
+   "doc": "A `complete` job as it is once it is over, or `wait` seconds have passed (0: now): {id, rows, messages, turns, channels, dirs, tokens, prompt_tokens, running, model, output, error, finished}. NotFound: no such job, or one over long ago.",
+   "params": [
+    {
+     "name": "job_id",
+     "type": "string"
+    },
+    {
+     "name": "wait",
+     "type": "number",
+     "default": 0,
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "outline": {
+   "group": "history",
+   "transitional": "stage 6",
+   "doc": "history.outline: the group's events after row `after` (the agent's only, with one), light; ag's tasks of them, and each agent's latest build.",
+   "params": [
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "agent",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "after",
+     "type": "integer",
+     "default": 0,
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "read_by_kind": {
+   "group": "history",
+   "transitional": "stage 6",
+   "doc": "data.read: what the read put in the context, by kind -- each group's and each name's tokens and items.",
+   "params": [
+    {
+     "name": "read_id",
+     "type": "integer"
+    },
+    {
+     "name": "group",
+     "type": "string",
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "stop_job": {
+   "group": "history",
+   "transitional": "stage 4",
+   "doc": "A `complete` job's process stopped, if it runs: its answer says so (\"stopped\").",
+   "params": [
+    {
+     "name": "job_id",
+     "type": "string"
+    }
+   ],
+   "returns": "null"
+  },
+  "stored_events": {
+   "group": "history",
+   "transitional": "stage 6",
+   "doc": "history.stored: the events `rows` as stored, each payload parsed.",
+   "params": [
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "rows",
+     "type": {
+      "list": "any"
+     }
+    }
+   ],
+   "returns": {
+    "list": "object"
+   }
+  },
+  "group_names": {
+   "group": "app_events",
+   "transitional": "stage 3",
+   "doc": "The home's groups, by name (data.py's `gatherer_names`): each with a log or a config of its own, but those merged into another.",
+   "params": [],
+   "returns": {
+    "list": "string"
+   }
+  },
+  "has_calls": {
+   "group": "app_events",
+   "transitional": "stage 4",
+   "doc": "Whether the agent has made a model call (sessions.py's `_has_calls`): its harness has saved it then.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    },
+    {
+     "name": "group",
+     "type": "string",
+     "keyword": true
+    }
+   ],
+   "returns": "boolean"
+  },
+  "runs_under": {
+   "group": "app_events",
+   "transitional": "stage 3",
+   "doc": "The group ag runs a write of `group`'s under (groups.py's `runs_under`): `group` -- or, an agent on its own's (`self:<id>`), the group it left: ag keeps a log for the home's groups alone.",
+   "params": [
+    {
+     "name": "group",
+     "type": "string"
+    }
+   ],
+   "returns": "string"
+  },
+  "set_role": {
+   "group": "app_events",
+   "transitional": "stage 5",
+   "doc": "The role of an agent the platform started (sessions.py's `set_role`): an app's own agent's, the app and instance it is of, once another app took the instance over.",
+   "params": [
+    {
+     "name": "agent",
+     "type": "AgentId"
+    },
+    {
+     "name": "role",
+     "type": {
+      "optional": "string"
+     }
+    }
+   ],
+   "returns": "Version"
+  },
+  "writers": {
+   "group": "app_events",
+   "transitional": "stage 6",
+   "doc": "The agents that changed a file under any of the directories since `since` (seconds), by the file's path from its directory: [{gatherer, channel, at, how}], each agent's latest change, the latest first (files.py's `writers`).",
+   "params": [
+    {
+     "name": "directories",
+     "type": {
+      "list": "string"
+     }
+    },
+    {
+     "name": "since",
+     "type": "number"
+    }
+   ],
+   "returns": {
+    "map": {
+     "list": "object"
+    }
+   }
+  },
+  "home_agents": {
+   "group": "lifecycle",
+   "transitional": "stage 6",
+   "doc": "Every group and its agents (data.py's `home`), as the agent layer reads them, with no change of groups half made (groups.py's `settled`: one being made waited for, up to SETTLE_SECONDS): what the application folds its own records into, which a change of groups brings along once it has told the application. With each group read, the records of `app_record_types` the app host kept of its instances, oldest first (`app_records`). Then a name held for an agent's terminal is typed there, once its turn is over (`_renames_due`). Refused: the platform's database stayed locked (sqlite's OperationalError), the home not read now.",
+   "params": [
+    {
+     "name": "app_record_types",
+     "type": {
+      "list": "string"
+     },
+     "default": []
+    }
+   ],
+   "returns": "object"
+  },
+  "listening": {
+   "group": "lifecycle",
+   "transitional": "stage 7",
+   "doc": "How the home's changes are known, as the platform says when it starts",
+   "params": [],
+   "returns": "string"
+  },
+  "rings": {
+   "group": "lifecycle",
+   "transitional": "stage 6",
+   "doc": "The agent layer's hub's changes after version `since` (None: from now on), each as it comes, until it shuts down (rings.py's `RingsHub.rings`). Over parts with no hub of rings -- the log's calls alone -- none ever.",
+   "params": [
+    {
+     "name": "since",
+     "type": {
+      "optional": "Version"
+     },
+     "default": null
+    }
+   ],
+   "returns": "Ring",
+   "feed": true
+  },
+  "serve_at": {
+   "group": "lifecycle",
+   "transitional": "stage 7",
+   "doc": "Nothing: where agents' `ag actors` reach the platform (the daemon: the newest application's)",
+   "params": [
+    {
+     "name": "url",
+     "type": "string"
+    }
+   ],
+   "returns": "null"
+  },
+  "shutdown": {
+   "group": "lifecycle",
+   "transitional": "stage 7",
+   "doc": "Nothing: the agent side stopped (listener, fallback, coordination, sessions). Over the socket the client's own: its connection ended, the daemon left running",
+   "params": [],
+   "returns": "null"
+  },
+  "snapshot": {
+   "group": "lifecycle",
+   "transitional": "stage 6",
+   "doc": "The agents' part of a page with no server (data.py's `snapshot`): `home_agents`, every agent over time, its last read's contents. The application folds in its own (application_layer/server/views/home.py).",
+   "params": [
+    {
+     "name": "app_record_types",
+     "type": {
+      "list": "string"
+     },
+     "default": []
+    }
+   ],
+   "returns": {
+    "optional": "object"
+   }
+  },
+  "start_options": {
+   "group": "lifecycle",
+   "transitional": "stage 6",
+   "doc": "What a new agent can start with: permission modes, terminals, harnesses",
+   "params": [],
+   "returns": "object"
+  },
+  "start_watching": {
+   "group": "lifecycle",
+   "transitional": "stage 7",
+   "doc": "Nothing: ag followed (its notifications, the fallback check, older tables made new, the first read). The daemon does it as it starts, and answers the call with nothing",
+   "params": [],
+   "returns": "null"
+  },
+  "tree_text": {
+   "group": "lifecycle",
+   "transitional": "stage 6",
+   "doc": "`platform_ls`: the platform as an agent walks it",
+   "params": [
+    {
+     "name": "actor",
+     "type": "string"
+    },
+    {
+     "name": "where",
+     "type": "string"
+    }
+   ],
+   "returns": "string"
+  }
+ },
+ "services": {
+  "contributions": {
+   "doc": "what the application gives each agent it starts (galaxia/agents/model/contributions.py): asked as an agent is launched",
+   "calls": {
+    "launch": {
+     "doc": "What the session's agent is given at launch (contributions.py's module doc).",
+     "params": [
+      {
+       "name": "session",
+       "type": "object"
+      }
+     ],
+     "returns": "Contributions",
+     "away": "nothing"
+    },
+    "listed": {
+     "doc": "When `server`, one `launch` gave the session, last listed its tools (epoch seconds); None: not yet.",
+     "params": [
+      {
+       "name": "session",
+       "type": "object"
+      },
+      {
+       "name": "server",
+       "type": "ToolServer"
+      }
+     ],
+     "returns": {
+      "optional": "number"
+     },
+     "away": "daemon"
+    }
+   },
+   "events": {
+    "listed": {
+     "doc": "one of the application's tool servers listed its tools to an agent (the server by its url), which the daemon keeps and answers `listed` from",
+     "params": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "at",
+       "type": "number"
+      }
+     ]
+    }
+   }
+  },
+  "application": {
+   "doc": "What coordination asks of the application (application.py's module doc). Every call answers at once; none is the agent layer's to retry.",
+   "calls": {
+    "group_titles": {
+     "doc": "{group: the user's title for it}, of the groups given one.",
+     "params": [],
+     "returns": {
+      "map": "string"
+     },
+     "away": "last"
+    },
+    "give_title": {
+     "doc": "The group called `title` by the user from now on, as an agent's `ag groups rename` asks (\"\" takes it back).",
+     "params": [
+      {
+       "name": "group",
+       "type": "string"
+      },
+      {
+       "name": "title",
+       "type": "string"
+      }
+     ],
+     "returns": "null",
+     "away": "queue"
+    },
+    "saved": {
+     "doc": "{agent: when it was saved}, of the group's agents the user saved for later -- each by the channel it was saved as: its own, or the one it was started under.",
+     "params": [
+      {
+       "name": "group",
+       "type": "string"
+      }
+     ],
+     "returns": {
+      "map": "string"
+     },
+     "away": "last"
+    },
+    "save": {
+     "doc": "The agent saved for later, as the bookmark in the list saves one (kept from when it first was).",
+     "params": [
+      {
+       "name": "group",
+       "type": "string"
+      },
+      {
+       "name": "agent",
+       "type": "string"
+      }
+     ],
+     "returns": "null",
+     "away": "queue"
+    },
+    "unsave": {
+     "doc": "The agent no longer saved for later.",
+     "params": [
+      {
+       "name": "group",
+       "type": "string"
+      },
+      {
+       "name": "agent",
+       "type": "string"
+      }
+     ],
+     "returns": "null",
+     "away": "queue"
+    },
+    "tasks": {
+     "doc": "The group's tasks: {tasks: [{id, name}] (oldest first), tasked: {item: its task's id}} -- an item an agent's channel, or an app's instance as \"app:<its id>\"; a task is two items or more.",
+     "params": [
+      {
+       "name": "group",
+       "type": "string"
+      }
+     ],
+     "returns": "object",
+     "away": "last"
+    },
+    "runs_apps": {
+     "doc": "Whether apps run here at all (a platform serving): without, no app can move or be started.",
+     "params": [],
+     "returns": "boolean",
+     "away": "last"
+    },
+    "apps": {
+     "doc": "The apps the application runs, by name.",
+     "params": [],
+     "returns": {
+      "map": "App"
+     },
+     "away": "last"
+    },
+    "app_instances": {
+     "doc": "The group's open app instances, as they were opened.",
+     "params": [
+      {
+       "name": "group",
+       "type": "string"
+      }
+     ],
+     "returns": {
+      "list": "AppInstance"
+     },
+     "away": "last"
+    },
+    "start_app_agent": {
+     "doc": "A new instance of `app` (one that starts an agent of its own) on `cwd`, and its agent in `group`, on `harness` and `model`, named `name` (none: as the app names it), attached to it. Refused, nothing started, for what the app refuses.",
+     "params": [
+      {
+       "name": "app",
+       "type": "string"
+      },
+      {
+       "name": "group",
+       "type": "string"
+      },
+      {
+       "name": "cwd",
+       "type": "string"
+      },
+      {
+       "name": "harness",
+       "type": "string"
+      },
+      {
+       "name": "model",
+       "type": {
+        "optional": "string"
+       }
+      },
+      {
+       "name": "name",
+       "type": {
+        "optional": "string"
+       }
+      }
+     ],
+     "returns": "AppAgent",
+     "away": "refuse"
+    },
+    "groups_changed": {
+     "doc": "A change of groups made (application.py's module doc): the application's own records of what it touched brought along -- a new group's title; of what moved, the attachments it leaves across groups let go, its apps' instances moved (or closed for the other group's own one, whose agents then use that), its saved marks, seen marks, avatars, tasks and task links moved; a group merged away, its title and the rest kept for it alone dropped. Refused for what the application could not do.",
+     "params": [
+      {
+       "name": "change",
+       "type": "GroupChange"
+      }
+     ],
+     "returns": "null",
+     "away": "queue"
+    },
+    "agent_discarded": {
+     "doc": "An agent of `group` that never started, forgotten (AgentAPI's `discard`, or a folder closed with it in it): the application's own records of it gone too -- its saved mark, seen mark, avatar, its place in a task -- as the agent layer's are by then.",
+     "params": [
+      {
+       "name": "group",
+       "type": "string"
+      },
+      {
+       "name": "agent",
+       "type": "string"
+      }
+     ],
+     "returns": "null",
+     "away": "queue"
+    }
+   }
+  }
+ },
+ "daemon": {
+  "doc": "the daemon's own calls, which the application asks of it besides AgentAPI's (galaxia/agents/service.py)",
+  "calls": {
+   "leave": {
+    "doc": "this connection no longer counted: how many others are left (a platform that stops the daemon with it, as the tests' do, stops it only when none is)",
+    "params": [],
+    "returns": "integer"
+   },
+   "version": {
+    "doc": "how far the agent side's `rings` have gone",
+    "params": [],
+    "returns": "Version"
+   }
+  }
+ }
+}

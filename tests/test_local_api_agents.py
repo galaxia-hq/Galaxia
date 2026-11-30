@@ -1,4 +1,4 @@
-"""LocalAgentAPI's agents (agent_layer/api/local/agents.py): each call done with today's sessions, groups, names and
+"""LocalAgentAPI's agents (galaxia/agents/api/local/agents.py): each call done with today's sessions, groups, names and
 coordinator agents, its refusals AgentAPI's, and the transitional calls today's routes and saved.py read. A fake ag
 answers each message (test_platform_sessions.py's); no real agent runs."""
 
@@ -15,13 +15,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.claude.facts import ClaudeCode  # noqa: E402
-from agent_layer.api import COORDINATOR, Harness, NotFound, Refused, Renamed, Sent, StartSpec, Started  # noqa: E402
-from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.api import COORDINATOR, Harness, NotFound, Refused, Renamed, Sent, StartSpec, Started  # noqa: E402
+from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.records import Agent  # noqa: E402
-from agent_layer.coordination import coordination, groups  # noqa: E402
-from agent_layer.log import data  # noqa: E402
-from agent_layer.runtime import sessions  # noqa: E402
-from agent_layer.state import live  # noqa: E402
+from galaxia.agents.coordination import coordination, groups  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.state import live  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 
 

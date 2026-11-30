@@ -45,7 +45,7 @@ import sys
 import time
 from typing import Any, Callable, Dict, Optional
 
-from agent_layer.api import AgentAPIError, AgentNow, NotFound
+from galaxia.agents.api import AgentAPIError, AgentNow, NotFound
 from galaxia_interface.protocol import Streamed
 
 from application_layer.server.app_backend import AppError

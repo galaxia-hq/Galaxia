@@ -56,7 +56,7 @@ def merge_lab() -> None:
     folder LAB_FOLDER, and every group's database made the home's one by ag's own merge (`ag home merge`), which then
     lists each group's actors as those of its group, and lets them move between groups."""
     from ag.ag_harness.home.__main__ import main as ag_home
-    from agent_layer.coordination import folders
+    from galaxia.agents.coordination import folders
     homes.add_group(LAB, LAB_ACTORS, LAB_CWD)
     folders.file(LAB, [LAB_ACTORS[1][0]], folders.make(LAB, LAB_FOLDER))   # (the folders copied in once merged)
     if ag_home(["merge"]) != 0:
@@ -82,7 +82,7 @@ def snapshot_to(out: str) -> None:
         build(os.path.join(tmp, "home"))
         from application_layer.server import server
         from application_layer.server.views import home as views_home
-        from agent_layer.api import local, loopback
+        from galaxia.agents.api import local, loopback
         with unittest.mock.patch("time.time", lambda: NOW):          # as `galaxia --out` reads it
             text = server.page(views_home.snapshot(loopback.chosen(local.alone())))
         with open(out, "w", encoding="utf-8") as fh:

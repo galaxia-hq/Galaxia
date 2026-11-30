@@ -10,7 +10,7 @@ import unittest
 import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from agent_layer.coordination import folders, gatherer_folders  # noqa: E402
+from galaxia.agents.coordination import folders, gatherer_folders  # noqa: E402
 from galaxia.agents.store import merged as merges  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from galaxia.agents.store import agents as agents_table  # noqa: E402
@@ -19,7 +19,7 @@ from galaxia.agents.store import home as platform_home  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: Where the modules that keep agent.db's tables are: the agent layer and its kit for the home, store.py's (the
 #: application keeps its own in a database of its own: application_layer/server/store.py).
-PACKAGES = ("agent_layer", os.path.join("galaxia", "agents"))
+PACKAGES = (os.path.join("galaxia", "agents"),)
 #: The tables agent branches kept (removed since), as a home from before has them: left as they are -- another
 #: platform on the same home may still keep them -- never read, moved, merged or discarded here.
 BRANCH_TABLES = """CREATE TABLE IF NOT EXISTS projects (
@@ -109,7 +109,7 @@ class MadeTest(StoreBase):
             self.assertFalse(store.has(conn, "merged_groups"))   # its table not made yet
 
     def test_a_table_from_before_is_given_the_columns_added_since(self):
-        from agent_layer.runtime import sessions
+        from galaxia.agents.runtime import sessions
         os.makedirs(os.path.dirname(store.path()))            # the agent layer's own folder
         conn = sqlite3.connect(store.path())
         conn.execute(agents_table.SCHEMA[:agents_table.SCHEMA.index(",\n    kept")] + "\n)")   # the columns before `kept`
@@ -134,7 +134,7 @@ class RemadeTest(StoreBase):
     def test_a_file_made_again_at_the_same_path_is_prepared_again_whatever_its_inode_and_schema_version(self):
         """The database deleted and made again at its path, an older table in it: its columns added since are added,
         though the new file has the old one's inode (Linux gives a freed inode out again) and schema version."""
-        from agent_layer.runtime import sessions
+        from galaxia.agents.runtime import sessions
         conn = store.write("sessions")                        # made, and known to this process as prepared
         conn.close()
         st = os.stat(store.path())

@@ -19,16 +19,17 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents import harnesses  # noqa: E402
-from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
-from agent_layer.api import COORDINATOR, Invalid, NotFound, Refused  # noqa: E402
+from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
+from galaxia.agents.api import COORDINATOR, Invalid, NotFound, Refused  # noqa: E402
 from application_layer.server.app_events import EventTypeSpec, PropertySpec  # noqa: E402
-from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from agent_layer.api.local import app_events as local_app_events  # noqa: E402
+from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.api.local import app_events as local_app_events  # noqa: E402
 from application_layer.server import (access, app_agents, app_catalog, app_docs, app_host, app_schedules, livedocs,  # noqa: E402
                           server, task_links, tool_gateway)
-from agent_layer.coordination import groups  # noqa: E402
-from agent_layer.log import data, files  # noqa: E402
-from agent_layer.runtime import sessions  # noqa: E402
+from galaxia.agents.coordination import groups  # noqa: E402
+from galaxia.agents.log import data
+from galaxia.agents.view import files  # noqa: E402
+from galaxia.agents.runtime import sessions  # noqa: E402
 from application_layer.server.app_backend import AppError, Instance  # noqa: E402
 from application_layer.testing.home import HomeBase  # noqa: E402
 from galaxia.agents.store.home import db_path  # noqa: E402
@@ -128,9 +129,9 @@ class AppEventsTest(HostBase):
 
 
 def insert(group, events, *, agent=None, properties=None, types=()):
-    """The agent layer's own write (agent_layer/log/writer.py), as AgentAPI's `insert` did it before step 19 (the apps'
+    """The agent layer's own write (galaxia/agents/log/writer.py), as AgentAPI's `insert` did it before step 19 (the apps'
     are the platform's now: test_log_service.py): under the group ag runs the group's writes under."""
-    from agent_layer.log import writer
+    from galaxia.agents.log import writer
     from galaxia.agents.model.types import plain
     return writer.insert(groups.runs_under(group), list(events),
                          {**(properties or {}), **({"channel": agent} if agent else {})}, plain(list(types)))
@@ -138,7 +139,7 @@ def insert(group, events, *, agent=None, properties=None, types=()):
 
 class InsertTest(HomeBase):
     """The agent layer's writes: what `ag home insert` did, done by its log writer with ag's own code in this process
-    (agent_layer/log/writer.py), under the group ag runs the group's writes under -- the same events, in the order
+    (galaxia/agents/log/writer.py), under the group ag runs the group's writes under -- the same events, in the order
     asked, the doorbell rung after each (no log service here), nothing of ag's database left open."""
 
     def read(self, sql, args=()):
@@ -181,13 +182,13 @@ class InsertTest(HomeBase):
         self.assertEqual([e.properties.get("by") for e in read], [None, "x"])  # an event's own property, declared
 
     def test_what_json_would_not_carry_is_refused(self):
-        from agent_layer.log import writer
+        from galaxia.agents.log import writer
         with self.assertRaisesRegex(ValueError, "not JSON"):
             writer.insert("g", [{"type": "x.y", "payload": {"what": object()}}])
         self.assertEqual(self.stored("x.y"), [])
 
     def test_ag_s_refusal_in_its_own_words(self):
-        from agent_layer.log import writer
+        from galaxia.agents.log import writer
         with self.assertRaisesRegex(writer.NoLog, "no database for gatherer nowhere"):
             insert("nowhere", [{"type": "x.y", "payload": {}}])
         self.assertFalse(os.path.exists(os.path.join(self.home, "gatherers", "nowhere")))   # none made of it
@@ -225,7 +226,7 @@ class InsertTest(HomeBase):
         self.assertEqual([p["batch"] for p in got], [b for b in first for _ in range(5)])
 
     def test_nothing_of_ag_s_database_is_held_between_inserts(self):
-        from agent_layer.log import writer
+        from galaxia.agents.log import writer
         from ag.ag_harness.store import schema
         insert("g", [{"type": "x.y", "payload": {}}])
         opened = []

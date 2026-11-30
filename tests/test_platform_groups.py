@@ -1,4 +1,4 @@
-"""Moving actors and folders from one group to another (agent_layer/coordination/groups.py), in the home's one database:
+"""Moving actors and folders from one group to another (galaxia/agents/coordination/groups.py), in the home's one database:
 a `group` record in each moved actor's channel, then the platform's own rows of them under the group's name."""
 import os
 import sqlite3
@@ -15,12 +15,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ag.ag_harness.store import paths  # noqa: E402
 from application_layer.server import app_notices  # noqa: E402
-from agent_layer.coordination import placement  # noqa: E402
+from galaxia.agents.coordination import placement  # noqa: E402
 from application_layer.server import app_agents, app_host, application_side, saved, server, tasks, titles, tool_gateway  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
-from agent_layer.coordination import coordinators, folders, gatherer_folders, group_admin, groups, naming  # noqa: E402
-from agent_layer.log import data, writer  # noqa: E402
-from agent_layer.runtime import actions, sessions
+from galaxia.agents.coordination import coordinators, folders, gatherer_folders, group_admin, groups, naming  # noqa: E402
+from galaxia.agents.log import data, writer  # noqa: E402
+from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.store import merged as merges  # noqa: E402
 from galaxia.agents.model.records import Agent  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
@@ -29,7 +29,7 @@ from replies import insert  # noqa: E402
 from test_platform_app_host import NOTES, insert_here, write_app  # noqa: E402
 from test_platform_store import BRANCH_TABLES  # noqa: E402
 import test_home_db  # noqa: E402
-from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 
 REAL_INSERT = actions.insert                                      # GroupsTest's tests have it run here instead
 
@@ -419,8 +419,8 @@ class GroupsTest(unittest.TestCase):
     def test_started_on_its_own_from_the_page_with_its_harness_and_permission_mode(self):
         """POST /api/sessions {alone: true}: the harness and permission mode the page names, each where it belongs."""
         import json
-        from agent_layer.api.local import AgentParts, LocalAgentAPI
-        from agent_layer.state import live
+        from galaxia.agents.api.local import AgentParts, LocalAgentAPI
+        from galaxia.agents.state import live
         from application_layer.server.api import sessions as routes
         started = self.sessions_here()
         agents = LocalAgentAPI(AgentParts(sessions=started, hub=live.Hub()))
@@ -437,7 +437,7 @@ class GroupsTest(unittest.TestCase):
         self.assertEqual((row["gatherer"], row["harness"], row["permission_mode"]), ("b", "claude", "plan"))   # in a group too
 
     def test_a_coordinator_agent_over_everything_is_a_group_of_one_reading_every_group(self):
-        from agent_layer.coordination import coordination
+        from galaxia.agents.coordination import coordination
         started = self.sessions_here()
         crew = coordination.Coordination(started, watch=False)
         sid = crew.ensure("all", self.tmp.name, "claude")["session_id"]

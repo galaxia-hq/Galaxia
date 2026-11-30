@@ -19,7 +19,7 @@ from galaxia.agents import harnesses  # noqa: E402
 
 PLATFORM = os.path.join(ROOT, "application_layer", "server")
 #: Where stage 3 moved part of the platform's code: the agent layer's packages, and the home's kit both layers use.
-MOVED_TO = ("agent_layer/log", "agent_layer/state", "agent_layer/runtime", "agent_layer/coordination", "galaxia/agents/store")
+MOVED_TO = ("galaxia/agents/log", "galaxia/agents/state", "galaxia/agents/runtime", "galaxia/agents/coordination", "galaxia/agents/store")
 NAMES = set(harnesses.HARNESSES) | {"agy"}                      # agy: Antigravity's command
 LONG = sorted(n for n in NAMES if len(n) >= 5)                    # named in any text; a short one ("pi") only whole
 LABELS = sorted({h.label for h in harnesses.HARNESSES.values() if h.label})
@@ -31,8 +31,8 @@ MODULE = re.compile(r"(?:harness_kit|harnesses)\.(?:%s)\b|from (?:harness_kit|ga
 
 #: What the platform's code may still say that names a harness, and why it is not a harness's rule: (file, the words).
 ALLOWED = {
-    ("agent_layer/log/data.py", '"codex"'): "the Gatherer model's providers (codex/..., claude-code/...): a model, not a session's harness",
-    ("agent_layer/log/data.py", '"claude-code"'): "the same",
+    ("galaxia/agents/log/data.py", '"codex"'): "the Gatherer model's providers (codex/..., claude-code/...): a model, not a session's harness",
+    ("galaxia/agents/log/data.py", '"claude-code"'): "the same",
     ("frontend/compositor/src/features/settings/AgSettings.tsx", '"claude-code/'): "the Gatherer model's providers: a model, not a session's harness",
     ("frontend/compositor/src/features/settings/AgSettings.tsx", '"codex/'): "the same",
     ("frontend/compositor/src/features/settings/AgSettings.tsx", '"No model set'): "the same, in its note",
@@ -189,11 +189,12 @@ TOY = textwrap.dedent(r'''
             return out
 
     harnesses.register(Toy())
-    from agent_layer.log import data, readings                    # only now: as it loads with the harness there
-    import agent_layer
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(agent_layer.__file__)), "tests"))
+    from galaxia.agents.log import data                              # only now: as it loads with the harness there
+    from galaxia.agents.view import calls as readings
+    import galaxia
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(galaxia.__file__)), "tests"))
     import chat_backend                                           # (a turn's files: Chat's backend's, its pages read here)
-    from agent_layer.runtime import sessions
+    from galaxia.agents.runtime import sessions
     from galaxia.agents.store import home
 
     tmp = os.environ["TOY_TMP"]

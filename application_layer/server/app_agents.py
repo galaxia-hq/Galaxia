@@ -30,11 +30,11 @@ import threading
 import time
 from typing import Optional, Tuple
 
-from agent_layer.api import AgentAPI, AgentAPIError, NotFound, StartSpec
+from galaxia.agents.api import AgentAPI, AgentAPIError, NotFound, StartSpec
 from application_layer.server.app_backend import AppError, Instance
 
 from . import task_links
-from agent_layer.api import role, role_of  # noqa: F401 - an app agent's role, as the agent layer keeps it
+from galaxia.agents.api import role, role_of  # noqa: F401 - an app agent's role, as the agent layer keeps it
 
 NAME_WAIT = 600.0           # how long a new actor's first call is waited for, to name it (its gatherer has it then)
 NAME_EVERY = 2.0            # seconds between looks for it

@@ -1,4 +1,4 @@
-"""The application's side, as the agent layer's coordination asks it (agent_layer.api.application's Application): the
+"""The application's side, as the agent layer's coordination asks it (galaxia.agents.api.application's Application): the
 platform's own records of agents and groups -- the user's titles for groups (titles.py), the agents saved for later
 (saved.py), the tasks (tasks.py) -- and its apps (the app host, app_agents.py's `start`, access.py's words for them).
 The Server hands one to the agent layer as it builds it (`build(..., application=ApplicationSide())`); the app host is
@@ -30,7 +30,7 @@ An app's refusal (app_backend.py's AppError) is the agent layer's own Refused he
 
 from typing import Any, Dict, Iterable, List, Optional
 
-from agent_layer.api import AgentsMoved, App, AppAgent, AppInstance, GroupChange, GroupMade, GroupMerged, Refused
+from galaxia.agents.api import AgentsMoved, App, AppAgent, AppInstance, GroupChange, GroupMade, GroupMerged, Refused
 from application_layer.server.app_backend import AppError
 
 from . import access, app_agents, saved, store, task_links, tasks, titles, tool_gateway

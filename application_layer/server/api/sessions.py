@@ -1,5 +1,5 @@
 """The agents started from the page: started, sent messages, stopped, discarded; a question its terminal asks
-answered; what actors' `ag actors` ask -- each through AgentAPI (agent_layer/api/local/agents.py, DESIGN.md's stage 2),
+answered; what actors' `ag actors` ask -- each through AgentAPI (galaxia/agents/api/local/agents.py, DESIGN.md's stage 2),
 answered as the page reads it: a session's row as the platform's table has it (`session`). A coordinator agent is
 started by the system tier's agents.coordinator alone (apps/organize.py's `coordinator`)."""
 
