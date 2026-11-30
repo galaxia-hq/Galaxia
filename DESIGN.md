@@ -712,7 +712,7 @@ fails).
 | 18 | The supervisor (core: processes, agents' terminals as rings), the agent service apart from it and reattaching with a redraw, one context server per home on `run/context.sock` (the TypeScript plugins on it), hook servers supervised, exit when the home disappears, the copied-home switch (as built: "As built (step 18)", under "Steps 16-21") | every process owned |
 | 19 | The log service, on the existing database: every event write through it (insert, insert_at, withdraw / revive, record_counts, declaring), group commit, `follow` for the doorbell, the platform's insert path, the read schema declared, the 14 files' SQL in its raw queries or the query library; AgentAPI keeps `events` (as built: "As built (step 19, the log service)", under "Steps 16-21") | one writer of events |
 | 19b | The agent layer restructured, and folders out of it (decided 2026-11-29; the plan: "Step 19b: the agent layer restructured, the plan" below): typed records (`model`), its tables' owners (`store`), `runtime`, `state`, `coordination`, `context`, and a VIEW, the one place information about agents leaves the layer, with AgentAPI over the view and the operations; no cycles between its parts; groups and coordinators' scopes, the list's folders the platform's; the History view's layout to Chat | the agent layer modular, and nothing in it designed for apps |
-| 20 | `context_source` (protocol 1.5) and pollers removed; FILE ACTIVITY an app: `apps/file_activity/` (no panel, hosted by the supervisor) records `file_touched` from agents' calls and folders and is the `files_changed` context source, its records read through the agents' view; `galaxia/files/` a library (a tool call's files, `rules.json`) | pollers an app kind; nothing of files in the agent layer |
+| 20 | `galaxia/utils/`, the plain libraries of no layer, first (decided 2026-11-29; the plan: "Utilities: `galaxia/utils/`, the plan" below); `context_source` (protocol 1.5) and pollers removed; FILE ACTIVITY an app: `apps/file_activity/` (no panel, hosted by the supervisor) records `file_touched` from agents' calls and folders and is the `files_changed` context source, its records read through the agents' view; `galaxia/utils/files/` a library (a tool call's files, `rules.json`) | pollers an app kind; nothing of files in the agent layer |
 | 21 | Commands, environment and the home move, as one release: `galaxia` only (`ag` gone), `GALAXIA_*`, settings as in the plan's 3.11, the split into `log.db` and `agents/context.db` with the attach, the overlay's change, the context side's feed, the one-time move (a script outside the repo), szeighami/ag archived | one repo, one command |
 
 Steps 16-21 (the one-repo plan, approved by the user on 2026-11-28) run in order, each its own restart but 16 and 17 together. Step 12 continues beside them; step 15 comes after both, and ports only the application layer (core and the agent layer stay Python). The plan's choices (its section 7) are the user's: each is asked before the step that needs it -- 6 (who holds agents' terminals) before 18; 1, 5 and 7 before 21.
@@ -2491,7 +2491,9 @@ Approved by the user on 2026-11-28 (revision 4 of the plan, written from a desig
 | **application** (the platform, today's `application_layer` kept where it is, plus apps) | What do you see, and which apps are there? | how a harness launches, how a context is built, a harness's format |
 
 **Rules:**
-- **core** imports nothing of the other two, and the **supervisor** imports nothing of Galaxia.
+- **core** imports nothing of the other two, and the **supervisor** imports nothing of Galaxia but its
+  standard-library-only utilities (`galaxia/utils/`, step 20: "Utilities: `galaxia/utils/`, the plan"). A utility
+  belongs to no layer and imports none.
 - **Both layers reach core the same way:** the supervisor's socket, the log service's socket, and core's query library
   for direct reads.
 - **The application layer** reaches the agent layer only through AgentAPI, and imports neither.
@@ -3271,6 +3273,55 @@ core's home.py `log_db`) until step 21 makes them one log.db.
   where one is named), store/log.py (new), the manager (`insert_events`, no doorbell for events under the service),
   ag's server (a request's events in one insert; `{"error"}` while the log service is down).
 
+#### Utilities: `galaxia/utils/`, the plan (step 20, its first part)
+
+Decided by the user on 2026-11-29. **`galaxia/utils/` holds Galaxia's plain libraries:** code of no layer, that any
+layer may use. It supersedes step 20's `galaxia/files/` (now `galaxia/utils/files/`) and the one-repo plan's 3.4
+`agents/files/`.
+
+**The rule** (`tests/test_layers.py`): a utility imports nothing of Galaxia but other utilities, and knows nothing of
+agents, apps, the home or the log -- the standard library and the third-party packages it declares. Core, the agent
+layer and the platform may import one; a utility imports none of them. A module comes here when it is general AND used
+by more than one part; one with a single user stays with it until a second appears.
+
+```
+galaxia/utils/
+  files/       a tool call's files: shell.py (shell commands: sed -i, heredocs, git mv, ...), patches and edits, git's
+               own changes told apart, watch.py (the OS's change notices: FSEvents on macOS, inotify on Linux),
+               rules.json (what is left out or marked). For apps/file_activity/ (step 20)
+  terminal/    screen.py: an xterm's screen as a program left it (cursor moves, scroll regions, the alternate screen,
+               wide characters); pty.py: a process started in a pseudo-terminal sized before it runs, resized, its
+               output kept. Standard library only
+  processes/   whether a pid runs; whether it is still the process recorded, not a later one given its pid (the boot's
+               id and its start); a process group ended; which local process sent a TCP request; on Windows, who has
+               a file open and when a process started. Standard library only
+  logstamp.py  each line a process writes to its log stamped with the time
+```
+
+| Today | To |
+|---|---|
+| `galaxia/agents/harnesses/shell.py`, ag's `file_touches/watch.py`, the library half of step 20's file work | `utils/files/` |
+| `galaxia/agents/harnesses/screen.py`, `galaxia/agents/runtime/ptys.py`, the supervisor's own `pty.fork` and resize | `utils/terminal/` |
+| `galaxia/agents/harnesses/processes.py` (in the agent layer only so ag and the platform could share it: ag imports it from there), `agents/store/home.py`'s `alive` and `process_alive`, ag's `store/processes.py` and `store/merge.py`'s `_alive`, the hook server's `peer.py`, the platform's `galaxia_home.alive` | `utils/processes/`: the liveness check, written out three times, and the recorded-process check, three times, become one each |
+| `ag/ag_tools/stamped.py` and `ag/integrations/tools/hook_server/stamped.py`, two identical copies (the hook server may not import the context manager) | `utils/logstamp.py` |
+
+**Left where they are:** the tokenizers and ag's LLM clients (they implement context management's own interfaces:
+`agents/context/`); the store's overlay and `ag_tools/imports.py` (general, but one user each); the avatars and the
+logo (Galaxia's own look: the platform's); live documents and the MCP server (services of the platform);
+galaxia-fileedit (a repo of its own: apps outside this one install it). TypeScript's shared libraries are
+`frontend/packages/` already.
+
+**The supervisor** (the user's choice): it imports the standard-library-only utilities, `utils.terminal` and
+`utils.processes`, and nothing else of Galaxia; its own pty code goes. It still runs as a script with `python -I -S`,
+putting its checkout's root on `sys.path` itself, and `tests/test_layers.py` holds those two utilities to the standard
+library. The cost, accepted: a change to either is a change of the supervisor's, live only at a full restart, which
+ends every agent; `update-platform.sh` warns on a pull that brings one, as it does for `galaxia/supervisor/`.
+
+**Order:** step 20 starts with it, after 19b's phase 6, whose strict layering test names `galaxia/utils/` as the
+package of no layer: the moves with `git mv`, then the copies merged into one each with their tests, then the file
+activity app on `utils/files/`. Checked: the moved modules' tests, the layering test, the Python suite; measured no
+slower: a terminal's output reaching the page, a tool call's files worked out.
+
 #### Step 19b: the agent layer restructured, the plan
 
 Decided by the user on 2026-11-29. **The principle:** the agent layer has nothing designed for apps. It runs agents
@@ -3439,7 +3490,7 @@ organises agents: the platform's own, with no tie to the agent layer.
 | `log/history.py`, the History view's data laid out to look through and pick from | Chat's backend |
 | `coordination/folders.py`, `gatherer_folders.py`, `placement.py`, the list's drag rules, `galaxia actors folders \| folder \| move \| save` | the platform |
 | today's home snapshot's page fields | the platform, on `view/home.py` |
-| `log/files.py`, the file half of `log/readings.py`, `log/git_found.py`, ag's `file_touches/` and `file_changes` poller | `apps/file_activity/` on `galaxia/files/` (step 20) |
+| `log/files.py`, the file half of `log/readings.py`, `log/git_found.py`, ag's `file_touches/` and `file_changes` poller | `apps/file_activity/` on `galaxia/utils/files/` (step 20) |
 | `log/writer.py`, `log/tail.py` | core's log service (step 19) |
 | `log/data.py`, `log/home_index.py`, `log/events.py`, `log/work.py` | split: `store`, `state`, `view` |
 
