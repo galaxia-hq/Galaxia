@@ -1,5 +1,6 @@
-"""folders.py: the folders a gatherer's actors are kept in -- made, named, moved, deleted, closed and reopened, found
-by path -- and the folders of saved actors from before it, copied in once."""
+"""The platform's folders a group's actors are kept in (application_layer/server/folders/in_groups.py) -- made, named,
+moved, deleted, closed and reopened, found by path -- kept where they were (kept.py: here, a database per group, the agent
+layer's database's tables)."""
 
 import os
 import sqlite3
@@ -9,10 +10,9 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.server import application_side, saved  # noqa: E402
-from galaxia.agents.coordination import folders  # noqa: E402
-from galaxia.agents.runtime import sessions  # noqa: E402
-from galaxia.agents.store import db as store  # noqa: E402
+from application_layer.server import saved  # noqa: E402
+from application_layer.server.folders import in_groups as folders, kept  # noqa: E402
+from galaxia.agents.api import Refused  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 
 
@@ -144,8 +144,8 @@ class FoldersTest(unittest.TestCase):
         self.assertEqual(shut(), {"B", "New", "Other"})
 
     def test_a_table_from_before_closed_is_given_it_every_folder_open(self):
-        os.makedirs(os.path.dirname(store.path()))            # the agent layer's own folder
-        conn = sqlite3.connect(store.path())
+        os.makedirs(os.path.dirname(kept.agents_database()))  # where they were kept: the agent layer's database
+        conn = sqlite3.connect(kept.agents_database())
         conn.executescript("""
             CREATE TABLE folders (id INTEGER PRIMARY KEY AUTOINCREMENT, gatherer TEXT NOT NULL, parent INTEGER,
                                   name TEXT NOT NULL, at TEXT NOT NULL);
@@ -168,7 +168,7 @@ class FoldersTest(unittest.TestCase):
         for c in ("done", "gone", "running", "away"):
             saved.choose("g", c, True)
 
-        class Started:                                                            # sessions.Sessions, as close uses it
+        class Started:                                                            # AgentAPI, as close uses it
             def __init__(self):
                 self.did = []
 
@@ -177,7 +177,7 @@ class FoldersTest(unittest.TestCase):
                 if sid == "running":
                     return {}
                 if sid == "kept":
-                    raise sessions.SessionError("the platform has no process open for this session")
+                    raise Refused("the platform has no process open for this session")
                 return {}
 
             def discard(self, sid):
@@ -198,8 +198,7 @@ class FoldersTest(unittest.TestCase):
             {"channel": "crew", "status": "running", "role": "coordinator", "session": {"session_id": "crew", "pid": 13}},
         ]}]}
         started = Started()
-        side = application_side.ApplicationSide()           # the bookmarks: the application's
-        left = folders.close("g", a, started, home, side)
+        left = folders.close("g", a, started, home, saved, {"crew": "folder:999"})   # the bookmarks: saved.py's
         self.assertEqual(started.did, [("stop", "running"), ("stop", "kept"), ("discard", "never"), ("stop", "ran"),
                                        ("stop", "thread-1")])
         self.assertEqual(left, [{"channel": "kept", "why": "the platform has no process open for this session"},
@@ -207,9 +206,9 @@ class FoldersTest(unittest.TestCase):
         self.assertEqual(sorted(saved.stored()["g"]), ["away"])                   # in it -- "gone" too, not in the home
         self.assertEqual({f["name"] for f in folders.of("g")["folders"] if f["closed"]}, {"A", "B"})
         with self.assertRaisesRegex(folders.FolderError, "no folder"):
-            folders.close("g", 9999, started, home, side)
+            folders.close("g", 9999, started, home, saved, {})
         with self.assertRaisesRegex(folders.FolderError, "no folder 'x'"):
-            folders.close("g", "x", started, home, side)
+            folders.close("g", "x", started, home, saved, {})
 
 
 if __name__ == "__main__":

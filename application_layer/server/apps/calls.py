@@ -60,7 +60,7 @@ import sqlite3
 import time
 from typing import Any, Callable, Collection, Dict, List, Optional, Tuple, Union
 
-from galaxia.agents.api import COORDINATOR, AgentAPIError, StartSpec
+from galaxia.agents.api import AgentAPIError, StartSpec
 from galaxia_interface import definition
 from galaxia_interface.contributions import target_of
 from galaxia_interface.errors import GalaxiaError
@@ -69,6 +69,7 @@ from galaxia_interface.protocol import Incoming, Streamed
 from application_layer.server.app_backend import AppError, Caller, Instance
 
 from .. import app_settings, galaxia_home
+from ..folders import coordinators
 from . import capabilities, config, home, layout, manage_apps, notifications, organize, pane
 
 ESC = b"\x1b"
@@ -316,8 +317,7 @@ def _send(c: _Ctx, a: dict) -> dict:
         if not text.strip():
             raise AppError("agents.send: what to say?", 400)
         if channel == GROUP_AGENT:                          # the group's coordinator agent, started if it has none
-            channel = c.agents.start(StartSpec(group="", cwd="", harness="", role=COORDINATOR,
-                                               over=c.inst.gatherer)).agent
+            channel = coordinators.start(c.agents, c.inst.gatherer)["session_id"]
         c.host.agents.send(c.inst.gatherer, channel, text, sender=c.app)
     return {"channel": channel}
 

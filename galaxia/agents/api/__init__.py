@@ -8,8 +8,8 @@ from galaxia.agents.model.contributions import EDIT
 from galaxia.agents.model.errors import AgentAPIError, Gone, Invalid, NotFound, Refused
 from galaxia.agents.model.roles import role, role_of
 from galaxia.agents.model.types import (COORDINATOR, ActorState, AgentId, AgentNow, AgentSummary, Ask, AskKind, Change,
-                                        ContextSize, Contributions, Driver, Event, Failing, Harness, Hook, ModelSet,
-                                        Node, NodeKind, Option, PollerSpec, Renamed, Ring, Sent, StartSpec, Started,
+                                        ContextSize, Contributions, Covering, Driver, Event, Failing, Harness, Hook,
+                                        ModelSet, Option, PollerSpec, Renamed, Ring, Scope, Sent, StartSpec, Started,
                                         StatusCode, Task, ToolServer, Version, plain)
 
 from .protocol import PROTOCOL_VERSION, AgentAPI
@@ -18,8 +18,8 @@ __all__ = [
     "AgentAPI", "PROTOCOL_VERSION",
     "AgentAPIError", "NotFound", "Refused", "Gone", "Invalid",
     "ActorState", "AgentId", "AgentNow", "AgentSummary", "Ask", "AskKind", "Change", "ContextSize", "Contributions",
-    "Driver", "Event", "Failing", "Harness", "Hook", "ModelSet", "Node", "NodeKind", "Option",
-    "PollerSpec", "Renamed", "Ring", "Sent", "StartSpec", "Started", "StatusCode", "Task", "ToolServer",
+    "Covering", "Driver", "Event", "Failing", "Harness", "Hook", "ModelSet", "Option",
+    "PollerSpec", "Renamed", "Ring", "Scope", "Sent", "StartSpec", "Started", "StatusCode", "Task", "ToolServer",
     "Version", "COORDINATOR", "EDIT", "plain",
     "Application", "App", "AppAgent", "AppInstance", "GroupChange", "GroupMade", "AgentsMoved", "GroupMerged",
     "role", "role_of",

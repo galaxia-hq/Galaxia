@@ -1,50 +1,30 @@
-"""The folders the reader keeps GATHERERS in, above them in the list: only to organise it. Kept in the agent layer's
-own database (the store's db.py: agent.db, beside folders.py's), so every Galaxia platform on this home shows the same
-ones. A gatherer in
-one is the same gatherer: its actors, what they share, its name, its hiding (hiding.py) are as they were. With none, the
-list is as it was without them: every gatherer at its top.
+"""The folders the reader keeps GROUPS in, above them in the list: only to organise it -- the platform's own, kept where
+they were until step 21 (kept.py), so every Galaxia platform on this home shows the same ones. A group in one is the
+same group: its actors, what they share, its name, its hiding (hiding.py) are as they were. With none, the list is as
+it was without them: every group at its top. Whom a coordinator agent over one coordinates is its scope, which the
+platform sets after the folders (coordinators.py).
 
-Apart from folders.py's, which keep a gatherer's ACTORS (the gatherer their top): those are a gatherer's own, these the
-home's, holding gatherers -- and nothing else: no actor is filed in one, none is started in one, none is counted on one.
+Apart from in_groups.py's, which keep a group's ACTORS (the group their top): those are a group's own, these the
+home's, holding groups -- and nothing else: no actor is filed in one, none is started in one, none is counted on one.
 
-Table `gatherer_folders`, one row per folder, kept until it is deleted, empty or not:
+`stored()` -- {folders: [{id, parent, name}], filed: {group: folder id}}:
 
     id          its number (never used again)
-    parent      the folder it is in; NULL: the list's top
-    name        unique among the folders beside it, whatever its case; never holding "/" (folders.py's rule)
-    at          when it was made (ISO, UTC)
+    parent      the folder it is in; None: the list's top
+    name        unique among the folders beside it, whatever its case; never holding "/" (in_groups.py's rule)
+    filed       each group in a folder (none: at the list's top), by its name (the reader's title for it, titles.py, is
+                apart: renamed so, it stays where it is)
 
-Table `gatherers_filed`, one row per gatherer in a folder (none: at the list's top):
-
-    gatherer    its name (the reader's title for it, titles.py, is apart: renamed so, it stays where it is)
-    folder      the folder's id
-    at          when it was put there
-
-A folder deleted, what was in it -- gatherers and folders -- moves up into the one it was in."""
+A folder deleted, what was in it -- groups and folders -- moves up into the one it was in. A group merged into another
+is gone from them (kept.py's `merged_away`)."""
 
 import sqlite3
 from datetime import datetime, timezone
 from typing import Iterable, Optional
 
-from galaxia.agents.store import db as store
-from galaxia.agents.coordination.folders import FolderError, folder_name
-
-SCHEMA = (
-    """CREATE TABLE IF NOT EXISTS gatherer_folders (
-    id     INTEGER PRIMARY KEY AUTOINCREMENT,
-    parent INTEGER,
-    name   TEXT NOT NULL,
-    at     TEXT NOT NULL
-)""",
-    "CREATE UNIQUE INDEX IF NOT EXISTS gatherer_folders_named ON gatherer_folders (ifnull(parent, 0), name COLLATE NOCASE)",
-    """CREATE TABLE IF NOT EXISTS gatherers_filed (
-    gatherer TEXT PRIMARY KEY,
-    folder   INTEGER NOT NULL,
-    at       TEXT NOT NULL
-)""",
-)
-store.table("gatherer_folders", *SCHEMA[:2])
-store.table("gatherers_filed", SCHEMA[2], merged=store.DROP)    # a group merged into another is gone from the folders
+from . import kept
+from .errors import FolderError
+from .in_groups import folder_name
 
 
 def _now() -> str:
@@ -56,25 +36,15 @@ def none() -> dict:
 
 
 def stored() -> dict:
-    """{folders: [{id, parent, name}] (by name, whatever its case), filed: {gatherer: folder id}}, read-only: both empty
+    """{folders: [{id, parent, name}] (by name, whatever its case), filed: {group: folder id}}, read-only: both empty
     while none is kept."""
-    got = none()
-    with store.reading() as conn:
-        if conn is None or not store.has(conn, "gatherer_folders"):
-            return got
-        for fid, parent, name in conn.execute("SELECT id, parent, name FROM gatherer_folders ORDER BY lower(name), name"):
-            got["folders"].append({"id": fid, "parent": parent, "name": name})
-        if store.has(conn, "gatherers_filed"):
-            for g, fid in conn.execute("SELECT gatherer, folder FROM gatherers_filed ORDER BY at"):
-                got["filed"][g] = fid
-    return got
+    return kept.of_groups()
 
 
 # ---- changes: each in one transaction of its own (BEGIN IMMEDIATE), rolled back if it raises
 
 def _change(do):
-    with store.transaction("gatherer_folders", "gatherers_filed") as conn:
-        return do(conn)
+    return kept.change_of_groups(do)
 
 
 def _folder(conn: sqlite3.Connection, fid) -> tuple:
@@ -143,8 +113,8 @@ def move(fid: int, parent: Optional[int]) -> None:
 
 
 def delete(fid: int) -> None:
-    """The folder gone, what was in it -- its gatherers, its folders -- moved up into the one it was in. A folder moved up
-    next to one of its name keeps its own, with " 2" (" 3", ...) after it, as folders.py's do."""
+    """The folder gone, what was in it -- its groups, its folders -- moved up into the one it was in. A folder moved up
+    next to one of its name keeps its own, with " 2" (" 3", ...) after it, as in_groups.py's do."""
     def do(conn):
         _, parent, _ = _folder(conn, fid)
         for cid, cname in conn.execute("SELECT id, name FROM gatherer_folders WHERE parent = ?", (int(fid),)).fetchall():
@@ -161,9 +131,9 @@ def delete(fid: int) -> None:
     _change(do)
 
 
-def file(gatherers: Iterable[str], folder: Optional[int]) -> None:
-    """The gatherers (by name) put in `folder` (None: the list's top). FolderError for none named, or no such folder."""
-    names = [g for g in dict.fromkeys(str(g or "").strip() for g in gatherers) if g]
+def file(groups: Iterable[str], folder: Optional[int]) -> None:
+    """The groups (by name) put in `folder` (None: the list's top). FolderError for none named, or no such folder."""
+    names = [g for g in dict.fromkeys(str(g or "").strip() for g in groups) if g]
     if not names:
         raise FolderError("which gatherers?")
 

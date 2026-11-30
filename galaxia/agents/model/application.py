@@ -60,7 +60,7 @@ class AppAgent(Base):
 
 @dataclass(frozen=True)
 class GroupMade(Base):
-    """A new group, made after what the user called it (a folder made a group of its own, or one made on the list):
+    """A new group, made after what the user called it (agents split into a group of their own, or one made new):
     `group` its name as ag took it, `title` what the user called it -- the same, where ag took that."""
     TAG: ClassVar[str] = "group_made"
     group: str
@@ -69,9 +69,9 @@ class GroupMade(Base):
 
 @dataclass(frozen=True)
 class AgentsMoved(Base):
-    """Agents moved from the group `source` into `group`: by a move, a folder made a group of its own, an agent taken
-    out of every group (`group` its group of one, "self:<channel>") or back. The rest of each one's task went with it,
-    and the apps of its task or folder. Told once ag's records and the agent layer's own rows have them in `group`."""
+    """Agents moved from the group `source` into `group`: by a move, agents split into a group of their own, an agent
+    taken out of every group (`group` its group of one, "self:<channel>") or back. The rest of each one's task went
+    with it, and the apps of its task. Told once ag's records and the agent layer's own rows have them in `group`."""
     TAG: ClassVar[str] = "agents_moved"
     source: str
     group: str
@@ -87,12 +87,11 @@ class AgentsMoved(Base):
 
 @dataclass(frozen=True)
 class GroupMerged(Base):
-    """The group `source` merged into `group`: a folder of it now (`folder`), every agent of it `group`'s, its apps
-    moved or closed for `group`'s own one (`replaced`, as AgentsMoved's), and `source` gone from the list."""
+    """The group `source` merged into `group`: every agent of it `group`'s, its apps moved or closed for `group`'s own
+    one (`replaced`, as AgentsMoved's), and `source` gone from the list."""
     TAG: ClassVar[str] = "group_merged"
     source: str
     group: str
-    folder: int
     agents: Tuple[str, ...]
     apps: Tuple[str, ...]
     replaced: Mapping[str, str] = field(default_factory=dict)
@@ -155,7 +154,7 @@ class Application(Protocol):
         what the application could not do."""
 
     def agent_discarded(self, group: str, agent: str) -> None:
-        """An agent of `group` that never started, forgotten (AgentAPI's `discard`, or a folder closed with it in it):
+        """An agent of `group` that never started, forgotten (AgentAPI's `discard`):
         the application's own records of it gone too -- its saved mark, seen mark, avatar, its place in a task -- as the
         agent layer's are by then."""
 

@@ -7,7 +7,9 @@ Transitional calls (DESIGN.md's table), what today's routes and modules read unt
     sessions(), session(agent)         today's rows of the sessions started from the platform (stage 5)
     home_records(group, agents)        today's records of some agents of a group, as the home lists them (stage 4)
     put_away(agent, unused_since)      the platform's process for an agent left unused ended, kept to resume (stage 5)
-    actors_op(actor, op, body)         what an agent's `ag actors <op>` asks, done by coordination.py (stage 7)
+    actors_op(actor, op, body)         what an agent's `ag actors <op>` asks, done by coordination.py (stage 7) -- but
+                                       what the list's folders are, the application's (`folders`, `folder`, `move`,
+                                       `save`, `unsave`, `alone`), which asks `reach` and `find` for its answers
 """
 
 import contextlib
@@ -59,22 +61,24 @@ class AgentsCalls:
     def start(self, spec: StartSpec) -> Started:
         """A new session in the platform's table (sessions.py's `create`), its harness harness_kit's default where
         `spec` names none; its agent starts with its first message. In a group of its own (`alone`), run under `group`
-        (groups.py's `start_alone`). A coordinator agent
-        (role COORDINATOR): the one over the node `over`, started if it has none (coordination.py's
-        `page_coordinator`). Of `spec`, today's code does not take the message, the name, the driver or the
-        contributions: the platform sends the first message itself, and gives every agent its tools (stage 5)."""
+        (groups.py's `start_alone`). A coordinator agent (role COORDINATOR): a new one in `group`, or on its own run
+        under it (`alone`), with no message yet, its harness the first that runs here where `spec` names none
+        (coordination.py's `start`) -- covering no one until its scope is set (`set_scope`). Of `spec`, today's code
+        does not take the message, the name, the driver or the contributions: the platform sends the first message
+        itself, and gives every agent its tools (stage 5)."""
         started = self.parts.sessions
         harness = spec.harness or harnesses.DEFAULT
         with _refused():
             if spec.role == COORDINATOR:
                 if self.parts.crew is None:
                     raise Refused("this platform runs no coordinator agents")
-                row = self.parts.crew.page_coordinator(spec.over or "", spec.cwd or None, spec.harness or None)
+                row = self.parts.crew.start(spec.group, spec.cwd or None, spec.harness or None, spec.model,
+                                            alone=spec.alone)
             elif spec.alone:
                 row = groups.start_alone(started, spec.group, spec.cwd, harness, spec.permission_mode, spec.model)
             else:
-                row = started.create(spec.group, spec.cwd, spec.permission_mode, harness, spec.model, role=spec.role,
-                                     over=spec.over).session()
+                row = started.create(spec.group, spec.cwd, spec.permission_mode, harness, spec.model,
+                                     role=spec.role).session()
         return Started(agent=row["session_id"], v=self._version())
 
     def send(self, agent: AgentId, text: str, *, sender: Optional[str] = None, cid: Optional[str] = None,
@@ -220,7 +224,7 @@ class AgentsCalls:
                 asked = {**{n: True for n in crew.starters() if body.get(n) is True},
                          **({text("app"): True} if given("app") else {})}
                 return crew.new(actor, text("text"), given("cwd"), given("harness"), given("model"), given("like"),
-                                given("name"), folder=given("folder"), group=given("group"), **asked)
+                                given("name"), group=given("group"), **asked)
             if op == "apps":
                 return crew.apps_offering()
             if op == "when":
@@ -229,20 +233,10 @@ class AgentsCalls:
                 return crew.watches(actor)
             if op == "unwatch":
                 return crew.unwatch(actor, body.get("watch"))
-            if op == "save":
-                return crew.save(actor, text("ref"), given("folder"), bool(body.get("unfiled")))
-            if op == "unsave":
-                return crew.unsave(actor, text("ref"))
-            if op == "folders":
-                return crew.folders(actor)
-            if op == "folder":
-                return crew.folder(actor, text("do"), text("name"), text("to"), given("group"))
-            if op == "move":
-                refs = body.get("refs")
-                return crew.move(actor, [str(r) for r in refs] if isinstance(refs, list) else [], text("folder"),
-                                 given("group"))
-            if op == "alone":
-                return crew.alone(actor, text("ref"))
+            if op == "reach":                                    # the application's, for its own answers
+                return crew.reach(actor)
+            if op == "find":
+                return crew.find(actor, text("ref"), bool(body.get("ownable")))
             raise coordination.CoordinationError(f"no `ag actors {op}`: one of list, coordinators, show, who, send, "
                                                  "new, when, watches, unwatch, save, unsave, folders, folder, move, "
                                                  "alone")

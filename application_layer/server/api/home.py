@@ -7,6 +7,7 @@ from starlette.responses import Response
 
 from .. import seen
 from ..apps import organize
+from ..folders import manage
 from ..models import Home
 from .common import Agents, Body, Errors, Parts, answer
 
@@ -47,17 +48,17 @@ def save(srv: Parts, body: Body) -> Response:
 
 
 @router.post("/api/folders")
-def folder(agents: Agents, body: Body) -> Response:
-    """{gatherer, do, ...}: the gatherer's folders changed (folders.py) -> {folders: every gatherer's, made?}: new,
-    rename, move, delete, file, close, reopen (apps/organize.py's `folder_change` says each)."""
-    return answer(organize.folder_change(agents, body))
+def folder(srv: Parts, agents: Agents, body: Body) -> Response:
+    """{gatherer, do, ...}: the gatherer's folders changed (folders/in_groups.py) -> {folders: every gatherer's, made?}:
+    new, rename, move, delete, file, close, reopen (folders/calls.py's `folder_change` says each)."""
+    return answer(organize.folder_change(agents, body, srv.lists_changed))
 
 
 @router.post("/api/groups/manage")
-def manage_groups(agents: Agents, body: Body) -> Response:
+def manage_groups(srv: Parts, agents: Agents, body: Body) -> Response:
     """`ag groups` (ag/cli/groups.py): the home's groups read, or changed by name, each change said first -- and only
-    said, `dry_run` (group_admin.py) -> {said: [lines], done, ...}."""
-    return answer(agents.groups_op(body))
+    said, `dry_run` (folders/manage.py) -> {said: [lines], done, ...}."""
+    return answer(manage.answer(agents, body, srv.lists_changed))
 
 
 @router.post("/api/tasks")
@@ -68,10 +69,10 @@ def task(srv: Parts, body: Body) -> Response:
 
 
 @router.post("/api/gatherer-folders")
-def gatherer_folder(agents: Agents, body: Body) -> Response:
-    """{do, ...}: the folders gatherers are kept in changed (gatherer_folders.py) -> {gatherer_folders: all, made?}: new,
-    rename, move, delete, file (apps/organize.py's `groups_folder_change` says each)."""
-    return answer(organize.groups_folder_change(agents, body))
+def gatherer_folder(srv: Parts, agents: Agents, body: Body) -> Response:
+    """{do, ...}: the folders gatherers are kept in changed (folders/of_groups.py) -> {gatherer_folders: all, made?}:
+    new, rename, move, delete, file (folders/calls.py's `groups_folder_change` says each)."""
+    return answer(organize.groups_folder_change(agents, body, srv.lists_changed))
 
 
 @router.post("/api/name")

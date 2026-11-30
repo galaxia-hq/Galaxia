@@ -56,12 +56,12 @@ RETRY = 0.2                 # between tries to connect
 #: page of events, an agent's now, the home, what a stream reads as it goes on. (A call that changes something is not
 #: asked twice: it may have been done.)
 READS = frozenset({
-    "agents", "state", "agent_now", "detail", "harnesses", "models", "output", "output_after", "tree", "events",
+    "agents", "state", "agent_now", "detail", "harnesses", "models", "output", "output_after", "events",
     "event_body", "event", "transcript", "read", "search", "image", "app_events", "config", "whoami", "home_records",
-    "session", "sessions", "folders_in_groups", "folders_of_groups", "merge_plan", "move_plan", "places",
+    "session", "sessions", "scopes", "covering", "merge_plan", "move_plan",
     "agent_history", "event_parts", "history_text", "job", "outline", "read_by_kind", "stored_events", "group_names",
     "has_calls", "runs_under", "writers", "home_agents", "listening", "snapshot",
-    "start_options", "tree_text"})
+    "start_options"})
 ASKED_AGAIN = 3             # how many times a read is asked again so
 
 

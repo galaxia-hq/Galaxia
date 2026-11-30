@@ -51,7 +51,6 @@ class Agent:
     ended: float = 0.0             # when its process last ended (0: it runs, or never ran)
     role: Optional[str] = None     # COORDINATOR or None
     attached: Optional[Attachment] = None
-    over: Optional[str] = None     # a coordinator's node of the list (until the platform keeps it: step 19b, phase 4)
     harness_id: Optional[str] = None   # the harness's own id for it, where that is not `id`
     started_in: str = ""           # the group it was started in (module doc)
 
@@ -70,7 +69,7 @@ class Agent:
                    permission_mode=s.get("permission_mode") or "auto", created_at=s.get("created_at") or "",
                    turns=s.get("turns") or 0, status=s.get("status") or "stopped", last_error=s.get("last_error"),
                    kept=s.get("kept") or 0, model=s.get("model"), started_as=s.get("started_as"),
-                   ended=s.get("ended") or 0, role=role, attached=attached, over=s.get("over"),
+                   ended=s.get("ended") or 0, role=role, attached=attached,
                    harness_id=s.get("harness_id"), started_in=group)
 
     def session(self) -> Dict[str, Any]:
@@ -80,7 +79,7 @@ class Agent:
                 "status": self.status, "last_error": self.last_error, "kept": self.kept, "model": self.model,
                 "started_as": self.started_as, "ended": self.ended,
                 "role": self.attached.role() if self.attached is not None else self.role,
-                "over": self.over, "harness_id": self.harness_id}
+                "harness_id": self.harness_id}
 
 
 @dataclass(frozen=True)

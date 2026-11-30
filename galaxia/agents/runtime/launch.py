@@ -253,7 +253,7 @@ def instructions(s: Agent) -> Optional[str]:
     if s.role != COORDINATOR:
         return None
     from galaxia.agents.coordination import coordination  # it runs sessions: asked here, once both are loaded
-    return coordination.instructions(s.group, s.over, s.id)
+    return coordination.instructions(s.group, s.id)
 
 
 def taken_tools(given: Contributions, s: Agent) -> List[ToolServer]:

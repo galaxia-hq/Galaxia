@@ -17,13 +17,13 @@ hand (`--check`, and tests/test_agent_api.py, fail when it is stale). What the d
 from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence, Tuple
 
 from galaxia.agents.model.application import App, AppAgent, AppInstance, GroupChange
-from galaxia.agents.model.types import (ActorState, AgentId, AgentNow, AgentSummary, Change, Contributions, Event,
-                                        EventPage, Harness, ModelSet, Node, Renamed, Ring, Sent, StartSpec, Started,
-                                        ToolServer, Version)
+from galaxia.agents.model.types import (ActorState, AgentId, AgentNow, AgentSummary, Change, Contributions, Covering,
+                                        Event, EventPage, Harness, ModelSet, Renamed, Ring, Scope, Sent, StartSpec,
+                                        Started, ToolServer, Version)
 
 from .definition import Call, Param
 
-PROTOCOL_VERSION = 4
+PROTOCOL_VERSION = 5
 
 
 class AgentAPI(Protocol):
@@ -34,7 +34,8 @@ class AgentAPI(Protocol):
     # -- Agents
 
     def start(self, spec: StartSpec) -> Started:
-        """A new agent, started as `spec` says (a coordinator: role "coordinator", `over` its node of the tree)."""
+        """A new agent, started as `spec` says (a coordinator: role "coordinator", in `group` or on its own run under
+        it; whom it coordinates its scope, `set_scope`)."""
 
     def send(self, agent: AgentId, text: str, *, sender: Optional[str] = None, cid: Optional[str] = None,
              group: Optional[str] = None, cols: int = 120, rows: int = 32, fullscreen: Optional[bool] = False) -> Sent:
@@ -107,49 +108,36 @@ class AgentAPI(Protocol):
 
     # -- Organization
 
-    def tree(self) -> Node:
-        """The organization tree: everything, its folders of groups, their groups, each group's folders and agents, and
-        the coordinator over each node that has one. (Not served yet.)"""
-
-    def make_group(self, name: str, *, as_title: bool = False, under: Optional[str] = None) -> Dict[str, Any]:
+    def make_group(self, name: str, *, as_title: bool = False) -> Dict[str, Any]:
         """A new group -> {group: its name, title}. `as_title`: `name` is what the reader calls it, the group named
-        after it as ag takes a name, in the folder of groups `under` (None: the list's top)."""
+        after it as ag takes a name."""
 
     def rename_group(self, name: str, to: str) -> Version:
         """The group called `to` from now on. (Not served yet.)"""
 
-    def merge_groups(self, source: str, into: Optional[str], *, to_folder: Optional[str] = None) -> Dict[str, Any]:
-        """`source` made a folder of `into`, in its folder `to_folder` (None: its top), everything of it going too ->
-        what moved. `into` None: the group whose folder `source` is placed in, there."""
+    def merge_groups(self, source: str, into: str) -> Dict[str, Any]:
+        """Every agent of the group `source` moved into `into`, its log joined to the other's, everything of it going
+        too -> what moved."""
 
-    def split_group(self, group: str, agents: Sequence[AgentId], into: Optional[str], *, folder: Optional[str] = None,
-                    here: bool = False) -> Dict[str, Any]:
-        """A group of its own made of the group's folder `folder`, or of one of its agents (on its own) -> what moved.
-        `here`: placed where it was, in the group's folder. `into` None: named after what it is made of."""
+    def split_group(self, group: str, agents: Sequence[AgentId], into: Optional[str], *, settings: bool = False
+                    ) -> Dict[str, Any]:
+        """The agents of `group` made a group of their own, named after `into` (as `make_group`'s `as_title`), the rest
+        of their tasks with them -- `settings`: given `group`'s settings -- or, `into` None, one agent on its own ->
+        what moved."""
 
-    def move(self, agents: Sequence[AgentId], group: str, *, source: Optional[str] = None, folder: Optional[str] = None,
-             to_folder: Optional[str] = None) -> Dict[str, Any]:
-        """The agents of the group `source` -- and every agent in its folder `folder`, the folder going too -- moved to
-        `group`, in its folder `to_folder` (None: its top), each with the rest of its task -> what moved."""
+    def move(self, agents: Sequence[AgentId], group: str, *, source: Optional[str] = None) -> Dict[str, Any]:
+        """The agents of the group `source` moved to `group`, each with the rest of its task -> what moved."""
 
-    def make_folder(self, parent: str, name: str, *, group: Optional[str] = None) -> int:
-        """A folder under the node `parent`: a group's, or a folder of groups -> its id."""
+    def set_scope(self, coordinator: AgentId, scope: Scope) -> Version:
+        """Whom the coordinator agent coordinates from now on: `scope`, whole (a repeat changes nothing). NotFound for
+        no coordinator agent of that id."""
 
-    def rename_folder(self, folder: str, name: str, *, group: Optional[str] = None) -> Version:
-        """The folder ("folder:<id>" of `group`, or "groups:<id>") named `name`, what is in it still in it."""
+    def scopes(self) -> Dict[str, Scope]:
+        """Every coordinator agent's scope (an empty one where none is set)."""
 
-    def move_folder(self, folder: str, parent: str, *, group: Optional[str] = None) -> Version:
-        """The folder, and all in it, put under the node `parent`: a folder in a group ("folder:<id>" of `group`) at the
-        group's top ("group:<name>") or in another of its folders; a folder of groups ("groups:<id>") at the list's top
-        ("all") or in another."""
-
-    def close_folder(self, folder: str, *, group: Optional[str] = None) -> List[Dict[str, Any]]:
-        """The folder closed, and every agent in it -> the agents in it left open, each {channel, why}."""
-
-    def file(self, agents: Sequence[AgentId], folder: Optional[str], *, group: Optional[str] = None,
-             groups: Sequence[str] = ()) -> Version:
-        """The agents put in the folder; None: at their group's top. `groups`: groups, put in a folder of groups ("all":
-        the list's top)."""
+    def covering(self, agent: AgentId) -> List[Covering]:
+        """The coordinator agents whose scopes cover the agent, the nearest first (the smallest; of two equal, the older
+        coordinator agent's) -- a coordinator agent's, those whose scopes include its own."""
 
     # -- History
 
@@ -259,7 +247,8 @@ class Calls:
         raise NotImplementedError
 
     def start(self, spec: StartSpec) -> Started:
-        """A new agent, started as `spec` says (a coordinator: role "coordinator", `over` its node of the tree)."""
+        """A new agent, started as `spec` says (a coordinator: role "coordinator", in `group` or on its own run under
+        it; whom it coordinates its scope, `set_scope`)."""
         return self._call("start", {"spec": spec})
 
     def send(self, agent: AgentId, text: str, *, sender: Optional[str] = None, cid: Optional[str] = None,
@@ -329,53 +318,40 @@ class Calls:
         """Its process told its new size (sessions.py's `resize`)."""
         return self._call("resize", {"terminal": terminal, "cols": cols, "rows": rows})
 
-    def make_group(self, name: str, *, as_title: bool = False, under: Optional[str] = None) -> Dict[str, Any]:
+    def make_group(self, name: str, *, as_title: bool = False) -> Dict[str, Any]:
         """A new group -> {group: its name, title}. `as_title`: `name` is what the reader calls it, the group named
-        after it as ag takes a name, in the folder of groups `under` (None: the list's top)."""
-        return self._call("make_group", {"name": name, "as_title": as_title, "under": under})
+        after it as ag takes a name."""
+        return self._call("make_group", {"name": name, "as_title": as_title})
 
-    def merge_groups(self, source: str, into: Optional[str], *, to_folder: Optional[str] = None) -> Dict[str, Any]:
-        """`source` made a folder of `into`, in its folder `to_folder` (None: its top), everything of it going too ->
-        what moved. `into` None: the group whose folder `source` is placed in, there."""
-        return self._call("merge_groups", {"source": source, "into": into, "to_folder": to_folder})
+    def merge_groups(self, source: str, into: str) -> Dict[str, Any]:
+        """Every agent of the group `source` moved into `into`, its log joined to the other's, everything of it going
+        too -> what moved."""
+        return self._call("merge_groups", {"source": source, "into": into})
 
-    def split_group(self, group: str, agents: Sequence[AgentId], into: Optional[str], *, folder: Optional[str] = None,
-                    here: bool = False) -> Dict[str, Any]:
-        """A group of its own made of the group's folder `folder`, or of one of its agents (on its own) -> what moved.
-        `here`: placed where it was, in the group's folder. `into` None: named after what it is made of."""
-        return self._call("split_group", {"group": group, "agents": agents, "into": into, "folder": folder, "here": here
-                                          })
+    def split_group(self, group: str, agents: Sequence[AgentId], into: Optional[str], *, settings: bool = False
+                    ) -> Dict[str, Any]:
+        """The agents of `group` made a group of their own, named after `into` (as `make_group`'s `as_title`), the rest
+        of their tasks with them -- `settings`: given `group`'s settings -- or, `into` None, one agent on its own ->
+        what moved."""
+        return self._call("split_group", {"group": group, "agents": agents, "into": into, "settings": settings})
 
-    def move(self, agents: Sequence[AgentId], group: str, *, source: Optional[str] = None, folder: Optional[str] = None,
-             to_folder: Optional[str] = None) -> Dict[str, Any]:
-        """The agents of the group `source` -- and every agent in its folder `folder`, the folder going too -- moved to
-        `group`, in its folder `to_folder` (None: its top), each with the rest of its task -> what moved."""
-        return self._call("move", {"agents": agents, "group": group, "source": source, "folder": folder,
-                                   "to_folder": to_folder})
+    def move(self, agents: Sequence[AgentId], group: str, *, source: Optional[str] = None) -> Dict[str, Any]:
+        """The agents of the group `source` moved to `group`, each with the rest of its task -> what moved."""
+        return self._call("move", {"agents": agents, "group": group, "source": source})
 
-    def make_folder(self, parent: str, name: str, *, group: Optional[str] = None) -> int:
-        """A folder under the node `parent`: a group's, or a folder of groups -> its id."""
-        return self._call("make_folder", {"parent": parent, "name": name, "group": group})
+    def set_scope(self, coordinator: AgentId, scope: Scope) -> Version:
+        """Whom the coordinator agent coordinates from now on: `scope`, whole (a repeat changes nothing). NotFound for
+        no coordinator agent of that id."""
+        return self._call("set_scope", {"coordinator": coordinator, "scope": scope})
 
-    def rename_folder(self, folder: str, name: str, *, group: Optional[str] = None) -> Version:
-        """The folder ("folder:<id>" of `group`, or "groups:<id>") named `name`, what is in it still in it."""
-        return self._call("rename_folder", {"folder": folder, "name": name, "group": group})
+    def scopes(self) -> Dict[str, Scope]:
+        """Every coordinator agent's scope (an empty one where none is set)."""
+        return self._call("scopes", {})
 
-    def move_folder(self, folder: str, parent: str, *, group: Optional[str] = None) -> Version:
-        """The folder, and all in it, put under the node `parent`: a folder in a group ("folder:<id>" of `group`) at the
-        group's top ("group:<name>") or in another of its folders; a folder of groups ("groups:<id>") at the list's top
-        ("all") or in another."""
-        return self._call("move_folder", {"folder": folder, "parent": parent, "group": group})
-
-    def close_folder(self, folder: str, *, group: Optional[str] = None) -> List[Dict[str, Any]]:
-        """The folder closed, and every agent in it -> the agents in it left open, each {channel, why}."""
-        return self._call("close_folder", {"folder": folder, "group": group})
-
-    def file(self, agents: Sequence[AgentId], folder: Optional[str], *, group: Optional[str] = None,
-             groups: Sequence[str] = ()) -> Version:
-        """The agents put in the folder; None: at their group's top. `groups`: groups, put in a folder of groups ("all":
-        the list's top)."""
-        return self._call("file", {"agents": agents, "folder": folder, "group": group, "groups": groups})
+    def covering(self, agent: AgentId) -> List[Covering]:
+        """The coordinator agents whose scopes cover the agent, the nearest first (the smallest; of two equal, the older
+        coordinator agent's) -- a coordinator agent's, those whose scopes include its own."""
+        return self._call("covering", {"agent": agent})
 
     def events(self, agent: AgentId, *, group: str, after: int = 0, before: Optional[int] = None,
                types: Optional[Sequence[str]] = None, skip: Optional[Sequence[str]] = None, turns: Optional[int] = None,
@@ -507,50 +483,15 @@ class Calls:
         its process (sessions.py's `redraw`), as what is kept may not hold all of it."""
         return self._call("output_after", {"terminal": terminal, "since": since, "wait": wait})
 
-    def delete_folder(self, folder: str, *, group: Optional[str] = None) -> Version:
-        """The folder ("folder:<id>" of `group`, or "groups:<id>") gone, what was in it moved up into the one it was in
-        (folders.py's `delete`, gatherer_folders.py's)."""
-        return self._call("delete_folder", {"folder": folder, "group": group})
-
-    def folders_in_groups(self) -> Dict[str, Dict[str, Any]]:
-        """Every group's folders and what is filed in them, as the home has them (folders.py's `stored`): {group:
-        {folders: [{id, parent, name, closed}], filed: {channel: folder id}}}."""
-        return self._call("folders_in_groups", {})
-
-    def folders_of_groups(self) -> Dict[str, Any]:
-        """The folders groups are kept in, and the groups in each (gatherer_folders.py's `stored`): {folders: [{id,
-        parent, name}], filed: {group: folder id}}."""
-        return self._call("folders_of_groups", {})
-
-    def groups_op(self, body: Dict[str, Any]) -> Dict[str, Any]:
-        """What `ag groups` asked, `body` its `op` and options: group_admin.py's answer, {said: [lines], done, ...}; the
-        list rung once something was done."""
-        return self._call("groups_op", {"body": body})
-
-    def merge_plan(self, source: str, into: str, *, to_folder: Optional[str] = None) -> Dict[str, Any]:
+    def merge_plan(self, source: str, into: str) -> Dict[str, Any]:
         """What `merge_groups` would do, nothing done, for the page to ask first (groups.py's `merge_plan`): {from, to,
-        into, folder: the name it would have, actors, before, apps}."""
-        return self._call("merge_plan", {"source": source, "into": into, "to_folder": to_folder})
+        actors, before, apps}."""
+        return self._call("merge_plan", {"source": source, "into": into})
 
-    def move_plan(self, agents: Sequence[AgentId], group: str, *, source: Optional[str] = None,
-                  folder: Optional[str] = None) -> Dict[str, Any]:
+    def move_plan(self, agents: Sequence[AgentId], group: str, *, source: Optional[str] = None) -> Dict[str, Any]:
         """What `move` would do, nothing done, for the page to ask first (groups.py's `plan`): {actors, from, to,
-        folder, before, after, apps}."""
-        return self._call("move_plan", {"agents": agents, "group": group, "source": source, "folder": folder})
-
-    def place_group(self, group: str, to: Optional[str], *, to_folder: Optional[str] = None) -> Dict[str, Any]:
-        """groups.py's `place`: the group put in group `to`'s folder `to_folder` (None: its top), keeping its own group;
-        `to` "" or None: back at the list's top -> {group, in, folder}."""
-        return self._call("place_group", {"group": group, "to": to, "to_folder": to_folder})
-
-    def places(self) -> Dict[str, Dict[str, Any]]:
-        """Each group placed in another group's folder (groups.py's `places`): {group: {in, folder}}."""
-        return self._call("places", {})
-
-    def reopen_folder(self, folder: str, *, group: Optional[str] = None) -> Version:
-        """A closed folder in a group open again, and the folders in it, its agents as they are (folders.py's `reopen`).
-        """
-        return self._call("reopen_folder", {"folder": folder, "group": group})
+        before, after, apps}."""
+        return self._call("move_plan", {"agents": agents, "group": group, "source": source})
 
     def agent_history(self, agent: str, first_row: int, last_row: Optional[int] = None, *, group: str
                       ) -> Dict[str, Any]:
@@ -656,10 +597,6 @@ class Calls:
         daemon does it as it starts, and answers the call with nothing"""
         return self._call("start_watching", {})
 
-    def tree_text(self, actor: str, where: str) -> str:
-        """`platform_ls`: the platform as an agent walks it"""
-        return self._call("tree_text", {"actor": actor, "where": where})
-
 
 CALLS: Dict[str, Call] = {
     "start": Call("start", (
@@ -727,52 +664,30 @@ CALLS: Dict[str, Call] = {
     "make_group": Call("make_group", (
         Param("name", str),
         Param("as_title", bool, False, keyword=True),
-        Param("under", Optional[str], None, keyword=True),
     ), Dict[str, Any]),
     "merge_groups": Call("merge_groups", (
         Param("source", str),
-        Param("into", Optional[str]),
-        Param("to_folder", Optional[str], None, keyword=True),
+        Param("into", str),
     ), Dict[str, Any]),
     "split_group": Call("split_group", (
         Param("group", str),
         Param("agents", Sequence[AgentId]),
         Param("into", Optional[str]),
-        Param("folder", Optional[str], None, keyword=True),
-        Param("here", bool, False, keyword=True),
+        Param("settings", bool, False, keyword=True),
     ), Dict[str, Any]),
     "move": Call("move", (
         Param("agents", Sequence[AgentId]),
         Param("group", str),
         Param("source", Optional[str], None, keyword=True),
-        Param("folder", Optional[str], None, keyword=True),
-        Param("to_folder", Optional[str], None, keyword=True),
     ), Dict[str, Any]),
-    "make_folder": Call("make_folder", (
-        Param("parent", str),
-        Param("name", str),
-        Param("group", Optional[str], None, keyword=True),
-    ), int),
-    "rename_folder": Call("rename_folder", (
-        Param("folder", str),
-        Param("name", str),
-        Param("group", Optional[str], None, keyword=True),
+    "set_scope": Call("set_scope", (
+        Param("coordinator", AgentId),
+        Param("scope", Scope),
     ), Version),
-    "move_folder": Call("move_folder", (
-        Param("folder", str),
-        Param("parent", str),
-        Param("group", Optional[str], None, keyword=True),
-    ), Version),
-    "close_folder": Call("close_folder", (
-        Param("folder", str),
-        Param("group", Optional[str], None, keyword=True),
-    ), List[Dict[str, Any]]),
-    "file": Call("file", (
-        Param("agents", Sequence[AgentId]),
-        Param("folder", Optional[str]),
-        Param("group", Optional[str], None, keyword=True),
-        Param("groups", Sequence[str], (), keyword=True),
-    ), Version),
+    "scopes": Call("scopes", (), Dict[str, Scope]),
+    "covering": Call("covering", (
+        Param("agent", AgentId),
+    ), List[Covering]),
     "events": Call("events", (
         Param("agent", AgentId),
         Param("group", str, keyword=True),
@@ -883,36 +798,15 @@ CALLS: Dict[str, Call] = {
         Param("since", int),
         Param("wait", float, 0.0),
     ), Optional[Tuple[bytes, int, bool, Optional[int]]]),
-    "delete_folder": Call("delete_folder", (
-        Param("folder", str),
-        Param("group", Optional[str], None, keyword=True),
-    ), Version),
-    "folders_in_groups": Call("folders_in_groups", (), Dict[str, Dict[str, Any]]),
-    "folders_of_groups": Call("folders_of_groups", (), Dict[str, Any]),
-    "groups_op": Call("groups_op", (
-        Param("body", Dict[str, Any]),
-    ), Dict[str, Any]),
     "merge_plan": Call("merge_plan", (
         Param("source", str),
         Param("into", str),
-        Param("to_folder", Optional[str], None, keyword=True),
     ), Dict[str, Any]),
     "move_plan": Call("move_plan", (
         Param("agents", Sequence[AgentId]),
         Param("group", str),
         Param("source", Optional[str], None, keyword=True),
-        Param("folder", Optional[str], None, keyword=True),
     ), Dict[str, Any]),
-    "place_group": Call("place_group", (
-        Param("group", str),
-        Param("to", Optional[str]),
-        Param("to_folder", Optional[str], None, keyword=True),
-    ), Dict[str, Any]),
-    "places": Call("places", (), Dict[str, Dict[str, Any]]),
-    "reopen_folder": Call("reopen_folder", (
-        Param("folder", str),
-        Param("group", Optional[str], None, keyword=True),
-    ), Version),
     "agent_history": Call("agent_history", (
         Param("agent", str),
         Param("first_row", int),
@@ -979,10 +873,6 @@ CALLS: Dict[str, Call] = {
     ), Optional[Dict[str, Any]]),
     "start_options": Call("start_options", (), Dict[str, Any]),
     "start_watching": Call("start_watching", (), None),
-    "tree_text": Call("tree_text", (
-        Param("actor", str),
-        Param("where", str),
-    ), str),
 }
 
 CALLBACKS: Dict[str, Dict[str, Call]] = {

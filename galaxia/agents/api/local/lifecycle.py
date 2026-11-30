@@ -14,7 +14,6 @@ pages are sent patches (stage 6). Each answers what JSON holds: nothing live -- 
                              made; the app records of those types of each group's instances; then names queued for
                              agents' terminals typed where a turn is over
     start_options()          what a new agent can start with: permission modes, terminals, harnesses
-    tree_text(actor, where)  platform_ls: the platform as an agent walks it
     snapshot(app_record_types)
                              the agents' part of the home as a page shows it without a server
 """
@@ -30,7 +29,6 @@ from galaxia.agents.view import agents as view_agents, home as view_home, home_i
 
 from galaxia.agents.model.types import Ring, Version
 from .parts import AgentParts
-from .today import today_errors
 
 
 class LifecycleCalls:
@@ -114,10 +112,6 @@ class LifecycleCalls:
 
     def start_options(self) -> Dict[str, Any]:
         return view_agents.start_options()
-
-    def tree_text(self, actor: str, where: str) -> str:
-        with today_errors():
-            return self.parts.crew.tree_text(actor, where)
 
     def snapshot(self, app_record_types: Sequence[str] = ()) -> Optional[Dict[str, Any]]:
         """The agents' part of a page with no server (the view's home.snapshot)."""

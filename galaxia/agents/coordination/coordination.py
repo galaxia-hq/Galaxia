@@ -4,52 +4,51 @@ reach them: `ag actors` (ag/cli/actors.py), run in its shell, asks this platform
 
     list      the actors of its group, those not closed (`all`: every one): each one's id, name, status, harness,
               directory, what it was last asked and its recap -- and the coordinator agents over it, the nearest first;
-              a coordinator agent's: those under its node
+              a coordinator agent's: those its scope covers
     coordinators   the coordinator agents over the asker, the nearest first -- and, a coordinator agent's, those under it
     show      one actor: that, what it said last, and the files its latest turn changed (files.py's `files`)
     who       the actors that changed a file lately, the latest first (files.py's `writers`): those the asker reaches
               in full, any other by its id and group alone -- so an actor in a conflict across groups can name it
     send      a message to an actor, typed into its terminal as a message of its conversation, as Chat sends one
               (sessions.py's `send`: its terminal opened for it, if it has none open), in an envelope saying who it is
-              from and how to answer (`envelope`) -- `coordinator` names the coordinator agent of the nearest node over
-              the asker and the actors given `with` (coordinators.py's `nearest`), none started for it
-    new       a new actor in the gatherer, started with a message: in a directory, on a harness and model, as given, else
-              as the actor it is `like` has them, else as the asker's -- or an app's actor (`--<name>`, an app that
-              starts an agent of its own: the application's side's `start_app_agent`): a new one of the app on the
-              directory, its actor attached to it and named as asked -- a DocWriter's (`docwriter`), writing with the
-              user there, its edits proposals the user accepts or rejects in DocWriter; a Browser's (`browser`), a
-              Chrome tab in the platform the actor and the user use together
+              from and how to answer (`envelope`) -- `coordinator` names the coordinator agent of the smallest scope
+              over the asker and the actors given `with` (scopes.py), none started for it
+    new       a new actor in the asker's group -- a coordinator agent's over groups: in `group`, one of them -- started
+              with a message: in a directory, on a harness and model, as given, else as the actor it is `like` has them,
+              else as the asker's -- or an app's actor (`--<name>`, an app that starts an agent of its own: the
+              application's side's `start_app_agent`): a new one of the app on the directory, its actor attached to it
+              and named as asked -- a DocWriter's (`docwriter`), writing with the user there, its edits proposals the
+              user accepts or rejects in DocWriter; a Browser's (`browser`), a Chrome tab in the platform the actor and
+              the user use together
     when      the asker told, by an update in its conversation, once an actor's turn is over (WATCHES)
     watches   what the asker asked to be told and has not been yet; `unwatch`, one of them dropped
-    save      an actor of its gatherer saved for later, as the bookmark in the list saves one (the application's: its
-              side's `save`) -- and put in a folder, if one is named (made if new), or at the gatherer's top
-              (`unfiled`); `unsave`, no longer saved (it stays where it is)
-    folders   the gatherer's folders (folders.py), each with the actors in it and the folders in it, and the actors at
-              its top
-    folder    a folder made (`new`), renamed (`rename`), put in another (`move`) or deleted (`delete`: what was in it
-              moved up into the folder it was in) -- each named by its path (`Harnesses/Codex`)
-    move      actors put in a folder (made if new), or at the gatherer's top
+    alone     an actor taken out of every group (groups.py's `alone`)
+
+and, for the application, which answers the rest of `ag actors` itself -- the list's folders (`folders`, `folder`,
+`move`, `save`): what the asker can name (`reach`), and the agent a name names for it (`find`).
 
 The asker is the actor whose command it is, by the id the command found (its harness's own session variable, else
 sessions.py's ACTOR_VAR, set in every session the platform starts): a session started here, by its id or the one it
 was started under, else any channel of the home's gatherers. Its gatherer is that channel's.
 
-A COORDINATOR AGENT is over a NODE of the list (coordinators.py: a folder in a group, a group, a folder of groups, or
-everything), and over every actor under it. There is none until the user starts one from the page (`ensure`), one a
-node at most. It is a session like any other -- one over a group, or a folder in one, is of that group, so its
-context holds what the user asked the group's actors; one above groups is in a group of its own (`self:<channel>`, as
-an actor on its own) and READS the groups under its node -- kept in the platform's table with the role COORDINATOR
-and its node `over` (sessions.py), and run with `instructions` added to its harness's own on every run: the file
-gatherer_agent.md beside this module, or the home's own copy of it (<home>/agent_layer/gatherer_agent.md),
-read anew for each run, its node filled in -- a change to it is what the agent is told next.
+A COORDINATOR AGENT has a SCOPE (scopes.py, the model's Scope): whom it coordinates, as the application set it
+(AgentAPI's `set_scope`) -- every group, some groups, some agents -- with the application's name for it, its label.
+There is none until the user starts one; one with no scope set covers no one. It is a session like any other -- one in
+a group (the application starts one over a group, or over part of one, there) is of that group, so its context holds
+what the user asked the group's actors; one on its own (`self:<channel>`, started so over several groups) READS the
+groups its scope covers -- kept in the platform's table with the role COORDINATOR, and run with `instructions` added
+to its harness's own on every run: the file gatherer_agent.md beside this module, or the home's own copy of it
+(<home>/agent_layer/gatherer_agent.md), read anew for each run, its scope filled in -- a change to it is what the
+agent is told next.
 
-What it can name is what is under its node (`_scope`): it messages, shows, watches, moves and starts actors there
-alone, and a folder is named by its path from its node down. An actor names the actors of its group, and the
-coordinator agents over it.
+What it can name is what its scope covers (`_reach`) -- one in a group, the actors of its group its scope covers; one
+on its own, the actors of the groups its scope covers whole: it messages, shows and watches actors there alone -- and
+the coordinator agents whose scopes its own includes or that include it. An actor names the actors of its group, and
+the coordinator agents whose scopes cover it.
 
 Its channel is PRIVATE: no other actor's context shows what is said in it. The policy reads that from a `role` record
-in it ({role: "coordinator", private: true, over, reads}; ag's proactive_context_manager, `unseen`), which the
-platform puts there, and again whenever its node or the groups under it change (`_mark_roles`): the agent sees the
+in it ({role: "coordinator", private: true, reads}; ag's proactive_context_manager, `unseen`), which the
+platform puts there, and again whenever the groups it reads change (`_mark_roles`): the agent sees the
 requests of the actors it is shown, they see none of its.
 The messages it and the actors send one another are not shown to the others either (the policy's
 `unshared_openings`, which these envelopes open with).
@@ -80,9 +79,9 @@ then -- a dialog or a question open in its terminal, something typed there and n
 told at each later look until it can be, of the end it missed, whatever its target does meanwhile.
 
 THE APPLICATION'S SIDE (galaxia.agents.api.application), handed to Coordination (`application`): what it reads of the
-records the application keeps -- which actors are saved, the groups' titles, the tasks, the apps and their instances --
-and asks of it -- an actor saved or not, an app's actor started; the changes of groups it makes tell it what moved
-(groups.py's `Groups`). None given: the agent layer alone (NoApplication), nothing saved and no apps.
+records the application keeps -- which actors are saved, the groups' titles, the apps and their instances -- and asks
+of it -- an app's actor started; the changes of groups it makes tell it what moved (groups.py's `Groups`). None given:
+the agent layer alone (NoApplication), nothing saved and no apps.
 """
 
 import json
@@ -98,12 +97,14 @@ from galaxia.agents import harnesses
 from galaxia.agents.model import roles
 from galaxia.agents.model.application import Application, NoApplication
 from galaxia.agents.model.errors import AgentAPIError
-from galaxia.agents.coordination import coordinators, folders, groups, naming
+from galaxia.agents.coordination import groups, naming
+from galaxia.agents.coordination.scopes import Scopes, alone as _alone, unset
 from galaxia.agents.log import data
 from galaxia.agents.view import events, files, calls as readings
 from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.model.records import Watch
-from galaxia.agents.store import home, own, watches, db as store
+from galaxia.agents.model.types import Scope
+from galaxia.agents.store import home, own, scopes as kept_scopes, watches, db as store
 
 COORDINATOR = sessions.COORDINATOR
 ALIASES = ("gatherer", "gatherer-agent", "coordinator")   # what `send`, `show` and `when` take for a coordinator agent
@@ -123,7 +124,7 @@ DUE = "due "                     # a watch's outcome while its watcher's box cou
 ACTOR_MESSAGE = "actor_message"
 ROLE = "role"                                       # the record that makes the gatherer agent's channel private
 ALONE = "self:"                                     # an actor on its own's group of one (groups.py): no coordinator
-INSTRUCTIONS_FILE = "gatherer_agent.md"             # what the gatherer agent is told (`instructions`), beside this module
+INSTRUCTIONS_FILE = "gatherer_agent.md"             # what the coordinator agent is told (`instructions`), beside this module
 INSTRUCTIONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), INSTRUCTIONS_FILE)
 
 # The envelope a message goes in, its first line saying who it is from and how to answer, then a blank line, then the
@@ -147,8 +148,8 @@ class CoordinationError(sessions.SessionError):
 
 
 def envelope(sender: dict, text: str) -> str:
-    """`text` as the receiver gets it, from `sender`: {"kind": "coordinator", "id": its id, "over": the label of its node
-    (coordinators.py's; "everything" for all)}, or {"kind": "actor", "id": its id, "name": its name or None}."""
+    """`text` as the receiver gets it, from `sender`: {"kind": "coordinator", "id": its id, "over": the label of its scope
+    (its scope's label; "everything" for all)}, or {"kind": "actor", "id": its id, "name": its name or None}."""
     if sender["kind"] == "coordinator":
         over = sender.get("over")
         head = FROM_COORDINATOR.format(over="" if not over else " over everything" if over == "everything"
@@ -196,24 +197,74 @@ def opened(text: str) -> Optional[dict]:
     return {"from": "actor", "id": m.group(3), "name": name, "text": m.group(6)}
 
 
-def instructions(gatherer: str, over: Optional[str] = None, channel: Optional[str] = None) -> str:
-    """What the coordinator agent of the session in `gatherer` over the node `over` (none: the group's) is told, on
-    every run, besides its harness's own instructions: the INSTRUCTIONS file -- the home's own
-    (<home>/agent_layer/gatherer_agent.md: the store's own.py), else the platform's -- read anew for each run,
-    so a change to it is what the next run is told. In it, its node: `{over}` (as its messages name it), `{over_long}`,
-    `{reads}` (whose requests it is shown), `{across}` (", across the groups in it" above groups), `{paths}` (how a
-    folder's path starts there), `{id}` (its own, `channel`), and `{gatherer}` (the group it runs in)."""
-    node = over or coordinators.group_node(gatherer)
-    tree = coordinators.Tree()
-    label = tree.label(node) or gatherer
-    shown = tree.reads(node) if coordinators.above_groups(node) else [tree.group_of(node) or gatherer]
+def _kind(scope: Scope, group: str) -> str:
+    """What a coordinator agent's scope is over, for its words alone (`instructions`, its name): "all"; "groups", one
+    on its own (it was started so over several groups); "group", one whose scope covers its group whole; else "part"
+    (part of its group: the actors the application listed)."""
+    if scope.all:
+        return "all"
+    if _alone(group):
+        return "groups"
+    return "group" if group in scope.groups else "part"
+
+
+def _described(scope: Scope, group: str, reads: List[str]) -> str:
+    """A scope at more length, for a coordinator agent's instructions: 'the scope Figures, in the group paper'."""
+    kind, label = _kind(scope, group), scope.label
+    if scope.empty():
+        return "a scope that holds no one now"
+    if kind == "all":
+        return "everything: every group of the user's"
+    if kind == "groups":
+        return f"the scope {label}" + (f", which holds the groups {_and(reads)}" if reads else "")
+    if kind == "group":
+        return f"the group {label or group}"
+    own = label[len(group) + 1:] if label.startswith(group + "/") else label
+    return f"the scope {own}, in the group {group}"
+
+
+def crew_name(scope: Scope, group: str, titles: Dict[str, str]) -> str:
+    """A coordinator agent's name, after its scope: "Figures coordinator" (its label's last name), "Paper coordinator"
+    (over its group whole: the group's title, `titles`'s), "Everything coordinator"."""
+    kind = _kind(scope, group)
+    if kind == "all":
+        base = "Everything"
+    elif kind == "group":
+        base = str(titles.get(group) or group)
+    else:
+        base = scope.label.split("/")[-1]
+    return f"{base or 'Folder'} coordinator"
+
+
+def names(rows: Iterable[dict], titles: Dict[str, str]) -> Dict[str, str]:
+    """{session id: its name (`crew_name`)} of the coordinator agents among `rows` (sessions.py's), one over a group
+    named after its title of `titles` ({group: the user's title for it})."""
+    crews = [r for r in rows if r.get("role") == COORDINATOR]
+    if not crews:
+        return {}
+    sc = Scopes(crews, kept_scopes.every(), lambda agent: None)
+    return {r["session_id"]: crew_name(sc.of(r["session_id"]), str(r.get("gatherer") or ""), titles) for r in crews}
+
+
+def instructions(gatherer: str, channel: Optional[str] = None) -> str:
+    """What the coordinator agent of the session `channel` in `gatherer` is told, on every run, besides its harness's
+    own instructions: the INSTRUCTIONS file -- the home's own (<home>/agent_layer/gatherer_agent.md: the store's
+    own.py), else the platform's -- read anew for each run, so a change to it is what the next run is told. In it, its
+    scope: `{over}` (its label, as its messages name it), `{over_long}`, `{reads}` (whose requests it is shown),
+    `{across}` (", across the groups in it" over several groups), `{paths}` (how a folder's path starts there, as the
+    application names them), `{id}` (its own, `channel`), and `{gatherer}` (the group it runs in)."""
+    scope = (kept_scopes.get(channel) if channel else None) or unset(gatherer)
+    kind = _kind(scope, gatherer)
+    label = scope.label or gatherer
+    shown = _home_groups() if scope.all else sorted(dict.fromkeys(scope.groups)) if kind == "groups" else [gatherer]
     paths = {"all": "with the group's name (`paper/Figures`)",
              "groups": "with the group's name (`paper/Figures`)",
              "group": "from the group's top (`Figures/Plots`)",
-             "folder": "from your folder down (`Plots`, a folder in it)"}[coordinators.kind(node) or "group"]
-    fill = {"{over}": "everything" if label == "everything" else json.dumps(label), "{over_long}": tree.described(node),
-            "{reads}": ("the group " if len(shown) == 1 else "the groups ") + coordinators._and(shown) if shown else "no group",
-            "{across}": ", across the groups in it" if coordinators.above_groups(node) else "",
+             "part": "from your scope down (`Plots`, a folder in it)"}[kind]
+    fill = {"{over}": "everything" if label == "everything" else json.dumps(label),
+            "{over_long}": _described(scope, gatherer, shown),
+            "{reads}": ("the group " if len(shown) == 1 else "the groups ") + _and(shown) if shown else "no group",
+            "{across}": ", across the groups in it" if kind in ("all", "groups") else "",
             "{paths}": paths, "{id}": channel or "", "{gatherer}": gatherer}
     for path in (own.instructions_file(), INSTRUCTIONS):
         try:
@@ -227,6 +278,14 @@ def instructions(gatherer: str, over: Optional[str] = None, channel: Optional[st
     raise CoordinationError(f"no instructions for the coordinator agent: {INSTRUCTIONS} is missing")
 
 
+def _home_groups() -> List[str]:
+    """The home's groups, by name (but those on their own): what a scope over everything covers, now."""
+    return sorted(g for g in data.gatherer_names() if not _alone(g))
+
+
+def _and(names: Iterable[str]) -> str:
+    names = list(names)
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1] if names else ""
 
 
 class Coordination:
@@ -250,15 +309,9 @@ class Coordination:
 
     # ---- what the application keeps (module doc)
 
-    def _tree(self) -> "coordinators.Tree":
-        """The list's tree, read now, with the groups' titles the application has."""
-        return coordinators.Tree(titles=self.application.group_titles())
-
-    def _kept(self, gatherer: str) -> Tuple[dict, dict]:
-        """What is kept of `gatherer`'s actors: ({channel: when saved} -- the application's -- {channel: its folder's
-        path} -- folders.py's)."""
-        tree = folders.of(gatherer)
-        return self.application.saved(gatherer), {c: folders.path(tree, fid) for c, fid in tree["filed"].items()}
+    def _saved(self, gatherer: str) -> dict:
+        """{channel: when saved} of `gatherer`'s actors: the application's."""
+        return self.application.saved(gatherer)
 
     def _label(self, app: str) -> str:
         got = self.application.apps().get(app)
@@ -279,6 +332,79 @@ class Coordination:
         """`ag actors apps`: the apps whose own agent `ag actors new --<name>` starts -- each its name, label and what
         it is (none installed: none)."""
         return {"apps": [{"name": n, "label": a.label, "about": a.about} for n, a in sorted(self.starters().items())]}
+
+    # ---- the scopes
+
+    def scopes(self, rows: Optional[List[dict]] = None) -> Scopes:
+        """Every coordinator agent's scope, as the store keeps them, and an agent's group as the log has it now (the
+        home's one database's records), else as its session's row does."""
+        rows = self.started.list() if rows is None else rows
+        now_in, by_row = data.groups_now(), {r["session_id"]: r["gatherer"] for r in rows}
+        started = {r["started_as"]: r["session_id"] for r in rows if r.get("started_as")}
+
+        def group_of(agent: str) -> Optional[str]:
+            agent = started.get(agent, agent)
+            return now_in.get(agent) or by_row.get(agent)
+        return Scopes(rows, kept_scopes.every(), group_of)
+
+    def set_scope(self, coordinator: str, scope: Scope) -> bool:
+        """The coordinator agent's scope from now on, whole (a repeat changes nothing) -> whether it changed; its role
+        record put in again if what it should say changed (`_mark_roles`). CoordinationError: no such coordinator
+        agent."""
+        row = next((r for r in self.started.list() if r["session_id"] == coordinator), None)
+        if row is None or row.get("role") != COORDINATOR:
+            raise CoordinationError(f"no coordinator agent {coordinator}")
+        changed = kept_scopes.put(coordinator, scope)
+        if changed:
+            self._mark_roles([row])
+        return changed
+
+    def start(self, group: str, cwd: Optional[str] = None, harness: Optional[str] = None,
+              model: Optional[str] = None, alone: bool = False) -> dict:
+        """A new coordinator agent, with no message yet: in `cwd` (else the user's home), on `harness` (else the first
+        harness that can run here, in harness_kit's order) and `model` -- a session of the group `group`, or (`alone`)
+        one on its own run under `group`, its `group` record and its role record put in before its first call, as an
+        actor started on its own (groups.py's `start_alone`). Its scope is the application's to set (`set_scope`):
+        none, it covers no one. As the platform's table has it."""
+        group = str(group or "").strip()
+        if group.startswith(ALONE):
+            raise CoordinationError("an actor on its own has no coordinator agent")
+        if alone and not home.merged():
+            raise CoordinationError("a coordinator agent over several groups needs the home's one database: run "
+                                    "`ag home merge` first")
+        can = sessions.available() or list(sessions.HARNESSES)
+        fits = [h for h in sessions.HARNESSES if h in can]
+        harness = harness if harness in fits else fits[0] if fits else \
+            harness if harness in sessions.HARNESSES else harnesses.DEFAULT
+        cwd = cwd if cwd and os.path.isdir(cwd) else os.path.expanduser("~")
+        if not alone:
+            row = self.started.create(group, cwd, "auto", harness, model, role=COORDINATOR).session()
+        else:
+            row = self._alone(group, cwd, harness, model)
+        if self.ring is not None:
+            self.ring(row["gatherer"])
+        threading.Thread(target=self._mark_roles, name="ag-private", daemon=True).start()   # before its first call
+        return row
+
+    def _alone(self, under: str, cwd: str, harness: str, model: Optional[str]) -> dict:
+        """A new coordinator agent on its own, run under the group `under`: its `group` and `role` records put in
+        before its first call."""
+        if not under:
+            raise CoordinationError("no group in this home to run a coordinator agent under")
+        row = self.started.create(under, cwd, "auto", harness, model, role=COORDINATOR, alone=True).session()
+        ch = row["session_id"]
+        role = self._role_payload(row)
+        events = [{"type": groups.GROUP, "id": f"{groups.GROUP}:{ch}:{uuid.uuid4().hex[:12]}", "properties": {"channel": ch},
+                   "payload": {"group": ALONE + ch, "under": under, "name": ""}},
+                  {"type": ROLE, "id": f"{ROLE}:{ch}:{uuid.uuid4().hex[:12]}", "properties": {"channel": ch}, "payload": role}]
+        try:
+            actions.insert(under, events)
+        except (RuntimeError, OSError, ValueError) as exc:
+            self.started.discard(ch)
+            raise CoordinationError(f"ag did not take it: {exc}; nothing was started") from None
+        with self.lock:
+            self.marked[ch] = role
+        return row
 
     # ---- who asks, and whom
 
@@ -303,82 +429,6 @@ class Coordination:
             if len(mine) == 1:
                 return g, mine[0], agents
         raise CoordinationError(f"no actor {actor} in this platform's home ({sessions.home.GALAXIA})")
-
-    def coordinators(self, rows: Optional[List[dict]] = None) -> Dict[str, dict]:
-        """{node: its coordinator agent's session}, as the platform's table has them (coordinators.py): one a node, the
-        first made."""
-        rows = self.started.list() if rows is None else rows
-        out: Dict[str, dict] = {}
-        for r in sorted((r for r in rows if r.get("role") == COORDINATOR), key=lambda r: r.get("created_at") or ""):
-            out.setdefault(coordinators.node_of(r), r)
-        return out
-
-    def coordinator(self, gatherer: str) -> Optional[dict]:
-        """The coordinator agent over the group `gatherer`, as the platform's table has it; None while it has none."""
-        return self.coordinators().get(coordinators.group_node(gatherer))
-
-    def ensure(self, node: str, cwd: Optional[str] = None, harness: Optional[str] = None,
-               model: Optional[str] = None) -> dict:
-        """The coordinator agent over `node` (coordinators.py's; a group's name: that group), started if it has none: in
-        `cwd` (else the user's home), on `harness` (else the first harness that can run here, in harness_kit's order)
-        and `model`. One over a group, or a folder in one, is a session of that group; one above groups, a session in a
-        group of its own run under a group under its node, its `group` record and its role record in before its first
-        call, as an actor started on its own (groups.py's `start_alone`). As the platform's table has it."""
-        node = str(node or "").strip()
-        if node.startswith(ALONE):
-            raise CoordinationError("an actor on its own has no coordinator agent")
-        node = node if coordinators.kind(node) else coordinators.group_node(node)
-        tree = self._tree()
-        if tree.path(node) is None:
-            raise CoordinationError(f"no folder {node} in this home to put a coordinator agent over")
-        above = coordinators.above_groups(node)
-        if above and not home.merged():
-            raise CoordinationError("a coordinator agent over several groups needs the home's one database: run "
-                                    "`ag home merge` first")
-        with self.lock:
-            row = self.coordinators().get(node)
-            if row is not None:
-                return row
-            can = sessions.available() or list(sessions.HARNESSES)
-            fits = [h for h in sessions.HARNESSES if h in can]
-            harness = harness if harness in fits else fits[0] if fits else \
-                harness if harness in sessions.HARNESSES else harnesses.DEFAULT
-            cwd = cwd if cwd and os.path.isdir(cwd) else os.path.expanduser("~")
-            if not above:
-                g = tree.group_of(node)
-                row = self.started.create(g, cwd, "auto", harness, model, role=COORDINATOR,
-                                          over=None if coordinators.kind(node) == "group" else node).session()
-            else:
-                row = self._above(tree, node, cwd, harness, model)
-        if self.ring is not None:
-            self.ring(row["gatherer"])
-        threading.Thread(target=self._mark_roles, name="ag-private", daemon=True).start()   # before its first call
-        return row
-
-    def _above(self, tree: "coordinators.Tree", node: str, cwd: str, harness: str, model: Optional[str]) -> dict:
-        """A new coordinator agent over a node above groups: started on its own, run under the group under its node of
-        the actor started here last (else the first it reads; else the home's first), its `group` and `role` records
-        put in before its first call."""
-        reads = tree.reads(node)
-        latest = sorted((r for r in self.started.list() if r["gatherer"] in reads and r.get("role") != COORDINATOR),
-                        key=lambda r: r.get("created_at") or "", reverse=True)
-        under = latest[0]["gatherer"] if latest else (reads or tree.groups or [""])[0]   # the group latest at work under it
-        if not under:
-            raise CoordinationError("no group in this home to run a coordinator agent under")
-        row = self.started.create(under, cwd, "auto", harness, model, role=COORDINATOR, alone=True, over=node).session()
-        ch = row["session_id"]
-        role = self._role_payload(row, tree)
-        events = [{"type": groups.GROUP, "id": f"{groups.GROUP}:{ch}:{uuid.uuid4().hex[:12]}", "properties": {"channel": ch},
-                   "payload": {"group": ALONE + ch, "under": under, "name": "", "folder": None}},
-                  {"type": ROLE, "id": f"{ROLE}:{ch}:{uuid.uuid4().hex[:12]}", "properties": {"channel": ch}, "payload": role}]
-        try:
-            actions.insert(under, events)
-        except (RuntimeError, OSError, ValueError) as exc:
-            self.started.discard(ch)
-            raise CoordinationError(f"ag did not take it: {exc}; nothing was started") from None
-        with self.lock:
-            self.marked[ch] = role
-        return row
 
     @staticmethod
     def _is_coordinator(a: dict) -> bool:
@@ -407,60 +457,49 @@ class Coordination:
         named = [a for a in agents if _name(a) and _name(a).lower() == ref.lower()]
         if len(named) == 1:
             return named[0]
-        raise CoordinationError(f"no actor {ref} " + ("under your folder" if any(self._is_coordinator(a) and a.get("you")
-                                                                                  for a in agents) else "in the group")
+        raise CoordinationError(f"no actor {ref} " + ("in your scope" if any(self._is_coordinator(a) and a.get("you")
+                                                                              for a in agents) else "in the group")
                                 + (f" ({len(named)} have that name)" if named else ""))
 
-    def _scope(self, actor: str) -> "Scope":
-        """Who asks (`_asker`), and what it reaches (module doc): its group's actors, and the coordinator agents over it;
-        a coordinator agent's, the actors under its node -- across groups above them -- and the coordinator agents under
-        it and over it. Each agent with its `group`, and a coordinator agent's with the label of its node (`over`)."""
+    def _reach(self, actor: str) -> "Reach":
+        """Who asks (`_asker`), and what it reaches (module doc): its group's actors, and the coordinator agents whose
+        scopes cover it; a coordinator agent's, the actors its scope covers -- of its group, or, on its own, of the
+        groups it covers whole -- and the coordinator agents whose scopes its own includes, or that include it. Each
+        agent with its `group`, and a coordinator agent's with its scope's label (`over`)."""
         g, me, agents = self._asker(actor)
         rows = self.started.list()
-        tree, by_node = self._tree(), self.coordinators(rows)
+        sc = self.scopes(rows)
         for a in agents:
             a.setdefault("group", g)
         s = me.get("session") or {}
         if s.get("role") == COORDINATOR:
-            node = coordinators.node_of(s)
-            path = tree.path(node)
-            if path is None:
-                reach = []
-            elif coordinators.above_groups(node):
-                reach = []
-                for x in tree.reads(node):
+            mine = sc.of(me["channel"])
+            reach: List[dict] = []
+            if _alone(g):                        # on its own: the agents of the groups its scope covers whole
+                for x in sc.groups_read(me["channel"], data.gatherer_names()):
                     try:
                         reach += [{**a, "group": x} for a in data.gatherer_actors(x, rows)]
                     except sqlite3.Error:
                         continue
-            elif coordinators.kind(node) == "folder":
-                reach = [a for a in agents if node in self._place(tree, a)]
-            else:
-                reach = list(agents)
-            place = path or []
-            under = [r for n, r in by_node.items() if r["session_id"] != me["channel"] and node in (tree.path(n) or [])]
-            over = [by_node[n] for n in reversed(place) if n in by_node and by_node[n]["session_id"] != me["channel"]]
-            reach = [a for a in reach if not self._is_coordinator(a)
-                     or a["channel"] in {r["session_id"] for r in under}]
+            else:                                # in a group: those of its group its scope covers
+                reach = [a for a in agents if sc.covers(mine, a["channel"], g, (a.get("session") or {}).get("started_as"))]
+            under, over = sc.under(me["channel"]), sc.above(me["channel"])
+            reach = [a for a in reach if not self._is_coordinator(a) or a["channel"] in set(under)]
         else:
-            node, place = None, self._place(tree, {**me, "group": g})
-            over = [by_node[n] for n in reversed(place) if n in by_node]
+            over = sc.over(me["channel"], g, s.get("started_as"))
             reach = [a for a in agents if not self._is_coordinator(a)]
             under = []
-        mine = {a["channel"] for a in reach}
-        extra = [self._agent_of(r, rows, agents) for r in over + under if r["session_id"] not in mine]
+        mine_ids = {a["channel"] for a in reach}
+        by_id = {r["session_id"]: r for r in rows}
+        extra = [self._agent_of(by_id[c], rows, agents) for c in over + under if c not in mine_ids and c in by_id]
         reach = [a for a in reach if a["channel"] != me["channel"]] + [a for a in extra if a is not None]
         for a in reach + [me]:
             if self._is_coordinator(a):
-                a["over"] = tree.label(coordinators.node_of(a.get("session") or {}))
+                a["over"] = sc.of(a["channel"]).label
         me["you"] = True
-        return Scope(g, me, [me] + reach, node, place, tree, rows, by_node,
-                     [x for x in (self._agent_of(r, rows, reach) for r in over) if x is not None],
-                     [x for x in (self._agent_of(r, rows, reach) for r in under) if x is not None])
-
-    @staticmethod
-    def _place(tree: "coordinators.Tree", a: dict) -> List[str]:
-        return tree.place(a.get("group") or "", a["channel"], (a.get("session") or {}).get("started_as"))
+        found = {a["channel"]: a for a in reach}
+        return Reach(g, me, [me] + reach, me["channel"] if s.get("role") == COORDINATOR else None, sc, rows,
+                     [found[c] for c in over if c in found], [found[c] for c in under if c in found])
 
     def _agent_of(self, row: dict, rows: List[dict], among: Optional[List[dict]] = None) -> Optional[dict]:
         """The session `row` as an agent, with its group: one of `among`, else read from its group."""
@@ -475,29 +514,27 @@ class Coordination:
                       "status": data.IDLE, "role": row.get("role")}
         return {**got, "group": row["gatherer"]}
 
-    def _target(self, sc: "Scope", ref: str) -> dict:
-        """The agent `ref` names in the scope: a coordinator agent's alias, the nearest over the asker."""
+    def _target(self, sc: "Reach", ref: str) -> dict:
+        """The agent `ref` names in the reach: a coordinator agent's alias, the nearest over the asker."""
         if (ref or "").strip().lower() in ALIASES:
             if not sc.over:
                 raise CoordinationError(_none_over(sc, []))
             return sc.over[0]
         return self._find(sc.g, ref, sc.agents)
 
-    def _sender(self, sc: "Scope") -> dict:
+    def _sender(self, sc: "Reach") -> dict:
         if self._is_coordinator(sc.me):
-            return {"kind": "coordinator", "id": sc.me["channel"], "over": sc.tree.label(sc.node)}
+            return {"kind": "coordinator", "id": sc.me["channel"], "over": sc.scopes.of(sc.me["channel"]).label}
         return {"kind": "actor", "id": sc.me["channel"], "name": _name(sc.me)}
 
-    def _view(self, a: dict, me: Optional[dict] = None, kept: Optional[Tuple[dict, dict]] = None) -> dict:
+    def _view(self, a: dict, me: Optional[dict] = None, saved: Optional[dict] = None) -> dict:
         """An actor as `ag actors` shows it -- by its whole id: a codex thread's opens with the time it was made, so
         codex actors started within a minute share their first characters (a command takes any start of an id that
-        names one actor). With `kept` -- its gatherer's (_kept) -- whether it is saved, and the path of its folder."""
+        names one actor). With `saved` -- its gatherer's (_saved) -- whether it is saved, and its folder: none here (the
+        list's folders are the application's, which fills it in)."""
         s = a.get("session") or {}
         app = self._app_of(s)
-        mark = {}
-        if kept is not None:
-            filed = _kept_as(a, kept[1])
-            mark = {"saved": _kept_as(a, kept[0]) is not None, "folder": kept[1][filed] if filed else None}
+        mark = {} if saved is None else {"saved": _kept_as(a, saved) is not None, "folder": None}
         return {**mark, "id": a["channel"], "channel": a["channel"], "name": _name(a) or (NAME if self._is_coordinator(a) else None),
                 "status": a.get("status"), "harness": a.get("harness") or s.get("harness"), "cwd": a.get("cwd") or s.get("cwd"),
                 "asked": _clip(_unwrapped(a.get("last_user_message")), ASKED_CHARS),
@@ -511,36 +548,36 @@ class Coordination:
     # ---- what an actor asks
 
     def list(self, actor: str, every: bool = False) -> dict:
-        sc = self._scope(actor)
+        sc = self._reach(actor)
         me, over = sc.me, [a["channel"] for a in sc.over]
         shown = [a for a in sc.agents if every or a.get("status") != data.CLOSED or a["channel"] == me["channel"]
                  or self._is_coordinator(a)]
         shown.sort(key=lambda a: (a["channel"] not in over, over.index(a["channel"]) if a["channel"] in over else 0,
                                   -(a.get("last") or 0)))
-        kept = {g: self._kept(g) for g in {a.get("group") or sc.g for a in shown}}
-        return {"gatherer": sc.g, "you": me["channel"], "node": sc.tree.label(sc.node) if sc.node else None,
-                "actors": [self._view(a, me, kept[a.get("group") or sc.g]) for a in shown],
+        saved = {g: self._saved(g) for g in {a.get("group") or sc.g for a in shown}}
+        return {"gatherer": sc.g, "you": me["channel"], "node": sc.label,
+                "actors": [self._view(a, me, saved[a.get("group") or sc.g]) for a in shown],
                 "over": [self._view(a, me) for a in sc.over], "closed": len(sc.agents) - len(shown)}
 
     def coordinators_of(self, actor: str) -> dict:
         """The coordinator agents over the asker, the nearest first, and -- a coordinator agent's -- those under it."""
-        sc = self._scope(actor)
-        return {"you": sc.me["channel"], "node": sc.tree.label(sc.node) if sc.node else None,
+        sc = self._reach(actor)
+        return {"you": sc.me["channel"], "node": sc.label,
                 "over": [self._view(a, sc.me) for a in sc.over], "under": [self._view(a, sc.me) for a in sc.inside]}
 
     def show(self, actor: str, ref: str) -> dict:
-        sc = self._scope(actor)
+        sc = self._reach(actor)
         a = self._target(sc, ref)
         g = a.get("group") or sc.g
         got = _latest(g, a["channel"], a.get("cwd"))
-        return {**self._view(a, sc.me, self._kept(g)), "said": _clip(got.get("said"), SAID_CHARS),
+        return {**self._view(a, sc.me, self._saved(g)), "said": _clip(got.get("said"), SAID_CHARS),
                 "asked": _clip(_unwrapped(got.get("asked")), SAID_CHARS) or self._view(a, sc.me)["asked"],
                 "turns": got.get("turns", 0), "now": got.get("now"), "changed": got.get("changed") or []}
 
     def who(self, actor: str, path: str) -> dict:
         """The actors that changed the file lately: those the asker reaches, in full; any other, by its id and its group
         alone (`other`), nothing of its work -- so an actor in a conflict across groups can name it."""
-        sc = self._scope(actor)
+        sc = self._reach(actor)
         path = (path or "").strip()
         if not path:
             raise CoordinationError("which file?")
@@ -557,10 +594,10 @@ class Coordination:
         return {"path": full, "actors": out}
 
     def send(self, actor: str, ref: str, text: str, with_: Iterable[str] = ()) -> dict:
-        """A message to the actor `ref` names -- `coordinator`: the coordinator agent of the nearest node over the asker
-        and the actors `with_` names, of any group (coordinators.py's `nearest`); CoordinationError, nothing sent, for
+        """A message to the actor `ref` names -- `coordinator`: the coordinator agent of the smallest scope over the
+        asker and the actors `with_` names, of any group (scopes.py's `smallest`); CoordinationError, nothing sent, for
         none (`_none_over`)."""
-        sc = self._scope(actor)
+        sc = self._reach(actor)
         text = _message(text)
         with_ = [str(w).strip() for w in with_ if str(w or "").strip()]
         if (ref or "").strip().lower() in ALIASES:
@@ -576,25 +613,39 @@ class Coordination:
         self._keep(sc.g, sc.me["channel"], "send", to, text)
         return {"sent": True, "to": self._view(to, sc.me), "session": {k: got.get(k) for k in ("status", "terminal")}}
 
-    def _nearest(self, sc: "Scope", with_: List[str]) -> dict:
-        """The coordinator agent of the nearest node over the asker and the actors `with_` names (module doc)."""
-        places, named = [sc.place], []
+    def _nearest(self, sc: "Reach", with_: List[str]) -> dict:
+        """The coordinator agent of the smallest scope over the asker and the actors `with_` names (module doc): one
+        whose scope covers each of them -- a coordinator agent asking, includes its own scope -- the asker not."""
+        named, others = [], []
         for ref in with_:
             ch, g, started_as = self._locate(sc, ref)
             if ch == sc.me["channel"]:
                 raise CoordinationError("--with names you: give the other actor's id")
             named.append(ch)
-            places.append(sc.tree.place(g, ch, started_as) if g else [])
-        row, lca = coordinators.nearest(places, sc.by_node, but=[sc.me["channel"]])
-        if row is None:
-            raise CoordinationError(_none_over(sc, named, lca))
-        found = next((a for a in sc.over if a["channel"] == row["session_id"]), None)
+            others.append((ch, g, started_as))
+        me = sc.me["channel"]
+        mine = sc.scopes.of(me) if sc.coordinator else None
+        s = sc.me.get("session") or {}
+
+        def holds(c: str) -> bool:
+            scope = sc.scopes.of(c)
+            if mine is not None:
+                if not sc.scopes.includes(scope, mine):
+                    return False
+            elif not sc.scopes.covers(scope, me, sc.g, s.get("started_as")):
+                return False
+            return all(g is not None and sc.scopes.covers(scope, ch, g, started_as) for ch, g, started_as in others)
+        c = sc.scopes.smallest(x for x in sc.scopes.crews if x != me and holds(x))
+        if c is None:
+            raise CoordinationError(_none_over(sc, named, alone=any(g is None for _, g, _ in others)
+                                               or (mine is None and _alone(sc.g))))
+        found = next((a for a in sc.over if a["channel"] == c), None)
         if found is None:
-            found = self._agent_of(row, sc.rows)
-            found["over"] = sc.tree.label(coordinators.node_of(row))
+            found = self._agent_of(sc.scopes.rows[c], sc.rows)
+            found["over"] = sc.scopes.of(c).label
         return found
 
-    def _locate(self, sc: "Scope", ref: str) -> Tuple[str, Optional[str], Optional[str]]:
+    def _locate(self, sc: "Reach", ref: str) -> Tuple[str, Optional[str], Optional[str]]:
         """(its channel, its group, the id it was started under) of the actor `ref` names, in any group of the home:
         one the asker reaches, else by its id or its start (data.py's `groups_now`, the sessions started here)."""
         try:
@@ -622,13 +673,13 @@ class Coordination:
 
     def new(self, actor: str, text: str, cwd: Optional[str] = None, harness: Optional[str] = None,
             model: Optional[str] = None, like: Optional[str] = None, name: Optional[str] = None,
-            folder: Optional[str] = None, group: Optional[str] = None, **app: bool) -> dict:
-        """A new actor (module doc), in the folder at the path `folder` if given (made if new; from the asker's node down,
-        a coordinator agent's), in the asker's group -- a coordinator agent's above groups: `group`, or the one its
-        path starts with. `app`, {<name>: True}: the actor of a new one of that app (an app that starts an agent of its
-        own: `starters`), as `ag actors new --<name>` asks."""
+            group: Optional[str] = None, **app: bool) -> dict:
+        """A new actor (module doc), in the asker's group -- a coordinator agent's on its own: `group`, one its scope
+        covers whole (CoordinationError for none). `app`, {<name>: True}: the actor of a new one of that app (an app that
+        starts an agent of its own: `starters`), as `ag actors new --<name>` asks. Where in the list it goes is the
+        application's (it files it, as asked)."""
         starters = self.starters()                        # the apps that start an agent of their own
-        sc = self._scope(actor)
+        sc = self._reach(actor)
         me = sc.me
         text = _message(text)
         asked = [n for n in sorted(app) if app[n]]          # the apps asked for, found here or not
@@ -639,11 +690,7 @@ class Coordination:
             raise CoordinationError(f"no app named {asked[0]} here starts an agent of its own: `ag actors apps` lists "
                                     f"those that do")
         chosen = [found[n] for n in asked]
-        g, where = self._where(sc, folder or "", group)
-        try:
-            target = folders.find_or_make(g, where) if where else None
-        except folders.FolderError as exc:
-            raise CoordinationError(str(exc)) from None
+        g = self._group_for(sc, group)
         base = self._find(sc.g, like, sc.agents) if like else None
         base = base or me
         bs = base.get("session") or {}
@@ -662,20 +709,30 @@ class Coordination:
             row = self.started.create(g, cwd or "", mode, harness, model).session()
             if name:
                 threading.Thread(target=_name_it, args=(g, row["session_id"], name), daemon=True).start()
-        if target is not None:                            # filed by the id it is started under
-            folders.file(g, [row["session_id"]], target)
         to = {"channel": row["session_id"], "session": row, "harness": harness, "cwd": row["cwd"], "status": data.IDLE,
               "name": {"text": name} if name else None, "group": g}
         self._deliver(g, to, envelope(self._sender(sc), text))
         self._keep(sc.g, me["channel"], "new", to, text)
         if self.ring is not None:
             self.ring(g)
-        view = self._view(to, me, self._kept(g) if target is not None else None)
-        if view.get("folder") and sc.node:
-            view["folder"] = self._shown_path(sc, g, view["folder"])
+        view = self._view(to, me)
         return {"started": True, "actor": view, **({chosen[0].name: made, "app": {"name": chosen[0].name,
                                                                                  "label": chosen[0].label, **made}}
                                                   if made else {})}
+
+    def _group_for(self, sc: "Reach", group: Optional[str]) -> str:
+        """The group a new actor the asker starts goes in: its own -- or, a coordinator agent's on its own, `group`, one
+        its scope covers whole. CoordinationError otherwise."""
+        group = str(group or "").strip() or None
+        if sc.coordinator is None or not _alone(sc.g):
+            if group and group != sc.g:
+                raise CoordinationError(f"{group} is not your group: name a folder of {sc.g}")
+            return sc.g
+        reads = sc.scopes.groups_read(sc.me["channel"], data.gatherer_names())
+        if group not in reads:
+            raise CoordinationError("which group? Above groups a folder's path starts with its group's name: one of "
+                                    + (", ".join(reads) or "none"))
+        return group
 
     def _new_with_app(self, app: str, gatherer: str, cwd: str, harness: str, model: Optional[str],
                       name: Optional[str]) -> Tuple[dict, dict]:
@@ -691,7 +748,7 @@ class Coordination:
         return row, {"key": got.instance, "root": got.directory}
 
     def when(self, actor: str, ref: str, note: str = "") -> dict:
-        sc = self._scope(actor)
+        sc = self._reach(actor)
         to = self._target(sc, ref)
         if to["channel"] == sc.me["channel"]:
             raise CoordinationError("that is you: your turn is over when you end it")
@@ -701,7 +758,7 @@ class Coordination:
         return {"watch": n, "target": self._view(to, sc.me), "note": note}
 
     def watches(self, actor: str) -> dict:
-        sc = self._scope(actor)
+        sc = self._reach(actor)
         by = {a["channel"]: a for a in sc.agents}
         return {"watches": [{"watch": w.id, "note": w.note, "created": w.created,
                              "target": self._view(by[w.target], sc.me) if w.target in by else {"id": w.target}}
@@ -717,389 +774,37 @@ class Coordination:
             raise CoordinationError(f"you have no watch {n} waiting")
         return {"dropped": n}
 
-    # ---- folders, as a coordinator agent names them: from its node down
-
-    def _where(self, sc: "Scope", path: str, group: Optional[str] = None) -> Tuple[str, str]:
-        """(the group, the folder's path in it from its top; "" its top) that `path` names: an actor's, and a group's
-        coordinator agent's, from the group's top; a folder's coordinator agent's, from its folder down ("" or `top`:
-        its folder); one above groups', starting with the group's name (or in `group`)."""
-        path = str(path or "").strip().strip("/")
-        top = path.lower() in folders.TOP
-        k = coordinators.kind(sc.node)
-        if sc.node is None or k == "group":
-            g = (sc.tree.group_of(sc.node) if sc.node else None) or sc.g
-            if group and group != g:
-                raise CoordinationError(f"{group} is not your group: name a folder of {g}")
-            return g, "" if top else path
-        if k == "folder":
-            g = sc.tree.group_of(sc.node)
-            if g is None:
-                raise CoordinationError("your folder is no longer there")
-            if group and group != g:
-                raise CoordinationError(f"{group} is not the group of your folder: name a folder inside yours")
-            base = folders.path(sc.tree.folders_of(g), sc.tree.folder_id(sc.node)) or ""
-            return g, base if top else f"{base}/{path}"
-        reads = sc.tree.reads(sc.node)
-        if group:
-            g, rest = group, path
-        else:
-            g, _, rest = path.partition("/")
-        if g not in reads:
-            raise CoordinationError("which group? Above groups a folder's path starts with its group's name: one of "
-                                    + (", ".join(reads) or "none"))
-        return g, "" if rest.strip("/").lower() in folders.TOP else rest
-
-    def _shown_path(self, sc: "Scope", g: str, path: Optional[str]) -> Optional[str]:
-        """A folder's path in `g` as the asker names it (`_where`'s reverse); None for its top."""
-        if not path:
-            return g if coordinators.above_groups(sc.node) else None
-        k = coordinators.kind(sc.node)
-        if k == "folder":
-            base = folders.path(sc.tree.folders_of(g), sc.tree.folder_id(sc.node)) or ""
-            return path[len(base) + 1:] or None if path.lower().startswith(base.lower() + "/") else None if path == base else path
-        if coordinators.above_groups(sc.node):
-            return f"{g}/{path}"
-        return path
-
-    def _folder_at_scope(self, sc: "Scope", where: str) -> Tuple[str, int]:
-        """(its group, the folder's id) of the folder at the path `where`, as the asker names it -- never its own
-        folder, nor a group's top, which no change names."""
-        g, path = self._where(sc, where)
-        if coordinators.kind(sc.node) == "folder" and path == self._where(sc, "")[1]:
-            raise CoordinationError("that is your own folder: only the user changes it")
-        return g, self._folder_at(g, path)
-
-    # ---- the user's saved actors (the application's), and the folders they keep actors in (folders.py), as the list
-    #      has them
-
-    def _own(self, actor: str, ref: str) -> Tuple["Scope", dict]:
-        """(the asker's scope, the actor `ref` names): never a coordinator agent."""
-        sc = self._scope(actor)
-        return sc, self._ownable(sc, ref)
-
-    def _ownable(self, sc: "Scope", ref: str) -> dict:
+    def _ownable(self, sc: "Reach", ref: str) -> dict:
         a = self._target(sc, ref)
         if self._is_coordinator(a):
-            raise CoordinationError("a coordinator agent is not saved or put in a folder: it stays over its folder")
+            raise CoordinationError("a coordinator agent is not saved or put in a folder: it stays over its scope")
         return a
 
-    def save(self, actor: str, ref: str, folder: Optional[str] = None, unfiled: bool = False) -> dict:
-        """The actor `ref` saved for later -- put in `folder` too if one is named (made if new), at the top of the
-        asker's node if `unfiled`, else left where it is."""
-        sc, a = self._own(actor, ref)
-        g = a.get("group") or sc.g
-        try:
-            if folder or unfiled:
-                fg, where = self._where(sc, folder or "", g if coordinators.above_groups(sc.node) and not folder else None)
-                if fg != g:
-                    raise CoordinationError(f"{folder} is a folder of {fg}, not of {g}: move it there first")
-                target = folders.find_or_make(g, where) if where else None
-            self.application.save(g, _kept_as(a, self.application.saved(g)) or a["channel"])
-            if folder or unfiled:
-                folders.file(g, [_kept_as(a, _filed(g)) or a["channel"]], target)
-        except folders.FolderError as exc:
-            raise CoordinationError(str(exc)) from None
-        self._rang(g)
-        return {"actor": self._shown(sc, a, g)}
+    # ---- for the application's own answers to `ag actors` (the list's folders: module doc)
 
-    def unsave(self, actor: str, ref: str) -> dict:
-        sc, a = self._own(actor, ref)
-        g = a.get("group") or sc.g
-        self.application.unsave(g, _kept_as(a, self.application.saved(g)) or a["channel"])
-        self._rang(g)
-        return {"actor": self._shown(sc, a, g)}
+    def reach(self, actor: str) -> dict:
+        """What the asker can name, for the application: {gatherer, you, coordinator, label, agents: [each as `ag
+        actors` shows it, with `started_as`, `group`, `coordinator` and `status`], over: [ids, the nearest first]}."""
+        sc = self._reach(actor)
+        return {"gatherer": sc.g, "you": sc.me["channel"], "coordinator": sc.coordinator is not None, "label": sc.label,
+                "agents": [self._plainly(a, sc) for a in sc.agents], "over": [a["channel"] for a in sc.over]}
 
-    def _shown(self, sc: "Scope", a: dict, g: str) -> dict:
-        v = self._view(a, sc.me, self._kept(g))
-        if sc.node and v.get("folder"):
-            v["folder"] = self._shown_path(sc, g, v["folder"])
-        return v
+    def find(self, actor: str, ref: str, ownable: bool = False) -> dict:
+        """The agent `ref` names for the asker (`_target`: `coordinator` the nearest over it), as `reach` lists one;
+        `ownable`: never a coordinator agent, as saving and filing refuse one. CoordinationError for none."""
+        sc = self._reach(actor)
+        a = self._ownable(sc, ref) if ownable else self._target(sc, ref)
+        return self._plainly(a, sc)
 
-    def move(self, actor: str, refs: List[str], folder: Optional[str], group: Optional[str] = None) -> dict:
-        """The actors `refs` put in the folder at the path `folder` (made if new), or at the top (none, or folders.TOP)
-        -> {actors, folder (its path; None: the top)}. `group`, another group: into its folder, the actors then sharing
-        with it (groups.py's `move`, each one's task with it) -> {..., group}. A coordinator agent names the folder from
-        its node down, and moves actors under it alone, to a folder under it."""
-        if not refs:
-            raise CoordinationError("which actors? Name one or more")
-        sc = self._scope(actor)
-        found = list({a["channel"]: a for a in (self._ownable(sc, ref) for ref in refs)}.values())
-        froms = {a.get("group") or sc.g for a in found}
-        if len(froms) > 1:
-            raise CoordinationError("those actors are in different groups: move each group's apart")
-        g = froms.pop()
-        if group and group != g and not coordinators.above_groups(sc.node):
-            to, where = group, folder or ""                 # into another group: only when the user asks
-        else:
-            to, where = self._where(sc, folder or "", group if coordinators.above_groups(sc.node) else None)
-        if to != g:
-            try:
-                target = folders.find_or_make(to, where) if to in data.gatherer_names() and where else None
-                moved = self.groups.move(g, to, [a["channel"] for a in found], into=target)
-            except (folders.FolderError, groups.GroupError) as exc:
-                raise CoordinationError(str(exc)) from None
-            self._rang(g)
-            kept = self._kept(to)
-            views = [self._view(a, sc.me, kept) for a in found if a["channel"] in moved["actors"]]
-            return {"actors": views, "folder": self._shown_path(sc, to, folders.path(folders.of(to), target)), "group": to}
-        try:
-            target = folders.find_or_make(g, where) if where else None
-            filed = _filed(g)
-            folders.file(g, [_kept_as(a, filed) or a["channel"] for a in found], target)
-        except folders.FolderError as exc:
-            raise CoordinationError(str(exc)) from None
-        self._rang(g)
-        kept = self._kept(g)
-        return {"actors": [self._view(a, sc.me, kept) for a in found],
-                "folder": self._shown_path(sc, g, folders.path(folders.of(g), target))}
-
-    def alone(self, actor: str, ref: str) -> dict:
-        """The actor `ref` taken out of every group (groups.py's `alone`): it works on its own, sharing context with no
-        one, and no one with it -> {actor, group}."""
-        sc, a = self._own(actor, ref)
-        g = a.get("group") or sc.g
-        try:
-            made = self.groups.alone(g, a["channel"])
-        except groups.GroupError as exc:
-            raise CoordinationError(str(exc)) from None
-        self._rang(g)
-        return {"actor": self._view(a, sc.me, self._kept(g)), "group": made["group"]}
-
-    def folders(self, actor: str) -> dict:
-        """The folders under the asker's node as a tree: {gatherer, folders: [{name, path, actors, closed, folders,
-        shut}], actors, closed} -- at each level the folders in it (by name), the actors in it that are open or saved
-        (the latest first), and how many closed ones; `shut`, whether the folder was closed (folders.py's `close`). An
-        actor's, and a group's coordinator agent's: its group's; a folder's coordinator agent's: its folder's; one
-        above groups': each group a node of it (`group`)."""
-        sc = self._scope(actor)
-        if coordinators.above_groups(sc.node):
-            top = {"gatherer": sc.g, "node": sc.tree.label(sc.node), "folders": [], "actors": [], "closed": 0}
-            for g in sc.tree.reads(sc.node):
-                part = self._folder_tree(sc, g, None)
-                top["folders"].append({**part, "name": g, "path": g, "shut": False, "group": True})
-            return top
-        g, path = self._where(sc, "")
-        root = folders.find(g, path) if path else None
-        return {**self._folder_tree(sc, g, root), "gatherer": g, **({"node": sc.tree.label(sc.node)} if sc.node else {})}
-
-    def _folder_tree(self, sc: "Scope", g: str, root: Optional[int]) -> dict:
-        """The folders of `g` under the folder `root` (None: its top), and the actors in each, as `folders` gives them."""
-        tree, kept = folders.of(g), self._kept(g)
-        inside = {root} if root is not None else set()
-        while True:
-            more = {f["id"] for f in tree["folders"] if f["parent"] in inside or (root is None and f["parent"] is None)} - inside
-            if not more:
-                break
-            inside |= more
-        nodes = {f["id"]: {"name": f["name"], "path": self._shown_path(sc, g, folders.path(tree, f["id"])), "actors": [],
-                           "closed": 0, "folders": [], "shut": bool(f.get("closed"))}
-                 for f in tree["folders"] if f["id"] in inside and f["id"] != root}
-        top = {"folders": [], "actors": [], "closed": 0}
-        for f in tree["folders"]:                        # by name already
-            if f["id"] in nodes:
-                (nodes.get(f["parent"]) or top)["folders"].append(nodes[f["id"]])
-        for a in sorted((a for a in sc.agents if (a.get("group") or sc.g) == g), key=lambda a: -(a.get("last") or 0)):
-            if self._is_coordinator(a):
-                continue
-            v = self._view(a, sc.me, kept)
-            fid = tree["filed"].get(_kept_as(a, tree["filed"]) or "")
-            node = nodes.get(fid) if fid in nodes else top if fid == root or root is None else None
-            if node is None:
-                continue
-            v["folder"] = self._shown_path(sc, g, v.get("folder")) if sc.node else v.get("folder")
-            if a.get("status") == data.CLOSED and not v["saved"]:
-                node["closed"] += 1
-            else:
-                node["actors"].append(v)
-        return top
-
-    def tree_text(self, actor: str, where: str = "") -> str:
-        """platform_ls (tool_gateway.py's AG_TOOLS), `ag tasks`: what is in one place of the list, as text an agent
-        reads -- a folder's folders, its tasks, and the actors and app instances in it that are in no task; a task's
-        actors and apps. `where`: a folder's path, `task:<id>`, `/` (the group's top; above groups, the groups), or ""
-        (the asker's own folder). Only what `ag actors` reaches (`_scope`). Its tasks and apps, the application's (its
-        side's `tasks`, `app_instances`). Read only."""
-        sc = self._scope(actor)
-        groups_shown = sc.tree.reads(sc.node) if coordinators.above_groups(sc.node) else [sc.g]
-        where = (where or "").strip()
-        if where in ("/", "") and len(groups_shown) > 1:
-            return "\n".join(["/ (the groups you coordinate)"] + [f"  {g}/   group" for g in groups_shown])
-        g, rest = sc.g, where.strip("/")
-        if len(groups_shown) > 1:
-            first, _, more = rest.partition("/")
-            if first not in groups_shown:
-                raise CoordinationError(f"{where}: no group of yours named {first!r} ({', '.join(groups_shown)})")
-            g, rest = first, more
-        tree, known, kept = folders.of(g), self.application.tasks(g), self._kept(g)
-        agents = [a for a in sc.agents if (a.get("group") or sc.g) == g and not self._is_coordinator(a)]
-        by_item: Dict[str, dict] = {}
-        for a in agents:
-            for c in (a["channel"], (a.get("session") or {}).get("started_as")):
-                if c:
-                    by_item[c] = a
-        insts = {folders.APP + i.id: i for i in self.application.app_instances(g)}
-        mine = {c for c in (sc.me["channel"], (sc.me.get("session") or {}).get("started_as")) if c}
-        my_task = next((known["tasked"][c] for c in mine if c in known["tasked"]), None)
-
-        def folder_of(item: str) -> Optional[int]:
-            a = by_item.get(item)
-            return tree["filed"].get((_kept_as(a, tree["filed"]) if a else None) or item)
-
-        def task_items(tid: int) -> List[str]:
-            return [x for x, t in known["tasked"].items() if t == tid and (x in by_item or x in insts)]
-
-        def task_name(tid: int) -> str:
-            name = next((t["name"] for t in known["tasks"] if t["id"] == tid), "")
-            if name:
-                return name
-            lead = next((by_item[x] for x in task_items(tid) if x in by_item), None)
-            app = next((insts[x] for x in task_items(tid) if x in insts), None)
-            return (_name(lead) or "") if lead else app.shown if app else ""
-
-        def actor_line(a: dict) -> str:
-            v = self._view(a, sc.me, kept)
-            bits = [v.get("status") or "?", v.get("harness") or "?", v.get("cwd") or "?"]
-            if v.get("asked"):
-                bits.append(f"asked: {json.dumps(v['asked'], ensure_ascii=False)}")
-            name = f" {json.dumps(v['name'], ensure_ascii=False)}" if v.get("name") else ""
-            return f"actor {v['id']}{name}{' (you)' if v['you'] else ''} -- {' · '.join(bits)}"
-
-        def app_line(i) -> str:
-            return f"app {i.shown}{' in ' + i.directory if i.directory else ''} -- used by {i.used_by}"
-
-        if rest.startswith("task:"):
-            try:
-                tid = int(rest[5:])
-            except ValueError:
-                raise CoordinationError(f"{where}: task:<its number>") from None
-            items = task_items(tid)
-            if not items:
-                raise CoordinationError(f"{where}: no task {rest[5:]} in {g}")
-            at = folders.path(tree, folder_of(items[0]))
-            out = [f"task:{tid} {json.dumps(task_name(tid), ensure_ascii=False)} (group {g}, in /{at or ''})"
-                   + (" -- your task" if tid == my_task else "")]
-            out += ["  " + actor_line(by_item[x]) for x in items if x in by_item]
-            out += ["  " + app_line(insts[x]) for x in items if x in insts]
-            return "\n".join(out)
-
-        if where == "":
-            here = next((tree["filed"][c] for c in mine if c in tree["filed"]), None)
-        else:
-            try:
-                here = folders.find(g, rest) if rest else None
-            except folders.FolderError as exc:
-                raise CoordinationError(str(exc)) from None
-        out = [f"/{folders.path(tree, here) or ''} (group {g})"]
-        for f in tree["folders"]:
-            if f["parent"] == here:
-                inside = sum(1 for x in [*by_item, *insts] if folder_of(x) == f["id"])
-                out.append(f"  {f['name']}/ -- folder" + (" · closed" if f.get("closed") else "")
-                           + (f" · {inside} item(s) directly in it" if inside else ""))
-        shown_tasks, closed = set(), 0
-        for x in [*known["tasked"]]:
-            tid = known["tasked"][x]
-            if tid in shown_tasks or (x not in by_item and x not in insts):
-                continue
-            items = task_items(tid)
-            if folder_of(items[0]) != here:
-                continue
-            shown_tasks.add(tid)
-            n_actors = sum(1 for y in items if y in by_item)
-            out.append(f"  task:{tid} {json.dumps(task_name(tid), ensure_ascii=False)} -- task · {n_actors} actor(s), "
-                       f"{len(items) - n_actors} app(s)" + (" · your task" if tid == my_task else ""))
-        seen = set()
-        for a in sorted(agents, key=lambda a: -(a.get("last") or 0)):
-            if a["channel"] in seen or any(c in known["tasked"] for c in (a["channel"],
-                                                                         (a.get("session") or {}).get("started_as"))):
-                continue
-            seen.add(a["channel"])
-            if folder_of(a["channel"]) != here:
-                continue
-            if a.get("status") == data.CLOSED and _kept_as(a, kept[0]) is None and a["channel"] not in mine:
-                closed += 1
-                continue
-            out.append("  " + actor_line(a))
-        for item, i in insts.items():
-            if item not in known["tasked"] and folder_of(item) == here:
-                out.append("  " + app_line(i))
-        if closed:
-            out.append(f"  ({closed} closed actor(s) not listed)")
-        if len(out) == 1:
-            out.append("  (nothing here)")
-        out.append("A folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /.")
-        return "\n".join(out)
-
-    def folder(self, actor: str, do: str, name: str, to: str = "", group: Optional[str] = None) -> dict:
-        """A folder, by its path (from the asker's node down), made (`new`: the folders of its path not there made too),
-        renamed (`rename`: `to` its new name), put in another (`move`: `to` the other's path; none, or folders.TOP: the
-        top -- of `group`, another group, the folder's actors then sharing with it), made a group of its own (`split`)
-        or deleted (`delete`) -> what `folders` says, after, and what was done."""
-        sc = self._scope(actor)
-        if do not in ("new", "rename", "move", "split", "delete"):
-            raise CoordinationError("`ag actors folder` new, rename, move, split or delete?")
-        shown_name = "/".join(folders._parts(name))
-        if do == "new":
-            g, where = self._where(sc, name)
-            try:
-                folders.find_or_make(g, where)
-            except folders.FolderError as exc:
-                raise CoordinationError(str(exc)) from None
-            self._rang(g)
-            return {**self.folders(actor), "done": do, "name": shown_name}
-        g, fid = self._folder_at_scope(sc, name)
-        across = do == "split" or (do == "move" and group and group != g)
-        if across:
-            try:
-                if do == "split":
-                    made = self.groups.split(g, fid)
-                    done = {"done": do, "name": shown_name, "group": made["group"]}
-                else:
-                    target = folders.find_or_make(group, to or "") if group in data.gatherer_names() and (to or "").strip().lower() not in folders.TOP else None
-                    self.groups.move(g, group, folder=fid, into=target)
-                    done = {"done": do, "name": shown_name, "group": group, "to": folders.path(folders.of(group), target)}
-            except (folders.FolderError, groups.GroupError) as exc:
-                raise CoordinationError(str(exc)) from None
-            self._rang(g)
-            return {**self.folders(actor), **done}
-        try:
-            done = {"done": do, "name": shown_name}
-            if do == "rename":
-                folders.rename(g, fid, to)
-                done["to"] = folders.folder_name(to)
-            elif do == "move":
-                tg, where = self._where(sc, to or "")
-                if tg != g:
-                    raise CoordinationError(f"{to} is in {tg}: --group {tg} moves a folder into another group")
-                dest = folders.find(g, where) if where else None
-                folders.move(g, fid, dest)
-                done["to"] = self._shown_path(sc, g, folders.path(folders.of(g), dest))
-            else:
-                folders.delete(g, fid)
-        except folders.FolderError as exc:
-            raise CoordinationError(str(exc)) from None
-        self._rang(g)
-        return {**self.folders(actor), **done}
-
-    @staticmethod
-    def _folder_at(gatherer: str, where: str) -> int:
-        """The folder at the path `where` -- not the top, which no change names."""
-        fid = folders.find(gatherer, where)
-        if fid is None:
-            raise CoordinationError("which folder? Give its path, as `ag actors folders` lists it")
-        return fid
+    def _plainly(self, a: dict, sc: "Reach") -> dict:
+        s = a.get("session") or {}
+        return {**self._view(a, sc.me), "started_as": s.get("started_as"), "group": a.get("group") or sc.g,
+                "coordinator": self._is_coordinator(a), "status": a.get("status"), "last": a.get("last")}
 
     def _rang(self, gatherer: str) -> None:
         """The pages told: what the list shows besides its actors' data changed (live.py's "list")."""
         if self.ring is not None:
             self.ring(gatherer, what="list")
-
-    def page_coordinator(self, node: str, cwd: Optional[str] = None, harness: Optional[str] = None) -> dict:
-        """The coordinator agent over `node` (coordinators.py's; a group's name: that group), for the page to show:
-        started (with no message yet) if it has none."""
-        node = str(node or "").strip()
-        if not coordinators.kind(node) and not sessions.GATHERER.fullmatch(node):
-            raise CoordinationError("which folder?")
-        return self.ensure(node, cwd, harness)
 
     # ---- delivering, and keeping what was sent
 
@@ -1147,11 +852,11 @@ class Coordination:
         told = []
         now_in = data.groups_now()           # the home's one database: where each actor is now (a move between groups)
         watching = {r["session_id"]: r for r in started if r.get("role") == COORDINATOR}
-        tree = self._tree() if any(w.watcher in watching for w in waiting) else None
+        sc = self.scopes(started) if any(w.watcher in watching for w in waiting) else None
         for w in waiting:
             target = now_as.get(w.target, w.target)
-            if w.watcher in watching:             # a coordinator agent's: while the actor stays under its node
-                if self._left(w, watching[w.watcher], tree, now_in.get(target), now):
+            if w.watcher in watching:             # a coordinator agent's: while its scope covers the actor
+                if self._left(w, watching[w.watcher], sc, now_in.get(target), now):
                     told.append(w.id)
                     continue
             elif self._regrouped(w, now_in.get(target), now_in.get(w.watcher), now):
@@ -1199,20 +904,20 @@ class Coordination:
             self._mark(w.id, outcome=f"moved, not told: {exc}"[:300])
         return True
 
-    def _left(self, w: Watch, row: dict, tree: "coordinators.Tree", target_in: Optional[str], now: float) -> bool:
-        """A coordinator agent's watch: the actor still under its node, the watch goes on (looked at in the actor's
-        group, should it have moved); left it, the watch ends -- the coordinator agent told only that. -> whether it was
+    def _left(self, w: Watch, row: dict, sc: Scopes, target_in: Optional[str], now: float) -> bool:
+        """A coordinator agent's watch: the actor still in its scope, the watch goes on (looked at in the actor's group,
+        should it have moved); left it, the watch ends -- the coordinator agent told only that. -> whether it was
         told."""
         g = target_in or w.group
         started_as = next((r.get("started_as") for r in self.started.list() if r["session_id"] == w.target), None)
-        if coordinators.node_of(row) in tree.place(g, w.target, started_as):
+        if sc.covers(sc.of(row["session_id"]), w.target, g, started_as):
             if g != w.group:
                 self._mark(w.id, group=g)
             return False
         self._mark(w.id, fired=now, outcome="moved")
         try:
             self._deliver(row["gatherer"], self._watcher(w, row["gatherer"]),
-                          update(w.id, w.target, None, "it left your folder, so this watch has ended", ""))
+                          update(w.id, w.target, None, "it left your scope, so this watch has ended", ""))
         except Exception as exc:  # noqa: BLE001 - one watcher's trouble is not the others'
             self._mark(w.id, outcome=f"moved, not told: {exc}"[:300])
         return True
@@ -1250,41 +955,36 @@ class Coordination:
     def _mark(self, n: int, **values) -> None:
         watches.mark(n, **values)
 
-    def _role_payload(self, row: dict, tree: Optional["coordinators.Tree"] = None) -> dict:
-        """The role record a coordinator agent's channel should hold now: private; its node (`over`) unless its group's;
-        above groups, the groups under its node it reads, and their names where the user gave them others."""
-        node = coordinators.node_of(row)
+    def _role_payload(self, row: dict, sc: Optional[Scopes] = None) -> dict:
+        """The role record a coordinator agent's channel should hold now: private; on its own (over several groups), the
+        groups its scope covers whole, which it reads, and their names where the user gave them others."""
         payload: Dict[str, Any] = {"role": COORDINATOR, "private": True}
-        if row.get("over"):
-            payload["over"] = node
-        if coordinators.above_groups(node):
-            tree = tree or self._tree()
-            reads = tree.reads(node)
+        if _alone(row.get("gatherer")):
+            sc = sc or self.scopes()
+            reads = sc.groups_read(row["session_id"], data.gatherer_names())
             payload["reads"] = reads
-            names = {g: tree.title(g) for g in reads if tree.title(g) != g}
+            titles = self.application.group_titles()
+            names = {g: titles[g] for g in reads if titles.get(g) and titles[g] != g}
             if names:
                 payload["names"] = names
         return payload
 
-    def _mark_roles(self) -> None:
-        """Each coordinator agent's channel marked private, with its node and, above groups, the groups it reads: a
-        `role` record in it, put in by ag (actions.py's `record`) once its gatherer has a database -- the channel the
-        session's id, whatever its harness (`ag --channel`) -- and again whenever what it should say changed
-        (a folder moved, a group put into or out of a folder of groups), never twice the same: what the channel holds is
-        read once a platform's run, then kept (`marked`). A coordinator agent over a node no longer there (its folder
-        deleted) is closed, once."""
-        rows = [r for r in self.started.list() if r.get("role") == COORDINATOR]
+    def _mark_roles(self, rows: Optional[List[dict]] = None) -> None:
+        """Each coordinator agent's channel marked private and, on its own, with the groups it reads: a `role` record in
+        it, put in by ag (actions.py's `record`) once its gatherer has a database -- the channel the session's id,
+        whatever its harness (`ag --channel`) -- and again whenever what it should say changed (its scope set again, a
+        group renamed or titled), never twice the same: what the channel holds is read once a platform's run, then kept
+        (`marked`). `rows`: those coordinator agents alone (their scopes just set); else every one."""
+        every = self.started.list()
+        rows = [r for r in (every if rows is None else rows) if r.get("role") == COORDINATOR]
         if not rows:
             return
-        tree = self._tree()
+        sc = self.scopes(every)
         for r in rows:
             ch, group = r["session_id"], r["gatherer"]
             if not os.path.exists(sessions.home.db_path(groups.runs_under(group))):
                 continue
-            if r.get("over") and tree.path(r["over"]) is None:
-                self._orphaned(r)
-                continue
-            want = self._role_payload(r, tree)
+            want = self._role_payload(r, sc)
             with self.lock:
                 had = self.marked.get(ch)
             if had is None:
@@ -1297,20 +997,6 @@ class Coordination:
                            wait=True)
             with self.lock:
                 self.marked[ch] = want
-
-    def _orphaned(self, row: dict) -> None:
-        """A coordinator agent whose node is gone (its folder deleted): closed, once a platform's run -- it is over
-        nothing now, and no message goes to it."""
-        ch = row["session_id"]
-        with self.lock:
-            if self.marked.get(ch) == {"gone": True}:
-                return
-            self.marked[ch] = {"gone": True}
-        try:
-            if row.get("pid") or row.get("terminal"):
-                self.started.stop(ch)
-        except sessions.SessionError:
-            pass
 
     def _run(self) -> None:
         while not self.stop.wait(WATCH_CHECK):
@@ -1327,39 +1013,39 @@ class Coordination:
             self.thread.join(STOP_WAIT)
 
 
-class Scope(NamedTuple):
-    """Who asks, and what it reaches (Coordination's `_scope`)."""
-    g: str                          # the asker's group (a coordinator agent's above groups: its own, `self:<channel>`)
+class Reach(NamedTuple):
+    """Who asks, and what it reaches (Coordination's `_reach`)."""
+    g: str                          # the asker's group (a coordinator agent's over several groups: its own, `self:<id>`)
     me: dict                        # the asker, as an agent
     agents: List[dict]              # what it can name: it first, then the others (module doc), each with its `group`
-    node: Optional[str]             # a coordinator agent's node (coordinators.py); None for an actor
-    place: List[str]                # the path of nodes down to it: its folder's; a coordinator agent's, its node's
-    tree: "coordinators.Tree"
+    coordinator: Optional[str]      # the asker's id, a coordinator agent's; None for an actor
+    scopes: Scopes                  # every coordinator agent's scope
     rows: List[dict]                # the platform's sessions
-    by_node: Dict[str, dict]        # {node: its coordinator agent's session}
     over: List[dict]                # the coordinator agents over it, the nearest first
-    inside: List[dict]              # a coordinator agent's: those under its node
+    inside: List[dict]              # a coordinator agent's: those under it
+
+    @property
+    def label(self) -> Optional[str]:
+        """A coordinator agent's scope's label; None for an actor."""
+        return self.scopes.of(self.coordinator).label if self.coordinator else None
 
 
 def _said(label: str) -> str:
     return label if label == "everything" else json.dumps(label)
 
 
-def _none_over(sc: Scope, named: List[str], lca: Optional[List[str]] = None) -> str:
+def _none_over(sc: Reach, named: List[str], alone: bool = False) -> str:
     """Why no coordinator agent got a message (Coordination's `send`), and what to do then."""
-    tell = "Tell the user about it here." if sc.node else (
+    tell = "Tell the user about it here." if sc.coordinator else (
         "Stop changing what the conflict touches, and end your turn telling the user about it -- what it touches, the "
         "other actor's id, and how you found it: they can settle it, or start a coordinator agent over a folder that "
         "holds you both.")
-    you = f"your folder {_said(sc.tree.label(sc.node))}" if sc.node else "you"
+    you = f"your scope {_said(sc.label or '')}" if sc.coordinator else "you"
     if not named:
-        return f"No coordinator agent is over {you}: nothing was sent. " + (tell if sc.node else (
+        return f"No coordinator agent is over {you}: nothing was sent. " + (tell if sc.coordinator else (
             "If your work conflicts with another actor's, give its id (`--with <id>`) all the same, then: " + tell[0].lower() + tell[1:]))
-    who = ("actor " + named[0]) if len(named) == 1 else "actors " + coordinators._and(named)
-    if not lca:
-        where = "no folder holds you all (one of you works on its own)"
-    else:
-        where = f"the nearest folder holding you all is {_said(sc.tree.label(lca[-1]))}, and no folder from there up has one"
+    who = ("actor " + named[0]) if len(named) == 1 else "actors " + _and(named)
+    where = "one of you works on its own" if alone else "no coordinator agent's scope holds you all"
     return f"No coordinator agent is over {you} and {who}: {where}. Nothing was sent. {tell}"
 
 
@@ -1378,11 +1064,6 @@ def _role_in(group: str, channel: str) -> Optional[dict]:
         conn.close()
     got = data._json(row[0]) if row else None
     return got if isinstance(got, dict) else None
-
-
-def _filed(gatherer: str) -> dict:
-    """{channel: its folder's id}, of folders.py's `gatherer`."""
-    return folders.of(gatherer)["filed"]
 
 
 def _kept_as(a: dict, keys: dict) -> Optional[str]:

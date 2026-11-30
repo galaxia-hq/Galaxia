@@ -12,7 +12,7 @@ import time
 from typing import Optional
 
 from galaxia.agents.model.application import Application, NoApplication
-from galaxia.agents.coordination import coordination, folders
+from galaxia.agents.coordination import coordination
 from galaxia.agents.log import data
 from galaxia.agents.runtime import sessions
 
@@ -59,6 +59,5 @@ def build(live_updates: bool, contributions: Optional[ContributionsProvider] = N
                                 on_discarded=application.agent_discarded)   # the application's own rows of it
     data.GROUP_TITLES = application.group_titles                     # coordinators named after a titled group
     crew = coordination.Coordination(started, hub.ring, watch=live_updates, application=application)
-    folders.ensure()                                                   # its tables
     return LocalAgentAPI(AgentParts(sessions=started, hub=hub, crew=crew, known=known, calls=calls,
                                     live_updates=live_updates, application=application))

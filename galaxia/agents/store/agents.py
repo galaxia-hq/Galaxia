@@ -10,9 +10,12 @@ agent, typed in and out (the model's Agent; the runtime's sessions.py says what 
     app, app_instance   the app's instance it is ATTACHED to (Attachment), apart from its role: NULL, none. A row from
                      before the two were apart kept its attachment in `role`, as JSON ({"app", "key"}, or {"<name>":
                      key}): taken out of it once, as the columns are added (`_split`)
-    over             a coordinator agent's node of the list; NULL, its group's
+    over             NOT THE AGENT LAYER'S: the application's record of the part of its list a coordinator agent is
+                     over, kept in this table where it was until step 21's home move takes it to the application's own
+                     database -- read and written by application_layer/server/folders/kept.py alone; never read or
+                     written here (a coordinator agent's reach is its scope: scopes.py)
 
-Nothing else reads or writes this table: the agent layer asks these calls."""
+Nothing else reads or writes this table (but `over`, above): the agent layer asks these calls."""
 
 import json
 import sqlite3
@@ -22,7 +25,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 from galaxia.agents.model.records import Agent, Attachment
 from galaxia.agents.model.roles import role_of
 
-from . import db, groups, home
+from . import db, groups, home, scopes
 
 TABLE = "sessions"
 SCHEMA = """CREATE TABLE IF NOT EXISTS sessions (
@@ -46,15 +49,14 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS sessions (
     app_instance    TEXT
 )"""
 COLUMNS = ("session_id", "gatherer", "harness", "cwd", "permission_mode", "created_at", "turns", "status", "last_error",
-           "kept", "model", "started_as", "ended", "role", "over", "harness_id", "app", "app_instance")
+           "kept", "model", "started_as", "ended", "role", "harness_id", "app", "app_instance")   # (not `over`: module doc)
 ADDED = (("kept", "REAL NOT NULL DEFAULT 0"), ("model", "TEXT"), ("started_as", "TEXT"),
          ("ended", "REAL NOT NULL DEFAULT 0"), ("role", "TEXT"), ("over", "TEXT"),
          ("harness_id", "TEXT"), ("app", "TEXT"), ("app_instance", "TEXT"))   # columns a table from before lacks
 #: The model's names for the fields the table names otherwise
 NAMES = {"id": "session_id", "started_in": "gatherer"}
 #: What a change may set (`change`): the runtime's facts of what it did, and what an agent is
-CHANGES = {"turns", "status", "last_error", "kept", "model", "ended", "role", "over", "harness_id", "started_as",
-           "attached"}
+CHANGES = {"turns", "status", "last_error", "kept", "model", "ended", "role", "harness_id", "started_as", "attached"}
 
 
 def _added(conn: sqlite3.Connection, column: str) -> None:
@@ -89,7 +91,7 @@ def _agent(r, recorded: Dict[str, Optional[str]]) -> Agent:
                  turns=r["turns"], status=r["status"], last_error=r["last_error"], kept=r.get("kept") or 0,
                  model=r.get("model"), started_as=r.get("started_as"), ended=r.get("ended") or 0,
                  role=r.get("role"), attached=Attachment(app, instance) if app and instance else None,
-                 over=r.get("over"), harness_id=r.get("harness_id"), started_in=started_in)
+                 harness_id=r.get("harness_id"), started_in=started_in)
 
 
 def _recorded() -> Dict[str, Optional[str]]:
@@ -110,7 +112,7 @@ def add(agent: Agent) -> Agent:
            "cwd": agent.cwd, "permission_mode": agent.permission_mode, "created_at": agent.created_at,
            "turns": agent.turns, "status": agent.status, "last_error": agent.last_error, "kept": agent.kept,
            "model": agent.model, "started_as": agent.started_as, "ended": agent.ended, "role": agent.role,
-           "over": agent.over, "harness_id": agent.harness_id,
+           "harness_id": agent.harness_id,
            "app": agent.attached.app if agent.attached else None,
            "app_instance": agent.attached.instance if agent.attached else None}
     conn = _db()
@@ -174,22 +176,6 @@ def attach(attachments: Iterable[Tuple[str, Optional[Attachment]]]) -> None:
             conn.executemany("UPDATE sessions SET app = ?, app_instance = ? WHERE session_id = ?", rows)
 
 
-def set_over(agent_ids: Sequence[str], over: Optional[str]) -> None:
-    """The coordinator agents `agent_ids` over the node `over` from now on (None: their group's)."""
-    if agent_ids:
-        with db.transaction(TABLE) as conn:
-            conn.execute(f"UPDATE sessions SET over = ? WHERE session_id IN ({', '.join('?' * len(agent_ids))})",
-                         (over, *agent_ids))
-
-
-def over_merged(conn: sqlite3.Connection, group: str, over: str) -> None:
-    """In `conn`'s transaction (a merge of `group`'s, db.py's `merge_group` after): the coordinator agent over the group
-    `group` itself -- started in it, over no node of its own -- over `over` from now on."""
-    if db.has(conn, TABLE):
-        conn.execute("UPDATE sessions SET over = ? WHERE gatherer = ? AND role = 'coordinator' AND ifnull(over, '') = ''",
-                     (over, group))
-
-
 def left_running(held: Iterable[str], at: Optional[float] = None) -> Tuple[List[str], set]:
     """What a process from before left running -- starting, running, idle or in a terminal -- that is not `held` (the
     supervisor holds it on), stopped and kept as of `at`: (those ids, every agent's id)."""
@@ -209,8 +195,9 @@ def left_running(held: Iterable[str], at: Optional[float] = None) -> Tuple[List[
 
 def discard(conn: sqlite3.Connection, agent: Agent) -> None:
     """In `conn`'s transaction: the agent's row gone, with every row the agent layer keeps of it as an actor
-    (db.py's `discard_actor`, by the group its row names)."""
+    (db.py's `discard_actor`, by the group its row names) and its scope (scopes.py)."""
     db.discard_actor(conn, agent.started_in, agent.id)
+    scopes.forget(conn, agent.id)
 
 
 def as_json(agent: Agent) -> str:

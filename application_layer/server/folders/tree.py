@@ -1,34 +1,38 @@
-"""Where the COORDINATOR AGENTS are, and which one is over whom (the design "Coordinator agents over folders").
+"""The list's tree, and the part of it each COORDINATOR AGENT is over (the design "Coordinator agents over folders"):
+the platform's own (DESIGN.md, "Folders out"). The agent layer knows none of it: it is given each coordinator agent's
+SCOPE (`scope`), made of the part it is over, and orders those by inclusion alone.
 
-The list is one tree: everything (ALL) -> the folders of groups (gatherer_folders.py) -> the groups -> the folders in a
-group (folders.py) -> the actors. A group placed in another group's folder (groups.py's `place`) is in the tree there,
+The list is one tree: everything (ALL) -> the folders of groups (of_groups.py) -> the groups -> the folders in a group
+(in_groups.py) -> the actors. A group placed in another group's folder (groups.py's `place`) is in the tree there,
 under that folder: a coordinator agent over the folder, or above it, is over its actors too -- it reaches them by
-messages, and reads only its own group's work, as before. A coordinator agent is over one NODE of it, and so over every actor under that node:
+messages, and reads only its own group's work, as before. A coordinator agent is over one NODE of it, and so over
+every actor under that node:
 
     "all"              everything: every group of the home
-    "groups:<id>"      a folder of groups (gatherer_folders.py's id), and the groups in it, at any depth
+    "groups:<id>"      a folder of groups (of_groups.py's id), and the groups in it, at any depth
     "group:<name>"     a group, the coordinator agent every group could have before
-    "folder:<id>"      a folder in a group (folders.py's id: one of the whole home), and the folders in it
+    "folder:<id>"      a folder in a group (in_groups.py's id: one of the whole home), and the folders in it
 
-A coordinator agent's node is its session's `over` (sessions.py); none, its group's, as before there were others. There
-is none until the user starts one (coordination.py's `ensure`), and a node has one at most. An actor on its own (a group
-of one, `self:<channel>`) is under no node: no coordinator agent is over it.
+A coordinator agent's node is the platform's record of it (kept.py's `overs`); none, its group's. There is none until
+the user starts one (coordinators.py's `start`), and a node has one at most. An actor on its own (a group of one,
+`self:<channel>`) is under no node: no coordinator agent is over it.
 
-An actor's PLACE is the path of nodes from everything down to the folder it is in (`place`); a coordinator agent's, the
-path to its node. The coordinator agent over a set of actors (`nearest`) is that of the deepest node holding them all --
-their least common ancestor -- or, with none there, of the nearest node above it that has one; none: no coordinator
-agent is over them. It is worked out from the tree as it is when a message is sent, so a moved folder or actor leaves
-no stale route.
+A node's SCOPE (`scope`): everything -- `all`; a folder of groups -- the groups under it (`reads`); a group -- it, and
+the groups placed in its folders; a folder in a group -- the actors filed in it and in the folders in it, and the
+groups placed there. Each lists, besides, the coordinator agents over the nodes under it that none of its groups holds,
+and its own coordinator agent where none of them holds it: so a scope includes the scopes of the nodes under it, and
+two nodes' never come out equal -- the smaller the nearer, as the tree's deeper is. Its label is the node's (`label`).
 
-A coordinator agent over a group, or a folder in one, is a member of that group, private as before (coordination.py's
+A coordinator agent over a group, or a folder in one, is a member of that group, private as before (the agent layer's
 role record): it is shown the group's work. One above groups -- over a folder of groups, or everything -- is in a group
-of its own, `self:<channel>`, like an actor on its own, and its role record names the groups it READS, those under its
-node (`reads`): the policy shows it their work, and none of them its."""
+of its own, `self:<channel>`, like an actor on its own, and reads the groups its scope covers: the policy shows it
+their work, and none of them its."""
 
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, Optional, Sequence
 
-from galaxia.agents.coordination import folders, gatherer_folders
-from galaxia.agents.log import data
+from galaxia.agents.api import Scope
+
+from . import in_groups, of_groups
 
 ALL = "all"
 GROUPS = "groups:"
@@ -57,13 +61,14 @@ def above_groups(node: Optional[str]) -> bool:
     return kind(node) in (ALL, "groups")
 
 
-def node_of(row: dict) -> str:
-    """The node of a coordinator agent's session (a row of sessions.py's table): its `over`, else its group's."""
-    return str(row.get("over") or "") or group_node(str(row.get("gatherer") or ""))
+def node_of(row: dict, overs: Dict[str, str]) -> str:
+    """The node of a coordinator agent's session (a row of AgentAPI's `sessions`): the platform's record of it
+    (`overs`, kept.py's), else its group's."""
+    return str(overs.get(row.get("session_id") or "") or "") or group_node(str(row.get("gatherer") or ""))
 
 
 def parse(text: str) -> str:
-    """A node as the page or the API names it, checked: a CoordinationError-worthy ValueError for none."""
+    """A node as the page or the API names it, checked: a ValueError for none."""
     text = str(text or "").strip()
     if kind(text) is None:
         raise ValueError(f"which folder? {text!r} names none")
@@ -77,27 +82,26 @@ def parse(text: str) -> str:
 
 class Tree:
     """The list's tree, read once (the groups, their folders, the folders of groups): what a question about places asks
-    of it. `groups`: the home's groups (data.py's `gatherer_names`), else read. `titles`: the user's titles for groups,
-    {group: title}, as the application has them (galaxia.agents.api.application's `group_titles`), where a name is asked
-    for (`title`); none, each group by its name."""
+    of it. `groups`: the home's groups (AgentAPI's `group_names`). `titles`: the user's titles for groups, {group:
+    title} (titles.py), where a name is asked for (`title`); none, each group by its name."""
 
-    def __init__(self, groups: Optional[Sequence[str]] = None, titles: Optional[Dict[str, str]] = None):
-        self.groups = [g for g in (data.gatherer_names() if groups is None else groups) if not str(g).startswith(ALONE)]
-        self.gf = gatherer_folders.stored()
+    def __init__(self, groups: Sequence[str], titles: Optional[Dict[str, str]] = None):
+        self.groups = [g for g in groups if not str(g).startswith(ALONE)]
+        self.gf = of_groups.stored()
         self.trees: Dict[str, dict] = {}
         self.titles = dict(titles or {})
-        self.places = folders.places()                  # groups inside another group's folder
+        self.places = in_groups.places()                # groups inside another group's folder
         self._folder_group: Optional[Dict[int, str]] = None
 
     def folders_of(self, group: str) -> dict:
         if group not in self.trees:
-            self.trees[group] = folders.of(group)
+            self.trees[group] = in_groups.of(group)
         return self.trees[group]
 
     def group_of_folder(self, fid: int) -> Optional[str]:
         """The group the folder `fid` is in; None: none has it."""
         if self._folder_group is None:
-            stored = folders.stored()
+            stored = in_groups.stored()
             self.trees.update({g: t for g, t in stored.items() if g not in self.trees})
             self._folder_group = {f["id"]: g for g, t in stored.items() for f in t.get("folders") or []}
         return self._folder_group.get(int(fid))
@@ -179,11 +183,51 @@ class Tree:
         """Whether a place (`place`'s) is under `node`, at any depth, the node itself counted."""
         return bool(place) and node in place
 
+    def inside(self, node: str) -> List[str]:
+        """The groups under `node` -- placed in a folder under it, or in a group placed there -- but its own group."""
+        own = self.group_of(node)
+        return sorted(g for g in self.groups if g != own and node in (self.group_path(g) or [])[:-1])
+
     def reads(self, node: str) -> List[str]:
         """The groups under a node above groups (everything, a folder of groups): what its coordinator agent reads."""
         if not above_groups(node):
             return []
         return sorted(g for g in self.groups if node in (self.group_path(g) or []))
+
+    # ---- scopes
+
+    def scope(self, node: str, crews: Dict[str, str], member: Dict[str, str], mine: Optional[str] = None) -> Scope:
+        """The scope of the coordinator agent `mine` over `node` (module doc): `crews`, {agent: its node} of every
+        coordinator agent; `member`, {agent: its group}. A node no longer there (its folder deleted): none -- over no one."""
+        path = self.path(node)
+        if path is None:
+            return Scope()
+        label = self.label(node)
+        k = kind(node)
+        if k == ALL:
+            return Scope(all=True, label=label)
+        if k == "groups":
+            groups = self.reads(node)
+        elif k == "group":
+            groups = [str(node)[len(GROUP):], *self.inside(node)]
+        else:
+            groups = self.inside(node)
+        held = set(groups)
+        agents: List[str] = []
+        if k == "folder":
+            g = self.group_of(node) or ""
+            tree, fid = self.folders_of(g), self.folder_id(node)
+            ids = {fid}
+            while True:
+                more = {f["id"] for f in tree.get("folders") or [] if f.get("parent") in ids} - ids
+                if not more:
+                    break
+                ids |= more
+            agents += sorted(c for c, f in (tree.get("filed") or {}).items() if f in ids)
+        for c, n in sorted(crews.items()):           # the coordinator agents over the nodes under it, and its own
+            if (c == mine or (n != node and node in (self.path(n) or []))) and member.get(c) not in held:
+                agents.append(c)
+        return Scope(groups=groups, agents=list(dict.fromkeys(agents)), label=label)
 
     # ---- names
 
@@ -205,47 +249,9 @@ class Tree:
             return str(node)[len(GROUP):]
         if k == "folder":
             g = self.group_of(str(node))
-            p = folders.path(self.folders_of(g), self.folder_id(str(node))) if g else None
+            p = in_groups.path(self.folders_of(g), self.folder_id(str(node))) if g else None
             return f"{g}/{p}" if g and p else ""
         return ""
-
-    def described(self, node: str) -> str:
-        """A node at more length, for a coordinator agent's instructions: 'the folder Figures, in the group paper'."""
-        k, label = kind(node), self.label(node)
-        if k == ALL:
-            return "everything: every group of the user's"
-        if k == "groups":
-            inside = self.reads(node)
-            return f"the folder of groups {label}" + (f", which holds the groups {_and(inside)}" if inside else "")
-        if k == "group":
-            return f"the group {label}"
-        if k == "folder":
-            g = self.group_of(node) or ""
-            return f"the folder {label[len(g) + 1:]}, in the group {g}"
-        return "a folder that is no longer there"
-
-
-def crew_name(tree: Tree, node: str) -> str:
-    """A coordinator agent's name, after the node it is over: "Figures coordinator" (a folder's own name), "paper
-    coordinator" (a group's title), "Research coordinator" (a folder of groups'), "Everything coordinator"."""
-    k = kind(node)
-    if k == ALL:
-        base = "Everything"
-    elif k == "group":
-        base = tree.title(str(node)[len(GROUP):])
-    else:
-        base = tree.label(node).split("/")[-1]
-    return f"{base or 'Folder'} coordinator"
-
-
-def names(rows: Iterable[dict], titles: Dict[str, str]) -> Dict[str, str]:
-    """{session id: its name (`crew_name`)} of the coordinator agents among `rows` (sessions.py's), one over a group
-    named after its title of `titles` ({group: the user's title for it})."""
-    crews = [r for r in rows if r.get("role") == "coordinator"]
-    if not crews:
-        return {}
-    tree = Tree(titles=titles)
-    return {r["session_id"]: crew_name(tree, node_of(r)) for r in crews}
 
 
 def _and(names: Iterable[str]) -> str:
@@ -264,14 +270,3 @@ def common(places: Iterable[Sequence[str]]) -> List[str]:
             break
         out.append(nodes[0])
     return out
-
-
-def nearest(places: Iterable[Sequence[str]], by_node: Dict[str, dict], but: Iterable[str] = ()) -> Tuple[Optional[dict], List[str]]:
-    """(the coordinator agent of the deepest node holding every place, else of the nearest node above it with one --
-    `by_node`'s, {node: its session}, none of `but`'s channels -- or None; the path to that deepest node)."""
-    lca, skip = common(places), set(but)
-    for node in reversed(lca):
-        row = by_node.get(node)
-        if row is not None and row["session_id"] not in skip:
-            return row, lca
-    return None, lca

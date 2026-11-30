@@ -3,6 +3,7 @@ model's records) -- nothing else of the agent layer reads or writes them -- and 
 
     agents   the agents this layer started (table `sessions`): the model's Agent
     watches  what agents asked to be told of others (`ag actors when`): the model's Watch
+    scopes   whom each coordinator agent coordinates, as the application set it: the model's Scope
     groups   a group's members: the log's `group` records, the one record of them (read, never kept beside them)
     merged   the groups merged into another, gone from the list (`merged_groups`)
     db       the agent layer's database, <galaxia home>/agent_layer/agent.db: each table declared by the module that
@@ -12,5 +13,6 @@ model's records) -- nothing else of the agent layer reads or writes them -- and 
     own      the agent layer's own folder of Galaxia's home, <galaxia home>/agent_layer/
 
 The application never imports it (it imports nothing of galaxia but core: tests/test_layers.py), nor names the agent
-layer's folder or its database.
+layer's folder or its database -- but for the list's folders kept in it where they were, until step 21's home move
+(application_layer/server/folders/kept.py, the one exception).
 """

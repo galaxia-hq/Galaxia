@@ -36,8 +36,7 @@ galaxia/agents/store/agents.py, its one owner, typed as the model's Agent), keep
                      AgentAPI says it as a role, as JSON -- {"app": name, "key": instance}, or {"<name>": key}, one
                      from before the app was one (adopted: app_agents.py's `adopt_all`) -- which the agent layer takes
                      apart (roles.py's `parse`)
-    over             a coordinator agent's NODE, the part of the list it is over (coordinators.py): "all", "groups:<id>",
-                     "group:<name>" or "folder:<id>"; NULL, its group's
+    (its scope, whom a coordinator agent coordinates, is the store's scopes.py's, as the application set it)
 
 The agent is one long-running process, `claude -p --input-format stream-json --output-format stream-json ...` as
 its harness's class launches it (launch.py's `launched`: the one launch path, `ag claude`'s too): each message is a

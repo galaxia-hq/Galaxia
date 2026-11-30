@@ -1,6 +1,6 @@
 """What `ag groups` asks of the platform (POST /api/groups/manage, ag/cli/groups.py): the home's groups read, and
-changed by name, with the rules of the list's own drags and switches (groups.py, the Notes design "Groups: folders,
-defaults and Manage groups"). A folder takes its parent's group or has its own; an actor has its folder's group or is
+changed by name, with the rules of the list's own drags and switches (folders/groups.py, the Notes design "Groups:
+folders, defaults and Manage groups"): the platform's, as the list's folders are. A folder takes its parent's group or has its own; an actor has its folder's group or is
 on its own. Each change is said first, in words -- who starts and stops sharing context with whom -- then done, unless
 `dry_run`: then only said.
 
@@ -14,7 +14,7 @@ on its own. Each change is said first, in words -- who starts and stops sharing 
                                              in its folder's group (`move`)
     {op: "merge", group, into, folder?, keep?}   the group dropped into `into`'s folder `folder` (a path in it):
                                              made a folder there (`merge`), or, `keep`, a group inside it (`place`)
-    {op: "rename", group, title}             the group's title (the application's: its side's `give_title`): no
+    {op: "rename", group, title}             the group's title (the platform's: titles.py): no
                                              one's context changes
 
 A PATH names a group by its name or title, then folders of it by name, joined by "/" (`making_ag/Work/Figures`): a
@@ -22,15 +22,22 @@ name that is no folder there may be a group placed in that folder, whose folders
 named by its id (or its first characters, four at least) or its name. -> {said: [lines], done, ...}; GroupError (said
 as the error) for a name not found, or a change the rules refuse.
 
-What it reads and changes of the application -- the groups' titles, and what a change of groups carries along -- goes
-through the application's side (galaxia.agents.api.application), handed to `manage`."""
+The groups and their agents are read through AgentAPI (`home_agents`), and changed through it (folders/groups.py);
+the groups' titles are the platform's own (titles.py). A change done sets the coordinator agents' scopes after it
+(coordinators.py's `follow`), and rings every open page's list.
 
-from typing import Dict, List, Optional, Tuple
+    answer(agents, body, ring)               the answer to one `ag groups` command; FolderError, said as its error"""
 
-from galaxia.agents.model.application import Application
-from galaxia.agents.coordination import folders, groups
-from galaxia.agents.log import data
-from galaxia.agents.coordination.groups import GroupError
+from typing import Callable, Dict, List, Optional, Tuple
+
+from galaxia.agents.api import COORDINATOR, role_of
+
+from .. import tasks, titles
+from . import changing, coordinators, groups, in_groups
+from .errors import FolderError
+
+GroupError = FolderError
+APP = groups.APP
 
 OWN, PARENT, ALONE, FOLDER = "own", "parent", "alone", "folder"
 
@@ -52,26 +59,48 @@ def _plural(n: int, one: str) -> str:
 
 
 class _Home:
-    """The home as the list has it: its groups (by name), their trees, where each placed group is -- and, through the
-    application's side `application`, the groups' titles (read at each ask: a change made since shows) and the changes
-    of groups (`changes`)."""
+    """The home as the list has it: its groups (by name), their trees, where each placed group is -- read through
+    `agents` (AgentAPI) -- and the groups' titles (read at each ask: a change made since shows)."""
 
-    def __init__(self, application: Application):
-        got = data.home(None, data.Kept())             # its agents from the home's index: not every one read again
+    def __init__(self, agents):
+        got = agents.home_agents()                     # its agents as the home lists them
+        self.agents = agents
         self.groups: Dict[str, dict] = {g["name"]: g for g in got["gatherers"]}
-        self.trees = folders.stored()
-        self.places = groups.places()
-        self.application = application
-        self.changes = groups.Groups(application)
+        self.trees = in_groups.stored()
+        self.places = groups.places(agents)
 
     def title(self, name: str) -> str:
-        return "on its own" if groups.is_alone(name) else self.application.group_titles().get(name) or name
+        return "on its own" if groups.is_alone(name) else titles.stored().get(name) or name
+
+    def taken(self, group: str, fid: Optional[int]) -> List[str]:
+        """What moving the folder `fid` of `group` takes, as the agent layer's move would (its `actors`): every item in
+        it -- the coordinator agents over its folders too -- and every other item of a task one of them is in, and an
+        app's own agent with its instance."""
+        out = set(groups._items(self.agents, group, (), fid))
+        mine = tasks.of(group)
+        tasked = mine.get("tasked") or {}
+        own: Dict[str, List[str]] = {}
+        for s in self.agents.sessions():
+            got = role_of(s)
+            if got is not None and s.get("gatherer") == group:
+                own.setdefault(got[1], []).append(s["session_id"])
+        while True:
+            joined = {tasked[c] for c in out if c in tasked}
+            grown = out | {c for c, t in tasked.items() if t in joined}
+            for inst, channels in own.items():
+                if APP + inst in grown:
+                    grown |= set(channels)
+                elif any(c in grown for c in channels):
+                    grown.add(APP + inst)
+            if grown == out:
+                return sorted(out)
+            out = grown
 
     def tree(self, group: str) -> dict:
         return self.trees.get(group) or {"folders": [], "filed": {}}
 
     def actors(self, group: str) -> List[dict]:
-        return [a for a in (self.groups.get(group) or {}).get("agents") or [] if a.get("role") != "coordinator"]
+        return [a for a in (self.groups.get(group) or {}).get("agents") or [] if a.get("role") != COORDINATOR]
 
     def group(self, ref: str) -> str:
         """The group `ref` names, by its name or title (not an actor's on its own)."""
@@ -199,7 +228,7 @@ def folder(h: _Home, ref: str, to: str, dry_run: bool) -> dict:
     if to == OWN:
         if is_group:
             raise GroupError(f"{h.folder_path(group, None)} has its own group already")
-        moving = [c for c in h.changes.actors(group, (), fid) if not c.startswith(folders.APP)]
+        moving = [c for c in h.taken(group, fid) if not c.startswith(APP)]
         others = len([a for a in h.actors(group) if a["channel"] not in moving])
         said = [f"{h.folder_path(group, fid)} becomes a group of its own where it is, named after it, with "
                 f"{h.title(group)}'s settings.",
@@ -207,7 +236,7 @@ def folder(h: _Home, ref: str, to: str, dry_run: bool) -> dict:
                 else "No actor is in it: those started there later share with each other only."]
         if dry_run:
             return {"said": said, "done": False}
-        made = h.changes.own(group, fid)
+        made = groups.own(h.agents, group, fid)
         return {"said": said + [f"Done: {made['group']} is a group of its own, in {h.folder_path(group, fid)}."],
                 "done": True, "own": made}
     if to != PARENT:
@@ -217,14 +246,14 @@ def folder(h: _Home, ref: str, to: str, dry_run: bool) -> dict:
     p = h.places.get(group)
     if p is None:
         raise GroupError(f"{h.title(group)} is at the list's top: there is no group above it")
-    plan = h.changes.merge_plan(group, p["in"], p["folder"])
+    plan = groups.merge_plan(h.agents, group, p["in"], p["folder"], titles.stored())
     said = [f"{h.title(group)} becomes a folder of {h.title(p['in'])} again, named {plan['folder']}, in "
             f"{h.folder_path(p['in'], p['folder'])}; the group itself goes from the list.",
             f"The {_members_line(h, plan['actors'], len(h.actors(p['in'])), p['in'])} share context with each other from "
             "then on; those that move rebuild their context at their next call."]
     if dry_run:
         return {"said": said, "done": False}
-    merged = h.changes.above(group)
+    merged = groups.above(h.agents, group, titles.stored())
     return {"said": said + [f"Done: {h.title(group)} is a folder of {h.title(p['in'])}."], "done": True, "merged": merged}
 
 
@@ -240,7 +269,7 @@ def actor(h: _Home, ref: str, to: str, dry_run: bool) -> dict:
                 "rebuilds its context at its next call."]
         if dry_run:
             return {"said": said, "done": False}
-        got = h.changes.alone(group, a["channel"], here=True)
+        got = groups.alone(h.agents, group, a["channel"], here=True)
         return {"said": said + [f"Done: {who} is on its own."], "done": True, "alone": got}
     if to != FOLDER:
         raise GroupError("to what? folder (its folder's group) or alone (on its own)")
@@ -254,7 +283,7 @@ def actor(h: _Home, ref: str, to: str, dry_run: bool) -> dict:
             "context with them from then on, and rebuilds its context at its next call."]
     if dry_run:
         return {"said": said, "done": False}
-    moved = h.changes.move(group, p["in"], [a["channel"]], into=p["folder"])
+    moved = groups.move(h.agents, group, p["in"], [a["channel"]], into=p["folder"])
     return {"said": said + [f"Done: {who} is in {h.title(p['in'])}."], "done": True, "moved": moved}
 
 
@@ -268,46 +297,56 @@ def merge(h: _Home, ref: str, into: str, at: Optional[str], keep: bool, dry_run:
         said = [f"{h.title(g)} goes into {where}, keeping its own group: no actor starts or stops sharing context."]
         if dry_run:
             return {"said": said, "done": False}
-        got = groups.place(g, to, fid)
+        got = groups.place(h.agents, g, to, fid)
         return {"said": said + [f"Done: {h.title(g)} is inside {where}."], "done": True, "placed": got}
-    plan = h.changes.merge_plan(g, to, fid)
+    plan = groups.merge_plan(h.agents, g, to, fid, titles.stored())
     said = [f"{h.title(g)} becomes a folder of {h.title(to)}, named {plan['folder']}, in {where}; the group itself goes "
             "from the list.",
             f"The {_members_line(h, plan['actors'], len(h.actors(to)), to)} share context with each other from then on; "
             "those that move rebuild their context at their next call."]
     if dry_run:
         return {"said": said, "done": False}
-    merged = h.changes.merge(g, to, fid)
+    merged = groups.merge(h.agents, g, to, fid, titles.stored())
     return {"said": said + [f"Done: {h.title(g)} is a folder of {h.title(to)}."], "done": True, "merged": merged}
 
 
 def rename(h: _Home, ref: str, title: str, dry_run: bool) -> dict:
     g = h.group(ref)
-    title = folders.folder_name(title)
+    title = in_groups.folder_name(title)
     said = [f"{h.title(g)} is called {title} from now on; no one's context changes."]
     if not dry_run:
-        h.application.give_title(g, title)
+        titles.give(g, title)
     return {"said": said, "done": not dry_run}
 
 
-def manage(body: dict, application: Application) -> dict:
-    """The answer to one `ag groups` command (module doc), the application's side `application`."""
+def manage(agents, body: dict) -> dict:
+    """The answer to one `ag groups` command (module doc)."""
     op, dry = str(body.get("op") or "list"), bool(body.get("dry_run"))
-    h = _Home(application)
-    try:
-        if op == "list":
-            return listing(h)
-        if op == "show":
-            return show(h, str(body.get("group") or ""))
-        if op == "folder":
-            return folder(h, str(body.get("path") or ""), str(body.get("to") or ""), dry)
-        if op == "actor":
-            return actor(h, str(body.get("actor") or ""), str(body.get("to") or ""), dry)
-        if op == "merge":
-            return merge(h, str(body.get("group") or ""), str(body.get("into") or ""), body.get("folder") or None,
-                         bool(body.get("keep")), dry)
-        if op == "rename":
-            return rename(h, str(body.get("group") or ""), str(body.get("title") or ""), dry)
-    except folders.FolderError as exc:
-        raise GroupError(str(exc)) from None
+    h = _Home(agents)
+    if op == "list":
+        return listing(h)
+    if op == "show":
+        return show(h, str(body.get("group") or ""))
+    if op == "folder":
+        return folder(h, str(body.get("path") or ""), str(body.get("to") or ""), dry)
+    if op == "actor":
+        return actor(h, str(body.get("actor") or ""), str(body.get("to") or ""), dry)
+    if op == "merge":
+        return merge(h, str(body.get("group") or ""), str(body.get("into") or ""), body.get("folder") or None,
+                     bool(body.get("keep")), dry)
+    if op == "rename":
+        return rename(h, str(body.get("group") or ""), str(body.get("title") or ""), dry)
     raise GroupError(f"no command {op!r}: one of list, show, folder, actor, merge, rename")
+
+
+def answer(agents, body: dict, ring: Callable[[], None]) -> dict:
+    """`manage`, made whole (folders/__init__.py's `changing`): once something was done, the coordinator agents' scopes
+    set after it and every open page's list rung."""
+    with changing():
+        got = manage(agents, body)
+        if got.get("done"):
+            try:
+                coordinators.follow(agents)
+            finally:
+                ring()
+    return got

@@ -23,10 +23,14 @@ from galaxia.agents.harnesses.base import Box  # noqa: E402
 from ag.cli import actors as cli  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from application_layer.server import application_side, livedocs, saved, server, tasks, tool_gateway  # noqa: E402
-from galaxia.agents.coordination import coordination, coordinators, folders, gatherer_folders, groups  # noqa: E402
+from galaxia.agents.coordination import coordination, groups  # noqa: E402
+from application_layer.server.folders import actors as folder_actors, coordinators, kept  # noqa: E402
+from application_layer.server.folders import in_groups as folders, of_groups as gatherer_folders  # noqa: E402
+from application_layer.server.folders import tree as folder_tree  # noqa: E402
 from galaxia.agents.log import data
 from galaxia.agents.view import files  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.api import Refused, Scope  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from test_platform_sessions import FAKE_AG, SessionsBase  # noqa: E402
 import socket_mode  # noqa: E402
@@ -105,7 +109,7 @@ class InstructionsTest(unittest.TestCase):
 
     def test_a_coordinator_agent_is_told_its_folder_and_the_commands(self):
         with unittest.mock.patch.object(data, "gatherer_names", return_value=["making_ag"]):
-            text = coordination.instructions("making_ag", None, "c0ffee00-1")
+            text = coordination.instructions("making_ag", "c0ffee00-1")
         self.assertIn('# You are a coordinator agent, over "making_ag"', text)
         self.assertIn("The user started you over the group making_ag", text)
         self.assertIn("requests the user made to the actors of the group making_ag", text)
@@ -161,6 +165,16 @@ class CoordinationBase(SessionsBase):
             self.addCleanup(p.stop)
         self.side = application_side.ApplicationSide()                 # the application's, as the server's
         self.crew = coordination.Coordination(self.s, watch=False, application=self.side)
+        self.api = LocalAgentAPI(AgentParts(sessions=self.s, hub=None, crew=self.crew, application=self.side))
+
+    def ask(self, actor, op, **body):
+        """What `ag actors <op>` answers the actor, as the platform does: the list's folders its own (folders/actors.py),
+        the rest the agent layer's."""
+        return folder_actors.answer(self.api, actor, op, body, lambda: None)
+
+    def start_crew(self, node, cwd=None):
+        """The coordinator agent over `node`, as the page starts one (folders/coordinators.py's `start`)."""
+        return coordinators.start(self.api, node, cwd or self.work)
 
     def _gatherer_actors(self, g, rows):
         return [{"channel": r["session_id"], "session": r, "harness": r["harness"], "cwd": r["cwd"],
@@ -252,28 +266,28 @@ class CoordinationTest(CoordinationBase):
         with self.assertRaisesRegex(coordination.CoordinationError, "No coordinator agent is over you: nothing was sent"):
             self.crew.send(self.a, "coordinator", "B and I both edit page.html; B is " + self.b[:8])
         self.assertEqual([r for r in self.s.list() if r.get("role")], [])             # none started for it
-        row = self.crew.ensure("g", self.work)                                        # the user's, from the page
+        row = self.start_crew("g")                                                    # the user's, from the page
         self.assertEqual((row["role"], row["cwd"], row["harness"], row["over"]), (sessions.COORDINATOR, self.work, "claude", None))
         got = self.crew.send(self.a, "coordinator", "B and I both edit page.html; B is " + self.b[:8])
         self.assertEqual(got["to"]["id"], row["session_id"])
         log = self.until(lambda: [x for x in self.agent_log(row["session_id"]) if "argv" in x])[0]
         i = log["argv"].index("--append-system-prompt")
-        self.assertEqual(log["argv"][i + 1], coordination.instructions("g", None, row["session_id"]))
+        self.assertEqual(log["argv"][i + 1], coordination.instructions("g", row["session_id"]))
         self.assertEqual(log["actor"], row["session_id"])                          # who it is, for its own `ag actors`
         sent = self.until(lambda: self.messages(row["session_id"]))
         self.assertEqual(coordination.opened(sent[0])["from"], "actor")
-        self.assertEqual(self.crew.ensure("g", self.work)["session_id"], row["session_id"])   # one a node
+        self.assertEqual(self.start_crew("g")["session_id"], row["session_id"])        # one a node
         self.assertEqual([r["session_id"] for r in self.s.list() if r.get("role")], [row["session_id"]])
         with open(sessions.log_path(row["session_id"])) as fh:                       # its log names them, not writes them
             self.assertIn("'<the instructions of its role>'", fh.read())
 
     def test_an_actor_on_its_own_has_no_coordinator_agent(self):
-        with self.assertRaises(coordination.CoordinationError):
-            self.crew.ensure("self:c9", self.work)
-        self.assertIsNone(self.crew.coordinator("self:c9"))
+        with self.assertRaisesRegex(Refused, "no coordinator agent"):
+            self.start_crew("self:c9")
+        self.assertEqual([r for r in self.s.list() if r.get("role")], [])
 
     def test_the_gatherer_agents_messages_say_they_are_its(self):
-        coordinator = self.crew.ensure("g", self.work)["session_id"]
+        coordinator = self.start_crew("g")["session_id"]
         self.crew.send(coordinator, self.b, "Stop: A owns page.html until its PR is merged.")
         got = coordination.opened(self.until(lambda: self.messages(self.b))[0])
         self.assertEqual((got["from"], got["id"], got["over"]), ("coordinator", coordinator, "g"))
@@ -298,11 +312,11 @@ class CoordinationTest(CoordinationBase):
         self.assertEqual(self.kept[-1][2][0]["payload"]["kind"], "new")
 
     def test_a_new_actor_asked_for_in_a_folder_is_started_in_it(self):
-        got = self.crew.new(self.a, "Draw the figures.", folder="Paper/Figures")      # the folders of its path made
+        got = self.ask(self.a, "new", text="Draw the figures.", folder="Paper/Figures")   # the folders of its path made
         new = got["actor"]["channel"]
         self.assertEqual((got["actor"]["folder"], folders.of("g")["filed"]), ("Paper/Figures", {new: folders.find("g", "Paper/Figures")}))
-        with self.assertRaisesRegex(coordination.CoordinationError, "needs a name"):
-            self.crew.new(self.a, "Draw more.", folder="Paper/ /x")
+        with self.assertRaisesRegex(ValueError, "needs a name"):
+            self.ask(self.a, "new", text="Draw more.", folder="Paper/ /x")
         self.assertEqual(len([r for r in self.s.list() if r["gatherer"] == "g"]), 3)  # refused: none started
 
     def test_a_new_actors_name_is_recorded_in_its_channel_at_once_whatever_its_harness(self):
@@ -403,20 +417,20 @@ class PlatformViewTest(CoordinationBase):
         fid = folders.make("g", "Paper")
         folders.file("g", [self.b], fid)
         tid = tasks.add("g", self.a, ["app:b12"], "Trip")
-        top = self.crew.tree_text(self.a, "/")
+        top = folder_actors.tree_text(self.api, self.a, "/")
         self.assertIn("/ (group g)", top)
         self.assertIn("  Paper/ -- folder · 1 item(s) directly in it", top)
         self.assertIn(f'  task:{tid} "Trip" -- task · 1 actor(s), 1 app(s) · your task', top)
         self.assertNotIn(self.b, top)                                                       # in Paper
-        self.assertIn(f'actor {self.b} "Write the docs" -- idle', self.crew.tree_text(self.a, "Paper"))
-        self.assertIn("/Paper (group g)", self.crew.tree_text(self.b, ""))                  # none: where it is
-        task = self.crew.tree_text(self.b, f"task:{tid}")
+        self.assertIn(f'actor {self.b} "Write the docs" -- idle', folder_actors.tree_text(self.api, self.a, "Paper"))
+        self.assertIn("/Paper (group g)", folder_actors.tree_text(self.api, self.b, ""))                  # none: where it is
+        task = folder_actors.tree_text(self.api, self.b, f"task:{tid}")
         self.assertIn(f'actor {self.a} "Fix the editor" -- idle', task)
         self.assertIn("app browser 'work' (id b12) -- used by", task)
-        with self.assertRaises(coordination.CoordinationError):
-            self.crew.tree_text(self.a, "Nope")
-        with self.assertRaises(coordination.CoordinationError):
-            self.crew.tree_text(self.a, "task:999")
+        with self.assertRaises(ValueError):
+            folder_actors.tree_text(self.api, self.a, "Nope")
+        with self.assertRaises(ValueError):
+            folder_actors.tree_text(self.api, self.a, "task:999")
 
 
 class NodesTest(CoordinationBase):
@@ -442,13 +456,21 @@ class NodesTest(CoordinationBase):
         return ["g", "h"]
 
     def over(self, node, gatherer="g"):
-        """A coordinator agent's session over `node`, as `ensure` would make it (one above groups: on its own)."""
-        above = coordinators.above_groups(node)
-        return self.s.create(gatherer, self.work, role=sessions.COORDINATOR, alone=above,
-                             over=None if node.startswith("group:") else node).id
+        """A coordinator agent's session over `node`, as the platform's `start` would make it (one above groups: on its
+        own), its node kept and every scope set after (folders/coordinators.py's `follow`)."""
+        above = folder_tree.above_groups(node)
+        sid = self.s.create(gatherer, self.work, role=sessions.COORDINATOR, alone=above).id
+        if not node.startswith("group:"):
+            kept.set_over([sid], node)
+        coordinators.follow(self.api)
+        return sid
+
+    def follow(self):
+        """The scopes set again, as the platform does after each change of its folders."""
+        coordinators.follow(self.api)
 
     def test_the_tree_places_actors_and_nodes(self):
-        tree = coordinators.Tree()
+        tree = folder_tree.Tree(["g", "h"])
         research = f"groups:{self.research}"
         self.assertEqual(tree.place("g", self.a), ["all", research, "group:g", f"folder:{self.editor}", f"folder:{self.latex}"])
         self.assertEqual(tree.place("g", self.e), ["all", research, "group:g"])
@@ -477,8 +499,8 @@ class NodesTest(CoordinationBase):
         with self.assertRaises(coordination.CoordinationError) as got:
             self.crew.send(self.b, "coordinator", "We both edit x.py", [self.d])
         self.assertEqual(str(got.exception),
-                         f'No coordinator agent is over you and actor {self.d}: the nearest folder holding you all is "g", '
-                         "and no folder from there up has one. Nothing was sent. Stop changing what the conflict "
+                         f"No coordinator agent is over you and actor {self.d}: no coordinator agent's scope holds you "
+                         "all. Nothing was sent. Stop changing what the conflict "
                          "touches, and end your turn telling the user about it -- what it touches, the other actor's "
                          "id, and how you found it: they can settle it, or start a coordinator agent over a folder "
                          "that holds you both.")
@@ -487,7 +509,7 @@ class NodesTest(CoordinationBase):
 
     def test_a_coordinator_passes_a_conflict_up_to_the_one_over_its_folder(self):
         on_editor = self.over(f"folder:{self.editor}")
-        with self.assertRaisesRegex(coordination.CoordinationError, 'No coordinator agent is over your folder "g/Editor": '
+        with self.assertRaisesRegex(coordination.CoordinationError, 'No coordinator agent is over your scope "g/Editor": '
                                                                      "nothing was sent. Tell the user about it here."):
             self.crew.send(on_editor, "coordinator", "A and D both edit x.py")
         on_g = self.over("group:g")
@@ -500,21 +522,21 @@ class NodesTest(CoordinationBase):
         self.assertEqual(got["node"], "g/Editor")
         self.assertEqual({a["id"] for a in got["actors"]}, {on_editor, self.a, self.b})
         for outside in (self.d, self.e, self.c):
-            with self.assertRaisesRegex(coordination.CoordinationError, "under your folder"):
+            with self.assertRaisesRegex(coordination.CoordinationError, "in your scope"):
                 self.crew.send(on_editor, outside, "stop")
-        tree = self.crew.folders(on_editor)                                         # paths from its folder down
+        tree = self.ask(on_editor, "folders")                                       # paths from its folder down
         self.assertEqual([f["path"] for f in tree["folders"]], ["LaTeX"])
         self.assertEqual([a["id"] for a in tree["folders"][0]["actors"]], [self.a])
         self.assertEqual([a["id"] for a in tree["actors"]], [self.b])
-        started = self.crew.new(on_editor, "Draw the figures", folder="LaTeX/Figures")
+        started = self.ask(on_editor, "new", text="Draw the figures", folder="LaTeX/Figures")
         self.assertEqual(started["actor"]["folder"], "LaTeX/Figures")
         self.assertEqual(folders.path(folders.of("g"), folders.of("g")["filed"][started["actor"]["id"]]), "Editor/LaTeX/Figures")
-        top = self.crew.new(on_editor, "Another")                                   # none: in its folder
+        top = self.ask(on_editor, "new", text="Another")                            # none: in its folder
         self.assertEqual(folders.of("g")["filed"][top["actor"]["id"]], self.editor)
-        moved = self.crew.move(on_editor, [self.a], "top")
+        moved = self.ask(on_editor, "move", refs=[self.a], folder="top")
         self.assertEqual((moved["folder"], folders.of("g")["filed"][self.a]), (None, self.editor))
-        with self.assertRaisesRegex(coordination.CoordinationError, "your own folder"):
-            self.crew.folder(on_editor, "rename", "top", "Other")
+        with self.assertRaisesRegex(ValueError, "your own folder"):
+            self.ask(on_editor, "folder", do="rename", name="top", to="Other")
 
     def test_an_actor_s_list_names_the_coordinators_over_it_the_nearest_first(self):
         on_all, on_editor = self.over("all"), self.over(f"folder:{self.editor}")
@@ -526,11 +548,11 @@ class NodesTest(CoordinationBase):
         self.assertEqual(cli._over_line(got["over"], None),
                          f'Coordinator agents over you, the nearest first: "g/Editor" ({on_editor}), everything ({on_all}).')
         mine = self.crew.coordinators_of(on_all)
-        self.assertEqual(({a["id"] for a in mine["under"]}, mine["over"]), ({on_editor, self.crew.coordinators()[f"folder:{self.chat}"]["session_id"]}, []))
+        self.assertEqual(({a["id"] for a in mine["under"]}, mine["over"]), ({on_editor, coordinators.by_node(self.api)[f"folder:{self.chat}"]["session_id"]}, []))
 
     def test_each_is_named_after_the_folder_it_is_over(self):
         crews = {node: self.over(node) for node in ("all", f"groups:{self.research}", "group:g", f"folder:{self.latex}")}
-        names = coordinators.names(self.s.list(), {"g": "Paper"})        # the groups' titles, as the application has them
+        names = coordination.names(self.s.list(), {"g": "Paper"})        # the groups' titles, as the application has them
         self.assertEqual({node: names[sid] for node, sid in crews.items()},
                          {"all": "Everything coordinator", f"groups:{self.research}": "Research coordinator",
                           "group:g": "Paper coordinator", f"folder:{self.latex}": "LaTeX coordinator"})   # a group: its title
@@ -545,22 +567,30 @@ class NodesTest(CoordinationBase):
         self.assertNotIn("asked", got["actors"][0])                                 # nothing of its work
 
     def test_one_over_several_groups_starts_on_its_own_reading_them(self):
-        put = []
+        put, marked = [], []
+        record = lambda g, ch, ev, wait=False: marked.append((ch, ev[0]["payload"]))  # noqa: E731
         with unittest.mock.patch.object(coordination.home, "merged", return_value=True), \
-                unittest.mock.patch.object(coordination.actions, "insert", side_effect=lambda g, ev: put.append((g, ev))):
-            row = self.crew.ensure(f"groups:{self.research}", self.work)
+                unittest.mock.patch.object(kept, "merged", return_value=True), \
+                unittest.mock.patch.object(coordination.actions, "insert", side_effect=lambda g, ev: put.append((g, ev))), \
+                unittest.mock.patch.object(coordination.actions, "record", side_effect=record), \
+                unittest.mock.patch.object(coordination.groups, "runs_under", return_value="g"), \
+                unittest.mock.patch.object(sessions.home, "db_path", return_value=__file__), \
+                unittest.mock.patch.object(coordination, "_role_in", return_value=None):
+            row = self.start_crew(f"groups:{self.research}")
         self.assertEqual((row["gatherer"], row["over"], row["role"]),
                          (f"self:{row['session_id']}", f"groups:{self.research}", sessions.COORDINATOR))
         (under, events), = put
         self.assertIn(under, ("g", "h"))                                              # run under a group it reads
         self.assertEqual([e["type"] for e in events], ["group", "role"])
-        self.assertEqual(events[0]["payload"], {"group": f"self:{row['session_id']}", "under": under, "name": "", "folder": None})
-        self.assertEqual(events[1]["payload"], {"role": "coordinator", "private": True, "over": f"groups:{self.research}",
-                                                "reads": ["g", "h"]})
-        with self.assertRaisesRegex(coordination.CoordinationError, "needs the home's one database"):
-            self.crew.ensure("all", self.work)
+        self.assertEqual(events[0]["payload"], {"group": f"self:{row['session_id']}", "under": under, "name": ""})
+        self.assertEqual(events[1]["payload"], {"role": "coordinator", "private": True, "reads": []})   # before its scope
+        self.assertEqual(marked, [(row["session_id"], {"role": "coordinator", "private": True, "reads": ["g", "h"]})])
+        self.assertEqual(self.api.scopes()[row["session_id"]],
+                         Scope(groups=["g", "h"], agents=[row["session_id"]], label="Research"))
+        with self.assertRaisesRegex(Refused, "needs the home's one database"):
+            self.start_crew("all")
 
-    def test_its_role_record_follows_the_groups_under_its_node_once_each_change(self):
+    def test_its_role_record_follows_the_groups_its_scope_covers_once_each_change(self):
         node = f"groups:{self.research}"
         sid = self.over(node)
         put = []
@@ -571,10 +601,11 @@ class NodesTest(CoordinationBase):
                 unittest.mock.patch.object(coordination, "_role_in", return_value=None):
             self.crew._mark_roles()
             self.crew._mark_roles()                                                  # the same: nothing new
-            gatherer_folders.file(["h"], None)                                        # h taken out of Research
+            gatherer_folders.file(["h"], None)                                        # h taken out of Research,
+            self.follow()                                                             # its scope set again
             self.crew._mark_roles()
-        self.assertEqual(put, [(sid, {"role": "coordinator", "private": True, "over": node, "reads": ["g", "h"]}),
-                               (sid, {"role": "coordinator", "private": True, "over": node, "reads": ["g"]})])
+        self.assertEqual(put, [(sid, {"role": "coordinator", "private": True, "reads": ["g", "h"]}),
+                               (sid, {"role": "coordinator", "private": True, "reads": ["g"]})])
 
     def test_a_watch_of_a_folder_s_coordinator_ends_when_the_actor_leaves_its_folder(self):
         on_editor = self.over(f"folder:{self.editor}")
@@ -582,22 +613,25 @@ class NodesTest(CoordinationBase):
         self.status[self.b] = data.RUNNING
         self.assertEqual(self.crew.check(), [])
         folders.file("g", [self.b], self.latex)                                     # deeper: still under it
+        self.follow()
         self.assertEqual(self.crew.check(), [])
         folders.file("g", [self.b], self.chat)                                      # out of its folder
+        self.follow()
         self.assertEqual(self.crew.check(), [n])
         got = coordination.opened(self.until(lambda: self.messages(on_editor))[0])
-        self.assertEqual((got["from"], got["how"], got["text"]), ("update", "it left your folder, so this watch has ended", ""))
+        self.assertEqual((got["from"], got["how"], got["text"]), ("update", "it left your scope, so this watch has ended", ""))
 
     def test_one_over_a_folder_deleted_is_closed_and_over_nothing(self):
         on_chat = self.over(f"folder:{self.chat}")
         folders.delete("g", self.chat)
+        coordinators._closed.discard(on_chat)
         with unittest.mock.patch.object(self.s, "stop") as stopped, \
                 unittest.mock.patch.object(coordination.groups, "runs_under", return_value="g"), \
                 unittest.mock.patch.object(sessions.home, "db_path", return_value=__file__):
             with unittest.mock.patch.object(self.s, "list", return_value=[{**r, "pid": 1} if r["session_id"] == on_chat else r
                                                                          for r in self.s.list()]):
-                self.crew._mark_roles()
-                self.crew._mark_roles()                                               # once
+                self.follow()                                                         # its scope: none now, it closed
+                self.follow()                                                         # once
         stopped.assert_called_once_with(on_chat)
         with self.assertRaisesRegex(coordination.CoordinationError, "No coordinator agent is over you"):
             self.crew.send(self.d, "coordinator", "x")                                # D: under no node with one now
@@ -605,29 +639,31 @@ class NodesTest(CoordinationBase):
     def test_closing_a_folder_closes_the_coordinator_agent_over_it(self):
         on_editor, on_g = self.over(f"folder:{self.editor}"), self.over("group:g")
         home = {"gatherers": [{"name": "g", "agents": [
-            {"channel": c, "role": "coordinator", "over": o, "session": {"session_id": c, "turns": 1}, "status": data.IDLE}
-            for c, o in ((on_editor, f"folder:{self.editor}"), (on_g, None))]}]}
+            {"channel": c, "role": "coordinator", "session": {"session_id": c, "turns": 1}, "status": data.IDLE}
+            for c in (on_editor, on_g)]}]}
         with unittest.mock.patch.object(self.s, "stop") as stopped:
-            folders.close("g", self.editor, self.s, home, self.side)
+            folders.close("g", self.editor, self.api, home, saved, kept.overs())
         stopped.assert_called_once_with(on_editor)                                  # not the group's
 
     def test_its_instructions_name_its_folder(self):
         on_editor = self.over(f"folder:{self.editor}")
+        on_research = self.over(f"groups:{self.research}")
         with unittest.mock.patch.object(coordination, "INSTRUCTIONS", os.path.join(self.tmp.name, "i.md")):
             with open(coordination.INSTRUCTIONS, "w") as fh:
                 fh.write("over {over}: {over_long}; shown {reads}{across}; paths {paths}; you {id}")
-            self.assertEqual(coordination.instructions("g", f"folder:{self.editor}", on_editor),
-                             'over "g/Editor": the folder Editor, in the group g; shown the group g; paths from your '
-                             f"folder down (`Plots`, a folder in it); you {on_editor}")
-            self.assertEqual(coordination.instructions("g", f"groups:{self.research}", "x"),
-                             'over "Research": the folder of groups Research, which holds the groups g and h; shown the '
-                             "groups g and h, across the groups in it; paths with the group's name (`paper/Figures`); you x")
+            self.assertEqual(coordination.instructions("g", on_editor),
+                             'over "g/Editor": the scope Editor, in the group g; shown the group g; paths from your '
+                             f"scope down (`Plots`, a folder in it); you {on_editor}")
+            self.assertEqual(coordination.instructions(f"self:{on_research}", on_research),
+                             'over "Research": the scope Research, which holds the groups g and h; shown the '
+                             "groups g and h, across the groups in it; paths with the group's name (`paper/Figures`); "
+                             f"you {on_research}")
 
 
 class WatchTest(CoordinationBase):
     def setUp(self):
         super().setUp()
-        self.coordinator = self.crew.ensure("g", self.work)["session_id"]
+        self.coordinator = self.start_crew("g")["session_id"]
 
     def told(self):
         return [coordination.opened(m) for m in self.messages(self.coordinator)]
@@ -653,7 +689,7 @@ class WatchTest(CoordinationBase):
             self.assertEqual(self.crew.check(), [n])
         got = self.until(self.told)[0]
         self.assertEqual((got["from"], got["id"], got["how"], got["watch"]),
-                         ("update", self.b, "it left your folder, so this watch has ended", n))
+                         ("update", self.b, "it left your scope, so this watch has ended", n))
         self.assertEqual(got["text"], "")                                           # nothing of its work
         self.assertEqual(self.crew.watches(self.coordinator)["watches"], [])
 
@@ -750,8 +786,8 @@ class CommandTest(CoordinationBase):
     def test_a_conflict_goes_to_the_coordinator_over_both_from_the_shell(self):
         code, _, err = self.run_cli("send", "coordinator", "--with", self.b[:8], "We both edit x.py")
         self.assertEqual(code, 1)
-        self.assertIn(f'ag actors: No coordinator agent is over you and actor {self.b}: the nearest folder holding you all '
-                      'is "g"', err)
+        self.assertIn(f"ag actors: No coordinator agent is over you and actor {self.b}: no coordinator agent's scope "
+                      "holds you all", err)
         crew = self.s.create("g", self.work, role=sessions.COORDINATOR).id     # the user's, over the group
         code, out, err = self.run_cli("send", "coordinator", "--with", self.b[:8], "We both edit x.py")
         self.assertEqual((code, err), (0, ""))
@@ -766,28 +802,30 @@ class CommandTest(CoordinationBase):
 
     @socket_mode.in_process("groups.Groups' moves, faked")
     def test_moves_between_groups_from_the_shell_are_groups_py_s(self):
-        from galaxia.agents.coordination import groups
+        from application_layer.server.folders import groups as list_groups
+        from application_layer.server.folders.errors import FolderError
+        ANY = unittest.mock.ANY
         alone = {"group": f"self:{self.b}", "actors": [self.b], "from": "g"}
-        with unittest.mock.patch.object(groups.Groups, "alone", return_value=alone) as took:
+        with unittest.mock.patch.object(list_groups, "alone", return_value=alone) as took:
             code, out, err = self.run_cli("alone", self.b[:8])
         self.assertEqual((code, err), (0, ""))
-        took.assert_called_once_with("g", self.b)
+        took.assert_called_once_with(ANY, "g", self.b)
         self.assertIn("works on its own now", out)
-        with unittest.mock.patch.object(groups.Groups, "move", return_value={"actors": [self.b], "from": "g", "to": "h"}) as moved, \
+        with unittest.mock.patch.object(list_groups, "move", return_value={"actors": [self.b], "from": "g", "to": "h"}) as moved, \
                 unittest.mock.patch.object(data, "gatherer_names", return_value=["g", "h"]):
             code, out, err = self.run_cli("move", self.b[:8], "top", "--group", "h")
         self.assertEqual((code, err), (0, ""))
-        moved.assert_called_once_with("g", "h", [self.b], into=None)
+        moved.assert_called_once_with(ANY, "g", "h", [self.b], into=None)
         self.assertIn("Now at the top of the group h:", out)
-        with unittest.mock.patch.object(groups.Groups, "move", side_effect=groups.GroupError("no group 'nowhere'")):
+        with unittest.mock.patch.object(list_groups, "move", side_effect=FolderError("no group 'nowhere'")):
             code, out, err = self.run_cli("move", self.b[:8], "top", "--group", "nowhere")
         self.assertNotEqual(code, 0)
         self.assertIn("no group 'nowhere'", out + err)
         paper = folders.make("g", "Paper")
-        with unittest.mock.patch.object(groups.Groups, "split", return_value={"group": "Paper", "actors": [], "from": "g"}) as split:
+        with unittest.mock.patch.object(list_groups, "split", return_value={"group": "Paper", "actors": [], "from": "g"}) as split:
             code, out, err = self.run_cli("folder", "split", "Paper")
         self.assertEqual((code, err), (0, ""))
-        split.assert_called_once_with("g", paper)
+        split.assert_called_once_with(ANY, "g", paper)
         self.assertIn('Folder "Paper" is a group of its own now: Paper', out)
 
     @socket_mode.in_process("the log's reads CoordinationBase fakes (data.gatherer_actors, ...)")

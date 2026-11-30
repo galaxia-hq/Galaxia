@@ -17,8 +17,8 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from galaxia.agents.api import (AgentAPI, AgentAPIError, Invalid, NotFound, Refused, Ring, Sent, StartSpec, Started,
-                                loopback)
+from galaxia.agents.api import (AgentAPI, AgentAPIError, Invalid, NotFound, Refused, Ring, Scope, Sent, StartSpec,
+                                Started, loopback)
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.records import Agent  # noqa: E402
 from galaxia.agents.api.local.rings import RingsHub  # noqa: E402
@@ -37,8 +37,8 @@ class _Sessions:
     def list(self):
         return [{"session_id": "a1", "gatherer": "g", "harness": "claude", "cwd": "/w", "terminal": False}]
 
-    def create(self, group, cwd, permission_mode, harness, model, role=None, over=None):
-        self.given.append(("create", group, cwd, permission_mode, harness, model, role, over))
+    def create(self, group, cwd, permission_mode, harness, model, role=None):
+        self.given.append(("create", group, cwd, permission_mode, harness, model, role))
         return Agent(id="a2", group=group, harness=harness, cwd=cwd, permission_mode=permission_mode, created_at="")
 
     def type(self, terminal, text):
@@ -76,7 +76,7 @@ class LoopbackTest(unittest.TestCase):
     def test_values_go_as_json_and_come_back_as_their_types(self):
         got = self.api.start(StartSpec(group="g", cwd="/w", harness="claude", model="opus"))
         self.assertEqual(got, Started(agent="a2", v=0))
-        self.assertEqual(self.sessions.given, [("create", "g", "/w", "auto", "claude", "opus", None, None)])
+        self.assertEqual(self.sessions.given, [("create", "g", "/w", "auto", "claude", "opus", None)])
         self.assertEqual(self.api.sessions()[0]["session_id"], "a1")
 
     def test_a_call_named_as_the_loopback_s_own_words_is_the_agent_layer_s(self):
@@ -114,9 +114,9 @@ class LoopbackTest(unittest.TestCase):
                 self.api.home_agents(["app_notified"])
 
     def test_a_dict_keyed_by_what_json_makes_text_is_refused(self):
-        with mock.patch.object(LocalAgentAPI, "places", return_value={1: {"in": "a"}}):
+        with mock.patch.object(LocalAgentAPI, "scopes", return_value={1: Scope(label="a")}):
             with self.assertRaisesRegex(AgentAPIError, "not text"):
-                self.api.places()
+                self.api.scopes()
 
     def test_a_feed_s_items_come_one_by_one(self):
         rings = self.api.rings(0)

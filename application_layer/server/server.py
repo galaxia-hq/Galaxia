@@ -36,6 +36,8 @@ from galaxia.agents.api import AgentAPIError, client as agent_client, where
 from .app_backend import AppError
 from . import (access, app_agents, app_docs, app_host, app_notices, app_ports, app_requests, app_schedules,
                application_side, chat_turns, galaxia_home, livedocs, page_build, saved, sync, task_links, tool_gateway)
+from . import folders
+from .folders import actors as folder_actors, coordinators, kept as folders_kept
 from .hub import AgentChanges, Hub, LogChanges
 from .views import home as views_home
 
@@ -217,6 +219,7 @@ class Server:
             self.hub.listen(self.app_host.rung)                       # and instances
             if agent_client.mode(agents) in (agent_client.SOCKET, agent_client.SUPERVISED):
                 self.app_host.log_service = True                      # its writes through the home's log service
+                folders_kept.SERVICE = True                           # (the list's folders' too)
                 self.log_changes = LogChanges(self.hub, galaxia_home.home())   # events as stored: the log service's
             self.app_host.hub = self.hub                              # (an agent's pane's stream: apps/pane.py)
             self.app_host.home_view = self.home_view                  # (its `actor`: the agent as the home lists it)
@@ -252,6 +255,12 @@ class Server:
             threading.Thread(target=self._chat_started, name="ag-chat-backend", daemon=True).start()   # on first need
         self.agent_api.start_watching()                               # ag followed, now that its listeners are set
         self.rest = saved.Rest(self.agent_api, self.hub.shown)
+        try:
+            folders_kept.ensure()                                     # the list's folders' tables, where they are kept
+        except Exception as exc:  # noqa: BLE001 - made at the first change all the same
+            print(f"platform: the folders' tables not made yet: {exc}", file=sys.stderr, flush=True)
+        if live_updates:                                              # every coordinator agent's scope, as the
+            coordinators.follow_at_start(self.agent_api)              # folders have it now
         if live_updates:                     # where actors' `ag actors` reach it: its own, told; any other, by the file
             host = self.server_address[0]
             self.url = f"http://{'127.0.0.1' if host in ('', '0.0.0.0', '::') else host}:{self.server_port}"
@@ -275,10 +284,10 @@ class Server:
     # -- what the routes share (api/)
 
     def _platform_ls(self, actor: str, where: str) -> str:
-        """platform_ls for an actor (coordination.py's `tree_text`), its refusal an app tool's (AppError)."""
+        """platform_ls for an actor (folders/actors.py's `tree_text`), its refusal an app tool's (AppError)."""
         try:
-            return self.agent_api.tree_text(actor, where)
-        except AgentAPIError as exc:
+            return folder_actors.tree_text(self.agent_api, actor, where)
+        except (AgentAPIError, ValueError) as exc:
             raise AppError(str(exc)) from None
 
     def lists_changed(self) -> None:
@@ -318,14 +327,15 @@ class Server:
         far -- every group's, once an app follows them: apps/home.py), which home.watch carries. Never in the middle of a change of groups: the agent
         layer reads its part with none half made (its sessions' rows, ag's records), and the reader's own and the apps'
         groups, which a change brings along once it has told the application, are read again (READ_TRIES at most) if
-        one was told of during the read (application_side.py's `changes_told`)."""
+        one was told of during the read (application_side.py's `changes_told`) -- or a change of the list's folders was
+        made during it (folders/__init__.py's `changes`)."""
         agents = self.agent_api
         for _ in range(READ_TRIES):
-            told = self.application.changes_told
+            told = (self.application.changes_told, folders.changes())
             got = views_home.home(agents, self.notices)
             got["app_groups"] = self.app_host.groups() if self.app_host is not None else {}
             got["instances"] = self.app_host.open_instances() if self.app_host is not None else {}
-            if self.application.changes_told == told:
+            if (self.application.changes_told, folders.changes()) == told:
                 break
         return {**got, "cwd": os.getcwd(), **agents.start_options(), "home_dir": os.path.expanduser("~"),
                 "app_requests": app_requests.pending(), "apps_version": getattr(self.app_host, "version", 0)}

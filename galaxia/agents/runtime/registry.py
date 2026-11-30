@@ -201,14 +201,12 @@ class Sessions:
     # -- sessions made
 
     def create(self, gatherer: str, cwd: str, permission_mode: str = "auto", harness: str = harnesses.DEFAULT,
-               model: Optional[str] = None, role: Optional[str] = None, alone: bool = False,
-               over: Optional[str] = None) -> Agent:
+               model: Optional[str] = None, role: Optional[str] = None, alone: bool = False) -> Agent:
         """A new session of `harness` in `gatherer` (a new gatherer if none has the name), to run in `cwd`
         on `model` (None: the harness's default), for `role` (as AgentAPI says it, roles.py's `parse`: a role of the
         agent layer's own, or an app's attachment; None: an actor like any other). Its agent starts
         with its first message. `alone`: listed on its own, its row's group its group of one (`self:<its id>`), run under
-        `gatherer` -- its `group` record is the caller's to write (groups.py's `start_alone`). `over`: a coordinator
-        agent's node (coordinators.py)."""
+        `gatherer` -- its `group` record is the caller's to write (groups.py's `start_alone`)."""
         gatherer = (gatherer or "").strip()
         if not GATHERER.fullmatch(gatherer):
             raise SessionError("a gatherer name can only contain letters, digits, '.', '_' and '-'")
@@ -230,7 +228,7 @@ class Sessions:
         group = ALONE + session_id if alone else gatherer
         made = agents.add(Agent(id=session_id, group=group, started_in=group, harness=harness, cwd=cwd,
                                 permission_mode=permission_mode, created_at=sessions.timestamp(), status="stopped",
-                                model=model, role=own, attached=attached, over=over))
+                                model=model, role=own, attached=attached))
         facts.made(made.group, session_id, made)
         self._changed(group, session_id)
         return made

@@ -7,7 +7,8 @@ from fastapi import APIRouter
 from starlette.responses import Response
 
 from ..apps import organize
-from .common import Agents, Body, Errors, answer
+from ..folders import actors as folder_actors
+from .common import Agents, Body, Errors, Parts, answer
 
 router = APIRouter(route_class=Errors)
 
@@ -82,7 +83,7 @@ def answer_ask(agents: Agents, body: Body) -> Response:
 
 
 @router.post("/api/actors/{op:path}")
-def actors(agents: Agents, op: str, body: Body) -> Response:
+def actors(srv: Parts, agents: Agents, op: str, body: Body) -> Response:
     """{actor, ...}: what an actor's `ag actors <op>` asks (coordination.py; `actor`, its id) -> what it answers; an
     error's text for the command to print (400).
 
@@ -92,5 +93,5 @@ def actors(agents: Agents, op: str, body: Body) -> Response:
     note?}, watches, unwatch {watch},
     save {ref, folder?, unfiled?}, unsave {ref}, folders, folder {do: new | rename | move | split | delete, name, to?,
     group?}, move {refs, folder, group?} (folders: by path, "top" or none for the gatherer's top; group: another one,
-    groups.py), alone {ref}."""
-    return answer(agents.actors_op(str(body.get("actor") or ""), op, body))
+    groups.py), alone {ref} -- the list's folders' the platform's (folders/actors.py), the rest the agent layer's."""
+    return answer(folder_actors.answer(agents, str(body.get("actor") or ""), op, body, srv.lists_changed))

@@ -27,7 +27,7 @@ from application_layer.server import store as application_store  # noqa: E402
 from application_layer.server.apps import organize  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
-from galaxia.agents.coordination import folders  # noqa: E402
+from application_layer.server.folders import in_groups as folders  # noqa: E402
 from galaxia.agents.log import data  # noqa: E402
 from galaxia.agents.runtime import actions, runner, sessions  # noqa: E402
 from galaxia.agents.runtime.drivers import terminal  # noqa: E402
@@ -1726,7 +1726,7 @@ class EndpointTest(SessionsBase):
         code, got = ask({"gatherer": "g", "do": "delete", "id": paper})                          # what was in it: up a level
         tree = got["folders"]["g"]
         self.assertEqual(([f["name"] for f in tree["folders"]], tree["filed"]), (["Figures", "Plots"], {"c1": figures}))
-        self.assertEqual(data.home([])["folders"], got["folders"])                               # snapshots carry them too
+        self.assertEqual(views_home.assembled(data.home([]))["folders"], got["folders"])       # snapshots carry them too
         self.assertEqual(ask({"gatherer": "h", "do": "file", "channels": ["x"], "folder": figures}),
                          (400, {"error": f"no folder {figures} in h"}))                           # another gatherer's: none
         self.assertEqual(ask({"gatherer": "g", "do": "delete", "id": 9999})[0], 400)
@@ -1753,7 +1753,7 @@ class EndpointTest(SessionsBase):
         ask({"do": "move", "id": old})                                             # at the top
         code, got = ask({"do": "delete", "id": old})                               # its gatherer: at the top
         self.assertEqual((code, got["gatherer_folders"]), (200, {"folders": [{"id": work, "parent": None, "name": "Work"}], "filed": {}}))
-        self.assertEqual(data.home([])["gatherer_folders"], got["gatherer_folders"])                # snapshots carry them too
+        self.assertEqual(views_home.assembled(data.home([]))["gatherer_folders"], got["gatherer_folders"])   # snapshots too
         self.assertEqual(home()["folders"], {})                                    # a gatherer's own folders: none made
         self.assertEqual(ask({"do": "file", "gatherers": "g"})[0], 400)
         self.assertEqual(ask({"do": "delete", "id": 9999})[0], 400)

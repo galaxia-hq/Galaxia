@@ -3,6 +3,8 @@
 
     hiding      which groups the reader hid or kept in view (hiding.py)
     titles      the reader's names for groups (titles.py)
+    folders     the list's folders, the platform's own: in groups, of groups, the groups placed in another's, the node
+                each coordinator agent is over (folders/home.py)
     saved       the actors saved for later (saved.py)
     tasks       the tasks actors and apps are kept in (tasks.py)
     seen        when the reader last looked at each actor (seen.py; None, never kept): what the page shows an actor
@@ -30,6 +32,7 @@ from typing import Any, Dict, List, Optional
 from galaxia_interface.manifest import NOTICE_TYPES
 
 from .. import app_notices, avatars, hiding, saved, seen, tasks, titles
+from ..folders import home as folders_home
 
 #: The app host's records an instance's notifications are read from (app_notices.py): each sent, each settled,
 #: and the instance closed, which settles all of its.
@@ -55,10 +58,11 @@ def home(agents, notices: Optional[app_notices.Kept] = None) -> dict:
 
 
 def assembled(agent_home: dict, notices: Optional[app_notices.Kept] = None) -> dict:
-    """The agent layer's home (`home_agents`) with what is the application's folded in (module doc): each group's apps'
-    open notifications (`apps`) in the place of its app records (`app_records`) -- `notices`'s, else its records
-    read as them; the reader's own records beside the groups."""
-    listed = dict(agent_home, gatherers=[_with_notices(g, notices) for g in agent_home["gatherers"]],
+    """The agent layer's home (`home_agents`) with what is the application's folded in (module doc): the list's folders
+    (folders/home.py's `join`); each group's apps' open notifications (`apps`) in the place of its app records
+    (`app_records`) -- `notices`'s, else its records read as them; the reader's own records beside the groups."""
+    with_folders = folders_home.join(agent_home)
+    listed = dict(with_folders, gatherers=[_with_notices(g, notices) for g in with_folders["gatherers"]],
                   hiding=hiding.stored(), titles=titles.stored(), saved=saved.stored(), tasks=tasks.stored(),
                   seen=seen.stored())
     in_order = {field: listed.pop(field) for field in FIELDS if field in listed}

@@ -13,7 +13,8 @@ the same values go over the agent layer's socket once it runs as its own process
     AgentNow       what is the agent's now and not an event, as the home lists it; AgentTerminal, what its terminal
                    shows
     EventTypeSpec  an event type `insert` declares to ag before its events, with its PropertySpecs
-    Node           one node of the organization tree
+    Scope          whom a coordinator agent coordinates: every group, some groups, some agents (DESIGN.md, "Groups and
+                   scopes"); Covering, a coordinator agent whose scope covers an agent
     Started, Sent, Renamed, ModelSet   what `start`, `send`, `rename` and `set_model` answer; every other command
                                        answers the version (an int)
     Ring           one change the agent layer rang, in the `rings` feed: what group or agent changed, at which version
@@ -64,15 +65,6 @@ class AskKind(str, enum.Enum):
     PLAN = "plan"
     PERMISSION = "permission"
     MENU = "menu"                # a menu its terminal shows as it starts
-
-
-class NodeKind(str, enum.Enum):
-    """The organization tree: everything, then folders of groups, then groups, then folders in a group, then agents."""
-    ALL = "all"
-    GROUPS = "groups"            # a folder of groups
-    GROUP = "group"
-    FOLDER = "folder"            # a folder in a group
-    AGENT = "agent"
 
 
 class Driver(str, enum.Enum):
@@ -275,8 +267,7 @@ class StartSpec(Base):
     permission_mode: str = "auto"
     driver: Driver = Driver.TERMINAL
     message: Optional[str] = None
-    role: Optional[str] = None                 # COORDINATOR
-    over: Optional[str] = None                 # a coordinator's node of the tree
+    role: Optional[str] = None                 # COORDINATOR (its scope then the application's to set: `set_scope`)
     alone: bool = False                        # in a group of its own from its start, run under `group`
     contributions: Optional[Contributions] = None
 
@@ -311,7 +302,7 @@ class ModelSet(Base):
 @dataclass
 class Change(Base):
     v: Version
-    kind: str                                  # "agent", "group", "folder", "job"
+    kind: str                                  # "agent", "group", "job"
     id: str
     set: Dict[str, Any] = field(default_factory=dict)
     deleted: bool = False
@@ -391,12 +382,28 @@ class Ring(Base):
 
 
 @dataclass
-class Node(Base):
-    id: str                                    # "all", "groups:<id>", "group:<name>", "folder:<id>", "agent:<id>"
-    kind: NodeKind
-    name: str
-    children: List["Node"] = field(default_factory=list)
-    coordinator: Optional[AgentId] = None
+class Scope(Base):
+    """Whom a coordinator agent coordinates (DESIGN.md, "Groups and scopes"): an agent is COVERED by it if `all` is set
+    and the agent is in one of the home's groups (an agent on its own, its group of one, is in none), or its group is
+    one of `groups`, or it is one of `agents` (by its id, or the one it was started under). `label` is the application's
+    name for it, which agents are told: what a coordinator agent's messages say it is over. The agent layer orders
+    scopes by inclusion alone (coordination/scopes.py); what they stand for -- folders, groups of groups -- is the
+    application's. None covering anything (`empty`): a coordinator agent over nothing."""
+    all: bool = False
+    groups: List[str] = field(default_factory=list)
+    agents: List[AgentId] = field(default_factory=list)
+    label: str = ""
+
+    def empty(self) -> bool:
+        return not self.all and not self.groups and not self.agents
+
+
+@dataclass
+class Covering(Base):
+    """A coordinator agent whose scope covers an agent (`covering`): its id and its scope, its label what `ag actors`
+    shows."""
+    coordinator: AgentId
+    scope: Scope
 
 
 #: The values JSON holds as they are, by their exact type: most of what a large answer holds (the home's read).

@@ -69,7 +69,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from galaxia.agents.store import home as paths
-from galaxia.agents.coordination import folders, gatherer_folders, placement
+from galaxia.agents.coordination import placement
 from galaxia.agents.runtime import answers, sessions
 from galaxia.agents.store import merged as merges
 from galaxia.agents.state import live
@@ -105,6 +105,8 @@ RECORDS = ("model_call", "reply_part", "reply_end", "call_failed", "recap", "nam
            "ask_settled", "turn_stopped", "task_started", "task_ended", "task_activity", "message_queued", "message_sent",
            "message_withdrawn", "file_touched", "chat_sent", "answer_given", "terminal_input", "actor_message", "role",
            "group", "folder", "filed", "session_made", "session_state", "session_discarded")   # the runtime's: facts.py
+#   ("folder" and "filed": the application's records of its list's folders, in the log until step 21's home move --
+#   application_layer/server/folders/kept.py)
 #: What the harness's own record of a session says (its file: Claude Code's under its projects folder, codex's
 #: rollout), as the hook records it while it follows the record (ag's session_files.py; harness_kit's Facts): the
 #: record followed (`session_file`), then a fact per thing the record says that no model call carries.
@@ -120,7 +122,7 @@ PROMPT_SECONDS = 120.0         # one sent between turns: the same
 CHAT_SECONDS = 60.0            # one sent from Chat the harness has not had: shown as pending at most this long
 GROUP_TITLES: Callable[[], Dict[str, str]] = dict   # the user's titles of groups, {group: title}: the application's,
 #                                                   given at build (galaxia/agents/model/application.py's `group_titles`)
-COORDINATOR_NAME = "Coordinator agent"   # a coordinator agent's name where its node's is not known (coordinators.py's `names`)
+COORDINATOR_NAME = "Coordinator agent"   # a coordinator agent's name while it has no scope (coordination.py's `names`)
 #: The apps' records: the app host's own of their instances and agents -- an instance opened, closed, named or moved to
 #: another group, an agent attached or detached, told of what it may use, a tool call passed to an app, a notification
 #: sent and settled (the application's galaxia_app names the same, its HOST_RECORDS: tests/test_platform_views_home.py
@@ -247,12 +249,11 @@ def _hook_servers() -> List[dict]:
 def home(started: Optional[List[dict]] = None, kept: Optional["Kept"] = None,
          app_record_types: Sequence[str] = ()) -> dict:
     """Every gatherer and its agents, each newest created first (`created`: its first event), and
-    the hook servers ag started, the folders the actors and the gatherers are kept in (folders.py,
-    gatherer_folders.py), and what each harness is (`harness_info`). With each gatherer read, the records of
+    the hook servers ag started, and what each harness is (`harness_info`). With each gatherer read, the records of
     `app_record_types` the app host kept of its app instances (`app_records`, as the function of that name reads
     them), which the application reads their state from. What is the reader's own -- the gatherers they hid and
-    named, the actors they saved, put in tasks and last looked at, the apps' notifications, the avatars -- is the
-    application's, which folds it in (application_layer/server/views/home.py).
+    named, the actors they saved, put in tasks and last looked at, the folders they keep them in, the apps'
+    notifications, the avatars -- is the application's, which folds it in (application_layer/server/views/home.py).
     `started` is the sessions started from the page (sessions.py's `list`; else its table, read):
     each one's agent carries it as `session`, and one with no events yet -- its gatherer perhaps
     not made yet -- is listed all the same. `kept`: the agents as read before, read again only as far as
@@ -318,8 +319,7 @@ def home(started: Optional[List[dict]] = None, kept: Optional["Kept"] = None,
         g["created"] = min((a["created"] for a in g["agents"] if a.get("created")), default=None) or _made(g["name"])
     gatherers.sort(key=lambda g: g.get("created") or 0, reverse=True)
     return {"home": paths.GALAXIA, "merged": paths.merged(), "now": now, "running_seconds": RUNNING_SECONDS, "gatherers": gatherers,
-            "hook_servers": _hook_servers(), "folders": folders.stored(), "gatherer_folders": gatherer_folders.stored(),
-            "places": folders.places(), "harness_info": harness_info(), "harness_default": harnesses.DEFAULT}
+            "hook_servers": _hook_servers(), "harness_info": harness_info(), "harness_default": harnesses.DEFAULT}
 
 
 class _Reading:
@@ -545,8 +545,8 @@ def _with_started(gatherers: List[dict], started: List[dict], now: Optional[floa
     read for it (`_answer_given`)."""
     now = time.time() if now is None else now
     by_name = {g["name"]: g for g in gatherers}
-    from galaxia.agents.coordination import coordinators  # here: it reads this module's
-    crews = coordinators.names(started, GROUP_TITLES() or {})    # each coordinator agent named after its node:
+    from galaxia.agents.coordination import coordination  # here: it reads this module's
+    crews = coordination.names(started, GROUP_TITLES() or {})    # each coordinator agent named after its scope:
     #                                                               "Figures coordinator"; over a group, its title
     for s in started:
         g = by_name.get(s["gatherer"])
@@ -564,10 +564,8 @@ def _with_started(gatherers: List[dict], started: List[dict], now: Optional[floa
                  "created": None, "last": _seconds(s["created_at"]), "building": False}
             g["agents"].append(a)
         a["session"] = s
-        if s.get("role"):                        # a coordinator agent: named after its node unless the reader named it
+        if s.get("role"):                        # a coordinator agent: named after its scope unless the reader named it
             a["role"] = s["role"]
-            if s.get("over"):                    # the node it is over (coordinators.py); none: its group
-                a["over"] = s["over"]
             if s["role"] == sessions.COORDINATOR and (a.get("name") or {}).get("by") != "user":
                 a["name"] = {"text": crews.get(s["session_id"], COORDINATOR_NAME), "by": "platform"}
         given = s.get("answer") or (stored[s["gatherer"]].get(a["channel"]) if stored and s["gatherer"] in stored

@@ -1,85 +1,71 @@
-"""Moving actors and folders from one group to another. A group is what a gatherer is (the Notes design "Groups:
-design"): in the home's one database (home.py's `merged`) a gatherer's actors are the channels whose latest `group`
-record names it (data.py's `members`), so an actor changes group by a new record -- with a database per gatherer, an
-actor's group is its file, and none moves (GroupError).
+"""Moving actors from one group to another. A group is what a gatherer is (the Notes design "Groups: design"): in the
+home's one database (home.py's `merged`) a gatherer's actors are the channels whose latest `group` record names it
+(data.py's `members`), so an actor changes group by a new record -- with a database per gatherer, an actor's group is
+its file, and none moves (GroupError). Where an actor is in the application's list -- its folders -- is the
+application's, which files what moved once it has moved (application_layer/server/folders/).
 
-    plan(gatherer, to, channels, folder)    what a move would do, for the page to ask first: the actors that change
-                                            group -- those named, every one in the folder and the folders in it, and
-                                            the others of each one's task, which moves whole -- and how many actors each
-                                            of the two groups has before and after
-    move(gatherer, to, channels, folder, into)   it done, in one call to ag: a `group` record in each actor's channel
-                                            ({group, was, name, was_name, folder}: its id names the channel and the
-                                            move, as a read returns an id once, whatever its channel) -- its folder
-                                            `into` (one of the group's; none, its top), or the one it was in, inside
-                                            the folder moved -- and a `folder` record of the folder and each folder in
-                                            it, now the group's (folders.py); then the agent layer's own rows of the
-                                            actors moved to the group's name, in one transaction -- each one's
-                                            session -- and the application told (`groups_changed`: AgentsMoved), which
-                                            moves its own: the saved mark, what was seen of it, its avatar, its task
+    plan(gatherer, to, channels)            what a move would do, for the page to ask first: the actors that change
+                                            group -- those named, and the others of each one's task, which moves whole --
+                                            and how many actors each of the two groups has before and after
+    move(gatherer, to, channels)            it done, in one call to ag: a `group` record in each actor's channel
+                                            ({group, was, name, was_name}: its id names the channel and the move, as a
+                                            read returns an id once, whatever its channel); then the agent layer's own
+                                            rows of the actors moved to the group's name, in one transaction -- each
+                                            one's session -- and the application told (`groups_changed`: AgentsMoved),
+                                            which moves its own: the saved mark, what was seen of it, its avatar, its task
 
-An app in a task or a folder that moves goes with it, as its actors keep using it (`apps`): one with many instances
-(Browser, DocWriter, Editor) -- its `filed` record names the new group, and the application moves it (its host's
-`regroup`). An app's own agent (one it started: roles.py's `role_of`, its role naming the instance) and that
-instance go together, as a task does (`_own`): Paper news's agent and its Paper news. A group's only one of its app
-(Notes, Slack, Paper news: one per group) is its group's, and stays -- a move that would take one is refused
-(GroupError) -- unless its own agent goes with it: then it goes too, into a group that has none of that app; into one
-that has, it is closed, and its agents work with that group's instead (`_folds`: its role names that one from then on,
-as the host would open the old one again for it at its next start). An attachment a move would leave across groups --
-a moved actor to an app that stays, an actor that stays to an app that moves -- is the application's to drop, told of
-the move, as attaching across groups is refused.
+An app in a task that moves goes with it, as its actors keep using it (`apps`): one with many instances (Browser,
+DocWriter, Editor) -- the application moves it (its host's `regroup`). An app's own agent (one it started: roles.py's
+`role_of`, its role naming the instance) and that instance go together, as a task does (`_own`): Paper news's agent
+and its Paper news. A group's only one of its app (Notes, Slack, Paper news: one per group) is its group's, and stays
+-- a move that would take one is refused (GroupError) -- unless its own agent goes with it: then it goes too, into a
+group that has none of that app; into one that has, it is closed, and its agents work with that group's instead
+(`_folds`: its role names that one from then on, as the host would open the old one again for it at its next start).
+An attachment a move would leave across groups -- a moved actor to an app that stays, an actor that stays to an app
+that moves -- is the application's to drop, told of the move, as attaching across groups is refused.
 
-    split(gatherer, folder)                 a folder dragged outside every group: made a group of its own, named after
-                                            it (`ag new`, as "+ New group" makes one), what was in it at its top
-    alone(gatherer, channel)                an actor dragged outside every group: on its own, a group of one
-                                            (`self:<channel>`) -- it shares with no one, no one with it, and it has no
-                                            coordinator agent -- with the apps of its task (none of its actors but it),
-                                            and its app's own window if it is an app's agent; `move` brings it back
+    split(gatherer, channels, title)        actors made a group of their own, named after `title` (`ag new`, as "+ New
+                                            group" makes one), the rest of their tasks with them
+    alone(gatherer, channel)                an actor taken out of every group: on its own, a group of one
+                                            (`self:<channel>`) -- it shares with no one, no one with it, and no
+                                            coordinator agent's scope covers it whole -- with the apps of its task (none
+                                            of its actors but it), and its app's own window if it is an app's agent;
+                                            `move` brings it back
     start_alone(started, gatherer, cwd, harness)   a new actor on its own from its start (the list's "+" beside
                                             "+ New group"): its session made (sessions.py's `create`, `alone`) and its
                                             `group` record in before its first call, so it never shares
-    place(gatherer, to, into)               a group -- an actor on its own's too -- put in group `to`'s folder `into`,
-                                            keeping its own group: a group inside that folder, sharing with no one
-                                            around it (`to` "": back at the list's top). Its `filed` record (folders.py's
-                                            PLACED); what anyone shares is as it was. `places()`: where each one is
-    own(gatherer, folder)                   the folder given a group of its own where it is: `split`, then the new group
-                                            placed where the folder was, with its parent group's settings
-    above(gatherer)                         a group placed in another's folder back in that group: `merge`d there, a
-                                            folder of it where it was
+    make(title)                             a new group named after what the user called it
+    merge(gatherer, to)                     every actor of a group moved into another, its rows and the application's
+                                            following, the group gone from the list
     runs_under(group)                       the group ag runs a write of `group`'s under: an actor on its own's, the
                                             group it left (`launch_group`) -- ag keeps a config for the home's groups,
                                             and would make one for a name it does not know
 
-A group placed in a folder that moves goes with it, as an actor in it does: its place names the group the folder is in
-now (`_carried`) -- a folder made a group (`split`), the new group's top; a group merged (`merge`), the folder it became.
-
 Each change is whole to a reader of the home (`settled`): the list never shows one half made -- an actor in both
 groups, as ag's record has it moved and its session's row has it not yet.
 
-A watch of the coordinator agent's on a moved actor goes as coordination.py's `check` says. A coordinator agent over a
-folder (sessions.py's `over`) goes where its folder goes (`_crews`): moved with it into another group, its session's
-group that one from then on -- in no folder there, as it is in none; made the new group's own when its folder is made a
-group (`split`). One over a group stays with its group.
+A watch of the coordinator agent's on a moved actor goes as coordination.py's `check` says. A coordinator agent moves
+as any agent does: its scope is the application's to set again (AgentAPI's `set_scope`).
 
 THE APPLICATION'S SIDE (galaxia.agents.api.application) is what a change reads of the application -- the user's titles
 for groups, the tasks, the apps' instances -- and whom it tells what it did (`groups_changed`: GroupMade, AgentsMoved,
 GroupMerged), the application then bringing its own records along. The changes that need it -- `plan`, `move`,
-`split`, `make`, `merge_plan`, `merge`, `own`, `above`, `alone` -- are a `Groups`'s, made with the application's side
-handed in (`Groups(application)`); the rest -- `place`, `places`, `start_alone`, `runs_under`, `settled` -- this
-module's own."""
+`split`, `make`, `merge_plan`, `merge`, `alone` -- are a `Groups`'s, made with the application's side handed in
+(`Groups(application)`); the rest -- `start_alone`, `runs_under`, `settled` -- this module's own."""
 
 import contextlib
 import functools
+import json
 import os
 import re
 import secrets
 import sqlite3
 import threading
-from typing import Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 from galaxia.agents.model import roles
 from galaxia.agents.model.application import AgentsMoved, Application, AppInstance, GroupMade, GroupMerged
 from galaxia.agents.model.records import Attachment
-from galaxia.agents.coordination import folders, gatherer_folders
 from galaxia.agents.log import data
 from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.store import merged as merges
@@ -87,6 +73,7 @@ from galaxia.agents.store import agents, home, db as store
 
 GROUP = "group"
 ALONE = "self:"                 # an actor on its own: the group of one `self:<its channel>` (the policy's ALONE too)
+FOLDER_CHARS = 60               # the longest name a group made after a title takes (the list's folders' rule)
 #: Held while a change of groups is made (`_whole`): ag's records, the apps moved, the platform's own rows -- half a second,
 #: as an app's host moves it. A home read waits for it (`settled`: AgentAPI's `home_agents`), so none lists a change half
 #: made: an actor in its new group by ag's record, and in its old one too by its session's row (data.py's
@@ -122,27 +109,6 @@ def settled(seconds: Optional[float] = None):
 
 class GroupError(ValueError):
     """A move the groups cannot take: the page shows its text."""
-
-
-def _tree(gatherer: str) -> dict:
-    return folders.of(gatherer)
-
-
-def _under(tree: dict, fid: int) -> List[int]:
-    """The folder and every folder in it, by id."""
-    out, todo = [], [int(fid)]
-    while todo:
-        f = todo.pop()
-        out.append(f)
-        todo += [x["id"] for x in tree["folders"] if x.get("parent") == f]
-    return out
-
-
-def _crews(gatherer: str, fids: Iterable[int]) -> List[str]:
-    """The coordinator agents of `gatherer` over the folders `fids` (sessions.py's `over`), by their sessions' ids."""
-    want = {f"folder:{int(f)}" for f in fids}
-    return sorted(r["session_id"] for r in sessions.stored()
-                  if r.get("role") == sessions.COORDINATOR and r.get("gatherer") == gatherer and r.get("over") in want)
 
 
 def _app_agents(gatherer: str) -> Dict[str, List[str]]:
@@ -186,9 +152,8 @@ def _check(gatherer: str, to: str) -> None:
 
 def _rows(gatherer: str, to: str, moving: List[str]) -> None:
     """The agent layer's own rows of the moved actors moved to `to`'s name, in one transaction, as each of its tables
-    says (store.py's `move_actors` within AGENT_LAYER: an actor's session). Their folders are the
-    records' (folders.py); the application's rows -- saved, seen, avatars, the task each moves with -- its own to move,
-    told (`groups_changed`)."""
+    says (store.py's `move_actors` within AGENT_LAYER: an actor's session). The application's rows -- saved, seen,
+    avatars, the task each moves with, where each is in its list -- its own to move, told (`groups_changed`)."""
     if not moving:
         return
     with store.transaction() as conn:
@@ -209,11 +174,6 @@ def _give_roles(kept: Dict[str, AppInstance], own: Dict[str, tuple]) -> None:
     agents.attach([(c, Attachment(kept[i].app, kept[i].id)) for i, channels in own.items() for c in channels])
 
 
-def _over(channels: List[str], over: Optional[str]) -> None:
-    """The coordinator agents `channels` over `over` (sessions.py's; None: their group's) from now on."""
-    agents.set_over(channels, over)
-
-
 def _group_name(title: str) -> str:
     """A new group's name, from `title`: what ag takes of it (letters, digits, '.', '_', '-'), one no group has."""
     base = re.sub(r"[^A-Za-z0-9._-]+", "_", title).strip("._-")[:60] or "group"
@@ -225,71 +185,24 @@ def _group_name(title: str) -> str:
     return name
 
 
-def _rows_all(gatherer: str, to: str, over: str) -> None:
-    """Every row the agent layer keeps of the group `gatherer` made `to`'s, in one transaction (`merge`): the
-    coordinator agent over it over `over` (its folder now); each of its tables' rows as it says (store.py's
-    `merge_group` within AGENT_LAYER: an actor's moved, its place among the folders of groups dropped); and it kept as merged. The application's rows are its own, told (`groups_changed`)."""
+def _rows_all(gatherer: str, to: str) -> None:
+    """Every row the agent layer keeps of the group `gatherer` made `to`'s, in one transaction (`merge`): each of its
+    tables' rows as it says (store.py's `merge_group` within AGENT_LAYER: an actor's moved); and it kept as merged. The
+    application's rows are its own, told (`groups_changed`)."""
     with store.transaction("merged_groups") as conn:
-        agents.over_merged(conn, gatherer, over)
         store.merge_group(conn, gatherer, to, within=AGENT_LAYER)
         merges.add(conn, gatherer, to)
 
 
-def _placed(group: str, to: str, folder: Optional[int]) -> dict:
-    """The `filed` record of the group `group` placed in group `to`'s folder `folder` ("": at the list's top)."""
-    return folders._filed_event(to or "", folders.PLACED + group, folder if to else None)
+APP = "app:"                    # an app's instance among the items a change takes (the list's item)
 
 
-def _carried(gatherer: str, to: str, where: Dict[Optional[int], Optional[int]]) -> List[dict]:
-    """The records of the groups placed in `gatherer`'s folders `where` names (None: its top), placed in `to`'s folder
-    `where` maps each to, as the folders they are in move there."""
-    return [_placed(g, to, where[p["folder"]]) for g, p in folders.places().items()
-            if p["in"] == gatherer and p["folder"] in where and g != to]
-
-
-def _inside(group: str, outer: str) -> bool:
-    """Whether `group` is `outer`, or placed in it, or in a group placed in it, ..."""
-    places, seen = folders.places(), set()
-    while group and group not in seen:
-        if group == outer:
-            return True
-        seen.add(group)
-        group = (places.get(group) or {}).get("in") or ""
-    return False
-
-
-def places() -> Dict[str, dict]:
-    """{group: {in, folder}}: each group placed in another group's folder (folders.py's `places`), of those listed."""
-    there = set(data.gatherer_names()) | set(data.alone_names())
-    return {g: p for g, p in folders.places().items() if g in there and p["in"] in there}
-
-
-@_whole
-def place(gatherer: str, to: Optional[str], into: Optional[int] = None) -> dict:
-    """The group `gatherer` -- an actor on its own's too -- put in group `to`'s folder `into` (None: its top), keeping
-    its own group: a group inside that folder, as the list shows it, its actors sharing with each other, no one around
-    them. `to` "" or None: back at the list's top. Nothing anyone shares changes: only its `filed` record (module doc).
-    A group placed so leaves the folder of groups it was in (gatherer_folders.py). -> {group, in, folder}. GroupError:
-    not on the home's one database, no such group or folder, `to` an actor on its own, or `to` inside it."""
-    if not home.merged():
-        raise GroupError("run `ag home merge` first to put a group inside another group's folder")
-    if gatherer not in set(data.gatherer_names()) | set(data.alone_names()):
-        raise GroupError(f"no group {gatherer!r}")
-    to = str(to or "")
-    if to:
-        if is_alone(to) or to not in data.gatherer_names():
-            raise GroupError(f"no group {to!r} to put it in")
-        if _inside(to, gatherer):
-            raise GroupError("a group can't go inside itself or a group inside it")
-        if into is not None and not any(f["id"] == int(into) for f in _tree(to)["folders"]):
-            raise GroupError(f"{to} has no folder {into}")
+def _payload(raw) -> Dict[str, Any]:
     try:
-        actions.insert(runs_under(gatherer), [_placed(gatherer, to, into)])
-    except (RuntimeError, OSError, ValueError) as exc:
-        raise GroupError(f"ag couldn't make the change ({exc})") from None
-    if to and not is_alone(gatherer) and gatherer in gatherer_folders.stored()["filed"]:
-        gatherer_folders.file([gatherer], None)
-    return {"group": gatherer, "in": to or None, "folder": into if to else None}
+        got = json.loads(raw) if isinstance(raw, str) else raw
+    except ValueError:
+        return {}
+    return got if isinstance(got, dict) else {}
 
 
 def _settings_from(group: str, made: str) -> None:
@@ -313,7 +226,7 @@ def start_alone(started, gatherer: str, cwd: str, harness: str, permission_mode:
                 model: Optional[str] = None) -> dict:
     """A new actor on its own from its start: a session of `harness` in `cwd` (`started`'s `create`), listed as its group
     of one and run under `gatherer`, a group of the home's -- ag runs every session in one (`launch_group`) -- with its
-    `group` record, {group: self:<channel>, under: gatherer, name: "", folder: none}, put in before its first call as the
+    `group` record, {group: self:<channel>, under: gatherer, name: ""}, put in before its first call as the
     conversation's first record -- ag writes one of its own only when it has none (ag_harness's `grouped`), and none
     with an insert that brings one -- so even its first call is built with its own context alone. No `was`: it came from no group, so it is never told it left one (the policy's
     `group_changes`). Any harness: one that picks its session's id at its first call (codex's thread, agy's
@@ -327,7 +240,7 @@ def start_alone(started, gatherer: str, cwd: str, harness: str, permission_mode:
     s = started.create(gatherer, cwd, permission_mode, harness, model, alone=True).session()
     channel = s["session_id"]
     event = {"type": GROUP, "id": f"{GROUP}:{channel}:{secrets.token_hex(6)}", "properties": {"channel": channel},
-             "payload": {"group": ALONE + channel, "under": gatherer, "name": "", "folder": None}}
+             "payload": {"group": ALONE + channel, "under": gatherer, "name": ""}}
     try:
         actions.insert(gatherer, [event])
     except (RuntimeError, OSError, ValueError) as exc:
@@ -360,7 +273,7 @@ def launch_group(channel: str, group: str) -> str:
             row = None
         finally:
             conn.close()
-        p = (folders._payload(row[0]) or {}) if row else {}
+        p = _payload(row[0]) if row else {}
         was = p.get("was") or p.get("under")
         if was and not is_alone(str(was)):
             gone = merges.stored()
@@ -385,17 +298,10 @@ class Groups:
         """The user's title for the group, else its name."""
         return self.application.group_titles().get(gatherer) or gatherer
 
-    def actors(self, gatherer: str, channels: Iterable[str] = (), folder: Optional[int] = None) -> List[str]:
-        """The items a move takes: the actors named, those filed in `folder` or a folder in it, the coordinator agents
-        over those folders (`_crews`), and every other item of a task one of them is in (a task moves whole) -- apps
-        among them, as APP + its id, each one that can move (`apps`)."""
+    def actors(self, gatherer: str, channels: Iterable[str] = ()) -> List[str]:
+        """The items a move takes: the actors named -- apps among them, as APP + its id -- and every other item of a
+        task one of them is in (a task moves whole), each app among them one that can move (`apps`)."""
         out = {str(c) for c in channels}
-        if folder is not None:
-            tree = _tree(gatherer)
-            if not any(f["id"] == int(folder) for f in tree["folders"]):
-                raise GroupError(f"{gatherer} has no folder {folder}")
-            inside = set(_under(tree, int(folder)))
-            out |= {c for c, f in tree["filed"].items() if f in inside} | set(_crews(gatherer, inside))
         mine = self.application.tasks(gatherer)
         agents = _app_agents(gatherer)
         while True:                                       # each one's task, and an app's own agent with its instance
@@ -414,10 +320,10 @@ class Groups:
         here = {i.id for i in self.application.app_instances(gatherer)} if self.application.runs_apps() else None
         out = set()
         for inst, channels in agents.items():
-            if folders.APP + inst in items:
+            if APP + inst in items:
                 out |= set(channels)
             elif any(c in items for c in channels) and (here is None or inst in here):
-                out.add(folders.APP + inst)
+                out.add(APP + inst)
         return out
 
     def apps(self, gatherer: str, items: Iterable[str]) -> List[AppInstance]:
@@ -425,7 +331,7 @@ class Groups:
         move -- a group's only one of its app (one per group, folder, checkout or repository), which is its group's,
         unless its own agent is among `items` too."""
         items = [str(c) for c in items]
-        ids = [c[len(folders.APP):] for c in items if c.startswith(folders.APP)]
+        ids = [c[len(APP):] for c in items if c.startswith(APP)]
         if not ids:
             return []
         if not self.application.runs_apps():
@@ -458,70 +364,42 @@ class Groups:
                 out[inst.id] = same[0]
         return out
 
-    def plan(self, gatherer: str, to: str, channels: Iterable[str] = (), folder: Optional[int] = None) -> dict:
-        """{actors, from, to, folder, before: {group: actors}, after: {group: actors}} -- what `move` would do, nothing
+    def plan(self, gatherer: str, to: str, channels: Iterable[str] = ()) -> dict:
+        """{actors, from, to, before: {group: actors}, after: {group: actors}, apps} -- what `move` would do, nothing
         done."""
         _check(gatherer, to)
-        items = self.actors(gatherer, channels, folder)
-        moving = [c for c in items if not c.startswith(folders.APP)]
+        items = self.actors(gatherer, channels)
+        moving = [c for c in items if not c.startswith(APP)]
         before = _sizes(gatherer, to)
         moved = self.apps(gatherer, items)
         folds = self._folds(to, moved)
-        return {"actors": moving, "from": gatherer, "to": to, "folder": folder, "before": before,
+        return {"actors": moving, "from": gatherer, "to": to, "before": before,
                 "after": {gatherer: before[gatherer] - len(moving), to: before[to] + len(moving)},
                 "apps": [{"id": i.id, "app": i.app, "title": i.title,
                           **({"joins": {"id": folds[i.id].id, "title": folds[i.id].title}}
                              if i.id in folds else {})} for i in moved]}
 
     @_whole
-    def move(self, gatherer: str, to: str, channels: Iterable[str] = (), folder: Optional[int] = None,
-             into: Optional[int] = None, dissolve: bool = False) -> dict:
+    def move(self, gatherer: str, to: str, channels: Iterable[str] = ()) -> dict:
         """The move done (module doc): {actors, apps, joined, from, to} -- `apps` the instances moved, `joined` those
-        closed for `to`'s own one of their app, {id: its id} (`_folds`). GroupError: no such group or folder, a folder
-        of that name in the place it would go, or a record ag did not take -- nothing of the platform's then changed.
-        `dissolve`: the folder itself gone, what was in it at `into` instead (`split`'s). Once ag has it, the agent
-        layer's own rows moved (`_rows`), the application told (AgentsMoved): it moves its own, and lets go of what the
-        move leaves across groups."""
+        closed for `to`'s own one of their app, {id: its id} (`_folds`). GroupError: no such group, or a record ag did
+        not take -- nothing of the platform's then changed. Once ag has it, the agent layer's own rows moved (`_rows`),
+        the application told (AgentsMoved): it moves its own, and lets go of what the move leaves across groups."""
         _check(gatherer, to)
-        items = self.actors(gatherer, channels, folder)
-        moving = [c for c in items if not c.startswith(folders.APP)]
+        items = self.actors(gatherer, channels)
+        moving = [c for c in items if not c.startswith(APP)]
         moved = self.apps(gatherer, items)
         folds = self._folds(to, moved)
         moved_apps = [i.id for i in moved if i.id not in folds]
         items = [c for c in items                     # the closed ones: none
-                 if not (c.startswith(folders.APP) and c[len(folders.APP):] in folds)]
-        target = _tree(to)
-        if into is not None and not any(f["id"] == int(into) for f in target["folders"]):
-            raise GroupError(f"{to} has no folder {into}")
-        if folder is not None and not dissolve:
-            name = next(f["name"] for f in _tree(gatherer)["folders"] if f["id"] == int(folder))
-            if any(f.get("parent") == into and f["name"].lower() == name.lower() for f in target["folders"]):
-                raise GroupError(f'{to} already has a folder named "{name}" there')
+                 if not (c.startswith(APP) and c[len(APP):] in folds)]
         said = {"group": to, "was": gatherer, "name": self._title(to), "was_name": self._title(gatherer)}
-        tree = _tree(gatherer)
-        under = _under(tree, int(folder)) if folder is not None else []
-        gone = int(folder) if dissolve and folder is not None else None
-        crews = set(_crews(gatherer, under)) if under else set()
-        there = {c: None if c in crews                # in a folder moved: still in it; a coordinator agent in none
-                 else tree["filed"][c] if tree["filed"].get(c) in under and tree["filed"][c] != gone
-                 else into for c in items}
         events = [{"type": GROUP, "id": f"{GROUP}:{c}:{secrets.token_hex(6)}", "properties": {"channel": c},
-                   "payload": {**said, "folder": there[c]}} for c in moving]
-        events += [folders._filed_event(to, c, there[c]) for c in items if c.startswith(folders.APP)]   # an app's place
-        events += _carried(gatherer, to, {f: (into if f == gone else f) for f in under})
-        if is_alone(gatherer):                            # back in a group: its group of one placed nowhere
-            events.append(_placed(gatherer, "", None))
+                   "payload": dict(said)} for c in moving]
         own = _own_agents(gatherer, folds, moving)        # read while they are still `gatherer`'s: before ag's records
-        kept = folders._records()[0]
-        for fid in under:                                 # the folder at `into`, those in it where they were
-            f = kept[fid]
-            if fid == gone:
-                events.append(folders._folder_event(fid, None))
-                continue
-            parent = into if fid == int(folder) or f["parent"] == gone else f["parent"]
-            events.append(folders._folder_event(fid, (to, parent, f["name"], f["at"], f["closed"])))
         try:
-            actions.insert(to, events)                    # ag first: what the policy reads, and where the folders are
+            if events:
+                actions.insert(to, events)                # ag first: what the policy reads
         except (RuntimeError, OSError, ValueError) as exc:
             raise GroupError(f"ag couldn't make the move ({exc}). Nothing changed.") from None
         got = _members(to)
@@ -529,8 +407,6 @@ class Groups:
         if missed:
             raise GroupError(f"ag didn't move {', '.join(missed)}. Nothing else changed.")
         _rows(gatherer, to, items)
-        if gone is not None:                          # its folder made a group: the coordinator agent over it,
-            _over([c for c in _crews(to, [gone])], None)   # the group's
         _give_roles(folds, own)
         self.application.groups_changed(AgentsMoved(
             source=gatherer, group=to, items=tuple(items), agents=tuple(moving), apps=tuple(moved_apps),
@@ -539,89 +415,73 @@ class Groups:
                 "from": gatherer, "to": to}
 
     @_whole
-    def split(self, gatherer: str, folder: int) -> dict:
-        """The folder `folder` of `gatherer` made a group of its own (module doc): a new group named after it -- its
-        exact name its title, where ag takes another (the application told: GroupMade) -- and what was in it, actors and
-        folders, at the new group's top; the folder itself gone. -> {group, actors, apps, from}. GroupError: no such
-        folder, a group's only one of an app in it, or the move not taken."""
+    def split(self, gatherer: str, channels: Iterable[str], title: str, settings: bool = False) -> dict:
+        """The actors `channels` of `gatherer` made a group of their own (module doc): a new group named after `title` --
+        its exact name its title, where ag takes another (the application told: GroupMade) -- the rest of their tasks
+        with them; `settings`: given `gatherer`'s settings. -> {group, actors, apps, joined, from}. GroupError: a group's
+        only one of an app among them, no name, or the move not taken."""
         if not home.merged():
             raise GroupError("run `ag home merge` first to make a group from a folder")
-        f = next((x for x in _tree(gatherer)["folders"] if x["id"] == int(folder)), None)
-        if f is None:
-            raise GroupError(f"{gatherer} has no folder {folder}")
-        self.actors(gatherer, (), folder)                 # an app that stays in it: refused before anything is made
-        name = _group_name(f["name"])
+        title = " ".join(str(title or "").split())
+        if not title:
+            raise GroupError("a group needs a name")
+        channels = list(channels)
+        self.actors(gatherer, channels)                   # an app that stays: refused before anything is made
+        name = _group_name(title)
         try:
             sessions.new_gatherer(name)
         except sessions.SessionError as exc:
             raise GroupError(str(exc)) from None
-        self.application.groups_changed(GroupMade(group=name, title=f["name"]))   # its title, before the move names it
-        moved = self.move(gatherer, name, folder=folder, into=None, dissolve=True)
-        return {"group": name, "actors": moved["actors"], "apps": moved["apps"], "from": gatherer}
+        self.application.groups_changed(GroupMade(group=name, title=title))   # its title, before the move names it
+        if settings:
+            _settings_from(gatherer, name)
+        moved = self.move(gatherer, name, channels) if channels else {"actors": [], "apps": [], "joined": {}}
+        return {"group": name, "actors": moved["actors"], "apps": moved["apps"], "joined": moved["joined"],
+                "from": gatherer}
 
     @_whole
-    def make(self, title: str, under: Optional[int] = None) -> dict:
-        """A folder made outside every group -- at the list's top, or in a folder of groups `under`
-        (gatherer_folders.py) -- made a group of its own (the list's folder button): named after `title`, as `split`
-        names one (`ag new`, its exact name its title where ag takes another), and put in `under`. -> {group, title}.
-        GroupError: no name, one with "/", no such folder of groups, or ag did not make it."""
-        try:
-            title = folders.folder_name(title)
-        except folders.FolderError as exc:
-            raise GroupError(str(exc)) from None
-        if under is not None and not any(f["id"] == int(under) for f in gatherer_folders.stored()["folders"]):
-            raise GroupError(f"no folder of groups {under}")
+    def make(self, title: str) -> dict:
+        """A new group made after what the user called it (the list's folder button): named after `title`, as `split`
+        names one (`ag new`, its exact name its title where ag takes another). -> {group, title}. GroupError: no name,
+        one with "/", or ag did not make it."""
+        title = " ".join(str(title or "").split())[:FOLDER_CHARS].strip()
+        if not title:
+            raise GroupError("a folder needs a name")
+        if "/" in title:
+            raise GroupError(f'"{title}": folder names can\'t contain "/"')
         name = _group_name(title)
         try:
             sessions.new_gatherer(name)
         except sessions.SessionError as exc:
             raise GroupError(str(exc)) from None
         self.application.groups_changed(GroupMade(group=name, title=title))   # its title, where ag took another name
-        if under is not None:
-            gatherer_folders.file([name], int(under))
         return {"group": name, "title": title}
 
-    def _merging(self, gatherer: str, to: str, into: Optional[int]) -> tuple:
-        """What `merge` of `gatherer` into `to`, at `to`'s folder `into`, takes -> (the folder's name -- the group's
-        title, one no folder beside it has -- its actors, by channel, its app instances). GroupError: not a merge
-        (`merge`)."""
+    def _merging(self, gatherer: str, to: str) -> tuple:
+        """What `merge` of `gatherer` into `to` takes -> (its actors, by channel, its app instances). GroupError: not a
+        merge (`merge`)."""
         _check(gatherer, to)
         if is_alone(gatherer) or is_alone(to):
             raise GroupError("an actor on its own can only join a group by moving into it")
-        target = _tree(to)
-        if into is not None and not any(f["id"] == int(into) for f in target["folders"]):
-            raise GroupError(f"{to} has no folder {into}")
-        base = folders.folder_name(self._title(gatherer).replace("/", "-"))
-        beside = {f["name"].lower() for f in target["folders"] if f.get("parent") == into}
-        name, n = base, 1
-        while name.lower() in beside:
-            n += 1
-            name = f"{base} {n}"
         channels = _members(gatherer) | {r["session_id"] for r in sessions.stored() if r.get("gatherer") == gatherer}
-        return name, sorted(channels), self.application.app_instances(gatherer)
+        return sorted(channels), self.application.app_instances(gatherer)
 
-    def merge_plan(self, gatherer: str, to: str, into: Optional[int] = None) -> dict:
-        """What `merge` would do, nothing done, for the page to ask first: {from, to, into, folder: the name it would
-        have, actors: how many move, before: {group: actors}, apps: [{id, app, title, joins?: `to`'s one it is closed
-        for}]}."""
-        name, channels, insts = self._merging(gatherer, to, into)
+    def merge_plan(self, gatherer: str, to: str) -> dict:
+        """What `merge` would do, nothing done, for the page to ask first: {from, to, actors: how many move, before:
+        {group: actors}, apps: [{id, app, title, joins?: `to`'s one it is closed for}]}."""
+        channels, insts = self._merging(gatherer, to)
         folds = self._folds(to, insts)
-        return {"from": gatherer, "to": to, "into": into, "folder": name, "actors": len(channels),
-                "before": _sizes(gatherer, to),
+        return {"from": gatherer, "to": to, "actors": len(channels), "before": _sizes(gatherer, to),
                 "apps": [{"id": i.id, "app": i.app, "title": i.title,
                           **({"joins": {"id": folds[i.id].id, "title": folds[i.id].title}}
                              if i.id in folds else {})} for i in insts]}
 
     @_whole
-    def merge(self, gatherer: str, to: str, into: Optional[int] = None) -> dict:
-        """The group `gatherer` dropped into the group `to`: made a folder of it, named after it, in `to`'s folder
-        `into` (None: its top) -- as a folder dropped outside every group is made a group (`split`). Everything of it
-        goes:
+    def merge(self, gatherer: str, to: str) -> dict:
+        """The group `gatherer` dropped into the group `to`, everything of it going:
 
-          - its actors, closed ones too, each a `group` record naming `to`, in the new folder -- or in the folder of it
-            it was in, its folders going too, under the new one -- all in one call to ag, with the new folder's record;
-          - the agent layer's own rows of it, `to`'s (`_rows_all`): its sessions -- the coordinator agent over it then
-            over the new folder; its place among the folders of groups dropped;
+          - its actors, closed ones too, each a `group` record naming `to`, all in one call to ag;
+          - the agent layer's own rows of it, `to`'s (`_rows_all`): its sessions;
           - it kept as merged (merges.py): gone from the list, ag's directory for it kept;
           - the application told (GroupMerged), which brings its own along: its apps -- one with many instances moved
             (the host's `regroup`); a group's only one of its app moved too, or, `to` having one already, closed, its
@@ -629,89 +489,41 @@ class Groups:
             `to`'s (the host's `folded`: its Notes' pages, under a page named after it); its rows of it -- what was
             saved, seen, tasked -- `to`'s; its title and hiding dropped.
 
-        -> {group: `to`, folder: the new folder's id, name, actors, apps, joined, from}. GroupError: not on the home's
-        one database, no such group or folder, the same group, an actor on its own on either side, or a record ag did
-        not take -- nothing of the platform's then changed."""
-        name, channels, insts = self._merging(gatherer, to, into)
+        -> {group: `to`, actors, apps, joined, from}. GroupError: not on the home's one database, no such group, the
+        same group, an actor on its own on either side, or a record ag did not take -- nothing of the platform's then
+        changed."""
+        channels, insts = self._merging(gatherer, to)
         folds = self._folds(to, insts)
-        tree = _tree(gatherer)
-        kept, _, top = folders._records()
-        fid = max([top, *kept]) + 1
-        mine = {f["id"] for f in tree["folders"]}
-        crews = {r["session_id"] for r in sessions.stored()
-                 if r.get("role") == sessions.COORDINATOR and r.get("gatherer") == gatherer}
-
-        def place(item: str) -> Optional[int]:            # in a folder of the group: still in it; else in the new one
-            if item in crews:
-                return None                           # (a coordinator agent is in none: it is over one, or the group)
-            f = tree["filed"].get(item)
-            return f if f in mine else fid
-
         said = {"group": to, "was": gatherer, "name": self._title(to), "was_name": self._title(gatherer)}
-        events = [folders._folder_event(fid, (to, into, name, folders._now(), None))]
-        events += [{"type": GROUP, "id": f"{GROUP}:{c}:{secrets.token_hex(6)}", "properties": {"channel": c},
-                    "payload": {**said, "folder": place(c)}} for c in channels]
-        for f in tree["folders"]:                     # its folders: under the new one, those in them where they were
-            k = kept[f["id"]]
-            events.append(folders._folder_event(f["id"], (to, fid if k["parent"] is None else k["parent"], k["name"],
-                                                           k["at"], k["closed"])))
-        events += [folders._filed_event(to, folders.APP + i.id, place(folders.APP + i.id))
-                   for i in insts if i.id not in folds]
-        events += _carried(gatherer, to, {None: fid, **{f: f for f in mine}})   # groups placed in it: where they were
-        if gatherer in folders.places():              # it, placed in a group's folder: a folder there now, nowhere else
-            events.append(_placed(gatherer, "", None))
+        events = [{"type": GROUP, "id": f"{GROUP}:{c}:{secrets.token_hex(6)}", "properties": {"channel": c},
+                   "payload": dict(said)} for c in channels]
         own = _own_agents(gatherer, folds, channels)      # read while they are still `gatherer`'s: before ag's records
         try:
-            actions.insert(to, events)                    # ag first: what the policy reads, and where the folders are
+            if events:
+                actions.insert(to, events)                # ag first: what the policy reads
         except (RuntimeError, OSError, ValueError) as exc:
             raise GroupError(f"ag couldn't make the merge ({exc}). Nothing changed.") from None
         missed = [c for c in channels if c not in _members(to)]
         if missed:
             raise GroupError(f"ag didn't move {', '.join(missed)}. Nothing else changed.")
         moved = [i.id for i in insts if i.id not in folds]
-        _rows_all(gatherer, to, f"folder:{fid}")
+        _rows_all(gatherer, to)
         _give_roles(folds, own)
         self.application.groups_changed(GroupMerged(
-            source=gatherer, group=to, folder=fid, agents=tuple(channels), apps=tuple(moved),
+            source=gatherer, group=to, agents=tuple(channels), apps=tuple(moved),
             replaced={i: there.id for i, there in folds.items()}, own_agents=own))
-        return {"group": to, "folder": fid, "name": name, "actors": channels, "apps": moved,
+        return {"group": to, "actors": channels, "apps": moved,
                 "joined": {i: there.id for i, there in folds.items()}, "from": gatherer}
 
     @_whole
-    def own(self, gatherer: str, folder: int) -> dict:
-        """The folder `folder` of `gatherer` given a group of its own, where it is (the list's folder menu, `ag groups
-        folder ... own`): `split` -- a new group named after it, its actors and folders in it, the rest of their tasks
-        with them -- then that group placed where the folder was (`place`), and given `gatherer`'s settings. -> split's,
-        with {in, folder}: where it is. GroupError: as `split`'s."""
-        f = next((x for x in _tree(gatherer)["folders"] if x["id"] == int(folder)), None) if home.merged() else None
-        parent = f["parent"] if f else None
-        made = self.split(gatherer, folder)
-        _settings_from(gatherer, made["group"])
-        place(made["group"], gatherer, parent)
-        return {**made, "in": gatherer, "folder": parent}
-
-    @_whole
-    def above(self, gatherer: str) -> dict:
-        """The group `gatherer`, placed in a folder of another group, made part of that group again (its folder's menu,
-        `ag groups folder ... parent`): merged into it (`merge`), a folder of it where it was. -> merge's. GroupError:
-        placed nowhere, an actor on its own (it joins by a move), or as `merge`'s."""
-        p = places().get(gatherer)
-        if is_alone(gatherer):
-            raise GroupError("move an actor on its own into its folder's group instead")
-        if p is None:
-            raise GroupError(f"{self._title(gatherer)} isn't in another group's folder, so there is no group above it")
-        return self.merge(gatherer, p["in"], p["folder"])
-
-    @_whole
-    def alone(self, gatherer: str, channel: str, here: bool = False) -> dict:
+    def alone(self, gatherer: str, channel: str) -> dict:
         """The actor `channel` of `gatherer` taken out of every group (module doc), in one call to ag: its `group`
-        record, {group: self:<channel>, was, name: "", was_name, folder: none}, and a `filed` record of each app that
-        goes with it -- its task's, and its app's own window (`actors`) -- at that group's top; then the apps moved
-        there (the host's `regroup`), and the agent layer's own rows of them under that name -- the application told
-        (AgentsMoved), which moves its own. Its group of one placed (`place`) where it was -- `here`: in its folder of
-        `gatherer`, on its own there -- else at the list's top. -> {group, actors, apps, from, in, folder}. GroupError:
-        not on the home's one database, no such actor, the coordinator agent (it stays with its group), one working in a
-        task with other actors (a task moves whole: out of it first), or an app of its task that can't move (`apps`)."""
+        record, {group: self:<channel>, was, name: "", was_name}; then the apps that go with it -- its task's, and its
+        app's own window (`actors`) -- moved there (the host's `regroup`), and the agent layer's own rows of them under
+        that name -- the application told (AgentsMoved), which moves its own. -> {group, actors, apps, from}.
+        GroupError: not on the home's one database, no such actor, the coordinator agent (it stays with its group), one
+        working in a task with other actors (a task moves whole: out of it first), or an app of its task that can't
+        move (`apps`)."""
         if not home.merged():
             raise GroupError("run `ag home merge` first to have an actor on its own")
         channel = str(channel or "").strip()
@@ -722,17 +534,14 @@ class Groups:
         if any(r.get("session_id") == channel and r.get("role") == sessions.COORDINATOR for r in sessions.stored()):
             raise GroupError("the coordinator agent stays with its group")
         items = self.actors(gatherer, [channel])
-        if [c for c in items if not c.startswith(folders.APP)] != [channel]:
+        if [c for c in items if not c.startswith(APP)] != [channel]:
             raise GroupError("it's in a task with others. Take it out of the task first.")
         moved = [i.id for i in self.apps(gatherer, items)]
         to = ALONE + channel
         event = {"type": GROUP, "id": f"{GROUP}:{channel}:{secrets.token_hex(6)}", "properties": {"channel": channel},
-                 "payload": {"group": to, "was": gatherer, "name": "", "was_name": self._title(gatherer),
-                             "folder": None}}
-        spot = _tree(gatherer)["filed"].get(channel) if here else None
+                 "payload": {"group": to, "was": gatherer, "name": "", "was_name": self._title(gatherer)}}
         try:                                              # ag runs it under a group of the home's: the one it leaves
-            actions.insert(gatherer, [event, *(folders._filed_event(to, folders.APP + i, None) for i in moved),
-                                      _placed(to, gatherer if here else "", spot)])
+            actions.insert(gatherer, [event])
         except (RuntimeError, OSError, ValueError) as exc:
             raise GroupError(f"ag couldn't make the change ({exc}). Nothing changed.") from None
         if channel not in _members(to):
@@ -740,5 +549,4 @@ class Groups:
         _rows(gatherer, to, items)
         self.application.groups_changed(AgentsMoved(     # the apps it used that stay: their group's, not its own
             source=gatherer, group=to, items=tuple(items), agents=(channel,), apps=tuple(moved)))
-        return {"group": to, "actors": [channel], "apps": moved, "from": gatherer, "in": gatherer if here else None,
-                "folder": spot}
+        return {"group": to, "actors": [channel], "apps": moved, "from": gatherer}

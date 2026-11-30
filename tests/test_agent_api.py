@@ -71,7 +71,7 @@ class TypesTest(unittest.TestCase):
             t.AgentSummary(agent="a1", group="g", name=None, harness="claude", model=None, cwd="/w", role=None,
                            created=1.0, status=t.StatusCode.RUNNING),
             t.StartSpec(group="g", cwd="/w", harness="codex", driver=t.Driver.HEADLESS, message="hi",
-                        role="coordinator", over="folder:3",
+                        role="coordinator",
                         contributions=t.Contributions(tools=[t.ToolServer("apps", "http://127.0.0.1:4200/mcp")],
                                                       hooks=[t.Hook("pre_tool_use", "http://127.0.0.1:4200/guard")],
                                                       instructions="You can use Notes.",
@@ -85,9 +85,9 @@ class TypesTest(unittest.TestCase):
             t.Ring(v=12, group="g", agent="a1", what="events"),
             t.Ring(v=13),
             t.Harness(name="codex", label="Codex", default=False, terminal=True, headless=True),
-            t.Node(id="all", kind=t.NodeKind.ALL, name="everything",
-                   children=[t.Node(id="group:g", kind=t.NodeKind.GROUP, name="g", coordinator="c1",
-                                    children=[t.Node(id="agent:a1", kind=t.NodeKind.AGENT, name="a1")])]),
+            t.Scope(groups=["g"], agents=["a1"], label="g/Work"),
+            t.Scope(all=True, label="everything"),
+            t.Covering(coordinator="c1", scope=t.Scope(groups=["g"], label="g")),
         ]
         for value in values:
             with self.subTest(type(value).__name__):

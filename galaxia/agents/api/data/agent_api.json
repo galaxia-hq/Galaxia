@@ -1,6 +1,6 @@
 {
  "$schema": "./agent_api.schema.json",
- "protocol": 4,
+ "protocol": 5,
  "groups": {
   "agents": "Agents",
   "terminal": "An agent's terminal",
@@ -98,28 +98,6 @@
     {
      "value": "menu",
      "doc": "a menu its terminal shows as it starts"
-    }
-   ]
-  },
-  "NodeKind": {
-   "doc": "The organization tree: everything, then folders of groups, then groups, then folders in a group, then agents.",
-   "enum": [
-    {
-     "value": "all"
-    },
-    {
-     "value": "groups",
-     "doc": "a folder of groups"
-    },
-    {
-     "value": "group"
-    },
-    {
-     "value": "folder",
-     "doc": "a folder in a group"
-    },
-    {
-     "value": "agent"
     }
    ]
   },
@@ -666,7 +644,7 @@
    ]
   },
   "StartSpec": {
-   "doc": "How to start an agent: its group, folder and harness, its model and name, how it runs, its first message, its role (a coordinator over a node of the tree), and what it is given.",
+   "doc": "How to start an agent: its group, folder and harness, its model and name, how it runs, its first message, its role (a coordinator, whose scope is then set: `set_scope`), and what it is given.",
    "fields": [
     {
      "name": "group",
@@ -719,14 +697,6 @@
      },
      "default": null,
      "doc": "COORDINATOR"
-    },
-    {
-     "name": "over",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
-     "doc": "a coordinator's node of the tree"
     },
     {
      "name": "alone",
@@ -822,7 +792,7 @@
    ]
   },
   "Change": {
-   "doc": "One change in the `changes` feed: a record of a kind (an agent, a group, a folder, a job) set or deleted, at a version.",
+   "doc": "One change in the `changes` feed: a record of a kind (an agent, a group, a job) set or deleted, at a version.",
    "fields": [
     {
      "name": "v",
@@ -831,7 +801,7 @@
     {
      "name": "kind",
      "type": "string",
-     "doc": "\"agent\", \"group\", \"folder\", \"job\""
+     "doc": "\"agent\", \"group\", \"job\""
     },
     {
      "name": "id",
@@ -1063,35 +1033,45 @@
     }
    ]
   },
-  "Node": {
-   "doc": "One node of the organization tree: everything, a folder of groups, a group, a folder in a group, an agent -- its children, and the coordinator over it, if one is.",
+  "Scope": {
+   "doc": "Whom a coordinator agent coordinates: every agent of the home's groups (`all`), the agents of some groups (`groups`), some agents (`agents`, by id) -- `label` the application's name for it, which agents are told.",
    "fields": [
     {
-     "name": "id",
-     "type": "string",
-     "doc": "\"all\", \"groups:<id>\", \"group:<name>\", \"folder:<id>\", \"agent:<id>\""
+     "name": "all",
+     "type": "boolean",
+     "default": false
     },
     {
-     "name": "kind",
-     "type": "NodeKind"
-    },
-    {
-     "name": "name",
-     "type": "string"
-    },
-    {
-     "name": "children",
+     "name": "groups",
      "type": {
-      "list": "Node"
+      "list": "string"
      },
      "default": []
     },
     {
-     "name": "coordinator",
+     "name": "agents",
      "type": {
-      "optional": "AgentId"
+      "list": "AgentId"
      },
-     "default": null
+     "default": []
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "default": ""
+    }
+   ]
+  },
+  "Covering": {
+   "doc": "A coordinator agent whose scope covers an agent (`covering`): its id and its scope.",
+   "fields": [
+    {
+     "name": "coordinator",
+     "type": "AgentId"
+    },
+    {
+     "name": "scope",
+     "type": "Scope"
     }
    ]
   },
@@ -1257,7 +1237,7 @@
    ]
   },
   "GroupMerged": {
-   "doc": "The group `source` merged into `group`: a folder of it now (`folder`), every agent of it `group`'s, its apps moved or closed for `group`'s own one (`replaced`, as AgentsMoved's), and `source` gone from the list.",
+   "doc": "The group `source` merged into `group`: every agent of it `group`'s, its apps moved or closed for `group`'s own one (`replaced`, as AgentsMoved's), and `source` gone from the list.",
    "tag": "group_merged",
    "frozen": true,
    "fields": [
@@ -1268,10 +1248,6 @@
     {
      "name": "group",
      "type": "string"
-    },
-    {
-     "name": "folder",
-     "type": "integer"
     },
     {
      "name": "agents",
@@ -1315,7 +1291,7 @@
  "calls": {
   "start": {
    "group": "agents",
-   "doc": "A new agent, started as `spec` says (a coordinator: role \"coordinator\", `over` its node of the tree).",
+   "doc": "A new agent, started as `spec` says (a coordinator: role \"coordinator\", in `group` or on its own run under it; whom it coordinates its scope, `set_scope`).",
    "params": [
     {
      "name": "spec",
@@ -1661,16 +1637,9 @@
    "returns": "bytes",
    "feed": true
   },
-  "tree": {
-   "group": "organization",
-   "served": false,
-   "doc": "The organization tree: everything, its folders of groups, their groups, each group's folders and agents, and the coordinator over each node that has one.",
-   "params": [],
-   "returns": "Node"
-  },
   "make_group": {
    "group": "organization",
-   "doc": "A new group -> {group: its name, title}. `as_title`: `name` is what the reader calls it, the group named after it as ag takes a name, in the folder of groups `under` (None: the list's top).",
+   "doc": "A new group -> {group: its name, title}. `as_title`: `name` is what the reader calls it, the group named after it as ag takes a name.",
    "params": [
     {
      "name": "name",
@@ -1680,14 +1649,6 @@
      "name": "as_title",
      "type": "boolean",
      "default": false,
-     "keyword": true
-    },
-    {
-     "name": "under",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
      "keyword": true
     }
    ],
@@ -1711,7 +1672,7 @@
   },
   "merge_groups": {
    "group": "organization",
-   "doc": "`source` made a folder of `into`, in its folder `to_folder` (None: its top), everything of it going too -> what moved. `into` None: the group whose folder `source` is placed in, there.",
+   "doc": "Every agent of the group `source` moved into `into`, its log joined to the other's, everything of it going too -> what moved.",
    "params": [
     {
      "name": "source",
@@ -1719,24 +1680,14 @@
     },
     {
      "name": "into",
-     "type": {
-      "optional": "string"
-     }
-    },
-    {
-     "name": "to_folder",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
-     "keyword": true
+     "type": "string"
     }
    ],
    "returns": "object"
   },
   "split_group": {
    "group": "organization",
-   "doc": "A group of its own made of the group's folder `folder`, or of one of its agents (on its own) -> what moved. `here`: placed where it was, in the group's folder. `into` None: named after what it is made of.",
+   "doc": "The agents of `group` made a group of their own, named after `into` (as `make_group`'s `as_title`), the rest of their tasks with them -- `settings`: given `group`'s settings -- or, `into` None, one agent on its own -> what moved.",
    "params": [
     {
      "name": "group",
@@ -1755,15 +1706,7 @@
      }
     },
     {
-     "name": "folder",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
-     "keyword": true
-    },
-    {
-     "name": "here",
+     "name": "settings",
      "type": "boolean",
      "default": false,
      "keyword": true
@@ -1773,7 +1716,7 @@
   },
   "move": {
    "group": "organization",
-   "doc": "The agents of the group `source` -- and every agent in its folder `folder`, the folder going too -- moved to `group`, in its folder `to_folder` (None: its top), each with the rest of its task -> what moved.",
+   "doc": "The agents of the group `source` moved to `group`, each with the rest of its task -> what moved.",
    "params": [
     {
      "name": "agents",
@@ -1792,150 +1735,45 @@
      },
      "default": null,
      "keyword": true
-    },
-    {
-     "name": "folder",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
-     "keyword": true
-    },
-    {
-     "name": "to_folder",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
-     "keyword": true
     }
    ],
    "returns": "object"
   },
-  "make_folder": {
+  "set_scope": {
    "group": "organization",
-   "doc": "A folder under the node `parent`: a group's, or a folder of groups -> its id.",
+   "doc": "Whom the coordinator agent coordinates from now on: `scope`, whole (a repeat changes nothing). NotFound for no coordinator agent of that id.",
    "params": [
     {
-     "name": "parent",
-     "type": "string"
+     "name": "coordinator",
+     "type": "AgentId"
     },
     {
-     "name": "name",
-     "type": "string"
-    },
-    {
-     "name": "group",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
-     "keyword": true
-    }
-   ],
-   "returns": "integer"
-  },
-  "rename_folder": {
-   "group": "organization",
-   "doc": "The folder (\"folder:<id>\" of `group`, or \"groups:<id>\") named `name`, what is in it still in it.",
-   "params": [
-    {
-     "name": "folder",
-     "type": "string"
-    },
-    {
-     "name": "name",
-     "type": "string"
-    },
-    {
-     "name": "group",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
-     "keyword": true
+     "name": "scope",
+     "type": "Scope"
     }
    ],
    "returns": "Version"
   },
-  "move_folder": {
+  "scopes": {
    "group": "organization",
-   "doc": "The folder, and all in it, put under the node `parent`: a folder in a group (\"folder:<id>\" of `group`) at the group's top (\"group:<name>\") or in another of its folders; a folder of groups (\"groups:<id>\") at the list's top (\"all\") or in another.",
-   "params": [
-    {
-     "name": "folder",
-     "type": "string"
-    },
-    {
-     "name": "parent",
-     "type": "string"
-    },
-    {
-     "name": "group",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
-     "keyword": true
-    }
-   ],
-   "returns": "Version"
+   "doc": "Every coordinator agent's scope (an empty one where none is set).",
+   "params": [],
+   "returns": {
+    "map": "Scope"
+   }
   },
-  "close_folder": {
+  "covering": {
    "group": "organization",
-   "doc": "The folder closed, and every agent in it -> the agents in it left open, each {channel, why}.",
+   "doc": "The coordinator agents whose scopes cover the agent, the nearest first (the smallest; of two equal, the older coordinator agent's) -- a coordinator agent's, those whose scopes include its own.",
    "params": [
     {
-     "name": "folder",
-     "type": "string"
-    },
-    {
-     "name": "group",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
-     "keyword": true
+     "name": "agent",
+     "type": "AgentId"
     }
    ],
    "returns": {
-    "list": "object"
+    "list": "Covering"
    }
-  },
-  "file": {
-   "group": "organization",
-   "doc": "The agents put in the folder; None: at their group's top. `groups`: groups, put in a folder of groups (\"all\": the list's top).",
-   "params": [
-    {
-     "name": "agents",
-     "type": {
-      "list": "AgentId"
-     }
-    },
-    {
-     "name": "folder",
-     "type": {
-      "optional": "string"
-     }
-    },
-    {
-     "name": "group",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
-     "keyword": true
-    },
-    {
-     "name": "groups",
-     "type": {
-      "list": "string"
-     },
-     "default": [],
-     "keyword": true
-    }
-   ],
-   "returns": "Version"
   },
   "events": {
    "group": "history",
@@ -2580,58 +2418,10 @@
     }
    }
   },
-  "delete_folder": {
-   "group": "organization",
-   "transitional": "stage 3",
-   "doc": "The folder (\"folder:<id>\" of `group`, or \"groups:<id>\") gone, what was in it moved up into the one it was in (folders.py's `delete`, gatherer_folders.py's).",
-   "params": [
-    {
-     "name": "folder",
-     "type": "string"
-    },
-    {
-     "name": "group",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
-     "keyword": true
-    }
-   ],
-   "returns": "Version"
-  },
-  "folders_in_groups": {
-   "group": "organization",
-   "transitional": "stage 6",
-   "doc": "Every group's folders and what is filed in them, as the home has them (folders.py's `stored`): {group: {folders: [{id, parent, name, closed}], filed: {channel: folder id}}}.",
-   "params": [],
-   "returns": {
-    "map": "object"
-   }
-  },
-  "folders_of_groups": {
-   "group": "organization",
-   "transitional": "stage 6",
-   "doc": "The folders groups are kept in, and the groups in each (gatherer_folders.py's `stored`): {folders: [{id, parent, name}], filed: {group: folder id}}.",
-   "params": [],
-   "returns": "object"
-  },
-  "groups_op": {
-   "group": "organization",
-   "transitional": "stage 7",
-   "doc": "What `ag groups` asked, `body` its `op` and options: group_admin.py's answer, {said: [lines], done, ...}; the list rung once something was done.",
-   "params": [
-    {
-     "name": "body",
-     "type": "object"
-    }
-   ],
-   "returns": "object"
-  },
   "merge_plan": {
    "group": "organization",
    "transitional": "stage 6",
-   "doc": "What `merge_groups` would do, nothing done, for the page to ask first (groups.py's `merge_plan`): {from, to, into, folder: the name it would have, actors, before, apps}.",
+   "doc": "What `merge_groups` would do, nothing done, for the page to ask first (groups.py's `merge_plan`): {from, to, actors, before, apps}.",
    "params": [
     {
      "name": "source",
@@ -2640,14 +2430,6 @@
     {
      "name": "into",
      "type": "string"
-    },
-    {
-     "name": "to_folder",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
-     "keyword": true
     }
    ],
    "returns": "object"
@@ -2655,7 +2437,7 @@
   "move_plan": {
    "group": "organization",
    "transitional": "stage 6",
-   "doc": "What `move` would do, nothing done, for the page to ask first (groups.py's `plan`): {actors, from, to, folder, before, after, apps}.",
+   "doc": "What `move` would do, nothing done, for the page to ask first (groups.py's `plan`): {actors, from, to, before, after, apps}.",
    "params": [
     {
      "name": "agents",
@@ -2674,72 +2456,9 @@
      },
      "default": null,
      "keyword": true
-    },
-    {
-     "name": "folder",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
-     "keyword": true
     }
    ],
    "returns": "object"
-  },
-  "place_group": {
-   "group": "organization",
-   "transitional": "stage 3",
-   "doc": "groups.py's `place`: the group put in group `to`'s folder `to_folder` (None: its top), keeping its own group; `to` \"\" or None: back at the list's top -> {group, in, folder}.",
-   "params": [
-    {
-     "name": "group",
-     "type": "string"
-    },
-    {
-     "name": "to",
-     "type": {
-      "optional": "string"
-     }
-    },
-    {
-     "name": "to_folder",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
-     "keyword": true
-    }
-   ],
-   "returns": "object"
-  },
-  "places": {
-   "group": "organization",
-   "transitional": "stage 6",
-   "doc": "Each group placed in another group's folder (groups.py's `places`): {group: {in, folder}}.",
-   "params": [],
-   "returns": {
-    "map": "object"
-   }
-  },
-  "reopen_folder": {
-   "group": "organization",
-   "transitional": "stage 3",
-   "doc": "A closed folder in a group open again, and the folders in it, its agents as they are (folders.py's `reopen`).",
-   "params": [
-    {
-     "name": "folder",
-     "type": "string"
-    },
-    {
-     "name": "group",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
-     "keyword": true
-    }
-   ],
-   "returns": "Version"
   },
   "agent_history": {
    "group": "history",
@@ -3062,22 +2781,6 @@
    "doc": "Nothing: ag followed (its notifications, the fallback check, older tables made new, the first read). The daemon does it as it starts, and answers the call with nothing",
    "params": [],
    "returns": "null"
-  },
-  "tree_text": {
-   "group": "lifecycle",
-   "transitional": "stage 6",
-   "doc": "`platform_ls`: the platform as an agent walks it",
-   "params": [
-    {
-     "name": "actor",
-     "type": "string"
-    },
-    {
-     "name": "where",
-     "type": "string"
-    }
-   ],
-   "returns": "string"
   }
  },
  "services": {

@@ -52,6 +52,9 @@ APPLICATION_STILL_IMPORTS_AG = {
     ("application_layer/testing/home.py", "galaxia"),          # the harnesses' adaptors (galaxia/agents/harnesses/)
     ("application_layer/testing/apps.py", "ag"),
 }
+# The one module of the application that opens the agent layer's database (step 19b, phase 4): the list's folders kept
+# where they were -- its tables of the folders above groups, `sessions.over` -- until step 21's home move; deleted then.
+STILL_OPENS = {os.path.join("application_layer", "server", "folders", "kept.py")}
 # The agent side's parts (galaxia/agents/api/local/parts.py): a route reaches agents through `srv.agent_api`, never
 # these, which the Server no longer holds. (The hub, `srv.hub`, is the application's own: hub.py.)
 SERVER_PARTS = {"sessions", "crew", "known", "calls", "listener", "fallback"}
@@ -149,12 +152,15 @@ class LayersTest(unittest.TestCase):
         """The agent layer's data is its own (step 13): its folder of Galaxia's home, <home>/agent_layer/ -- its
         database, its files -- is known to the agent layer's store alone (own.py), which the application never imports; and
         no module of the application names it, nor its database, to reach it by a path of its own (its words: a
-        docstring may say where it is)."""
+        docstring may say where it is) -- but the one adapter of the list's folders (step 19b, phase 4: STILL_OPENS),
+        which reads and writes them where they are until step 21's home move takes them to the platform's database."""
         from galaxia.agents.store import own
         found = set()
         for package in APPLICATION:
             for path in _files(package):
                 rel = os.path.relpath(path, ROOT)
+                if rel in STILL_OPENS:
+                    continue
                 with open(path, encoding="utf-8") as fh:
                     tree = ast.parse(fh.read(), path)
                 docs = {id(n.body[0].value) for n in ast.walk(tree)
@@ -166,6 +172,19 @@ class LayersTest(unittest.TestCase):
                             or f"/{own.FOLDER}/" in node.value):
                         found.add((rel, node.value))
         self.assertEqual(found, set())
+        for rel in STILL_OPENS:                          # the exception is still one (else: off the list)
+            with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+                self.assertIn(f'"{own.FOLDER}"', fh.read(), rel)
+
+    def test_the_agent_layer_imports_nothing_of_the_platform_s_folders(self):
+        """The list's folders are the platform's (step 19b, phase 4): no part of the agent layer keeps, reads or names a
+        module of them -- it is told each coordinator agent's scope."""
+        found = {(os.path.relpath(path, ROOT), m) for path in _files(os.path.join("galaxia", "agents"))
+                 for m in _imported(path) if m.startswith("application_layer")}
+        self.assertEqual(found, set())
+        gone = [n for n in ("folders", "gatherer_folders", "coordinators", "group_admin")
+                if os.path.exists(os.path.join(ROOT, "galaxia", "agents", "coordination", n + ".py"))]
+        self.assertEqual(gone, [], "the agent layer's folders: the platform's (application_layer/server/folders/)")
 
     def test_the_application_layer_uses_only_agent_api(self):
         """Of galaxia's agents, the application imports AgentAPI (galaxia.agents.api) alone."""

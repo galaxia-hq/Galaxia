@@ -68,19 +68,19 @@ class StartTest(AgentsBase):
             with self.assertRaisesRegex(Refused, "no group 'g'"):
                 self.made(alone=True)
 
-    def test_a_coordinator_is_the_one_over_its_node(self):
+    def test_a_coordinator_is_started_in_its_group_or_on_its_own(self):
         row = self.s.create("g", self.work, role=COORDINATOR).session()
-        self.crew.page_coordinator.return_value = row
-        got = self.api.start(StartSpec(group="", cwd="", harness="", role=COORDINATOR, over="all"))
-        self.crew.page_coordinator.assert_called_once_with("all", None, None)
+        self.crew.start.return_value = row
+        got = self.api.start(StartSpec(group="g", cwd="", harness="", role=COORDINATOR))
+        self.crew.start.assert_called_once_with("g", None, None, None, alone=False)
         self.assertEqual(got.agent, row["session_id"])
-        self.crew.page_coordinator.side_effect = coordination.CoordinationError("which folder?")
-        with self.assertRaisesRegex(Refused, "which folder"):
-            self.api.start(StartSpec(group="", cwd=self.work, harness="codex", role=COORDINATOR, over=""))
-        self.assertEqual(self.crew.page_coordinator.call_args.args, ("", self.work, "codex"))
+        self.crew.start.side_effect = coordination.CoordinationError("an actor on its own has no coordinator agent")
+        with self.assertRaisesRegex(Refused, "no coordinator agent"):
+            self.api.start(StartSpec(group="self:x", cwd=self.work, harness="codex", role=COORDINATOR, alone=True))
+        self.assertEqual(self.crew.start.call_args.args, ("self:x", self.work, "codex", None))
         self.api.parts.crew = None
         with self.assertRaisesRegex(Refused, "no coordinator agents"):
-            self.api.start(StartSpec(group="", cwd="", harness="", role=COORDINATOR, over="all"))
+            self.api.start(StartSpec(group="g", cwd="", harness="", role=COORDINATOR))
 
 
 class SendTest(AgentsBase):
@@ -262,7 +262,7 @@ class ActorsOpTest(AgentsBase):
         self.crew.starters.return_value = {"browser": object()}          # the apps that start an agent: the crew's
         self.api.actors_op("a1", "new", {"text": "go", "browser": True, "docwriter": True})
         self.assertEqual(self.crew.new.call_args.args, ("a1", "go", None, None, None, None, None))
-        self.assertEqual(self.crew.new.call_args.kwargs, {"folder": None, "group": None, "browser": True})
+        self.assertEqual(self.crew.new.call_args.kwargs, {"group": None, "browser": True})   # no folder: the list's
         for older in ({"branch": 1}, {"approve": True}):                  # an older ag's: agent branches are gone
             with self.subTest(older), self.assertRaisesRegex(Refused, "agent branches were removed"):
                 self.api.actors_op("a1", "new", {"text": "go", **older})

@@ -10,7 +10,7 @@ import unittest
 import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from galaxia.agents.coordination import folders, gatherer_folders  # noqa: E402
+from galaxia.agents.store import scopes  # noqa: E402
 from galaxia.agents.store import merged as merges  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from galaxia.agents.store import agents as agents_table  # noqa: E402
@@ -87,7 +87,6 @@ class DeclaredTest(StoreBase):
         with store.transaction() as conn:                 # loads every owner (a move, merge or discard does)
             list(store._present(conn))
         self.assertEqual(owners, set(store.OWNERS))
-        made.add(store.TABLES["folders_in_home"].name)    # its CREATE is made from a constant
         self.assertEqual(made, set(store.TABLES))
 
     def test_a_table_naming_a_group_says_what_a_merge_does_to_it(self):
@@ -102,7 +101,7 @@ class DeclaredTest(StoreBase):
 
 class MadeTest(StoreBase):
     def test_nothing_is_made_by_a_read(self):
-        self.assertEqual((merges.stored(), gatherer_folders.stored()["folders"]), ({}, []))
+        self.assertEqual((merges.stored(), scopes.every()), ({}, {}))
         self.assertFalse(os.path.exists(store.path()))
         self.session("c1", "g")
         with store.reading() as conn:
@@ -170,7 +169,6 @@ class FollowTest(StoreBase):
     def test_a_group_merged_into_another_is_followed_as_each_table_says(self):
         self.session("c1", "a")
         self.branch("c1", "a")
-        self.put("gatherers_filed", gatherer="a", folder=1, at="then")
         old_branch_rows("projects", gatherer="a", path="/p", remote=None, added=1)
         old_branch_rows("projects", gatherer="a", path="/q", remote=None, added=1)
         old_branch_rows("projects", gatherer="b", path="/p", remote="kept", added=2)
@@ -178,7 +176,6 @@ class FollowTest(StoreBase):
         with store.transaction() as conn:
             store.merge_group(conn, "a", "b")
         self.assertEqual(self.rows("sessions"), [("b",)])                          # an actor's rows: the group's now
-        self.assertEqual(self.rows("gatherers_filed"), [])                         # its own place: gone with it
         self.assertEqual((self.rows("branches"), self.rows("projects", "gatherer", "path", "remote")),   # left as
                          ([("a",)], [("a", "/p", None), ("a", "/q", None), ("b", "/p", "kept")]))    # they were
         self.assertEqual(self.rows("watches"), [("a",)])  # a watch follows its actors itself (coordination.py)
@@ -198,7 +195,7 @@ class LockedTest(StoreBase):
         hold.execute("BEGIN EXCLUSIVE")
         self.addCleanup(hold.close)
         with unittest.mock.patch.object(store, "TIMEOUT", 0.1):
-            for read in (merges.stored, folders.stored):
+            for read in (merges.stored, scopes.every):
                 with self.subTest(read=read.__module__):
                     with self.assertRaisesRegex(sqlite3.OperationalError, "locked"):
                         read()

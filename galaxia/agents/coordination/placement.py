@@ -3,14 +3,10 @@ of them, and kept, so every part of the platform that asks reads the same answer
 
     groups    {channel: its group}, as its latest `group` record names it: the store's record of a group's members
               (galaxia/agents/store/groups.py), read with the rest
-    folders   {id: {id, group, parent, name, at, closed}}, the folders there are (`folder` records; a gone one, none)
-    placed    {item: (group, folder id or None)}: each actor's, by its `group` records; each app's and each group placed
-              in another, by their `filed` records (items "app:<id>", "group:<name>": folders.py's)
-    top       the highest folder id ever kept, gone or not (folders.py makes the next above it)
     apps      {instance: its group}: opened in it (`app_opened`), or moved to it since (`app_regrouped`), as the app
               host reads them
-    changed   {group: when what it holds last changed}: the latest `group`, `folder` or `filed` record naming it, as
-              where something went or where it left (`was`)
+    changed   {group: when what it holds last changed}: the latest `group` record naming it, as where something went
+              or where it left (`was`) -- the application adds when what its list keeps of it changed (its folders)
 
 Before the home's one database (a database per gatherer), nothing: each gatherer's is its own, and holds all of it.
 
@@ -28,19 +24,15 @@ from typing import Dict, List, Optional, Set, Tuple
 from galaxia.agents.store import groups as members, home
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
-GROUP, FOLDER, FILED = "group", "folder", "filed"
+GROUP = "group"
 OPENED, REGROUPED = "app_opened", "app_regrouped"
-TYPES = (GROUP, FOLDER, FILED, OPENED, REGROUPED)
+TYPES = (GROUP, OPENED, REGROUPED)
 ALONE = "self:"                 # an actor on its own: its group of one, `self:<its channel>` (groups.py)
-APP, PLACED = "app:", "group:"  # folders.py's items: an app's instance, a group placed in another
 
 
 @dataclass
 class Placement:
     groups: Dict[str, Optional[str]] = field(default_factory=dict)
-    folders: Dict[int, dict] = field(default_factory=dict)
-    placed: Dict[str, Tuple[str, Optional[int]]] = field(default_factory=dict)
-    top: int = 0
     apps: Dict[str, str] = field(default_factory=dict)
     changed: Dict[str, float] = field(default_factory=dict)
     # each group's channels and app instances, worked out once from `groups` and `apps` (a home's read asks each group's)
@@ -149,25 +141,12 @@ def _read(conn: sqlite3.Connection) -> Placement:
         payload = _payload(raw)
         if payload is None:
             continue
-        if kind in (GROUP, FOLDER, FILED):
+        if kind == GROUP:
             when = _seconds(at)
             for name in (payload.get("group"), payload.get("was")):
                 if isinstance(name, str) and name and when:
                     p.changed[name] = max(p.changed.get(name, 0.0), when)
-        folder = payload.get("folder")
-        folder = folder if isinstance(folder, int) else None
-        if kind == GROUP and ch is not None:
-            p.placed[ch] = (str(payload.get("group") or ""), folder)
-        elif kind == FOLDER and ch is None and isinstance(payload.get("id"), int):
-            fid = payload["id"]
-            p.top = max(p.top, fid)
-            if payload.get("gone"):
-                p.folders.pop(fid, None)
-            else:
-                p.folders[fid] = {k: payload.get(k) for k in ("id", "group", "parent", "name", "at", "closed")}
-        elif kind == FILED and ch is None and str(payload.get("item") or "").startswith((APP, PLACED)):
-            p.placed[payload["item"]] = (str(payload.get("group") or ""), folder)
-        elif kind == OPENED and instance:
+        if kind == OPENED and instance:
             made = payload.get("instance")
             if isinstance(made, dict) and made.get("gatherer"):
                 p.apps[instance] = str(made["gatherer"])
