@@ -3579,6 +3579,48 @@ As built (step 20c, phase 1: the glossary, "group" in code, the event type catal
   the home as the Sidebar reads it the same, a page's stream told of a new agent in 0.04-0.05 s before, in the window
   and after, the edit guard by its old path refusing as asked.
 
+As built (step 20c, phase 2: model/ the domain, one source each):
+
+- *The domain, a module per concept* (`galaxia/agents/model/`): agent.py (AgentId, Agent, Attachment, Driver, the
+  coordinator's role, the variables that tell an agent's shell its agent and platform, DEFAULT_HARNESS and
+  `harness_or_default`), group.py (Group, ALONE), scope.py, watch.py, event.py (Event, NewEvent), state.py (the
+  reducer's AgentState and its Memory -- 36 named fields, a snapshot's JSON keys unchanged -- StatusCode, Ask, Failing,
+  BackgroundTask, ContextSize), plain.py (the Base every domain and wire type has: `to_dict`, `from_dict`), ports.py
+  (application.py and contributions.py merged: what the platform gives the agent layer). types.py is the wire's, its
+  types the domain's where they are the same.
+- *The reducer's state is the domain's*: AgentState, its memory a Memory read by attribute (`m.queue`, not
+  `m["queue"]`); the snapshot kept in agent.db is the same JSON, read back by `from_dict`, and one an older reducer kept
+  is read again from the start, as before (`of_this_reducer`). First built with `dataclasses.replace` and `fields()` it
+  stepped 7.0 -> 10.5 us an event, and the home read with nothing kept took 5.6 -> 8.9 s; `Memory.copy` (a
+  shallow copy, as the dict's was) and each dataclass's fields named once made it 6.6 -> 6.6 us.
+- *One source each.* An agent by its id: the store's `agents.named` (a whole id or the id it was started under among
+  the sessions, then a whole id among the groups' agents, only then a start: phase 1's rule), which `Reacher.asker` and
+  the watches use, and `agents.aliases` (an id it was started under) for the scopes. The default harness: the model's
+  `harness_or_default`, read by every place that had a fallback of its own. The home's paths: `galaxia/core/home.py`
+  (the store's home.py and own.py merged; the agent layer's folder and database, the coordinator's instructions
+  file). Placement -- which group an agent is shown in -- is the view's (view/placement.py), coordination reading the
+  store's groups (`store/groups.py`'s `now`, `members_in`). AgentAPI's `Task` is `BackgroundTask` (the definition's
+  name; the wire and protocol 6 the same).
+- *Stopped on, for the user* (the plan and the code disagree):
+  - *An attachment, one source*: the store keeps one `attached` an agent, but an app instance attaches several agents
+    (the app host's instances, each with its agents): one field cannot say that. Left as it is.
+  - *An agent's harness, one field set by the store*: an agent started in a terminal (`ag claude`) has no store row,
+    only its log -- a single stored field means making rows for those, which changes the sessions the registry lists.
+    Done short of that: the default applied in one place, and an adopted agent's row given its log's harness.
+  - *The role, one source*: already so -- coordination's role record is written from the store's role.
+- *The same as before*, old (origin/main 2cdc2597) against new, on the live home's copy: every agent's status (539),
+  its reach and coordinators, GET /api/home but its path, what changed in the home after a write (12 parts), Chat's
+  view of the 40 sessions and their first pages: identical. The Python suite 1,955 OK (seven new:
+  tests/test_model_domain.py), ag_tests 1,285 OK.
+- *Measured*, old then new, alternating, the machine shared: the home read with nothing kept, warm, median of five,
+  9.7 / 8.7 s -> 7.3 / 7.2 s; an agent's start to a usable pane, median of ten a run, 14.9 / 13.9 / 17.2 ->
+  17.2 / 13.3 / 14.8 ms; Chat's view of the 40 sessions 21.2 -> 21.1 s.
+- *Live update*: as phase 1's, `galaxia restart --agents --context --hooks --web`, no page reload (AgentAPI 6).
+  Rehearsed as phase 1's: in the window the old service started an agent and a coordinator agent and their terminals
+  echoed; the restart (1.15 s) kept the supervisor and the agent's process, its terminal echoing and resized; a new
+  agent started and resized; the sessions, the ten agents' reach and the Sidebar's home the same; a page's stream told
+  of a new agent in 0.04-0.07 s before, in the window and after; the edit guard by its old path refusing as asked.
+
 #### Step 21: ag's code into the agent layer, the plan
 
 Decided by the user on 2026-11-30, part of step 21's release. The agreed layout (19b) has the context server, the
