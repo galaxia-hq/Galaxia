@@ -40,8 +40,8 @@ jobs:
       - uses: actions/setup-node@v4 # some tests run the page's code in Node
         with:
           node-version: "22"
-      - name: Galaxia installed, with the platform's dependencies
-        run: pip install -e ".[platform]"
+      - name: Galaxia installed, with the platform's dependencies and the checks' (pyright, tests/test_types.py)
+        run: pip install -e ".[platform,dev]"
       - name: Build the platform's page (its tests serve it)
         run: python -m application_layer.server.page_build
       - working-directory: tests

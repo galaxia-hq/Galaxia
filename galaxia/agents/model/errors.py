@@ -2,7 +2,7 @@
 and back. `details` are what the caller may show besides the message (a refused message's `box`: what the agent's
 message box holds that kept it from taking the message)."""
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Type
 
 
 class AgentAPIError(Exception):
@@ -18,7 +18,8 @@ class AgentAPIError(Exception):
 
     @staticmethod
     def from_dict(value: Dict[str, Any]) -> "AgentAPIError":
-        cls = {c.kind: c for c in (NotFound, Refused, Gone, Invalid)}.get(value.get("error"), AgentAPIError)
+        kinds: Dict[str, Type[AgentAPIError]] = {c.kind: c for c in (NotFound, Refused, Gone, Invalid)}
+        cls = kinds.get(str(value.get("error")), AgentAPIError)
         return cls(value.get("message", ""), value.get("details"))
 
 

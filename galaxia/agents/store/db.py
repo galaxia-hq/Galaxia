@@ -33,7 +33,7 @@ import sys
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Callable, Dict, Iterable, Iterator, Optional, Sequence, Set, Tuple, Union
+from typing import Any, Callable, Dict, Generator, Iterable, Iterator, List, Optional, Sequence, Set, Tuple, Union
 
 from galaxia.core import home
 from galaxia.core import home as own
@@ -70,13 +70,15 @@ TABLES: Dict[str, Table] = {}
 # is told by its path, device and inode, and by a token kept in it (`PRAGMA user_version`, set once, when it is 0): a
 # file deleted and made again at the same path can be given the same inode (Linux does), and a new one's schema
 # version can match the old one's, but a new file's token is 0 -- it is looked at again.
-_made: Dict[tuple, Tuple[int, Set[str]]] = {}
+_made: Dict[Tuple[Any, ...], Tuple[int, Set[str]]] = {}
 _lock = threading.Lock()
 
 
-def table(name: str, *statements: str, added: Iterable[Tuple[str, str]] = (), on_added=None,
-          actor: Optional[str] = None, merged: Optional[Merged] = None, on_move=None, discarded: bool = True,
-          tidy=None) -> Table:
+def table(name: str, *statements: str, added: Iterable[Tuple[str, str]] = (),
+          on_added: Optional[Callable[[sqlite3.Connection, str], None]] = None, actor: Optional[str] = None,
+          merged: Optional[Merged] = None,
+          on_move: Optional[Callable[[sqlite3.Connection, str, str, Sequence[str]], None]] = None,
+          discarded: bool = True, tidy: Optional[Callable[[sqlite3.Connection, str], None]] = None) -> Table:
     """The table `name` declared (module doc) -> it. ValueError for one naming a group (a `gatherer` column) that does
     not say what a merge does to it."""
     if not statements or name not in statements[0]:
@@ -85,7 +87,8 @@ def table(name: str, *statements: str, added: Iterable[Tuple[str, str]] = (), on
         raise ValueError(f"{name} names a group: say what a merge does to its rows (merged=MOVE, DROP, STAY or a function)")
     if isinstance(merged, str) and merged not in (MOVE, DROP, STAY):
         raise ValueError(f"{name}: merged is MOVE, DROP, STAY or a function")
-    owner = sys._getframe(1).f_globals.get("__name__", "")       # the module declaring it
+    caller = sys._getframe(1)  # pyright: ignore[reportPrivateUsage]
+    owner = str(caller.f_globals.get("__name__", ""))           # the module declaring it
     t = Table(name, tuple(statements), tuple(added), on_added, actor, merged, on_move, discarded, tidy, owner)
     TABLES[name] = t
     return t
@@ -105,7 +108,7 @@ def has(conn: sqlite3.Connection, name: str) -> bool:
 
 
 def columns(conn: sqlite3.Connection, name: str) -> Set[str]:
-    return {r[1] for r in conn.execute(f"PRAGMA table_info({name})")}
+    return {str(r[1]) for r in conn.execute(f"PRAGMA table_info({name})")}
 
 
 def read(rows: bool = False) -> Optional[sqlite3.Connection]:
@@ -119,7 +122,7 @@ def read(rows: bool = False) -> Optional[sqlite3.Connection]:
 
 
 @contextmanager
-def reading(rows: bool = False) -> Iterator[Optional[sqlite3.Connection]]:
+def reading(rows: bool = False) -> Generator[Optional[sqlite3.Connection], None, None]:
     """`read()`, closed after."""
     conn = read(rows)
     try:
@@ -145,7 +148,7 @@ def write(*tables: str, rows: bool = False, timeout: float = TIMEOUT) -> sqlite3
 
 
 @contextmanager
-def transaction(*tables: str, rows: bool = False, timeout: float = TIMEOUT) -> Iterator[sqlite3.Connection]:
+def transaction(*tables: str, rows: bool = False, timeout: float = TIMEOUT) -> Generator[sqlite3.Connection, None, None]:
     """`write(*tables)` in a transaction of its own (BEGIN IMMEDIATE): committed at the end, rolled back if it raises."""
     conn = write(*tables, rows=rows, timeout=timeout)
     try:
@@ -171,8 +174,8 @@ def prepare(conn: sqlite3.Connection, tables: Iterable[str]) -> None:
     key = (path(), st.st_dev, st.st_ino, token)
     version = conn.execute("PRAGMA schema_version").fetchone()[0]
     with _lock:
-        seen, done = _made.get(key, (None, set()))
-        done = set(done) if seen == version else set()
+        seen, done = _made.get(key, (None, set[str]()))
+        done = set(done) if seen == version else set[str]()
         wanted = [TABLES[t] for t in tables if t not in done]
     if not wanted:
         return
@@ -244,7 +247,7 @@ def move_actors(conn: sqlite3.Connection, group: str, to: str, actors: Sequence[
     if not actors:
         return
     marks = ", ".join("?" * len(actors))
-    changed = []
+    changed: List[Table] = []
     for t in list(_present(conn, within)):
         if t.on_move:
             t.on_move(conn, group, to, actors)
@@ -260,7 +263,7 @@ def move_actors(conn: sqlite3.Connection, group: str, to: str, actors: Sequence[
 def merge_group(conn: sqlite3.Connection, group: str, to: str, within: Optional[Sequence[str]] = None) -> None:
     """In `conn`'s transaction: every table's rows of the group `gatherer`, merged into `to`, as each says -- of the
     tables the modules of the packages `within` declared (None: every one) (module doc)."""
-    changed = []
+    changed: List[Table] = []
     for t in list(_present(conn, within)):
         if t.merged == MOVE:
             conn.execute(f"UPDATE {t.name} SET gatherer = ? WHERE gatherer = ?", (to, group))
@@ -276,7 +279,7 @@ def merge_group(conn: sqlite3.Connection, group: str, to: str, within: Optional[
 
 def discard_actor(conn: sqlite3.Connection, group: str, actor: str) -> None:
     """In `conn`'s transaction: every row kept of the actor `actor` of `gatherer`, gone (module doc)."""
-    changed = []
+    changed: List[Table] = []
     for t in list(_present(conn)):
         if t.actor and t.discarded:
             conn.execute(f"DELETE FROM {t.name} WHERE gatherer = ? AND {t.actor} = ?", (group, actor))

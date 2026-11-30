@@ -14,7 +14,7 @@ watch, typed in and out (the model's Watch):
 
 import sqlite3
 import time
-from typing import List, Optional
+from typing import Any, List, Optional
 
 from galaxia.agents.model.watch import Watch
 
@@ -54,10 +54,10 @@ def add(group: str, watcher: str, target: str, note: str = "", seen_running: boo
     """A new watch, waiting -> its number."""
     conn = _db()
     try:
-        return conn.execute("INSERT INTO watches (gatherer, watcher, target, note, created, seen_running) "
+        return int(conn.execute("INSERT INTO watches (gatherer, watcher, target, note, created, seen_running) "
                             "VALUES (?, ?, ?, ?, ?, ?)",
                             (group, watcher, target, note, time.time() if created is None else created,
-                             int(seen_running))).lastrowid
+                             int(seen_running))).lastrowid or 0)
     finally:
         conn.close()
 
@@ -87,7 +87,7 @@ def drop(n: int, watcher: str) -> bool:
         conn.close()
 
 
-def mark(n: int, **values) -> None:
+def mark(n: int, **values: Any) -> None:
     """Watch `n` changed: `seen_running`, `fired`, `outcome`, `group` (the model's names)."""
     if not values:
         return

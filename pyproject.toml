@@ -38,6 +38,9 @@ platform = [                     # the platform (`galaxia`): what the agent laye
     "wsproto>=1.2",          # those streams over one WebSocket per page, not a connection each (application_layer/server/api/ws.py)
 ]
 codex = ["openai-codex>=0.163"]   # codex/<model> as the Gatherer's LLM, on your Codex login (ag's CLIClient)
+dev = [                          # what the checks need beside the platform's: the agent layer's types (tests/test_types.py)
+    "pyright==1.1.414",
+]
 
 [project.urls]
 Source = "https://github.com/szeighami/Galaxia"
@@ -46,6 +49,15 @@ Source = "https://github.com/szeighami/Galaxia"
 galaxia = "application_layer.cli:main"   # the platform's command: start (the server), stop, restart, status, apps, ...
 ag = "ag.cli.main:main"                  # run a harness with the context manager (until step 21: `galaxia` alone)
 
+
+[tool.pyright]
+# The agent layer's types (DESIGN.md, "Step 20c", phase 4: no dicts past the store), checked by tests/test_types.py
+# with the `dev` extra's pyright: each part once it passes domain types alone, `strict` where the part allows (the
+# rest: pyright's standard checks). A part's exceptions are said in its files (`# pyright: ...`).
+pythonVersion = "3.11"
+include = ["galaxia/agents/model", "galaxia/agents/store"]
+strict = ["galaxia/agents/model", "galaxia/agents/store"]
+extraPaths = ["application_layer/interface", "application_layer/sdk"]
 
 [tool.setuptools.packages.find]
 # galaxia_interface, the contract between Galaxia and its apps, and galaxia_app, the library apps are written with, are

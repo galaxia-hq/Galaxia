@@ -15,7 +15,7 @@ writes this table: the agent layer asks these calls."""
 import json
 import sqlite3
 import time
-from typing import Dict, Optional
+from typing import Any, Dict, List, Optional, cast
 
 from galaxia.agents.model.types import Scope
 
@@ -33,13 +33,13 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS scopes (
 db.table(TABLE, SCHEMA)
 
 
-def _scope(every, groups, agents, label) -> Scope:
-    def names(raw) -> list:
+def _scope(every: Any, groups: Any, agents: Any, label: Any) -> Scope:
+    def names(raw: Any) -> List[str]:
         try:
-            got = json.loads(raw or "[]")
+            got: Any = json.loads(raw or "[]")
         except ValueError:
             return []
-        return [str(x) for x in got] if isinstance(got, list) else []
+        return [str(x) for x in cast(List[Any], got)] if isinstance(got, list) else []
     return Scope(all=bool(every), groups=names(groups), agents=names(agents), label=str(label or ""))
 
 

@@ -61,7 +61,7 @@ store.table("git_found", """CREATE TABLE IF NOT EXISTS git_found (
 ) WITHOUT ROWID""")
 
 
-def mark(conn, row_id: int) -> Optional[str]:
+def mark(conn: sqlite3.Connection, row_id: int) -> Optional[str]:
     """What row `row_id` of the database `conn` is open on is: when it was stored, its type and its channel; None: no
     such row."""
     r = conn.execute("SELECT inserted_at, event_type_id, ifnull(p_channel, '') FROM events WHERE row_id = ?",
@@ -69,7 +69,7 @@ def mark(conn, row_id: int) -> Optional[str]:
     return None if r is None else f"{r[0]}|{r[1]}|{r[2]}"
 
 
-def load(conn, db: str) -> Tuple[int, List[Found]]:
+def load(conn: sqlite3.Connection, db: str) -> Tuple[int, List[Found]]:
     """What is kept of the database `db` (`conn`, open on it): (the row it was read up to, what was found in it, in the
     order of its records) -- (0, []): nothing kept, or what is kept is of a database replaced since, or of other rules
     (module doc)."""
@@ -83,7 +83,7 @@ def load(conn, db: str) -> Tuple[int, List[Found]]:
                                   "WHERE db = ? AND row_id <= ? ORDER BY row_id", (db, r[0])).fetchall()
 
 
-def save(conn, db: str, last: int, found: List[Found], fresh: bool) -> bool:
+def save(conn: sqlite3.Connection, db: str, last: int, found: List[Found], fresh: bool) -> bool:
     """Keep what was found in the database `db` (`conn`, open on it) up to its row `last` -- `fresh`: in place of
     whatever is kept of it, else with it. False: not kept now (agent.db locked by another's write past WAIT seconds,
     or row `last` gone), for the caller to keep with the next."""

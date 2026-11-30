@@ -10,7 +10,13 @@ import dataclasses
 import enum
 import functools
 import typing
-from typing import Any, Dict, List, Tuple
+from typing import Any, Callable, Dict, FrozenSet, List, Mapping, Sequence, Tuple, cast
+
+
+#: A field's empty list or dict, made anew for each record (`field(default_factory=new_list)`): `list` and `dict`
+#: themselves, typed for the checks (a field's own type says what they hold).
+new_list = cast(Callable[[], List[Any]], list)
+new_dict = cast(Callable[[], Dict[Any, Any]], dict)
 
 
 class Base:
@@ -20,16 +26,19 @@ class Base:
         return _plain(self)
 
     @classmethod
-    def from_dict(cls, value: Dict[str, Any]):
+    def from_dict(cls, value: Dict[str, Any]) -> Any:
         return _typed(cls, value)
+
+
+_type_of = cast(Callable[[Any], Any], type)       # (a value's exact type, any)
 
 
 #: The values JSON holds as they are, by their exact type: most of what a large answer holds (the home's read).
 PLAIN_TYPES = frozenset((str, int, float, bool, type(None)))
 
 
-def _plain(value):
-    kind = type(value)                                     # the commonest first, by their exact type: the same answer
+def _plain(value: Any) -> Any:
+    kind = _type_of(value)                                 # the commonest first, by their exact type: the same answer
     if kind in PLAIN_TYPES:
         return value
     if kind is dict:
@@ -45,25 +54,27 @@ def _plain(value):
     if isinstance(value, enum.Enum):
         return value.value
     if isinstance(value, (list, tuple)):
-        return [_plain(v) for v in value]
+        return [_plain(v) for v in cast(Sequence[Any], value)]
     if isinstance(value, collections.abc.Mapping):
-        return {k: _plain(v) for k, v in value.items()}
+        return {k: _plain(v) for k, v in cast(Mapping[Any, Any], value).items()}
     return value
 
 
 @functools.lru_cache(maxsize=None)
-def _fields(kind) -> Tuple[Tuple[str, ...], Any]:
+def _fields(kind: Any) -> Tuple[Tuple[str, ...], Any]:
     """A dataclass's fields' names, in order, and its TAG, worked out once."""
-    return tuple(f.name for f in dataclasses.fields(kind)), getattr(kind, "TAG", None)
+    names: Tuple[str, ...] = tuple(f.name for f in dataclasses.fields(kind))
+    return names, getattr(kind, "TAG", None)
 
 
 @functools.lru_cache(maxsize=None)
-def _record(kind) -> Tuple[Dict[str, Any], frozenset]:
+def _record(kind: Any) -> Tuple[Dict[str, Any], FrozenSet[str]]:
     """A dataclass's fields' types and names, worked out once: a call's answer may hold thousands of its records."""
-    return typing.get_type_hints(kind), frozenset(f.name for f in dataclasses.fields(kind))
+    names: FrozenSet[str] = frozenset(f.name for f in dataclasses.fields(kind))
+    return typing.get_type_hints(kind), names
 
 
-def _typed(kind, value):
+def _typed(kind: Any, value: Any) -> Any:
     """`value`, as JSON gave it, made `kind` again."""
     if value is None or kind is Any:
         return value
@@ -72,9 +83,10 @@ def _typed(kind, value):
         inner = [a for a in args if a is not type(None)]
         if len(inner) == 1:
             return _typed(inner[0], value)
-        tagged = {getattr(a, "TAG", None): a for a in inner if dataclasses.is_dataclass(a)}
-        if isinstance(value, dict) and value.get("tag") in tagged:
-            return _typed(tagged[value["tag"]], value)
+        tagged: Dict[Any, Any] = {getattr(a, "TAG", None): a for a in inner if dataclasses.is_dataclass(a)}
+        said: Any = value
+        if isinstance(said, dict) and cast(Dict[str, Any], said).get("tag") in tagged:
+            return _typed(tagged[cast(Dict[str, Any], said)["tag"]], value)
         return value
     if origin in (list, List, collections.abc.Sequence):
         return [_typed(args[0], v) for v in value] if args else list(value)

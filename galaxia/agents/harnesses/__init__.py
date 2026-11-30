@@ -68,7 +68,7 @@ in ag/integrations); "ag's, and each call's own" -- ag's tokenizer, scaled by ho
 tokens ran over it.
 """
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from .base import (MODELS, USERS, Action, AnswerError, Box, Call, CallKind, Fact, Facts, Follower,  # noqa: F401 - the
                    Harness, InstructionsError, Kind, Named, Part, RenameError, SaveError, Shape, ToolCall, TrustError,
@@ -101,7 +101,7 @@ def get(name: Optional[str]) -> Optional[Harness]:
     return harness(name)
 
 
-def words(text: str, harness: Optional[str] = None) -> tuple:
+def words(text: str, harness: Optional[str] = None) -> Tuple[Kind, str]:
     """(the Kind, the user's words as they typed them) of a message's text in the user's name, its harness's wrappers
     taken off (Harness.words): `harness`'s, else whichever harness's wrapper it is in (they do not overlap)."""
     h = get(harness)

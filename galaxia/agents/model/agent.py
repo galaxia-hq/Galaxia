@@ -11,7 +11,7 @@ database per group: always).
 
 `session()` is the agent as AgentAPI's `session` and `sessions` give it, and as the application's contributions are
 asked with it: its columns under their names, its role and attachment as one `role` (an attachment as its JSON:
-roles.py's `role`), its group as `gatherer`.
+roles.py's `role`), its group as `gatherer` -- the wire's shape until step 20c's phase 5 types it.
 """
 
 import enum
@@ -83,8 +83,8 @@ class Agent:
 
     @classmethod
     def from_session(cls, s: Dict[str, Any]) -> "Agent":
-        """The agent AgentAPI's `session` gave as `s` (`session`'s inverse): its role taken apart (roles.py's `parse`),
-        the fields it lacks their defaults."""
+        """The agent AgentAPI's `session` gave as `s` (`session`'s inverse: the wire's, until step 20c's phase 5): its
+        role taken apart (roles.py's `parse`), the fields it lacks their defaults."""
         from .roles import parse
         role, attached = parse(s.get("role"))
         group = str(s.get("gatherer") or "")

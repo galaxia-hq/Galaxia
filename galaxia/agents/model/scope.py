@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import List
 
 from .agent import AgentId
-from .plain import Base
+from .plain import Base, new_list
 
 
 @dataclass
@@ -19,8 +19,8 @@ class Scope(Base):
     scopes by inclusion alone (coordination/scopes.py); what they stand for -- folders, groups of groups -- is the
     application's. None covering anything (`empty`): a coordinator agent over nothing."""
     all: bool = False
-    groups: List[str] = field(default_factory=list)
-    agents: List[AgentId] = field(default_factory=list)
+    groups: List[str] = field(default_factory=new_list)
+    agents: List[AgentId] = field(default_factory=new_list)
     label: str = ""
 
     def empty(self) -> bool:

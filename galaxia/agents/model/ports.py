@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar, Dict, List, Mapping, Optional, Protocol, Tuple, Union
 
 from .errors import Refused
-from .plain import Base
+from .plain import Base, new_dict
 from .types import Contributions, ToolServer
 
 
@@ -85,9 +85,9 @@ class AgentsMoved(Base):
     apps: Tuple[str, ...]       # the app instances that went with them, `group`'s now (by id)
     #: instances not moved but closed, each for `group`'s own one of its app (a group has one at most): {closed: kept}
     #: -- the agents that moved and used the closed one work with the kept one from now on
-    replaced: Mapping[str, str] = field(default_factory=dict)
+    replaced: Mapping[str, str] = field(default_factory=new_dict)
     #: of each instance closed, the agents it started among those that moved: their roles name the kept one already
-    own_agents: Mapping[str, Tuple[str, ...]] = field(default_factory=dict)
+    own_agents: Mapping[str, Tuple[str, ...]] = field(default_factory=new_dict)
 
 
 @dataclass(frozen=True)
@@ -99,8 +99,8 @@ class GroupMerged(Base):
     group: str
     agents: Tuple[str, ...]
     apps: Tuple[str, ...]
-    replaced: Mapping[str, str] = field(default_factory=dict)
-    own_agents: Mapping[str, Tuple[str, ...]] = field(default_factory=dict)
+    replaced: Mapping[str, str] = field(default_factory=new_dict)
+    own_agents: Mapping[str, Tuple[str, ...]] = field(default_factory=new_dict)
 
 
 GroupChange = Union[GroupMade, AgentsMoved, GroupMerged]
@@ -114,40 +114,50 @@ class Application(Protocol):
 
     def group_titles(self) -> Dict[str, str]:
         """{group: the user's title for it}, of the groups given one."""
+        ...
 
     def give_title(self, group: str, title: str) -> None:
         """The group called `title` by the user from now on, as an agent's `ag groups rename` asks ("" takes it back)."""
+        ...
 
     def saved(self, group: str) -> Dict[str, str]:
         """{agent: when it was saved}, of the group's agents the user saved for later -- each by the channel it was
         saved as: its own, or the one it was started under."""
+        ...
 
     def save(self, group: str, agent: str) -> None:
         """The agent saved for later, as the bookmark in the list saves one (kept from when it first was)."""
+        ...
 
     def unsave(self, group: str, agent: str) -> None:
         """The agent no longer saved for later."""
+        ...
 
     def tasks(self, group: str) -> Dict[str, Any]:
         """The group's tasks: {tasks: [{id, name}] (oldest first), tasked: {item: its task's id}} -- an item an agent's
         channel, or an app's instance as "app:<its id>"; a task is two items or more."""
+        ...
 
     # -- the apps
 
     def runs_apps(self) -> bool:
         """Whether apps run here at all (a platform serving): without, no app can move or be started."""
+        ...
 
     def apps(self) -> Dict[str, App]:
         """The apps the application runs, by name."""
+        ...
 
     def app_instances(self, group: str) -> List[AppInstance]:
         """The group's open app instances, as they were opened."""
+        ...
 
     def start_app_agent(self, app: str, group: str, cwd: str, harness: str, model: Optional[str],
                         name: Optional[str]) -> AppAgent:
         """A new instance of `app` (one that starts an agent of its own) on `cwd`, and its agent in `group`, on
         `harness` and `model`, named `name` (none: as the app names it), attached to it. Refused, nothing started, for
         what the app refuses."""
+        ...
 
     # -- told
 
@@ -157,11 +167,13 @@ class Application(Protocol):
         (or closed for the other group's own one, whose agents then use that), its saved marks, seen marks, avatars,
         tasks and task links moved; a group merged away, its title and the rest kept for it alone dropped. Refused for
         what the application could not do."""
+        ...
 
     def agent_discarded(self, group: str, agent: str) -> None:
         """An agent of `group` that never started, forgotten (AgentAPI's `discard`):
         the application's own records of it gone too -- its saved mark, seen mark, avatar, its place in a task -- as the
         agent layer's are by then."""
+        ...
 
 
 class NoApplication:
@@ -240,9 +252,11 @@ class ContributionsProvider(Protocol):
 
     def launch(self, session: Dict[str, Any]) -> Contributions:
         """What the session's agent is given at launch (module doc)."""
+        ...
 
     def listed(self, session: Dict[str, Any], server: ToolServer) -> Optional[float]:
         """When `server`, one `launch` gave the session, last listed its tools (epoch seconds); None: not yet."""
+        ...
 
 
 class _Nothing:

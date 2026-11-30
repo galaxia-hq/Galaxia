@@ -7,7 +7,7 @@ import enum
 from dataclasses import dataclass, field, fields
 from typing import Any, Dict, List, Optional
 
-from .plain import Base
+from .plain import Base, new_dict, new_list
 
 
 class StatusCode(str, enum.Enum):
@@ -42,7 +42,7 @@ class Ask(Base):
     id: str
     kind: AskKind
     text: str
-    options: List[Option] = field(default_factory=list)
+    options: List[Option] = field(default_factory=new_list)
 
 
 @dataclass
@@ -83,7 +83,7 @@ class Memory(Base):
     event_row: int = 0             # its row: what a call responds to
     conversation: Any = None       # the type of the conversation's newest event (what it is told aside)
     #: what the model answered since: {answer: {row, type (its last part's), ended, stop}}
-    answers: Dict[str, Any] = field(default_factory=dict)
+    answers: Dict[str, Any] = field(default_factory=new_dict)
     turned: int = 0                # the row of the newest call of a turn since then
     reads: int = 0                 # how many calls of its turns
     last_read: Any = None          # when the newest came
@@ -94,21 +94,21 @@ class Memory(Base):
     #: its newest calls, the newest last: [{id (its read: None until an answer or a failure names it), at, event (the
     #: newest event it could answer), failed, status, error, failed_at, failed_row, answered (some of its answer came),
     #: ended (all of it), done (a later call carried its answer back: no word of it is to come)}]
-    calls: List[Any] = field(default_factory=list)
+    calls: List[Any] = field(default_factory=new_list)
     followed: bool = False         # its harness's record followed by the hook
     opened: float = 0.0            # when a message last opened a turn, as the record says
     #: what it asked that is not settled: {call: {first, row, at, kind, async, call, text, options}}
-    asks: Dict[str, Any] = field(default_factory=dict)
-    settled: List[Any] = field(default_factory=list) # the asks settled, newest last
+    asks: Dict[str, Any] = field(default_factory=new_dict)
+    settled: List[Any] = field(default_factory=new_list) # the asks settled, newest last
     stop: Any = None               # how its record says its newest turn stopped: {how, at, error, status}
     #: its background tasks not ended: {task: {kind, label, started, output, event, event_at, written}}
-    tasks: Dict[str, Any] = field(default_factory=dict)
+    tasks: Dict[str, Any] = field(default_factory=new_dict)
     #: each task's output, as its first start said (a resumed agent's start may not)
-    outputs: Dict[str, Any] = field(default_factory=dict)
+    outputs: Dict[str, Any] = field(default_factory=new_dict)
     #: the messages its harness holds for its turn's end: {key: {words, at (queued)}}
-    queue: Dict[str, Any] = field(default_factory=dict)
+    queue: Dict[str, Any] = field(default_factory=new_dict)
     #: the user's newest messages stored, each [its words (as `said` compares them), at]
-    said_lately: List[Any] = field(default_factory=list)
+    said_lately: List[Any] = field(default_factory=new_list)
     answer_end: Any = None         # the newest answer's end: {row, stop}
     call_row: int = 0              # the row of its newest call of a turn
     said_row_any: int = 0          # the row of its newest message of the user's (a report too) or tool's output
@@ -134,8 +134,8 @@ class AgentState(Base):
     asking: Optional[Ask] = None
     failing: Optional[Failing] = None
     stopped: Optional[str] = None
-    queued: List[str] = field(default_factory=list)          # messages waiting for its turn to end
-    background: List[BackgroundTask] = field(default_factory=list)
+    queued: List[str] = field(default_factory=new_list)          # messages waiting for its turn to end
+    background: List[BackgroundTask] = field(default_factory=new_list)
     context: ContextSize = field(default_factory=ContextSize)
     recap: Optional[str] = None
     memory: Memory = field(default_factory=Memory)

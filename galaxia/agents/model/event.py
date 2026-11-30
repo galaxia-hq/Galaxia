@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, Optional
 
 from .agent import AgentId
+from .plain import new_dict
 
 
 @dataclass(frozen=True)
@@ -18,7 +19,7 @@ class Event:
     agent: Optional[AgentId]                   # its channel: None, every agent of its group's
     payload: Any = None
     text: Optional[str] = None                 # its readable words, as its writer gave them
-    properties: Dict[str, Any] = field(default_factory=dict)   # the rest it carries: cwd, kind, action, read_id, ...
+    properties: Dict[str, Any] = field(default_factory=new_dict)   # the rest it carries: cwd, kind, action, read_id, ...
 
 
 @dataclass(frozen=True)
@@ -29,4 +30,4 @@ class NewEvent:
     agent: Optional[AgentId] = None            # its channel
     text: Optional[str] = None
     tokens: Optional[int] = None
-    properties: Dict[str, Any] = field(default_factory=dict)
+    properties: Dict[str, Any] = field(default_factory=new_dict)

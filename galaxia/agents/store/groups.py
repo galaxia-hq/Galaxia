@@ -27,7 +27,7 @@ import json
 import os
 import sqlite3
 import threading
-from typing import Dict, List, Mapping, Optional, Set, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Set, Tuple, cast
 
 from galaxia.agents.store import merged as merges
 from galaxia.core import home as paths
@@ -40,7 +40,7 @@ from galaxia.agents.model.group import ALONE  # noqa: F401 - an agent on its own
 
 GROUP = event_types.GROUP                 # the record's event type
 
-_kept: Dict[tuple, Tuple[tuple, Dict[str, Optional[str]]]] = {}   # (database file) -> (its records' mark, their groups)
+_kept: Dict[Tuple[Any, ...], Tuple[Tuple[Any, ...], Dict[str, Optional[str]]]] = {}   # (database file) -> (its records' mark, their groups)
 _lock = threading.Lock()
 
 
@@ -48,19 +48,19 @@ def _missing(exc: sqlite3.OperationalError) -> bool:
     return str(exc).startswith(("no such table", "no such column"))
 
 
-def payload(raw) -> Optional[dict]:
+def payload(raw: Any) -> Optional[Dict[str, Any]]:
     """A `group` record's payload: {group, was, under, name, folder, ...}; None for one that is not an object."""
     try:
-        got = json.loads(raw) if isinstance(raw, str) else raw
+        got: Any = json.loads(raw) if isinstance(raw, str) else raw
     except ValueError:
         return None
-    return got if isinstance(got, dict) else None
+    return cast(Dict[str, Any], got) if isinstance(got, dict) else None
 
 
 #: The home's one database, read through one connection kept open (a new one parses the log's schema: half a
 #: millisecond, on every agent's read): (its file's path, device and inode, the connection, its `data_version` when its
 #: records were last read, what they said). `data_version` moves when another connection commits: unmoved, nothing new.
-_home: Optional[tuple] = None
+_home: Optional[Tuple[Tuple[str, int, int], sqlite3.Connection, Optional[int], Optional[Dict[str, Optional[str]]]]] = None
 _home_lock = threading.Lock()
 
 
@@ -82,7 +82,7 @@ def now() -> Dict[str, Optional[str]]:
             _home = (key, sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=8, check_same_thread=False),
                      None, None)
         key, conn, version, groups = _home
-        moved = conn.execute("PRAGMA data_version").fetchone()[0]
+        moved: int = conn.execute("PRAGMA data_version").fetchone()[0]
         if groups is not None and moved == version:
             return groups
         groups = of(conn)
@@ -161,7 +161,7 @@ def group_names(every: bool = False) -> List[str]:
     root = paths.groups_dir()
     if not os.path.isdir(root):
         return []
-    gone = set() if every else set(merges.stored())
+    gone: Set[str] = set() if every else set(merges.stored())
     return sorted(n for n in os.listdir(root)                 # a database, or a config: made, no session yet
                   if n not in gone and any(os.path.exists(os.path.join(root, n, f)) for f in ("context.db", "gatherer.toml")))
 
@@ -217,7 +217,7 @@ def launch_group(channel: str, group: str) -> str:
         was = p.get("was") or p.get("under")
         if was and not is_alone(str(was)):
             gone = merges.stored()
-            seen = set()
+            seen: Set[Any] = set()
             while was in gone and was not in seen:     # merged into another since: that one
                 seen.add(was)
                 was = gone[was]

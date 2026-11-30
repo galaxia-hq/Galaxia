@@ -2,6 +2,9 @@
 {"app": name, "key": instance id}, as JSON -- the application starts an agent for an app's instance with that role. The
 agent layer keeps the two apart (records.py: Agent's `role` and `attached`); `parse` takes one said so apart, and
 Agent.session() says them as one again. Standard library only."""
+# pyright: standard
+# (strict but here: an attachment as a role says it, a dict, is held as it is until the user decides where an agent's
+# attachment lives -- the agent layer, or the platform's app host: DESIGN.md, "Step 20c", phase 4)
 
 import json
 from typing import Optional, Tuple

@@ -20,10 +20,10 @@ Nothing else reads or writes this table (but `over`, above): the agent layer ask
 import json
 import sqlite3
 import time
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 from galaxia.agents.model.agent import Agent, Attachment
-from galaxia.agents.model.roles import role_of
+from galaxia.agents.model.roles import role_of  # pyright: ignore[reportUnknownVariableType] - held (roles.py)
 
 from . import db, groups, scopes
 from galaxia.core import home
@@ -83,8 +83,8 @@ def _stays(conn: sqlite3.Connection, group: str, to: str, actors: Sequence[str])
 db.table(TABLE, SCHEMA, added=ADDED, on_added=_added, actor="session_id", merged=db.MOVE, on_move=_stays)
 
 
-def _agent(r, recorded: Dict[str, Optional[str]]) -> Agent:
-    r = dict(r)
+def _agent(row: sqlite3.Row, recorded: Dict[str, Optional[str]]) -> Agent:
+    r: Dict[str, Any] = dict(row)
     app, instance = r.get("app"), r.get("app_instance")
     started_in = r["gatherer"]
     return Agent(id=r["session_id"], group=groups.group_of(recorded, r["session_id"], r.get("started_as")) or started_in,
@@ -122,7 +122,9 @@ def add(agent: Agent) -> Agent:
                      tuple(row.values()))
     finally:
         conn.close()
-    return get(agent.id)
+    made = get(agent.id)
+    assert made is not None, agent.id               # (its row, just made)
+    return made
 
 
 def get(agent_id: str) -> Optional[Agent]:
@@ -147,7 +149,7 @@ def every() -> List[Agent]:
     return [_agent(r, recorded) for r in rows]
 
 
-def change(agent_id: str, **values) -> Optional[Agent]:
+def change(agent_id: str, **values: Any) -> Optional[Agent]:
     """The agent's fields changed (CHANGES, the model's names; `attached` an Attachment or None) -> it after; None for
     one not kept."""
     unknown = set(values) - CHANGES
@@ -177,7 +179,7 @@ def attach(attachments: Iterable[Tuple[str, Optional[Attachment]]]) -> None:
             conn.executemany("UPDATE sessions SET app = ?, app_instance = ? WHERE session_id = ?", rows)
 
 
-def left_running(held: Iterable[str], at: Optional[float] = None) -> Tuple[List[str], set]:
+def left_running(held: Iterable[str], at: Optional[float] = None) -> Tuple[List[str], Set[str]]:
     """What a process from before left running -- starting, running, idle or in a terminal -- that is not `held` (the
     supervisor holds it on), stopped and kept as of `at`: (those ids, every agent's id)."""
     held = set(held)
@@ -201,13 +203,14 @@ def discard(conn: sqlite3.Connection, agent: Agent) -> None:
     scopes.forget(conn, agent.id)
 
 
-def aliases(rows: Iterable[dict]) -> Dict[str, str]:
+def aliases(rows: Iterable[Mapping[str, Any]]) -> Dict[str, str]:
     """{the id an agent was started under: its id} of the sessions `rows` that have one (`started_as`: a codex
     session's thread, as it was first named)."""
     return {r["started_as"]: r["session_id"] for r in rows if r.get("started_as")}
 
 
-def named(rows: Sequence[dict], ref: str, known: Iterable[str] = (), start: bool = True) -> Tuple[Optional[dict], bool]:
+def named(rows: Sequence[Mapping[str, Any]], ref: str, known: Iterable[str] = (),
+          start: bool = True) -> Tuple[Optional[Mapping[str, Any]], bool]:
     """The session of `rows` (sessions as the registry lists them) the id `ref` names -- the one rule for every match of
     an agent by its id (DESIGN.md, "Step 20c"): a whole id, or the id one was started under; else, `ref` a whole id
     among `known` (agents seen in the log, not run here), none of the sessions; only then, `start`, the start of one

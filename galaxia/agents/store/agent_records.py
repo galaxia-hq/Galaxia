@@ -26,7 +26,7 @@ import re
 import sqlite3
 import threading
 import time
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Kind
@@ -34,6 +34,11 @@ from galaxia.agents.store import db as store, log as agent_log
 from galaxia.core import home as paths
 from galaxia.core.log import query
 from galaxia.agents.model import event_types
+
+
+Fact = Tuple[str, Dict[str, Any]]       # a fact of the harness's record: its type, its payload
+FactRow = Tuple[int, str, Optional[str]]   # (row_id, its type, payload_json): a fact as `newest_facts` reads it
+EventRow = Tuple[Any, ...]                 # an event as `rows_of` keeps it (ROW_ID, ...)
 
 
 #: A call the harness hung up on before its answer was through, as ag's hook server reports it (its HUNG_UP: nginx's
@@ -61,13 +66,13 @@ PROMPT_SECONDS = 120.0         # one sent between turns: the same
 CHAT_SECONDS = 60.0            # one sent from Chat the harness has not had: shown as pending at most this long
 
 
-def replies(conn, channel: str, tables: Optional[set] = None) -> List[dict]:
+def replies(conn: sqlite3.Connection, channel: str, tables: Optional[Set[str]] = None) -> List[Dict[str, Any]]:
     """What the model answered that no call of the channel has carried back yet, oldest first, each {answer,
     received_at, type, payload_json, text, stop}: the answers recorded as they came (`reply_part`, `reply_end`) after
     the channel's newest event of the conversation -- the call that carries an answer back stores it as conversation,
     after it. `stop`: why its answer stopped (its `reply_end`'s), "streaming" while it has none; an answer that broke
     off as it streamed -- no end, and a turn's call since -- is left out."""
-    out = []
+    out: List[Dict[str, Any]] = []
     if "p_answer_id" not in agent_log.columns(conn, "events"):
         return out
     # (what is told the agent -- an app's or a stream's message, a change of its environment -- is no call carrying an
@@ -94,7 +99,7 @@ def replies(conn, channel: str, tables: Optional[set] = None) -> List[dict]:
     return out
 
 
-_SINCE: Dict[tuple, tuple] = {}   # (database, channel) -> (the newest row of the database then, its newest event of the
+_SINCE: Dict[Tuple[str, str], Tuple[int, int]] = {}   # (database, channel) -> (the newest row of the database then, its newest event of the
 _SINCE_LOCK = threading.Lock()    # conversation then)
 #: Rows (of every channel) a channel's newest event of the conversation is first looked for among, back from its newest
 #: row by their order (`_conversation_since`): where a session at work has it. Not there, a channel of few rows is read
@@ -102,7 +107,7 @@ _SINCE_LOCK = threading.Lock()    # conversation then)
 SINCE_BACK = 5_000
 
 
-def conversation_since(conn, channel: str) -> Tuple[int, int]:
+def conversation_since(conn: sqlite3.Connection, channel: str) -> Tuple[int, int]:
     """(The channel's newest event of the conversation -- not a record, nor what is told the agent: `replies` --, the
     database's newest row): kept (in memory, by the database's file), and read on from the newest row the last read
     saw, by the rows' own order, as `_newest`; read again where the database has fewer rows than then (made again), or
@@ -147,18 +152,20 @@ def conversation_since(conn, channel: str) -> Tuple[int, int]:
 
 #: (row_id, inserted_at, payload_json, p_read_id, p_kind, p_words, text): an event as `_rows_of` keeps it.
 ROW_ID, ROW_AT, ROW_PAYLOAD, ROW_READ, ROW_KIND, ROW_WORDS, ROW_TEXT = range(7)
-_ROWS: Dict[tuple, tuple] = {}    # (database, channel, type) -> (the newest row of the database then, its rows)
+_ROWS: Dict[Tuple[str, str, str], Tuple[int, Tuple[EventRow, ...]]] = {}    # (database, channel, type) -> (the newest row of the database then, its rows)
 _ROWS_LOCK = threading.Lock()
 
 
-def rows_of(conn, channel: str, name: str) -> tuple:
+def rows_of(conn: sqlite3.Connection, channel: str, name: str) -> Tuple[EventRow, ...]:
     """Every one of the channel's events of type `name` (few of a session's: its failed calls, its user's messages),
     oldest first, each (row_id, inserted_at, payload_json, p_read_id, p_kind, p_words, text) -- NULL for a column an
     older file lacks. Kept (in memory, by the database's file), and read on from the newest row the last read saw, by
     the rows' own order, as `_newest`; read by the channel's index again where the database has fewer rows than then
     (made again), or many more (NEWEST_NEAR)."""
     cols = agent_log.columns(conn, "events")
-    col = lambda c: f"e.{c}" if c in cols else "NULL"            # noqa: E731
+
+    def col(c: str) -> str:
+        return f"e.{c}" if c in cols else "NULL"
     path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
     top = query.high_water(conn)
     key = (path, channel, name)
@@ -199,7 +206,7 @@ def interrupts(rec: "Record") -> List[float]:
 ESC_FACTS = (event_types.MESSAGE_SENT, event_types.MESSAGE_QUEUED, event_types.MESSAGE_WITHDRAWN)
 
 
-def on_esc(facts: List[tuple], stops: List[float], said: str, failed_at: float, after: Optional[float],
+def on_esc(facts: List[Fact], stops: List[float], said: str, failed_at: float, after: Optional[float],
            until: float = float("inf")) -> Tuple[bool, bool]:
     """What Claude Code's record (`facts`, oldest first, of ESC_FACTS; `stops`: when it says the user interrupted a turn)
     says of a call hung up on (Esc) whose newest row is the user's message `said`, its hang-up stored at `failed_at`:
@@ -219,7 +226,7 @@ def on_esc(facts: List[tuple], stops: List[float], said: str, failed_at: float, 
         return False, False
     end = min([until] + [at for at, _ in sends if at > start])
     kept = any(start <= s < end for s in stops)
-    waiting = set()
+    waiting: Set[Any] = set()
     for t, f in facts:
         at = f.get("at")
         if t == "message_queued" and isinstance(at, (int, float)) and start <= at <= failed_at:
@@ -234,7 +241,7 @@ def on_esc(facts: List[tuple], stops: List[float], said: str, failed_at: float, 
 AGAIN_READ = 3
 
 
-def sent_again(conn, channel: str, row: int, words: str) -> bool:
+def sent_again(conn: sqlite3.Connection, channel: str, row: int, words: str) -> bool:
     """Whether the user's message of row `row` (its words `words`) was stored again as a newer row of the channel: the
     harness sent it again in another form (Claude Code's newline, joining it with the next message: to_events.py's
     `merged_key`), the old row left withdrawn -- among the next AGAIN_READ user messages."""
@@ -249,7 +256,7 @@ def sent_again(conn, channel: str, row: int, words: str) -> bool:
     return False
 
 
-def withdrawn_reads(conn, channel: str, tables: set, stops: List[float], read_id: Optional[int] = None) -> Dict[int, dict]:
+def withdrawn_reads(conn: sqlite3.Connection, channel: str, tables: Set[str], stops: List[float], read_id: Optional[int] = None) -> Dict[int, Dict[str, Any]]:
     """The calls hung up on whose events ag withdrew (`_withdrawn`), by their read (only `read_id`'s, if given): {said:
     the user's words of the newest user message among them that opened a turn (else None), said_row: its row, reached:
     what of the answer had reached the harness in words, as the hook server saw it relayed (its `call_failed`'s: "text",
@@ -269,7 +276,7 @@ def withdrawn_reads(conn, channel: str, tables: set, stops: List[float], read_id
         return {}
     harness = harness_in(conn, channel)
     words = "e.p_kind, e.p_words" if {"p_kind", "p_words"} <= agent_log.columns(conn, "events") else "NULL, NULL"
-    out: Dict[int, dict] = {}
+    out: Dict[int, Dict[str, Any]] = {}
     for read, row, typ, kind, said, text in conn.execute(
             f"SELECT w.read_id, e.row_id, t.name, {words}, e.text FROM _withdrawn w CROSS JOIN events e ON e.row_id = "
             f"w.row_id JOIN event_types t ON t.event_type_id = e.event_type_id WHERE ifnull(+e.{agent_log.CHANNEL}, '') = ? AND w.read_id "
@@ -281,7 +288,7 @@ def withdrawn_reads(conn, channel: str, tables: set, stops: List[float], read_id
             k, w = (kind, said) if kind and said is not None else harnesses.words(text or "", harness)
             if k == Kind.USER and w.strip():                 # the newest: the turns before it come first
                 r["said"], r["said_row"] = w.strip(), row
-    failed_at: Dict[int, float] = {}
+    failed_at: Dict[int, Optional[float]] = {}
     if out and "p_read_id" in agent_log.columns(conn, "events"):
         for read, raw, at in ((f[ROW_READ], f[ROW_PAYLOAD], f[ROW_AT]) for f in rows_of(conn, channel, "call_failed")
                               if f[ROW_READ] is not None and f[ROW_READ] >= min(out)):   # (kept, read on: in order)
@@ -310,7 +317,8 @@ def withdrawn_reads(conn, channel: str, tables: set, stops: List[float], read_id
     return out
 
 
-def taken_back(conn, channel: str, tables: set, rec: "Record", now: float) -> tuple:
+def taken_back(conn: sqlite3.Connection, channel: str, tables: Set[str], rec: "Record",
+               now: float) -> Tuple[Optional[Dict[str, Any]], Optional[float]]:
     """The message Claude Code put back in its input box, stopped (Esc) before any of its answer came: ({text (the user's
     words), at (when ag kept the hang-up), since (when ag read the call before: a key that stopped the turn typed after
     it, and nothing since, left the message in the box untouched -- sessions.py's `took_back`)}, None) -- the user's
@@ -339,7 +347,7 @@ def taken_back(conn, channel: str, tables: set, rec: "Record", now: float) -> tu
     return {"text": got["said"], "at": at, "since": since}, None
 
 
-def newest_reads(conn, channel: str, n: int) -> Optional[List[dict]]:
+def newest_reads(conn: sqlite3.Connection, channel: str, n: int) -> Optional[List[Dict[str, Any]]]:
     """The channel's `n` newest reads, newest first, each {read_id, read_at, row_id, real_tokens, error_status, error}:
     how its call failed, as the hook recorded it (`call_failed`, by its read). None in a file from before reads had
     channels."""
@@ -372,10 +380,10 @@ class Record:
         reports()         what each subagent answered, as its own record had it once it ended
     """
 
-    def __init__(self, facts: List[tuple] = ()):
+    def __init__(self, facts: Sequence[Fact] = ()):
         self.facts = list(facts)                        # [(type, payload)], oldest first
         self.followed = any(t == "session_file" for t, _ in self.facts)
-        self._settled: Dict[str, dict] = {}
+        self._settled: Dict[str, Dict[str, Any]] = {}
         self._results: Dict[str, str] = {}
         for t, f in self.facts:                         # the first word of each: the record's Esc before the call
             if t == "ask_settled" and f.get("call"):    # that carries the rejected result back
@@ -396,7 +404,7 @@ class Record:
                 if t == "task_ended" and f.get("path") and isinstance(f.get("report"), str) and f["report"].strip()}
 
 
-def facts_of(conn, channel: str, types=FACTS, n: int = FACTS_READ) -> List[tuple]:
+def facts_of(conn: sqlite3.Connection, channel: str, types: Sequence[str] = FACTS, n: int = FACTS_READ) -> List[Fact]:
     """The channel's newest `n` facts of `types`, oldest first: [(type, payload)] -- its tasks' activity apart, the newest
     ACTIVITY_READ of it, each in its place among the rest."""
     if agent_log.CHANNEL not in agent_log.columns(conn, "events"):
@@ -415,11 +423,11 @@ NEWEST_KEPT = 512             # reads of newest facts kept, the latest used last
 #: channel's of them) where those are fewer than half its rows, not by the channel's (every one of its rows read): a long
 #: session's first read. A channel of fewer rows: by its own, never through every channel's.
 NEWEST_BY_TYPE = 50_000
-_NEWEST: Dict[tuple, tuple] = {}   # (database, channel, types, n) -> (the newest row of the database then, its rows)
+_NEWEST: Dict[Tuple[str, str, Tuple[str, ...], int], Tuple[int, Tuple[FactRow, ...]]] = {}   # (database, channel, types, n) -> (the newest row of the database then, its rows)
 _NEWEST_LOCK = threading.Lock()
 
 
-def newest_facts(conn, channel: str, types: List[str], n: int) -> List[tuple]:
+def newest_facts(conn: sqlite3.Connection, channel: str, types: List[str], n: int) -> List[FactRow]:
     """The channel's newest `n` facts of `types`: [(row_id, type, payload_json)], the newest first. Kept (in memory, by
     the database's file): a read again reads only the rows after the newest the last read saw -- by the channel's
     index, every one of its events, else -- as ag only adds rows after the newest; read whole when the database has
@@ -463,7 +471,7 @@ def newest_facts(conn, channel: str, types: List[str], n: int) -> List[tuple]:
     return list(rows)
 
 
-def by_type(conn, channel: str, types: Sequence[str]) -> bool:
+def by_type(conn: sqlite3.Connection, channel: str, types: Sequence[str]) -> bool:
     """Whether the channel's events of `types` are read first by their type (the types' index: every channel's of
     them), not by the channel's index (every one of its rows read): a channel past NEWEST_BY_TYPE rows whose events of
     those types (every channel's) are fewer than half its rows -- each count by an index alone."""
@@ -480,18 +488,20 @@ def forget_newest(path: Optional[str] = None) -> None:
     with _NEWEST_LOCK:
         for key in [k for k in _NEWEST if path is None or k[0] == path]:
             del _NEWEST[key]
-    for kept, lock in ((_ROWS, _ROWS_LOCK), (_SINCE, _SINCE_LOCK)):
-        with lock:
-            for key in [k for k in kept if path is None or k[0] == path]:
-                del kept[key]
+    with _ROWS_LOCK:
+        for row_key in [k for k in _ROWS if path is None or k[0] == path]:
+            del _ROWS[row_key]
+    with _SINCE_LOCK:
+        for since_key in [k for k in _SINCE if path is None or k[0] == path]:
+            del _SINCE[since_key]
 
 
-def record_of(conn, channel: str) -> Record:
+def record_of(conn: sqlite3.Connection, channel: str) -> Record:
     """What the harness's own record of the channel's session says (`Record`), from its newest facts."""
     return Record(facts_of(conn, channel))
 
 
-def typed(conn, channel: str, now: Optional[float] = None) -> List[dict]:
+def typed(conn: sqlite3.Connection, channel: str, now: Optional[float] = None) -> List[Dict[str, Any]]:
     """What the user wrote to the session while it worked, and sent between turns, as its record says: [{text, at,
     sent, joins}], oldest first -- the messages queued and not sent yet (`sent` None), the ones sent from the queue in
     the last SENT_SECONDS (`sent`: when; ag may not have stored them yet), `joins` when sent as part of the turn it was
@@ -501,8 +511,10 @@ def typed(conn, channel: str, now: Optional[float] = None) -> List[dict]:
     sent or stored since -- in the last CHAT_SECONDS (`chat`: True, `sent` None); not a "/" command of the harness's,
     which it runs itself and may never send on (the page shows none pending)."""
     now = time.time() if now is None else now
-    queued: Dict[str, dict] = {}
-    prompts, chats, heard = [], [], []
+    queued: Dict[Any, Dict[str, Any]] = {}
+    prompts: List[Dict[str, Any]] = []
+    chats: List[Dict[str, Any]] = []
+    heard: List[Tuple[float, str]] = []
     for t, f in facts_of(conn, channel, ("message_queued", "message_sent", "message_withdrawn", "chat_sent"), MESSAGES_READ):
         if t == "chat_sent":
             if f.get("text") and not f["text"].startswith("/") and f.get("at") is not None and now - f["at"] <= CHAT_SECONDS:
@@ -538,16 +550,16 @@ def _said(text: Optional[str]) -> str:
     return " ".join(re.sub(r"^!\s*", "! ", (text or "").strip()).split())
 
 
-def answer_of(conn, channel: str) -> Optional[dict]:
+def answer_of(conn: sqlite3.Connection, channel: str) -> Optional[Dict[str, Any]]:
     """The newest answer the platform gave what the harness asks (its `answer_given`): {call, summary, expect, at}."""
     got = facts_of(conn, channel, ("answer_given",), 1)
     return {k: got[0][1].get(k) for k in ("call", "summary", "expect", "at")} if got else None
 
 
-_ANSWERS_READ: Dict[Tuple[str, str], Optional[dict]] = {}   # (database, channel) -> its stored answer, read once
+_ANSWERS_READ: Dict[Tuple[str, str], Optional[Dict[str, Any]]] = {}   # (database, channel) -> its stored answer, read once
 
 
-def answer_given(group: str, channel: str) -> Optional[dict]:
+def answer_given(group: str, channel: str) -> Optional[Dict[str, Any]]:
     """The session's newest stored answer (`answer_of`), read once for each: only this platform stores one, and it
     keeps the answers it gives since it started (sessions.py's `answered`, the session row's `answer`, which the
     caller takes first) -- so the stored one is only what came before, and it does not change. The home reads
@@ -571,12 +583,12 @@ def answer_given(group: str, channel: str) -> Optional[dict]:
 
 #: database -> (the newest row of its stored answers read, {channel: its newest stored answer}): every channel's, read on
 #: from that row (`answers_given`)
-_ANSWERS: Dict[str, Tuple[int, Dict[str, dict]]] = {}
+_ANSWERS: Dict[str, Tuple[int, Dict[str, Dict[str, Any]]]] = {}
 _ANSWERS_LOCK = threading.Lock()
 ANSWERS_KEPT = 64                                    # the most databases kept
 
 
-def answers_given(conn) -> Dict[str, dict]:
+def answers_given(conn: sqlite3.Connection) -> Dict[str, Dict[str, Any]]:
     """Every channel's newest stored answer in the database `conn`, as `answer_of` reads each ({channel: {call, summary,
     expect, at}}): by the type's index -- few rows, every channel's -- and kept, read on from the newest row read (a
     database with fewer rows than that, made again: from its start). Once a read of the home, for every session started
@@ -624,7 +636,7 @@ def typed_at(group: str, channel: str) -> Optional[float]:
 def result_of(group: str, channel: str, call: Optional[str]) -> Optional[str]:
     """The words of the tool's result for `call` once a call has carried it, None before."""
     conn = store.group_db(group) if call else None
-    if conn is None:
+    if conn is None or not call:
         return None
     try:
         if not agent_log.channels_kept(conn):
@@ -634,7 +646,7 @@ def result_of(group: str, channel: str, call: Optional[str]) -> Optional[str]:
         conn.close()
 
 
-def result_in(conn, channel: str, call: str, after: Optional[int] = None) -> Optional[str]:
+def result_in(conn: sqlite3.Connection, channel: str, call: str, after: Optional[int] = None) -> Optional[str]:
     """`_result`, on the database `conn` (one that keeps channels); `after`: among the rows after that one alone."""
     if after is None:
         # by the channel's index (BY_CHANNEL), not the type's: by the type, every tool's result in the home was searched
@@ -653,7 +665,7 @@ def result_in(conn, channel: str, call: str, after: Optional[int] = None) -> Opt
     return (r["text"] or agent_log.readable(r["payload_json"]) or "") if r else None
 
 
-def harness_in(conn, channel: str) -> Optional[str]:
+def harness_in(conn: sqlite3.Connection, channel: str) -> Optional[str]:
     """The harness the channel runs on: as its hook recorded it with its newest model call (`model_call`), or for a
     session from before, as its group's old tables were copied into records (`harness`); None: neither says."""
     said = newest_facts(conn, channel, ["model_call", "harness"], 1)     # (kept: read on from the newest row)

@@ -16,10 +16,11 @@ these are the agent layer's words for its rows.
 
 
 import json
+import sqlite3
 import sys
 import time
 from datetime import datetime, timezone
-from typing import Dict, Optional
+from typing import Any, Dict, List, Optional, Set, cast
 
 from galaxia.agents.model import event_types
 
@@ -51,8 +52,8 @@ TOLD = event_types.TOLD
 TOLD_SQL = ", ".join(f"'{t}'" for t in TOLD)
 
 
-def columns(conn, table: str) -> set:
-    return {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+def columns(conn: sqlite3.Connection, table: str) -> Set[str]:
+    return {str(r[1]) for r in conn.execute(f"PRAGMA table_info({table})")}
 
 
 #: What an actor's views answer before its group has stored anything: ag adds the channel's column
@@ -60,15 +61,15 @@ def columns(conn, table: str) -> set:
 NOTHING_YET = {"error": "Nothing stored yet. The session hasn't sent a message through ag."}
 
 
-def channels_kept(conn) -> bool:
+def channels_kept(conn: sqlite3.Connection) -> bool:
     return CHANNEL in columns(conn, "events")
 
 
-def tables(conn) -> set:
-    return {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+def tables(conn: sqlite3.Connection) -> Set[str]:
+    return {str(r[0]) for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
 
 
-def seconds(value) -> Optional[float]:
+def seconds(value: Any) -> Optional[float]:
     """Seconds since the epoch, from an ISO time or a number; None if neither."""
     if value is None:
         return None
@@ -83,8 +84,8 @@ def seconds(value) -> Optional[float]:
     return stamp.timestamp()
 
 
-def file_of(conn) -> str:
-    return conn.execute("PRAGMA database_list").fetchone()[2]
+def file_of(conn: sqlite3.Connection) -> str:
+    return str(conn.execute("PRAGMA database_list").fetchone()[2])
 
 
 HOME_SOURCE = ""                                     # the home's one database, as galaxia/agents/state/tail.py names it
@@ -97,15 +98,16 @@ def say(line: str) -> None:
         print(f"platform: {line}", file=sys.stderr, flush=True)
 
 
-def parsed(raw):
+def parsed(raw: Any) -> Optional[Dict[str, Any]]:
+    """A payload's JSON read: the object it holds; None for none, or not an object."""
     try:
-        got = json.loads(raw) if raw else None
+        got: Any = json.loads(raw) if raw else None
     except ValueError:
         return None
-    return got if isinstance(got, dict) else None
+    return cast(Dict[str, Any], got) if isinstance(got, dict) else None
 
 
-def kept(tables: set, alias: str = "e") -> str:
+def kept(tables: Set[str], alias: str = "e") -> str:
     """A condition on the events row `alias`: not one the harness took back (ag's `_withdrawn`: stored for a call it
     hung up on, and not sent again -- Claude Code put the user's message back in its input box). Nothing for a file
     from before ag kept them."""
@@ -117,17 +119,20 @@ def readable(payload_json: Optional[str]) -> str:
     message): the text and thinking of its content blocks (pi's, Claude Code's), a codex
     item's summary or content; the payload itself when there are none; "" for none at all."""
     try:
-        p = json.loads(payload_json) if payload_json else None
+        p: Any = json.loads(payload_json) if payload_json else None
     except ValueError:
         return payload_json or ""
     if not isinstance(p, dict):
         return payload_json or ""
-    words = []
+    got: Dict[str, Any] = cast(Dict[str, Any], p)
+    words: List[str] = []
     for key in ("content", "summary", "parts"):
-        for block in p.get(key) or [] if isinstance(p.get(key), list) else []:
+        blocks: List[Any] = got.get(key) or [] if isinstance(got.get(key), list) else []
+        for block in blocks:
             if isinstance(block, dict):
-                words += [block[k] for k in ("text", "thinking") if isinstance(block.get(k), str) and block[k].strip()]
+                b = cast(Dict[str, Any], block)
+                words += [b[k] for k in ("text", "thinking") if isinstance(b.get(k), str) and b[k].strip()]
     if words:
         return "\n\n".join(words)
-    has_blocks = any(isinstance(p.get(k), list) for k in ("content", "summary", "parts"))
-    return "" if has_blocks else payload_json
+    has_blocks = any(isinstance(got.get(k), list) for k in ("content", "summary", "parts"))
+    return "" if has_blocks else payload_json or ""

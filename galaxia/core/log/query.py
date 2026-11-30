@@ -29,7 +29,7 @@ properties.
 
 import contextlib
 import sqlite3
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 from urllib.parse import quote
 
 from . import schema
@@ -64,7 +64,7 @@ def has_table(conn: sqlite3.Connection, name: str) -> bool:
     return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone() is not None
 
 
-def columns(conn: sqlite3.Connection, table: str = "events") -> set:
+def columns(conn: sqlite3.Connection, table: str = "events") -> Set[str]:
     return {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
 
 

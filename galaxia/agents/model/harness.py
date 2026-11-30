@@ -7,6 +7,8 @@ hands it on (its `harness_info`). Standard library only."""
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional
 
+from .plain import new_dict
+
 
 @dataclass(frozen=True)
 class HarnessInfo:
@@ -24,8 +26,8 @@ class HarnessInfo:
     asks_shown_again: bool = True              # a terminal opened after it asked still asks it
     messages_answer_asks: bool = False         # a message answers what it asks (no keys for it)
     asks_recorded: bool = False                # its calls record what it asks
-    stopped_says: Dict[str, Any] = field(default_factory=dict)   # how its terminal says a turn stopped short
-    ask_says: Dict[str, Any] = field(default_factory=dict)       # how a reader answers what it asks
+    stopped_says: Dict[str, Any] = field(default_factory=new_dict)   # how its terminal says a turn stopped short
+    ask_says: Dict[str, Any] = field(default_factory=new_dict)       # how a reader answers what it asks
     reply_block: Optional[Dict[str, str]] = None                # a block its model writes that its terminal draws apart
     memory_folder: Optional[str] = None        # where it keeps its memory of a directory (a pattern of the path)
-    saves: Dict[str, Any] = field(default_factory=dict)          # what History can save where it reads it, by kind
+    saves: Dict[str, Any] = field(default_factory=new_dict)          # what History can save where it reads it, by kind

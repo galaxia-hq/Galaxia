@@ -28,10 +28,14 @@ Standard library only: the application layer imports these, and so does whatever
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from .agent import ACTOR_VAR, COORDINATOR, PLATFORM_VAR, AgentId, Driver  # noqa: F401 - AgentAPI's, named here
-from .plain import PLAIN_TYPES, Base, plain, typed  # noqa: F401
-from .scope import Covering, Scope  # noqa: F401
-from .state import Ask, AskKind, BackgroundTask, ContextSize, Failing, Option, StatusCode  # noqa: F401
+from .agent import AgentId, Driver
+from .agent import ACTOR_VAR as ACTOR_VAR, COORDINATOR as COORDINATOR  # AgentAPI's, named here
+from .agent import PLATFORM_VAR as PLATFORM_VAR
+from .plain import Base, new_dict, new_list
+from .plain import PLAIN_TYPES as PLAIN_TYPES, plain as plain, typed as typed
+from .scope import Covering as Covering, Scope as Scope
+from .state import Ask, BackgroundTask, ContextSize, Failing, StatusCode
+from .state import AskKind as AskKind, Option as Option
 
 Version = int      # a point in the `changes` feed; every command answers the one its effect appears at
 
@@ -43,8 +47,8 @@ class ActorState(Base):
     asking: Optional[Ask] = None
     failing: Optional[Failing] = None
     stopped: Optional[str] = None
-    queued: List[str] = field(default_factory=list)          # messages waiting for its turn to end
-    background: List[BackgroundTask] = field(default_factory=list)
+    queued: List[str] = field(default_factory=new_list)          # messages waiting for its turn to end
+    background: List[BackgroundTask] = field(default_factory=new_list)
     context: ContextSize = field(default_factory=ContextSize)
     recap: Optional[str] = None
 
@@ -102,10 +106,10 @@ class AgentNow(Base):
     stop: Optional[Dict[str, Any]] = None      # how its harness's record says the turn stopped, where that ended it
     failing: Optional[Dict[str, Any]] = None
     asking: Optional[Dict[str, Any]] = None
-    background: List[Dict[str, Any]] = field(default_factory=list)
+    background: List[Dict[str, Any]] = field(default_factory=new_list)
     taken_back: Optional[Dict[str, Any]] = None   # the message Esc took back into its harness's box: {text, at, since}
-    queued: List[str] = field(default_factory=list)          # the runtime's queue for its terminal
-    sent: List[Dict[str, Any]] = field(default_factory=list)  # the messages sent from Chat, as the runtime had each
+    queued: List[str] = field(default_factory=new_list)          # the runtime's queue for its terminal
+    sent: List[Dict[str, Any]] = field(default_factory=new_list)  # the messages sent from Chat, as the runtime had each
     ended: float = 0.0                         # when the runtime's process for it last ended (0: never)
     terminal: AgentTerminal = field(default_factory=AgentTerminal)
     harness: Optional[str] = None              # the harness it runs on, as its calls named it (None: none named)
@@ -116,8 +120,11 @@ class AgentNow(Base):
     def from_record(cls, group: str, record: Dict[str, Any]) -> "AgentNow":
         """The agent's record as the home lists it (view/home.py's: its `status` and the rest, its `state` -- the state's
         own words -- and its `session`, the runtime's row) as an AgentNow: what the agent layer answers of it and what
-        the application makes of the home it reads, the same."""
-        state, s = record.get("state") or {}, record.get("session") or {}
+        the application makes of the home it reads, the same. (The wire's: the platform makes one of a home's record
+        too, until step 20c's phase 5 types the home.)"""
+        state: Dict[str, Any] = record.get("state") or {}
+        s: Dict[str, Any] = record.get("session") or {}
+        queued: List[Any] = s.get("queued") or []
         status = str(record.get("status") or "idle")
         return cls(agent=str(record["channel"]), group=group, status=status,
                    code=StatusCode(state.get("code") or _CODES.get(status, "idle")),
@@ -125,7 +132,7 @@ class AgentNow(Base):
                    stopped=record.get("stopped"), cut_off=state.get("cut_off"), cut=state.get("cut"),
                    stop=state.get("stop"), failing=record.get("failing"), asking=record.get("asking"),
                    background=list(record.get("background") or []), taken_back=record.get("taken_back"),
-                   queued=[str(q) for q in s.get("queued") or []], sent=list(s.get("sent") or []),
+                   queued=[str(q) for q in queued], sent=list(s.get("sent") or []),
                    ended=float(s.get("ended") or 0.0),
                    terminal=AgentTerminal(open=bool(s.get("terminal")), shown=s.get("shown"), box=s.get("box"),
                                           stopped_at=s.get("stopped_at"), typed=s.get("typed")),
@@ -164,17 +171,17 @@ class Hook(Base):
 class PollerSpec(Base):
     name: str
     module: str                                # "package.module:Class", loaded as ag loads its plugins
-    args: Dict[str, Any] = field(default_factory=dict)
+    args: Dict[str, Any] = field(default_factory=new_dict)
 
 
 @dataclass
 class Contributions(Base):
     """What the application layer gives the agents it starts: its tools, its hooks, what their instructions say of it,
     and its pollers for ag."""
-    tools: List[ToolServer] = field(default_factory=list)
-    hooks: List[Hook] = field(default_factory=list)
+    tools: List[ToolServer] = field(default_factory=new_list)
+    hooks: List[Hook] = field(default_factory=new_list)
     instructions: str = ""
-    pollers: List[PollerSpec] = field(default_factory=list)
+    pollers: List[PollerSpec] = field(default_factory=new_list)
 
 
 @dataclass
@@ -224,7 +231,7 @@ class Change(Base):
     v: Version
     kind: str                                  # "agent", "group", "job"
     id: str
-    set: Dict[str, Any] = field(default_factory=dict)
+    set: Dict[str, Any] = field(default_factory=new_dict)
     deleted: bool = False
 
 
@@ -246,10 +253,10 @@ class Event(Base):
     agent: Optional[AgentId]
     text: Optional[str]
     payload: Any = None
-    properties: Dict[str, Any] = field(default_factory=dict)   # kept beside it by ag: its channel, an app's own, ...
-    parts: List[Dict[str, Any]] = field(default_factory=list)  # a conversation's event as its harness's rules read it
-    cut: List[Cut] = field(default_factory=list)               # where `events` cut its bodies to a preview
-    reading: Dict[str, Any] = field(default_factory=dict)      # a record's, read with `events`' cwd: a file touch's
+    properties: Dict[str, Any] = field(default_factory=new_dict)   # kept beside it by ag: its channel, an app's own, ...
+    parts: List[Dict[str, Any]] = field(default_factory=new_list)  # a conversation's event as its harness's rules read it
+    cut: List[Cut] = field(default_factory=new_list)               # where `events` cut its bodies to a preview
+    reading: Dict[str, Any] = field(default_factory=new_dict)      # a record's, read with `events`' cwd: a file touch's
 
 
 @dataclass
@@ -284,8 +291,8 @@ class EventPage(Base):
     more: bool = False
     newest: int = 0
     remade: bool = False
-    withdrawn: List[Withdrawn] = field(default_factory=list)
-    reads: List[Read] = field(default_factory=list)
+    withdrawn: List[Withdrawn] = field(default_factory=new_list)
+    reads: List[Read] = field(default_factory=new_list)
     reads_next: int = 0
     reads_more: bool = False
 
