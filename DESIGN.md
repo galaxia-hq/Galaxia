@@ -3502,7 +3502,7 @@ Each phase lands green, with no change anyone sees:
 3. `view/`, and AgentAPI's reads through it; `history.py` to Chat's backend.
 4. Folders out, scopes in (the platform's side and `set_scope`). Done (below, as built).
 5. `log/data.py` split and gone; `coordination/` split by direction. Done (below, as built).
-6. `service.py`'s wiring; the layering test strict.
+6. `service.py`'s wiring; the layering test strict. Done (below, as built).
 
 Checked black-box: AgentAPI against its data description; Chat's replay tests (identical views); the browser tests;
 the Sidebar's and `galaxia actors`' tests; measured, no slower: the home read, Chat's first open and its updates, an
@@ -3802,6 +3802,64 @@ As built (step 19b, phase 5: log/data.py split by concern, coordination split by
 - *Live update*: `galaxia restart --agents --context --hooks --web`, the supervisor unchanged; AgentAPI's protocol stays
   6 (the definition's words only: "data.py's" made the modules'). A pull leaves `galaxia/agents/log/`'s
   `__pycache__` behind: harmless, nothing imports it. Rehearsed with phase 6 (below).
+
+As built (step 19b, phase 6: the service's wiring, the layering test strict):
+
+- *service.py builds the parts and wires them*: `build(live_updates, contributions, application)` (api/local/side.py's,
+  moved: side.py is gone) makes the hub, the call log (the view's reads.py CallLog), Kept, the runtime's registry --
+  given what a coordinator agent is told (coordination's scopes.py `instructions`) -- and Coordination, given its
+  records of agents (the view's Records, each read given the state follower once it runs and the application's
+  titles of groups); `start_watching(parts)` and `shutdown(parts)` (api/local/lifecycle.py's, moved) start and stop
+  what follows ag -- the log service's feed, ag's doorbell, the fallback, the state follower, an older gatherer's
+  tables -- and flip the process's two switches through their own modules' calls (runtime/actions.py's `keep`, the
+  view's home_index.py `keep`; launch.py's `serve_at` for where the platform serves). The daemon calls them; so does a
+  platform with the agent layer in its own process (api/local's `build`, `start_watching`, `shutdown`, which ask the
+  service: the one import of it from AgentAPI, the in-process mode's).
+- *No module-level wiring*: gone are `data.GROUP_TITLES` (the application's titles, set into the view's module at
+  build: now each read of the home is given them, the view's home.py `Given`), follow.py's `_started` (the follower a
+  read of the home found through the state module: now each read is given it -- AgentAPI's reads by the parts'
+  `follower`, coordination's by its Records, the replay tool its own), and the attributes the api set in the runtime
+  and the view (`actions.ENABLED`, `home_index.KEEP`, `launch.PLATFORM`: set by their own modules' calls, from the
+  service). A closed follower is given to no read (`states` skips one stopping), as `_started` was cleared at close.
+- *tests/test_layers.py strict* (AgentPartsTest): no cycle between runtime, state, coordination and context (the
+  graph now: coordination -> runtime -> state -> store, context -> runtime; the view and AgentAPI over them); the
+  doing side (model, store, harnesses, runtime, state, coordination, context) imports neither the view nor AgentAPI;
+  every module of galaxia/agents/ in one of the parts or service.py; the parts (Sessions, Coordination, RingsHub,
+  Kept, CallLog, Follower, Listener, Fallback, LogFollower, Records) made in service.py alone (listed: the replay
+  tool's own follower, AgentAPI-over-nothing's own for `state`); no module but service.py sets another module's
+  attribute (listed: the replay tool's read-only guard); the list's folders named nowhere (listed: the log's `folder`
+  and `filed` record types, read as no conversation until step 21 moves them out of the log, and the `folder` field
+  `ag actors` gives each actor, None here, the platform's to fill). Nothing imports AgentAPI but service.py (as
+  before), the model imports the standard library alone (as before). And galaxia/utils/ (step 20's first part, not
+  made yet: an absent package passes): a utility imports nothing of Galaxia but other utilities; the supervisor of
+  Galaxia only galaxia.utils.terminal and galaxia.utils.processes, which import the standard library alone. Nothing
+  moved there: step 20 moves harnesses/shell.py, screen.py, processes.py, runtime/ptys.py, file_touches/watch.py and
+  the stamped.py copies, each still where it was.
+- *The same as before*, old (origin/main bdbca740) against new (phases 5-6), on the read-only copy of the live home
+  (each comparison's two runs back to back: the copy is written by the measurements' folders.file and the coordinator
+  agents' role records): every agent's `ag actors list --all` and `coordinators` (539) and GET /api/home (18
+  groups), the same; Chat's view of the 40 sessions and AgentAPI's first page of each one's events, the same. The
+  Python suite (1,878 tests) OK but the three timing tests that fail under load and pass alone (phase 5's), and
+  test_local_api_organization's folder close, whose expectation named the home read's arguments (now given what the
+  read is given: fixed); the whole browser suite in Chromium, 349 of 350 -- groups-nested.spec.ts:86 (a folder's box
+  after a click, waited 5 s) failed once under load and passed three times alone; the front end's typecheck and lint
+  clean (no TypeScript changed in either phase); no app repository calls anything changed.
+- *Measured* (the same tools, one round each, old then new, the machine's load down to 3.5-5): the home read with
+  Kept warm 39 -> 36 ms (median of five), its first 9.4 -> 5.9 s; with nothing kept, the states replayed once, warm
+  10.9 -> 6.4 s (min 7.2 -> 4.3); the part phase 5 changed alone 6.3 -> 4.5 s (min 5.6 -> 2.5; the same digest); an
+  agent's `ag actors list --all` and `coordinators` through the platform 851 / 924 -> 920 / 879 ms (median of 120,
+  two runs each, interleaved). The wiring itself costs nothing a read sees: a dataclass of two fields handed down.
+- *Live update*: `galaxia restart --agents --context --hooks --web`, the supervisor unchanged, no page reload needed
+  (no TypeScript, no system-tier call, no AgentAPI call changed: the definition's words only, protocol 6). Rehearsed
+  (scratchpad 19b-5/rehearse/rehearse.py, out56.json: phase 4's, with the edit guard by its old path): origin/main as
+  the live checkout has it (bdbca740) started on a scratch merged home -- two groups, folders in a group, a folder of
+  both, coordinator agents over a folder in each group, a group, the folder of groups and everything, made with the
+  Sidebar's own calls -- and an agent in a terminal; the tree replaced in place by phases 5-6 (rsync as a pull does:
+  `galaxia/agents/log/`'s `__pycache__` left behind, harmless) and only the one restart run (1.3 s): the supervisor and
+  the agent's process the same, its terminal echoing, the sessions the same, AgentAPI 6 on both sides, all ten agents'
+  reach and the coordinator agents over and under them the same 2.2 s after the restart began, the home as the Sidebar
+  reads it the same, the edit guard run by its old path (agent_layer/runtime/edit_guard.py) refusing as the platform
+  said.
 
 ### Apps: the contract (protocol 1.3)
 
