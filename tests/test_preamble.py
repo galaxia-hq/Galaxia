@@ -21,7 +21,7 @@ from ag.ag_harness import home as ag_home  # noqa: E402
 from ag.ag_harness.server import serve  # noqa: E402
 from ag.ag_harness.server.__main__ import server_for  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.view import reads as view_reads
 from galaxia.agents.store import home as platform_home  # noqa: E402
 from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.call_ag import preamble_of  # noqa: E402
@@ -70,10 +70,10 @@ class StoredTest(HomeBase):
         first, = self.ask({"op": "rewrite", "gatherer": "s", "properties": {"channel": "c1"},
                            "events": codex.to_events([DEV, user("q", 1)]), "preamble": pre})
         self.ask({"op": "measured", "gatherer": "s", "read_id": first["read_id"], "tokens": 5000})
-        c = data.context("s", first["read_id"])
+        c = view_reads.context("s", first["read_id"])
         self.assertEqual([p["name"] for p in c["preamble"]], ["instructions"])
         self.assertEqual(c["not_counted"], 5000 - c["tokens"] - c["preamble"][0]["tokens"])
-        a = data.agent("s", "c1", [])
+        a = view_reads.agent("s", "c1", [])
         self.assertEqual(a["reads"][0]["preamble_tokens"], c["preamble"][0]["tokens"])   # in the chart's count too
         u = a["usage"]
         self.assertIn("Harness preamble", {e["group"] for e in u["entries"]})

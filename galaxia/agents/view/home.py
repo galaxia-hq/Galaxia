@@ -2,20 +2,43 @@
 read -- what the platform folds its own records into for the page (its folders, avatars, what the reader saw) -- and the
 same written into a page with no server.
 
-    agents(registry, known, app_record_types)   every group and its agents (data.py's `home`), read with no change of
-                                                groups half made (groups.py's `settled`); with each group, the records
-                                                of `app_record_types` the app host kept of its instances
-    snapshot(app_record_types)                  the agents' part of a page with no server (data.py's `snapshot`)
+    agents(registry, known, app_record_types)   every group and its agents (`home`), read with no change of groups
+                                                half made (the store's groups.py `settled`); with each group, the
+                                                records of `app_record_types` the app host kept of its instances
+    home(started, kept, app_record_types)       the same, of the sessions `started`
+    actors(group, channels, started), gatherer_actors(group, started)
+                                                some agents of a group, or all of them, as the home lists them: read
+                                                for them alone
+    agent_now(registry, group, agent), home_records(registry, group, agents)
+                                                AgentAPI's: one agent's now, some agents' records
+    Kept                                        the home's agents kept between reads (home_index.py's index of each
+                                                database, caught up from the rows written since)
+    snapshot(app_record_types)                  the agents' part of a page with no server
 
-`known`: the agents kept between reads (data.py's Kept), the agent service's; None, read whole.
+An agent is a channel of a group: one harness session (codex's thread, Claude Code's session, ...), some of them
+started from the page (the runtime's sessions); which harness, as its hook recorded it with each call. Its record --
+each read's size, its name, what it was last asked, its recap, its latest activity (`last`: its newest call, or an
+answer recorded as it came -- not the events a side call of the harness stores) -- is the view's agents.py `agents_of`
+(the database read by its SQL) or home_index.py's (kept, read on); its status, status.py's `with_states`.
+
+`known`: the agents kept between reads (Kept), the agent service's; None, read whole -- each database once, every group
+taking its members of it.
 """
 
+import os
 import sqlite3
-from typing import Any, Dict, Optional, Sequence
+import time
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from galaxia.agents.coordination import groups
-from galaxia.agents.log import data
-from galaxia.agents.model.errors import Refused
+from galaxia.agents import harnesses
+from galaxia.agents.coordination import scopes
+from galaxia.agents.model import status as status_words
+from galaxia.agents.model.errors import NotFound, Refused
+from galaxia.agents.model.types import AgentId, AgentNow
+from galaxia.agents.runtime import answers, sessions
+from galaxia.agents.state import live, records as agent_records
+from galaxia.agents.store import db as store, groups as store_groups, home as paths, log as agent_log, placement
+from galaxia.agents.view import agents as view_agents, parts as view_parts, reads as view_reads, status as view_status
 
 from . import agents as who
 
@@ -23,11 +46,376 @@ from . import agents as who
 def agents(registry, known, app_record_types: Sequence[str] = ()) -> Dict[str, Any]:
     """Refused: the platform's database stayed locked (sqlite's OperationalError), the home not read now."""
     try:
-        with groups.settled():
-            return data.home(who.sessions(registry), known, app_record_types)
+        with store_groups.settled():
+            return home(who.sessions(registry), known, app_record_types)
     except sqlite3.OperationalError as exc:
         raise Refused(str(exc)) from exc
 
 
-def snapshot(app_record_types: Sequence[str] = ()) -> Optional[Dict[str, Any]]:
-    return data.snapshot(app_record_types)
+GROUP_TITLES: Callable[[], Dict[str, str]] = dict   # the user's titles of groups, {group: title}: the application's,
+#                                                   given at build (galaxia/agents/model/application.py's `group_titles`)
+
+
+def _made(gatherer: str) -> Optional[float]:
+    """When the gatherer's config was written: when it was made, for one no session has run in yet."""
+    try:
+        return os.path.getmtime(os.path.join(paths.gatherer_dir(gatherer), "gatherer.toml"))
+    except OSError:
+        return None
+
+
+def _policy(gatherer: str) -> Optional[str]:
+    try:
+        with open(os.path.join(paths.gatherer_dir(gatherer), "gatherer.toml"), encoding="utf-8") as fh:
+            for line in fh:
+                if line.strip().startswith("policy"):
+                    return line.split("=", 1)[1].strip().strip('"')
+    except OSError:
+        pass
+    return None
+
+
+def _hook_servers() -> List[dict]:
+    try:
+        return paths.hook_servers()
+    except Exception:  # noqa: BLE001 - the platform shows what it can
+        return []
+
+
+def home(started: Optional[List[dict]] = None, kept: Optional["Kept"] = None,
+         app_record_types: Sequence[str] = ()) -> dict:
+    """Every gatherer and its agents, each newest created first (`created`: its first event), and
+    the hook servers ag started, and what each harness is (`harness_info`). With each gatherer read, the records of
+    `app_record_types` the app host kept of its app instances (`app_records`, as the function of that name reads
+    them), which the application reads their state from. What is the reader's own -- the gatherers they hid and
+    named, the actors they saved, put in tasks and last looked at, the folders they keep them in, the apps'
+    notifications, the avatars -- is the application's, which folds it in (application_layer/server/views/home.py).
+    `started` is the sessions started from the page (sessions.py's `list`; else its table, read):
+    each one's agent carries it as `session`, and one with no events yet -- its gatherer perhaps
+    not made yet -- is listed all the same. `kept`: the agents as read before, read again only as far as
+    they changed (`Kept`); else every agent is read."""
+    now = time.time()
+    gatherers = []
+    started = sessions.stored() if started is None else started
+    named: Dict[str, Dict[str, dict]] = {}   # the names of sessions started here with no message yet, which `_agents` lists not
+    theirs: Dict[str, set] = {}          # each group's sessions started here
+    stored: Dict[str, Dict[str, dict]] = {}   # and its stored answers (`answers_given`)
+    for s in started:
+        theirs.setdefault(s["gatherer"], set()).add(s["session_id"])
+    read = _Reading()
+    try:
+        place = read.placement()
+        lone = place.alone()             # each actor on its own: a group of one, listed as one (`alone`)
+        names = store_groups.gatherer_names() + lone
+        for name in names:
+            try:
+                conn = read.conn(name)
+            except sqlite3.Error as exc:
+                gatherers.append({"name": name, "policy": _policy(name), "error": str(exc), "agents": [], "last": None})
+                continue
+            if conn is None:             # made (`ag new`), no session has run in it yet
+                gatherers.append({"name": name, "policy": _policy(name), "agents": [], "last": None})
+                continue
+            try:
+                agents = kept.agents(conn, name, now) if kept is not None else read.agents(conn, name, now)
+                if theirs.get(name, set()) - {a["channel"] for a in agents}:
+                    named[name] = read.names(conn)
+                if name in theirs:
+                    stored[name] = read.answers(conn)
+                records = read.app_records(conn, name, app_record_types)
+            except sqlite3.Error as exc:
+                gatherers.append({"name": name, "policy": _policy(name), "error": str(exc), "agents": [], "last": None})
+                continue
+            gatherers.append({"name": name, "policy": _policy(name), "agents": agents, "app_records": records,
+                              "last": max((a["last"] or 0 for a in agents), default=0) or None,
+                              **({"alone": True} if name in lone else {})})
+    finally:
+        read.close()
+    with_started(gatherers, started, now, named, newest=kept is not None, stored=stored)
+    changes = dict(place.changed)        # when what each holds last changed: an actor or a folder moved in or out, ...
+    for g in gatherers:
+        if g["name"] in changes:
+            g["changed"] = changes[g["name"]]
+    # an actor on its own with nothing to list: one started on its own, its record in, then forgotten before its first
+    # message (sessions.py's `discard`) -- its group of one stays named in the database, but holds no one
+    gatherers = [g for g in gatherers if not (g.get("alone") and not g["agents"])]
+    wakes = {}                           # the actors whose status changes at a time of their own, with nothing written
+    running = {}                         # and the processes seen running: watched, rung once one ends (`Kept`)
+    for g in gatherers:
+        for a in g["agents"]:
+            wake, process = a.pop("wake", None), a.pop("watch", None)
+            if wake:
+                wakes[(g["name"], a["channel"])] = wake
+            if process:
+                running[(g["name"], a["channel"])] = process
+    live.wake_at(wakes)
+    if kept is not None:
+        live.watch_processes(running)
+    for g in gatherers:                  # when it was made: its first event, else its config's time
+        g["created"] = min((a["created"] for a in g["agents"] if a.get("created")), default=None) or _made(g["name"])
+    gatherers.sort(key=lambda g: g.get("created") or 0, reverse=True)
+    return {"home": paths.GALAXIA, "merged": paths.merged(), "now": now, "running_seconds": status_words.RUNNING_SECONDS, "gatherers": gatherers,
+            "hook_servers": _hook_servers(), "harness_info": view_agents.harness_info(), "harness_default": harnesses.DEFAULT}
+
+
+class _Reading:
+    """What one read of the home opens and works out once, not once a group: each database it reads, opened once (in
+    the home's one database every group's is the one file), its placement (placement.py's: each group's members, its
+    app instances, the groups of one), its agents where nothing is kept between reads (`agents`), each channel's name (`_names`, for the sessions with no message yet), its
+    sessions' stored answers (`answers_given`) and its app records (`app_records`), read once and handed each group its
+    own. In no transaction of its own: the index begins each read's under its lock (home_index.py's `agents`) -- one
+    begun before it may be older than what another read caught the index up to, which the index's check takes for a
+    database made again, and reads from its start."""
+
+    def __init__(self):
+        self.opened: Dict[str, Optional[sqlite3.Connection]] = {}
+        self.failed: Dict[str, sqlite3.Error] = {}
+        self.named: Dict[str, Dict[str, dict]] = {}
+        self.stored: Dict[str, Dict[str, dict]] = {}
+        self.records: Dict[str, Dict[Optional[str], List[dict]]] = {}
+        self.every: Dict[str, List[dict]] = {}      # each database's agents, read once (`agents`)
+
+    def conn(self, gatherer: str) -> Optional[sqlite3.Connection]:
+        """The gatherer's database, read-only; None while it has none. sqlite3.Error: it could not be opened (tried
+        once: each group of it told the same)."""
+        path = paths.db_path(gatherer)
+        if path in self.failed:
+            raise self.failed[path]
+        if path not in self.opened:
+            try:
+                conn = store.gatherer(gatherer)
+            except sqlite3.Error as exc:
+                self.failed[path] = exc
+                raise
+            self.opened[path] = conn
+        return self.opened[path]
+
+    def agents(self, conn, gatherer: str, now: float) -> List[dict]:
+        """The group's agents as the view's agents.py `agents_of` reads them, with nothing kept between reads: in the
+        home's one database, the database read once for every group of it and each group given its members -- not
+        read again for each group (its whole-database queries, a home's every group's names, recaps and user
+        messages, once a group: seconds a read on a home of many groups); a group's own database, read for it."""
+        only = placement.members(conn, gatherer)
+        if only is None:
+            return view_agents.agents_of(conn, now, None)
+        key = agent_log.file_of(conn)
+        if key not in self.every:
+            self.every[key] = view_agents.agents_of(conn, now, None)
+        return [a for a in self.every[key] if a["channel"] in only]
+
+    def placement(self) -> "placement.Placement":
+        """The home's one database's placement (placement.py's `now`, on the read's connection); NONE before."""
+        if not paths.merged():
+            return placement.NONE
+        try:
+            conn = self.conn("")
+        except sqlite3.Error:
+            return placement.now()             # (raises as `now` does)
+        return placement.of(conn) if conn is not None else placement.NONE
+
+    def names(self, conn) -> Dict[str, dict]:
+        key = agent_log.file_of(conn)
+        if key not in self.named:
+            self.named[key] = view_agents.names_of(conn, agent_log.tables(conn))
+        return self.named[key]
+
+    def answers(self, conn) -> Dict[str, dict]:
+        key = agent_log.file_of(conn)
+        if key not in self.stored:
+            self.stored[key] = agent_records.answers_given(conn)
+        return self.stored[key]
+
+    def app_records(self, conn, gatherer: str, types: Sequence[str]) -> List[dict]:
+        """`app_records(conn, gatherer, types)`: the database's read once, each group handed its instances'."""
+        if not types:
+            return []
+        key = agent_log.file_of(conn)
+        if key not in self.records:
+            merged = paths.merged()
+            apps = placement.of(conn).apps if merged else {}
+            by: Dict[Optional[str], List[dict]] = {}
+            for r in view_agents.app_records(conn, None, types):
+                if merged:
+                    group = apps.get(r["instance"]) if r["instance"] else None
+                    if group is not None:
+                        by.setdefault(group, []).append(r)
+                else:
+                    by.setdefault(None, []).append(r)
+            self.records[key] = by
+        return list(self.records[key].get(gatherer if paths.merged() else None, ()))
+
+    def close(self) -> None:
+        for conn in self.opened.values():
+            if conn is not None:
+                conn.close()
+        self.opened.clear()
+
+
+def actors(gatherer: str, channels: set, started: List[dict]) -> List[dict]:
+    """The agents `channels` of `gatherer`, each as home() has it, with `started`'s sessions of them (sessions.py's
+    `list`) -- read for them alone, so at a small part of its cost; nothing is watched from it from now on (home()'s
+    wakes stay as they were). sqlite3.Error: the gatherer's database could not be read."""
+    now = time.time()
+    conn = store.gatherer(gatherer)
+    try:
+        agents = indexed(conn, now, set(channels)) if conn is not None else []
+    finally:
+        if conn is not None:
+            conn.close()
+    g = [{"name": gatherer, "agents": agents, "last": None}]
+    with_started(g, [s for s in started if s["gatherer"] == gatherer and s["session_id"] in channels], now)
+    for a in g[0]["agents"]:                     # what home() would watch: not from here
+        a.pop("wake", None)
+        a.pop("watch", None)
+    return g[0]["agents"]
+
+
+def agent_record(gatherer: str, channel: str, started: List[dict]) -> Optional[dict]:
+    """The agent's record as home() lists it -- `actors`' read of it alone, with `started`'s sessions of it -- or None:
+    the gatherer lists no such agent. What AgentAPI's agent_now makes its AgentNow of. sqlite3.Error: the gatherer's
+    database could not be read."""
+    return next(iter(actors(gatherer, {channel}, started)), None)
+
+
+def agent_now(registry, group: str, agent: AgentId) -> AgentNow:
+    """home.py's `agent_record`, with the platform's sessions (none, where it runs none): NotFound where the home lists
+    no such agent of the group; Refused where its database could not be read."""
+    try:
+        record = agent_record(group, agent, who.sessions(registry))
+    except sqlite3.Error as exc:
+        raise Refused(f"{group}'s records were not read: {exc}") from exc
+    if record is None:
+        raise NotFound(f"no agent {agent} in {group}")
+    return AgentNow.from_record(group, record)
+
+
+def home_records(registry, group: str, agents: Sequence[AgentId]) -> List[Dict[str, Any]]:
+    """The records of those agents of the group, each with its session, as the home lists them
+    (`actors`): read for them alone."""
+    try:
+        return actors(group, set(agents), who.sessions(registry))
+    except sqlite3.Error as exc:
+        raise Refused(f"{group}'s records were not read: {exc}") from exc
+
+
+def gatherer_actors(gatherer: str, started: List[dict]) -> List[dict]:
+    """Every agent of `gatherer`, each as home() has it, with `started`'s sessions of it (sessions.py's `list`) -- the
+    gatherer read alone; nothing is watched from it from now on (home()'s wakes stay as they were). [] for a gatherer
+    with no database yet but for its sessions started here. sqlite3.Error: its database could not be read."""
+    now = time.time()
+    conn = store.gatherer(gatherer)
+    named: Dict[str, Dict[str, dict]] = {}
+    try:
+        agents = indexed(conn, now, placement.members(conn, gatherer)) if conn is not None else []
+        mine = [s for s in started if s["gatherer"] == gatherer]
+        if conn is not None and {s["session_id"] for s in mine} - {a["channel"] for a in agents}:
+            named[gatherer] = view_agents.names_of(conn, agent_log.tables(conn))
+    finally:
+        if conn is not None:
+            conn.close()
+    g = [{"name": gatherer, "agents": agents, "last": None}]
+    with_started(g, mine, now, named)
+    for a in g[0]["agents"]:                     # what home() would watch: not from here
+        a.pop("wake", None)
+        a.pop("watch", None)
+    return g[0]["agents"]
+
+
+def indexed(conn, now: float, only: Optional[set]) -> List[dict]:
+    """The agents `only` of `conn`'s database (None: every one), as `_agents` reads them: from its index (home_index.py),
+    caught up first -- what the database's size no longer costs."""
+    from galaxia.agents.view import home_index
+    return home_index.of(conn).agents(conn, only, now)
+
+
+class Kept:
+    """The home's agents, kept between its reads (home()'s `kept`): each database's index (home_index.py), brought up to
+    date at every read from the rows written since -- by row id, so a notification lost delays a change and never loses
+    it -- and told by ag's notifications only of what changes in place with no new row: a read's sizes counted after its
+    call (ag's "counts", which names the read, not its channel). Nothing is read whole again for what time alone
+    changes: each recorded process's liveness is asked at every read, and the processes seen running are watched
+    (live.py's `watch_processes`), which rings once one ends; a turn gone stale is the reducer's, rung at its time
+    (`wake_at`). Only what ag records of each agent is kept: nothing of the reader's own (what they hid, named, saved or
+    looked at: the application's, read with every home) nor the apps' records, read with every home too."""
+
+    def changed(self, gatherer: Optional[str], channel: Optional[str], what: str = "", row: Optional[int] = None) -> None:
+        """Something of `gatherer` (its directory's name; None: any) changed, for `channel` (None: not named) -- `what`
+        ag wrote, `row` its row (ag/ag_tools/notify.py's)."""
+        if what == "counts":
+            from galaxia.agents.view import home_index
+            home_index.counted(paths.db_path(gatherer) if gatherer else None, channel, row)
+
+    def agents(self, conn, gatherer: str, now: float) -> List[dict]:
+        """The gatherer's agents as `_agents` reads them, newest created first: the caller's to change. sqlite3.Error:
+        its database could not be read."""
+        from galaxia.agents.view import home_index
+        return home_index.of(conn).agents(conn, placement.members(conn, gatherer), now)
+
+
+def with_started(gatherers: List[dict], started: List[dict], now: Optional[float] = None,
+                  named: Optional[Dict[str, Dict[str, dict]]] = None, newest: bool = False,
+                  stored: Optional[Dict[str, Dict[str, dict]]] = None) -> None:
+    """Each session started here on its agent (`session`); one with no message yet listed all the same, with the name
+    the reader gave it (`named`: {gatherer: _names}), if any. Then every agent's status (`_with_states`). `newest`: the
+    home's index was caught up by this read (home()'s, with a `Kept`), so what an answer became is looked for again
+    only in an agent written to since it was last looked for (`answer_result`'s `newest`). `stored`: each
+    gatherer's stored answers, read for all its sessions at once ({gatherer: answers_given}); else each session's
+    read for it (`_answer_given`)."""
+    now = time.time() if now is None else now
+    by_name = {g["name"]: g for g in gatherers}
+    crews = scopes.names(started, GROUP_TITLES() or {})    # each coordinator agent named after its scope:
+    #                                                               "Figures coordinator"; over a group, its title
+    for s in started:
+        g = by_name.get(s["gatherer"])
+        if g is None:                    # a new gatherer: ag makes it on the session's first call -- or an actor's
+            #                              group of one, started on its own before its record is in (groups.py's)
+            g = by_name[s["gatherer"]] = {"name": s["gatherer"], "policy": None, "agents": [], "last": None,
+                                          **({"alone": True} if str(s["gatherer"]).startswith(placement.ALONE) else {})}
+            gatherers.append(g)
+        a = next((x for x in g["agents"] if x["channel"] == s["session_id"]), None)
+        if a is None:
+            a = {"channel": s["session_id"], "events": 0, "last_event": None, "reads": 0, "last_read": None,
+                 "cwd": s["cwd"], "tasks": 0, "est_tokens": None, "real_tokens": None, "limit_tokens": None,
+                 "sent_tokens": None, "harness": s["harness"], "last_user_message": None, "recap": None,
+                 "name": ((named or {}).get(s["gatherer"]) or {}).get(s["session_id"]),
+                 "created": None, "last": agent_log.seconds(s["created_at"]), "building": False}
+            g["agents"].append(a)
+        a["session"] = s
+        if s.get("role"):                        # a coordinator agent: named after its scope unless the reader named it
+            a["role"] = s["role"]
+            if s["role"] == sessions.COORDINATOR and (a.get("name") or {}).get("by") != "user":
+                a["name"] = {"text": crews.get(s["session_id"], scopes.COORDINATOR_NAME), "by": "platform"}
+        given = s.get("answer") or (stored[s["gatherer"]].get(a["channel"]) if stored and s["gatherer"] in stored
+                                    else agent_records.answer_given(s["gatherer"], a["channel"]))   # kept, should it restart
+        if given:                                # the last answer typed from the page: what the harness made of it
+            row = view_status.newest_row(s["gatherer"], a["channel"]) if newest else None
+            result = view_status.answer_result(s["gatherer"], a["channel"], given["call"], newest=row)
+            a["answer"] = {**given, "result": view_parts.clip(result, view_status.ASK_CHARS) if result else None,
+                           "recorded": answers.recorded(result, given.get("expect") or [])}
+        if a.get("holder") and paths.runs_under(a["holder"]["pid"], s.get("pid")):
+            a["holder"]["platform"] = True          # the platform's own agent or terminal (or a process under it)
+        a["created"] = min((x for x in (a["created"], agent_log.seconds(s["created_at"])) if x), default=None)
+    view_status.with_states(gatherers, now)
+    for g in gatherers:                  # newest created first, as `_agents` has them
+        for a in g["agents"]:
+            a["chattable"] = view_status.chattable(a)
+            g["last"] = max(g["last"] or 0, a["last"] or 0) or None
+        g["agents"].sort(key=lambda a: a.get("created") or 0, reverse=True)
+
+
+def snapshot(app_record_types: Sequence[str] = ()) -> dict:
+    """The agents' part of a page that stands alone (`galaxia --out`): the home (`home`, with the app records
+    of `app_record_types`), every agent over time, and the last read's contents of each (by kind, and item by item).
+    The application folds in its own (application_layer/server/views/home.py's `snapshot`: the reader's records, the avatars)."""
+    h = home(app_record_types=app_record_types)
+    llm = view_reads.llm_calls()
+    agents, reads, contexts = {}, {}, {}
+    for g in h["gatherers"]:
+        for a in g["agents"]:
+            detail = view_reads.agent(g["name"], a["channel"], llm)
+            agents[f"{g['name']}\u0000{a['channel']}"] = detail
+            if detail.get("reads"):
+                rid = detail["reads"][-1]["read_id"]
+                reads[f"{g['name']}\u0000{rid}"] = view_reads.read(g["name"], rid)
+                contexts[f"{g['name']}\u0000{rid}"] = view_reads.context(g["name"], rid)
+    return {"home": h, "agents": agents, "reads": reads, "contexts": contexts}

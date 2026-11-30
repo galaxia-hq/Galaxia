@@ -313,7 +313,7 @@ class Terminal(ptys.Pty):
         """After it drew: whether a permission dialog came or went on its screen (`shown`, with `since`) -- or, as it
         starts, a menu of its harness's (`watch_ready`) -- read only while something else than its message box has the
         keys (the cursor hidden), or one was shown. A change wakes the page; one still shown SHOWN_SECONDS on, once more
-        (data.py's `shown_ask`)."""
+        (status.py's `shown_ask`)."""
         if not self.ready:
             self.watch_ready()
         with self.screen_lock:
@@ -449,7 +449,7 @@ class Terminal(ptys.Pty):
         s = self.row()
         if s is None:
             return True
-        from galaxia.agents.log import data                 # here: data.py reads the runtime
+        from galaxia.agents.store import log as agent_log
         conn = store.gatherer(s.group)
         if conn is None:
             return False
@@ -457,7 +457,7 @@ class Terminal(ptys.Pty):
         try:
             got = conn.execute(
                 f"SELECT 1 FROM events e JOIN event_types y ON y.event_type_id = e.event_type_id WHERE y.name = 'model_call' "
-                f"AND ifnull(e.{data.CHANNEL}, '') = ? AND e.inserted_at >= ? "
+                f"AND ifnull(e.{agent_log.CHANNEL}, '') = ? AND e.inserted_at >= ? "
                 f"AND json_extract(e.payload_json, '$.kind') = 'turn' LIMIT 1", (self.session_id, since)).fetchone()
         except sqlite3.Error:
             return False

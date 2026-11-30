@@ -1,6 +1,6 @@
 """Naming an actor from the platform: the name kept as a `name` event by "user" (naming.py: put in by the agent layer's
 log writer, with ag's own code), the
-list showing it ahead of the harness's own (data.py), the harness's own store given it (harness_kit's `rename`:
+list showing it ahead of the harness's own (the view), the harness's own store given it (harness_kit's `rename`:
 Claude Code's record, codex's app server -- here a fake codex), and Claude Code's /rename typed into the platform's
 terminal once the session's turn is over (sessions.py's `rename`, `rename_due`)."""
 import contextlib
@@ -28,7 +28,7 @@ from ag.ag_harness.home.__main__ import main as home_main  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
 from galaxia.agents.coordination import naming  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.view import home as view_home
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.runtime.drivers.terminal import drafted  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
@@ -143,7 +143,7 @@ class InsertTest(HomeBase):
                            "--events", json.dumps([{"type": "name", "payload": {"text": text, "by": "user"}}]))
 
     def names(self):
-        return {a["channel"]: a["name"] for g in data.home([])["gatherers"] for a in g["agents"]}
+        return {a["channel"]: a["name"] for g in view_home.home([])["gatherers"] for a in g["agents"]}
 
     def test_a_name_is_an_event_of_the_channel_and_the_list_shows_it(self):
         code, got = self.name_event("Lighthouse")
@@ -211,7 +211,7 @@ class InsertTest(HomeBase):
         self.name_event("Before it began", channel="fresh")
         started = [{"session_id": "fresh", "gatherer": "g", "cwd": "/tmp", "harness": "claude", "status": "stopped",
                     "created_at": "2026-10-26T00:00:00+00:00"}]
-        agent = next(a for g in data.home(started)["gatherers"] for a in g["agents"] if a["channel"] == "fresh")
+        agent = next(a for g in view_home.home(started)["gatherers"] for a in g["agents"] if a["channel"] == "fresh")
         self.assertEqual((agent["events"], agent["name"]), (0, {"text": "Before it began", "by": "user"}))
 
 

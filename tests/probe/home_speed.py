@@ -63,7 +63,8 @@ def reads(home: str, group: str = "", write: bool = False) -> dict:
     os.environ["GALAXIA_HOME"] = home                  # Galaxia's home, ag's in its ag/
     os.environ["AG_HOME"] = os.path.join(home, "ag")
     sys.path[:0] = PATHS
-    from galaxia.agents.log import data
+    from galaxia.agents.store import placement
+    from galaxia.agents.view import home as view_home
     from galaxia.agents.state import follow
     out = {}
     follower = follow.Follower(keep=False)
@@ -72,21 +73,21 @@ def reads(home: str, group: str = "", write: bool = False) -> dict:
     from galaxia.agents.store import db as store
     conn = store.gatherer(group or "x")
     group = group or _biggest(conn)
-    members = data.members(conn, group)
+    members = placement.members(conn, group)
     order = _longest(conn, members or set())
     conn.close()
     out["group"], out["actors"] = group, len(members or ())
-    out["group_read_whole_s"], got = _timed(data.gatherer_actors, group, [])
-    out["group_read_whole_again_s"], got = _timed(data.gatherer_actors, group, [])
-    kept = data.Kept()
-    out["home_first_s"], h = _timed(data.home, [], kept)
+    out["group_read_whole_s"], got = _timed(view_home.gatherer_actors, group, [])
+    out["group_read_whole_again_s"], got = _timed(view_home.gatherer_actors, group, [])
+    kept = view_home.Kept()
+    out["home_first_s"], h = _timed(view_home.home, [], kept)
     out["home_bytes"] = len(json.dumps(h))
-    out["home_again_s"], _ = _timed(data.home, [], kept)
+    out["home_again_s"], _ = _timed(view_home.home, [], kept)
     for name, ch in (("long", order[0]), ("short", order[-1])):
         if write:                                      # an event stored, as ag's hook stores it (and tells of it)
             _insert(group, ch, f"probe {name}")
         kept.changed(group, ch, "events")
-        out[f"home_{'after_an_event_of' if write else 'told_of'}_its_{name}est_s"], _ = _timed(data.home, [], kept)
+        out[f"home_{'after_an_event_of' if write else 'told_of'}_its_{name}est_s"], _ = _timed(view_home.home, [], kept)
     refresh = getattr(kept, "_refresh", None)
     if refresh is not None:
         out["background_whole_read_s"], _ = _timed(refresh, group)
@@ -98,7 +99,7 @@ def reads(home: str, group: str = "", write: bool = False) -> dict:
         home_index.KEEP = True
         home_index.save_all()
         home_index._indexes.clear()
-        out["home_first_after_a_restart_s"], _ = _timed(data.home, [], data.Kept())
+        out["home_first_after_a_restart_s"], _ = _timed(view_home.home, [], view_home.Kept())
     follower.close()
     return out
 
@@ -189,11 +190,11 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
         with lock:
             out["idle_watch_items"] = len(items)
         conn = sqlite3.connect(os.path.join(home, "ag", "context.db"))
-        from galaxia.agents.log import data
+        from galaxia.agents.store import placement
         from galaxia.agents.store import db as store
         g = store.gatherer("x")
         group = group or _biggest(g)
-        longest = _longest(g, data.members(g, group))[0]
+        longest = _longest(g, placement.members(g, group))[0]
         g.close()
 
         def until(mark, test, wait=60.0):

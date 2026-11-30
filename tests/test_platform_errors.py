@@ -13,7 +13,9 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import schema  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.model import status as status_words
+from galaxia.agents.state import records as agent_records
+from galaxia.agents.view import home as view_home
 from galaxia.agents.state import live  # noqa: E402
 from galaxia.agents.state import step as reducer  # noqa: E402
 from followed import Followed  # noqa: E402
@@ -99,7 +101,7 @@ class ErrorsBase(GathererBase):
             conn.close()
 
     def actor(self):
-        return next(a for g in data.home([])["gatherers"] for a in g["agents"] if a["channel"] == SESSION)
+        return next(a for g in view_home.home([])["gatherers"] for a in g["agents"] if a["channel"] == SESSION)
 
     def failing(self):
         return self.actor()["failing"]
@@ -156,10 +158,10 @@ class HungUpTest(ErrorsBase):
     def test_the_turn_is_over_and_nothing_failed(self):
         now = time.time()
         self.read(now - 3)                                                    # the call, as ag read for it
-        self.assertEqual(self.actor()["status"], data.RUNNING)               # the model answering, as far as ag knows
-        self.read(now - 2, row=2, status=data.HUNG_UP, error="the harness hung up before the answer was through")
+        self.assertEqual(self.actor()["status"], status_words.RUNNING)               # the model answering, as far as ag knows
+        self.read(now - 2, row=2, status=agent_records.HUNG_UP, error="the harness hung up before the answer was through")
         a = self.actor()
-        self.assertEqual((a["status"], a["turn_over"], a["failing"]), (data.IDLE, True, None))
+        self.assertEqual((a["status"], a["turn_over"], a["failing"]), (status_words.IDLE, True, None))
         self.assertEqual(a["stopped"]["kind"], "interrupted")
         self.assertIsNone(self.failing())
 
@@ -168,7 +170,7 @@ class HungUpTest(ErrorsBase):
         now = time.time()
         self.read(now - 5)
         self.assertFalse(sessions.took_back("g", SESSION, now - 2))             # the call not hung up on
-        self.read(now - 1, status=data.HUNG_UP, error="hung up")             # read for after the Esc: ag was reading
+        self.read(now - 1, status=agent_records.HUNG_UP, error="hung up")             # read for after the Esc: ag was reading
         self.assertTrue(sessions.took_back("g", SESSION, now - 2))              # Esc, in this turn
         self.assertFalse(sessions.took_back("g", SESSION, 0.0))                 # something typed since
         self.assertFalse(sessions.took_back("g", SESSION, now - 10))            # a key from an earlier turn
@@ -176,10 +178,10 @@ class HungUpTest(ErrorsBase):
 
     def test_a_try_after_it_is_not_a_retry_of_a_failure(self):
         now = time.time()
-        self.read(now - 20, status=data.HUNG_UP, error="hung up")
+        self.read(now - 20, status=agent_records.HUNG_UP, error="hung up")
         self.read(now - 1)                                                    # the same event, sent again
         self.assertIsNone(self.failing())
-        self.assertEqual(self.actor()["status"], data.RUNNING)
+        self.assertEqual(self.actor()["status"], status_words.RUNNING)
 
 
 class GivenUpTest(ErrorsBase):
@@ -189,14 +191,14 @@ class GivenUpTest(ErrorsBase):
         at = time.time() - 30
         self.read(at, error=DNS)
         a = self.actor()
-        self.assertEqual((a["status"], a["failing"]["attempts"]), (data.RUNNING, 1))
+        self.assertEqual((a["status"], a["failing"]["attempts"]), (status_words.RUNNING, 1))
         self.assertAlmostEqual(live._WAKES[("g", SESSION)], at + reducer.GIVE_UP_SECONDS + reducer.LATER, places=3)
 
     def test_no_try_for_long_enough_is_given_up(self):
         at = time.time() - reducer.GIVE_UP_SECONDS - 10
         self.read(at, error=DNS)
         a = self.actor()
-        self.assertEqual((a["status"], a["running"], a["turn_over"]), (data.ERROR, False, True))
+        self.assertEqual((a["status"], a["running"], a["turn_over"]), (status_words.ERROR, False, True))
         self.assertEqual(a["failing"]["error"], DNS)
         self.assertAlmostEqual(live._WAKES[("g", SESSION)], at + reducer.STALE_SECONDS + reducer.LATER, places=3)
         #                                                       woken no more for it: only once its turn goes stale
@@ -204,19 +206,19 @@ class GivenUpTest(ErrorsBase):
     def test_a_try_under_way_is_not_given_up_however_long(self):
         self.read(time.time() - 1000, error=DNS)
         self.read(time.time() - 900)                                          # a long answer, coming
-        self.assertEqual(self.actor()["status"], data.RUNNING)
+        self.assertEqual(self.actor()["status"], status_words.RUNNING)
 
     def test_with_a_record_an_error_answered_waits_longer(self):
         self.write({"type": "user", "timestamp": zulu(self.asked), "message": {"role": "user", "content": "hi"}})
         self.read(time.time() - reducer.GIVE_UP_SECONDS - 10, status=429, error="rate_limit_error: slow down")
-        self.assertEqual(self.actor()["status"], data.RUNNING)                # a Retry-After may be long: the record would say
+        self.assertEqual(self.actor()["status"], status_words.RUNNING)                # a Retry-After may be long: the record would say
         self.read(time.time() - reducer.GIVE_UP_LONG - 10, row=5, status=429, error="rate_limit_error: slow down")
-        self.assertEqual(self.actor()["status"], data.ERROR)
+        self.assertEqual(self.actor()["status"], status_words.ERROR)
 
     def test_with_a_record_that_says_nothing_no_answer_is_given_up_in_time(self):
         self.write({"type": "user", "timestamp": zulu(self.asked), "message": {"role": "user", "content": "hi"}})
         self.read(time.time() - reducer.GIVE_UP_SECONDS - 10, error=DNS)       # Esc while it waited: no word of it
-        self.assertEqual(self.actor()["status"], data.ERROR)
+        self.assertEqual(self.actor()["status"], status_words.ERROR)
 
 
 class StoppedTest(ErrorsBase):
@@ -237,7 +239,7 @@ class StoppedTest(ErrorsBase):
         self.read(now - 4, error=DNS)
         self.give_up(now - 3)
         a = self.actor()
-        self.assertEqual((a["status"], a["running"], a["turn_over"]), (data.ERROR, False, True))
+        self.assertEqual((a["status"], a["running"], a["turn_over"]), (status_words.ERROR, False, True))
         self.assertEqual(a["stopped"], {"kind": "error", "at": unittest.mock.ANY, "status": 500,
                                         "text": "API Error: 500 500 Internal Server Error"})
         self.assertEqual(a["failing"]["error"], DNS)                          # why, as ag's hook server saw it
@@ -245,20 +247,20 @@ class StoppedTest(ErrorsBase):
     def test_an_error_ag_never_saw_counts_too(self):
         self.give_up(time.time())                                             # the hook server unreachable: no read
         a = self.actor()
-        self.assertEqual((a["status"], a["failing"]), (data.ERROR, None))
+        self.assertEqual((a["status"], a["failing"]), (status_words.ERROR, None))
 
     def test_an_error_before_ag_last_heard_of_it_is_over(self):
         now = time.time()
         self.give_up(now - 60)
         self.read(now - 5, row=3, tokens=800)                                 # the user wrote again, answered
-        self.assertEqual(self.actor()["status"], data.RUNNING)
+        self.assertEqual(self.actor()["status"], status_words.RUNNING)
 
     def test_the_user_s_interruption_is_idle(self):
         self.read(time.time() - 10, tokens=500)
         self.write({"type": "user", "timestamp": zulu(time.time() - 2), "message": {"role": "user", "content": [
             {"type": "text", "text": "[Request interrupted by user]"}]}})
         a = self.actor()
-        self.assertEqual((a["status"], a["turn_over"], a["stopped"]["kind"]), (data.IDLE, True, "interrupted"))
+        self.assertEqual((a["status"], a["turn_over"], a["stopped"]["kind"]), (status_words.IDLE, True, "interrupted"))
 
     def test_an_interruption_said_before_ag_stored_the_answer_s_end_is_idle(self):
         """agy cancels the step its answer makes as the answer ends, Esc pressed as it came, while ag's hook server
@@ -275,7 +277,7 @@ class StoppedTest(ErrorsBase):
         self.write({"type": "user", "timestamp": zulu(now - 1.004), "message": {"role": "user", "content": [
             {"type": "text", "text": "[Request interrupted by user]"}]}})
         a = self.actor()
-        self.assertEqual((a["status"], a["turn_over"], a["stopped"]["kind"]), (data.IDLE, True, "interrupted"))
+        self.assertEqual((a["status"], a["turn_over"], a["stopped"]["kind"]), (status_words.IDLE, True, "interrupted"))
 
     def said_again(self):
         """The user writes again: ag stores the message as the read begins, and records the read only once its
@@ -289,30 +291,30 @@ class StoppedTest(ErrorsBase):
             {"type": "text", "text": "[Request interrupted by user]"}]}})
         self.said_again()
         a = self.actor()
-        self.assertEqual((a["status"], a["stopped"]), (data.RUNNING, None))     # the stop was the last turn's
+        self.assertEqual((a["status"], a["stopped"]), (status_words.RUNNING, None))     # the stop was the last turn's
 
     def test_a_new_turn_after_an_error_runs_while_its_read_is_built(self):
         self.read(time.time() - 10, error=DNS)
         self.give_up(time.time() - 5)
         self.said_again()
-        self.assertEqual(self.actor()["status"], data.RUNNING)
+        self.assertEqual(self.actor()["status"], status_words.RUNNING)
 
     def test_a_hang_up_then_a_new_call_runs_while_its_read_is_built(self):
-        self.read(time.time() - 10, status=data.HUNG_UP, error="the harness hung up")
+        self.read(time.time() - 10, status=agent_records.HUNG_UP, error="the harness hung up")
         a = self.actor()
-        self.assertEqual((a["status"], a["stopped"]["kind"]), (data.IDLE, "interrupted"))    # Esc, as far as ag knows
+        self.assertEqual((a["status"], a["stopped"]["kind"]), (status_words.IDLE, "interrupted"))    # Esc, as far as ag knows
         self.said_again()                                       # codex hung up to send a question's reply at once
-        self.assertEqual(self.actor()["status"], data.RUNNING)
+        self.assertEqual(self.actor()["status"], status_words.RUNNING)
 
     def test_a_subagent_s_message_or_one_not_yet_whole_tells_nothing(self):
         self.give_up(time.time())
         self.write({"type": "assistant", "isSidechain": True, "timestamp": zulu(time.time()),
                     "message": {"role": "assistant", "content": [{"type": "text", "text": "a subagent's"}]}})
-        self.assertEqual(self.actor()["status"], data.ERROR)                  # its own, before
+        self.assertEqual(self.actor()["status"], status_words.ERROR)                  # its own, before
         with open(self.record, "a") as fh:
             fh.write('{"type": "assistant", "timestamp": "')                  # being written: read once it is whole
         self.follow()
-        self.assertEqual(self.actor()["status"], data.ERROR)
+        self.assertEqual(self.actor()["status"], status_words.ERROR)
 
 class WakeTest(unittest.TestCase):
     def test_an_actor_is_rung_once_its_time_comes(self):

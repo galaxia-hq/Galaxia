@@ -1,5 +1,5 @@
 """LocalAgentAPI's history calls (galaxia/agents/api/local/history.py): each answers what the view's function does -- the
-reads of a group's log (galaxia/agents/view/: data.py's, group.py's, tasks.py's, files.py's), a group with no log's error
+reads of a group's log (galaxia/agents/view/: events.py's, reads.py's, group.py's, tasks.py's, files.py's), a group with no log's error
 included -- ag asked to build an agent's history (context/builds.py), the group's model asked of a prompt as a job
 (runtime/jobs.py), and their errors as AgentAPI's. The routes answer what the calls do."""
 import json
@@ -17,7 +17,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import server  # noqa: E402
 from galaxia.agents.context import builds  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.view import events as view_events
+from galaxia.agents.view import reads as view_reads
 from galaxia.agents.runtime import jobs  # noqa: E402
 from galaxia.agents.view import files, group as group_view, parts, tasks as view_tasks  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
@@ -51,33 +52,33 @@ class AgentReadsTest(HomeBase):
         self.agents = local_api()
 
     def test_detail_is_data_s_agent_with_the_server_s_call_log(self):
-        self.assertEqual(self.agents.detail("c1", group="g"), data.agent("g", "c1"))
+        self.assertEqual(self.agents.detail("c1", group="g"), view_reads.agent("g", "c1"))
         self.log_call("1-a-1-summarize.json", purpose="summarize", model="openai/gpt-4o-mini", seconds=1.0, error=None,
                       started="2000-01-01T00:00:00+00:00", usage={"prompt_tokens": 10, "completion_tokens": 1},
                       job={"gatherer": "g", "job": "build", "id": 1, "properties": {"channel": "c1"}})
         self.assertEqual(self.agents.detail("c1", group="g")["llm"]["total"]["calls"], 1)     # the log, read now
         kept = local_api(CallLog([]))                                                          # the Server's, as it has it
-        self.assertEqual(kept.detail("c1", group="g"), data.agent("g", "c1", []))
+        self.assertEqual(kept.detail("c1", group="g"), view_reads.agent("g", "c1", []))
         self.assertEqual(kept.detail("c1", group="g")["llm"]["total"]["calls"], 0)
         self.assertEqual(self.agents.detail("c1", group="nope"), {"error": "no database for gatherer 'nope'"})
 
     def test_a_read_item_by_item_or_by_kind(self):
         last = self.reads[-1]
-        self.assertEqual(self.agents.read(last, group="g"), data.context("g", last))
+        self.assertEqual(self.agents.read(last, group="g"), view_reads.context("g", last))
         self.assertTrue(self.agents.read(last, group="g")["items"])
-        self.assertEqual(self.agents.read_by_kind(last, group="g"), data.read("g", last))
+        self.assertEqual(self.agents.read_by_kind(last, group="g"), view_reads.read("g", last))
         self.assertTrue(self.agents.read_by_kind(last, group="g")["groups"])
         self.assertIn("error", self.agents.read(last, group="nope"))
 
     def test_the_transcript_and_the_agent_s_own_history(self):
         everything = self.agents.transcript("c1", group="g")
-        self.assertEqual(everything, data.transcript("g", "c1"))
+        self.assertEqual(everything, view_events.transcript("g", "c1"))
         rows = [i["row_id"] for i in everything["items"]]
-        self.assertEqual(self.agents.transcript("c1", group="g", after=rows[0]), data.transcript("g", "c1", after=rows[0]))
+        self.assertEqual(self.agents.transcript("c1", group="g", after=rows[0]), view_events.transcript("g", "c1", after=rows[0]))
         self.assertEqual(self.agents.transcript("c1", group="g", before=rows[-1]),
-                         data.transcript("g", "c1", before=rows[-1]))
-        self.assertEqual(self.agents.agent_history("c1", 1, 5, group="g"), data.history("g", "c1", 1, 5))
-        self.assertEqual(self.agents.agent_history("c1", 3, group="g"), data.history("g", "c1", 3))
+                         view_events.transcript("g", "c1", before=rows[-1]))
+        self.assertEqual(self.agents.agent_history("c1", 1, 5, group="g"), view_reads.history("g", "c1", 1, 5))
+        self.assertEqual(self.agents.agent_history("c1", 3, group="g"), view_reads.history("g", "c1", 3))
         self.assertIn("error", self.agents.transcript("c1", group="nope"))
 
 

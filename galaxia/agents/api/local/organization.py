@@ -110,7 +110,7 @@ class OrganizationCalls:
     def set_scope(self, coordinator: AgentId, scope: Scope) -> Version:
         """Whom the coordinator agent coordinates from now on: `scope`, whole (a repeat changes nothing): its reach and
         that of every agent it covers, its role record (the groups it reads, on its own) put in again where that
-        changed (coordination.py's `set_scope`). The list rung where it changed (its name follows its label). NotFound
+        changed (coordination's actors.py `set_scope`). The list rung where it changed (its name follows its label). NotFound
         for no coordinator agent of that id."""
         with today_errors():
             try:

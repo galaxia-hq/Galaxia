@@ -447,8 +447,8 @@ class Runner:
                 raise SessionError("the platform doesn't run this session's terminal. Answer it in the terminal that does.")
             if t.answering:
                 raise SessionError("an answer is already being typed")
-            from galaxia.agents.log import data         # data imports the runtime
-            typed = max(t.typed or 0, data.typed_at(self._now("group") or "", sid) or 0)
+            from galaxia.agents.state import records as agent_records
+            typed = max(t.typed or 0, agent_records.typed_at(self._now("group") or "", sid) or 0)
             if typed and ask.get("at") and typed >= ask["at"]:      # here, or as the gatherer kept it (terminal_input)
                 raise SessionError("something was typed in the terminal since the question appeared. Answer it there.")
             rules = harnesses.get(ask.get("harness") or harnesses.DEFAULT)
@@ -509,7 +509,8 @@ class Runner:
             raise SessionError(CLOSING)
         resume = sessions.resumes(s)
         args, env, first, told, untrusted = launch.terminal_command(s, resume, fullscreen, prompt, typed_later,
-                                                                     self.registry._own, self.registry.extra_args)
+                                                                     self.registry._own, self.registry.extra_args,
+                                                                     self.registry.told(s))
         log = self._log()
         log.write(f"--- {sessions.timestamp()} terminal{' (full screen)' if fullscreen else ''} {s.harness} "
                   f"{shlex.join(launch.unsaid(args[:len(args) - len(first)], told))}"
@@ -692,8 +693,8 @@ class Runner:
         """Its agent's process, headless, launched by its harness's class (launch.py's `launched`) for that process --
         started first (drivers/later.py), so the launch knows its id -- the lock held. SessionError where it cannot be
         started, or launched (the launch's words, in its log too)."""
-        told = launch.instructions(s)
-        args = launch.headless_command(s, sessions.resumes(s), self.registry._own, self.registry.extra_args)
+        told = self.registry.told(s)
+        args = launch.headless_command(s, sessions.resumes(s), self.registry._own, self.registry.extra_args, told)
         env = launch.actor_env(s, launch.agent_env())
         log = self._log()
         log.write(f"--- {sessions.timestamp()} {s.harness} {shlex.join(launch.unsaid(args, told))}\n")

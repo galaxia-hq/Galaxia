@@ -1,0 +1,208 @@
+"""What agents asked to be told of others (`ag actors when`, `watches`, `unwatch`), and the telling (DESIGN.md, "Step
+19b": coordination). The watches are the store's (galaxia/agents/store/watches.py, typed as the model's Watch), one per
+watch:
+
+    id            its number, by which it is dropped
+    gatherer      the gatherer of both actors
+    watcher       the channel to tell
+    target        the channel watched
+    note          what the watcher asked to be reminded of when told ("" none)
+    created       when it was asked (epoch seconds)
+    seen_running  1 once the target was seen at work since
+    fired         when the watcher was told (epoch seconds); 0 not yet
+    outcome       what telling it did: "told", or why it could not be told; "due <status>: why" (fired still 0) while
+                  the watcher's message box could not take it
+
+`check` looks at them (actors.py's Coordination, every WATCH_CHECK seconds): a target is done once it no longer works --
+idle, closed, or stopped on an error; not while it waits on the user, nor while work it left running in the background
+(which wakes it again) goes on -- after it was seen at work, or WATCH_GRACE seconds after the watch was asked, never
+seen at work (idle already, and nothing woke it). The watcher is then sent what it asked to be told, with what the
+target was asked and said last. A watcher whose message box cannot take it then -- a dialog or a question open in its
+terminal, something typed there and not sent (sessions.py's NotAtBox) -- is told at each later look until it can be, of
+the end it missed, whatever its target does meanwhile. A watch whose target or watcher moved to another group goes with
+them, or ends (`_regrouped`); a coordinator agent's, once the actor leaves its scope (`_left`).
+
+    Watches(reacher, deliver)    `reacher`: reach.py's; `deliver(group, to, body)`: a message typed into an agent's
+                                 terminal (actors.py's)
+"""
+
+import sqlite3
+import time
+from typing import Dict, List, Optional
+
+from galaxia.agents.coordination import messages as crew_messages, reach as crew_reach, scopes
+from galaxia.agents.coordination.scopes import Scopes
+from galaxia.agents.model import status as status_words
+from galaxia.agents.model.records import Watch
+from galaxia.agents.runtime import sessions
+from galaxia.agents.store import placement, watches as kept_watches
+
+
+NOTE_CHARS = 2000               # the longest note a watch keeps
+WATCH_CHECK = 3.0               # how often the watches are looked at
+WATCH_GRACE = 20.0              # a target never seen at work: over, this long after the watch was asked
+#: An actor at work: its turn not over -- waiting on the user, or on work it left running in the background, which
+#: wakes it again when done (Claude Code's background commands, agents and monitors).
+BUSY = (status_words.RUNNING, status_words.ASKING, status_words.BACKGROUND)
+DUE = "due "                     # a watch's outcome while its watcher's box could not take it: "due <status>: why"
+
+
+def _due(w: Watch) -> Optional[str]:
+    """The status a watch's target was over with, when its watcher could not be told then (DUE); else None."""
+    outcome = w.outcome or ""
+    return outcome[len(DUE):].split(":", 1)[0] or None if outcome.startswith(DUE) else None
+
+
+class Watches:
+    """The watches (module doc)."""
+
+    def __init__(self, reacher, deliver):
+        self.reacher, self.deliver = reacher, deliver
+
+    def when(self, actor: str, ref: str, note: str = "") -> dict:
+        sc = self.reacher.reach(actor)
+        to = self.reacher.target(sc, ref)
+        if to["channel"] == sc.me["channel"]:
+            raise crew_reach.CoordinationError("that is you: your turn is over when you end it")
+        note = (note or "").strip()[:NOTE_CHARS]
+        n = kept_watches.add(to.get("group") or sc.g, sc.me["channel"], to["channel"], note,
+                        seen_running=to.get("status") in BUSY)
+        return {"watch": n, "target": self.reacher.shown(to, sc.me), "note": note}
+
+    def watches(self, actor: str) -> dict:
+        sc = self.reacher.reach(actor)
+        by = {a["channel"]: a for a in sc.agents}
+        return {"watches": [{"watch": w.id, "note": w.note, "created": w.created,
+                             "target": self.reacher.shown(by[w.target], sc.me) if w.target in by else {"id": w.target}}
+                            for w in kept_watches.waiting(sc.me["channel"])]}
+
+    def unwatch(self, actor: str, n) -> dict:
+        _, me, _ = self.reacher.asker(actor)
+        try:
+            n = int(n)
+        except (TypeError, ValueError):
+            raise crew_reach.CoordinationError("which watch? Its number, as `ag actors watches` lists it") from None
+        if not kept_watches.drop(n, me["channel"]):
+            raise crew_reach.CoordinationError(f"you have no watch {n} waiting")
+        return {"dropped": n}
+
+    def check(self, now: Optional[float] = None) -> List[int]:
+        """The watches whose watcher was told now: their numbers."""
+        now = time.time() if now is None else now
+        waiting = kept_watches.waiting()
+        if not waiting:
+            return []
+        started = self.reacher.started.list()
+        now_as = {r["started_as"]: r["session_id"] for r in started if r.get("started_as")}   # a codex session: its thread's
+        by_gatherer: Dict[str, Dict[str, dict]] = {}
+        for g in {w.group for w in waiting}:
+            channels = {now_as.get(w.target, w.target) for w in waiting if w.group == g}
+            try:
+                by_gatherer[g] = {a["channel"]: a for a in self.reacher.records.of(g, channels, started)}
+            except sqlite3.Error:                # not read: left as it is, till the next look
+                continue
+        told = []
+        now_in = placement.groups_now()           # the home's one database: where each actor is now (a move between groups)
+        watching = {r["session_id"]: r for r in started if r.get("role") == crew_reach.COORDINATOR}
+        sc = self.reacher.scopes(started) if any(w.watcher in watching for w in waiting) else None
+        for w in waiting:
+            target = now_as.get(w.target, w.target)
+            if w.watcher in watching:             # a coordinator agent's: while its scope covers the actor
+                if self._left(w, watching[w.watcher], sc, now_in.get(target), now):
+                    told.append(w.id)
+                    continue
+            elif self._regrouped(w, now_in.get(target), now_in.get(w.watcher), now):
+                told.append(w.id)
+                continue
+            if w.group not in by_gatherer:
+                continue
+            a = by_gatherer[w.group].get(now_as.get(w.target, w.target))
+            due = _due(w)                    # over before, its watcher's box busy then: told now, as it was then
+            busy = a is not None and a.get("status") in BUSY
+            if busy and not w.seen_running and not due:
+                self._mark(w.id, seen_running=True)
+            if not due and (busy or (not w.seen_running and now - w.created < WATCH_GRACE)):
+                continue
+            status = due or (a or {}).get("status") or status_words.CLOSED
+            self._mark(w.id, fired=now, outcome="telling")       # once: a slow message is not sent twice
+            try:
+                self._tell(w, a, status)
+                self._mark(w.id, outcome="told")
+            except sessions.NotAtBox as exc:     # nothing typed: a dialog, a draft in its box -- told at a later look
+                self._mark(w.id, fired=0, outcome=f"{DUE}{status}: {exc}"[:300])
+                continue
+            except Exception as exc:  # noqa: BLE001 - one watcher's trouble is not the others'
+                self._mark(w.id, outcome=f"not told: {exc}"[:300])
+            told.append(w.id)
+        return told
+
+    def _regrouped(self, w: Watch, target_in: Optional[str], watcher_in: Optional[str], now: float) -> bool:
+        """A watch whose target or watcher changed group since it was made (groups.py): both in one group again, the
+        watch goes with them (looked at in it next time); apart, it ends -- the watcher told only that, nothing of the
+        target's work, which is no longer its group's. -> whether the watcher was told."""
+        g = w.group
+        target_in, watcher_in = target_in or g, watcher_in or g
+        if target_in == g and watcher_in == g:
+            return False
+        if target_in == watcher_in:
+            self._mark(w.id, group=target_in)
+            return False
+        how = "it left your group, so this watch has ended" if watcher_in == g else \
+            "you left its group, so this watch has ended"
+        self._mark(w.id, fired=now, outcome="moved")
+        try:
+            self.deliver(watcher_in, self._watcher(w, watcher_in), crew_messages.update(w.id, w.target, None, how, ""))
+        except Exception as exc:  # noqa: BLE001 - one watcher's trouble is not the others'
+            self._mark(w.id, outcome=f"moved, not told: {exc}"[:300])
+        return True
+
+    def _left(self, w: Watch, row: dict, sc: Scopes, target_in: Optional[str], now: float) -> bool:
+        """A coordinator agent's watch: the actor still in its scope, the watch goes on (looked at in the actor's group,
+        should it have moved); left it, the watch ends -- the coordinator agent told only that. -> whether it was
+        told."""
+        g = target_in or w.group
+        started_as = next((r.get("started_as") for r in self.reacher.started.list() if r["session_id"] == w.target), None)
+        if sc.covers(sc.of(row["session_id"]), w.target, g, started_as):
+            if g != w.group:
+                self._mark(w.id, group=g)
+            return False
+        self._mark(w.id, fired=now, outcome="moved")
+        try:
+            self.deliver(row["gatherer"], self._watcher(w, row["gatherer"]),
+                          crew_messages.update(w.id, w.target, None, "it left your scope, so this watch has ended", ""))
+        except Exception as exc:  # noqa: BLE001 - one watcher's trouble is not the others'
+            self._mark(w.id, outcome=f"moved, not told: {exc}"[:300])
+        return True
+
+    def _watcher(self, w: Watch, g: str) -> dict:
+        """The watch's watcher, as an actor of `g`, else as the platform's table has it."""
+        rows = self.reacher.started.list()
+        watcher = next((x for x in self.reacher.records.group(g, rows) if x["channel"] == w.watcher), None)
+        if watcher is None:
+            row = next((r for r in rows if w.watcher in (r["session_id"], r.get("started_as"))), None)
+            if row is None:
+                raise crew_reach.CoordinationError(f"no actor {w.watcher} to tell")
+            watcher = {"channel": row["session_id"], "session": row, "harness": row["harness"]}
+        return watcher
+
+    def _tell(self, w: Watch, a: Optional[dict], status: Optional[str] = None) -> None:
+        g = w.group
+        status = status or (a or {}).get("status") or status_words.CLOSED
+        how = {status_words.IDLE: "its turn is over", status_words.CLOSED: "it is closed", status_words.ERROR: "its turn stopped on an error"}.get(status, status)
+        name = (crew_reach.name_of(a) or (scopes.COORDINATOR_NAME if self.reacher.is_coordinator(a) else None)) if a else None
+        target = (a or {}).get("channel") or w.target
+        lines = []
+        try:
+            got = self.reacher.records.latest(g, target, (a or {}).get("cwd"))
+        except Exception:  # noqa: BLE001 - told all the same, without it
+            got = {}
+        if got.get("asked"):
+            lines.append(f"It was asked: {crew_reach.clip(crew_reach.unwrapped(got['asked']), crew_reach.SAID_CHARS)}")
+        if got.get("said"):
+            lines.append(f"It said last: {crew_reach.clip(got['said'], crew_reach.SAID_CHARS)}")
+        if w.note:
+            lines.append(f"Your note: {w.note}")
+        self.deliver(g, self._watcher(w, g), crew_messages.update(w.id, target, name, how, "\n\n".join(lines)))
+
+    def _mark(self, n: int, **values) -> None:
+        kept_watches.mark(n, **values)

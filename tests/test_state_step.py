@@ -1,4 +1,4 @@
-"""The reducer (galaxia/agents/state/step.py): each rule of data.py's module doc, as a sequence of ag's events of one
+"""The reducer (galaxia/agents/state/step.py): each rule of the home's statuses (data.py's module doc, before step 19b), as a sequence of ag's events of one
 agent's channel and the clock's ticks -- what the hook records, what the harness's record says, the platform's actions
 and the runtime's facts -- and the status it comes to. Made-up sessions throughout."""
 
@@ -10,7 +10,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.model.types import AskKind, StatusCode  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.state import records as agent_records
 from galaxia.agents.state import step as reducer  # noqa: E402
 
 START = 1_800_000_000.0
@@ -145,15 +145,15 @@ class EscTest(unittest.TestCase):
         ch = Channel()
         ch.user()
         ch.call()
-        state = ch.failed(data.HUNG_UP, "client closed request", reached="nothing", withdrawn=True)
-        self.assertEqual((state.status, state.stopped), (StatusCode.STOPPED, "esc"))   # data.py's idle, stopped
+        state = ch.failed(agent_records.HUNG_UP, "client closed request", reached="nothing", withdrawn=True)
+        self.assertEqual((state.status, state.stopped), (StatusCode.STOPPED, "esc"))   # the home's idle, stopped
         self.assertIsNone(state.failing)                                 # hung up on: no failure
 
     def test_esc_after_the_answer_began(self):
         ch = Channel()
         ch.turn()
         ch.part(f"msg_{ch.row - 1}", "tool_call")
-        state = ch.failed(data.HUNG_UP, "client closed request", reached="text")
+        state = ch.failed(agent_records.HUNG_UP, "client closed request", reached="text")
         self.assertEqual((state.status, state.stopped), (StatusCode.STOPPED, "esc"))
         self.assertEqual(ch.turn("go on").status, StatusCode.RUNNING)    # the next message: a new turn
         self.assertEqual(ch.state.memory["turn"]["n"], 2)
@@ -321,9 +321,9 @@ class FailingTest(unittest.TestCase):
         ch.user()
         ch.add("model_call", {"kind": "turn", "harness": "claude"})      # calls named by no read, as the hook records
         ch.add("model_call", {"kind": "turn", "harness": "claude"})      # them: the first still waits on its answer
-        state = ch.failed(data.HUNG_UP, "client closed request", read=41)   # the first's read: ag reads in order
+        state = ch.failed(agent_records.HUNG_UP, "client closed request", read=41)   # the first's read: ag reads in order
         self.assertEqual(state.status, StatusCode.RUNNING)               # the newest still under way
-        state = ch.failed(data.HUNG_UP, "client closed request", read=42)
+        state = ch.failed(agent_records.HUNG_UP, "client closed request", read=42)
         self.assertEqual((state.status, state.stopped), (StatusCode.STOPPED, "esc"))
 
     def test_a_call_a_later_one_carried_back_takes_no_other_calls_read(self):
@@ -334,7 +334,7 @@ class FailingTest(unittest.TestCase):
         ch.stored("agent_message")                                        # carried back by the newest
         ch.stored("tool_call")
         ch.stored("tool_output")
-        state = ch.failed(data.HUNG_UP, "client closed request", read=57)
+        state = ch.failed(agent_records.HUNG_UP, "client closed request", read=57)
         self.assertEqual((state.status, state.stopped), (StatusCode.STOPPED, "esc"))   # the newest's: not the first's
 
     def test_with_its_record_followed_an_answered_error_waits_longer(self):

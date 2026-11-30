@@ -13,7 +13,7 @@ class AgentParts:
     sessions: Any                                   # galaxia.agents.runtime.sessions.Sessions
     hub: Any                                        # galaxia.agents.state.live.Hub
     crew: Any = None                                # galaxia.agents.coordination.coordination.Coordination
-    known: Any = None                               # galaxia.agents.log.data.Kept
+    known: Any = None                               # galaxia.agents.view.home.Kept
     calls: Any = None                               # the Server's call log (`_Calls`)
     dialog: Optional[Callable[[str], Optional[dict]]] = None   # what a session's terminal asks now; None: agents.py's
     live_updates: bool = False                      # following ag's notifications (a served platform)

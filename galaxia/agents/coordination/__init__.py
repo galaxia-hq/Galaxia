@@ -1,16 +1,18 @@
-"""Coordination: the organization tree, the coordinators over a node of it, messages between agents and watches
-(DESIGN.md, "The agent layer").
+"""Coordination: agents reaching one another (DESIGN.md, "Step 19b": coordination) -- the actions of `ag actors`, run in
+an agent's shell, and the groups. What only reads -- `ag actors list | coordinators | show | who` -- is the view's
+(galaxia/agents/view/actors.py), on the same Reacher.
 
-The platform's modules, moved here as they were (stage 3):
+    reach       who an agent reaches: the asker found, its group's agents, the coordinator agents over and under it
+    actors      the actions: `send` (to an agent, or the coordinator agent over the asker and others), `new` (an agent
+                started with a message: like another, or an app's), the coordinator agents started and their scopes
+                set, every message delivered in an envelope and kept in its sender's channel; the watches' commands
+    watches     `when`, `watches`, `unwatch`, and the telling once a watched agent is done
+    messages    the envelope a message goes in, and a watch's news, written and read back
+    scopes      whom each coordinator agent coordinates (its scope), who is over whom, and what it is told and named
+    groups      agents moved from one group to another, groups made and merged, an agent on its own
+    naming      the user's name for an agent, kept in its group and given to its harness
 
-    coordination        agents talking to one another, the coordinator agents, watches; what `ag actors` asks
-    coordinators        where the coordinator agents are, and which one is over whom
-    groups              agents and folders moved from one group to another, groups merged
-    group_admin         what `ag groups` asks: the home's groups read, and changed by name
-    placement           where each thing of the home is now, read from ag's records once per change of them
-    folders             the folders a group's agents are kept in
-    gatherer_folders    the folders groups are kept in
-    naming              the user's name for an agent, kept in its group and given to its harness
-
-What a coordinator agent is told: gatherer_agent.md, beside coordination.py (or the home's own copy of it).
+What it reads of agents -- the home's records of a group's agents, an agent's latest turn -- it is given (reach.py's
+`records`, the view's Records), where the agent layer is wired; it imports nothing of the view. What a coordinator agent
+is told: gatherer_agent.md, beside scopes.py (or the home's own copy of it).
 """

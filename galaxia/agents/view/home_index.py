@@ -1,4 +1,4 @@
-"""The home's agents as data.py's `_agents` reads them, kept for each database and brought up to date from what was
+"""The home's agents as agents.py's `agents_of` reads them, kept for each database and brought up to date from what was
 written to it since -- by row id, from where it last read -- so that what a read of the home costs grows with what
 changed, not with the database (DESIGN.md, "The agent layer": the home's reads).
 
@@ -13,14 +13,14 @@ changed, not with the database (DESIGN.md, "The agent layer": the home's reads).
     newest(file, channel)     the channel's newest row, as the index of the database `file` has it as of its last
                               catch-up (None: no index of it caught up yet)
     looked(file, channel, call), look(file, channel, call, row, found)
-                              what an answer of the channel's came to (data.py's `answer_result`), as of its newest row
+                              what an answer of the channel's came to (status.py's `answer_result`), as of its newest row
                               then: kept with the channel, in the snapshot too
     KEEP                      whether each index keeps its snapshot in agent.db (the daemon's, a live platform's: set
                               by `start_watching`); else it is in memory alone, for this process's reads
     save_all()                every index's snapshot kept now (as the agent layer shuts down)
 
 What is kept of each channel, folded in from each new row of `events` and `_reads`: its newest row, how many events of
-the conversation it has (not a record: data.py's NOT_RECORD) and when the first and the newest were stored; when its newest answer's
+the conversation it has (not a record: log.py's NOT_RECORD) and when the first and the newest were stored; when its newest answer's
 part or end came (`reply_part`, `reply_end`); its newest user messages (not a background agent's report), of which the
 newest not withdrawn is its last; its newest recap, its harness (its newest `model_call` or `harness` record), its
 names (the reader's newest and another's); its reads, the newest read's sizes, where it ran and what it sent (`_sent`),
@@ -48,7 +48,8 @@ from galaxia.agents import harnesses
 from galaxia.agents.store import home as paths
 from galaxia.agents.store import db as store
 
-from galaxia.agents.log import data
+from galaxia.agents.store import log as agent_log
+from galaxia.agents.view import agents as view_agents
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 STATE, CHANNELS = "home_index", "home_index_channels"
@@ -174,7 +175,7 @@ def save_all() -> None:
         try:
             index.save()
         except Exception as exc:  # noqa: BLE001 - kept the next time
-            data._say(f"the home's index of {index.path} not kept: {exc!r}")
+            agent_log.say(f"the home's index of {index.path} not kept: {exc!r}")
 
 
 def _new() -> dict:
@@ -238,13 +239,13 @@ class Index:
             if not self.loaded:
                 self.loaded = True
                 self._load()
-            if data.CHANNEL not in data._columns(conn, "events"):
+            if agent_log.CHANNEL not in agent_log.columns(conn, "events"):
                 return []
             if CHECK or now != self.caught_now:            # once for a read of the home: each group's at that moment
                 self.catch_up(conn)
-                self.holders = self._holders(conn, data._tables(conn))
-                self.building = data._running_builds(conn)
-                self.reads_by_channel = data.CHANNEL in data._columns(conn, "_reads")
+                self.holders = self._holders(conn, agent_log.tables(conn))
+                self.building = view_agents.running_builds(conn)
+                self.reads_by_channel = agent_log.CHANNEL in agent_log.columns(conn, "_reads")
                 self.caught_now = now
             wanted = None if only is None else set(only)
             chans = sorted(ch for ch, c in self.channels.items() if c["n"] and (wanted is None or ch in wanted))
@@ -253,7 +254,7 @@ class Index:
                 try:
                     self.save()
                 except Exception as exc:  # noqa: BLE001 - kept the next time
-                    data._say(f"the home's index of {self.path} not kept: {exc!r}")
+                    agent_log.say(f"the home's index of {self.path} not kept: {exc!r}")
         out.sort(key=lambda a: a["created"] or 0, reverse=True)
         if CHECK:
             self._check(conn, wanted, out, now)
@@ -267,9 +268,9 @@ class Index:
                 if found is None or [found[0], found[1]] != self.mark[1:]:   # made again: from its start
                     self._reset()
             self._events(conn)
-            if data.CHANNEL in data._columns(conn, "_reads"):
+            if agent_log.CHANNEL in agent_log.columns(conn, "_reads"):
                 self._reads(conn)
-            tables = data._tables(conn)
+            tables = agent_log.tables(conn)
             self._withdrawals(conn, tables)
             self._tasks(conn, tables)
             self._counts(conn)
@@ -284,7 +285,7 @@ class Index:
             user = [t for t, n in self.types.items() if n == "user_message"]
             payload = [t for t, n in self.types.items() if n in HARNESS + ("recap", "name")]
             rows = conn.execute(
-                f"SELECT row_id, event_type_id, {data.CHANNEL}, inserted_at, "
+                f"SELECT row_id, event_type_id, {agent_log.CHANNEL}, inserted_at, "
                 f"CASE WHEN event_type_id IN ({', '.join(map(str, user)) or 'NULL'}) THEN text END, "
                 f"CASE WHEN event_type_id IN ({', '.join(map(str, payload)) or 'NULL'}) THEN payload_json END, event_id "
                 f"FROM events WHERE row_id > ? ORDER BY row_id LIMIT ?", (self.events_after, BATCH)).fetchall()
@@ -310,7 +311,7 @@ class Index:
         self.dirty.add(ch)
         if row > c["row"]:
             c["row"] = row
-        if name not in data.RECORDS and name not in data.APP_RECORDS and "." not in name:
+        if name not in agent_log.RECORDS and name not in agent_log.APP_RECORDS and "." not in name:
             c["n"] += 1
             c["first"], c["last"] = _min(c["first"], at), _max(c["last"], at)
         if name in ANSWERED:
@@ -321,22 +322,22 @@ class Index:
                 del c["users"][:-USERS_KEPT]
         elif name == "recap":
             if ch and (c["recap"] is None or row > c["recap"][0]):
-                c["recap"] = [row, (data._json(raw) or {}).get("text"), at]
+                c["recap"] = [row, (agent_log.parsed(raw) or {}).get("text"), at]
         elif name in HARNESS:
             if c["harness"] is None or row > c["harness"][0]:
-                c["harness"] = [row, (data._json(raw) or {}).get("harness")]
+                c["harness"] = [row, (agent_log.parsed(raw) or {}).get("harness")]
         elif name == "name" and ch:
-            got = data._json(raw) or {}
-            key = [data._seconds(at) or 0, row]
+            got = agent_log.parsed(raw) or {}
+            key = [agent_log.seconds(at) or 0, row]
             mine = "uname" if got.get("by") == "user" else "oname"
             if c[mine] is None or key >= c[mine][:2]:
                 c[mine] = key + [" ".join((got.get("text") or "").split())[:120], got.get("by")]
 
     def _reads(self, conn) -> None:
-        cols = data._columns(conn, "_reads")
+        cols = agent_log.columns(conn, "_reads")
         process = "pid, pid_started" if {"pid", "pid_started"} <= cols else "NULL, NULL"
         while True:
-            rows = conn.execute(f"SELECT read_id, {data.CHANNEL}, read_at, {process} FROM _reads WHERE read_id > ? "
+            rows = conn.execute(f"SELECT read_id, {agent_log.CHANNEL}, read_at, {process} FROM _reads WHERE read_id > ? "
                                 f"ORDER BY read_id LIMIT ?", (self.reads_after, BATCH)).fetchall()
             for read, ch, at, pid, started in rows:
                 if ch is None:
@@ -424,25 +425,25 @@ class Index:
     def _agent(self, conn, ch: str, c: dict) -> dict:
         if c["read"] and c["sent"] is None:          # its newest read's sizes, read once for it
             self._sizes(conn, c)
-        a = {"channel": ch, "events": c["n"], "created": data._seconds(c["first"]), "last_event": data._seconds(c["last"]),
+        a = {"channel": ch, "events": c["n"], "created": agent_log.seconds(c["first"]), "last_event": agent_log.seconds(c["last"]),
              "reads": 0, "last_read": None, "cwd": None, "tasks": 0, "est_tokens": None, "real_tokens": None,
              "limit_tokens": None, "sent_tokens": None, "pid": None, "alive": None}
         watch = None
         if self.reads_by_channel:
             if c["reads"]:
-                a.update(reads=c["reads"], last_read=data._seconds(c["read_at"]))
+                a.update(reads=c["reads"], last_read=agent_log.seconds(c["read_at"]))
             if c["read"]:
                 a.update(c["sizes"], cwd=c["cwd"], sent_tokens=c["sent"])
             if c["pid"] is not None:
                 since = next((f[2] for f in c["firsts"] if f[0] == c["pid"] and f[1] == c["pstart"]), None)
                 alive = self._alive(c["pid"], c["pstart"])
-                a.update(pid=c["pid"], alive=alive, since=data._seconds(since) if c["pstart"] is not None else None)
+                a.update(pid=c["pid"], alive=alive, since=agent_log.seconds(since) if c["pstart"] is not None else None)
                 if alive:
                     watch = (c["pid"], c["pstart"])
         held = self.holders.get(ch)
         if held is not None:
             pid, started, by, opened, alive = held
-            a.update(holder={"pid": pid, "by": by}, pid=pid, alive=True, since=data._seconds(opened))
+            a.update(holder={"pid": pid, "by": by}, pid=pid, alive=True, since=agent_log.seconds(opened))
             watch = (pid, started) if alive else None
         if ch in self.tasks:
             a["tasks"] = self.tasks[ch]
@@ -450,12 +451,12 @@ class Index:
         a["harness"] = harness
         said, said_at = self._said(conn, c, harness)
         a["last_user_message"] = said
-        a["recap"] = {"text": " ".join((c["recap"][1] or "").split())[:600], "at": data._seconds(c["recap"][2])} \
+        a["recap"] = {"text": " ".join((c["recap"][1] or "").split())[:600], "at": agent_log.seconds(c["recap"][2])} \
             if c["recap"] else None
         user, other = c["uname"], c["oname"]
         a["name"] = {"text": user[2], "by": user[3]} if user and user[2] else \
             ({"text": other[2], "by": other[3]} if other else None)
-        answered = data._seconds(c["ans"]) or None if c["ans"] else None
+        answered = agent_log.seconds(c["ans"]) or None if c["ans"] else None
         a["last"] = max(a["last_read"] or 0, answered or 0) or (None if a["reads"] else a["last_event"])
         a["building"] = ch in self.building
         a["said_at"] = said_at
@@ -464,7 +465,7 @@ class Index:
         return a
 
     def _sizes(self, conn, c: dict) -> None:
-        cols = data._columns(conn, "_reads")
+        cols = agent_log.columns(conn, "_reads")
         sizes = [k for k in ("est_tokens", "real_tokens", "limit_tokens") if k in cols]
         got = conn.execute(f"SELECT {', '.join(['read_id'] + sizes + (['p_cwd'] if 'p_cwd' in cols else []))} FROM _reads "
                            f"WHERE read_id = ?", (c["read"],)).fetchone()
@@ -472,7 +473,7 @@ class Index:
             return
         c["sizes"] = {k: got[k] for k in sizes}
         c["cwd"] = got["p_cwd"] if "p_cwd" in cols else None
-        c["sent"] = data._sent(conn, c["read"])
+        c["sent"] = view_agents.read_sent(conn, c["read"])
 
     def _said(self, conn, c: dict, harness: Optional[str]) -> Tuple[Optional[str], Optional[float]]:
         """(the newest user message not withdrawn, as the user typed it, clipped; when ag stored it)."""
@@ -485,13 +486,13 @@ class Index:
             return c["msg"][2], c["msg"][3]
         typed, text, stored = None, "", None
         if row:
-            words = "p_words" if "p_words" in data._columns(conn, "events") else "NULL"
+            words = "p_words" if "p_words" in agent_log.columns(conn, "events") else "NULL"
             got = conn.execute(f"SELECT text, payload_json, {words}, inserted_at FROM events WHERE row_id = ?",
                                (row,)).fetchone()
             if got is not None:
                 typed = got[2]
-                text = "" if typed is not None else ((got[0] if got[0] else data.readable(got[1])) or "")
-                stored = data._seconds(got[3])
+                text = "" if typed is not None else ((got[0] if got[0] else agent_log.readable(got[1])) or "")
+                stored = agent_log.seconds(got[3])
         said = typed if typed is not None else harnesses.words(text, harness)[1]
         c["msg"] = [row, harness, " ".join(said.split())[:600] or None, stored]
         return c["msg"][2], c["msg"][3]
@@ -500,15 +501,15 @@ class Index:
         ch = next((k for k, v in self.channels.items() if v["users"] and v["users"][0] == row), None)
         if ch is None:
             return []
-        got = conn.execute(f"SELECT e.row_id, e.text FROM events e JOIN event_types t ON {data.BY_CHANNEL} "
-                           f"WHERE ifnull(e.{data.CHANNEL}, '') = ? AND t.name = 'user_message' AND e.row_id < ? "
+        got = conn.execute(f"SELECT e.row_id, e.text FROM events e JOIN event_types t ON {agent_log.BY_CHANNEL} "
+                           f"WHERE ifnull(e.{agent_log.CHANNEL}, '') = ? AND t.name = 'user_message' AND e.row_id < ? "
                            f"ORDER BY e.row_id DESC LIMIT ?", (ch, row, 4 * USERS_KEPT)).fetchall()
         kept = [r for r, text in got if HAND_BACK not in (text or "").lower() and r not in self.withdrawn]
         return sorted(kept)[-USERS_KEPT:]
 
     def _check(self, conn, wanted, out: List[dict], now: float) -> None:
         mine = [{k: v for k, v in a.items() if k != "watch"} for a in out]
-        theirs = data._agents(conn, now, wanted)
+        theirs = view_agents.agents_of(conn, now, wanted)
         if mine != theirs:
             diff = [(a.get("channel"), {k: (a.get(k), b.get(k)) for k in set(a) | set(b) if a.get(k) != b.get(k)})
                     for a, b in zip(mine, theirs) if a != b]
@@ -533,7 +534,7 @@ class Index:
                     return
                 rows = conn.execute(f"SELECT channel, kept FROM {CHANNELS} WHERE file = ?", (self._file(),)).fetchall()
         except Exception as exc:  # noqa: BLE001 - read from the start instead
-            data._say(f"the home's index of {self.path} not read ({exc!r}): read from its start")
+            agent_log.say(f"the home's index of {self.path} not read ({exc!r}): read from its start")
             return
         self.channels = {ch: json.loads(raw) for ch, raw in rows}
         self.events_after, self.reads_after, self.mark = kept["events_after"], kept["reads_after"], kept["mark"]

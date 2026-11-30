@@ -10,16 +10,26 @@ record is kept and nothing moves (`of` answers {}).
                     record was added since (the last of their row ids, how many, and their sum)
     now()           the home's one database's; {} before there is one
     members(conn, group), alone(groups)    the channels of a group; the groups of one of the agents on their own
+    gatherer_names(every)   the home's groups, by name: each a directory of ag's holding a database or a config -- but
+                    those merged into another (merged.py), unless `every`
+    is_alone(group), runs_under(group), launch_group(channel, group)
+                    whether a group is an agent's on its own (`self:<channel>`); the group ag runs a write of
+                    `group`'s under, and a session's process starts under: its own -- or, an agent on its own's, the
+                    group it left (its latest record's `was`, else `under`) -- ag keeps a config for the home's groups
+    CHANGING, settled(seconds)   held while a change of groups is made (coordination/groups.py's `_whole`); a read of
+                    the home waits for one, so none lists a change half made
 
 A database or table not there yet is nothing recorded; any other error (a database locked past its connection's
 timeout) is raised."""
 
+import contextlib
 import json
 import os
 import sqlite3
 import threading
 from typing import Dict, List, Mapping, Optional, Set, Tuple
 
+from galaxia.agents.store import home as paths, merged as merges
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 from . import home
@@ -132,3 +142,74 @@ def group_of(groups: Mapping[str, Optional[str]], *channels: Optional[str]) -> O
         if ch and groups.get(ch):
             return groups[ch]
     return None
+
+
+def gatherer_names(every: bool = False) -> List[str]:
+    """The home's groups, by name: each a directory of ag's holding a database or a config -- but those merged into
+    another (merges.py), unless `every`."""
+    root = paths.gatherers_dir()
+    if not os.path.isdir(root):
+        return []
+    gone = set() if every else set(merges.stored())
+    return sorted(n for n in os.listdir(root)                 # a database, or a config: made, no session yet
+                  if n not in gone and any(os.path.exists(os.path.join(root, n, f)) for f in ("context.db", "gatherer.toml")))
+
+
+#: Held while a change of groups is made (coordination/groups.py's `_whole`): ag's records, the apps moved, the platform's own rows -- half a second,
+#: as an app's host moves it. A home read waits for it (`settled`: AgentAPI's `home_agents`), so none lists a change half
+#: made: an actor in its new group by ag's record, and in its old one too by its session's row (home.py's
+#: `_with_started`), still to move.
+CHANGING = threading.RLock()
+SETTLE_SECONDS = 10.0           # the most a home read waits for a change: one stuck, read all the same
+@contextlib.contextmanager
+def settled(seconds: Optional[float] = None):
+    """No change of groups made while in it: one being made waited for first, up to `seconds` (SETTLE_SECONDS) -- then
+    read all the same, as the list showing it half made beats one not answering."""
+    got = CHANGING.acquire(timeout=SETTLE_SECONDS if seconds is None else seconds)
+    try:
+        yield
+    finally:
+        if got:
+            CHANGING.release()
+
+
+def is_alone(group: str) -> bool:
+    """Whether `group` is an actor's on its own (`alone`): a group of one, no group of the home's."""
+    return str(group or "").startswith(ALONE)
+
+
+def runs_under(group: str) -> str:
+    """The group ag runs a write of `group`'s under (the log's writer, module doc): `group` -- or, for an actor on its
+    own, the group it left (`launch_group`)."""
+    return launch_group(group[len(ALONE):], group) if is_alone(group) else group
+
+
+def launch_group(channel: str, group: str) -> str:
+    """The group a session's process starts under (`ag --gatherer`, sessions.py): its own -- or, for an actor on its
+    own, the group it left, as its latest `group` record says (`was`; one started on its own: the one it was started
+    under, `under`): ag runs a session in a group of the home, and what the actor shares is its record's, no one's.
+    Else the home's first group."""
+    if not is_alone(group):
+        return group
+    path = paths.home_db()
+    if os.path.exists(path):
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=8)
+        try:
+            row = conn.execute("SELECT e.payload_json FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
+                               "WHERE t.name = ? AND ifnull(e.p_channel, '') = ? ORDER BY e.row_id DESC LIMIT 1",
+                               (GROUP, channel)).fetchone()
+        except sqlite3.Error:
+            row = None
+        finally:
+            conn.close()
+        p = (payload(row[0]) or {}) if row else {}
+        was = p.get("was") or p.get("under")
+        if was and not is_alone(str(was)):
+            gone = merges.stored()
+            seen = set()
+            while was in gone and was not in seen:     # merged into another since: that one
+                seen.add(was)
+                was = gone[was]
+            return str(was)
+    names = gatherer_names()
+    return names[0] if names else group

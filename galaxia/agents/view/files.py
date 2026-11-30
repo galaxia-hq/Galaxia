@@ -4,7 +4,7 @@ readings.py):
 
     image(gatherer, row, call)     the image a call's result holds, as stored in its event
     writers(directories, since)    across the groups, who changed which files lately: what the Files app lists beside
-                                   each file (AgentAPI's `writers`), and `ag actors who` (coordination.py)
+                                   each file (AgentAPI's `writers`), and `ag actors who` (actors.py's `who`)
 """
 import base64
 import binascii
@@ -12,7 +12,10 @@ import json
 import sqlite3
 from typing import Dict, List, Optional, Tuple
 
-from galaxia.agents.log import data
+from galaxia.agents.store import groups as store_groups
+from galaxia.agents.store import home as paths
+from galaxia.agents.store import log as agent_log
+from galaxia.agents.store import placement
 from galaxia.agents.store import db as store
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
@@ -81,22 +84,22 @@ def writers(directories: List[str], since: float) -> Dict[str, List[dict]]:
     (`_made_by_another`)."""
     prefixes = [d.rstrip("/") + "/" for d in set(directories)]
     found: Dict[str, List[dict]] = {}               # by path: its changes
-    names = data.gatherer_names()
-    for gatherer in names[:1] if data.paths.merged() else names:        # the home's one database: read once
+    names = store_groups.gatherer_names()
+    for gatherer in names[:1] if paths.merged() else names:        # the home's one database: read once
         conn = store.gatherer(gatherer)
         if conn is None:
             continue
         try:
-            owner = {ch: g for g in names for ch in data.members(conn, g)} if data.paths.merged() else None
+            owner = {ch: g for g in names for ch in placement.members(conn, g)} if paths.merged() else None
             kind = query.type_ids(conn, ["file_touched"]).get("file_touched")
             if kind is None:
                 continue
-            for r in conn.execute(f"SELECT {data.CHANNEL} AS session, inserted_at, payload_json FROM events "
+            for r in conn.execute(f"SELECT {agent_log.CHANNEL} AS session, inserted_at, payload_json FROM events "
                                   "WHERE event_type_id = ? ORDER BY row_id DESC", (kind,)):
-                at = data._seconds(r["inserted_at"])
+                at = agent_log.seconds(r["inserted_at"])
                 if at is None or at < since - GUESS_SPAN:
                     break
-                t = data._json(r["payload_json"]) or {}
+                t = agent_log.parsed(r["payload_json"]) or {}
                 path = t.get("path")
                 if t.get("how") not in ("created", "modified", "deleted") or not isinstance(path, str):
                     continue

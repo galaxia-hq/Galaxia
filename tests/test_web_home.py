@@ -14,7 +14,7 @@ import web_home  # noqa: E402
 from ag.ag_harness import home as ag_home  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from application_layer.server.folders import in_groups as folders  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.view import home as view_home
 from galaxia.agents.store import home as platform_home  # noqa: E402
 
 
@@ -31,7 +31,7 @@ class WebHomeTest(unittest.TestCase):
 
     def test_each_actor_is_stored_at_the_fixed_time_its_turn_over(self):
         web_home.build(os.path.join(self.tmp.name, "home"))
-        g, = data.home([])["gatherers"]
+        g, = view_home.home([])["gatherers"]
         self.assertEqual(g["name"], web_home.GATHERER)
         agents = {a["channel"]: a for a in g["agents"]}
         self.assertEqual(set(agents), {c for c, *_ in web_home.ACTORS})
@@ -53,7 +53,7 @@ class WebHomeTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):               # (ag home merge's word on what it copies)
             web_home.merge_lab()
         self.assertTrue(paths.merged())
-        h = data.home([])
+        h = view_home.home([])
         self.assertTrue(h["merged"])
         listed = {g["name"]: {a["channel"]: a for a in g["agents"]} for g in h["gatherers"]}
         self.assertEqual({g: set(a) for g, a in listed.items()},

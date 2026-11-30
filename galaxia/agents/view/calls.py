@@ -33,7 +33,9 @@ from galaxia.agents.harnesses import Shape, ToolCall
 from galaxia.agents.harnesses.shell import (
     GLOB, GREP_PATH_LINE, READ_LINE, _patch_files, _resolve, runs_git, shell_changes, shell_reads, worktrees_added)
 
-from galaxia.agents.log import data
+from galaxia.agents.state import records as agent_records
+from galaxia.agents.store import log as agent_log
+from galaxia.agents.view import parts as view_parts
 from galaxia.agents.store import git_found
 from galaxia.agents.view.work import doing  # noqa: F401 - one of the readings, as events.py takes them
 from galaxia.agents.store import home as paths
@@ -398,17 +400,17 @@ def _git_calls(conn, call: int, last: int, top: int) -> list:
             "AND row_id <= ? AND (text IS NULL OR text LIKE '%git%') ORDER BY row_id", (call, last, top)):
         session = session or ""
         if session not in harness_of:                # whether it ran git, read by its channel's harness's rules
-            harness_of[session] = data._harness(conn, session)
-        for part in data.parts("tool_call", raw, None, None, harness_of[session]):
+            harness_of[session] = agent_records.harness_in(conn, session)
+        for part in view_parts.parts("tool_call", raw, None, None, harness_of[session]):
             ran = [part] + list(part.get("calls") or [])                       # a script's calls, each
             if part.get("kind") == "call" and part.get("id") and any(runs_git(command(q)[0]) for q in ran):
-                out.append((row_id, git_found.CALL, part["id"], data._seconds(inserted), session, None, None))
+                out.append((row_id, git_found.CALL, part["id"], agent_log.seconds(inserted), session, None, None))
     return out
 
 
 def _git_tree(raw, cid, path, how) -> Optional[str]:
     """The root of the work tree a touch (its record `raw`) found made, by the `.git` file created there; else None."""
-    t = data._json(raw) if raw else None
+    t = agent_log.parsed(raw) if raw else None
     lines = t["detail"].get("lines") if isinstance(t, dict) and isinstance(t.get("detail"), dict) else None
     if lines and how == "created" and cid and isinstance(path, str) and path.endswith("/.git") \
             and str(lines[0]).startswith("gitdir: "):
@@ -425,7 +427,7 @@ def _git_near(conn, touch: int, last: int, top: int, calls: Dict[str, int]) -> l
             f"SELECT row_id, p_channel, inserted_at, {of('call')}, {of('path')}, {of('how')}, "
             "CASE WHEN payload_json LIKE '%gitdir: %' THEN payload_json END "
             "FROM events WHERE event_type_id = ? AND row_id > ? AND row_id <= ? ORDER BY row_id", (touch, last, top)):
-        at, session = data._seconds(inserted), session or ""
+        at, session = agent_log.seconds(inserted), session or ""
         if calls.get(cid, row_id) < row_id and how in ("created", "modified", "deleted") and isinstance(at_path, str):
             out.append((row_id, git_found.CHANGED, cid, at, session, at_path, how))
         root = _git_tree(gitdir, cid, at_path, how)
@@ -467,7 +469,7 @@ def _git_far(conn, touch: int, last: int, top: int, calls: Dict[str, int]) -> Op
             (touch, *[p[0] for p in part]))}
         for row_id, session, cid, how, path, changed, tree in part:
             inserted, raw = got[row_id]
-            at = data._seconds(inserted)
+            at = agent_log.seconds(inserted)
             if changed:
                 out.append((row_id, git_found.CHANGED, cid, at, session, path, how))
             root = _git_tree(raw, cid, path, how) if tree else None
@@ -495,9 +497,9 @@ def worktrees(conn, channel: str, cwd: str, harness: Optional[str]) -> frozenset
     out = set()
     if tid is not None:
         for raw, text in conn.execute(
-                f"SELECT payload_json, text FROM events WHERE event_type_id = ? AND ifnull(+{data.CHANNEL}, '') = ? "
+                f"SELECT payload_json, text FROM events WHERE event_type_id = ? AND ifnull(+{agent_log.CHANNEL}, '') = ? "
                 f"AND instr(payload_json, 'worktree') > 0", (tid, channel)):
-            for p in data.parts("tool_call", raw, text, None, harness):       # (a script's own: not its calls')
+            for p in view_parts.parts("tool_call", raw, text, None, harness):       # (a script's own: not its calls')
                 line, workdir = command(p)
                 if p.get("kind") == "call" and p.get("id") and "worktree" in line:
                     for tree in worktrees_added(line, _resolve(workdir, cwd) if workdir else cwd):

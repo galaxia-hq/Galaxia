@@ -38,7 +38,8 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
     from galaxia.agents.model.application import NoApplication
     from galaxia.agents.api.local import side
     from galaxia.agents.coordination import groups as coordination_groups
-    from galaxia.agents.log import data
+    from galaxia.agents.store import groups as store_groups
+    from galaxia.agents.store import placement
     from galaxia.agents.runtime import actions, sessions
     from application_layer.server.app_events import host_type
     from galaxia.agents.store import db as store
@@ -49,7 +50,7 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
     out = {}
     conn = store.gatherer("big")
     try:
-        big = sorted(data.members(conn, "big") or ())
+        big = sorted(placement.members(conn, "big") or ())
     finally:
         conn.close()
     rnd.shuffle(big)
@@ -67,7 +68,7 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
         made.alone("big", ch)
     out["alone_s"] = round(time.time() - t, 1)
     t = time.time()
-    placed = data.groups_now()
+    placed = placement.groups_now()
     rows = 0
     from galaxia.agents.model.records import Agent
     from galaxia.agents.store import agents
@@ -80,7 +81,7 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
         rows += 1
     out["sessions"], out["sessions_s"] = rows, round(time.time() - t, 1)
     t = time.time()
-    every = ["big", *names, *(g for g in data.gatherer_names() if g not in names and g != "big")]
+    every = ["big", *names, *(g for g in store_groups.gatherer_names() if g not in names and g != "big")]
     instances = []
     for i in range(apps):
         group, app = every[i % len(every)], APPS[i % len(APPS)]

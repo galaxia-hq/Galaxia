@@ -52,7 +52,7 @@ class Failed(Model):
 # ---------------------------------------------------------------------------------------------------- the home
 
 class Name(Model):
-    """An actor's name (data.py's `_names`): the reader's (`by` "user"), else its harness's own, or the platform's."""
+    """An actor's name (agents.py's `names_of`): the reader's (`by` "user"), else its harness's own, or the platform's."""
 
     text: str
     by: Optional[str]
@@ -79,7 +79,7 @@ class AskQuestion(Model):
 
 
 class Ask(Model):
-    """What the agent waits on the user for (data.py's `ask_view`, `shown_ask`): questions, a plan to approve, a
+    """What the agent waits on the user for (status.py's `ask_view`, `shown_ask`): questions, a plan to approve, a
     permission before a tool runs (the call as its harness shows it), or a dialog only its terminal's screen shows (a
     menu as it starts, or a permission no hook reported), with its options as the screen lists them."""
 
@@ -112,7 +112,7 @@ class Ask(Model):
 
 
 class Answered(Model):
-    """The last answer sent from the page to what it asked (data.py's `answer`): what it was, when, and -- once its
+    """The last answer sent from the page to what it asked (the agent layer's `answer`): what it was, when, and -- once its
     harness recorded it -- what that made of it."""
 
     call: Optional[str]
@@ -123,7 +123,7 @@ class Answered(Model):
 
 
 class Failing(Model):
-    """Its model calls failing, retried (data.py's `failing`): since when, how often, the latest's error."""
+    """Its model calls failing, retried (the agent layer's `failing`): since when, how often, the latest's error."""
 
     at: Number
     first: Number
@@ -134,7 +134,7 @@ class Failing(Model):
 
 
 class Stopped(Model):
-    """How a turn stopped short (data.py's `stopped`, files.py's): interrupted (Esc), on an error it gave up on, its
+    """How a turn stopped short (the agent layer's `stopped`): interrupted (Esc), on an error it gave up on, its
     process closed under it, or another reason its harness gives."""
 
     kind: str
@@ -145,7 +145,7 @@ class Stopped(Model):
 
 
 class TakenBack(Model):
-    """The message its harness put back in its box, stopped (Esc) before any of its answer came (data.py's
+    """The message its harness put back in its box, stopped (Esc) before any of its answer came (the agent layer's
     `taken_back`): its words, when, and when ag read the call before."""
 
     text: str
@@ -165,7 +165,7 @@ class Holder(Model):
 
 
 class Background(Model):
-    """A task its harness runs in the background (data.py's `record_background`), with its last sign of life."""
+    """A task its harness runs in the background (the agent layer's `background`), with its last sign of life."""
 
     id: Maybe[Optional[str]]
     kind: Maybe[Optional[str]]
@@ -222,7 +222,7 @@ class Session(Model):
 
 
 class Actor(Model):
-    """An actor, as the list shows it (data.py's `_agents`; one started here with no message yet, `_with_started`'s),
+    """An actor, as the list shows it (agents.py's `agents_of`; one started here with no message yet, `_with_started`'s),
     with its session, if the platform has one, and its avatar (avatars.py's `attach`)."""
 
     channel: str
@@ -290,7 +290,7 @@ class Notice(Model):
 
 
 class AppNotices(Model):
-    """An app instance's open notifications (data.py's `app_notices`): `last`, when the newest came."""
+    """An app instance's open notifications (the platform's `open_notices`): `last`, when the newest came."""
 
     app: Optional[str]
     notices: List[Notice]
@@ -395,7 +395,7 @@ class ReplyBlock(Model):
 
 
 class HarnessInfo(Model):
-    """What the page shows of a harness (data.py's `harness_info`, from galaxia.agents.harnesses)."""
+    """What the page shows of a harness (agents.py's `harness_info`, from galaxia.agents.harnesses)."""
 
     label: str
     mark: Optional[str]
@@ -829,7 +829,7 @@ class Home(Model):
 # ---------------------------------------------------------------------------------------------- one actor over time
 
 class Item(Model):
-    """An item of a context (data.py's `context` items), or one the next call will carry (`_pending`, `_after_read`):
+    """An item of a context (reads.py's `context` items), or one the next call will carry (`_pending`, `_after_read`):
     an event, ag's made item, a preamble's part -- its group, its size and text (`clipped`: how much more there is)."""
 
     position: Optional[int]
@@ -844,7 +844,7 @@ class Item(Model):
 
 
 class HistoryItem(Model):
-    """An event of an actor's history (data.py's `history`): its type (`name`), size, time and text (`clipped`: how
+    """An event of an actor's history (reads.py's `history`): its type (`name`), size, time and text (`clipped`: how
     much more there is); to its newest, its pending events after them, as a context lists them (`Item`)."""
 
     row_id: Optional[int]
@@ -877,7 +877,7 @@ class Read(Model):
 
 
 class Typed(Model):
-    """What the user wrote to the session as it worked, or sent between turns (data.py's `typed`)."""
+    """What the user wrote to the session as it worked, or sent between turns (records.py's `typed`)."""
 
     text: str
     at: Optional[Number]
@@ -970,7 +970,7 @@ class UsageEntry(Model):
 
 
 class Usage(Model):
-    """Every item every call of the actor sent, added up by kind (data.py's `_usage`)."""
+    """Every item every call of the actor sent, added up by kind (reads.py's `_usage`)."""
 
     tokens: int
     entries: List[UsageEntry]
@@ -1025,7 +1025,7 @@ class ToolCall(Model):
 
 
 class Part(Model):
-    """A part of an event, as the transcript shows it, whatever harness wrote it (data.py's `parts`), by `kind`: "text"
+    """A part of an event, as the transcript shows it, whatever harness wrote it (parts.py's `parts`), by `kind`: "text"
     (`role`: user, assistant, system), "thinking" ("" when encrypted), "call" (`id`, `name`, `input`; what it does and
     how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), "result" (its call's `id`,
     `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`, `took`), "note"

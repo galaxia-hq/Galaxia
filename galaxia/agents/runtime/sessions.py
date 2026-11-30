@@ -29,7 +29,7 @@ galaxia/agents/store/agents.py, its one owner, typed as the model's Agent), keep
                      exited, hung up; not a codex turn's own end -- what tells it Closed where ag cannot tell
                      whether a process runs (no /proc: macOS); 0 when none has
     role             what the session is for, besides its messages: "coordinator", a coordinator agent
-                     (coordination.py), run with that role's instructions added to its harness's own on every run
+                     (coordination's actors.py), run with that role's instructions added to its harness's own on every run
                      (`instructions`); NULL, an actor like any other
     app, app_instance   the app's instance an app started it for (app_agents.py), its ATTACHMENT, apart from its role
                      (Agent.attached): its tools and instructions what the application gives it (`extra_args`).
@@ -134,14 +134,14 @@ TERMINALS = ptys.AVAILABLE                      # a terminal needs a pseudo-term
 HARNESSES = tuple(harnesses.runnable())     # the harnesses a session can be started on here (harness_kit's)
 PERMISSION_MODES = ("auto", "acceptEdits", "plan", "bypassPermissions", "dontAsk", "manual")
 CHAT_MODES = ("terminal", "headless")          # what a message opens for a session with no terminal (`chat_mode`)
-COORDINATOR = "coordinator"                    # the role of a coordinator agent (coordination.py)
+COORDINATOR = "coordinator"                    # the role of a coordinator agent (coordination's actors.py)
 ROLES = roles.ROLES
 ALONE = "self:"                                 # an actor on its own's group of one, `self:<channel>` (groups.py)
 SENT_KEPT = 20                                  # a session's latest messages from Chat kept in memory (`send`)
 GATHERER = re.compile(r"[A-Za-z0-9._-]+")      # the names ag takes
 SHOWN_SECONDS = 1.0                # a permission dialog shown with none recorded this long: what its screen shows is what
-#                                    it asks (data.py's `shown_ask`) -- its hook, where it calls one, records it sooner
-DIALOG = "dialog"                  # what an ask is that only a terminal's screen shows (data.py's `shown_ask`): a pick
+#                                    it asks (status.py's `shown_ask`) -- its hook, where it calls one, records it sooner
+DIALOG = "dialog"                  # what an ask is that only a terminal's screen shows (status.py's `shown_ask`): a pick
 
 
 def log_path(session_id: str) -> str:
@@ -243,9 +243,9 @@ def takes_back(harness: Optional[str]) -> bool:
 
 
 def _session_harness(gatherer: str, session_id: str) -> str:
-    """The harness a session of the gatherer runs on, as its hook recorded it (data.py's `harness_of`): harness_kit's
+    """The harness a session of the gatherer runs on, as its hook recorded it (records.py's `harness_of`): harness_kit's
     DEFAULT when none says."""
-    from galaxia.agents.log.data import harness_of  # data imports this module: asked here, once it is loaded
+    from galaxia.agents.state.records import harness_of  # data imports this module: asked here, once it is loaded
     got = harness_of(gatherer, session_id)
     return got if got in HARNESSES else harnesses.DEFAULT
 
@@ -403,21 +403,22 @@ def took_back(gatherer: str, channel: str, stopped: float) -> bool:
     the key that stopped it (`stopped`, its time; 0: something else was), after the call before that one -- in this
     turn. (Not after the stopped call's own read: ag may still have been reading for it.) Not where the call took no
     message back: one later in a turn, or one Claude Code's record says it kept, the turn interrupted once its answer had
-    begun (data.py's `withdrawn_reads`)."""
+    begun (records.py's `withdrawn_reads`)."""
     if not stopped:
         return False
-    from galaxia.agents.log import data                   # data imports this module
+    from galaxia.agents.state import records as agent_records
+    from galaxia.agents.store import log as agent_log
     conn = store.gatherer(gatherer)
     if conn is None:
         return False
     try:                                               # the hang-up as ag kept it on the read, or the hook's `call_failed`
-        last = data._newest_reads(conn, channel, 2) or []
-        if not last or last[0]["error_status"] != data.HUNG_UP:
+        last = agent_records.newest_reads(conn, channel, 2) or []
+        if not last or last[0]["error_status"] != agent_records.HUNG_UP:
             return False
-        if len(last) > 1 and (data._seconds(last[1]["read_at"]) or 0) >= stopped:
+        if len(last) > 1 and (agent_log.seconds(last[1]["read_at"]) or 0) >= stopped:
             return False
         read = last[0]["read_id"]
-        got = data.withdrawn_reads(conn, channel, data._tables(conn), data.interrupts(data.record_of(conn, channel)),
+        got = agent_records.withdrawn_reads(conn, channel, agent_log.tables(conn), agent_records.interrupts(agent_records.record_of(conn, channel)),
                                    read).get(read)
         return got is None or (bool(got["said"]) and not got["kept"])    # none withdrawn: not known, as before
     except sqlite3.Error:

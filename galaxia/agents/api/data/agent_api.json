@@ -384,7 +384,7 @@
     {
      "name": "status",
      "type": "string",
-     "doc": "the page's word: running, background, asking, idle, error, closed (data.py's WORDS)"
+     "doc": "the page's word: running, background, asking, idle, error, closed (model/status.py's WORDS)"
     },
     {
      "name": "code",
@@ -865,7 +865,7 @@
       "list": "object"
      },
      "default": [],
-     "doc": "a conversation's event as its harness's rules read it (data.py's `parts`): each {kind: text, thinking, call, result or note, ...}; none for a record, or where not read (`app_events`)"
+     "doc": "a conversation's event as its harness's rules read it (the view's parts.py `parts`): each {kind: text, thinking, call, result or note, ...}; none for a record, or where not read (`app_events`)"
     },
     {
      "name": "cut",
@@ -1508,7 +1508,7 @@
   },
   "agent_now": {
    "group": "agents",
-   "doc": "What is the agent's now and not an event (`AgentNow`): its record as the home lists it, read for it alone (data.py's `actors`) -- the status the Sidebar shows -- and the runtime's queue and terminal. NotFound: the home lists no such agent of the group.",
+   "doc": "What is the agent's now and not an event (`AgentNow`): its record as the home lists it, read for it alone (the view's home.py `actors`) -- the status the Sidebar shows -- and the runtime's queue and terminal. NotFound: the home lists no such agent of the group.",
    "params": [
     {
      "name": "agent",
@@ -2397,7 +2397,7 @@
   "actors_op": {
    "group": "agents",
    "transitional": "stage 7",
-   "doc": "What the agent `actor`'s `ag actors <op>` asked, `body` its options: coordination.py's answer.",
+   "doc": "What the agent `actor`'s `ag actors <op>` asked, `body` its options: coordination's answer (its reads the view's: actors.py).",
    "params": [
     {
      "name": "actor",
@@ -2417,7 +2417,7 @@
   "home_records": {
    "group": "agents",
    "transitional": "stage 4",
-   "doc": "The records of those agents of the group, each with its session, as the home lists them (data.py's `actors`): read for them alone.",
+   "doc": "The records of those agents of the group, each with its session, as the home lists them (the view's home.py `actors`): read for them alone.",
    "params": [
     {
      "name": "group",
@@ -2660,7 +2660,7 @@
   "group_names": {
    "group": "app_events",
    "transitional": "stage 3",
-   "doc": "The home's groups, by name (data.py's `gatherer_names`): each with a log or a config of its own, but those merged into another.",
+   "doc": "The home's groups, by name (the store's groups.py `gatherer_names`): each with a log or a config of its own, but those merged into another.",
    "params": [],
    "returns": {
     "list": "string"
@@ -2738,7 +2738,7 @@
   "home_agents": {
    "group": "lifecycle",
    "transitional": "stage 6",
-   "doc": "Every group and its agents (data.py's `home`), as the agent layer reads them, with no change of groups half made (groups.py's `settled`: one being made waited for, up to SETTLE_SECONDS): what the application folds its own records into, which a change of groups brings along once it has told the application. With each group read, the records of `app_record_types` the app host kept of its instances, oldest first (`app_records`). Then a name held for an agent's terminal is typed there, once its turn is over (`_renames_due`). Refused: the platform's database stayed locked (sqlite's OperationalError), the home not read now.",
+   "doc": "Every group and its agents (the view's home.py `home`), as the agent layer reads them, with no change of groups half made (the store's groups.py `settled`: one being made waited for, up to SETTLE_SECONDS): what the application folds its own records into, which a change of groups brings along once it has told the application. With each group read, the records of `app_record_types` the app host kept of its instances, oldest first (`app_records`). Then a name held for an agent's terminal is typed there, once its turn is over (`_renames_due`). Refused: the platform's database stayed locked (sqlite's OperationalError), the home not read now.",
    "params": [
     {
      "name": "app_record_types",
@@ -2795,7 +2795,7 @@
   "snapshot": {
    "group": "lifecycle",
    "transitional": "stage 6",
-   "doc": "The agents' part of a page with no server (data.py's `snapshot`): `home_agents`, every agent over time, its last read's contents. The application folds in its own (application_layer/server/views/home.py).",
+   "doc": "The agents' part of a page with no server (the view's home.py `snapshot`): `home_agents`, every agent over time, its last read's contents. The application folds in its own (application_layer/server/views/home.py).",
    "params": [
     {
      "name": "app_record_types",

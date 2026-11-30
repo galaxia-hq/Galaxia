@@ -1,14 +1,20 @@
 """One event read into plain parts (the view, DESIGN.md "Step 19b"): a text, a tool call and its kind, a result -- through
-its harness's class (data.py's `parts`), the only place a harness's format is read for anyone outside the agent layer.
+its harness's class (`parts`), the only place a harness's format is read for anyone outside the agent layer.
 
     event_parts(group, row)   {row_id, type, parts}: the event as a transcript shows it, each text clipped (a tool call
                               opened in a list: its input whole where its stored text is cut); {"error"} for none
+    parts(type, payload_json, text, chars, harness, kind)
+                              an event as the transcript shows it, whatever harness wrote it: its parts (text,
+                              thinking, a call, a result, a note), each text clipped at `chars` (`clip`)
 """
 
-from typing import Any, Dict
+import json
+from typing import Any, Dict, List, Optional
 
-from galaxia.agents.log import data
-from galaxia.agents.store import db as store
+from galaxia.agents import harnesses
+from galaxia.agents.harnesses import Kind, USERS
+from galaxia.agents.harnesses.base import output_of as _output
+from galaxia.agents.store import db as store, log as agent_log
 
 
 def event_parts(group: str, row: int) -> Dict[str, Any]:
@@ -22,6 +28,139 @@ def event_parts(group: str, row: int) -> Dict[str, Any]:
         if r is None:
             return {"error": f"no event {row}"}
         return {"row_id": r["row_id"], "type": r["type"],
-                "parts": data.parts(r["type"] or "?", r["payload_json"], r["text"])}
+                "parts": parts(r["type"] or "?", r["payload_json"], r["text"])}
     finally:
         conn.close()
+
+
+TEXT_CHARS = 20000          # the most of one item's text `context` returns; the rest is counted, not sent
+#: Which role an event's text has, by its type: what the transcript shows it as.
+ROLES = {"user_message": "user", "agent_message": "assistant", "agent_reasoning": "thinking",
+         "tool_call": "assistant", "tool_output": "user"}
+
+
+def clip(value, chars: int = TEXT_CHARS):
+    """`value` with every string in it at most `chars` long: a tool's input, as the page shows it."""
+    if isinstance(value, str):
+        return value if len(value) <= chars else value[:chars] + f"\n… ({len(value) - chars:,} more characters)"
+    if isinstance(value, list):
+        return [clip(v, chars) for v in value]
+    if isinstance(value, dict):
+        return {k: clip(v, chars) for k, v in value.items()}
+    return value
+
+
+def parts(event_type: str, payload_json: Optional[str], text: Optional[str],
+          chars: Optional[int] = TEXT_CHARS, harness: Optional[str] = None, kind: Optional[str] = None) -> List[dict]:
+    """An event as the transcript shows it, whatever harness wrote it: its parts, each one of
+        {"kind": "text", "role": user/assistant/system, "text"}
+        {"kind": "thinking", "text"}                ("" when it is encrypted)
+        {"kind": "call", "id", "name", "input", "action"?, "view"?}
+                                                    a tool call (input: its object, or a string), what it does and
+                                                    how it is shown, as its harness's rules read it (harness_kit's
+                                                    Action, ToolCall.view); a script that calls tools (codex's code
+                                                    mode) also has `calls`: [{name, input, action, view}], the calls
+                                                    it makes (input None: not written out)
+        {"kind": "result", "id", "error", "text", "shown"?, "exit"?, "took"?}
+                                                    a tool's result, `id` its call's; its harness's lines about the
+                                                    run taken off (`shown`), and what they said (ToolResult's)
+        {"kind": "note", "name", "text", "said"?}   anything else: the harness's or ag's own messages; an attachment
+                                                    (`name` "image", "document"). `said`, where its harness's rules
+                                                    read it: {kind (a Kind), detail} (harness_kit's Part)
+    The channel's harness's own format (`harness`, as `_harness` has it) is read by its rules (harness_kit's `read_one`;
+    `kind`, the Kind the event was stored as, for a piece its neighbours decided) and drawn here the same for every
+    harness (`_view`); a format its rules do not read (pi's, opencode's) is drawn from its content blocks, and anything
+    else shows as its readable text. A channel whose harness is not known is read by DEFAULT's rules (whose channels
+    they were, before the harness was recorded). Each text, input and what was said is clipped at `chars` (None: kept
+    whole)."""
+    try:
+        p = json.loads(payload_json) if payload_json else None
+    except ValueError:
+        p = None
+    role = ROLES.get(event_type)
+    h = harnesses.get(harness or harnesses.DEFAULT)
+    if role is None:                         # not the conversation: a system message, the harness's or ag's notices
+        out = [{"kind": "note", "name": event_type, "text": text or agent_log.readable(payload_json)}]
+        said = next(iter(_read(h, p, kind)), None)
+        if said is not None and said.text is not None:
+            out[0]["said"] = _reading(said)
+    else:
+        read = _read(h, p, kind)
+        out = [v for x in read for v in _view(x, role)]
+        if not out and isinstance(p, dict) and isinstance(p.get("content"), list):
+            out = _blocks_view(p["content"], "system" if p.get("role") in ("system", "developer") else role)
+        if not out:                          # a format this does not read: its words, as its type says
+            words = text or agent_log.readable(payload_json)
+            if event_type == "agent_reasoning":
+                out.append({"kind": "thinking", "text": words if words != payload_json else ""})
+            elif words:
+                out.append({"kind": "text", "role": role, "text": words})
+    for part in out if chars is not None else []:
+        for k in ("text", "input", "calls", "said", "view", "shown"):
+            if k in part:
+                part[k] = clip(part[k], chars)
+    return out
+
+
+def _read(h: Optional["harnesses.Harness"], payload, kind: Optional[str] = None) -> List["harnesses.Part"]:
+    """A stored piece as `h`'s rules read it on its own ([] where there are none, or it is no piece of theirs)."""
+    if h is None or not isinstance(payload, dict):
+        return []
+    try:
+        return h.read_one(payload, kind)
+    except Exception:  # noqa: BLE001 - a piece the rules trip on is drawn as its words, not an error
+        return []
+
+
+def _reading(x: "harnesses.Part") -> dict:
+    """What a harness's rules read of a note: its Kind, and what that kind says besides (Part.detail)."""
+    return {"kind": x.kind, "detail": {k: v for k, v in x.detail.items() if k != "block"}}
+
+
+def _view(x: "harnesses.Part", role: str) -> List[dict]:
+    """A piece, as its harness's rules read it (harness_kit's Part), as the transcript draws it -- the same for every
+    harness: a tool call (and the calls of a script), a result, thinking, an attachment, the user's or the model's
+    words in the role they came in (a system message's as the system's), and the harness's own text a note."""
+    if x.tool is not None:
+        bare = lambda v: {k: x for k, x in (v or {}).items() if x is not None}     # noqa: E731 - what it says, no more
+        call = {"kind": "call", "id": x.tool.id, "name": x.tool.name, "input": x.tool.input, "action": x.tool.action,
+                "view": bare(x.tool.view)}
+        if x.tool.calls:
+            call["calls"] = [{"name": c.name, "input": c.input, "action": c.action, "view": bare(c.view)} for c in x.tool.calls]
+        return [call]
+    if x.result is not None:
+        r = x.result
+        return [{"kind": "result", "id": r.call_id, "error": r.error, "text": r.output,
+                 **{k: v for k, v in (("shown", r.shown), ("exit", r.exit), ("took", r.took)) if v is not None}}]
+    if x.kind == Kind.REASONING:
+        return [{"kind": "thinking", "text": x.detail.get("thinking", x.text) or ""}]
+    if x.attachment:
+        return [{"kind": "note", "name": x.attachment, "text": f"[{x.attachment}]"}]
+    if not (x.text or "").strip():
+        return []
+    if x.kind in USERS or x.kind == Kind.AGENT:
+        return [{"kind": "text", "role": "system" if x.role in ("system", "developer") else role, "text": x.text}]
+    return [{"kind": "note", "name": "context", "text": x.text, "said": _reading(x)}]
+
+
+def _blocks_view(content: list, speaker: str) -> List[dict]:
+    """Content blocks of a format no harness's rules read (pi's; an item codex sends untyped), as the transcript draws
+    them: their words and thinking, any calls and results among them, an image as a note."""
+    out = []
+    for b in content:
+        if not isinstance(b, dict):
+            continue
+        t = b.get("type")
+        if t in ("text", "input_text", "output_text"):
+            if (b.get("text") or "").strip():
+                out.append({"kind": "text", "role": speaker, "text": b["text"]})
+        elif t in ("thinking", "redacted_thinking", "reasoning_text"):
+            out.append({"kind": "thinking", "text": b.get("thinking") or b.get("text") or ""})
+        elif t in ("tool_use", "server_tool_use"):
+            out.append({"kind": "call", "id": b.get("id"), "name": b.get("name") or "tool", "input": b.get("input")})
+        elif t in ("tool_result", "web_search_tool_result"):
+            out.append({"kind": "result", "id": b.get("tool_use_id"), "error": bool(b.get("is_error")),
+                        "text": _output(b.get("content"))})
+        elif t in ("image", "input_image"):
+            out.append({"kind": "note", "name": "image", "text": "[image]"})
+    return out

@@ -76,8 +76,8 @@ class AgentAPI(Protocol):
 
     def agent_now(self, agent: AgentId, *, group: str) -> AgentNow:
         """What is the agent's now and not an event (`AgentNow`): its record as the home lists it, read for it alone
-        (data.py's `actors`) -- the status the Sidebar shows -- and the runtime's queue and terminal. NotFound: the home
-        lists no such agent of the group."""
+        (the view's home.py `actors`) -- the status the Sidebar shows -- and the runtime's queue and terminal. NotFound:
+        the home lists no such agent of the group."""
 
     def detail(self, agent: AgentId, *, group: str) -> Dict[str, Any]:
         """Its model calls and the context each was given. `group`: as the history calls' -- the group the caller names
@@ -308,8 +308,8 @@ class Calls:
 
     def agent_now(self, agent: AgentId, *, group: str) -> AgentNow:
         """What is the agent's now and not an event (`AgentNow`): its record as the home lists it, read for it alone
-        (data.py's `actors`) -- the status the Sidebar shows -- and the runtime's queue and terminal. NotFound: the home
-        lists no such agent of the group."""
+        (the view's home.py `actors`) -- the status the Sidebar shows -- and the runtime's queue and terminal. NotFound:
+        the home lists no such agent of the group."""
         return self._call("agent_now", {"agent": agent, "group": group})
 
     def detail(self, agent: AgentId, *, group: str) -> Dict[str, Any]:
@@ -503,12 +503,13 @@ class Calls:
         return self._call("changes", {"since": since})
 
     def actors_op(self, actor: str, op: str, body: Dict[str, Any]) -> Dict[str, Any]:
-        """What the agent `actor`'s `ag actors <op>` asked, `body` its options: coordination.py's answer."""
+        """What the agent `actor`'s `ag actors <op>` asked, `body` its options: coordination's answer (its reads the
+        view's: actors.py)."""
         return self._call("actors_op", {"actor": actor, "op": op, "body": body})
 
     def home_records(self, group: str, agents: Sequence[AgentId]) -> List[Dict[str, Any]]:
-        """The records of those agents of the group, each with its session, as the home lists them (data.py's `actors`):
-        read for them alone."""
+        """The records of those agents of the group, each with its session, as the home lists them (the view's home.py
+        `actors`): read for them alone."""
         return self._call("home_records", {"group": group, "agents": agents})
 
     def put_away(self, agent: AgentId, unused_since: float) -> bool:
@@ -572,8 +573,8 @@ class Calls:
         return self._call("stored_events", {"group": group, "rows": rows})
 
     def group_names(self) -> List[str]:
-        """The home's groups, by name (data.py's `gatherer_names`): each with a log or a config of its own, but those
-        merged into another."""
+        """The home's groups, by name (the store's groups.py `gatherer_names`): each with a log or a config of its own,
+        but those merged into another."""
         return self._call("group_names", {})
 
     def has_calls(self, agent: AgentId, *, group: str) -> bool:
@@ -597,12 +598,13 @@ class Calls:
         return self._call("writers", {"directories": directories, "since": since})
 
     def home_agents(self, app_record_types: Sequence[str] = ()) -> Dict[str, Any]:
-        """Every group and its agents (data.py's `home`), as the agent layer reads them, with no change of groups half
-        made (groups.py's `settled`: one being made waited for, up to SETTLE_SECONDS): what the application folds its
-        own records into, which a change of groups brings along once it has told the application. With each group read,
-        the records of `app_record_types` the app host kept of its instances, oldest first (`app_records`). Then a name
-        held for an agent's terminal is typed there, once its turn is over (`_renames_due`). Refused: the platform's
-        database stayed locked (sqlite's OperationalError), the home not read now."""
+        """Every group and its agents (the view's home.py `home`), as the agent layer reads them, with no change of
+        groups half made (the store's groups.py `settled`: one being made waited for, up to SETTLE_SECONDS): what the
+        application folds its own records into, which a change of groups brings along once it has told the application.
+        With each group read, the records of `app_record_types` the app host kept of its instances, oldest first
+        (`app_records`). Then a name held for an agent's terminal is typed there, once its turn is over
+        (`_renames_due`). Refused: the platform's database stayed locked (sqlite's OperationalError), the home not read
+        now."""
         return self._call("home_agents", {"app_record_types": app_record_types})
 
     def listening(self) -> str:
@@ -624,8 +626,8 @@ class Calls:
         return self._call("shutdown", {})
 
     def snapshot(self, app_record_types: Sequence[str] = ()) -> Optional[Dict[str, Any]]:
-        """The agents' part of a page with no server (data.py's `snapshot`): `home_agents`, every agent over time, its
-        last read's contents. The application folds in its own (application_layer/server/views/home.py)."""
+        """The agents' part of a page with no server (the view's home.py `snapshot`): `home_agents`, every agent over
+        time, its last read's contents. The application folds in its own (application_layer/server/views/home.py)."""
         return self._call("snapshot", {"app_record_types": app_record_types})
 
     def start_options(self) -> Dict[str, Any]:

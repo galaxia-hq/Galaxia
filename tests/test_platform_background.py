@@ -16,7 +16,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from followed import Followed  # noqa: E402
 from galaxia.agents import harnesses  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.model import status as status_words
+from galaxia.agents.state import records as agent_records
+from galaxia.agents.store import log as agent_log
+from galaxia.agents.view import home as view_home
 from galaxia.agents.store import home as platform_home  # noqa: E402
 from galaxia.agents.model.types import StatusCode  # noqa: E402
 from galaxia.agents.state import follow, live  # noqa: E402
@@ -116,7 +119,7 @@ class BackgroundTest(unittest.TestCase):
         when = time.time() if at is None else at
         stamp = datetime.fromtimestamp(when, timezone.utc).isoformat()
         claude = harnesses.get("claude")
-        conversation = [(t, p, x) for t, p, x in events if t not in data.RECORDS]
+        conversation = [(t, p, x) for t, p, x in events if t not in agent_log.RECORDS]
         facts = claude.derived(claude.read(claude.items([p for _, p, _ in conversation])), when) \
             if conversation and derive else []
         events = list(events) + [(f.type, {"at": f.at, **f.data}, None) for f in facts if f.type != "asked"]
@@ -155,7 +158,7 @@ class BackgroundTest(unittest.TestCase):
         return path
 
     def actor(self, started=(), channel="s1"):
-        return next(a for g in data.home(list(started))["gatherers"] for a in g["agents"] if a["channel"] == channel)
+        return next(a for g in view_home.home(list(started))["gatherers"] for a in g["agents"] if a["channel"] == channel)
 
     def session(self, pid=4242, since=None, **more):
         return {"session_id": "s1", "gatherer": "g", "cwd": "/", "harness": "claude", "permission_mode": "auto",
@@ -166,12 +169,12 @@ class BackgroundTest(unittest.TestCase):
         out = self.output("b1")
         self.add(command("t1", "b1", out) + [said("The server is starting.")])
         a = self.actor([self.session()])
-        self.assertEqual((a["status"], a["running"]), (data.BACKGROUND, True))      # its turn over, not its work
+        self.assertEqual((a["status"], a["running"]), (status_words.BACKGROUND, True))      # its turn over, not its work
         (task,) = a["background"]
         self.assertEqual((task["id"], task["kind"], task["label"], task["output"]), ("b1", "command", "Run the server", out))
         self.add([notice("b1", "completed"), said("It finished.")])
         a = self.actor([self.session()])
-        self.assertEqual((a["status"], a["background"]), (data.IDLE, []))
+        self.assertEqual((a["status"], a["background"]), (status_words.IDLE, []))
 
     def test_an_agent_and_a_monitor_and_a_stopped_command(self):
         self.add(subagent("t1", "a7f3", self.output("a7f3")) + monitor("t2", "m1") + command("t3", "b2", self.output("b2"))
@@ -191,11 +194,11 @@ class BackgroundTest(unittest.TestCase):
 
     def test_an_agent_ends_with_its_report_handed_back_before_its_notification(self):
         self.add(subagent("t1", "a7f3", self.output("a7f3")) + [said("It runs.")])
-        self.assertEqual(self.actor([self.session()])["status"], data.BACKGROUND)
+        self.assertEqual(self.actor([self.session()])["status"], status_words.BACKGROUND)
         self.add([asked('Another Claude session sent a message:\n<agent-message from="a7f3">\n[Subagent hand-back] The text '
                         'below is the final report of a subagent.\n  Done.\n</agent-message>'), said("It reported.")])
         a = self.actor([self.session()])
-        self.assertEqual((a["status"], a["background"]), (data.IDLE, []))
+        self.assertEqual((a["status"], a["background"]), (status_words.IDLE, []))
         self.add([notice("a7f3", "completed")])                                    # the notification, later: nothing more
         self.assertEqual(self.actor([self.session()])["background"], [])
 
@@ -206,7 +209,7 @@ class BackgroundTest(unittest.TestCase):
         self.add([("task_activity", {"at": time.time() - 2, "task": "w1", "event": None}, None)])   # an agent of it writes:
                                                                                     # the hook sees its transcripts grow
         a = self.actor([self.session()])
-        self.assertEqual(a["status"], data.BACKGROUND)
+        self.assertEqual(a["status"], status_words.BACKGROUND)
         (task,) = a["background"]
         self.assertEqual((task["id"], task["kind"], task["label"], task["output"]), ("w1", "workflow", "Two agents count to 20", transcripts))
         self.assertGreater(task["active"], time.time() - 30)
@@ -218,13 +221,13 @@ class BackgroundTest(unittest.TestCase):
         self.add(subagent("t1", "a7f3", out) + [said("It runs."),
                  asked('Another Claude session sent a message:\n<agent-message from="a7f3">\n[Subagent hand-back] Done.\n</agent-message>'),
                  said("It reported.")])
-        self.assertEqual(self.actor([self.session()])["status"], data.IDLE)
+        self.assertEqual(self.actor([self.session()])["status"], status_words.IDLE)
         self.add([asked("ask it to count again"),
                   call("t2", "SendMessage", {"to": "a7f3", "summary": "Count again", "message": "Count to 100."}),
                   result("t2", '{"success":true,"message":"Resuming agent a7f3","resumedAgentId":"a7f3","pin":{"id":"a7f3"}}'),
                   said("Asked it.")])
         a = self.actor([self.session()])
-        self.assertEqual(a["status"], data.BACKGROUND)
+        self.assertEqual(a["status"], status_words.BACKGROUND)
         self.assertEqual([(t["id"], t["kind"], t["label"], t["output"]) for t in a["background"]], [("a7f3", "agent", "Count again", out)])
         self.add([asked('Another Claude session sent a message:\n<agent-message from="a7f3">\n[Subagent hand-back] Counted.\n</agent-message>'),
                   said("It counted.")])
@@ -234,7 +237,7 @@ class BackgroundTest(unittest.TestCase):
         self.add(subagent("t1", "a7f3", self.output("a7f3")) + [said("It runs.")])
         self.add([notice("a7f3", "completed", waiting=True), said("It waits on its own work.")])
         a = self.actor([self.session()])
-        self.assertEqual((a["status"], a["background"][0]["event"]), (data.BACKGROUND, "waiting on its own background work"))
+        self.assertEqual((a["status"], a["background"][0]["event"]), (status_words.BACKGROUND, "waiting on its own background work"))
         self.add([notice("a7f3", "completed"), said("It finished.")])               # notified again: now it has
         self.assertEqual(self.actor([self.session()])["background"], [])
 
@@ -280,10 +283,10 @@ class BackgroundTest(unittest.TestCase):
     def test_a_command_stopped_from_claude_code_s_list_ends_once_its_record_says_so(self):
         self.add(command("t1", "b1", self.output("b1")) + [said("The server is starting.")], at=time.time() - 60)
         self.record({"type": "user", "message": {"role": "user", "content": "start the server"}})
-        self.assertEqual(self.actor([self.session()])["status"], data.BACKGROUND)
+        self.assertEqual(self.actor([self.session()])["status"], status_words.BACKGROUND)
         self.record(queued("b1", "killed", time.time()))                           # stopped there: no call tells ag
         a = self.actor([self.session()])
-        self.assertEqual((a["status"], a["running"], a["background"]), (data.IDLE, False, []))
+        self.assertEqual((a["status"], a["running"], a["background"]), (status_words.IDLE, False, []))
 
     def test_an_end_in_the_record_counts_only_after_the_task_started_again(self):
         then = time.time() - 120
@@ -294,31 +297,31 @@ class BackgroundTest(unittest.TestCase):
                   result("t2", '{"success":true,"message":"Resuming agent a7f3","resumedAgentId":"a7f3"}'),
                   said("Asked it.")], at=then + 60)
         self.record(queued("a7f3", "completed", then + 29))                       # its first run's end
-        self.assertEqual(self.actor([self.session()])["status"], data.BACKGROUND)
+        self.assertEqual(self.actor([self.session()])["status"], status_words.BACKGROUND)
         self.record(queued("a7f3", "completed", time.time(), rest="<note>This agent stopped with background work of its "
                            "own still running.</note>\n"))                       # waiting on its own work: not ended
-        self.assertEqual(self.actor([self.session()])["status"], data.BACKGROUND)
+        self.assertEqual(self.actor([self.session()])["status"], status_words.BACKGROUND)
         self.record(queued("a7f3", "killed", time.time()))
-        self.assertEqual(self.actor([self.session()])["status"], data.IDLE)
+        self.assertEqual(self.actor([self.session()])["status"], status_words.IDLE)
 
     def test_from_a_hook_that_records_them_tasks_are_its_facts_and_no_file_is_read(self):
         then = time.time() - 60
         derives = ("model_call", {"kind": "turn", "harness": "claude", "version": "2.1.311", "derives": True}, None)
         self.add([derives] + command("t1", "b1", "/nowhere/b1.output") + [said("The server is starting.")], at=then,
                  derive=False)
-        self.assertEqual(self.actor([self.session()])["status"], data.IDLE)     # its start, unrecorded: not read off the text
+        self.assertEqual(self.actor([self.session()])["status"], status_words.IDLE)     # its start, unrecorded: not read off the text
         self.add([("task_started", {"at": then, "task": "b1", "kind": "command", "how": "started", "label": "Run the server",
                                     "output": "/nowhere/b1.output"}, None),
                   ("task_activity", {"at": time.time() - 5, "task": "b1", "event": None}, None)])
         a = self.actor([self.session()])
         [task] = a["background"]
-        self.assertEqual((a["status"], task["id"], task["label"]), (data.BACKGROUND, "b1", "Run the server"))
+        self.assertEqual((a["status"], task["id"], task["label"]), (status_words.BACKGROUND, "b1", "Run the server"))
         self.assertAlmostEqual(task["active"], time.time() - 5, delta=2)        # its output's growth, as recorded
         self.add([("task_activity", {"at": time.time(), "task": "b1", "event": "line 4 matched"}, None)])
         self.assertEqual(self.actor([self.session()])["background"][0]["event"], "line 4 matched")
         self.add([("task_ended", {"at": time.time(), "task": "b1", "kind": None, "status": "completed"}, None)])
         a = self.actor([self.session()])
-        self.assertEqual((a["status"], a["background"]), (data.IDLE, []))
+        self.assertEqual((a["status"], a["background"]), (status_words.IDLE, []))
 
     def test_a_task_that_writes_all_along_keeps_its_start_and_what_is_asked_in_view(self):
         then = time.time() - 3600                # a server, writing its output for an hour, one sign of life each 5 s
@@ -330,10 +333,10 @@ class BackgroundTest(unittest.TestCase):
                              "questions": [{"question": "Which port?", "options": [{"label": "3000"}, {"label": "8080"}]}]}, None)],
                  at=then)
         self.add([("task_activity", {"at": then + 5 * i, "task": "srv", "event": None}, None)
-                  for i in range(1, data.FACTS_READ + 300)])
+                  for i in range(1, agent_records.FACTS_READ + 300)])
         m = follow.states("g", {"s1"})["s1"].memory                                 # as the reducer remembers it
         self.assertEqual(list(m["tasks"]), ["srv"])
-        self.assertAlmostEqual(m["tasks"]["srv"]["written"], then + 5 * (data.FACTS_READ + 299), delta=1)   # its newest growth
+        self.assertAlmostEqual(m["tasks"]["srv"]["written"], then + 5 * (agent_records.FACTS_READ + 299), delta=1)   # its newest growth
         self.assertEqual((reducer.asking(m, True) or {}).get("call"), "toolu_q")
         self.assertEqual([t["id"] for t in self.actor([self.session()])["background"]], ["srv"])
 

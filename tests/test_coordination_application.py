@@ -19,7 +19,10 @@ from galaxia.agents.api import Refused
 from galaxia.agents.model import roles  # noqa: E402
 from galaxia.agents.model.application import (AgentsMoved, App, AppAgent, Application, AppInstance, GroupMade,
                                               GroupMerged, NoApplication)
-from galaxia.agents.coordination import coordination, groups  # noqa: E402
+from galaxia.agents.coordination import groups
+from galaxia.agents.coordination import actors as coordination
+from galaxia.agents.view import actors as view_actors  # noqa: E402
+from galaxia.agents.coordination import reach as crew_reach  # noqa: E402
 from application_layer.server.folders import in_groups as folders  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
@@ -201,26 +204,26 @@ class FakeSideCoordinationTest(test_platform_coordination.CoordinationBase):
     def setUp(self):
         super().setUp()
         self.fake = FakeApplication(self.s)
-        self.crew = coordination.Coordination(self.s, watch=False, application=self.fake)
+        self.crew = coordination.Coordination(self.s, watch=False, application=self.fake, records=view_actors.Records())
 
     def test_what_is_saved_is_read_of_the_application(self):
         self.fake.saved_marks["g"] = {self.b: "now"}
-        self.assertEqual({x["channel"]: x["saved"] for x in self.crew.list(self.a)["actors"]}, {self.a: False, self.b: True})
+        self.assertEqual({x["channel"]: x["saved"] for x in view_actors.listed(self.crew, self.a)["actors"]}, {self.a: False, self.b: True})
         self.assertEqual(saved.stored(), {})                                # nothing of the platform's own read
 
     def test_an_app_s_agent_is_started_by_it_and_its_refusal_said(self):
         self.fake.app_list = {"docwriter": App(name="docwriter", label="DocWriter", starts_agent=True),
                               "notes": App(name="notes", label="Notes", starts_agent=False)}
         self.assertEqual(list(self.crew.starters()), ["docwriter"])
-        with unittest.mock.patch.object(coordination, "_name_it"):
+        with unittest.mock.patch.object(coordination, '_name_it'):
             got = self.crew.new(self.a, "Tighten it.", cwd=self.work, name="Paper", docwriter=True)
         self.assertEqual(self.fake.asked, [("docwriter", "g", self.work, "claude", None, "Paper")])
         self.assertEqual(got["docwriter"], {"key": "i1", "root": self.work})
         self.assertTrue(got["actor"]["docwriter"])                          # an app's actor, of an app it runs
         self.fake.refusal = "no directory /nope"
-        with self.assertRaisesRegex(coordination.CoordinationError, "no DocWriter started: no directory /nope"):
+        with self.assertRaisesRegex(crew_reach.CoordinationError, "no DocWriter started: no directory /nope"):
             self.crew.new(self.a, "Write.", cwd="/nope", docwriter=True)
-        with self.assertRaisesRegex(coordination.CoordinationError, "no app named notes here starts an agent"):
+        with self.assertRaisesRegex(crew_reach.CoordinationError, "no app named notes here starts an agent"):
             self.crew.new(self.a, "Write.", cwd=self.work, notes=True)    # no agent of its own
 
 

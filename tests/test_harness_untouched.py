@@ -19,7 +19,8 @@ from galaxia.agents import harnesses  # noqa: E402
 
 PLATFORM = os.path.join(ROOT, "application_layer", "server")
 #: Where stage 3 moved part of the platform's code: the agent layer's packages, and the home's kit both layers use.
-MOVED_TO = ("galaxia/agents/log", "galaxia/agents/state", "galaxia/agents/runtime", "galaxia/agents/coordination", "galaxia/agents/store")
+MOVED_TO = ("galaxia/agents/state", "galaxia/agents/runtime", "galaxia/agents/coordination", "galaxia/agents/store",
+            "galaxia/agents/view")
 NAMES = set(harnesses.HARNESSES) | {"agy"}                      # agy: Antigravity's command
 LONG = sorted(n for n in NAMES if len(n) >= 5)                    # named in any text; a short one ("pi") only whole
 LABELS = sorted({h.label for h in harnesses.HARNESSES.values() if h.label})
@@ -31,8 +32,8 @@ MODULE = re.compile(r"(?:harness_kit|harnesses)\.(?:%s)\b|from (?:harness_kit|ga
 
 #: What the platform's code may still say that names a harness, and why it is not a harness's rule: (file, the words).
 ALLOWED = {
-    ("galaxia/agents/log/data.py", '"codex"'): "the Gatherer model's providers (codex/..., claude-code/...): a model, not a session's harness",
-    ("galaxia/agents/log/data.py", '"claude-code"'): "the same",
+    ("galaxia/agents/view/reads.py", '"codex"'): "the Gatherer model's providers (codex/..., claude-code/...): a model, not a session's harness",
+    ("galaxia/agents/view/reads.py", '"claude-code"'): "the same",
     ("frontend/compositor/src/features/settings/AgSettings.tsx", '"claude-code/'): "the Gatherer model's providers: a model, not a session's harness",
     ("frontend/compositor/src/features/settings/AgSettings.tsx", '"codex/'): "the same",
     ("frontend/compositor/src/features/settings/AgSettings.tsx", '"No model set'): "the same, in its note",
@@ -189,7 +190,7 @@ TOY = textwrap.dedent(r'''
             return out
 
     harnesses.register(Toy())
-    from galaxia.agents.log import data                              # only now: as it loads with the harness there
+    from galaxia.agents.view import agents as view_agents, parts as view_parts   # only now: as they load with the harness there
     from galaxia.agents.view import calls as readings
     import galaxia
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(galaxia.__file__)), "tests"))
@@ -207,7 +208,7 @@ TOY = textwrap.dedent(r'''
     with open(os.path.join(home.HOME, "config.toml"), "w") as fh:
         fh.write(f'[platform]\nchat = "headless"\n\n[cli.harnesses.toy]\ncommand = ["{cli}"]\n')
     out = {"listed": {"runnable": "toy" in sessions.HARNESSES, "available": sessions.available(),
-                      "info": {k: data.harness_info()["toy"][k] for k in ("label", "runs")}},
+                      "info": {k: view_agents.harness_info()["toy"][k] for k in ("label", "runs")}},
            "own": {"folder": os.path.join(tmp, ".toy") in readings.HARNESS_FOLDERS, "env": "TOY_SESSION" in sessions.PARENT_SESSION,
                    "memory": readings.short_path("/x/.toy/memory/long-key/notes.md", "/w")}}
 
@@ -242,7 +243,7 @@ TOY = textwrap.dedent(r'''
     conn.close()
     parts = [p for typ, x in [("user_message", {"ask": "q"}), ("tool_call", {"look": "/w/a.py", "id": "l1"}),
                               ("tool_output", {"saw": "x = 1", "id": "l1"}), ("agent_message", {"say": "It sets x."})]
-             for p in data.parts(typ, json.dumps(x), None, harness="toy")]
+             for p in view_parts.parts(typ, json.dumps(x), None, harness="toy")]
     chat = chat_backend.files("g", "toy-1", cwd="/w")
     out["drawn"] = {"parts": [{k: p.get(k) for k in ("kind", "role", "text", "name", "view")} for p in parts],
                     "commands": [{k: c.get(k) for k in ("text", "output")} for c in chat["commands"]],

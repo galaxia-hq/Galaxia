@@ -1,5 +1,5 @@
 """The home as the page gets it: every group and its agents as the agent layer lists them (AgentAPI's transitional
-`home_agents`: data.py's `home`), with what is the application's own folded in --
+`home_agents`: home.py's `home`), with what is the application's own folded in --
 
     hiding      which groups the reader hid or kept in view (hiding.py)
     titles      the reader's names for groups (titles.py)
@@ -14,7 +14,7 @@
                 server's), else read with the group by the agent layer (its `app_records`)
 
 -- and each actor's avatar (avatars.py). All of it read with every home, never kept with the agents the agent layer
-keeps between reads (data.py's `Kept`): a choice the reader makes shows in the next read. The page's fields keep the
+keeps between reads (home.py's `Kept`): a choice the reader makes shows in the next read. The page's fields keep the
 order they have always had (FIELDS).
 
     home(agents, notices)   the home as the list shows it, each actor given its avatar (avatars.py's `assign`)
@@ -85,7 +85,7 @@ def open_notices(records: List[dict]) -> Dict[str, dict]:
     its instance not closed -- {instance: {app, notices: [{id, key, title, text, show, where, at}, oldest first],
     last}}; `last` when the newest came, which the page compares with when the reader last looked at the instance
     (seen.py, its item "app:<id>"): newer, it shows NOTIFIED, as an agent done since is FINISHED. `records`: the host's
-    records of NOTICE_RECORDS of the group's instances, oldest first, each {type, app, instance, payload} (data.py's
+    records of NOTICE_RECORDS of the group's instances, oldest first, each {type, app, instance, payload} (the agent layer's
     `app_records`)."""
     app_of = {r["instance"]: r["app"] for r in records if r["instance"]}
     found = app_notices.still_open((r["type"], r["instance"], r["payload"] or {}) for r in records)

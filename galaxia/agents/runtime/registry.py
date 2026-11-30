@@ -39,12 +39,16 @@ class Sessions:
     `on_change(gatherer, session_id)` is told each time a session's state changes (the server rings its streams with
     it). `contributions`: what the application gives each agent at its launch (galaxia/agents/model/contributions.py), asked
     as it starts; None, nothing. `on_discarded(gatherer, session_id)` is told of a session discarded, once its rows are
-    gone (the application's side, which lets go of its own: galaxia/agents/model/application.py's `agent_discarded`)."""
+    gone (the application's side, which lets go of its own: galaxia/agents/model/application.py's `agent_discarded`).
+    `instructions(group, agent)`: what a coordinator agent is told on every run (coordination's scopes.py), handed in
+    where the agent layer is wired (service.py); None, none."""
 
     def __init__(self, on_change: Optional[Callable[[str, str], None]] = None,
                  contributions: Optional[ContributionsProvider] = None,
-                 on_discarded: Optional[Callable[[str, str], None]] = None):
+                 on_discarded: Optional[Callable[[str, str], None]] = None,
+                 instructions: Optional[Callable[[str, str], str]] = None):
         self.on_change = on_change
+        self.role_instructions = instructions       # what a coordinator agent is told: coordination's (`told`)
         self.on_discarded = on_discarded
         self.contributions = contributions or NO_CONTRIBUTIONS
         self.lock = threading.Lock()                # `runners`, the table of them, alone
@@ -89,6 +93,11 @@ class Sessions:
         return {r.session_id: r.rename_held for r in runners if r.rename_held is not None}
 
     # -- the table
+
+    def told(self, s: Agent) -> Optional[str]:
+        """What the agent `s` is told besides its harness's own instructions, on every run: its role's (launch.py's
+        `instructions`, by what this registry was given: coordination's scopes.py `instructions`); None for an actor."""
+        return launch.instructions(s, self.role_instructions)
 
     def extra_args(self, s: Agent) -> List[str]:
         """What the agent `s` is started with besides its harness's own options: what the application gives it
@@ -158,7 +167,7 @@ class Sessions:
         `fullscreen` (whether it runs Claude Code's full screen), `answer` (the last answer typed from the page,
         `answer`), `typed` (when anything was last typed into its terminal) and `stopped_at` (when what was last typed
         there was a key that stops a turn alone; None: something else was -- after its call before, its message taken
-        back is still in Claude Code's input box untouched: data.py's `taken_back`'s `since`, `took_back`), `box` (since
+        back is still in Claude Code's input box untouched: records.py's `taken_back`'s `since`, `took_back`), `box` (since
         that key, what its message box shows) and `sent` (its latest messages from Chat, {cid,
         text, at}, as each came: `send`)."""
         with self.lock:
@@ -303,7 +312,7 @@ class Sessions:
         """A session that never started, forgotten (module doc): its row deleted, and the agent layer's rows of it as an
         actor (store.discard_actor); then the application told (`on_discarded`), which lets go of its own -- what it
         answers said, the session forgotten all the same. Refused while a process of the platform's runs for it, or a
-        message waits for one, and once a turn of it has ended; that its gatherer has no conversation of it is the caller's to tell (data.py's
+        message waits for one, and once a turn of it has ended; that its gatherer has no conversation of it is the caller's to tell (the view's
         `has_conversation`)."""
         runner = self._runner_of(session_id)
         if runner is None:
@@ -399,14 +408,14 @@ class Sessions:
         return typed
 
     def answer(self, session_id: str, ask: dict, choice: dict) -> dict:
-        """What the session's terminal asks (data.py's `asking`: a question, a plan to approve, a permission) answered
+        """What the session's terminal asks (the view's `asking_of`: a question, a plan to approve, a permission) answered
         with `choice` (answers.py): its keys typed into the terminal one at a time, ANSWER_GAP apart, as if picked
         there. Refused where the platform has no terminal for the session, or where something was typed into
         it since it asked -- its dialog may no longer be as it first showed -- or, codex's, where the terminal
         opened after it asked: codex does not ask again on resuming. A permission is refused too where the terminal
         opened after it asked (the process that asked is gone, and its dialog with it) or its screen shows no dialog
         (its driver's `dialog`: the keys would go into its message box); once its keys are in, its dialog closing is
-        what settles it here (`watch_closing`). -> the answer, as `list` then has it: {call (what it answered: data.py's
+        what settles it here (`watch_closing`). -> the answer, as `list` then has it: {call (what it answered: the view's
         `id`), summary, expect (what the harness's result for the call will hold), at}. A dialog only its screen shows
         (sessions.py's DIALOG): one of its options picked."""
         runner = self._runner(session_id, make=False)

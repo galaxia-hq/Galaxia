@@ -23,8 +23,14 @@ from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # 
 from ag.ag_policies.proactive_context_manager.db import tables  # noqa: E402
 from application_layer.server import livedocs, saved, server  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
-from galaxia.agents.coordination import coordination  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.coordination import actors as coordination
+from galaxia.agents.view import actors as view_actors  # noqa: E402
+from galaxia.agents.coordination import watches as crew_watches  # noqa: E402
+from galaxia.agents.store import log as agent_log
+from galaxia.agents.view import events as view_events
+from galaxia.agents.view import home as view_home
+from galaxia.agents.view import parts as view_parts
+from galaxia.agents.view import reads as view_reads
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.state import live  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
@@ -113,7 +119,7 @@ class HomeBase(unittest.TestCase):
 
 class DataTest(HomeBase):
     def test_the_home_lists_each_gatherer_s_agents_with_their_state(self):
-        h = data.home()
+        h = view_home.home()
         (g,) = h["gatherers"]
         self.assertEqual((g["name"], g["policy"]), ("g", "proactive_context_manager"))
         agents = {a["channel"]: a for a in g["agents"]}
@@ -124,7 +130,7 @@ class DataTest(HomeBase):
         self.assertIsNone(c1["recap"])
         insert(self.m, "g", ch("c1"), [records.recap("An older recap.")])
         insert(self.m, "g", ch("c1"), [records.recap("Counting rows; next, the columns.")])
-        c1 = next(a for a in data.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
+        c1 = next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
         self.assertEqual(c1["recap"]["text"], "Counting rows; next, the columns.")   # its newest recap
         self.assertTrue(c1["recap"]["at"])
         self.assertEqual(c1["last_user_message"], "the next request")        # a recap is not a message
@@ -132,13 +138,13 @@ class DataTest(HomeBase):
         insert(self.m, "g", ch("c1"), [records.name("Count rows", "codex")])
         time.sleep(0.002)
         insert(self.m, "g", ch("c1"), [records.name("Count the rows", "codex")])
-        c1 = next(a for a in data.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
+        c1 = next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
         self.assertEqual(c1["name"], {"text": "Count the rows", "by": "codex"})   # the newest it was given
         time.sleep(0.002)
         insert(self.m, "g", ch("c1"), [records.name("Rows", "user")])
         time.sleep(0.002)
         insert(self.m, "g", ch("c1"), [records.name("Count rows again", "codex")])
-        c1 = next(a for a in data.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
+        c1 = next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
         self.assertEqual(c1["name"], {"text": "Rows", "by": "user"})              # the user's, over a newer one
         self.assertTrue(c1["running"])                      # read just now
         self.assertFalse(agents["c2"]["running"] and agents["c2"]["reads"])
@@ -158,7 +164,7 @@ class DataTest(HomeBase):
                     conn.set_trace_callback(run.append)
                 return conn
             with unittest.mock.patch.object(dstore, "gatherer", traced):
-                data.home()
+                view_home.home()
             conn = sqlite3.connect(paths.db_path("g"))
             try:
                 return sum(any(d.split(" USING")[0] in ("SCAN events", "SCAN e", "SCAN e2")
@@ -173,7 +179,7 @@ class DataTest(HomeBase):
         self.assertEqual(scans(), two)
 
     def test_an_agent_over_time(self):
-        a = data.agent("g", "c1", [])
+        a = view_reads.agent("g", "c1", [])
         self.assertEqual([r["read_id"] for r in a["reads"]], self.reads)
         first, second, third = a["reads"]
         self.assertEqual((first["real_tokens"], first["limit_tokens"], second["limit_tokens"]), (9999, None, 244800))
@@ -186,7 +192,7 @@ class DataTest(HomeBase):
         self.assertTrue(all(t["started"] for t in a["tasks"]))
 
     def test_every_call_s_tokens_added_up_by_kind(self):
-        a = data.agent("g", "c1", [])
+        a = view_reads.agent("g", "c1", [])
         u = a["usage"]
         self.assertEqual(u["tokens"], sum(r["sent_tokens"] for r in a["reads"]))    # each message once per call
         self.assertEqual(u["calls"], 3)
@@ -195,13 +201,13 @@ class DataTest(HomeBase):
         self.assertTrue({"Recent history", "Kept from before the cut", "ag's sections"} <= groups)
 
     def test_a_call_s_count_is_as_ag_kept_it_then(self):
-        before = data.agent("g", "c1", [])["reads"]
+        before = view_reads.agent("g", "c1", [])["reads"]
         conn = sqlite3.connect(paths.db_path("g"))
         kept = dict(conn.execute("SELECT read_id, sent_tokens FROM _reads WHERE p_channel = 'c1'"))
         conn.execute("UPDATE events SET tokens = 0, counted = 1 WHERE p_channel = 'c1'")   # sizes set since
         conn.commit()
         conn.close()
-        after = data.agent("g", "c1", [])["reads"]
+        after = view_reads.agent("g", "c1", [])["reads"]
         self.assertEqual([r["recorded_tokens"] for r in after], [kept[r["read_id"]] for r in after])
         self.assertEqual([r["recorded_tokens"] for r in after], [r["recorded_tokens"] for r in before])
         self.assertTrue(all(r["recorded_tokens"] for r in after))
@@ -212,59 +218,59 @@ class DataTest(HomeBase):
         conn.executescript("ALTER TABLE _reads DROP COLUMN est_tokens; ALTER TABLE _reads DROP COLUMN real_tokens; "
                            "ALTER TABLE _reads DROP COLUMN limit_tokens;")
         conn.close()
-        reads = data.agent("g", "c1", [])["reads"]
+        reads = view_reads.agent("g", "c1", [])["reads"]
         self.assertTrue(all(r["sent_tokens"] > 0 and r["est_tokens"] is None and r["real_tokens"] is None for r in reads))
         conn = sqlite3.connect(paths.db_path("g"))
         conn.executescript("ALTER TABLE _reads DROP COLUMN sent_tokens;")
         conn.close()
-        reads = data.agent("g", "c1", [])["reads"]
+        reads = view_reads.agent("g", "c1", [])["reads"]
         self.assertTrue(all(r["recorded_tokens"] is None and r["sent_tokens"] > 0 for r in reads))   # not kept: now's
-        c1 = next(a for a in data.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
+        c1 = next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
         self.assertEqual((c1["reads"], c1["real_tokens"]), (3, None))
         self.assertGreater(c1["sent_tokens"], 0)
 
     def test_what_a_read_held(self):
-        r = data.read("g", self.reads[-1])
+        r = view_reads.read("g", self.reads[-1])
         groups = {g["group"]: g for g in r["groups"]}
         self.assertIsNotNone(r["cut"])                           # made from the build: the history was cut
         self.assertIn("Recent history", groups)
         self.assertIn("Kept from before the cut", groups)         # the preamble
         self.assertIn("ag's sections", groups)                   # the build's sections
         self.assertEqual(sum(g["tokens"] for g in r["groups"]),
-                         data.agent("g", "c1", [])["reads"][-1]["sent_tokens"])   # what the chart plots
+                         view_reads.agent("g", "c1", [])["reads"][-1]["sent_tokens"])   # what the chart plots
 
     def test_the_context_item_by_item(self):
-        c = data.context("g", self.reads[-1])
+        c = view_reads.context("g", self.reads[-1])
         self.assertEqual([i["position"] for i in c["items"]], list(range(len(c["items"]))))     # in order
-        self.assertEqual(c["tokens"], data.agent("g", "c1", [])["reads"][-1]["sent_tokens"])
+        self.assertEqual(c["tokens"], view_reads.agent("g", "c1", [])["reads"][-1]["sent_tokens"])
         groups = [i["group"] for i in c["items"]]
         self.assertIn("ag's sections", groups)
         self.assertTrue(all(i["text"] for i in c["items"] if i["group"] == "ag's sections"))   # the section's text
         self.assertEqual(c["basis"], str(self.build_id))
-        old = data.TEXT_CHARS
-        data.TEXT_CHARS = 5
+        old = view_parts.TEXT_CHARS
+        view_parts.TEXT_CHARS = 5
         try:
-            clipped = data.context("g", self.reads[-1])["items"]
+            clipped = view_reads.context("g", self.reads[-1])["items"]
         finally:
-            data.TEXT_CHARS = old
+            view_parts.TEXT_CHARS = old
         self.assertTrue(all(len(i["text"]) <= 5 for i in clipped) and any(i["clipped"] for i in clipped))
 
     def test_a_pending_answer_is_the_agent_s_latest_activity(self):
-        c1 = lambda: next(a for a in data.home()["gatherers"][0]["agents"] if a["channel"] == "c1")   # noqa: E731
+        c1 = lambda: next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")   # noqa: E731
         before = c1()["last"]
         time.sleep(0.01)
         reply = {"role": "assistant", "content": [{"type": "text", "text": "Done."}]}
         answered(self.m, "g", {"channel": "c1"}, [{"type": "agent_message", "payload": reply, "text": "Done."}], "msg_1")
         self.assertGreater(c1()["last"], before)                                  # the turn's answer: something new to look at
-        self.assertEqual(next(a for a in data.home()["gatherers"][0]["agents"] if a["channel"] == "c2")["last"],
-                         next(a for a in data.home()["gatherers"][0]["agents"] if a["channel"] == "c2")["last_event"])
+        self.assertEqual(next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c2")["last"],
+                         next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c2")["last_event"])
 
     def test_a_side_call_storing_the_reply_is_no_activity_of_the_agent_s(self):
         """Claude Code's recap, or prompt suggestion, stores the conversation's events -- the reply that ended
         the turn among them, which was pending -- minutes after it came. The agent's latest activity stays
         when the reply came (kept on its read), so a reader who has looked since does not see it Finished
         again; nor does its status change."""
-        c1 = lambda: next(a for a in data.home()["gatherers"][0]["agents"] if a["channel"] == "c1")   # noqa: E731
+        c1 = lambda: next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")   # noqa: E731
         reply = agent("Done.", 91)
         answered(self.m, "g", {"channel": "c1"}, [{"type": "message", "payload": reply, "text": "Done."}],
                  "msg_1", "end_turn", read_id=self.reads[-1])
@@ -280,7 +286,7 @@ class DataTest(HomeBase):
         """`ag home merge` copies a gatherer's events into the home's database, not its read log: an agent of it has
         its answer there but no read. Its latest activity stays when the answer came -- not its newest event, stored
         after it -- so a reader who looked at it since does not see it Finished again."""
-        c1 = lambda: next(a for a in data.home()["gatherers"][0]["agents"] if a["channel"] == "c1")   # noqa: E731
+        c1 = lambda: next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")   # noqa: E731
         reply = agent("Done.", 91)
         answered(self.m, "g", {"channel": "c1"}, [{"type": "message", "payload": reply, "text": "Done."}],
                  "msg_1", "end_turn", read_id=self.reads[-1])
@@ -288,7 +294,7 @@ class DataTest(HomeBase):
         time.sleep(0.01)
         codex_items.CodexItems(self.m).insert("g", reply, channel_id="c1")      # the answer's events, stored after it
         conn = sqlite3.connect(paths.db_path("g"))
-        conn.execute(f"DELETE FROM _reads WHERE {data.CHANNEL} = 'c1'")         # the read log left behind
+        conn.execute(f"DELETE FROM _reads WHERE {agent_log.CHANNEL} = 'c1'")         # the read log left behind
         conn.commit()
         conn.close()
         after = c1()
@@ -297,82 +303,82 @@ class DataTest(HomeBase):
         self.assertEqual(after["last"], before["last"])                          # when the answer came
 
     def test_the_pending_answer_follows_the_latest_context(self):
-        self.assertEqual(data.agent("g", "c1", [])["pending"], [])                 # the last call carried all of it
+        self.assertEqual(view_reads.agent("g", "c1", [])["pending"], [])                 # the last call carried all of it
         reply = {"role": "assistant", "content": [{"type": "text", "text": "There are 42 rows."}]}
         answered(self.m, "g", {"channel": "c1"}, [{"type": "agent_message", "payload": reply, "text": "There are 42 rows."},
                                                    {"type": "agent_reasoning", "payload": {"content": [
                                                        {"type": "thinking", "thinking": "count them"}]}}], "msg_1")   # no text: its words
-        got = data.agent("g", "c1", [])["pending"]
+        got = view_reads.agent("g", "c1", [])["pending"]
         self.assertEqual([(i["group"], i["name"], i["text"]) for i in got],
                          [("Pending", "agent_message", "There are 42 rows."), ("Pending", "agent_reasoning", "count them")])
         self.assertGreater(got[0]["tokens"], 0)
-        self.assertEqual(data.agent("g", "c2", [])["pending"], [])                 # another channel's: not this one's
+        self.assertEqual(view_reads.agent("g", "c2", [])["pending"], [])                 # another channel's: not this one's
         codex_items.CodexItems(self.m).insert("g", agent("There are 42 rows.", 92), channel_id="c1")   # the next call carried it
-        self.assertEqual(data.agent("g", "c1", [])["pending"], [])
+        self.assertEqual(view_reads.agent("g", "c1", [])["pending"], [])
 
     def test_what_came_after_the_latest_read_follows_it(self):
-        self.assertEqual(data.agent("g", "c1", [])["after_read"], [])           # the latest read has all of it
+        self.assertEqual(view_reads.agent("g", "c1", [])["after_read"], [])           # the latest read has all of it
         reply = {"role": "assistant", "content": [{"type": "text", "text": "Checking."}]}
         answered(self.m, "g", {"channel": "c1"}, [{"type": "agent_message", "payload": reply, "text": "Checking."}], "msg_1")
-        self.assertEqual([i["text"] for i in data.agent("g", "c1", [])["after_read"]], ["Checking."])   # pending alone
+        self.assertEqual([i["text"] for i in view_reads.agent("g", "c1", [])["after_read"]], ["Checking."])   # pending alone
         items = codex_items.CodexItems(self.m)
         items.insert("g", agent("All done.", 91), channel_id="c1")             # a side call stored the answer, logged no read
-        got = data.agent("g", "c1", [])
+        got = view_reads.agent("g", "c1", [])
         self.assertEqual(got["pending"], [])
         after = got["after_read"]
-        self.assertEqual([i["group"] for i in after], [data.AFTER_READ])
+        self.assertEqual([i["group"] for i in after], [view_reads.AFTER_READ])
         self.assertIn("All done.", after[0]["text"])
         self.assertGreater(after[0]["row_id"], got["reads"][-1]["row_id"])
         answered(self.m, "g", {"channel": "c1"}, [{"type": "agent_message", "payload": reply, "text": "Next."}], "msg_2")
-        self.assertEqual([i["group"] for i in data.agent("g", "c1", [])["after_read"]],
-                         [data.AFTER_READ, data.PENDING])                       # by time: the stored one, then pending
-        self.assertEqual(data.agent("g", "c2", [])["after_read"], [])           # another channel's: not this one's
+        self.assertEqual([i["group"] for i in view_reads.agent("g", "c1", [])["after_read"]],
+                         [view_reads.AFTER_READ, view_reads.PENDING])                       # by time: the stored one, then pending
+        self.assertEqual(view_reads.agent("g", "c2", [])["after_read"], [])           # another channel's: not this one's
         items.insert("g", agent("Next.", 93), channel_id="c1")                  # the next call carried it
         self.reads.append(self.m._context("g", store.high_water(self.m._conn("g")), ch("c1"), 244800)[1])
-        self.assertEqual(data.agent("g", "c1", [])["after_read"], [])           # a new read: in its context now
+        self.assertEqual(view_reads.agent("g", "c1", [])["after_read"], [])           # a new read: in its context now
 
     def test_a_stretch_of_the_agent_s_own_history(self):
-        tasks = data.agent("g", "c1", [])["tasks"]
+        tasks = view_reads.agent("g", "c1", [])["tasks"]
         first = tasks[0]
-        h = data.history("g", "c1", first["first_row"], first["last_row"])
+        h = view_reads.history("g", "c1", first["first_row"], first["last_row"])
         rows = [i["row_id"] for i in h["items"]]
         self.assertEqual((rows[0], rows[-1]), (first["first_row"], first["last_row"]))
         self.assertEqual(rows, sorted(rows))
-        since = data.history("g", "c1", tasks[-1]["last_row"] + 1)                 # after the last task: to the end
+        since = view_reads.history("g", "c1", tasks[-1]["last_row"] + 1)                 # after the last task: to the end
         self.assertTrue(all(i["row_id"] > tasks[-1]["last_row"] for i in since["items"]))
-        self.assertEqual(data.history("g", "c2", 1)["items"][0]["name"], "context")   # only the channel's own
+        self.assertEqual(view_reads.history("g", "c2", 1)["items"][0]["name"], "context")   # only the channel's own
         reply = {"role": "assistant", "content": [{"type": "text", "text": "Done."}]}
         answered(self.m, "g", {"channel": "c1"}, [{"type": "agent_message", "payload": reply, "text": "Done."}], "msg_2")
-        self.assertEqual(data.history("g", "c1", tasks[-1]["last_row"] + 1)["items"][-1]["text"], "Done.")   # to the end: the pending answer last
-        self.assertNotIn("Done.", [i["text"] for i in data.history("g", "c1", first["first_row"], first["last_row"])["items"]])
+        self.assertEqual(view_reads.history("g", "c1", tasks[-1]["last_row"] + 1)["items"][-1]["text"], "Done.")   # to the end: the pending answer last
+        self.assertNotIn("Done.", [i["text"] for i in view_reads.history("g", "c1", first["first_row"], first["last_row"])["items"]])
 
     def test_the_conversation_as_the_transcript_shows_it(self):
-        everything = data.transcript("g", "c1")
+        everything = view_events.transcript("g", "c1")
         rows = [i["row_id"] for i in everything["items"]]
         self.assertEqual(rows, sorted(rows))
         self.assertTrue(all(i["parts"] for i in everything["items"]))
         self.assertFalse(everything["earlier"])
         self.assertTrue(everything["newest"])
-        with unittest.mock.patch.object(data, "TRANSCRIPT_ITEMS", 3):
-            newest = data.transcript("g", "c1")                                 # the newest few, and earlier ones said
+        with unittest.mock.patch.object(view_events, 'TRANSCRIPT_ITEMS', 3):
+            newest = view_events.transcript("g", "c1")                                 # the newest few, and earlier ones said
             self.assertEqual([i["row_id"] for i in newest["items"]], rows[-3:])
             self.assertTrue(newest["earlier"])
-            before = data.transcript("g", "c1", before=rows[-3])
+            before = view_events.transcript("g", "c1", before=rows[-3])
             self.assertEqual([i["row_id"] for i in before["items"]], rows[-6:-3])
             self.assertFalse(before["newest"])
-            after = data.transcript("g", "c1", after=rows[0])                  # a page after a row: not the newest yet
+            after = view_events.transcript("g", "c1", after=rows[0])                  # a page after a row: not the newest yet
             self.assertEqual([i["row_id"] for i in after["items"]], rows[1:4])
             self.assertFalse(after["newest"])
         reply = {"role": "assistant", "content": [{"type": "text", "text": "Done."}]}
         answered(self.m, "g", {"channel": "c1"}, [{"type": "agent_message", "payload": reply, "text": "Done."}], "msg_2")
-        since = data.transcript("g", "c1", after=rows[-1])                      # nothing stored since: the pending answer
+        since = view_events.transcript("g", "c1", after=rows[-1])                      # nothing stored since: the pending answer
         self.assertEqual(since["items"], [{"row_id": None, "type": "agent_message", "at": since["items"][0]["at"],
                                            "parts": [{"kind": "text", "role": "assistant", "text": "Done."}]}])
-        self.assertNotIn(None, [i["row_id"] for i in data.transcript("g", "c1", before=rows[-1])["items"]])
-        self.assertIn("error", data.transcript("nope", "c1"))
+        self.assertNotIn(None, [i["row_id"] for i in view_events.transcript("g", "c1", before=rows[-1])["items"]])
+        self.assertIn("error", view_events.transcript("nope", "c1"))
 
     def test_the_gatherer_s_calls_go_to_the_agent_by_job_or_by_time(self):
-        build = data.agent("g", "c1", [])["builds"][0]
+        build = view_reads.agent("g", "c1", [])["builds"][0]
         self.log_call("1-a-1-summarize.json", purpose="summarize", model="openai/gpt-4o-mini",
                       started="2000-01-01T00:00:00+00:00", usage={"prompt_tokens": 1000, "completion_tokens": 100},
                       seconds=1.0, error=None, job={"gatherer": "g", "job": "build", "id": 1, "properties": {"channel": "c1"}})
@@ -381,27 +387,27 @@ class DataTest(HomeBase):
                       usage={"input_tokens": 50, "output_tokens": 5})
         self.log_call("3-c-1-rank.json", purpose="rank", model="codex/gpt-5.5", seconds=2.0, error="boom",
                       started="2000-01-01T00:00:00+00:00", usage={})          # no job, outside every build
-        llm = data.agent("g", "c1")["llm"]
+        llm = view_reads.agent("g", "c1")["llm"]
         by = {p["purpose"]: p for p in llm["by_purpose"]}
         self.assertEqual((by["summarize"]["calls"], by["rank"]["calls"]), (1, 1))
         self.assertEqual((by["rank"]["tokens_in"], by["rank"]["unpriced"]), (50, 1))   # a CLI model: no price
-        self.assertEqual(data.agent("g", "c2")["llm"]["total"]["calls"], 0)
+        self.assertEqual(view_reads.agent("g", "c2")["llm"]["total"]["calls"], 0)
 
 
 class ReadableTest(unittest.TestCase):
     def test_the_words_of_an_event_ag_keeps_no_text_for(self):
         pi = {"api": "x", "role": "assistant", "content": [{"type": "thinking", "thinking": "Plan it."},
                                                              {"type": "text", "text": ""}]}
-        self.assertEqual(data.readable(json.dumps(pi)), "Plan it.")
-        self.assertEqual(data.readable(json.dumps({"role": "assistant", "content": [{"type": "text", "text": ""}]})), "")
+        self.assertEqual(agent_log.readable(json.dumps(pi)), "Plan it.")
+        self.assertEqual(agent_log.readable(json.dumps({"role": "assistant", "content": [{"type": "text", "text": ""}]})), "")
         codex = {"type": "reasoning", "summary": [{"type": "summary_text", "text": "Checking."}], "encrypted_content": "zz"}
-        self.assertEqual(data.readable(json.dumps(codex)), "Checking.")
-        self.assertEqual(data.readable('{"a": 1}'), '{"a": 1}')                 # no blocks: the payload itself
+        self.assertEqual(agent_log.readable(json.dumps(codex)), "Checking.")
+        self.assertEqual(agent_log.readable('{"a": 1}'), '{"a": 1}')                 # no blocks: the payload itself
 
 
 def drawn(*args, **kw):
     """data.parts, less how each call is shown and what its result's harness said of the run (their own tests)."""
-    return [{k: v for k, v in p.items() if k not in ("action", "view", "shown", "exit", "took")} for p in data.parts(*args, **kw)]
+    return [{k: v for k, v in p.items() if k not in ("action", "view", "shown", "exit", "took")} for p in view_parts.parts(*args, **kw)]
 
 
 class PartsTest(unittest.TestCase):
@@ -444,7 +450,7 @@ class PartsTest(unittest.TestCase):
         script = {"type": "custom_tool_call", "call_id": "x1", "name": "exec",
                   "input": 'await tools.exec_command({cmd: "ls"}); await tools.apply_patch("*** Begin Patch")'}
         self.assertEqual([(c["name"], c["input"], c["view"]["shape"]) for c in           # ToolCall.calls, each as shown
-                          data.parts("tool_call", json.dumps(script), None, harness="codex")[0]["calls"]],
+                          view_parts.parts("tool_call", json.dumps(script), None, harness="codex")[0]["calls"]],
                          [("exec_command", {"cmd": "ls"}, "shell"), ("apply_patch", "*** Begin Patch", "patch")])
         thought = {"role": "model", "parts": [{"text": "hmm", "thought": True}]}
         self.assertEqual(drawn("agent_reasoning", json.dumps(thought), None, harness="antigravity"),
@@ -459,41 +465,41 @@ class PartsTest(unittest.TestCase):
     def test_each_call_shown_by_its_shape_and_each_result_less_its_harness_s_lines(self):
         claude = {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Edit", "input": {
             "file_path": "/w/a.py", "old_string": "x", "new_string": "y"}}]}
-        [call] = data.parts("tool_call", json.dumps(claude), None, harness="claude")
+        [call] = view_parts.parts("tool_call", json.dumps(claude), None, harness="claude")
         self.assertEqual((call["action"], call["view"]), ("edit", {"shape": "edit", "title": "Update", "path": "/w/a.py",
                                                                   "all": False, "edits": [{"old": "x", "new": "y"}]}))
         agy = {"role": "model", "parts": [{"functionCall": {"id": "t", "name": "edit_file", "args": {
             "Path": "/w/a.py", "Target": "x", "Replacement": "y"}}}]}
-        self.assertEqual(data.parts("tool_call", json.dumps(agy), None, harness="antigravity")[0]["view"],
+        self.assertEqual(view_parts.parts("tool_call", json.dumps(agy), None, harness="antigravity")[0]["view"],
                          {"shape": "edit", "title": "Update", "path": "/w/a.py", "edits": [{"old": "x", "new": "y"}]})
         failed = {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "is_error": True, "content":
                   "Exit code 2\nls: x: No such file\nShell cwd was reset to /w"}]}
-        [r] = data.parts("tool_output", json.dumps(failed), None, harness="claude")
+        [r] = view_parts.parts("tool_output", json.dumps(failed), None, harness="claude")
         self.assertEqual((r["shown"], r["exit"]), ("ls: x: No such file", "2"))
         ran = {"type": "function_call_output", "call_id": "c", "output": "Wall time: 0.2 seconds\nProcess exited with code 0\n"
                                                                         "Output:\nhi\n"}
-        [r] = data.parts("tool_output", json.dumps(ran), None, harness="codex")
+        [r] = view_parts.parts("tool_output", json.dumps(ran), None, harness="codex")
         self.assertEqual((r["shown"], r["exit"], r["took"]), ("hi\n", "0", "0.2 seconds"))
 
     def test_a_note_says_what_its_rules_read_of_it(self):
         report = {"type": "agent_message", "author": "/root/count_a", "content": [{"type": "input_text",
                   "text": "Message Type: FINAL_ANSWER\nTask name: count\nSender: /root/count_a\nPayload:\n391"}]}
-        said = data.parts("context", json.dumps(report), None, harness="codex")[0].get("said")
+        said = view_parts.parts("context", json.dumps(report), None, harness="codex")[0].get("said")
         self.assertEqual(said, {"kind": "agent_report", "detail": {"between": True, "from": "/root/count_a", "text": "391"}})
         bare = {"role": "user", "content": [{"type": "text", "text": "Draw it plainly.\n\nARGUMENTS: a bar chart"}]}
-        self.assertEqual(data.parts("context", json.dumps(bare), None, harness="claude")[0]["said"]["kind"], "user")
-        said = data.parts("context", json.dumps(bare), None, harness="claude", kind="skill")[0]["said"]   # as stored
+        self.assertEqual(view_parts.parts("context", json.dumps(bare), None, harness="claude")[0]["said"]["kind"], "user")
+        said = view_parts.parts("context", json.dumps(bare), None, harness="claude", kind="skill")[0]["said"]   # as stored
         self.assertEqual(said, {"kind": "skill", "detail": {"name": "", "args": "a bar chart", "instructions": "Draw it plainly."}})
         skill = {"role": "user", "content": [{"type": "text", "text": "Base directory for this skill: /s/greet\n\nSay hi."}]}
-        self.assertEqual(data.parts("context", json.dumps(skill), None)[0]["said"]["kind"], "skill")   # its harness not known
+        self.assertEqual(view_parts.parts("context", json.dumps(skill), None)[0]["said"]["kind"], "skill")   # its harness not known
 
     def test_an_unknown_shape_shows_its_words_and_long_text_is_clipped(self):
-        self.assertEqual(data.parts("user_message", json.dumps({"info": {}, "text": "x"}), "hello"),
+        self.assertEqual(view_parts.parts("user_message", json.dumps({"info": {}, "text": "x"}), "hello"),
                          [{"kind": "text", "role": "user", "text": "hello"}])
         long = {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Write",
-                                                  "input": {"content": "x" * (data.TEXT_CHARS + 10)}}]}
-        got = data.parts("tool_call", json.dumps(long), None)[0]["input"]["content"]
-        self.assertTrue(got.startswith("x" * data.TEXT_CHARS) and got.endswith("(10 more characters)"))
+                                                  "input": {"content": "x" * (view_parts.TEXT_CHARS + 10)}}]}
+        got = view_parts.parts("tool_call", json.dumps(long), None)[0]["input"]["content"]
+        self.assertTrue(got.startswith("x" * view_parts.TEXT_CHARS) and got.endswith("(10 more characters)"))
 
 
 class HarnessTest(unittest.TestCase):
@@ -573,7 +579,7 @@ class PageTest(HomeBase):
 
     def test_each_harness_as_harness_kit_describes_it_and_the_page_names_none(self):
         from galaxia.agents import harnesses
-        info = data.home()["harness_info"]
+        info = view_home.home()["harness_info"]
         self.assertEqual(set(info), set(harnesses.HARNESSES))
         self.assertEqual(info["codex"]["label"], "Codex")
         self.assertTrue(info["claude"]["mark"].startswith("<svg"))
@@ -686,13 +692,13 @@ class StopTest(HomeBase):
                    unittest.mock.patch.object(saved, "REST_CHECK", 0.01),
                    unittest.mock.patch.object(coordination.Coordination, "check",
                                               held("ag-watches", coordination.Coordination.check)),
-                   unittest.mock.patch.object(coordination, "WATCH_CHECK", 0.01)]
+                   unittest.mock.patch.object(crew_watches, 'WATCH_CHECK', 0.01)]
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
         docs = livedocs.LiveDocs(poll=0.01)
         parts = [docs, saved.Rest(LocalAgentAPI(AgentParts(sessions=started, hub=live.Hub())), lambda: set()),
-                 coordination.Coordination(started, watch=True)]
+                 coordination.Coordination(started, watch=True, records=view_actors.Records())]
         try:
             for name in ("live-docs", "ag-rest", "ag-watches"):
                 self.assertTrue(under_way.setdefault(name, threading.Event()).wait(10), name)

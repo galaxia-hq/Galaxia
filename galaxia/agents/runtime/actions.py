@@ -3,9 +3,9 @@ in this process (galaxia/core/log/writer.py: what `ag home insert` did), as nami
 harness then did can be checked against what the reader did:
 
     chat_sent        text, cid: a message sent from Chat (typed into the session's terminal, or held for its next
-                     turn), and the send's id; shown as pending until the harness has it (data.py's `typed`)
+                     turn), and the send's id; shown as pending until the harness has it (records.py's `typed`)
     answer_given     call, summary, expect: an answer to what the harness asks, typed into its terminal; what it
-                     records is checked against `expect` (data.py's `answer_of`)
+                     records is checked against `expect` (records.py's `answer_of`)
     terminal_input   keys typed into the session's terminal from the page: the first after QUIET_SECONDS of none --
                      what the check that nothing was typed since a question was asked needs (sessions.py's `answer`)
 
@@ -31,7 +31,7 @@ import uuid
 from typing import Dict, List, Optional, Tuple
 
 from galaxia.core.log import writer
-from galaxia.agents.store import home
+from galaxia.agents.store import groups as store_groups, home
 
 CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT = "chat_sent", "answer_given", "terminal_input"
 ASK_SETTLED = "ask_settled"     # a harness's fact (harness_kit's Facts), kept here for a permission answered here
@@ -55,9 +55,8 @@ def insert(gatherer: str, events: List[dict]) -> List[Optional[int]]:
     `properties` name ({"channel": ...}; none: no channel's), under the group ag runs the gatherer's writes under -> each
     one's row (None: stored already). RuntimeError if ag did not take them, in its words: what keeps state in the
     gatherer (folders.py's records) needs to know."""
-    from galaxia.agents.coordination import groups
     try:
-        return writer.insert(home.galaxia(), groups.runs_under(gatherer), events)
+        return writer.insert(home.galaxia(), store_groups.runs_under(gatherer), events)
     except (writer.NoLog, writer.NotWritten, ValueError) as exc:
         raise RuntimeError(str(exc)) from None
 
@@ -68,7 +67,6 @@ def record(gatherer: Optional[str], channel: Optional[str], events: List[dict], 
     NEW_GATHERER_SECONDS, while its home is there; any other failure a line in the log."""
     if not ENABLED or not gatherer or not channel or not events:
         return
-    from galaxia.agents.coordination import groups
     end, root, galaxia = time.time() + NEW_GATHERER_SECONDS, home.HOME, home.galaxia()
 
     def failed(error: Optional[BaseException]) -> bool:
@@ -83,7 +81,7 @@ def record(gatherer: Optional[str], channel: Optional[str], events: List[dict], 
 
     def ask() -> None:
         try:
-            writer.put(galaxia, lambda: groups.runs_under(gatherer), events, {"channel": channel},
+            writer.put(galaxia, lambda: store_groups.runs_under(gatherer), events, {"channel": channel},
                        then=lambda rows, error: failed(error) and _later(ask))
         except ValueError as exc:
             failed(exc)
@@ -93,7 +91,7 @@ def record(gatherer: Optional[str], channel: Optional[str], events: List[dict], 
         return
     while True:
         try:
-            writer.insert(galaxia, groups.runs_under(gatherer), events, {"channel": channel})
+            writer.insert(galaxia, store_groups.runs_under(gatherer), events, {"channel": channel})
             return
         except (writer.NoLog, writer.NotWritten, ValueError) as exc:
             if not failed(exc):

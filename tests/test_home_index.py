@@ -19,7 +19,9 @@ sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(HERE, "probe"))
 
 import big_home  # noqa: E402
-from galaxia.agents.log import data
+from galaxia.agents.store import placement
+from galaxia.agents.view import agents as view_agents
+from galaxia.agents.view import home as view_home
 from galaxia.agents.view import home_index  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 
@@ -56,13 +58,13 @@ class BigHomeTest(unittest.TestCase):
         """(the index's agents of the big group, the SQL read's, how many events the index folded in)."""
         conn = store.gatherer(self.made["group"])
         try:
-            only = data.members(conn, self.made["group"]) if only is None else only
+            only = placement.members(conn, self.made["group"]) if only is None else only
             with unittest.mock.patch.object(home_index.Index, "_event", autospec=True,
                                             side_effect=home_index.Index._event) as folded:
                 mine = home_index.of(conn).agents(conn, only, time.time())
             for a in mine:
                 a.pop("watch", None)
-            return mine, data._agents(conn, time.time(), only), folded.call_count
+            return mine, view_agents.agents_of(conn, time.time(), only), folded.call_count
         finally:
             conn.close()
 
@@ -113,21 +115,21 @@ class BigHomeTest(unittest.TestCase):
         """A read of the home that opened its database, then waited while rows were written and another read caught
         the index up past them, reads on from there: never from the start, as from a snapshot older than the index,
         which its check takes for a database made again (a read transaction begun before the index's lock)."""
-        kept = data.Kept()
-        data.home([], kept)
-        real, rnd, once = data._Reading.placement, random.Random(3), []
+        kept = view_home.Kept()
+        view_home.home([], kept)
+        real, rnd, once = view_home._Reading.placement, random.Random(3), []
 
         def meanwhile(reading):                            # as the read has its database open
             got = real(reading)
             if not once:
                 once.append(1)
                 self.write(rnd, 5)
-                data.home([], kept)                        # another read: the index caught up past them
+                view_home.home([], kept)                        # another read: the index caught up past them
             return got
-        with unittest.mock.patch.object(data._Reading, "placement", meanwhile), \
+        with unittest.mock.patch.object(view_home._Reading, "placement", meanwhile), \
                 unittest.mock.patch.object(home_index.Index, "_reset", autospec=True,
                                            side_effect=home_index.Index._reset) as reset:
-            data.home([], kept)
+            view_home.home([], kept)
         self.assertEqual((once, reset.call_count), ([1], 0))
         self.assertEqual(self.read()[2], 0)                # and nothing left to fold in
 

@@ -65,7 +65,7 @@ def _as_before(mod):
     """The old server's calls of what changed after it: Coordination, given each app's running part as an argument of
     its own (docwriters=, browsers=), takes them all by the app's name (apps=, apps.py) since the apps went behind one
     list (DESIGN.md's B3)."""
-    from galaxia.agents.coordination import coordination
+    from galaxia.agents.coordination import actors as coordination
 
     class Coordination(coordination.Coordination):
         def __init__(self, *args, docwriters=None, browsers=None, **kw):
@@ -107,16 +107,18 @@ def comparable(kind, body):
 def requests(home_dir):
     """What to ask: (method, path, headers, body), every GET route of the old list with good parameters and bad."""
     from application_layer.server import server
-    from galaxia.agents.log import data
+    from galaxia.agents.view import events as view_events
+    from galaxia.agents.view import home as view_home
+    from galaxia.agents.view import reads as view_reads
     q = urllib.parse.quote
-    h = data.home([])
+    h = view_home.home([])
     g = h["gatherers"][0]["name"]
     agents = h["gatherers"][0]["agents"]
     c = agents[0]["channel"]
     c2 = agents[-1]["channel"]
-    ag = data.agent(g, c)
+    ag = view_reads.agent(g, c)
     read_id = ag["reads"][-1]["read_id"] if ag.get("reads") and "read_id" in ag["reads"][-1] else 1
-    rows = data.transcript(g, c)["items"]
+    rows = view_events.transcript(g, c)["items"]
     row = next((i["row_id"] for i in rows if i["row_id"] is not None), 1)
     built = server.page()
     asset = (built.split('src="/assets/', 1)[1].split('"', 1)[0]) if 'src="/assets/' in built else "none.js"

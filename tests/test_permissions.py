@@ -1,6 +1,6 @@
 """The permissions Claude Code asks in its terminal before a tool runs: its PermissionRequest hook added for the run by
 ag's launcher (`with_settings`), its reports recorded by the hook server as `asked` and settled as its thread calls its
-model again or asks again (proxy_hook.py's `reported`, `moved_on`), what the platform shows of one (data.py's
+model again or asks again (proxy_hook.py's `reported`, `moved_on`), what the platform shows of one (the view's
 `ask_view`), and its dialog answered from the page with keys (answers.py, sessions.py's `answer`, POST /api/answer)."""
 import asyncio
 import json
@@ -33,7 +33,7 @@ from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients  # noqa: 
 from ag.integrations.tools.hook_server.hook_server import Answer  # noqa: E402
 from application_layer.server import server  # noqa: E402
 import chat_backend  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.view import status as view_status
 from galaxia.agents.runtime import answers, sessions  # noqa: E402
 from galaxia.agents.runtime.drivers import terminal  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
@@ -310,13 +310,13 @@ class ViewTest(GathererBase):
 
     def test_what_the_page_is_given(self):
         key = self.asked()
-        got = data.asking_of("g", "s1")
+        got = view_status.asking_of("g", "s1")
         self.assertEqual({k: got[k] for k in ("id", "kind", "call", "tool", "said", "agent", "async")},
                          {"id": key, "kind": "permission", "call": None, "tool": "Bash",
                           "said": "Create empty file probe1.txt", "agent": None, "async": False})
         self.assertEqual((got["input"], got["view"]["shape"]), (REPORT["tool_input"], "shell"))
         self.add([("ask_settled", {"at": time.time(), "call": key, "how": "answered", "result": None}, None)])
-        self.assertIsNone(data.asking_of("g", "s1"))
+        self.assertIsNone(view_status.asking_of("g", "s1"))
 
     def test_the_answer_s_keys_and_words(self):
         ask = {"kind": "permission", "harness": "claude", "id": "permission:x"}
@@ -328,13 +328,13 @@ class ViewTest(GathererBase):
 
     def test_a_dialog_no_hook_reported_once_shown_a_moment(self):
         shown = {**dialog(), "since": 100.0}
-        self.assertIsNone(data.shown_ask(shown, "claude", now=100.5))        # its hook may record it yet
-        got = data.shown_ask(shown, "claude", now=101.5)
+        self.assertIsNone(view_status.shown_ask(shown, "claude", now=100.5))        # its hook may record it yet
+        got = view_status.shown_ask(shown, "claude", now=101.5)
         self.assertEqual({k: got[k] for k in ("kind", "harness", "title", "said", "options", "at")},
                          {"kind": "dialog", "harness": "claude", "title": "Bash command", "said": "Do you want to proceed?",
                           "options": dialog()["options"], "at": 100.0})
-        self.assertEqual(got["id"], data.shown_ask(dict(shown, cursor=2), "claude", now=102)["id"])   # the same one
-        self.assertIsNone(data.shown_ask(None, "claude"))
+        self.assertEqual(got["id"], view_status.shown_ask(dict(shown, cursor=2), "claude", now=102)["id"])   # the same one
+        self.assertIsNone(view_status.shown_ask(None, "claude"))
 
     def test_chat_waits_on_it_where_nothing_was_recorded(self):
         self.add([("model_call", {"kind": "turn", "harness": "claude", "derives": True}, None)])

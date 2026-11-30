@@ -52,8 +52,8 @@ class LayoutTest(HomeTest):
         self.assertEqual((env["GALAXIA_HOME"], env["AG_HOME"]), (self.home, f"{self.home}/ag"))
 
     def test_the_home_read_names_galaxia_s_home(self):
-        from galaxia.agents.log import data
-        self.assertEqual(data.home([])["home"], self.home)                     # /api/home's, as the desktop app asks
+        from galaxia.agents.view import home as view_home
+        self.assertEqual(view_home.home([])["home"], self.home)                     # /api/home's, as the desktop app asks
 
 
 class DefaultTest(unittest.TestCase):

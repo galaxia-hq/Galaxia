@@ -27,9 +27,12 @@ from ag.integrations.tools.ag_orchestrator import records  # noqa: E402
 from galaxia.agents.api import NotFound  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.types import StatusCode  # noqa: E402
-from galaxia.agents.log import data
+from galaxia.agents.model import status as status_words
+from galaxia.agents.state import records as agent_records
+from galaxia.agents.view import home as view_home
 from galaxia.agents.state import tail  # noqa: E402
-from galaxia.agents.state import follow, live, replay  # noqa: E402
+from galaxia.agents.state import follow, live
+from galaxia.agents.view import replay  # noqa: E402
 from galaxia.agents.harnesses.base import Fact, Facts  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
@@ -95,16 +98,16 @@ class HomeTest(unittest.TestCase):
         self.record(channel, records.fact(Fact(fact_type, str(self.facts), time.time(), payload), f"/made/up/{channel}.jsonl"))
 
     def agents(self):
-        """data.py's agents of the home, by channel."""
-        return {a["channel"]: a for g in data.home([])["gatherers"] for a in g["agents"]}
+        """The home's agents, by channel."""
+        return {a["channel"]: a for g in view_home.home([])["gatherers"] for a in g["agents"]}
 
     def disagreements(self, follower):
-        """The agents whose status the home lists in other words than the follower's state says (data.py's WORDS)."""
+        """The agents whose status the home lists in other words than the follower's state says (model/status.py's WORDS)."""
         now = time.time()
         follower.catch_up(now)
         listed = {a: x["status"] for a, x in self.agents().items()}
         return {a: (follower.state(a).status.value, word) for a, word in listed.items()
-                if data.WORDS[follower.state(a).status.value] != word}
+                if status_words.WORDS[follower.state(a).status.value] != word}
 
     def some_agents(self):
         """One agent of each kind: its turn over, at work, asking, stopped (Esc), failing, with a task in the
@@ -117,7 +120,7 @@ class HomeTest(unittest.TestCase):
         self.reply("asking", "m3", [ASK], "tool_use", read)
         self.fact("asking", Facts.ASKED, call="toolu_q", kind="question", questions=ASK["input"]["questions"])
         read = self.turn("stopped", [user("count the rows")])
-        self.record("stopped", records.call_failed(read, data.HUNG_UP, "the harness hung up", "nothing"))
+        self.record("stopped", records.call_failed(read, agent_records.HUNG_UP, "the harness hung up", "nothing"))
         read = self.turn("failing", [user("count the rows")])
         self.record("failing", records.call_failed(read, 429, "rate_limit_error: slow down"))
         read = self.turn("background", [user("run the tests")])
@@ -125,7 +128,7 @@ class HomeTest(unittest.TestCase):
         self.reply("background", "m6", [{"type": "text", "text": "Started them."}], "end_turn", read)
         self.turn("unnamed", [user("count the rows")], named=False)
         read = self.turn("unnamed", [user("count the rows"), said(TEXT), user("and the columns?")], named=False)
-        self.record("unnamed", records.call_failed(read - 1, data.HUNG_UP, "the harness hung up", "text"))
+        self.record("unnamed", records.call_failed(read - 1, agent_records.HUNG_UP, "the harness hung up", "text"))
 
 
 class FollowTest(HomeTest):
@@ -139,14 +142,14 @@ class FollowTest(HomeTest):
         self.assertEqual(self.disagreements(follower), {})
         self.assertEqual({a: follower.state(a).status for a in self.WANT}, self.WANT)
         self.assertEqual({a: x["status"] for a, x in self.agents().items()},
-                         {a: data.WORDS[code.value] for a, code in self.WANT.items()})
+                         {a: status_words.WORDS[code.value] for a, code in self.WANT.items()})
         self.assertEqual(self.agents()["stopped"]["stopped"]["kind"], "interrupted")    # STOPPED: idle, as it stopped
         self.assertEqual(follower.state("asking").asking.text, "Which file?")
         self.assertEqual(follower.state("failing").failing.error, "rate_limit_error: slow down")
         read = self.turn("unnamed", [user("count the rows"), said(TEXT), user("and the columns?"), said(TEXT),
                                      user("and the header?")], named=False)
-        self.record("unnamed", records.call_failed(read - 1, data.HUNG_UP, "the harness hung up", "text"),
-                    records.call_failed(read, data.HUNG_UP, "the harness hung up", "text"))
+        self.record("unnamed", records.call_failed(read - 1, agent_records.HUNG_UP, "the harness hung up", "text"),
+                    records.call_failed(read, agent_records.HUNG_UP, "the harness hung up", "text"))
         self.assertEqual(self.disagreements(follower), {})                # the newest call's read: hung up
         self.assertEqual(follower.state("unnamed").status, StatusCode.STOPPED)
 
@@ -258,10 +261,10 @@ class LifecycleTest(HomeTest):
         api = self.watching()
         with unittest.mock.patch.object(follow, "replayed", side_effect=AssertionError("read again")):
             got = {a["channel"]: a["status"] for g in api.home_agents()["gatherers"] for a in g["agents"]}
-            self.assertEqual(got, {a: data.WORDS[code.value] for a, code in FollowTest.WANT.items()})
+            self.assertEqual(got, {a: status_words.WORDS[code.value] for a, code in FollowTest.WANT.items()})
             self.reply("working", "m9", [{"type": "text", "text": "There are 42 rows."}], "end_turn")
             got = {a["channel"]: a["status"] for g in api.home_agents()["gatherers"] for a in g["agents"]}
-        self.assertEqual(got["working"], data.IDLE)                    # caught up before it answered
+        self.assertEqual(got["working"], status_words.IDLE)                    # caught up before it answered
         self.assertIs(follow._started, api.state_follower)
 
     def test_a_follower_that_fails_leaves_the_home_read(self):
@@ -271,7 +274,7 @@ class LifecycleTest(HomeTest):
         with unittest.mock.patch.object(follow.Follower, "catch_up", side_effect=RuntimeError("the log is unreadable")), \
                 unittest.mock.patch("sys.stderr", said):
             got = {a["channel"]: a["status"] for g in api.home_agents()["gatherers"] for a in g["agents"]}
-        self.assertEqual(got, {a: data.WORDS[code.value] for a, code in FollowTest.WANT.items()})   # read itself
+        self.assertEqual(got, {a: status_words.WORDS[code.value] for a, code in FollowTest.WANT.items()})   # read itself
         self.assertIn("state: the log not followed", said.getvalue())
 
     def test_a_follower_that_cannot_start_leaves_the_platform_going(self):
@@ -282,11 +285,11 @@ class LifecycleTest(HomeTest):
         self.assertIsNone(api.state_follower)
         self.assertIn("state not followed", said.getvalue())
         got = {a["channel"]: a["status"] for g in api.home_agents()["gatherers"] for a in g["agents"]}
-        self.assertEqual(got, {a: data.WORDS[code.value] for a, code in FollowTest.WANT.items()})
+        self.assertEqual(got, {a: status_words.WORDS[code.value] for a, code in FollowTest.WANT.items()})
 
 
 class ReplayTest(HomeTest):
-    """`python -m galaxia.agents.state.replay`: the home's statuses now, and a snapshot kept set beside a replay from the
+    """`python -m galaxia.agents.view.replay`: the home's statuses now, and a snapshot kept set beside a replay from the
     start, read-only."""
 
     def test_a_snapshot_kept_says_what_a_replay_from_the_start_says(self):
@@ -299,7 +302,7 @@ class ReplayTest(HomeTest):
             listed = replay.now_listed()
         self.assertEqual((got["compared"], got["agree"]), (len(FollowTest.WANT), len(FollowTest.WANT)))
         self.assertEqual(listed["codes"], dict(collections.Counter(c.value for c in FollowTest.WANT.values())))
-        self.assertEqual(listed["words"], dict(collections.Counter(data.WORDS[c.value] for c in FollowTest.WANT.values())))
+        self.assertEqual(listed["words"], dict(collections.Counter(status_words.WORDS[c.value] for c in FollowTest.WANT.values())))
         with store.transaction(follow.STATES) as conn:                  # one kept wrong: the working one's said of another
             raw = conn.execute(f"SELECT state FROM {follow.STATES} WHERE agent = 'working'").fetchone()[0]
             conn.execute(f"UPDATE {follow.STATES} SET state = ? WHERE agent = 'over'", (raw,))

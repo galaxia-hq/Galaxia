@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from ag.ag_harness.store import operations as store  # noqa: E402
 from application_layer.server import models, server, sync  # noqa: E402
 from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
-from galaxia.agents.log import data
+from galaxia.agents.view import home as view_home
 from galaxia.agents.view import home_index  # noqa: E402
 from galaxia.agents.state import live  # noqa: E402
 from channels import ch  # noqa: E402
@@ -170,12 +170,12 @@ class FallbackTest(HomeBase):
 
 
 class KeptTest(HomeBase):
-    """The home's agents kept between its reads (data.py's `Kept`: home_index.py): what was written since read at each
+    """The home's agents kept between its reads (home.py's `Kept`: home_index.py): what was written since read at each
     read, by row id -- never the home whole again -- and what changes in place learnt as it does."""
 
     def setUp(self):
         super().setUp()
-        self.kept = data.Kept()
+        self.kept = view_home.Kept()
         self.folded = unittest.mock.patch.object(home_index.Index, "_event", autospec=True,
                                                  side_effect=home_index.Index._event)
         self.events = self.folded.start()
@@ -183,8 +183,8 @@ class KeptTest(HomeBase):
 
     def home(self):
         """The home, kept between reads -- the same as `_agents` reads every agent whole."""
-        got = data.home([], self.kept)
-        whole = data.home([])
+        got = view_home.home([], self.kept)
+        whole = view_home.home([])
         self.assertEqual([g["agents"] for g in got["gatherers"]], [g["agents"] for g in whole["gatherers"]])
         return got
 
@@ -292,9 +292,9 @@ class KeptTest(HomeBase):
                 self.assertLess(self.read(), 5)                # what came after the snapshot, alone
 
     def test_the_copies_are_the_caller_s(self):
-        got = data.home([], self.kept)
+        got = view_home.home([], self.kept)
         got["gatherers"][0]["agents"][0]["status"] = "changed"
-        self.assertNotEqual(data.home([], self.kept)["gatherers"][0]["agents"][0]["status"], "changed")
+        self.assertNotEqual(view_home.home([], self.kept)["gatherers"][0]["agents"][0]["status"], "changed")
 
 
 class StreamTest(HomeBase):
@@ -406,7 +406,7 @@ class StreamTest(HomeBase):
         streams = [self.open(httpd, "") for _ in range(3)]
         for s in streams:
             self.assertEqual(s.next()[0], "home")
-        with unittest.mock.patch.object(data, "home", wraps=data.home) as home:
+        with unittest.mock.patch.object(view_home, 'home', wraps=view_home.home) as home:
             self.m._conn("g").execute("UPDATE events SET inserted_at = '2030-01-01T00:00:00+00:00' "   # nothing told of it:
                                       "WHERE row_id = (SELECT max(row_id) FROM events)")
             self.m._conn("g").commit()
@@ -489,7 +489,7 @@ class StreamTest(HomeBase):
         httpd = self.start()
         self.assertEqual(self.open(httpd, "").next()[0], "home")
         with unittest.mock.patch.object(server, "SHARED_SECONDS", 0.2), \
-                unittest.mock.patch.object(data, "home", wraps=data.home) as home:
+                unittest.mock.patch.object(view_home, 'home', wraps=view_home.home) as home:
             time.sleep(0.3)                                    # nothing rung since: too old all the same
             self.assertEqual(self.open(httpd, "").next()[0], "home")
             self.assertEqual(home.call_count, 1)

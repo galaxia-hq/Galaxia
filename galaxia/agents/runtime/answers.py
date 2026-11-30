@@ -1,4 +1,4 @@
-"""Answering, from the page, what a harness asks in its terminal (data.py's `asking`): the keys that answer its dialog,
+"""Answering, from the page, what a harness asks in its terminal (the view's `asking_of`): the keys that answer its dialog,
 and what it then tells its model, to check the answer by -- each harness's own (harness_kit's `answer_keys`,
 `answer_expected`, `answer_summary`, where its dialogs are described), for the harness the question names (its
 `harness`; Claude Code's when it names none).

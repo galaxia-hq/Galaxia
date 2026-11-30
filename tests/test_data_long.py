@@ -1,4 +1,4 @@
-"""A long session's channel as data.py reads it on (what the home's records of an agent are made of): what it keeps of
+"""A long session's channel as the agent layer reads it on (what the home's records of an agent are made of): what it keeps of
 its newest facts (`_newest`) and reads on by rows -- its newest event of the conversation, each of its events of a
 type, and so `replies`, `withdrawn_reads`, `taken_back` and `sent_again` -- makes what a read from the start makes as
 the session grows; and a channel's newest event of the conversation, first read. (Chat's view of a long session, kept
@@ -17,7 +17,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe"))
 import chat_replay  # noqa: E402
 
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.state import records as agent_records
+from galaxia.agents.store import log as agent_log  # noqa: E402
 
 
 def setUpModule():
@@ -68,7 +69,7 @@ class LongSession(unittest.TestCase):
 
     def tearDown(self):
         self.conn.close()
-        data.forget_newest()
+        agent_records.forget_newest()
 
     def grow(self, to: int) -> None:
         """The session's rows up to row `to` stored, in order, as ag stores them."""
@@ -81,30 +82,30 @@ class LongSession(unittest.TestCase):
         for k in range(1, 6):
             self.grow(self.top // 3 + k * (self.top - self.top // 3) // 5)
             for n in (1, 7, 500):
-                kept = data._newest(self.conn, self.channel, types, n)
+                kept = agent_records.newest_facts(self.conn, self.channel, types, n)
                 for by_type in (False, True):                  # read first by the channel's index, and by the types'
-                    data.forget_newest(self.key[0])
-                    with unittest.mock.patch.object(data, "NEWEST_BY_TYPE", 0 if by_type else data.NEWEST_BY_TYPE):
+                    agent_records.forget_newest(self.key[0])
+                    with unittest.mock.patch.object(agent_records, 'NEWEST_BY_TYPE', 0 if by_type else agent_records.NEWEST_BY_TYPE):
                         self.assertEqual([tuple(r) for r in kept],
-                                         [tuple(r) for r in data._newest(self.conn, self.channel, types, n)])
-            data._newest(self.conn, self.channel, types, 7)
-        self.assertEqual(data._harness(self.conn, self.channel), "claude")
+                                         [tuple(r) for r in agent_records.newest_facts(self.conn, self.channel, types, n)])
+            agent_records.newest_facts(self.conn, self.channel, types, 7)
+        self.assertEqual(agent_records.harness_in(self.conn, self.channel), "claude")
 
 
     def test_what_data_reads_on_is_what_a_read_from_the_start_finds_as_it_grows(self):
-        """What data.py keeps of a channel and reads on by rows -- its newest event of the conversation (`replies`),
+        """What the agent layer keeps of a channel and reads on by rows -- its newest event of the conversation (`replies`),
         each of its events of a type (`_rows_of`: its failed calls, its user's messages) -- and so `replies`,
         `withdrawn_reads`, `taken_back` and `sent_again`."""
-        tables = data._tables(self.conn)
+        tables = agent_log.tables(self.conn)
         first = self.conn.execute("SELECT min(row_id) FROM events WHERE p_channel = ? AND p_kind = 'user'",
                                   (self.channel,)).fetchone()[0]
 
         def reads():
-            rec = data.record_of(self.conn, self.channel)
-            return [data.replies(self.conn, self.channel), data.withdrawn_reads(self.conn, self.channel, tables, []),
-                    data.taken_back(self.conn, self.channel, tables, rec, 1e10),
-                    data.sent_again(self.conn, self.channel, first or 0, "anything"),
-                    data._rows_of(self.conn, self.channel, "user_message"), data._conversation_since(self.conn, self.channel)[0]]
+            rec = agent_records.record_of(self.conn, self.channel)
+            return [agent_records.replies(self.conn, self.channel), agent_records.withdrawn_reads(self.conn, self.channel, tables, []),
+                    agent_records.taken_back(self.conn, self.channel, tables, rec, 1e10),
+                    agent_records.sent_again(self.conn, self.channel, first or 0, "anything"),
+                    agent_records.rows_of(self.conn, self.channel, "user_message"), agent_records.conversation_since(self.conn, self.channel)[0]]
         for k in range(1, 8):
             self.grow(self.top // 3 + k * (self.top - self.top // 3) // 7)
             self.conn.execute("INSERT INTO events (inserted_at, event_type_id, payload_json, tokens, p_channel, p_answer_id) "
@@ -114,14 +115,14 @@ class LongSession(unittest.TestCase):
             self.conn.commit()                                 # (an answer as it comes, after the conversation's newest)
             kept = reads()
             for by_type in (False, True):                      # read first by the channel's index, and by type
-                data.forget_newest(self.key[0])
-                with unittest.mock.patch.object(data, "NEWEST_BY_TYPE", 0 if by_type else data.NEWEST_BY_TYPE):
+                agent_records.forget_newest(self.key[0])
+                with unittest.mock.patch.object(agent_records, 'NEWEST_BY_TYPE', 0 if by_type else agent_records.NEWEST_BY_TYPE):
                     self.assertTrue(same(kept, reads()), f"step {k}, by type {by_type}")
         self.assertTrue(kept[0])
 
 
 class ConversationSince(unittest.TestCase):
-    """A channel's newest event of the conversation (data.py's `_conversation_since`), first read, where the database
+    """A channel's newest event of the conversation (records.py's `conversation_since`), first read, where the database
     holds many rows of another channel: an actor just started -- no conversation yet, its records alone -- found to have
     none without the rows of every channel back to the database's first read (what kept a new actor's pane "Loading…",
     its message box not there, for seconds on a big home); one whose conversation lies further back than SINCE_BACK rows,
@@ -147,19 +148,19 @@ class ConversationSince(unittest.TestCase):
 
     def read_whole(self, channel: str) -> int:
         """Its newest event of the conversation, by every row of the database."""
-        told = f"e.event_type_id NOT IN (SELECT event_type_id FROM event_types WHERE name IN ({data.TOLD_SQL}))"
+        told = f"e.event_type_id NOT IN (SELECT event_type_id FROM event_types WHERE name IN ({agent_log.TOLD_SQL}))"
         got = self.conn.execute(f"SELECT max(e.row_id) FROM events e WHERE ifnull(+e.p_channel, '') = ? AND "
-                                f"{data.NOT_RECORD} AND {told}", (channel,)).fetchone()[0]
+                                f"{agent_log.NOT_RECORD} AND {told}", (channel,)).fetchone()[0]
         return got or 0
 
     def steps(self, channel: str):
         """`_conversation_since` of `channel`, read first (nothing kept) -> (what it found, the steps SQLite took for it,
         in thousands)."""
-        data.forget_newest()
+        agent_records.forget_newest()
         n = [0]
         self.conn.set_progress_handler(lambda: n.__setitem__(0, n[0] + 1), 1000)
         try:
-            since, _ = data._conversation_since(self.conn, channel)
+            since, _ = agent_records.conversation_since(self.conn, channel)
         finally:
             self.conn.set_progress_handler(None, 0)
         return since, n[0]
@@ -168,13 +169,13 @@ class ConversationSince(unittest.TestCase):
         LongSession.setUp(self)
         self.grow(self.top)
         self.rows = self.conn.execute("SELECT count(*) FROM events").fetchone()[0]
-        was = data.SINCE_BACK
-        data.SINCE_BACK = 200                          # (the long session's rows many times that)
-        self.addCleanup(setattr, data, "SINCE_BACK", was)
+        was = agent_records.SINCE_BACK
+        agent_records.SINCE_BACK = 200                          # (the long session's rows many times that)
+        self.addCleanup(setattr, agent_records, "SINCE_BACK", was)
         self.said = next(t for (t,) in self.conn.execute(  # a type of the conversation the long session has
             "SELECT DISTINCT t.name FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
-            "WHERE e.p_channel = ? ORDER BY t.name", (self.channel,)) if t not in data.RECORDS + data.APP_RECORDS
-            and t not in data.TOLD and "." not in t)
+            "WHERE e.p_channel = ? ORDER BY t.name", (self.channel,)) if t not in agent_log.RECORDS + agent_log.APP_RECORDS
+            and t not in agent_log.TOLD and "." not in t)
 
     def test_an_actor_just_started_is_found_to_have_none_without_reading_every_row(self):
         self.add(self.NEW, "model_call")                  # its records alone (as an actor just made has: session_made)
@@ -206,11 +207,11 @@ class ConversationSince(unittest.TestCase):
         whole = self.read_whole(self.channel)
         self.assertGreater(whole, 0)
         for long in (False, True):                          # read by its own index, and back by the rows' order
-            with unittest.mock.patch.object(data, "NEWEST_BY_TYPE", 0 if long else data.NEWEST_BY_TYPE):
+            with unittest.mock.patch.object(agent_records, 'NEWEST_BY_TYPE', 0 if long else agent_records.NEWEST_BY_TYPE):
                 self.assertEqual(self.steps(self.channel)[0], whole, f"long {long}")
         self.add(self.channel, "model_call")                # its records after its conversation: the same
         for long in (False, True):
-            with unittest.mock.patch.object(data, "NEWEST_BY_TYPE", 0 if long else data.NEWEST_BY_TYPE):
+            with unittest.mock.patch.object(agent_records, 'NEWEST_BY_TYPE', 0 if long else agent_records.NEWEST_BY_TYPE):
                 self.assertEqual(self.steps(self.channel)[0], whole, f"long {long}, a record after")
 
 

@@ -20,22 +20,25 @@ one here (Chat's History view lays them out itself: apps/chat/backend/src/histor
                                 all its user messages
 
 A group's events are its database's every channel's (a group with a database of its own), else, in the home's one
-database, those of the agents whose latest `group` record names it (data.py's `members`); a conversation's, never a
+database, those of the agents whose latest `group` record names it (placement.py's `members`); a conversation's, never a
 record (the hook's, the harness's, the platform's, the runtime's, an app's). A group with no database: {"error"}, as
-the other reads of events answer it (data.py's NOTHING_YET where it has stored nothing yet)."""
+the other reads of events answer it (log.py's NOTHING_YET where it has stored nothing yet)."""
 
 import json
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from galaxia.agents import harnesses
-from galaxia.agents.log import data
+from galaxia.agents.state import records as agent_records
+from galaxia.agents.store import log as agent_log
+from galaxia.agents.store import placement
+from galaxia.agents.view import parts as view_parts
 from galaxia.agents.model.errors import Refused
 from galaxia.agents.store import db as store
 
 from . import calls as readings
 
-CHANNEL = data.CHANNEL
+CHANNEL = agent_log.CHANNEL
 PREVIEW = 300               # the characters of an event's words `events` carries, unless asked otherwise
 LIMIT = 5000                # the most events `events` returns at once, unless asked otherwise
 FIND_LIMIT = 2000           # the most events `find` returns, unless asked otherwise
@@ -48,7 +51,7 @@ def _which(conn, group: str, agent: Optional[str], column: str = f"e.{CHANNEL}")
     (data.members) -- ("", []) for every channel of a database the group has to itself."""
     if agent is not None:
         return f" AND ifnull({column}, '') = ?", [agent]
-    mine = data.members(conn, group)
+    mine = placement.members(conn, group)
     if mine is None:
         return "", []
     return f" AND ifnull({column}, '') IN ({', '.join('?' * len(mine))})", sorted(mine)
@@ -62,13 +65,13 @@ def _no_database(group: str) -> dict:
 
 def _call_label(payload: Optional[str], text: Optional[str], cwd: str, harness: Optional[str], preview: int) -> str:
     """A tool call in a line, as calls.py's `label` makes it of each call in it; "" when the event holds no call."""
-    labels = [readings.label(p, cwd) for p in data.parts("tool_call", payload, text, chars=None, harness=harness)
+    labels = [readings.label(p, cwd) for p in view_parts.parts("tool_call", payload, text, chars=None, harness=harness)
               if p.get("kind") == "call"]
     return "; ".join(x for x in labels if x)[:preview]
 
 
 def _preview(text: Optional[str], payload: Optional[str], preview: int) -> str:
-    words = text if text else data.readable(payload)
+    words = text if text else agent_log.readable(payload)
     return " ".join((words or "").split())[:preview]
 
 
@@ -79,13 +82,13 @@ def events(group: str, agent: Optional[str] = None, after: int = 0, limit: int =
     if conn is None:
         return _no_database(group)
     try:
-        if not data._channels_kept(conn):
-            return dict(data.NOTHING_YET)
+        if not agent_log.channels_kept(conn):
+            return dict(agent_log.NOTHING_YET)
         limit, preview = max(1, int(limit)), max(0, int(preview))
         which, mine = _which(conn, group, agent)
-        where, args = f"e.row_id > ? AND e.{CHANNEL} IS NOT NULL AND {data.NOT_RECORD}{which}", [after, *mine]
+        where, args = f"e.row_id > ? AND e.{CHANNEL} IS NOT NULL AND {agent_log.NOT_RECORD}{which}", [after, *mine]
         # a user message as ag stored it cleaned -- the harness's wrapper around it taken off -- where it has
-        cleaned = "cleaned_messages" in data._tables(conn)
+        cleaned = "cleaned_messages" in agent_log.tables(conn)
         words = "coalesce(c.text, e.text)" if cleaned else "e.text"
         rows = conn.execute(
             f"SELECT e.row_id, e.{CHANNEL} AS ch, t.name AS type, e.tokens, e.inserted_at, substr({words}, 1, {preview * 2}) AS text, "
@@ -94,12 +97,12 @@ def events(group: str, agent: Optional[str] = None, after: int = 0, limit: int =
             f"{'LEFT JOIN cleaned_messages c ON c.row_id = e.row_id' if cleaned else ''} WHERE {where} ORDER BY e.row_id LIMIT ?",
             (*args, limit + 1)).fetchall()
         cwd = {}
-        if "p_cwd" in data._columns(conn, "_reads") and CHANNEL in data._columns(conn, "_reads"):
+        if "p_cwd" in agent_log.columns(conn, "_reads") and CHANNEL in agent_log.columns(conn, "_reads"):
             cwd = dict(conn.execute(f"SELECT {CHANNEL}, p_cwd FROM _reads WHERE read_id IN "
                                     f"(SELECT max(read_id) FROM _reads WHERE p_cwd IS NOT NULL GROUP BY {CHANNEL})"))
-        harness_of = {ch: data._harness(conn, ch) for ch in {r["ch"] for r in rows[:limit] if r["type"] == "tool_call"}}
+        harness_of = {ch: agent_records.harness_in(conn, ch) for ch in {r["ch"] for r in rows[:limit] if r["type"] == "tool_call"}}
         out = [{"row_id": r["row_id"], "channel": r["ch"], "type": r["type"] or "?", "tokens": r["tokens"] or 0,
-                "at": data._seconds(r["inserted_at"]),
+                "at": agent_log.seconds(r["inserted_at"]),
                 "text": (_call_label(r["payload"], r["text"], cwd.get(r["ch"]) or "", harness_of.get(r["ch"]), preview)
                          if r["type"] == "tool_call" else "")
                 or _preview(harnesses.words(r["text"])[1] if r["type"] == "user_message" and r["text"] else r["text"],
@@ -123,18 +126,18 @@ def find(group: str, query: str, agent: Optional[str] = None, around: int = AROU
     if conn is None:
         return _no_database(group)
     try:
-        if not data._channels_kept(conn):
+        if not agent_log.channels_kept(conn):
             return {"hits": [], "more": False}
         limit, around = max(1, int(limit)), max(0, int(around))
         like = "%" + re.sub(r"([\\%_])", r"\\\1", q) + "%"
         words = "CASE WHEN e.text IS NULL OR e.text = '' THEN e.payload_json ELSE e.text END"
         which, mine = _which(conn, group, agent)
-        where, args = f"e.{CHANNEL} IS NOT NULL AND {data.NOT_RECORD} AND {words} LIKE ? ESCAPE '\\'{which}", [like, *mine]
+        where, args = f"e.{CHANNEL} IS NOT NULL AND {agent_log.NOT_RECORD} AND {words} LIKE ? ESCAPE '\\'{which}", [like, *mine]
         rows = conn.execute(f"SELECT e.row_id, e.text, e.payload_json FROM events e WHERE {where} ORDER BY e.row_id LIMIT ?",
                             (*args, limit + 1)).fetchall()
         hits = []
         for r in rows[:limit]:
-            words = r["text"] if r["text"] else data.readable(r["payload_json"]) or r["payload_json"] or ""
+            words = r["text"] if r["text"] else agent_log.readable(r["payload_json"]) or r["payload_json"] or ""
             at = words.lower().find(q.lower())
             if at < 0:                           # the match is in the payload's JSON, not its words
                 words, at = r["payload_json"] or "", (r["payload_json"] or "").lower().find(q.lower())
@@ -212,7 +215,7 @@ def stored(group: str, picked: Any) -> List[Dict[str, Any]]:
 
 def picked(group: str, picked_rows: Any) -> Dict[str, Any]:
     """{rows, events, agents}: the rows picked as [first, last] runs (`rows`, `runs`); the events of them that are an
-    agent's, oldest first, whole -- {row_id, channel, type, tokens, at (seconds), parts (data.py's `parts`, nothing
+    agent's, oldest first, whole -- {row_id, channel, type, tokens, at (seconds), parts (parts.py's `parts`, nothing
     clipped)}; and of each of their agents {cwd: its working directory, as its newest model call had it (None: not
     known), user_messages: the rows of all its user messages, oldest first}. Refused: none picked, no database, nothing
     stored yet, none of the rows an agent's of this database."""
@@ -221,13 +224,13 @@ def picked(group: str, picked_rows: Any) -> Dict[str, Any]:
     if conn is None:
         raise Refused(f"no database for gatherer {group!r}")
     try:
-        if not data._channels_kept(conn):
+        if not agent_log.channels_kept(conn):
             raise Refused("nothing stored yet in this gatherer")
         got = _fetch(conn, wanted)
         if not got:
             raise Refused("none of the rows picked is in this gatherer")
         channels = list(dict.fromkeys(r["ch"] for r in got))
-        reads = data._columns(conn, "_reads")
+        reads = agent_log.columns(conn, "_reads")
         agents = {}
         for ch in channels:
             cwd = None
@@ -242,6 +245,6 @@ def picked(group: str, picked_rows: Any) -> Dict[str, Any]:
     finally:
         conn.close()
     events = [{"row_id": r["row_id"], "channel": r["ch"], "type": r["type"], "tokens": r["tokens"],
-               "at": data._seconds(r["inserted_at"]),
-               "parts": data.parts(r["type"] or "?", r["payload_json"], r["text"], chars=None)} for r in got]
+               "at": agent_log.seconds(r["inserted_at"]),
+               "parts": view_parts.parts(r["type"] or "?", r["payload_json"], r["text"], chars=None)} for r in got]
     return {"rows": runs(wanted), "events": events, "agents": agents}

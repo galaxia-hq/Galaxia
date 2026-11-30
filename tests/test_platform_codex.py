@@ -14,7 +14,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.view import status as view_status
 from galaxia.agents.runtime import actions, sessions  # noqa: E402
 from galaxia.agents.model.records import Agent  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
@@ -261,8 +261,8 @@ class TerminalTest(CodexBase):
 
 class DataTest(CodexBase):
     def test_a_codex_session_with_a_directory_can_be_messaged(self):
-        self.assertTrue(data.chattable({"harness": "codex", "cwd": "/w"}))
-        self.assertFalse(data.chattable({"harness": "pi", "cwd": "/w"}))
+        self.assertTrue(view_status.chattable({"harness": "codex", "cwd": "/w"}))
+        self.assertFalse(view_status.chattable({"harness": "pi", "cwd": "/w"}))
 
     @unittest.skipUnless(os.path.isdir("/proc"), "needs /proc")
     def test_the_platform_s_own_terminal_is_its_own_though_codex_calls_from_a_child(self):
@@ -270,8 +270,8 @@ class DataTest(CodexBase):
         child = subprocess.Popen(["sleep", "30"])            # codex's real codex, under the wrapper the platform ran
         try:
             mine = {"harness": "codex", "cwd": "/w", "alive": True, "pid": child.pid, "session": {"pid": os.getpid()}}
-            self.assertTrue(data.chattable(mine))
-            self.assertFalse(data.chattable({**mine, "session": {"pid": child.pid + 100000}}))   # someone else's
+            self.assertTrue(view_status.chattable(mine))
+            self.assertFalse(view_status.chattable({**mine, "session": {"pid": child.pid + 100000}}))   # someone else's
             self.assertTrue(platform_home.runs_under(child.pid, os.getpid()))
             self.assertFalse(platform_home.runs_under(os.getpid(), child.pid))
             self.assertFalse(platform_home.runs_under(None, os.getpid()))

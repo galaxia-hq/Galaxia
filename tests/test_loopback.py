@@ -23,7 +23,7 @@ from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.records import Agent  # noqa: E402
 from galaxia.agents.api.local.rings import RingsHub  # noqa: E402
 from galaxia.agents.api.local.testing import local, parts as agent_parts, version as agent_version  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.view import home as view_home
 from application_layer.server import hub as application_hub  # noqa: E402
 import test_local_api_organization  # noqa: E402
 
@@ -109,7 +109,7 @@ class LoopbackTest(unittest.TestCase):
         self.assertEqual((type(failed.exception), str(failed.exception)), (AgentAPIError, "'rows'"))
 
     def test_a_home_not_read_for_a_locked_database_is_refused(self):
-        with mock.patch.object(data, "home", side_effect=sqlite3.OperationalError("database is locked")):
+        with mock.patch.object(view_home, 'home', side_effect=sqlite3.OperationalError("database is locked")):
             with self.assertRaisesRegex(Refused, "database is locked"):   # the stream keeps the page's home then
                 self.api.home_agents(["app_notified"])
 

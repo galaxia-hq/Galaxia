@@ -64,7 +64,7 @@ def stop(agents: Agents, body: Body) -> Response:
 @router.post("/api/discard")
 def discard(agents: Agents, body: Body) -> Response:
     """{session_id}: one that never started -- no process of it running, no conversation of it in its gatherer
-    (data.py's `has_conversation`: an app's notes to an agent it started, which no model call has carried, are none) --
+    (agents.py's `has_conversation`: an app's notes to an agent it started, which no model call has carried, are none) --
     forgotten: listed nowhere, nothing of it kept (sessions.py's `discard`) -> {}."""
     agents.discard(str(body.get("session_id") or ""))
     return answer({})
@@ -72,7 +72,7 @@ def discard(agents: Agents, body: Body) -> Response:
 
 @router.post("/api/answer")
 def answer_ask(agents: Agents, body: Body) -> Response:
-    """{session_id, id, choice}: what it asks (data.py's `asking`: a question, a plan, a permission -- the one whose id
+    """{session_id, id, choice}: what it asks (the agent layer's `asking_of`: a question, a plan, a permission -- the one whose id
     is `id`; `call`, as the page named it before -- or a dialog only its terminal's screen shows, `shown_ask`'s: a menu
     as it starts, a permission no hook reported), answered with `choice` (answers.py; a dialog's, {"pick": its option})
     -> the answer. The one path for every kind: the platform's terminal for the session answered with its dialog's
@@ -84,7 +84,7 @@ def answer_ask(agents: Agents, body: Body) -> Response:
 
 @router.post("/api/actors/{op:path}")
 def actors(srv: Parts, agents: Agents, op: str, body: Body) -> Response:
-    """{actor, ...}: what an actor's `ag actors <op>` asks (coordination.py; `actor`, its id) -> what it answers; an
+    """{actor, ...}: what an actor's `ag actors <op>` asks (the agent layer's coordination; `actor`, its id) -> what it answers; an
     error's text for the command to print (400).
 
     list {all?}, coordinators, show {ref}, who {path}, send {ref, text, with?} (with: the actors of a conflict, for

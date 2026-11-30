@@ -4,7 +4,13 @@ model's records) -- nothing else of the agent layer reads or writes them -- and 
     agents   the agents this layer started (table `sessions`): the model's Agent
     watches  what agents asked to be told of others (`ag actors when`): the model's Watch
     scopes   whom each coordinator agent coordinates, as the application set it: the model's Scope
-    groups   a group's members: the log's `group` records, the one record of them (read, never kept beside them)
+    groups   a group's members: the log's `group` records, the one record of them (read, never kept beside them);
+             the home's groups by name; a change of groups made whole
+    placement  where each agent and app instance is now, read from the log's records once per change of them
+    log      the log as the agent layer reads it: its records' types, the channel's column, the SQL conditions on a
+             row, a row's time and payload
+    git_found  what git did to files, found once in ag's records and kept here (a cache; step 20 moves it with the
+             files' readings to apps/file_activity/)
     merged   the groups merged into another, gone from the list (`merged_groups`)
     db       the agent layer's database, <galaxia home>/agent_layer/agent.db: each table declared by the module that
              keeps it (OWNERS, loaded by their names), what a move, a merge or a discard does to its rows

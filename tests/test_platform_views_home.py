@@ -1,7 +1,7 @@
 """The home as the page gets it (application_layer/server/views/home.py): the agent layer's home -- every group and its agents, and
-the app host's records of each group's instances (data.py's `home`, AgentAPI's transitional `home_agents`) -- with what
+the app host's records of each group's instances (home.py's `home`, AgentAPI's transitional `home_agents`) -- with what
 is the application's own folded in: the groups hidden and named, the actors saved, put in tasks and looked at, each
-group's apps' open notifications, and each actor's avatar. The page gets the same home it got when data.py folded
+group's apps' open notifications, and each actor's avatar. The page gets the same home it got when the agent layer folded
 them in itself: the same fields, in the same order, with the same values -- read with every home, so a change the
 reader makes shows in the next read, even where the agent layer keeps its agents between reads (`Kept`). A snapshot
 (`galaxia --out`) carries the same home."""
@@ -21,7 +21,8 @@ from application_layer.server import app_host, hiding, saved, seen, server, task
 from application_layer.server.views import home as views_home  # noqa: E402
 from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.store import log as agent_log
+from galaxia.agents.view import home as view_home
 from galaxia_interface.manifest import HOST_RECORDS  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 import codex_items  # noqa: E402
@@ -141,7 +142,7 @@ class HomeTest(unittest.TestCase):
     @socket_mode.in_process('the agents kept between reads (data.Kept), set by hand')
     def test_a_change_of_the_reader_s_shows_at_once_where_the_agents_are_kept_between_reads(self):
         httpd = self.serve()
-        agent_parts(httpd.agent_api).known = data.Kept()      # the agents kept between reads, as a live platform does
+        agent_parts(httpd.agent_api).known = view_home.Kept()      # the agents kept between reads, as a live platform does
         first = httpd.read_home()
         hiding.choose("a", "")
         titles.give("a", "Ay")
@@ -173,7 +174,7 @@ class HomeTest(unittest.TestCase):
         self.assertEqual(set(snap["agents"]), {"a\u0000c1", "a\u0000c3", "b\u0000c2"})
 
     def test_the_agent_layer_s_home_has_none_of_the_reader_s_records(self):
-        got = data.home([], app_record_types=views_home.NOTICE_RECORDS)
+        got = view_home.home([], app_record_types=views_home.NOTICE_RECORDS)
         self.assertEqual(list(got), [f for f in FIELDS if f not in READERS + LIST])
         a = next(g for g in got["gatherers"] if g["name"] == "a")
         self.assertNotIn("apps", a)
@@ -182,7 +183,7 @@ class HomeTest(unittest.TestCase):
         self.assertEqual({r["type"] for r in a["app_records"]}, set(views_home.NOTICE_RECORDS))
         self.assertEqual(a["app_records"][0]["payload"]["title"], "Build failed")      # oldest first
         self.assertEqual(set(a["app_records"][0]), {"type", "app", "instance", "payload"})
-        self.assertEqual([g["app_records"] for g in data.home([])["gatherers"]], [[], []])   # none asked for: none read
+        self.assertEqual([g["app_records"] for g in view_home.home([])["gatherers"]], [[], []])   # none asked for: none read
 
     def test_assembled_puts_the_notices_in_the_records_place_and_leaves_a_group_not_read_as_it_is(self):
         unread = {"name": "x", "policy": None, "error": "database is locked", "agents": [], "last": None}
@@ -208,8 +209,8 @@ class HomeTest(unittest.TestCase):
                                                         "seen": seen.stored()})
 
     def test_the_agent_layer_names_the_app_host_s_records_as_the_application_does(self):
-        self.assertEqual(data.APP_RECORDS, HOST_RECORDS)
-        self.assertLessEqual(set(views_home.NOTICE_RECORDS), set(data.APP_RECORDS))
+        self.assertEqual(agent_log.APP_RECORDS, HOST_RECORDS)
+        self.assertLessEqual(set(views_home.NOTICE_RECORDS), set(agent_log.APP_RECORDS))
 
 
 class SeparateHomeTest(HomeTest):

@@ -22,8 +22,10 @@ from application_layer.server.apps import organize  # noqa: E402
 from application_layer.server.folders import groups as list_groups, in_groups as folders, kept  # noqa: E402
 from application_layer.server.folders import manage as group_admin, of_groups as gatherer_folders  # noqa: E402
 from application_layer.server.folders.errors import FolderError  # noqa: E402
-from galaxia.agents.coordination import coordination  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.coordination import actors as coordination  # noqa: E402
+from galaxia.agents.view import actors as view_actors  # noqa: E402
+from galaxia.agents.store import groups as store_groups
+from galaxia.agents.view import home as view_home
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.state import live  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
@@ -139,7 +141,7 @@ class FoldersCallsTest(unittest.TestCase):
         home = {"gatherers": [{"name": "g", "agents": [
             {"channel": "c1", "status": "running", "session": {"session_id": "c1", "terminal": True}},
             {"channel": "c2", "status": "idle", "session": None}]}]}               # not the platform's
-        with mock.patch.object(data, "home", return_value=home) as read:
+        with mock.patch.object(view_home, 'home', return_value=home) as read:
             got = self.rung(lambda: self.folder(gatherer="g", do="close", id=paper))
         read.assert_called_once_with(rows, None, ())                           # read afresh: its sessions, its records
         self.started.stop.assert_called_once_with("c1")                          # through AgentAPI
@@ -147,7 +149,7 @@ class FoldersCallsTest(unittest.TestCase):
         self.assertIsNotNone(folders.of("g")["folders"][0]["closed"])
         self.rung(lambda: self.folder(gatherer="g", do="reopen", id=paper))
         self.assertIsNone(folders.of("g")["folders"][0]["closed"])
-        with mock.patch.object(data, "home", return_value=home):
+        with mock.patch.object(view_home, 'home', return_value=home):
             self.refused(lambda: self.folder(gatherer="g", do="close", id=9999), "no folder 9999 in g")
 
     def test_folders_of_groups_and_the_groups_in_them(self):
@@ -186,7 +188,7 @@ class GroupsCallsTest(unittest.TestCase):
         self.hub = live.Hub()
         self.api = LocalAgentAPI(AgentParts(sessions=self.registry, hub=self.hub, application=self.groups.application,
                                             crew=coordination.Coordination(self.registry, watch=False,
-                                                                           application=self.groups.application)))
+                                                                           application=self.groups.application, records=view_actors.Records())))
 
     def making(self):
         """`ag new`, as it makes a group here (its config)."""
@@ -213,7 +215,7 @@ class GroupsCallsTest(unittest.TestCase):
             self.assertEqual(made, {"group": "Paper_figures", "title": "Paper figures"})
             self.assertEqual(self.api.make_group("b", as_title=True), {"group": "b_2", "title": "b"})
         self.assertEqual(titles.stored(), {"Paper_figures": "Paper figures", "b_2": "b"})
-        self.assertIn("fresh", data.gatherer_names())
+        self.assertIn("fresh", store_groups.gatherer_names())
         for call, why in ((lambda: self.api.make_group("a"), "there is a gatherer a already"),
                           (lambda: self.api.make_group("a b"), "a gatherer name can only contain"),
                           (lambda: self.api.make_group("a/b", as_title=True), "can't contain")):
@@ -237,7 +239,7 @@ class GroupsCallsTest(unittest.TestCase):
         self.assertEqual((plan["actors"], plan["before"]), (2, {"a": 2, "b": 1}))
         merged = self.rung(lambda: self.api.merge_groups("a", "b"))
         self.assertEqual(merged, {"group": "b", "actors": ["c1", "c3"], "apps": [], "joined": {}, "from": "a"})
-        self.assertEqual((data.gatherer_names(), self.members("b")), (["b"], ["c1", "c2", "c3"]))
+        self.assertEqual((store_groups.gatherer_names(), self.members("b")), (["b"], ["c1", "c2", "c3"]))
         self.assertEqual(folders.of("b"), {"folders": [], "filed": {}})    # no folder made: the list's to make
         self.refused(lambda: self.api.merge_groups("b", "nope"), "no group 'nope'")
 

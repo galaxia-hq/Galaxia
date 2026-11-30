@@ -28,7 +28,7 @@ by name when it starts is only what it may use then.
                                  (galaxia/agents/model/contributions.py): `contributions`, and when the MCP server last
                                  listed its tools to the agent (mcp.py's `listed`), which its first message waits for
 
-`HOST` (the AppHost), `ORIGIN` (where the platform serves) and `PLATFORM` (platform_ls's answer: coordination.py's
+`HOST` (the AppHost), `ORIGIN` (where the platform serves) and `PLATFORM` (platform_ls's answer: coordination's
 `tree`) are the server's, set as it starts."""
 
 import json

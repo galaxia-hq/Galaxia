@@ -1,7 +1,7 @@
 """An agent's events (the view, DESIGN.md "Step 19b"; "Step 11b: the plan"): ag's log read for one channel, a page
 at a time from a cursor -- no conversation made of them: Chat's backend makes its view of them. AgentAPI's reads of
 events are this module's last functions -- events, event_body, app_events, agent_history, transcript, stored_events --
-and its model calls' (the read log's): detail, read, read_by_kind.
+and its model calls' (the read log's, reads.py's): detail, read, read_by_kind.
 
     page(conn, channel, ...)       the agent's events after a row (its cursor), before a row, of some types, or from
                                    its latest turns on, `limit` at most, their bodies cut to a preview -- with what ag
@@ -13,7 +13,7 @@ and its model calls' (the read log's): detail, read, read_by_kind.
 
 An event, as a dict of AgentAPI's Event: {row, type, at (seconds), agent, text, payload (parsed), properties (ag's
 p_<name> columns it has, but the channel), parts, cut}. `parts`: a conversation's event (not a record of the hook's,
-the harness's record's, the platform's, the runtime's or an app's) as its harness's rules read it (data.py's `parts`,
+the harness's record's, the platform's, the runtime's or an app's) as its harness's rules read it (parts.py's `parts`,
 whole) -- the one place harness_kit's reading of a harness's own format is done -- its text and payload, the same
 again in the harness's own format, sent only where asked (`stored`); a record's parts are none, its payload says it --
 but an answer's piece recorded as it came (`reply_part`), whose parts are that piece's. With them what the harness's
@@ -28,7 +28,7 @@ as {path (from the event: ["parts", 3, "text"], ["payload", "detail", "lines"]),
 or its items), kept (of them)}.
 
 How a page reads: the rows after its cursor by their own order where few rows of every channel came since (NEAR);
-else by the channel's index -- or, of a few types in a long channel, by the types' (data.py's `_by_type`). Each page is
+else by the channel's index -- or, of a few types in a long channel, by the types' (records.py's `by_type`). Each page is
 bounded by the database's newest row, read first: SQLite gives each row the next id as it is stored, and ag never
 deletes one, so every row a later read finds is after it -- a database made again (fewer rows than the cursor) is said
 (`remade`).
@@ -42,10 +42,11 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Kind
-from galaxia.agents.log import data
 from galaxia.agents.model.errors import Invalid, NotFound
 from galaxia.agents.model.types import Event, EventPage
-from galaxia.agents.store import db as store
+from galaxia.agents.state import records as agent_records
+from galaxia.agents.store import db as store, log as agent_log
+from galaxia.agents.view import parts as view_parts, reads as view_reads
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 from . import calls as readings
@@ -58,9 +59,9 @@ MOST = 20_000
 #: Rows of every channel after a cursor few enough to read by their own order: more, by the channel's index.
 NEAR = 5000
 #: The records: what the hook, the harness's record, the platform and the runtime say of a session, and the apps'
-#: records -- each read by its payload, not as the conversation (data.py's RECORDS, APP_RECORDS; an app's own types are
+#: records -- each read by its payload, not as the conversation (the store's log.py: RECORDS, APP_RECORDS; an app's own types are
 #: named `<app>.<what>`).
-RECORDS = frozenset(data.RECORDS + data.APP_RECORDS)
+RECORDS = frozenset(agent_log.RECORDS + agent_log.APP_RECORDS)
 #: The types whose readable text is the user's or the model's own words: never cut.
 WORDS = frozenset({"user_message", "agent_message", "agent_reasoning"})
 #: The kinds of a user message that open a turn (`openings`): the user's words, a command they typed.
@@ -123,8 +124,8 @@ class _Columns:
     """What a page reads its rows with, worked out once: ag's columns of the events, its types by id."""
 
     def __init__(self, conn):
-        cols = data._columns(conn, "events")
-        self.ok = data.CHANNEL in cols
+        cols = agent_log.columns(conn, "events")
+        self.ok = agent_log.CHANNEL in cols
         self.props = query.select_columns(conn, "channel", cols)
         self.names = query.type_names(conn)
         self.ids = {name: tid for tid, name in self.names.items()}
@@ -172,12 +173,12 @@ class _Calls:
         kind = "e.p_kind" if "p_kind" in self.cols.props else "NULL"
         for typ, raw, text, k in self.conn.execute(
                 f"SELECT t.name, e.payload_json, e.text, {kind} FROM events e JOIN event_types t ON t.event_type_id = "
-                f"+e.event_type_id WHERE ifnull(e.{data.CHANNEL}, '') = ? AND e.row_id < ? AND e.row_id >= ? AND "
+                f"+e.event_type_id WHERE ifnull(e.{agent_log.CHANNEL}, '') = ? AND e.row_id < ? AND e.row_id >= ? AND "
                 f"instr(e.payload_json, ?) > 0 ORDER BY e.row_id DESC LIMIT 4",
                 (self.channel, row, row - CALL_SPAN, json.dumps(cid))):
             if is_record(typ or "?"):
                 continue
-            for p in data.parts(typ or "?", raw, text, None, self.harness, k):
+            for p in view_parts.parts(typ or "?", raw, text, None, self.harness, k):
                 if p.get("kind") == "call" and p.get("id") == cid:
                     self.take(p)
                     with _CALLS_LOCK:
@@ -232,7 +233,7 @@ def _event(r, cols: _Columns, channel: str, harness: Optional[str], preview: Opt
     """One row (`_Columns.select`'s) as an event (module doc), its bodies cut to `preview` (None: none); a
     conversation's event with its text and payload as stored (`stored`), else its parts alone. A record's parts are
     none -- but an answer's piece recorded as it came (`reply_part`): that piece's, as the conversation's event of its
-    type would have them (data.py's `replies`). Each with what `_read` puts in -- and, read in the session's directory
+    type would have them (records.py's `replies`). Each with what `_read` puts in -- and, read in the session's directory
     `cwd`, a file touch with what readings.py's `touch_reading` says beside it (its `reading`)."""
     typ = cols.names.get(r[1]) or "?"
     raw, text = r[4], r[3]
@@ -244,9 +245,9 @@ def _event(r, cols: _Columns, channel: str, harness: Optional[str], preview: Opt
             payload = json.loads(raw) if raw else None
         except ValueError:
             payload = raw
-    parts = [] if record else data.parts(typ, raw, text, None, harness, properties.get("kind"))
+    parts = [] if record else view_parts.parts(typ, raw, text, None, harness, properties.get("kind"))
     if typ == "reply_part" and isinstance(payload, dict):
-        parts = data.parts(str(payload.get("type") or "?"), json.dumps(payload.get("payload")), payload.get("text"),
+        parts = view_parts.parts(str(payload.get("type") or "?"), json.dumps(payload.get("payload")), payload.get("text"),
                            None, harness)
     _read(typ, parts, properties, text, harness, calls, r[0], cwd)
     reading = readings.touch_reading(calls.conn, payload, channel, cwd, harness) \
@@ -259,7 +260,7 @@ def _event(r, cols: _Columns, channel: str, harness: Optional[str], preview: Opt
             text = cut(text, preview, ["text"], cuts)
         payload = cut(payload, preview, ["payload"], cuts)
         parts = [p if _words(p) else cut(p, preview, ["parts", i], cuts) for i, p in enumerate(parts)]
-    return {"row": r[0], "type": typ, "at": data._seconds(r[2]), "agent": channel, "text": text, "payload": payload,
+    return {"row": r[0], "type": typ, "at": agent_log.seconds(r[2]), "agent": channel, "text": text, "payload": payload,
             "properties": properties, "parts": parts, "cut": cuts, "reading": reading}
 
 
@@ -277,7 +278,7 @@ def _touches(conn, cols: _Columns, channel: str, calls: Sequence[str], top: int)
     out = []
     for cid in dict.fromkeys(str(c) for c in calls if c):
         out += conn.execute(f"{cols.select} WHERE e.event_id >= ? AND e.event_id < ? AND e.row_id <= ? "
-                            f"AND ifnull(e.{data.CHANNEL}, '') = ?",
+                            f"AND ifnull(e.{agent_log.CHANNEL}, '') = ?",
                             (f"file_touched:{cid}:", f"file_touched:{cid};", top, channel)).fetchall()
     return sorted(out, key=lambda r: r[0])
 
@@ -294,9 +295,9 @@ KEPT_HARNESSES = 1024
 
 
 def harness_of(conn, channel: str, rows: Sequence[Any] = (), cols: Optional[_Columns] = None) -> Optional[str]:
-    """The harness the channel runs on, as its hook recorded it with its newest model call (data.py's `_harness`): of
+    """The harness the channel runs on, as its hook recorded it with its newest model call (records.py's `harness_in`): of
     the newest such record among `rows` (a page's, `_Columns.select`'s), else as last found for the channel (kept, by
-    the database's file), else data.py's read of it -- by the channel's index, every one of its rows: a long session's
+    the database's file), else records.py's read of it -- by the channel's index, every one of its rows: a long session's
     first page finds it among its own rows instead. None: nothing says."""
     path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
     key = (path, channel)
@@ -319,7 +320,7 @@ def harness_of(conn, channel: str, rows: Sequence[Any] = (), cols: Optional[_Col
             return found
         if key in _HARNESSES:
             return _HARNESSES[key]
-    return data._harness(conn, channel)
+    return agent_records.harness_in(conn, channel)
 
 
 def openings(conn, channel: str) -> List[int]:
@@ -330,13 +331,13 @@ def openings(conn, channel: str) -> List[int]:
     tid = query.type_ids(conn, ["user_message"]).get("user_message")
     if tid is None:
         return []
-    cols = data._columns(conn, "events")
+    cols = agent_log.columns(conn, "events")
     kind = "e.p_kind" if "p_kind" in cols else "NULL"
     if _by_type(conn, channel, [tid]):
-        where = f"e.event_type_id = ? AND ifnull(+e.{data.CHANNEL}, '') = ?"
+        where = f"e.event_type_id = ? AND ifnull(+e.{agent_log.CHANNEL}, '') = ?"
         args: tuple = (tid, channel)
     else:
-        where = f"ifnull(e.{data.CHANNEL}, '') = ? AND +e.event_type_id = ?"
+        where = f"ifnull(e.{agent_log.CHANNEL}, '') = ? AND +e.event_type_id = ?"
         args = (channel, tid)
     harness = None
     out = []
@@ -352,28 +353,28 @@ def openings(conn, channel: str) -> List[int]:
 def withdrawn(conn, channel: str) -> List[dict]:
     """The channel's events ag withdrew, now: [{row, read (the read of the call it came with; None: not known), at}],
     by their rows -- few: those of calls hung up on (`_withdrawn`, each looked up by its row)."""
-    if "_withdrawn" not in data._tables(conn):
+    if "_withdrawn" not in agent_log.tables(conn):
         return []
-    return [{"row": row, "read": read, "at": data._seconds(at)} for row, read, at in conn.execute(
+    return [{"row": row, "read": read, "at": agent_log.seconds(at)} for row, read, at in conn.execute(
         f"SELECT w.row_id, w.read_id, w.withdrawn_at FROM _withdrawn w CROSS JOIN events e ON e.row_id = w.row_id "
-        f"WHERE ifnull(+e.{data.CHANNEL}, '') = ? ORDER BY w.row_id", (channel,))]
+        f"WHERE ifnull(+e.{agent_log.CHANNEL}, '') = ? ORDER BY w.row_id", (channel,))]
 
 
 def reads(conn, channel: str, after: int, first: int, limit: int) -> Tuple[List[dict], int, bool]:
     """The channel's model calls (ag's read log) after read `after` (-1: from the newest before row `first` -- the
     call that came before the page's events -- or the first), oldest first, `limit` at most: ([{id, at, row (the event
     it answered)}], the cursor to read on from, more)."""
-    if data.CHANNEL not in data._columns(conn, "_reads"):
+    if agent_log.CHANNEL not in agent_log.columns(conn, "_reads"):
         return [], max(after, 0), False
     if after < 0:
-        got = conn.execute(f"SELECT max(read_id) FROM _reads WHERE ifnull({data.CHANNEL}, '') = ? AND row_id < ?",
+        got = conn.execute(f"SELECT max(read_id) FROM _reads WHERE ifnull({agent_log.CHANNEL}, '') = ? AND row_id < ?",
                            (channel, first)).fetchone()[0]
         after = got - 1 if got is not None else 0
-    rows = conn.execute(f"SELECT read_id, read_at, row_id FROM _reads WHERE ifnull({data.CHANNEL}, '') = ? "
+    rows = conn.execute(f"SELECT read_id, read_at, row_id FROM _reads WHERE ifnull({agent_log.CHANNEL}, '') = ? "
                         f"AND read_id > ? ORDER BY read_id LIMIT ?", (channel, after, limit + 1)).fetchall()
     more = len(rows) > limit
     rows = rows[:limit]
-    out = [{"id": r[0], "at": data._seconds(r[1]), "row": r[2]} for r in rows]
+    out = [{"id": r[0], "at": agent_log.seconds(r[1]), "row": r[2]} for r in rows]
     return out, (out[-1]["id"] if out else after), more
 
 
@@ -523,10 +524,10 @@ def app_events(group: str, types: Sequence[str], after: int = 0, agent: Optional
             where.append(f"e.p_{name} = ?")
             args.append(value)
         if agents is not None:
-            where.append(f"e.{data.CHANNEL} IN ({_marks(agents)})")
+            where.append(f"e.{agent_log.CHANNEL} IN ({_marks(agents)})")
             args += list(agents)
         if agent is not None:
-            where.append(f"e.{data.CHANNEL} = ?")
+            where.append(f"e.{agent_log.CHANNEL} = ?")
             args.append(agent)
         if limit is not None:
             args.append(limit)
@@ -551,12 +552,7 @@ def app_events(group: str, types: Sequence[str], after: int = 0, agent: Optional
 
 def agent_history(group: str, agent: str, first_row: int, last_row: Optional[int] = None) -> Dict[str, Any]:
     """data.history: the agent's own events from row `first_row` (to `last_row`), each clipped; to its newest."""
-    return data.history(group, agent, first_row, last_row)
-
-
-def transcript(group: str, agent: str, after: Optional[int] = None, before: Optional[int] = None) -> Dict[str, Any]:
-    """data.transcript: its conversation, after row `after` or before row `before`."""
-    return data.transcript(group, agent, after, before)
+    return view_reads.history(group, agent, first_row, last_row)
 
 
 def stored_events(group: str, rows: Sequence[Any]) -> List[Dict[str, Any]]:
@@ -571,14 +567,60 @@ def stored_events(group: str, rows: Sequence[Any]) -> List[Dict[str, Any]]:
 def detail(group: str, agent: str, llm: Optional[List[dict]] = None) -> Dict[str, Any]:
     """data.agent: its calls and reads, what is pending, its tasks, builds and checks, the group's model calls for
     it, the tokens it was sent by kind, what the user wrote as it worked."""
-    return data.agent(group, agent, llm)
+    return view_reads.agent(group, agent, llm)
 
 
 def read(group: str, read_id: int) -> Dict[str, Any]:
     """data.context: every item the read put in the context, in order, each one's text clipped."""
-    return data.context(group, read_id)
+    return view_reads.context(group, read_id)
 
 
 def read_by_kind(group: str, read_id: int) -> Dict[str, Any]:
     """data.read: what the read put in the context, by kind -- each group's and each name's tokens and items."""
-    return data.read(group, read_id)
+    return view_reads.read(group, read_id)
+
+
+# ---------------------------------------------------------------- the transcript: the conversation as parts
+
+TRANSCRIPT_ITEMS = 400      # the most events `transcript` returns at once
+
+
+def transcript(gatherer: str, channel: str, after: Optional[int] = None, before: Optional[int] = None) -> dict:
+    """The channel's conversation as the transcript shows it: each event's row, type, time and
+    `parts` (`parts`), oldest first, at most TRANSCRIPT_ITEMS of them -- those after row `after`,
+    else the newest before row `before` (None: the newest of all). `earlier` says whether the
+    channel has events before the first; reaching its newest, the items end with its pending
+    events (row None): what the model answered that no call has stored yet."""
+    conn = store.gatherer(gatherer)
+    if conn is None:
+        return {"error": f"no database for gatherer {gatherer!r}"}
+    try:
+        if not agent_log.channels_kept(conn):
+            return dict(agent_log.NOTHING_YET)
+        cols = ("SELECT e.row_id, t.name AS type, e.text, e.payload_json, e.inserted_at FROM events e "
+                f"LEFT JOIN event_types t ON t.event_type_id = e.event_type_id WHERE ifnull(e.{agent_log.CHANNEL}, '') = ? AND {agent_log.NOT_RECORD} ")
+        if after is not None:
+            rows = conn.execute(cols + "AND e.row_id > ? ORDER BY e.row_id LIMIT ?",
+                                (channel, after, TRANSCRIPT_ITEMS + 1)).fetchall()
+            newest = len(rows) <= TRANSCRIPT_ITEMS
+            rows = rows[:TRANSCRIPT_ITEMS]
+        else:
+            rows = conn.execute(cols + "AND e.row_id < ? ORDER BY e.row_id DESC LIMIT ?",
+                                (channel, before if before is not None else 2 ** 62, TRANSCRIPT_ITEMS)).fetchall()[::-1]
+            newest = before is None
+        harness = agent_records.harness_in(conn, channel)
+        items = [{"row_id": r["row_id"], "type": r["type"] or "?", "at": agent_log.seconds(r["inserted_at"]),
+                  "parts": view_parts.parts(r["type"] or "?", r["payload_json"], r["text"], harness=harness)} for r in rows]
+        earlier = False
+        if items:
+            earlier = conn.execute(f"SELECT 1 FROM events e WHERE ifnull(e.{agent_log.CHANNEL}, '') = ? AND e.row_id < ? AND {agent_log.NOT_RECORD} LIMIT 1",
+                                   (channel, items[0]["row_id"])).fetchone() is not None
+        elif after is not None:
+            earlier = True
+        if newest:
+            for r in agent_records.replies(conn, channel):
+                items.append({"row_id": None, "type": r["type"], "at": agent_log.seconds(r["received_at"]),
+                              "parts": view_parts.parts(r["type"], r["payload_json"], r["text"], harness=harness)})
+        return {"items": items, "earlier": earlier, "newest": newest}
+    finally:
+        conn.close()

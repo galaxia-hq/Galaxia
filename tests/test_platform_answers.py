@@ -1,5 +1,5 @@
 """Answering from the page what Claude Code asks in its terminal: the keys a choice is typed as (answers.py),
-the plan a call to ExitPlanMode asks about (data.py's `asking`, from Claude Code's plan file), whether
+the plan a call to ExitPlanMode asks about (the view's `asking_of`, from Claude Code's plan file), whether
 Claude Code recorded what was picked, and the platform typing the keys into its terminal (sessions.py's
 `answer`, POST /api/answer)."""
 import json
@@ -21,7 +21,10 @@ from followed import Followed  # noqa: E402
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.claude.facts import PLAN_APPROVED  # noqa: E402
 from application_layer.server import server  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.model import status as status_words
+from galaxia.agents.state import records as agent_records
+from galaxia.agents.view import home as view_home
+from galaxia.agents.view import status as view_status
 from galaxia.agents.runtime import answers, sessions  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
@@ -171,12 +174,12 @@ class AskedTest(GathererBase):
         self.add([("model_call", {"kind": "turn", "harness": "claude", "derives": True}, None)])
         self.add([("reply_part", {"type": "tool_call", "payload": call("t1", "AskUserQuestion", {"questions": [
             {"question": "Old?", "options": [{"label": "A"}]}]})[1]}, None)], answer="msg_old")
-        self.assertIsNone(data.asking_of("g", "s1"))                     # its answer's call alone: no record of it asking
+        self.assertIsNone(view_status.asking_of("g", "s1"))                     # its answer's call alone: no record of it asking
         self.add([("asked", {"at": 1.0, "call": "t2", "kind": "plan", "plan": "1. Do it", "async": False, "turn": None}, None)])
-        self.assertEqual({k: data.asking_of("g", "s1")[k] for k in ("kind", "call", "plan")},
+        self.assertEqual({k: view_status.asking_of("g", "s1")[k] for k in ("kind", "call", "plan")},
                          {"kind": "plan", "call": "t2", "plan": "1. Do it"})
         self.add([("ask_settled", {"at": 2.0, "call": "t2", "how": "answered", "result": "User has approved your plan"}, None)])
-        self.assertIsNone(data.asking_of("g", "s1"))
+        self.assertIsNone(view_status.asking_of("g", "s1"))
 
 
 class SettledTest(GathererBase):
@@ -218,7 +221,7 @@ class SettledTest(GathererBase):
     def settled(self):
         conn = sqlite3.connect(self.path)
         try:
-            return data.record_of(conn, SESSION).settled("toolu_q")
+            return agent_records.record_of(conn, SESSION).settled("toolu_q")
         finally:
             conn.close()
 
@@ -227,18 +230,18 @@ class SettledTest(GathererBase):
             {"type": "tool_result", "tool_use_id": "toolu_q", "content": text, "is_error": error}]}})
 
     def actor(self):
-        return next(a for g in data.home([])["gatherers"] for a in g["agents"] if a["channel"] == SESSION)
+        return next(a for g in view_home.home([])["gatherers"] for a in g["agents"] if a["channel"] == SESSION)
 
     def test_dismissed_there_the_turn_is_over(self):
-        self.assertEqual(self.actor()["status"], data.ASKING)
+        self.assertEqual(self.actor()["status"], status_words.ASKING)
         self.assertIsNone(self.settled())
         self.result("The user doesn't want to proceed with this tool use. The tool use was rejected", error=True)
         self.write({"type": "user", "message": {"role": "user", "content": [
             {"type": "text", "text": "[Request interrupted by user for tool use]"}]}})
         self.assertEqual(self.settled(), "dismissed")
         a = self.actor()
-        self.assertEqual((a["status"], a["turn_over"], a["asking"]), (data.IDLE, True, None))
-        self.assertIsNone(data.asking_of("g", SESSION, self.cwd))
+        self.assertEqual((a["status"], a["turn_over"], a["asking"]), (status_words.IDLE, True, None))
+        self.assertIsNone(view_status.asking_of("g", SESSION, self.cwd))
 
     def test_answered_there_it_goes_on(self):
         self.result('Your questions have been answered: "Which size?"="Large".')
@@ -247,19 +250,19 @@ class SettledTest(GathererBase):
             {"type": "text", "text": "[Request interrupted by user]"}]}}, time.time() - 3600)   # another turn's, before
         self.assertEqual(self.settled(), "answered")
         a = self.actor()
-        self.assertEqual((a["status"], a["asking"]), (data.RUNNING, None))              # until the next call says more
+        self.assertEqual((a["status"], a["asking"]), (status_words.RUNNING, None))              # until the next call says more
 
     def test_answered_there_with_nothing_after_it_yet(self):
         self.result('Your questions have been answered: "Which size?"="Large".')
         self.assertIsNone(self.settled())                                       # Esc writes its note at once: not yet
-        self.assertEqual(self.actor()["status"], data.ASKING)
+        self.assertEqual(self.actor()["status"], status_words.ASKING)
         self.follow(time.time() + 5)                                            # nothing since
         self.assertEqual(self.settled(), "answered")
-        self.assertEqual(self.actor()["status"], data.RUNNING)
+        self.assertEqual(self.actor()["status"], status_words.RUNNING)
 
     def test_no_record_no_change(self):
         self.assertIsNone(self.settled())
-        self.assertEqual(self.actor()["status"], data.ASKING)
+        self.assertEqual(self.actor()["status"], status_words.ASKING)
 
 class RecordedTest(GathererBase):
     """An answer typed from the page, and what Claude Code's result for the call then says."""
@@ -268,7 +271,7 @@ class RecordedTest(GathererBase):
         session = {"session_id": "s1", "gatherer": "g", "cwd": "/", "harness": "claude", "permission_mode": "auto",
                    "created_at": "2026-01-01T00:00:00+00:00", "turns": 0, "status": "terminal", "last_error": None, "kept": 0,
                    "queued": [], "terminal": True, "fullscreen": False, "pid": None, "since": None, "answer": answer, "typed": None}
-        return next(a for g in data.home([session])["gatherers"] for a in g["agents"] if a["channel"] == "s1")
+        return next(a for g in view_home.home([session])["gatherers"] for a in g["agents"] if a["channel"] == "s1")
 
     def test_recorded_once_the_result_comes_and_only_if_it_holds_the_answer(self):
         a = ask(COLOR, PETS)
@@ -289,18 +292,18 @@ class RecordedTest(GathererBase):
         """On each read of a home that keeps its agents (`Kept`: the daemon's), what an answer became is looked for again
         only once its agent has a newer row, and then among the rows since (`answer_result`'s `newest`): a permission's,
         which no tool's result carries, searched every tool's result of its session on every read."""
-        kept, looked = data.Kept(), []
-        real = data._result_in
+        kept, looked = view_home.Kept(), []
+        real = agent_records.result_in
 
         def actor(answer):
             session = {"session_id": "s1", "gatherer": "g", "cwd": "/", "harness": "claude", "permission_mode": "auto",
                        "created_at": "2026-01-01T00:00:00+00:00", "turns": 0, "status": "terminal", "last_error": None,
                        "kept": 0, "queued": [], "terminal": True, "fullscreen": False, "pid": None, "since": None,
                        "answer": answer, "typed": None}
-            return next(a for g in data.home([session], kept)["gatherers"] for a in g["agents"] if a["channel"] == "s1")
+            return next(a for g in view_home.home([session], kept)["gatherers"] for a in g["agents"] if a["channel"] == "s1")
         sent = {"call": "t9", "summary": "Which color? → Blue", "expect": ['"Which color?"="Blue"'], "at": time.time()}
         self.add([call("t9", "AskUserQuestion", {"questions": ask(COLOR)["questions"]})])
-        with unittest.mock.patch.object(data, "_result_in",
+        with unittest.mock.patch.object(agent_records, 'result_in',
                                         lambda conn, ch, c, after=None: looked.append(after) or real(conn, ch, c, after)):
             for _ in range(3):
                 self.assertIsNone(actor(sent)["answer"]["result"])
@@ -321,8 +324,8 @@ class RecordedTest(GathererBase):
             with unittest.mock.patch.object(home_index, "KEEP", True):
                 home_index.save_all()                              # kept with the index's snapshot: a restart's
                 home_index._indexes.clear()
-                data._RECORDED.clear()
-                kept = data.Kept()
+                view_status._RECORDED.clear()
+                kept = view_home.Kept()
                 self.assertEqual(actor(sent)["answer"]["result"], result)
             self.assertEqual(len(looked), 3)                       # not looked for again
 
@@ -333,9 +336,9 @@ class RecordedTest(GathererBase):
         sent = {"call": "t1", "summary": "Which color? → Blue", "expect": ['"Which color?"="Blue"'], "at": time.time()}
         self.add([("answer_given", {"at": sent["at"], **{k: sent[k] for k in ("call", "summary", "expect")}}, None)])
         asked, read = [], []
-        real = data.answers_given
-        with unittest.mock.patch.object(data, "answer_of", lambda *a: asked.append(a)), \
-                unittest.mock.patch.object(data, "answers_given", lambda conn: read.append(1) or real(conn)):
+        real = agent_records.answers_given
+        with unittest.mock.patch.object(agent_records, 'answer_of', lambda *a: asked.append(a)), \
+                unittest.mock.patch.object(agent_records, 'answers_given', lambda conn: read.append(1) or real(conn)):
             for _ in range(3):                                       # each read of the home
                 self.assertEqual(self.actor(None)["answer"]["call"], "t1")
             self.add([("answer_given", {"at": time.time(), "call": "t2", "summary": "Yes", "expect": []}, None)])
@@ -343,20 +346,20 @@ class RecordedTest(GathererBase):
         self.assertEqual((asked, len(read)), ([], 4))
         conn = sqlite3.connect(self.path)
         self.addCleanup(conn.close)
-        self.assertEqual(data.answers_given(conn)["s1"]["call"], "t2")
+        self.assertEqual(agent_records.answers_given(conn)["s1"]["call"], "t2")
 
     def test_the_record_s_result_is_read_once_for_each_answer(self):
         """The home asks what became of each session's answer on every read, closed sessions too: the record's result,
         once there, is the one it keeps (`Record`), so it is not read again."""
         sent = {"call": "permission:0a1b", "summary": "Allowed", "expect": [], "at": time.time()}
-        self.assertIsNone(data.answer_result("g", "s1", "permission:0a1b"))   # not settled yet: asked again next time
+        self.assertIsNone(view_status.answer_result("g", "s1", "permission:0a1b"))   # not settled yet: asked again next time
         self.add([("ask_settled", {"call": "permission:0a1b", "how": "answered", "result": "Allowed"}, None)])
         self.assertEqual(self.actor(sent)["answer"]["result"], "Allowed")
         reads = []
-        real = data.record_of
-        with unittest.mock.patch.object(data, "record_of", lambda *a: reads.append(a) or real(*a)):
+        real = agent_records.record_of
+        with unittest.mock.patch.object(agent_records, 'record_of', lambda *a: reads.append(a) or real(*a)):
             for _ in range(3):                                       # each read of the home asks it again
-                self.assertEqual(data.answer_result("g", "s1", "permission:0a1b"), "Allowed")
+                self.assertEqual(view_status.answer_result("g", "s1", "permission:0a1b"), "Allowed")
         self.assertEqual(reads, [])
 
     def test_kept_in_the_gatherer_it_outlasts_the_platform_that_typed_it(self):

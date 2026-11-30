@@ -1,7 +1,7 @@
 """Chat's backend's view and a turn's files (apps/chat/backend/src/view: DESIGN.md "Step 11b: the plan") of a database
 at a moment, for the tests: the backend run in Node (its driver.ts), its pages and bodies answered here from the
 database by the agent layer's own reading (galaxia/agents/view/events.py, as AgentAPI's `events` and the system tier answer
-them, through JSON), and the agent's own now made as the home makes it (`agent_now`: data.py's `_with_state` of the
+them, through JSON), and the agent's own now made as the home makes it (`agent_now`: status.py's `with_state` of the
 reducer replayed over the database and what is seen of the process).
 
     backend = Backend()
@@ -26,7 +26,10 @@ import atexit
 import time
 
 from galaxia.agents.model.types import AgentNow, EventPage
-from galaxia.agents.log import data
+from galaxia.agents.state import records as agent_records
+from galaxia.agents.store import log as agent_log
+from galaxia.agents.view import agents as view_agents
+from galaxia.agents.view import status as view_status
 from galaxia.agents.view import events
 from galaxia.agents.store import db as store
 
@@ -39,19 +42,19 @@ OWN = ("version", "_took")
 
 
 def agent_now(conn, channel: str, session: Optional[dict], at: float, group: str = "g") -> dict:
-    """The agent's own now, as AgentAPI's agent_now (data.py's `_with_state` of its record) makes it -- of the reducer
+    """The agent's own now, as AgentAPI's agent_now (status.py's `with_state` of its record) makes it -- of the reducer
     replayed over `conn` (follow.py's `replayed`) and what is seen of its process, the session's row `session`."""
     from galaxia.agents.state import follow
-    state = follow.replayed(conn, [channel]).get(channel) if conn is not None and data.CHANNEL in \
-        data._columns(conn, "events") else None
+    state = follow.replayed(conn, [channel]).get(channel) if conn is not None and agent_log.CHANNEL in \
+        agent_log.columns(conn, "events") else None
     if conn is None:
         a = {"channel": channel, "session": session, "harness": (session or {}).get("harness")}
-        data._with_state(a, None, at, lambda: None)
+        view_status.with_state(a, None, at, lambda: None)
         return AgentNow.from_record(group, a).to_dict()
-    process = data.process_of(conn, channel)
-    a = {"channel": channel, "session": session, "harness": data._harness(conn, channel),
+    process = view_agents.process_of(conn, channel)
+    a = {"channel": channel, "session": session, "harness": agent_records.harness_in(conn, channel),
          "alive": process.get("alive"), "since": process.get("since")}
-    data._with_state(a, state, at, lambda: conn)
+    view_status.with_state(a, state, at, lambda: conn)
     return AgentNow.from_record(group, a).to_dict()
 
 

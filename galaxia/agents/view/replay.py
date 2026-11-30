@@ -1,6 +1,6 @@
 """The reducer run over a home from its start, read-only:
 
-    python -m galaxia.agents.state.replay [--home H] [--group G] [--show N]
+    python -m galaxia.agents.view.replay [--home H] [--group G] [--show N]
 
 prints the home's agents now by status -- as the home lists them (data.py's words) and as the reducer has them
 (StatusCode) -- and, where a platform kept the reducer's snapshot (follow.py: `agent_states`, `agent_state_rows` in
@@ -22,13 +22,11 @@ import sys
 import time
 from typing import Any, Dict, Iterator, List, Optional
 
-from galaxia.agents.log import data
-from galaxia.agents.state import tail
 from galaxia.agents.runtime import sessions
-from galaxia.agents.store import home, db as store
+from galaxia.agents.state import follow, step as reducer, tail
+from galaxia.agents.store import db as store, groups as store_groups, home, placement
+from galaxia.agents.view import home as view_home
 
-from . import follow
-from . import step as reducer
 
 
 @contextlib.contextmanager
@@ -79,11 +77,11 @@ def now_listed(group: Optional[str] = None) -> Dict[str, Any]:
     try:
         stored = sessions.stored()
         merged = home.merged()
-        for name in data.gatherer_names() + data.alone_names():
+        for name in store_groups.gatherer_names() + placement.alone_names():
             if group is not None and name != group:
                 continue
             try:
-                agents = data.gatherer_actors(name, stored)
+                agents = view_home.gatherer_actors(name, stored)
             except sqlite3.Error as exc:
                 print(f"replay: {name} not read: {exc}", file=sys.stderr)
                 continue
@@ -158,7 +156,7 @@ def _replayed_to(conn, last_row: int) -> Dict[str, reducer.Tracked]:
 # ---- the command
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m galaxia.agents.state.replay", description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(prog="python -m galaxia.agents.view.replay", description=__doc__.split("\n\n")[0])
     parser.add_argument("--home", help="Galaxia's home to read, ag's in it (default: GALAXIA_HOME, else ~/.galaxia)")
     parser.add_argument("--group", help="one group's agents only")
     parser.add_argument("--show", type=int, default=50, help="the most disagreements printed (default 50)")

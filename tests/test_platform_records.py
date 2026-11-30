@@ -18,7 +18,12 @@ from ag.ag_harness.store import paths  # noqa: E402
 from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
 from ag.integrations.tools.ag_orchestrator import records  # noqa: E402
 import chat_backend  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.model import status as status_words
+from galaxia.agents.state import records as agent_records
+from galaxia.agents.view import agents as view_agents
+from galaxia.agents.view import events as view_events
+from galaxia.agents.view import home as view_home
+from galaxia.agents.view import reads as view_reads
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from galaxia.agents.harnesses.base import Fact, Facts  # noqa: E402
@@ -75,7 +80,7 @@ class RecordsTest(unittest.TestCase):
         self.record(*parts, *([records.reply_end(answer_id, stop, read_id)] if stop else []))
 
     def agent(self):
-        a, = [a for g in data.home([])["gatherers"] if g["name"] == "g" for a in g["agents"]]
+        a, = [a for g in view_home.home([])["gatherers"] if g["name"] == "g" for a in g["agents"]]
         return a
 
     def test_a_reply_shows_until_a_call_carries_it_back(self):
@@ -83,16 +88,16 @@ class RecordsTest(unittest.TestCase):
         read = self.turn(first)
         self.reply("msg_1", [TEXT])                                          # streaming: its first part
         self.reply("msg_1", [TEXT, CALL], "tool_use", read)                  # whole: the same part once, and the call
-        pending = data.history("g", "s", 0)["items"][-2:]
+        pending = view_reads.history("g", "s", 0)["items"][-2:]
         self.assertEqual([(i["group"], i["name"]) for i in pending], [("Pending", "agent_message"), ("Pending", "tool_call")])
-        self.assertEqual(self.agent()["status"], data.RUNNING)                # it waits on a tool: not over
+        self.assertEqual(self.agent()["status"], status_words.RUNNING)                # it waits on a tool: not over
         self.turn(first + [said(TEXT, CALL), RESULT])                          # the next call carries it back
         self.reply("msg_2", [{"type": "text", "text": "There are 42 rows."}], "end_turn")
-        items = data.transcript("g", "s")["items"]
+        items = view_events.transcript("g", "s")["items"]
         self.assertEqual([i["type"] for i in items], ["user_message", "agent_message", "tool_call", "tool_output",
                                                       "agent_message"])        # no record among them; the reply once
         self.assertEqual(items[-1]["row_id"], None)                            # still pending: no call has carried it
-        self.assertEqual(self.agent()["status"], data.IDLE)                    # it ended its turn
+        self.assertEqual(self.agent()["status"], status_words.IDLE)                    # it ended its turn
         turns = chat_backend.files("g", "s", cwd="/w")["turns"]
         self.assertEqual([r["text"] for r in turns[0]["replies"] if r["kind"] == "text"], ["Counting.", "There are 42 rows."])
 
@@ -100,37 +105,37 @@ class RecordsTest(unittest.TestCase):
         from galaxia_interface.events import context_stream
         read = self.turn([user("count the rows")])
         self.reply("msg_1", [{"type": "text", "text": "There are 42 rows."}], "end_turn", read)
-        self.assertEqual(self.agent()["status"], data.IDLE)
+        self.assertEqual(self.agent()["status"], status_words.IDLE)
         self.record(context_stream("Browser", "the user", "opened a page"))      # what the user did there, told it
-        self.assertEqual(self.agent()["status"], data.IDLE)                      # its turn over all the same
-        self.assertEqual([r["text"] for r in data.replies(store.gatherer("g"), "s")], ["There are 42 rows."])
+        self.assertEqual(self.agent()["status"], status_words.IDLE)                      # its turn over all the same
+        self.assertEqual([r["text"] for r in agent_records.replies(store.gatherer("g"), "s")], ["There are 42 rows."])
 
     def test_what_an_app_told_an_agent_before_its_first_call_is_no_conversation(self):
         from galaxia_interface.events import context_stream
-        self.assertFalse(data.has_conversation("g", "s"))                        # no database yet
+        self.assertFalse(view_agents.has_conversation("g", "s"))                        # no database yet
         self.record(context_stream("Browser", "the user", "opened a page"),       # its app's notes, waiting for its call
                     {"type": "environment_update", "payload": {"text": "a file changed"}, "text": "a file changed"},
                     records.name("Browser", "user"))                             # and a record of it
-        self.assertFalse(data.has_conversation("g", "s"))                        # so the list's x may discard it
-        self.assertEqual([a["events"] for a in data.actors("g", {"s"}, [])], [2])   # though they are its events
+        self.assertFalse(view_agents.has_conversation("g", "s"))                        # so the list's x may discard it
+        self.assertEqual([a["events"] for a in view_home.actors("g", {"s"}, [])], [2])   # though they are its events
         self.turn([user("count the rows")])
-        self.assertTrue(data.has_conversation("g", "s"))
-        self.assertFalse(data.has_conversation("g", "another"))
+        self.assertTrue(view_agents.has_conversation("g", "s"))
+        self.assertFalse(view_agents.has_conversation("g", "another"))
 
     def test_an_answer_that_broke_off_as_it_streamed_is_dropped_at_the_next_turn(self):
         read = self.turn([user("count the rows")])
         self.reply("msg_1", [TEXT])                                          # streams, then breaks off: no end
-        self.assertEqual(len(data.replies(store.gatherer("g"), "s")), 1)
+        self.assertEqual(len(agent_records.replies(store.gatherer("g"), "s")), 1)
         self.record(records.model_call("turn", "claude", None, read))        # Claude Code tries again
-        self.assertEqual(data.replies(store.gatherer("g"), "s"), [])
+        self.assertEqual(agent_records.replies(store.gatherer("g"), "s"), [])
 
     def test_a_call_the_user_stopped_ends_the_turn_and_is_no_failure(self):
         read = self.turn([user("count the rows")])
-        self.assertEqual(self.agent()["status"], data.RUNNING)
+        self.assertEqual(self.agent()["status"], status_words.RUNNING)
         self.assertFalse(sessions.took_back("g", "s", time.time()))
-        self.record(records.call_failed(read, data.HUNG_UP, "the harness hung up before the answer was through"))
+        self.record(records.call_failed(read, agent_records.HUNG_UP, "the harness hung up before the answer was through"))
         a = self.agent()                                                     # Esc: as the hook server reports it
-        self.assertEqual((a["status"], a["stopped"]["kind"], a["failing"]), (data.IDLE, "interrupted", None))
+        self.assertEqual((a["status"], a["stopped"]["kind"], a["failing"]), (status_words.IDLE, "interrupted", None))
         self.assertTrue(sessions.took_back("g", "s", time.time()))          # its message back in Claude Code's box
 
     def hang_up(self, messages, reached=None, failed=True):
@@ -147,7 +152,7 @@ class RecordsTest(unittest.TestCase):
         return got["read_id"]
 
     def fail_call(self, read_id, reached=None):
-        self.record(records.call_failed(read_id, data.HUNG_UP, "the harness hung up before the answer was through", reached))
+        self.record(records.call_failed(read_id, agent_records.HUNG_UP, "the harness hung up before the answer was through", reached))
 
     def test_a_withdrawal_takes_nothing_back_until_the_hang_up_is_recorded(self):
         """The hook withdraws a call's events, then records how it failed: what of the answer reached the harness tells
@@ -171,21 +176,21 @@ class RecordsTest(unittest.TestCase):
         self.reply("msg_1", [TEXT, CALL], "tool_use", read)
         later = first + [said(TEXT, CALL), RESULT]
         self.hang_up(later)
-        with unittest.mock.patch.object(data, "TAKEN_SECONDS", 0.0):
+        with unittest.mock.patch.object(agent_records, 'TAKEN_SECONDS', 0.0):
             self.assertIsNone(self.agent()["taken_back"])                   # later in the turn: nothing to take back
         nxt = later + [said({"type": "text", "text": "There are 42 rows."}), user("and the columns?")]
         self.hang_up(nxt)
         a = self.agent()                                                     # not yet: its record may still say
-        self.assertEqual((a["status"], a["taken_back"]), (data.IDLE, None))
+        self.assertEqual((a["status"], a["taken_back"]), (status_words.IDLE, None))
         self.assertTrue(sessions.took_back("g", "s", time.time()))          # the box emptied before a message: at once
-        with unittest.mock.patch.object(data, "TAKEN_SECONDS", 0.0):
+        with unittest.mock.patch.object(agent_records, 'TAKEN_SECONDS', 0.0):
             a = self.agent()
         self.assertEqual(a["taken_back"]["text"], "and the columns?")
         turns = chat_backend.files("g", "s", cwd="/w")["turns"]
         self.assertEqual([t["text"] for t in turns], ["count the rows"])     # in no turn; the steps before it still shown
         self.assertEqual([r["text"] for r in turns[0]["replies"] if r["kind"] == "text"], ["Counting.", "There are 42 rows."])
         self.turn(nxt)                                                       # sent again (Enter on it)
-        with unittest.mock.patch.object(data, "TAKEN_SECONDS", 0.0):
+        with unittest.mock.patch.object(agent_records, 'TAKEN_SECONDS', 0.0):
             self.assertIsNone(self.agent()["taken_back"])
 
     def test_a_message_stopped_once_its_answer_began_is_kept(self):
@@ -202,7 +207,7 @@ class RecordsTest(unittest.TestCase):
         self.record(records.fact(Fact(Facts.TURN_STOPPED, "7", at, {"how": "interrupted"}), "/c/s.jsonl"))
         self.assertEqual(self.agent()["stopped"]["at"], at)                  # as its record says, once it does: the
         self.assertNotEqual(cut, at)                                         # actor changed, Chat loads its turns again
-        with unittest.mock.patch.object(data, "TAKEN_SECONDS", 0.0):
+        with unittest.mock.patch.object(agent_records, 'TAKEN_SECONDS', 0.0):
             self.assertIsNone(self.agent()["taken_back"])
         self.assertFalse(sessions.took_back("g", "s", time.time()))         # nothing in its box to empty
         turns = chat_backend.files("g", "s", cwd="/w")["turns"]
@@ -221,7 +226,7 @@ class RecordsTest(unittest.TestCase):
         self.record(records.fact(Fact(Facts.TURN_STOPPED, "7", time.time(), {"how": "interrupted"}), "/c/s.jsonl"))
         time.sleep(0.05)
         self.hang_up(first + [said({"type": "text", "text": "Count"}), INTERRUPT, user("and the columns?")])
-        with unittest.mock.patch.object(data, "TAKEN_SECONDS", 0.0):
+        with unittest.mock.patch.object(agent_records, 'TAKEN_SECONDS', 0.0):
             a = self.agent()
         self.assertEqual(a["taken_back"]["text"], "and the columns?")
         self.assertTrue(sessions.took_back("g", "s", time.time()))          # its box emptied before a message from Chat
@@ -255,7 +260,7 @@ class RecordsTest(unittest.TestCase):
             "messages the user sends mid-turn -- within the running turn, often alongside the next tool result, rather "
             "than as a separate conversation turn. Address the message above as you continue this turn.")}]}
         self.hang_up(first + [said(TEXT, CALL), mid])
-        with unittest.mock.patch.object(data, "TAKEN_SECONDS", 0.0):
+        with unittest.mock.patch.object(agent_records, 'TAKEN_SECONDS', 0.0):
             self.assertIsNone(self.agent()["taken_back"])
 
     def test_a_message_sent_again_is_had_once_a_call_is_read_after_it(self):
@@ -267,9 +272,9 @@ class RecordsTest(unittest.TestCase):
         sent = time.time()                                                   # Claude Code sends it again
         q = {"text": "count the rows", "at": sent, "sent": sent, "joins": False}
         conn = store.gatherer("g")
-        self.assertEqual(data._unstored(conn, "s", [q]), [q])               # not yet read: not had
+        self.assertEqual(view_reads.unstored(conn, "s", [q]), [q])               # not yet read: not had
         self.turn(first)                                                     # its call: nothing new stored
-        self.assertEqual(data._unstored(store.gatherer("g"), "s", [q]), [])
+        self.assertEqual(view_reads.unstored(store.gatherer("g"), "s", [q]), [])
 
     def test_one_actor_s_records_are_found_by_its_channel_not_by_their_type(self):
         """Searched by type, each actor's would go through every actor's records newer than its own last event: the
@@ -287,11 +292,11 @@ class RecordsTest(unittest.TestCase):
 
             def __getattr__(self, name):
                 return getattr(conn, name)
-        data.replies(Planned(), "s")
-        data._harness(Planned(), "s")
-        data._newest_reads(Planned(), "s", 2)
-        with unittest.mock.patch.object(data.store, "gatherer", lambda g: Planned()):   # (closes `conn` after)
-            data._result("g", "s", "permission:0a1b")                # a permission's answer: no tool's result carries it
+        agent_records.replies(Planned(), "s")
+        agent_records.harness_in(Planned(), "s")
+        agent_records.newest_reads(Planned(), "s", 2)
+        with unittest.mock.patch.object(store, "gatherer", lambda g: Planned()):   # (closes `conn` after)
+            agent_records.result_of("g", "s", "permission:0a1b")                # a permission's answer: no tool's result carries it
         conn.close()
         self.assertEqual(len(plans), 4)
         for plan in plans:                                                   # by the channel's index, or read on

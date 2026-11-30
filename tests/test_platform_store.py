@@ -178,7 +178,7 @@ class FollowTest(StoreBase):
         self.assertEqual(self.rows("sessions"), [("b",)])                          # an actor's rows: the group's now
         self.assertEqual((self.rows("branches"), self.rows("projects", "gatherer", "path", "remote")),   # left as
                          ([("a",)], [("a", "/p", None), ("a", "/q", None), ("b", "/p", "kept")]))    # they were
-        self.assertEqual(self.rows("watches"), [("a",)])  # a watch follows its actors itself (coordination.py)
+        self.assertEqual(self.rows("watches"), [("a",)])  # a watch follows its actors itself (coordination's watches.py)
 
     def test_a_discarded_actor_s_rows_go_but_its_old_branch_stays(self):
         self.session("c1", "a")

@@ -1,4 +1,4 @@
-"""The read log as the platform sums it (galaxia/agents/log/data.py's `_sent_by_read`): each read's tokens from the stays
+"""The read log as the platform sums it (galaxia/agents/view/reads.py's `sent_by_read`): each read's tokens from the stays
 are its items added up, and they are the same before and after a gatherer's file is moved to stays. ag's own tests of
 the read log and its move are ag's own suite's (ag_tests/test_read_log.py)."""
 import os
@@ -83,7 +83,8 @@ class Base(unittest.TestCase):
 
 class PlatformTest(Base):
     def test_each_read_s_sum_from_the_stays_is_its_items_added_up(self):
-        from galaxia.agents.log import data
+        from galaxia.agents.store import log as agent_log
+        from galaxia.agents.view import reads as view_reads
         rng, sizes, logged, items = random.Random(5), {}, {}, []
         made = [store.make_item(self.conn, "x" * n, TOK, name="n", source=str(n)) for n in range(1, 12)]
         sizes = dict(self.conn.execute("SELECT made_id, tokens FROM _made_items"))
@@ -92,10 +93,10 @@ class PlatformTest(Base):
             items = (items + [("m", rng.choice(made))]) if rng.random() < 0.7 else \
                 [("m", rng.choice(made))] + items[rng.randint(0, len(items)):]
             logged[self.log(props, items)] = sum(sizes[v] for _, v in items)
-        tables = data._tables(self.conn)
-        self.assertEqual(data._sent_by_read(self.conn, "a", tables), logged)                     # the running sum
-        self.assertEqual(data._sent_by_read(self.conn, "a", tables - {"_stays"}), logged)   # each read's items listed
-        self.assertEqual(data._sent_by_read(self.conn, "b", tables), {})
+        tables = agent_log.tables(self.conn)
+        self.assertEqual(view_reads.sent_by_read(self.conn, "a", tables), logged)                     # the running sum
+        self.assertEqual(view_reads.sent_by_read(self.conn, "a", tables - {"_stays"}), logged)   # each read's items listed
+        self.assertEqual(view_reads.sent_by_read(self.conn, "b", tables), {})
 
 
 class OldFile(Base):
@@ -145,19 +146,20 @@ class OldFile(Base):
 
 class MoveTest(OldFile):
     def test_the_platform_s_sums_are_the_same_before_and_after_the_move(self):
-        from galaxia.agents.log import data
+        from galaxia.agents.store import log as agent_log
+        from galaxia.agents.view import reads as view_reads
         self.conn = schema.connect("g")
         before = migrate._bytes(self.path)
         sums = {r: sum(1 for _, m in want if m is not None) for r, want in self.expected.items()}   # each made item 1
         for channel in ("a", "b"):                        # the platform's sums before the move ...
             mine = {r: n for r, n in sums.items() if self.conn.execute(
                 "SELECT p_channel FROM _reads WHERE read_id = ?", (r,)).fetchone()[0] == channel}
-            self.assertEqual(data._sent_by_read(self.conn, channel, data._tables(self.conn)), mine)
+            self.assertEqual(view_reads.sent_by_read(self.conn, channel, agent_log.tables(self.conn)), mine)
         result = migrate.migrate("g", vacuum=False, now=True)
         for channel in ("a", "b"):                        # ... and once it is moved
             mine = {r: n for r, n in sums.items() if self.conn.execute(
                 "SELECT p_channel FROM _reads WHERE read_id = ?", (r,)).fetchone()[0] == channel}
-            self.assertEqual(data._sent_by_read(self.conn, channel, data._tables(self.conn)), mine)
+            self.assertEqual(view_reads.sent_by_read(self.conn, channel, agent_log.tables(self.conn)), mine)
         self.same(self.conn)
         self.assertEqual(result["made_after"], len(set(self.copies.values())))
         self.assertEqual(self.conn.execute("SELECT count(*) FROM _made_items WHERE sha IS NULL").fetchone()[0], 0)

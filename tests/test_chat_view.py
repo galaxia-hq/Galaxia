@@ -2,7 +2,7 @@
 reaches: a turn opening that a key typed into the terminal stopped before the harness recorded anything of it -- a
 codex session's first message, stopped before the call that makes its thread -- as the terminal's message box shows it
 after; a session whose process ended (its `ended`), before a turn, as it worked, or after it was over; whether a
-hang-up's message is kept as the harness's record says (data.py's `on_esc`: the home's, which the view reads); Esc
+hang-up's message is kept as the harness's record says (records.py's `on_esc`: the home's, which the view reads); Esc
 before any of the answer with a message queued (tests/esc_runs); and a long message, which Claude Code keeps in the
 tags of what was pasted. (Whether a hang-up took its message back, `took`, and a stop key's box, `stopOn`: the
 backend's own tests, src/esc.test.ts.)"""
@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import chat_backend  # noqa: E402
 import chat_replay  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.state import records as agent_records
 
 SENT = {"cid": "p1", "text": "Hello", "at": 100.0}
 #: A long message as Claude Code keeps and sends it: in the tags of what was pasted.
@@ -217,12 +217,12 @@ class PastedHeldTest(unittest.TestCase):
 
 
 class OnEscTest(unittest.TestCase):
-    """data.py's `on_esc`: Claude Code's record of a call hung up on, its message "Hello" sent as a turn's first at 10.0,
+    """records.py's `on_esc`: Claude Code's record of a call hung up on, its message "Hello" sent as a turn's first at 10.0,
     the hang-up stored at 20.0."""
 
     def esc(self, facts=(), stops=(), said="Hello", after=None, until=float("inf")):
         sent = [("message_sent", {"how": "prompt", "at": 10.0, "words": "Hello", "text": "Hello"})]
-        return data.on_esc(sent + list(facts), list(stops), said, 20.0, after, until)
+        return agent_records.on_esc(sent + list(facts), list(stops), said, 20.0, after, until)
 
     def test_nothing_in_its_record_since_its_send_it_took_it_back(self):
         self.assertEqual(self.esc(), (False, False))
@@ -307,7 +307,7 @@ class EscWithQueuedTest(unittest.TestCase):
 
     def test_sent_again_with_claude_code_s_newline_it_shows_once(self):
         """As recorded: the message sent again joined with the queued one, with Claude Code's newline -- stored as a new
-        row, the old one left withdrawn (data.py's `sent_again`)."""
+        row, the old one left withdrawn (records.py's `sent_again`)."""
         self.check_end(esc_run("claude-esc-with-queued"))
 
 

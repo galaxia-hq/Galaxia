@@ -1,13 +1,13 @@
 """Agents: start, send, stop, answer, close, reopen, discard, rename; agents, state, detail, harnesses, models
 (DESIGN.md, "AgentAPI"), done with today's code until stage 3 moves it into the agent layer: the platform's sessions
-(sessions.py), its groups (groups.py), names (naming.py) and coordinator agents (coordination.py).
+(sessions.py), its groups (groups.py), names (naming.py) and coordinator agents (coordination's actors.py).
 
 Transitional calls (DESIGN.md's table), what today's routes and modules read until the stage that removes them:
 
     sessions(), session(agent)         today's rows of the sessions started from the platform (stage 5)
     home_records(group, agents)        today's records of some agents of a group, as the home lists them (stage 4)
     put_away(agent, unused_since)      the platform's process for an agent left unused ended, kept to resume (stage 5)
-    actors_op(actor, op, body)         what an agent's `ag actors <op>` asks, done by coordination.py (stage 7) -- but
+    actors_op(actor, op, body)         what an agent's `ag actors <op>` asks, done by coordination's actors.py, its reads by the view's actors.py -- but
                                        what the list's folders are, the application's (`folders`, `folder`, `move`,
                                        `save`, `unsave`, `alone`), which asks `reach` and `find` for its answers
 """
@@ -16,9 +16,10 @@ import contextlib
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from galaxia.agents import harnesses
-from galaxia.agents.coordination import coordination, groups, naming
-from galaxia.agents.log import data
-from galaxia.agents.view import agents as view_agents
+from galaxia.agents.coordination import groups, naming
+from galaxia.agents.coordination import reach as crew_reach
+from galaxia.agents.view import status as view_status
+from galaxia.agents.view import actors as view_actors, agents as view_agents, home as view_home
 
 from galaxia.agents.model.errors import Refused
 from galaxia.agents.model.types import COORDINATOR, AgentId, Harness, Renamed, Sent, StartSpec, Started, Version
@@ -50,7 +51,7 @@ class AgentsCalls:
         rules = harnesses.get(row.get("harness")) if row is not None else None
         if row is None or rules is None or not rules.messages_answer_asks or not row.get("terminal"):
             return None
-        ask = data.asking_of(row["gatherer"], agent, row.get("cwd"))
+        ask = view_status.asking_of(row["gatherer"], agent, row.get("cwd"))
         if ask is None or ask.get("async") or (row.get("since") or 0) > (ask.get("at") or 0) \
                 or (row.get("typed") and row["typed"] >= (ask.get("at") or 0)):
             return None                              # answered as it works; or not shown there, or touched since
@@ -63,7 +64,7 @@ class AgentsCalls:
         `spec` names none; its agent starts with its first message. In a group of its own (`alone`), run under `group`
         (groups.py's `start_alone`). A coordinator agent (role COORDINATOR): a new one in `group`, or on its own run
         under it (`alone`), with no message yet, its harness the first that runs here where `spec` names none
-        (coordination.py's `start`) -- covering no one until its scope is set (`set_scope`). Of `spec`, today's code
+        (coordination's actors.py `start`) -- covering no one until its scope is set (`set_scope`). Of `spec`, today's code
         does not take the message, the name, the driver or the contributions: the platform sends the first message
         itself, and gives every agent its tools (stage 5)."""
         started = self.parts.sessions
@@ -90,7 +91,7 @@ class AgentsCalls:
         whether to take its plan (the Server's `dialog`: codex's), the message is what to change instead ("No, stay in
         Plan mode", then the message). Refused while it waits on a question there, and while its terminal's message box
         cannot take it (its `box` in the details).
-        Today's code tells no agent who a message is from but coordination.py's own (`ag actors send`): a message with
+        Today's code tells no agent who a message is from but coordination's own (`ag actors send`): a message with
         a `sender` -- an app's, to an agent of its own (app_agents.py) -- is typed as the person's would be. It is never
         what to change of a plan: refused while the terminal asks anything, as its message box cannot take it then."""
         started = self.parts.sessions
@@ -120,15 +121,15 @@ class AgentsCalls:
 
     def answer(self, agent: AgentId, ask_id: str, choice: Dict[str, Any]) -> Version:
         """What it asks whose id is `ask_id` answered with `choice` (answers.py; a menu's, {"pick": its option}): a
-        dialog only its terminal's screen shows (data.py's `shown_ask`: a menu as it starts, a permission no hook
+        dialog only its terminal's screen shows (status.py's `shown_ask`: a menu as it starts, a permission no hook
         reported), else what its gatherer's records say it asks (`asking_of`: a question, a plan, a permission).
         Refused once that is no longer open. Typed into the platform's terminal for it, with its dialog's keys
         (sessions.py's `answer`)."""
         row = self.session(agent)
         ask = None
         if ask_id:
-            shown = data.shown_ask(row.get("shown"), row.get("harness"))
-            ask = shown if shown and shown["id"] == ask_id else data.asking_of(row["gatherer"], agent, row.get("cwd"))
+            shown = view_status.shown_ask(row.get("shown"), row.get("harness"))
+            ask = shown if shown and shown["id"] == ask_id else view_status.asking_of(row["gatherer"], agent, row.get("cwd"))
         if not ask or (ask.get("id") or ask.get("call")) != ask_id:
             raise Refused("that question is no longer open")
         with _refused():
@@ -136,11 +137,11 @@ class AgentsCalls:
         return self._version()
 
     def discard(self, agent: AgentId) -> Version:
-        """One that never started -- no process of it running, no conversation of it in its gatherer (data.py's
+        """One that never started -- no process of it running, no conversation of it in its gatherer (the view's
         `has_conversation`: an app's notes to an agent it started, which no model call has carried, are none) --
         forgotten: listed nowhere, nothing of it kept (sessions.py's `discard`). Every open page's list is told."""
         row = self.session(agent)
-        if data.has_conversation(row["gatherer"], agent):       # a history to keep
+        if view_agents.has_conversation(row["gatherer"], agent):       # a history to keep
             raise Refused("it already has a conversation. Close it instead.")
         with _refused():
             self.parts.sessions.discard(agent)
@@ -189,7 +190,7 @@ class AgentsCalls:
 
     def home_records(self, group: str, agents: Sequence[AgentId]) -> List[Dict[str, Any]]:
         """Those agents of the group as the home lists them (the view's agents.home_records)."""
-        return view_agents.home_records(self.parts.sessions, group, agents)
+        return view_home.home_records(self.parts.sessions, group, agents)
 
     def put_away(self, agent: AgentId, unused_since: float) -> bool:
         """The platform's own process for the agent ended as the platform's own end ends it, kept -- shown Idle, and
@@ -198,7 +199,7 @@ class AgentsCalls:
         return self.parts.sessions.put_away(agent, unused_since)
 
     def actors_op(self, actor: str, op: str, body: Dict[str, Any]) -> Dict[str, Any]:
-        """What the agent `actor`'s `ag actors <op>` asked, `body` its options: coordination.py's answer."""
+        """What the agent `actor`'s `ag actors <op>` asked, `body` its options: coordination's answer (its reads the view's)."""
         crew = self.parts.crew
         if crew is None:
             raise Refused("this platform runs no coordination")
@@ -206,17 +207,17 @@ class AgentsCalls:
         given = lambda k: text(k) or None                     # noqa: E731
         with _refused():
             if op == "list":
-                return crew.list(actor, bool(body.get("all")))
+                return view_actors.listed(crew, actor, bool(body.get("all")))
             if op == "show":
-                return crew.show(actor, text("ref"))
+                return view_actors.show(crew, actor, text("ref"))
             if op == "who":
-                return crew.who(actor, text("path"))
+                return view_actors.who(crew, actor, text("path"))
             if op == "send":
                 conflict = body.get("with")
                 return crew.send(actor, text("ref"), text("text"),
                                  [str(w) for w in conflict] if isinstance(conflict, list) else [])
             if op == "coordinators":
-                return crew.coordinators_of(actor)
+                return view_actors.coordinators_of(crew, actor)
             if op == "new":                                      # an app's agent: `app` (or the older {<app>: true})
                 if body.get("branch") or body.get("approve"):    # an older ag's --branch, --approve
                     raise Refused("an actor on a branch of its own: agent branches were removed. Start it without "
@@ -234,9 +235,9 @@ class AgentsCalls:
             if op == "unwatch":
                 return crew.unwatch(actor, body.get("watch"))
             if op == "reach":                                    # the application's, for its own answers
-                return crew.reach(actor)
+                return view_actors.reach_of(crew, actor)
             if op == "find":
-                return crew.find(actor, text("ref"), bool(body.get("ownable")))
-            raise coordination.CoordinationError(f"no `ag actors {op}`: one of list, coordinators, show, who, send, "
+                return view_actors.find(crew, actor, text("ref"), bool(body.get("ownable")))
+            raise crew_reach.CoordinationError(f"no `ag actors {op}`: one of list, coordinators, show, who, send, "
                                                  "new, when, watches, unwatch, save, unsave, folders, folder, move, "
                                                  "alone")

@@ -10,7 +10,8 @@ of them, and kept, so every part of the platform that asks reads the same answer
 
 Before the home's one database (a database per gatherer), nothing: each gatherer's is its own, and holds all of it.
 
-`now()` reads the home's; `of(conn)` reads the database `conn` is on. Each is read again only once a record of these
+`now()` reads the home's; `of(conn)` reads the database `conn` is on; `members(conn, group)` a group's channels there
+(None -- every one -- with a database per group), `groups_now()`, `alone_names()` and `changed()` the home's. Each is read again only once a record of these
 types has been added since (the last of their row ids, how many, and their sum). A database or table not there yet is nothing
 read; any other error (a database locked past its connection's timeout) is raised."""
 import json
@@ -19,9 +20,9 @@ import sqlite3
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
-from galaxia.agents.store import groups as members, home
+from galaxia.agents.store import groups as group_records, home
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 GROUP = "group"
@@ -152,5 +153,33 @@ def _read(conn: sqlite3.Connection) -> Placement:
                 p.apps[instance] = str(made["gatherer"])
         elif kind == REGROUPED and instance and instance in p.apps and payload.get("group"):
             p.apps[instance] = str(payload["group"])
-    p.groups = dict(members.of(conn))
+    p.groups = dict(group_records.of(conn))
     return p
+
+
+def members(conn, gatherer: str) -> Optional[set]:
+    """The channels of `gatherer` in its database: None -- every one -- while each gatherer has a database of its own;
+    in the home's one database (ag's `paths.merged`), those whose latest `group` record names it (placement.py)."""
+    if not home.merged():
+        return None
+    return of(conn).members(gatherer)
+
+
+ALONE = ALONE          # an actor on its own: its group of one (groups.py's `alone`)
+
+
+def groups_now() -> Dict[str, Any]:
+    """In the home's one database: {channel: its group now} (coordination's watches); {} before."""
+    return dict(now().groups)
+
+
+def alone_names() -> List[str]:
+    """In the home's one database, the groups of one of the actors on their own (`self:<channel>`); [] before."""
+    return now().alone()
+
+
+def changed() -> Dict[str, float]:
+    """In the home's one database: {group: when what it holds last changed} (placement.py's `changed`). The list hides
+    a group with nothing for a week only once this is a week old too, so one just changed -- its actors all long idle --
+    stays in view. {} before."""
+    return dict(now().changed)

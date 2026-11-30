@@ -194,7 +194,7 @@ class AgentNow(Base):
 
     @classmethod
     def from_record(cls, group: str, record: Dict[str, Any]) -> "AgentNow":
-        """The agent's record as the home lists it (data.py's: its `status` and the rest, its `state` -- the state's
+        """The agent's record as the home lists it (view/home.py's: its `status` and the rest, its `state` -- the state's
         own words -- and its `session`, the runtime's row) as an AgentNow: what the agent layer answers of it and what
         the application makes of the home it reads, the same."""
         state, s = record.get("state") or {}, record.get("session") or {}

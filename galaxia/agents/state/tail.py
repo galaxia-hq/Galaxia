@@ -1,8 +1,8 @@
-"""The log's events in row order, after a row: what `state` follows (galaxia/agents/state/follow.py) -- read as data.py
+"""The log's events in row order, after a row: what `state` follows (galaxia/agents/state/follow.py) -- read as the view
 reads ag's tables, each database opened read-only.
 
     sources()                  the databases the home's events are in: [source] -- "" for the home's one database
-                               (ag's `merged`), else each group's own, by its name (data.py's `gatherer_names`)
+                               (ag's `merged`), else each group's own, by its name (groups.py's `gatherer_names`)
     opened(source)             one of them, read-only; None while it has no database
     newest_row(conn)           the newest row it holds (0: none)
     events_after(conn, after, limit, channels)
@@ -22,7 +22,8 @@ from typing import Any, Dict, List, Optional, Sequence
 from galaxia.agents.store import home as paths
 from galaxia.agents.store import db as store
 
-from galaxia.agents.log import data
+from galaxia.agents.store import groups as store_groups
+from galaxia.agents.store import log as agent_log
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 HOME_SOURCE = ""
@@ -32,12 +33,12 @@ PAYLOADS = ("reply_end", "call_failed", "recap", "session_file", "message_queued
             "asked", "ask_settled", "turn_stopped", "task_started", "task_ended", "task_activity", "chat_sent",
             "answer_given", "terminal_input", "session_made", "session_state", "session_discarded")
 WORDS_CHARS = 600
-HAND_BACK = "%[Subagent hand-back]%"     # a background agent's report, which comes as a user message (data.py's)
+HAND_BACK = "%[Subagent hand-back]%"     # a background agent's report, which comes as a user message (home_index.py's)
 
 
 def sources() -> List[str]:
     """The databases the home's events are in (module doc)."""
-    return [HOME_SOURCE] if paths.merged() else data.gatherer_names()
+    return [HOME_SOURCE] if paths.merged() else store_groups.gatherer_names()
 
 
 def opened(source: str) -> Optional[sqlite3.Connection]:
@@ -46,7 +47,7 @@ def opened(source: str) -> Optional[sqlite3.Connection]:
 
 
 def newest_row(conn: sqlite3.Connection) -> int:
-    if "events" not in data._tables(conn):
+    if "events" not in agent_log.tables(conn):
         return 0
     return query.high_water(conn)
 
@@ -58,21 +59,21 @@ def events_after(conn: sqlite3.Connection, after: int, limit: int,
     (module doc) -- or, `near` (few rows after `after`, of every channel), by the rows' own order from there: the
     channel's index is read whole, every one of its events, whatever `after` is. To row `upto` at most (None: the
     newest). [] for a database with no channels."""
-    if "events" not in data._tables(conn):
+    if "events" not in agent_log.tables(conn):
         return []
-    cols = data._columns(conn, "events")
-    if data.CHANNEL not in cols:
+    cols = agent_log.columns(conn, "events")
+    if agent_log.CHANNEL not in cols:
         return []
     column = lambda name: f"e.{name}" if name in cols else "NULL"      # noqa: E731 - a column an older file lacks
     whole = ", ".join(f"'{t}'" for t in PAYLOADS)
     theirs = tuple(channels or ())
     plus = "+" if near else ""
-    mine = f" AND ifnull({plus}e.{data.CHANNEL}, '') IN ({', '.join('?' * len(theirs))})" if channels is not None else ""
+    mine = f" AND ifnull({plus}e.{agent_log.CHANNEL}, '') IN ({', '.join('?' * len(theirs))})" if channels is not None else ""
     if channels is not None and not theirs:
         return []
     said = f"coalesce({column('p_words')}, e.text)"
     rows = conn.execute(
-        f"SELECT e.row_id, t.name, e.inserted_at, e.{data.CHANNEL}, "
+        f"SELECT e.row_id, t.name, e.inserted_at, e.{agent_log.CHANNEL}, "
         f"CASE WHEN t.name IN ({whole}) THEN e.payload_json "
         f"WHEN t.name = 'reply_part' THEN json_object('type', json_extract(e.payload_json, '$.type')) "
         f"WHEN t.name IN ('model_call', 'harness') THEN json_object('kind', json_extract(e.payload_json, '$.kind'), "
@@ -83,7 +84,7 @@ def events_after(conn: sqlite3.Connection, after: int, limit: int,
         f"FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
         f"WHERE e.row_id > ?{' AND e.row_id <= ?' if upto is not None else ''}{mine} ORDER BY e.row_id LIMIT ?",
         (HAND_BACK, after, *([upto] if upto is not None else []), *theirs, limit)).fetchall()
-    return [{"row": r[0], "type": r[1], "at": data._seconds(r[2]), "agent": r[3], "payload": _payload(r[4]),
+    return [{"row": r[0], "type": r[1], "at": agent_log.seconds(r[2]), "agent": r[3], "payload": _payload(r[4]),
              "text": r[5], "hand_back": bool(r[6]), "read_id": r[7], "answer_id": r[8]} for r in rows]
 
 

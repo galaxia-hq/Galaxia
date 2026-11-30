@@ -3,7 +3,7 @@
     Hub        the open streams, each watching a gatherer's channel (and the home); `ring` marks
                the ones a change concerns and wakes them, counts it (`version`: the home one read
                serves every stream until the next), and tells what changed (`on_change`: the
-               actors kept between reads of the home, data.py's `Kept`)
+               actors kept between reads of the home, home.py's `Kept`)
     LogFollower  the log service's `follow` (galaxia/core/log/service.py), where the home runs one: each
                commit's new events, revived, withdrawn and counted rung on the hub as "events" and "counts" of
                the gatherer their writer named, as the doorbell rang them before

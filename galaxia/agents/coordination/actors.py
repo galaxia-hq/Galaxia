@@ -1,0 +1,405 @@
+"""What agents do to one another through the platform (DESIGN.md, "Step 19b": coordination's actions): `ag actors`,
+run in an agent's shell, asks the platform (api/sessions.py's /api/actors/<op>), which asks AgentAPI's `actors_op`:
+
+    send      a message to an actor, typed into its terminal as a message of its conversation, as Chat sends one
+              (sessions.py's `send`: its terminal opened for it, if it has none open), in an envelope saying who it is
+              from and how to answer (messages.py) -- `coordinator` names the coordinator agent of the smallest scope
+              over the asker and the actors given `with` (reach.py's `nearest`), none started for it
+    new       a new actor in the asker's group -- a coordinator agent's over groups: in `group`, one of them -- started
+              with a message: in a directory, on a harness and model, as given, else as the actor it is `like` has them,
+              else as the asker's -- or an app's actor (`--<name>`, an app that starts an agent of its own: the
+              application's side's `start_app_agent`), its actor attached to it and named as asked
+    apps      the apps whose own agent `new --<name>` starts
+    when, watches, unwatch   the watches (watches.py)
+
+The reads (`list`, `coordinators`, `show`, `who`, and the application's `reach` and `find`) are the view's
+(galaxia/agents/view/actors.py), on this one's Reacher (reach.py: who the asker is, and whom it reaches).
+
+A COORDINATOR AGENT has a SCOPE (scopes.py, the model's Scope): whom it coordinates, as the application set it
+(AgentAPI's `set_scope`) -- every group, some groups, some agents -- with the application's name for it, its label.
+There is none until the user starts one (`start`); one with no scope set covers no one. It is a session like any other
+-- one in a group (the application starts one over a group, or over part of one, there) is of that group, so its
+context holds what the user asked the group's actors; one on its own (`self:<channel>`, started so over several groups)
+READS the groups its scope covers -- kept in the platform's table with the role COORDINATOR, and run with what its role
+tells it added to its harness's own on every run (scopes.py's `instructions`, which the runtime is given).
+
+Its channel is PRIVATE: no other actor's context shows what is said in it. The policy reads that from a `role` record
+in it ({role: "coordinator", private: true, reads}; ag's proactive_context_manager, `unseen`), which the platform puts
+there, and again whenever the groups it reads change (`_mark_roles`): the agent sees the requests of the actors it is
+shown, they see none of its. The messages it and the actors send one another are not shown to the others either (the
+policy's `unshared_openings`, which these envelopes open with).
+
+Each message is kept in its sender's channel as an `actor_message` event (actions.py's `record`) -- {to, to_name, text,
+kind: "send" or "new"} -- which Chat shows in the sender's turn; the message itself is the receiver's, in its
+conversation, where Chat knows it by its envelope.
+
+THE APPLICATION'S SIDE (galaxia.agents.model.application), handed to Coordination (`application`): what it reads of the
+records the application keeps -- which actors are saved, the groups' titles, the apps and their instances -- and asks
+of it -- an app's actor started; the changes of groups it makes tell it what moved (groups.py's `Groups`). None given:
+the agent layer alone (NoApplication), nothing saved and no apps. `records`: what it reads of agents, from the view
+(reach.py's module doc), handed in where the agent layer is wired.
+"""
+
+import os
+import sqlite3
+import threading
+import time
+import uuid
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+
+from galaxia.agents import harnesses
+from galaxia.agents.coordination import (groups, messages as crew_messages, naming, reach as crew_reach, scopes,
+                                         watches as crew_watches)
+from galaxia.agents.coordination.scopes import alone as _alone, Scopes
+from galaxia.agents.model import status as status_words
+from galaxia.agents.model.application import Application, NoApplication
+from galaxia.agents.model.errors import AgentAPIError
+from galaxia.agents.model.types import Scope
+from galaxia.agents.runtime import actions, sessions
+from galaxia.agents.store import db as store, groups as store_groups, home, log as agent_log, scopes as kept_scopes
+
+
+MESSAGE_CHARS = 20000           # the longest message sent
+STOP_WAIT = 10.0                # seconds `close` waits for a look at the watches under way to end
+ACTOR_MESSAGE = "actor_message"
+ROLE = "role"                                       # the record that makes the gatherer agent's channel private
+
+
+class Coordination:
+    """What actors ask the platform (module doc), and the watches: `started`, the platform's sessions, which run the
+    actors; `ring(gatherer)`, told when a gatherer's actors changed; `application`, the application's side (module
+    doc). A new actor may be an app's (`starters`: the apps that start one). Thread-safe: the server's handlers share one, and its watches are looked at
+    on a thread of its own, until `close`."""
+
+    def __init__(self, started: "sessions.Sessions", ring: Optional[Callable[[Optional[str]], None]] = None,
+                 watch: bool = True, application: Optional[Application] = None, *, records):
+        self.started, self.ring = started, ring
+        self.application: Application = application if application is not None else NoApplication()
+        self.groups = groups.Groups(self.application)            # the changes of groups, the application told of them
+        self.lock = threading.RLock()
+        self.stop = threading.Event()
+        self.marked: Dict[str, dict] = {}        # each coordinator agent's role record, as last put in (`_mark_roles`)
+        self.thread: Optional[threading.Thread] = None
+        self.records = records
+        self.reacher = crew_reach.Reacher(started, self.application, records)   # who reaches whom
+        self.watching = crew_watches.Watches(self.reacher, self._deliver)      # what agents asked to be told
+        if watch:
+            self.thread = threading.Thread(target=self._run, name="ag-watches", daemon=True)
+            self.thread.start()
+
+    # ---- what the application keeps (module doc)
+
+    def starters(self) -> Dict[str, Any]:
+        """The apps the application runs that start an agent of their own, by name (its side's `apps`): what `ag actors
+        new --<name>` may ask for."""
+        return {n: a for n, a in self.application.apps().items() if a.starts_agent}
+
+    def apps_offering(self) -> dict:
+        """`ag actors apps`: the apps whose own agent `ag actors new --<name>` starts -- each its name, label and what
+        it is (none installed: none)."""
+        return {"apps": [{"name": n, "label": a.label, "about": a.about} for n, a in sorted(self.starters().items())]}
+
+    # ---- the scopes
+
+    def scopes(self, rows: Optional[List[dict]] = None) -> Scopes:
+        """Every coordinator agent's scope (reach.py's Reacher's `scopes`)."""
+        return self.reacher.scopes(rows)
+
+    def set_scope(self, coordinator: str, scope: Scope) -> bool:
+        """The coordinator agent's scope from now on, whole (a repeat changes nothing) -> whether it changed; its role
+        record put in again if what it should say changed (`_mark_roles`). CoordinationError: no such coordinator
+        agent."""
+        row = next((r for r in self.started.list() if r["session_id"] == coordinator), None)
+        if row is None or row.get("role") != crew_reach.COORDINATOR:
+            raise crew_reach.CoordinationError(f"no coordinator agent {coordinator}")
+        changed = kept_scopes.put(coordinator, scope)
+        if changed:
+            self._mark_roles([row])
+        return changed
+
+    def start(self, group: str, cwd: Optional[str] = None, harness: Optional[str] = None,
+              model: Optional[str] = None, alone: bool = False) -> dict:
+        """A new coordinator agent, with no message yet: in `cwd` (else the user's home), on `harness` (else the first
+        harness that can run here, in harness_kit's order) and `model` -- a session of the group `group`, or (`alone`)
+        one on its own run under `group`, its `group` record and its role record put in before its first call, as an
+        actor started on its own (groups.py's `start_alone`). Its scope is the application's to set (`set_scope`):
+        none, it covers no one. As the platform's table has it."""
+        group = str(group or "").strip()
+        if group.startswith(crew_reach.ALONE):
+            raise crew_reach.CoordinationError("an actor on its own has no coordinator agent")
+        if alone and not home.merged():
+            raise crew_reach.CoordinationError("a coordinator agent over several groups needs the home's one database: run "
+                                    "`ag home merge` first")
+        can = sessions.available() or list(sessions.HARNESSES)
+        fits = [h for h in sessions.HARNESSES if h in can]
+        harness = harness if harness in fits else fits[0] if fits else \
+            harness if harness in sessions.HARNESSES else harnesses.DEFAULT
+        cwd = cwd if cwd and os.path.isdir(cwd) else os.path.expanduser("~")
+        if not alone:
+            row = self.started.create(group, cwd, "auto", harness, model, role=crew_reach.COORDINATOR).session()
+        else:
+            row = self._alone(group, cwd, harness, model)
+        if self.ring is not None:
+            self.ring(row["gatherer"])
+        threading.Thread(target=self._mark_roles, name="ag-private", daemon=True).start()   # before its first call
+        return row
+
+    def _alone(self, under: str, cwd: str, harness: str, model: Optional[str]) -> dict:
+        """A new coordinator agent on its own, run under the group `under`: its `group` and `role` records put in
+        before its first call."""
+        if not under:
+            raise crew_reach.CoordinationError("no group in this home to run a coordinator agent under")
+        row = self.started.create(under, cwd, "auto", harness, model, role=crew_reach.COORDINATOR, alone=True).session()
+        ch = row["session_id"]
+        role = self._role_payload(row)
+        events = [{"type": groups.GROUP, "id": f"{groups.GROUP}:{ch}:{uuid.uuid4().hex[:12]}", "properties": {"channel": ch},
+                   "payload": {"group": crew_reach.ALONE + ch, "under": under, "name": ""}},
+                  {"type": ROLE, "id": f"{ROLE}:{ch}:{uuid.uuid4().hex[:12]}", "properties": {"channel": ch}, "payload": role}]
+        try:
+            actions.insert(under, events)
+        except (RuntimeError, OSError, ValueError) as exc:
+            self.started.discard(ch)
+            raise crew_reach.CoordinationError(f"ag did not take it: {exc}; nothing was started") from None
+        with self.lock:
+            self.marked[ch] = role
+        return row
+
+    # ---- who asks, and whom
+
+    # ---- what an actor asks
+
+    def send(self, actor: str, ref: str, text: str, with_: Iterable[str] = ()) -> dict:
+        """A message to the actor `ref` names -- `coordinator`: the coordinator agent of the smallest scope over the
+        asker and the actors `with_` names, of any group (scopes.py's `smallest`); CoordinationError, nothing sent, for
+        none (`none_over`)."""
+        sc = self.reacher.reach(actor)
+        text = _message(text)
+        with_ = [str(w).strip() for w in with_ if str(w or "").strip()]
+        if (ref or "").strip().lower() in crew_messages.ALIASES:
+            to = self.reacher.nearest(sc, with_)
+        elif with_:
+            raise crew_reach.CoordinationError("--with goes with `coordinator`: the actors in the conflict, for the coordinator agent "
+                                    "over you all")
+        else:
+            to = self.reacher.find(sc.g, ref, sc.agents)
+        if to["channel"] == sc.me["channel"]:
+            raise crew_reach.CoordinationError("that is you")
+        got = self._deliver(to.get("group") or sc.g, to, crew_messages.envelope(self.reacher.sender(sc), text))
+        self._keep(sc.g, sc.me["channel"], "send", to, text)
+        return {"sent": True, "to": self.reacher.shown(to, sc.me), "session": {k: got.get(k) for k in ("status", "terminal")}}
+
+    def new(self, actor: str, text: str, cwd: Optional[str] = None, harness: Optional[str] = None,
+            model: Optional[str] = None, like: Optional[str] = None, name: Optional[str] = None,
+            group: Optional[str] = None, **app: bool) -> dict:
+        """A new actor (module doc), in the asker's group -- a coordinator agent's on its own: `group`, one its scope
+        covers whole (CoordinationError for none). `app`, {<name>: True}: the actor of a new one of that app (an app that
+        starts an agent of its own: `starters`), as `ag actors new --<name>` asks. Where in the list it goes is the
+        application's (it files it, as asked)."""
+        starters = self.starters()                        # the apps that start an agent of their own
+        sc = self.reacher.reach(actor)
+        me = sc.me
+        text = _message(text)
+        asked = [n for n in sorted(app) if app[n]]          # the apps asked for, found here or not
+        found = starters
+        if len(asked) > 1:
+            raise crew_reach.CoordinationError("an actor is one app's at most: " + " or ".join(f"--{n} alone" for n in asked))
+        if asked and asked[0] not in found:               # an app this platform's host has none of (or no host)
+            raise crew_reach.CoordinationError(f"no app named {asked[0]} here starts an agent of its own: `ag actors apps` lists "
+                                    f"those that do")
+        chosen = [found[n] for n in asked]
+        g = self._group_for(sc, group)
+        base = self.reacher.find(sc.g, like, sc.agents) if like else None
+        base = base or me
+        bs = base.get("session") or {}
+        harness = harness or base.get("harness") or bs.get("harness") or harnesses.DEFAULT
+        if harness not in sessions.HARNESSES:
+            raise crew_reach.CoordinationError(f"harness {harness!r}: one of {', '.join(sessions.HARNESSES)}")
+        cwd = os.path.abspath(os.path.expanduser(cwd)) if cwd else base.get("cwd") or bs.get("cwd") or me.get("cwd")
+        same = harness == (base.get("harness") or bs.get("harness"))
+        model = model or (bs.get("model") if same else None)
+        name = naming.clean(name)
+        made = None
+        mode = bs.get("permission_mode") or "auto"
+        if chosen:
+            row, made = self._new_with_app(chosen[0].name, g, cwd or "", harness, model, name)
+        else:
+            row = self.started.create(g, cwd or "", mode, harness, model).session()
+            if name:
+                threading.Thread(target=_name_it, args=(g, row["session_id"], name), daemon=True).start()
+        to = {"channel": row["session_id"], "session": row, "harness": harness, "cwd": row["cwd"], "status": status_words.IDLE,
+              "name": {"text": name} if name else None, "group": g}
+        self._deliver(g, to, crew_messages.envelope(self.reacher.sender(sc), text))
+        self._keep(sc.g, me["channel"], "new", to, text)
+        if self.ring is not None:
+            self.ring(g)
+        view = self.reacher.shown(to, me)
+        return {"started": True, "actor": view, **({chosen[0].name: made, "app": {"name": chosen[0].name,
+                                                                                 "label": chosen[0].label, **made}}
+                                                  if made else {})}
+
+    def _group_for(self, sc: "crew_reach.Reach", group: Optional[str]) -> str:
+        """The group a new actor the asker starts goes in: its own -- or, a coordinator agent's on its own, `group`, one
+        its scope covers whole. CoordinationError otherwise."""
+        group = str(group or "").strip() or None
+        if sc.coordinator is None or not _alone(sc.g):
+            if group and group != sc.g:
+                raise crew_reach.CoordinationError(f"{group} is not your group: name a folder of {sc.g}")
+            return sc.g
+        reads = sc.scopes.groups_read(sc.me["channel"], store_groups.gatherer_names())
+        if group not in reads:
+            raise crew_reach.CoordinationError("which group? Above groups a folder's path starts with its group's name: one of "
+                                    + (", ".join(reads) or "none"))
+        return group
+
+    def _new_with_app(self, app: str, gatherer: str, cwd: str, harness: str, model: Optional[str],
+                      name: Optional[str]) -> Tuple[dict, dict]:
+        """A new instance of the app on `cwd` and its actor (the application's side's `start_app_agent`), named
+        `name`, else as the app names it: (its actor's session, as the platform's table has it; {key, root})."""
+        try:
+            got = self.application.start_app_agent(app, gatherer, cwd, harness, model, name)
+        except AgentAPIError as exc:
+            known = self.application.apps()
+            label = known[app].label if app in known else app
+            raise crew_reach.CoordinationError(f"no {label} started: {exc}") from None
+        row = next(r for r in self.started.list() if r["session_id"] == got.agent)
+        return row, {"key": got.instance, "root": got.directory}
+
+    # ---- for the application's own answers to `ag actors` (the list's folders: module doc)
+
+    def _rang(self, gatherer: str) -> None:
+        """The pages told: what the list shows besides its actors' data changed (live.py's "list")."""
+        if self.ring is not None:
+            self.ring(gatherer, what="list")
+
+    # ---- the watches (watches.py)
+
+    def when(self, actor: str, ref: str, note: str = "") -> dict:
+        return self.watching.when(actor, ref, note)
+
+    def watches(self, actor: str) -> dict:
+        return self.watching.watches(actor)
+
+    def unwatch(self, actor: str, n) -> dict:
+        return self.watching.unwatch(actor, n)
+
+    def check(self, now: Optional[float] = None) -> List[int]:
+        """The watches whose watcher was told now: their numbers."""
+        return self.watching.check(now)
+
+    # ---- delivering, and keeping what was sent
+
+    def _deliver(self, gatherer: str, to: dict, body: str) -> dict:
+        """`body` typed into the actor `to`'s terminal, as Chat sends a message (sessions.py's `send`): its session
+        taken into the platform's table first, if it was not started here (`adopt`). Refused (NotAtBox), nothing typed,
+        while its message box cannot take it -- a dialog or a question open in its terminal, or something typed there
+        and not sent: said to the sender as what it can do about it."""
+        s = to.get("session")
+        sid = s["session_id"] if s else self.started.adopt(gatherer, to["channel"]).id
+        harness = (s or {}).get("harness") or to.get("harness")
+        try:
+            rules = harnesses.get(harness)          # its screen, as the page opens a terminal
+            return self.started.send(sid, body, fullscreen=bool(rules is None or rules.fullscreen))
+        except sessions.NotAtBox as exc:
+            who = ("the coordinator agent" + (f" over {to['over']}" if to.get("over") else "")) if self.reacher.is_coordinator(to) \
+                else f"actor {to['channel'][:8]}"
+            raise sessions.NotAtBox(f"not delivered: {who}'s terminal shows a dialog or a question, or holds something "
+                                    f"typed there and not sent (the user may be at it). Nothing was typed; try again "
+                                    f"in a while.", exc.box) from None
+
+    def _keep(self, gatherer: str, sender: str, kind: str, to: dict, text: str) -> None:
+        actions.record(gatherer, sender, [{"type": ACTOR_MESSAGE, "id": f"{ACTOR_MESSAGE}:{uuid.uuid4().hex}",
+                                           "payload": {"at": time.time(), "kind": kind, "to": to["channel"],
+                                                       "to_name": crew_reach.name_of(to) or (scopes.COORDINATOR_NAME if self.reacher.is_coordinator(to) else None),
+                                                       "text": text}}])
+
+    # ---- the watches
+
+    def _role_payload(self, row: dict, sc: Optional[Scopes] = None) -> dict:
+        """The role record a coordinator agent's channel should hold now: private; on its own (over several groups), the
+        groups its scope covers whole, which it reads, and their names where the user gave them others."""
+        payload: Dict[str, Any] = {"role": crew_reach.COORDINATOR, "private": True}
+        if _alone(row.get("gatherer")):
+            sc = sc or self.scopes()
+            reads = sc.groups_read(row["session_id"], store_groups.gatherer_names())
+            payload["reads"] = reads
+            titles = self.application.group_titles()
+            names = {g: titles[g] for g in reads if titles.get(g) and titles[g] != g}
+            if names:
+                payload["names"] = names
+        return payload
+
+    def _mark_roles(self, rows: Optional[List[dict]] = None) -> None:
+        """Each coordinator agent's channel marked private and, on its own, with the groups it reads: a `role` record in
+        it, put in by ag (actions.py's `record`) once its gatherer has a database -- the channel the session's id,
+        whatever its harness (`ag --channel`) -- and again whenever what it should say changed (its scope set again, a
+        group renamed or titled), never twice the same: what the channel holds is read once a platform's run, then kept
+        (`marked`). `rows`: those coordinator agents alone (their scopes just set); else every one."""
+        every = self.started.list()
+        rows = [r for r in (every if rows is None else rows) if r.get("role") == crew_reach.COORDINATOR]
+        if not rows:
+            return
+        sc = self.scopes(every)
+        for r in rows:
+            ch, group = r["session_id"], r["gatherer"]
+            if not os.path.exists(sessions.home.db_path(store_groups.runs_under(group))):
+                continue
+            want = self._role_payload(r, sc)
+            with self.lock:
+                had = self.marked.get(ch)
+            if had is None:
+                had = _role_in(group, ch)
+            if had == want:
+                with self.lock:
+                    self.marked[ch] = want
+                continue
+            actions.record(group, ch, [{"type": ROLE, "id": f"{ROLE}:{ch}:{uuid.uuid4().hex[:12]}", "payload": want}],
+                           wait=True)
+            with self.lock:
+                self.marked[ch] = want
+
+    def _run(self) -> None:
+        while not self.stop.wait(crew_watches.WATCH_CHECK):
+            for step in (self._mark_roles, self.check):
+                try:
+                    step()
+                except Exception:  # noqa: BLE001 - never stop looking
+                    pass
+
+    def close(self) -> None:
+        """No more looks at the watches: one under way -- its messages, its records -- ended first (STOP_WAIT at most)."""
+        self.stop.set()
+        if self.thread is not None and self.thread is not threading.current_thread():
+            self.thread.join(STOP_WAIT)
+
+
+def _role_in(group: str, channel: str) -> Optional[dict]:
+    """The latest `role` record's payload in the channel, as ag keeps it; None for none (or not read)."""
+    conn = store.gatherer(store_groups.runs_under(group))
+    if conn is None:
+        return None
+    try:
+        row = conn.execute(f"SELECT e.payload_json FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
+                           f"WHERE t.name = ? AND ifnull(e.{agent_log.CHANNEL}, '') = ? ORDER BY e.row_id DESC LIMIT 1",
+                           (ROLE, channel)).fetchone()
+    except sqlite3.Error:
+        return None
+    finally:
+        conn.close()
+    got = agent_log.parsed(row[0]) if row else None
+    return got if isinstance(got, dict) else None
+
+
+def _message(text: Optional[str]) -> str:
+    text = (text or "").strip()
+    if not text:
+        raise crew_reach.CoordinationError("an empty message")
+    if len(text) > MESSAGE_CHARS:
+        raise crew_reach.CoordinationError(f"a message of {len(text)} characters: at most {MESSAGE_CHARS}")
+    return text
+
+
+def _name_it(gatherer: str, channel: str, name: str) -> None:
+    try:
+        naming.record(gatherer, channel, name)
+    except naming.NamingError:
+        pass

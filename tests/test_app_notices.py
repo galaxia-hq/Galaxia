@@ -15,7 +15,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from ag.ag_harness.store import operations as store  # noqa: E402
 from application_layer.server import app_host, server  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.store import log as agent_log
+from galaxia.agents.view import agents as view_agents
+from galaxia.agents.view import home as view_home
 from galaxia.agents.store import home as platform_home  # noqa: E402
 from galaxia_interface import manifest  # noqa: E402
 from application_layer.server.app_backend import AppError  # noqa: E402
@@ -71,7 +73,7 @@ if __name__ == "__main__":
 
 def listed_groups():
     """The home's groups as the page lists them, each with its apps' open notifications (`apps`: views/home.py's)."""
-    return views_home.assembled(data.home([], app_record_types=views_home.NOTICE_RECORDS))["gatherers"]
+    return views_home.assembled(view_home.home([], app_record_types=views_home.NOTICE_RECORDS))["gatherers"]
 
 
 class MadeTest(unittest.TestCase):
@@ -263,7 +265,7 @@ class HostTest(HostBase):
         conn = sqlite3.connect(f"file:{platform_home.db_path('g')}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
         try:
-            return views_home.open_notices(data.app_records(conn, None, views_home.NOTICE_RECORDS))
+            return views_home.open_notices(view_agents.app_records(conn, None, views_home.NOTICE_RECORDS))
         finally:
             conn.close()
 
@@ -313,7 +315,7 @@ class HostTest(HostBase):
         self.host.flush()
         ctx, _ = self.m._context("g", store.high_water(self.m._conn("g")), ch("c1"), 244800)
         self.assertNotIn("Secret pop-up", json.dumps(ctx.items))
-        self.assertIn("app_notified", data.RECORDS + data.APP_RECORDS)
+        self.assertIn("app_notified", agent_log.RECORDS + agent_log.APP_RECORDS)
 
 
 class ServedTest(HostBase):

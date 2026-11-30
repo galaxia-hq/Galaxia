@@ -28,7 +28,11 @@ from application_layer.server.apps import organize  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
 from application_layer.server.folders import in_groups as folders  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.model import status as status_words
+from galaxia.agents.view import agents as view_agents
+from galaxia.agents.view import home as view_home
+from galaxia.agents.view import status as view_status
+from galaxia.agents.coordination import scopes  # noqa: E402
 from galaxia.agents.runtime import actions, runner, sessions  # noqa: E402
 from galaxia.agents.runtime.drivers import terminal  # noqa: E402
 from galaxia.agents.state import step as reducer  # noqa: E402
@@ -114,7 +118,7 @@ class SessionsBase(unittest.TestCase):
         self.hold.start()
         self.addCleanup(self.hold.stop)
         self.chat("headless")                     # a message to the agent with no screen; ChatTerminalTest: the default
-        self.s = sessions.Sessions()
+        self.s = sessions.Sessions(instructions=scopes.instructions)   # a coordinator agent told its role's, as wired
 
     def tearDown(self):
         self.s.close()
@@ -280,7 +284,7 @@ class AgentTest(SessionsBase):
         self.assertEqual(runs[1][runs[1].index("--resume") + 1], sid)
 
     def test_one_that_ran_listed_idle_with_no_process_is_closed_now_unless_a_process_outside_has_it(self):
-        """Its process ended long since, but an app's note to it after that lists it Idle (data.py): its × closes it,
+        """Its process ended long since, but an app's note to it after that lists it Idle (the view): its × closes it,
         its end recorded now -- not refused for want of a process."""
         sid = self.s.create("g", self.work).id
         self.s._set(sid, turns=1, ended=1000.0)
@@ -1157,9 +1161,9 @@ class KeptTest(SessionsBase):
     def test_a_kept_session_whose_process_is_gone_shows_idle_until_used_again(self):
         def shown(last, kept):
             return listed(last, True, {"kept": kept}, alive=False)[0]        # its process, as the gatherer tells: gone
-        self.assertEqual(shown(100.0, 200.0), data.IDLE)
-        self.assertEqual(shown(300.0, 200.0), data.CLOSED)     # used since, elsewhere, and closed there
-        self.assertEqual(shown(100.0, 0), data.CLOSED)
+        self.assertEqual(shown(100.0, 200.0), status_words.IDLE)
+        self.assertEqual(shown(300.0, 200.0), status_words.CLOSED)     # used since, elsewhere, and closed there
+        self.assertEqual(shown(100.0, 0), status_words.CLOSED)
 
 
 class RestTest(SessionsBase):
@@ -1236,7 +1240,7 @@ class RestTest(SessionsBase):
         now = 100.0 + saved.REST_SECONDS
 
         def due(saved_as=("g", "c"), shown=(), at=now, **change):
-            agent = {"channel": "c", "status": data.IDLE, "last": 100.0}
+            agent = {"channel": "c", "status": status_words.IDLE, "last": 100.0}
             s = {"session_id": "c", "pid": 42, "status": "terminal", "queued": [], "typed": None, "since": 50.0}
             for k, v in change.items():
                 (agent if k in agent else s)[k] = v
@@ -1249,9 +1253,9 @@ class RestTest(SessionsBase):
         self.assertEqual(due(at=now - 1), [])                          # used under REST_SECONDS ago
         self.assertEqual(due(saved_as=None), [])
         self.assertEqual(due(saved_as=("other", "c")), [])
-        for status in (data.RUNNING, data.BACKGROUND, data.ASKING, data.ERROR, data.CLOSED):
+        for status in (status_words.RUNNING, status_words.BACKGROUND, status_words.ASKING, status_words.ERROR, status_words.CLOSED):
             self.assertEqual(due(status=status), [], status)
-        self.assertEqual(due(**{"status": data.IDLE}), ["c"])
+        self.assertEqual(due(**{"status": status_words.IDLE}), ["c"])
         self.assertEqual(due(pid=None), [])                            # no process of the platform's
         self.assertEqual(due(queued=["hi"]), [])
         self.assertEqual(due(shown={"c"}), [])                         # open in a page
@@ -1259,7 +1263,7 @@ class RestTest(SessionsBase):
         self.assertEqual(due(since=now - 10), [])
         self.assertEqual(due(last=now - 10), [])
         renamed = {"saved": {"g": {"first": "x"}}, "gatherers": [{"name": "g", "agents": [
-            {"channel": "thread", "status": data.IDLE, "last": 100.0,
+            {"channel": "thread", "status": status_words.IDLE, "last": 100.0,
              "session": {"session_id": "thread", "started_as": "first", "pid": 42, "status": "terminal", "since": 50.0}}]}]}
         self.assertEqual(saved.resting(renamed, set(), now), ["thread"])  # a codex session saved as it started
 
@@ -1277,15 +1281,15 @@ class RestTest(SessionsBase):
             self.assertEqual(rest.check(later), [kept])
             self.until(lambda: self.session(kept)["status"] == "stopped")
             self.assertIsNotNone(self.session(other)["pid"])         # not saved: left alone
-            a = next(x for g in data.home(self.s.list())["gatherers"] for x in g["agents"] if x["channel"] == kept)
-            self.assertEqual(a["status"], data.IDLE)
+            a = next(x for g in view_home.home(self.s.list())["gatherers"] for x in g["agents"] if x["channel"] == kept)
+            self.assertEqual(a["status"], status_words.IDLE)
             self.assertEqual(rest.check(later), [])                  # no process left to put away
         finally:
             rest.close()
 
 
 def listed(last, over, row, said_at=None, alive=None, since=None, now=1000.0):
-    """The agent `c` as the home lists it (data.py's `_with_state`, from the reducer's state): its turn `over` or at
+    """The agent `c` as the home lists it (status.py's `with_state`, from the reducer's state): its turn `over` or at
     work since `last` (a message stored then, and its answer or its call), a message stored at `said_at` since, its
     process as the gatherer can tell (`alive`, `since`), and the platform's row of its session (`row`)."""
     events = [{"row": 1, "type": "user_message", "at": last, "agent": "c", "text": "go"},
@@ -1296,7 +1300,7 @@ def listed(last, over, row, said_at=None, alive=None, since=None, now=1000.0):
     a = {"channel": "c", "harness": "claude", "building": False, "alive": alive, "since": since,
          "session": {"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "claude", "pid": None,
                      "created_at": "2026-10-24T00:00:00+00:00", "status": "stopped", "kept": 0, **row}}
-    data._with_state(a, reducer.step_all(None, events), now, lambda: None)
+    view_status.with_state(a, reducer.step_all(None, events), now, lambda: None)
     return a["status"], a["running"], a["turn_over"]
 
 
@@ -1325,13 +1329,13 @@ class EndedTest(SessionsBase):
     def test_shown_closed_until_used_again_where_its_process_cannot_be_told(self):
         def shown(last, ended, over=True, alive=None, **session):
             return listed(last, over, dict(session, ended=ended), alive=alive)[:2]
-        self.assertEqual(shown(100.0, 200.0), (data.CLOSED, False))
-        self.assertEqual(shown(100.0, 200.0, over=False), (data.CLOSED, False))   # cut off mid-turn
-        self.assertEqual(shown(300.0, 200.0), (data.IDLE, False))   # used since, elsewhere: as the gatherer says
-        self.assertEqual(shown(100.0, 0), (data.IDLE, False))       # never had a process here
-        self.assertEqual(shown(100.0, 200.0, alive=True), (data.IDLE, False))   # the gatherer can tell: it runs
-        self.assertEqual(shown(100.0, 200.0, kept=150.0), (data.IDLE, False))   # the platform's own end: kept
-        self.assertEqual(shown(100.0, 200.0, pid=42), (data.IDLE, False))       # open here again
+        self.assertEqual(shown(100.0, 200.0), (status_words.CLOSED, False))
+        self.assertEqual(shown(100.0, 200.0, over=False), (status_words.CLOSED, False))   # cut off mid-turn
+        self.assertEqual(shown(300.0, 200.0), (status_words.IDLE, False))   # used since, elsewhere: as the gatherer says
+        self.assertEqual(shown(100.0, 0), (status_words.IDLE, False))       # never had a process here
+        self.assertEqual(shown(100.0, 200.0, alive=True), (status_words.IDLE, False))   # the gatherer can tell: it runs
+        self.assertEqual(shown(100.0, 200.0, kept=150.0), (status_words.IDLE, False))   # the platform's own end: kept
+        self.assertEqual(shown(100.0, 200.0, pid=42), (status_words.IDLE, False))       # open here again
 
     def test_a_turn_cut_off_as_its_process_ended_is_over_once_its_terminal_runs_again(self):
         """A turn whose end ag never got -- its hook server stopped mid-turn, then the platform restarted, closing the
@@ -1339,16 +1343,16 @@ class EndedTest(SessionsBase):
         def shown(last, ended, said_at=None, alive=None, since=None, **session):
             row = {"pid": 42, "status": "terminal", "terminal": True, "ended": ended, **session}
             return listed(last, False, row, said_at, alive, since)
-        self.assertEqual(shown(100.0, 200.0), (data.IDLE, False, True))        # cut off: over
-        self.assertEqual(shown(300.0, 200.0), (data.RUNNING, True, False))     # a call since, in the new process
-        self.assertEqual(shown(100.0, 200.0, said_at=250.0), (data.RUNNING, True, False))   # a message since, its
+        self.assertEqual(shown(100.0, 200.0), (status_words.IDLE, False, True))        # cut off: over
+        self.assertEqual(shown(300.0, 200.0), (status_words.RUNNING, True, False))     # a call since, in the new process
+        self.assertEqual(shown(100.0, 200.0, said_at=250.0), (status_words.RUNNING, True, False))   # a message since, its
         #                                                                         read not recorded yet
-        self.assertEqual(shown(100.0, 0), (data.RUNNING, True, False))         # never ended here: as the gatherer says
-        self.assertEqual(shown(100.0, 200.0, pid=None), (data.CLOSED, False, False))   # not open again: closed
-        self.assertEqual(shown(100.0, 200.0, alive=True, since=50.0), (data.RUNNING, True, False))  # open elsewhere
+        self.assertEqual(shown(100.0, 0), (status_words.RUNNING, True, False))         # never ended here: as the gatherer says
+        self.assertEqual(shown(100.0, 200.0, pid=None), (status_words.CLOSED, False, False))   # not open again: closed
+        self.assertEqual(shown(100.0, 200.0, alive=True, since=50.0), (status_words.RUNNING, True, False))  # open elsewhere
         #                                                                         since before that end: it may go on
-        self.assertEqual(shown(100.0, 200.0, alive=True, since=210.0), (data.IDLE, False, True))   # its new process
-        self.assertEqual(shown(100.0, 200.0, status="running"), (data.RUNNING, True, False))       # the platform's
+        self.assertEqual(shown(100.0, 200.0, alive=True, since=210.0), (status_words.IDLE, False, True))   # its new process
+        self.assertEqual(shown(100.0, 200.0, status="running"), (status_words.RUNNING, True, False))       # the platform's
         #                                                                         own agent at work
 
     def test_a_table_from_before_ended_gets_it_set_for_what_had_run_and_stopped(self):
@@ -1453,12 +1457,12 @@ class DiscardTest(SessionsBase):
 class HomeTest(SessionsBase):
     def test_a_session_with_no_calls_yet_is_listed_in_its_new_gatherer(self):
         made = self.s.create("brand_new", self.work)
-        h = data.home(self.s.list())
+        h = view_home.home(self.s.list())
         g = next(x for x in h["gatherers"] if x["name"] == "brand_new")
         a, = g["agents"]
         self.assertEqual((a["channel"], a["harness"], a["cwd"]), (made.id, "claude", self.work))
         self.assertEqual(a["session"]["status"], "stopped")
-        self.assertEqual(data.home()["gatherers"][0]["agents"][0]["channel"], made.id)   # its table, read
+        self.assertEqual(view_home.home()["gatherers"][0]["agents"][0]["channel"], made.id)   # its table, read
 
 
 class GathererTest(SessionsBase):
@@ -1473,7 +1477,7 @@ class GathererTest(SessionsBase):
 
     def test_a_new_gatherer_is_made_by_ag_and_listed_with_no_actors(self):
         self.assertEqual(sessions.new_gatherer("fresh"), {"name": "fresh"})
-        g = next(x for x in data.home([])["gatherers"] if x["name"] == "fresh")
+        g = next(x for x in view_home.home([])["gatherers"] if x["name"] == "fresh")
         self.assertEqual((g["policy"], g["agents"]), ("proactive_context_manager", []))
         with open(os.path.join(platform_home.gatherer_dir("fresh"), "gatherer.toml")) as fh:
             self.assertIn('pollers = ["file_changes"]', fh.read())       # [pollers] default
@@ -1726,7 +1730,7 @@ class EndpointTest(SessionsBase):
         code, got = ask({"gatherer": "g", "do": "delete", "id": paper})                          # what was in it: up a level
         tree = got["folders"]["g"]
         self.assertEqual(([f["name"] for f in tree["folders"]], tree["filed"]), (["Figures", "Plots"], {"c1": figures}))
-        self.assertEqual(views_home.assembled(data.home([]))["folders"], got["folders"])       # snapshots carry them too
+        self.assertEqual(views_home.assembled(view_home.home([]))["folders"], got["folders"])       # snapshots carry them too
         self.assertEqual(ask({"gatherer": "h", "do": "file", "channels": ["x"], "folder": figures}),
                          (400, {"error": f"no folder {figures} in h"}))                           # another gatherer's: none
         self.assertEqual(ask({"gatherer": "g", "do": "delete", "id": 9999})[0], 400)
@@ -1753,7 +1757,7 @@ class EndpointTest(SessionsBase):
         ask({"do": "move", "id": old})                                             # at the top
         code, got = ask({"do": "delete", "id": old})                               # its gatherer: at the top
         self.assertEqual((code, got["gatherer_folders"]), (200, {"folders": [{"id": work, "parent": None, "name": "Work"}], "filed": {}}))
-        self.assertEqual(views_home.assembled(data.home([]))["gatherer_folders"], got["gatherer_folders"])   # snapshots too
+        self.assertEqual(views_home.assembled(view_home.home([]))["gatherer_folders"], got["gatherer_folders"])   # snapshots too
         self.assertEqual(home()["folders"], {})                                    # a gatherer's own folders: none made
         self.assertEqual(ask({"do": "file", "gatherers": "g"})[0], 400)
         self.assertEqual(ask({"do": "delete", "id": 9999})[0], 400)
@@ -1795,7 +1799,7 @@ class EndpointTest(SessionsBase):
         self.assertEqual(self.post("/api/discard", {"session_id": sid})[0], 400)        # gone already
         socket_mode.rest_in_process(self, "data.has_conversation, faked")
         kept = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
-        with unittest.mock.patch.object(data, "has_conversation", return_value=True):   # its gatherer has its history
+        with unittest.mock.patch.object(view_agents, 'has_conversation', return_value=True):   # its gatherer has its history
             code, said = self.post("/api/discard", {"session_id": kept})
         self.assertEqual((code, said["error"]), (400, "it already has a conversation. Close it instead."))
         self.assertEqual([x["session_id"] for x in sessions.stored()], [kept])

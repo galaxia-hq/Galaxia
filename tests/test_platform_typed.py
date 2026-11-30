@@ -1,4 +1,4 @@
-"""What the user writes to Claude Code while it works (data.py's `typed` and `meanwhile`): read from the queue Claude
+"""What the user writes to Claude Code while it works (records.py's `typed` and `meanwhile`): read from the queue Claude
 Code writes to its own record of the session the moment it changes -- which ag's hook follows, recording what it says
 as events (galaxia.agents.harnesses.claude.facts's Record; ag's session_files.py, played here by followed.py) -- long before ag stores the
 message with the turn's next call; and in the Chat view, part of the turn it was written in."""
@@ -14,7 +14,8 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import chat_backend  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.state import records as agent_records
+from galaxia.agents.view import reads as view_reads
 from galaxia.agents.store import home as platform_home  # noqa: E402
 from followed import Followed, insert, schema  # noqa: E402
 from galaxia.agents.harnesses.claude import facts as claude_rules  # noqa: E402
@@ -46,7 +47,7 @@ def meanwhile(conn, channel: str) -> list:
     it was sent."""
     out: list = []
     pending: dict = {}
-    for t, f in data._facts(conn, channel, ("message_queued", "message_sent", "message_withdrawn"), data.MESSAGES_READ):
+    for t, f in agent_records.facts_of(conn, channel, ("message_queued", "message_sent", "message_withdrawn"), agent_records.MESSAGES_READ):
         q = f.get("queued")
         if t == "message_queued" and q:
             pending[q] = {"text": f.get("text") or f.get("words") or "", "words": f.get("words") or f.get("text") or "",
@@ -104,7 +105,7 @@ class RecordBase(unittest.TestCase):
 class TypedTest(RecordBase):
     def got(self):
         self.follow()
-        return data.typed(self.db, SESSION, now=self.now)
+        return agent_records.typed(self.db, SESSION, now=self.now)
 
     def typed(self):
         return [(q["text"], q["sent"] is not None) for q in self.got()]
@@ -184,7 +185,7 @@ class TypedTest(RecordBase):
     def test_sent_from_chat_it_is_pending_until_the_harness_has_it(self):
         chat = lambda text, ago: {"type": "chat_sent", "id": f"chat_sent:{text}",                 # noqa: E731
                                   "payload": {"at": self.now - ago, "text": text}}
-        insert(self.db, SESSION, [chat("look at a.py", 3), chat("long ago", data.CHAT_SECONDS + 5)])
+        insert(self.db, SESSION, [chat("look at a.py", 3), chat("long ago", agent_records.CHAT_SECONDS + 5)])
         self.assertEqual([(q["text"], q["sent"], q.get("chat")) for q in self.got()], [("look at a.py", None, True)])
         self.op("enqueue", "look at a.py", ago=2)                          # the harness has it: its own entry from now on
         self.assertEqual([(q["text"], q.get("chat")) for q in self.got()], [("look at a.py", None)])
@@ -204,7 +205,7 @@ class TypedTest(RecordBase):
 
     def test_long_sent_is_forgotten_and_claude_code_s_own_notes_are_not_the_user_s(self):
         self.op("enqueue", "old", ago=100)
-        self.op("dequeue", ago=data.SENT_SECONDS + 5)
+        self.op("dequeue", ago=agent_records.SENT_SECONDS + 5)
         self.op("enqueue", "<task-notification>\n<task-id>b1</task-id>", ago=1)
         self.assertEqual(self.typed(), [])
         # a subagent's report as it hands back, as Claude Code 2.1.310 queues it (saved from a live session)
@@ -253,7 +254,7 @@ class TypedTest(RecordBase):
         self.assertEqual(self.typed(), [("and then b", True)])
 
     def test_sent_between_turns_long_ago_is_forgotten(self):
-        self.prompt("old", ago=data.PROMPT_SECONDS + 5)
+        self.prompt("old", ago=agent_records.PROMPT_SECONDS + 5)
         self.prompt("an image", ago=1, message={"role": "user", "content": [{"type": "text", "text": "this one"},
                                                                              {"type": "image", "source": {}}]})
         self.assertEqual(self.typed(), [("this one", True)])
@@ -264,7 +265,7 @@ class TypedTest(RecordBase):
 
 
 class UnstoredTest(unittest.TestCase):
-    """The agent's `typed` (data.py's _unstored) leaves out a message that opened a turn once ag has stored a user message
+    """The agent's `typed` (reads.py's `unstored`) leaves out a message that opened a turn once ag has stored a user message
     after it was sent: ag stores a call's messages before the call goes on, so that one is its own, or a later one's."""
 
     def setUp(self):
@@ -281,7 +282,7 @@ class UnstoredTest(unittest.TestCase):
                           (stamp(self.now - ago), tid, channel))
 
     def left(self, typed):
-        return [q["text"] for q in data._unstored(self.conn, SESSION, typed)]
+        return [q["text"] for q in view_reads.unstored(self.conn, SESSION, typed)]
 
     def test_left_out_once_its_turn_is_stored(self):
         typed = [{"text": "waiting", "at": self.now - 9, "sent": None, "joins": False},

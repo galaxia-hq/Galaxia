@@ -17,7 +17,7 @@ from ag.ag_harness.store import paths  # noqa: E402
 from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
 from application_layer.server import app_host  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.view import home as view_home
 from galaxia.agents.view import files, group as group_view, tasks as view_tasks  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 import codex_items  # noqa: E402
@@ -84,15 +84,15 @@ class MergedHomeTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(paths.TRACE_DIR, "b", "context.db")))
 
     def test_each_gatherer_lists_the_actors_of_its_group(self):
-        h = data.home([])
+        h = view_home.home([])
         self.assertEqual(self.listed(h), {"a": ["c1", "c3"], "b": ["c2"]})
         self.assertTrue(h["merged"])                              # the page lets actors move between groups
 
     def test_so_does_a_home_kept_between_reads(self):
-        kept = data.Kept()
-        self.assertEqual(self.listed(data.home([], kept)), {"a": ["c1", "c3"], "b": ["c2"]})
+        kept = view_home.Kept()
+        self.assertEqual(self.listed(view_home.home([], kept)), {"a": ["c1", "c3"], "b": ["c2"]})
         kept.changed("a", "c2")                                  # told of another group's channel: not listed under a
-        self.assertEqual(self.listed(data.home([], kept)), {"a": ["c1", "c3"], "b": ["c2"]})
+        self.assertEqual(self.listed(view_home.home([], kept)), {"a": ["c1", "c3"], "b": ["c2"]})
 
     def move(self, kept, channel, was, to, told):
         """`channel` moved from group `was` to `to` as groups.py does it: its record, ag's word of it naming `told`."""
@@ -102,42 +102,42 @@ class MergedHomeTest(unittest.TestCase):
         kept.changed(told, channel)
 
     def test_an_actor_moved_leaves_its_old_group_in_a_home_kept_between_reads(self):
-        kept = data.Kept()
-        data.home([], kept)
+        kept = view_home.Kept()
+        view_home.home([], kept)
         self.move(kept, "c3", "a", "b", told="b")                 # groups.move: ag told under the group it goes to
-        self.assertEqual(self.listed(data.home([], kept)), {"a": ["c1"], "b": ["c2", "c3"]})
+        self.assertEqual(self.listed(view_home.home([], kept)), {"a": ["c1"], "b": ["c2", "c3"]})
         self.move(kept, "c3", "b", "a", told="b")                 # ...or under another: its new group finds it all the same
-        self.assertEqual(self.listed(data.home([], kept)), {"a": ["c1", "c3"], "b": ["c2"]})
+        self.assertEqual(self.listed(view_home.home([], kept)), {"a": ["c1", "c3"], "b": ["c2"]})
 
     def test_an_actor_on_its_own_leaves_its_group_in_a_home_kept_between_reads(self):
-        kept = data.Kept()
-        data.home([], kept)
+        kept = view_home.Kept()
+        view_home.home([], kept)
         self.move(kept, "c3", "a", "self:c3", told="a")           # groups.alone: ag told under the group it leaves
-        self.assertEqual(self.listed(data.home([], kept)), {"a": ["c1"], "b": ["c2"], "self:c3": ["c3"]})
-        self.assertEqual(self.listed(data.home([], kept)), {"a": ["c1"], "b": ["c2"], "self:c3": ["c3"]})
+        self.assertEqual(self.listed(view_home.home([], kept)), {"a": ["c1"], "b": ["c2"], "self:c3": ["c3"]})
+        self.assertEqual(self.listed(view_home.home([], kept)), {"a": ["c1"], "b": ["c2"], "self:c3": ["c3"]})
 
     def test_an_actor_on_its_own_again_is_listed_as_it_is_now(self):
-        kept = data.Kept()
-        data.home([], kept)
+        kept = view_home.Kept()
+        view_home.home([], kept)
         self.move(kept, "c3", "a", "self:c3", told="a")
-        data.home([], kept)
+        view_home.home([], kept)
         self.move(kept, "c3", "self:c3", "a", told="a")
-        data.home([], kept)
+        view_home.home([], kept)
         items = codex_items.CodexItems(self.m)
         for item in conversation(1, prefix="c3 later "):         # asked while back in its group
             items.insert("a", item, channel_id="c3")
         kept.changed("a", "c3")
-        data.home([], kept)
+        view_home.home([], kept)
         self.move(kept, "c3", "a", "self:c3", told="a")
-        [g] = [g for g in data.home([], kept)["gatherers"] if g["name"] == "self:c3"]
+        [g] = [g for g in view_home.home([], kept)["gatherers"] if g["name"] == "self:c3"]
         self.assertIn("c3 later", g["agents"][0]["last_user_message"])
 
     def test_one_gatherer_read_alone(self):
-        self.assertEqual(sorted(a["channel"] for a in data.gatherer_actors("b", [])), ["c2"])
+        self.assertEqual(sorted(a["channel"] for a in view_home.gatherer_actors("b", [])), ["c2"])
 
     def test_an_actor_whose_group_changed_is_listed_under_its_new_one(self):
         insert(self.m, "a", ch("c3"), [{"type": "group", "id": "group:c3:2", "payload": {"group": "b", "was": "a"}}])
-        self.assertEqual(self.listed(data.home([])), {"a": ["c1"], "b": ["c2", "c3"]})
+        self.assertEqual(self.listed(view_home.home([])), {"a": ["c1"], "b": ["c2", "c3"]})
 
 
     def test_history_shows_a_gatherer_its_group_s_events_alone(self):
@@ -221,7 +221,7 @@ class MergedAppsTest(MergedHomeTest):
         a = host.open("notes", "a", self.folder)
         host.notify("notes", a, "A note for a")
         host.flush()
-        home = views_home.assembled(data.home([], app_record_types=views_home.NOTICE_RECORDS))
+        home = views_home.assembled(view_home.home([], app_record_types=views_home.NOTICE_RECORDS))
         listed = {g["name"]: g["apps"] for g in home["gatherers"]}
         self.assertEqual(list(listed["a"]), [a.id])
         self.assertEqual(listed["b"], {})

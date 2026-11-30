@@ -15,7 +15,8 @@ import sys
 import threading
 from typing import Callable, List, Optional
 
-from galaxia.agents.log import data
+from galaxia.agents.store import groups as store_groups
+from galaxia.agents.store import log as agent_log
 from galaxia.agents.runtime import sessions
 from galaxia.agents.store import db as store
 
@@ -30,7 +31,7 @@ def due(gatherer: str) -> bool:
     if conn is None:
         return False
     try:
-        tables = data._tables(conn)
+        tables = agent_log.tables(conn)
         if not tables & set(OLD_TABLES):
             return False
         return "_migrated" not in tables or conn.execute(
@@ -44,7 +45,7 @@ def due(gatherer: str) -> bool:
 def start(ring: Callable[[Optional[str]], None]) -> Optional[threading.Thread]:
     """The copy (PROGRAM) for the gatherers due, in the background, on ag's own Python (AG_PYTHON, else the
     platform's); `ring(None)` once it is done. None: none due."""
-    names: List[str] = [g for g in data.gatherer_names() if due(g)]
+    names: List[str] = [g for g in store_groups.gatherer_names() if due(g)]
     if not names:
         return None
 

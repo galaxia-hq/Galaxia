@@ -23,7 +23,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from ag.ag_harness.store import schema  # noqa: E402
 from application_layer.server import server  # noqa: E402
 import chat_backend  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.model import status as status_words
+from galaxia.agents.state import records as agent_records
+from galaxia.agents.view import home as view_home
+from galaxia.agents.view import parts as view_parts
+from galaxia.agents.view import status as view_status
 from galaxia.agents.runtime import answers, sessions  # noqa: E402
 from galaxia.agents.state import follow  # noqa: E402
 from galaxia.agents.state import step as reducer  # noqa: E402
@@ -148,7 +152,7 @@ class RolloutBase(unittest.TestCase):
             self.followed.into(self.db, THREAD)
 
     def rec(self):
-        return data.record_of(self.db, THREAD)
+        return agent_records.record_of(self.db, THREAD)
 
     def state(self):
         """The thread's state, as the reducer has it from what its record says (galaxia/agents/state)."""
@@ -260,7 +264,7 @@ class RecordTest(RolloutBase):
 
 
 def codex_ask(*questions, asynchronous=False):
-    return data.ask_view({"kind": "question", "call": "call_1", "at": time.time() - 5, "questions": list(questions),
+    return view_status.ask_view({"kind": "question", "call": "call_1", "at": time.time() - 5, "questions": list(questions),
                           "async": asynchronous}, "codex")
 
 
@@ -317,7 +321,7 @@ class StatusBase(RolloutBase):
         pending(self.conn, THREAD, kind, payload, at)
 
     def actor(self, started=()):
-        return next(a for g in data.home(list(started))["gatherers"] for a in g["agents"] if a["channel"] == THREAD)
+        return next(a for g in view_home.home(list(started))["gatherers"] for a in g["agents"] if a["channel"] == THREAD)
 
 
 class StatusTest(StatusBase):
@@ -326,47 +330,47 @@ class StatusTest(StatusBase):
         self.pend("tool_call", {"type": "function_call", "name": "request_user_input", "call_id": "call_q",
                                 "arguments": json.dumps({"questions": [FRUIT]})})
         a = self.actor()
-        self.assertEqual((a["harness"], a["status"], a["asking"]["harness"], a["asking"]["call"]), ("codex", data.ASKING, "codex", "call_q"))
+        self.assertEqual((a["harness"], a["status"], a["asking"]["harness"], a["asking"]["call"]), ("codex", status_words.ASKING, "codex", "call_q"))
         self.assertEqual(a["asking"]["questions"][0]["options"][1], {"label": "Pear", "description": "Select Pear."})
-        self.assertEqual(data.asking_of("g", THREAD)["call"], "call_q")
+        self.assertEqual(view_status.asking_of("g", THREAD)["call"], "call_q")
         self.write(output("call_q", '{"answers":{"fruit":{"answers":["Pear"]}}}'))
-        self.assertEqual((self.actor()["status"], self.actor()["asking"]), (data.RUNNING, None))    # answered: it goes on
+        self.assertEqual((self.actor()["status"], self.actor()["asking"]), (status_words.RUNNING, None))    # answered: it goes on
         self.write(started("t2", "plan"), asked("call_r", [DRINK]))
         self.pend("tool_call", {"type": "function_call", "name": "request_user_input", "call_id": "call_r",
                                 "arguments": json.dumps({"questions": [DRINK]})})
-        self.assertEqual(self.actor()["status"], data.ASKING)
+        self.assertEqual(self.actor()["status"], status_words.ASKING)
         self.write(output("call_r", "aborted by user after 3.0s"), aborted("t2"))
         a = self.actor()
-        self.assertEqual((a["status"], a["turn_over"], a["asking"], a["stopped"]["kind"]), (data.IDLE, True, None, "interrupted"))
-        self.assertIsNone(data.asking_of("g", THREAD))
+        self.assertEqual((a["status"], a["turn_over"], a["asking"], a["stopped"]["kind"]), (status_words.IDLE, True, None, "interrupted"))
+        self.assertIsNone(view_status.asking_of("g", THREAD))
 
     def test_a_turn_given_up_on_is_an_error_at_once_and_one_completed_is_over(self):
         t0 = time.time() - 30
         self.write(started("t1", at=t0))
         self.pend("tool_call", {"type": "function_call", "name": "exec", "call_id": "x"}, at=t0 + 1)
-        self.assertEqual(self.actor()["status"], data.RUNNING)
+        self.assertEqual(self.actor()["status"], status_words.RUNNING)
         self.write(complete("t1", at=t0 + 20, error={"message": "stream disconnected before completion",
                                                       "codex_error_info": {"response_stream_disconnected": {"http_status_code": 500}}}))
         a = self.actor()
-        self.assertEqual((a["status"], a["stopped"]["status"], a["stopped"]["text"]), (data.ERROR, 500, "stream disconnected before completion"))
+        self.assertEqual((a["status"], a["stopped"]["status"], a["stopped"]["text"]), (status_words.ERROR, 500, "stream disconnected before completion"))
         self.write(started("t2", at=t0 + 22), complete("t2", at=t0 + 25))
         self.pend("tool_call", {"type": "function_call", "name": "exec", "call_id": "y"}, at=t0 + 23)
-        self.assertEqual((self.actor()["status"], self.actor()["stopped"]), (data.IDLE, None))
+        self.assertEqual((self.actor()["status"], self.actor()["stopped"]), (status_words.IDLE, None))
 
     def test_a_question_asked_as_it_works_is_shown_while_it_runs(self):
         self.write(started("t1"), asked("a1", [{"title": "Fruit preference", "options": ["Apple", "Pear"]}], codex_rules.ASK_ASYNC))
         self.pend("tool_call", {"type": "function_call", "name": "sleep", "call_id": "z"})
         a = self.actor()
-        self.assertEqual((a["status"], a["asking"]["async"], a["asking"]["questions"][0]["question"]), (data.RUNNING, True, "Fruit preference"))
+        self.assertEqual((a["status"], a["asking"]["async"], a["asking"]["questions"][0]["question"]), (status_words.RUNNING, True, "Fruit preference"))
 
     def test_what_it_left_running_keeps_it_in_the_background(self):
         self.write(started("t1"), item("t1", {"type": "SubAgentActivity", "kind": "started", "agent_thread_id": "sub1",
                                               "agent_path": "/root/sleep_then_ok"}), complete("t1"))
         self.pend("agent_message", {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "started"}]})
         a = self.actor()
-        self.assertEqual((a["status"], [(t["kind"], t["label"]) for t in a["background"]]), (data.BACKGROUND, [("agent", "/root/sleep_then_ok")]))
+        self.assertEqual((a["status"], [(t["kind"], t["label"]) for t in a["background"]]), (status_words.BACKGROUND, [("agent", "/root/sleep_then_ok")]))
         self.write(item("t1", {"type": "SubAgentActivity", "kind": "completed", "agent_thread_id": "sub1"}))
-        self.assertEqual((self.actor()["status"], self.actor()["background"]), (data.IDLE, []))
+        self.assertEqual((self.actor()["status"], self.actor()["background"]), (status_words.IDLE, []))
 
     def test_a_proposed_plan_is_asked_about_only_where_the_platform_s_terminal_asks_it(self):
         t0 = time.time() - 60
@@ -374,14 +378,14 @@ class StatusTest(StatusBase):
                    complete("t1", at=t0 + 3))
         self.pend("agent_message", {"type": "message", "role": "assistant", "content": [
             {"type": "output_text", "text": "<proposed_plan>\n1. Create hello.txt.\n</proposed_plan>"}]}, at=t0 + 2)
-        self.assertEqual((self.actor()["status"], self.actor()["asking"]), (data.IDLE, None))   # no terminal of the platform's
-        self.assertEqual(data.asking_of("g", THREAD)["call"], "plan:t1")
+        self.assertEqual((self.actor()["status"], self.actor()["asking"]), (status_words.IDLE, None))   # no terminal of the platform's
+        self.assertEqual(view_status.asking_of("g", THREAD)["call"], "plan:t1")
         row = {"session_id": THREAD, "gatherer": "g", "cwd": "/w", "harness": "codex", "status": "terminal", "terminal": True,
                "since": t0 - 100, "typed": t0 - 50, "pid": 42, "created_at": stamp(t0 - 100), "kept": 0, "ended": 0}
         a = self.actor([row])
-        self.assertEqual((a["status"], a["asking"]["kind"], a["asking"]["plan"]), (data.ASKING, "plan", "1. Create hello.txt."))
-        self.assertEqual(self.actor([dict(row, typed=t0 + 10)])["status"], data.IDLE)       # keys since: Esc, perhaps
-        self.assertEqual(self.actor([dict(row, since=t0 + 10)])["status"], data.IDLE)       # opened since: not asked there
+        self.assertEqual((a["status"], a["asking"]["kind"], a["asking"]["plan"]), (status_words.ASKING, "plan", "1. Create hello.txt."))
+        self.assertEqual(self.actor([dict(row, typed=t0 + 10)])["status"], status_words.IDLE)       # keys since: Esc, perhaps
+        self.assertEqual(self.actor([dict(row, since=t0 + 10)])["status"], status_words.IDLE)       # opened since: not asked there
         self.write(started("t2", at=t0 + 30), user("Implement the plan.", at=t0 + 30))
         self.assertIsNone(self.actor([row])["asking"])
 
@@ -441,7 +445,7 @@ class TurnsTest(StatusBase):
                                  ("report", "count_b", "1, 2, 3, 4")])
         self.assertEqual([r["text"] for r in got["turns"][1]["replies"]], ["One is done."])
         self.assertEqual([c["text"] for c in chat_backend.files("g", THREAD, turn=0)["commands"]], ["Agent count_a", "Agent count_b"])
-        note = data.parts("agent_message", json.dumps(report("/root/x", "done")), None, harness="codex")   # stored before codex's were context
+        note = view_parts.parts("agent_message", json.dumps(report("/root/x", "done")), None, harness="codex")   # stored before codex's were context
         self.assertEqual([p["kind"] for p in note], ["note"])
 
 

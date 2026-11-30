@@ -20,7 +20,9 @@ from ag.ag_harness.store import paths  # noqa: E402
 from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
 from ag.integrations.tools.ag_orchestrator import migrate  # noqa: E402
 import chat_backend  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.state import records as agent_records
+from galaxia.agents.view import home as view_home
+from galaxia.agents.view import reads as view_reads
 from galaxia.agents.runtime import migrating  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
@@ -104,7 +106,7 @@ class MigrateTest(unittest.TestCase):
             conn.close()
 
     def agents(self):
-        return {a["channel"]: a for g in data.home([])["gatherers"] for a in g["agents"]}
+        return {a["channel"]: a for g in view_home.home([])["gatherers"] for a in g["agents"]}
 
     def test_each_old_table_copied_once_at_the_time_it_kept(self):
         self.assertTrue(migrating.due("g"))
@@ -133,11 +135,11 @@ class MigrateTest(unittest.TestCase):
         self.assertEqual((s["recap"]["text"], s["recap"]["at"]), ("Counting rows; next, the columns.", self.t))
         self.assertEqual(x["name"], {"text": "Say hi", "by": "codex"})
         self.assertEqual(s["last"], self.t + 4)                                  # when its answer came, as its read kept it
-        self.assertEqual([i["text"] for i in data.agent("g", "s", [])["pending"]], ["There are 42 rows."])
+        self.assertEqual([i["text"] for i in view_reads.agent("g", "s", [])["pending"]], ["There are 42 rows."])
         self.assertEqual(s["turn_over"], True)                                   # its last answer, ended (end_turn)
         conn = store.gatherer("g")
         try:
-            (newest,) = data._newest_reads(conn, "s", 1)
+            (newest,) = agent_records.newest_reads(conn, "s", 1)
         finally:
             conn.close()
         self.assertEqual((newest["error_status"], newest["error"]), (529, "overloaded_error: Overloaded"))

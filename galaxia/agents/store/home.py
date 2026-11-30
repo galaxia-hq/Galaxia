@@ -5,7 +5,7 @@ Galaxia's own home (GALAXIA: GALAXIA_HOME, else ~/.galaxia, or the one `point_at
     gatherers/<gatherer>/context.db      the gatherer's database (read-only)
     gatherers/<gatherer>/gatherer.toml   its config: the policy
     context.db                           the home's one database, once `ag home merge` made it: every gatherer's
-                                         (`merged`), a gatherer then the group of its channels (data.py's `members`)
+                                         (`merged`), a gatherer then the group of its channels (placement.py's `members`)
     logs/llm/*.json                      the Gatherer's model calls, one file each
     hook_server/<port>.json              each hook server ag started: pid, port, upstream
 

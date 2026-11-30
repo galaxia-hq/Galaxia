@@ -10,7 +10,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.view import agents as view_agents
 
 
 FIXTURE = os.path.join(ROOT, "frontend", "packages", "ui", "src", "harness-info.json")
@@ -25,7 +25,7 @@ class StoppedTest(unittest.TestCase):
         with open(FIXTURE, encoding="utf-8") as fh:
             fixture = json.load(fh)
         said = lambda info: {n: h.get("stopped") for n, h in info.items()}  # noqa: E731
-        self.assertEqual(said(fixture), said(data.harness_info()),
+        self.assertEqual(said(fixture), said(view_agents.harness_info()),
                          "harness_kit's words for a stopped turn changed: write them to the page's tests' "
                          "harness-info.json")
 

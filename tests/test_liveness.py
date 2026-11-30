@@ -14,7 +14,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from ag.ag_harness.store import operations as store  # noqa: E402
 from ag.integrations.tools.hook_server import peer  # noqa: E402
 from galaxia.agents.model.types import StatusCode  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.model import status as status_words
+from galaxia.agents.view import home as view_home
+from galaxia.agents.view import status as view_status
 from galaxia.agents.state import step as reducer  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 from channels import ch  # noqa: E402
@@ -86,7 +88,7 @@ class AgentsTest(HomeBase):
     """Status as the home lists it, from what the gatherer holds."""
 
     def status(self, channel="c1"):
-        a = next(a for g in data.home()["gatherers"] for a in g["agents"] if a["channel"] == channel)
+        a = next(a for g in view_home.home()["gatherers"] for a in g["agents"] if a["channel"] == channel)
         return a["status"], a["turn_over"], a["alive"]
 
     def pend(self, events, stop=None, channel="c1"):
@@ -110,11 +112,11 @@ class AgentsTest(HomeBase):
         for stop in ("tool_use", "end_turn"):
             self.carried()
             self.pend([{"type": "tool_call" if stop == "tool_use" else "agent_message", "payload": {}, "text": "x"}], stop)
-            whole = next(a for a in data.home(started)["gatherers"][0]["agents"] if a["channel"] == "c1")
-            alone = data.actors("g", {"c1"}, started)
+            whole = next(a for a in view_home.home(started)["gatherers"][0]["agents"] if a["channel"] == "c1")
+            alone = view_home.actors("g", {"c1"}, started)
             self.assertEqual([a["channel"] for a in alone], ["c1"])          # c2 not read
             self.assertEqual(alone[0], whole, stop)
-        self.assertEqual(data.actors("none", {"c1"}, []), [])                 # no such gatherer: none
+        self.assertEqual(view_home.actors("none", {"c1"}, []), [])                 # no such gatherer: none
 
     def test_a_session_taken_up_again_after_long_runs_from_its_message_on(self):
         """Its process not known, its turn unfinished and its last call long ago: over. A new message stored -- as its
@@ -124,18 +126,18 @@ class AgentsTest(HomeBase):
         self.addCleanup(setattr, reducer, "STALE_SECONDS", stale)
         self.carried()
         codex_items.CodexItems(self.m).insert("g", user("go on", 300), channel_id="c1")   # the turn unfinished
-        self.assertEqual(self.status()[:2], (data.RUNNING, False))
+        self.assertEqual(self.status()[:2], (status_words.RUNNING, False))
         time.sleep(0.6)
-        self.assertEqual(self.status()[:2], (data.IDLE, False))                # long ago, no process known: over
+        self.assertEqual(self.status()[:2], (status_words.IDLE, False))                # long ago, no process known: over
         codex_items.CodexItems(self.m).insert("g", user("and now this", 301), channel_id="c1")   # taken up again
-        self.assertEqual(self.status()[:2], (data.RUNNING, False))
+        self.assertEqual(self.status()[:2], (status_words.RUNNING, False))
 
     def test_the_turn_from_the_pending_answer_and_its_stop_reason(self):
         self.pend([{"type": "agent_message", "payload": {}, "text": "Done."}], "end_turn")
-        self.assertEqual(self.status()[:2], (data.IDLE, True))
+        self.assertEqual(self.status()[:2], (status_words.IDLE, True))
         self.carried()
         self.pend([{"type": "agent_message", "payload": {}, "text": "Writing the file."}], "streaming")
-        self.assertEqual(self.status()[:2], (data.RUNNING, False))      # what it wrote, the rest still streaming
+        self.assertEqual(self.status()[:2], (status_words.RUNNING, False))      # what it wrote, the rest still streaming
         self.carried()
         self.pend([{"type": "agent_message", "payload": {}, "text": "Running the tests."},
                    {"type": "tool_call", "payload": {}, "text": "pytest"}], "tool_use")
@@ -157,8 +159,8 @@ class AgentsTest(HomeBase):
                    {"type": "tool_call", "payload": {"role": "assistant", "content": [question]}, "text": "AskUserQuestion(...)"}],
                   "tool_use")
         self.facts(("asked", {"call": "t1", "kind": "question", "questions": question["input"]["questions"], "async": False}))
-        a = next(a for a in data.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
-        self.assertEqual((a["status"], a["running"], a["turn_over"]), (data.ASKING, False, False))
+        a = next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
+        self.assertEqual((a["status"], a["running"], a["turn_over"]), (status_words.ASKING, False, False))
         self.assertEqual((a["asking"]["kind"], a["asking"]["call"]), ("question", "t1"))
         self.assertEqual(a["asking"]["questions"], [{"id": None, "header": "Layout", "question": "Which layout?", "multiSelect": False,
                                                      "options": [{"label": "Side by side", "description": "Two panes"},
@@ -167,15 +169,15 @@ class AgentsTest(HomeBase):
         self.carried()                                                          # answered: the next call carried it
         self.pend([{"type": "tool_call", "payload": {"role": "assistant", "content": [
             {"type": "tool_use", "id": "t2", "name": "Bash", "input": {"command": "ls"}}]}, "text": "Bash(ls)"}], "tool_use")
-        self.assertEqual(self.status()[0], data.RUNNING)                         # any other tool: it runs
+        self.assertEqual(self.status()[0], status_words.RUNNING)                         # any other tool: it runs
         self.carried()
         self.pend([{"type": "tool_call", "payload": {"role": "assistant", "content": [
             {"type": "tool_use", "id": "t3", "name": "ExitPlanMode", "input": {"plan": "1. Split the pane"}}]}, "text": "ExitPlanMode"}],
                   "tool_use")
         self.facts(("asked", {"call": "t3", "kind": "plan", "plan": "1. Split the pane", "async": False}))
-        a = next(a for a in data.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
-        self.assertEqual((a["status"], a["asking"]["kind"], a["asking"]["plan"]), (data.ASKING, "plan", "1. Split the pane"))
-        self.assertIsNone(next(a for a in data.home()["gatherers"][0]["agents"] if a["channel"] == "c2")["asking"])
+        a = next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
+        self.assertEqual((a["status"], a["asking"]["kind"], a["asking"]["plan"]), (status_words.ASKING, "plan", "1. Split the pane"))
+        self.assertIsNone(next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c2")["asking"])
 
     def test_a_turn_opened_since_it_asked_leaves_its_question(self):
         """Its session closed as it asked, then resumed: Claude Code keeps no unanswered call, and its record never says
@@ -189,14 +191,14 @@ class AgentsTest(HomeBase):
         self.facts(("asked", {"at": asked, "call": "t1", "kind": "question", "questions": [], "async": False}),
                    ("message_sent", {"at": asked - 5, "how": "prompt", "joins": False, "text": "add a README"}),  # stored late
                    ("message_sent", {"at": asked + 5, "how": "next", "joins": True, "text": "and a license"}))   # held for its end
-        self.assertEqual(self.status()[0], data.ASKING)
+        self.assertEqual(self.status()[0], status_words.ASKING)
         self.facts(("message_sent", {"at": asked + 60, "how": "prompt", "joins": False, "text": "now the tests"}))
         self.carried()                                          # the new turn's call: the question not in it
         self.pend([{"type": "tool_call", "payload": {"role": "assistant", "content": [
             {"type": "tool_use", "id": "t2", "name": "Bash", "input": {"command": "ls"}}]}, "text": "Bash(ls)"}], "tool_use")
-        a = next(a for a in data.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
-        self.assertEqual((a["status"], a["asking"]), (data.RUNNING, None))
-        self.assertIsNone(data.asking_of("g", "c1"))
+        a = next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
+        self.assertEqual((a["status"], a["asking"]), (status_words.RUNNING, None))
+        self.assertIsNone(view_status.asking_of("g", "c1"))
 
     def test_an_earlier_answer_s_question_is_not_asked_again(self):
         ask = {"type": "tool_call", "payload": {"content": [{"type": "tool_use", "id": "t1", "name": "AskUserQuestion",
@@ -206,7 +208,7 @@ class AgentsTest(HomeBase):
                    ("ask_settled", {"call": "t1", "how": "answered", "result": "ok"}))
         self.pend([{"type": "tool_call", "payload": {"content": [
             {"type": "tool_use", "id": "t2", "name": "Bash", "input": {}}]}}], "tool_use")   # answered, not yet stored
-        self.assertEqual(self.status()[0], data.RUNNING)
+        self.assertEqual(self.status()[0], status_words.RUNNING)
 
     def test_with_none_pending_from_the_newest_event(self):
         items = codex_items.CodexItems(self.m)
@@ -224,10 +226,10 @@ class AgentsTest(HomeBase):
         items.insert("g", user("run the long job", 97), channel_id="c1")
         self.m._context("g", store.high_water(self.m._conn("g")), ch("c1"), process=process)
         self.pend([{"type": "tool_call", "payload": {}, "text": "make"}], "tool_use")
-        self.assertEqual(self.status(), (data.RUNNING, False, True))
+        self.assertEqual(self.status(), (status_words.RUNNING, False, True))
         child.kill()
         child.wait()
-        self.assertEqual(self.status(), (data.CLOSED, False, False))
+        self.assertEqual(self.status(), (status_words.CLOSED, False, False))
 
     def test_a_read_keeps_its_process_and_an_older_file_gets_the_columns(self):
         process = {"pid": 4242, "started": "boot:123"}

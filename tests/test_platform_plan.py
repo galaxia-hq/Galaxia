@@ -9,7 +9,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.view import agents as view_agents
 
 FIXTURE = os.path.join(ROOT, "frontend", "packages", "ui", "src", "harness-info.json")
 
@@ -20,7 +20,7 @@ class PlanTest(unittest.TestCase):
         with open(FIXTURE, encoding="utf-8") as fh:
             fixture = json.load(fh)
         blocks = lambda info: {n: h["reply_block"] for n, h in info.items() if h.get("reply_block")}  # noqa: E731
-        self.assertEqual(blocks(fixture), blocks(data.harness_info()),
+        self.assertEqual(blocks(fixture), blocks(view_agents.harness_info()),
                          "harness_kit's reply blocks changed: write them to the page's tests' harness-info.json")
 
 

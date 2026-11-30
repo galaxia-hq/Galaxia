@@ -20,13 +20,18 @@ from application_layer.server import app_notices  # noqa: E402
 from galaxia.agents.store import placement  # noqa: E402
 from application_layer.server import app_agents, app_host, application_side, saved, server, tasks, titles, tool_gateway  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
-from galaxia.agents.coordination import coordination, groups, naming  # noqa: E402
+from galaxia.agents.coordination import groups, naming
+from galaxia.agents.coordination import actors as coordination  # noqa: E402
+from galaxia.agents.view import actors as view_actors  # noqa: E402
 from application_layer.server.folders import coordinators as crews, groups as list_groups, in_groups as folders  # noqa: E402
 from application_layer.server.folders import kept, manage as group_admin, of_groups as gatherer_folders  # noqa: E402
 from application_layer.server.folders import tree as coordinators  # noqa: E402
 from application_layer.server.folders.errors import FolderError  # noqa: E402
 from galaxia.agents.api import AgentAPIError  # noqa: E402
-from galaxia.agents.log import data
+from galaxia.agents.store import groups as store_groups
+from galaxia.agents.store import log as agent_log
+from galaxia.agents.view import agents as view_agents
+from galaxia.agents.view import home as view_home
 from galaxia.core.log import writer  # noqa: E402
 from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.store import merged as merges  # noqa: E402
@@ -97,7 +102,7 @@ class GroupsTest(unittest.TestCase):
         side = application_side.ApplicationSide()                         # the application's side, as the server's
         self.agents = LocalAgentAPI(AgentParts(sessions=self.registry, hub=None, application=side,
                                                crew=coordination.Coordination(self.registry, watch=False,
-                                                                              application=side)))
+                                                                              application=side, records=view_actors.Records())))
         self.groups = ListGroups(self.agents)
 
     def insert(self, gatherer, events):
@@ -112,7 +117,7 @@ class GroupsTest(unittest.TestCase):
     def members(self, group):
         conn = store.gatherer(group)
         try:
-            return sorted(data.members(conn, group))
+            return sorted(placement.members(conn, group))
         finally:
             conn.close()
 
@@ -128,14 +133,14 @@ class GroupsTest(unittest.TestCase):
 
     def test_what_is_where_is_read_once_for_every_part_that_asks_and_again_after_a_move(self):
         with unittest.mock.patch.object(placement, "_read", wraps=placement._read) as read:
-            data.home(app_record_types=views_home.NOTICE_RECORDS)   # the list, its groups, folders and app records
-            data.groups_now(), data.alone_names(), data.changed(), folders.of("a")
+            view_home.home(app_record_types=views_home.NOTICE_RECORDS)   # the list, its groups, folders and app records
+            placement.groups_now(), placement.alone_names(), placement.changed(), folders.of("a")
             self.assertEqual(read.call_count, 1)
             self.groups.move("a", "b", ["c1"])
             self.assertEqual((self.members("a"), self.members("b")), (["c3"], ["c1", "c2"]))   # read again: moved
-            self.assertEqual(data.groups_now()["c1"], "b")
+            self.assertEqual(placement.groups_now()["c1"], "b")
             self.assertEqual(read.call_count, 2)
-        self.assertGreater(data.changed()["b"], 0)            # just changed: kept in view
+        self.assertGreater(placement.changed()["b"], 0)            # just changed: kept in view
 
     def test_a_plan_says_who_moves_and_changes_nothing(self):
         got = self.groups.plan("a", "b", ["c1"])
@@ -192,7 +197,7 @@ class GroupsTest(unittest.TestCase):
         self.assertEqual(folders.of("b")["filed"], {"c1": top, "c3": inner})
 
     def crew(self, channel, gatherer, over):
-        """A coordinator agent's session over `over` (sessions.py's table), as coordination.py's `ensure` makes one."""
+        """A coordinator agent's session over `over` (sessions.py's table), as coordination's actors.py makes one."""
         os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         try:
@@ -309,7 +314,7 @@ class GroupsTest(unittest.TestCase):
     def test_a_change_stuck_for_long_stops_no_home_read(self):
         self.half_moved()
         got = {}
-        with unittest.mock.patch.object(groups, "SETTLE_SECONDS", 0.2), \
+        with unittest.mock.patch.object(store_groups, "SETTLE_SECONDS", 0.2), \
                 unittest.mock.patch.object(views_home.avatars, "assign", side_effect=lambda h: h):   # none given meanwhile
             self.read_home(got)                           # read all the same, half moved
         self.assertIn("c1", test_home_db.MergedHomeTest.listed(self, got["home"])["b"])
@@ -381,8 +386,8 @@ class GroupsTest(unittest.TestCase):
         self.assertEqual((self.members("a"), self.members("self:c1")), (["c3"], ["c1"]))
         self.assertEqual(self.rows("saved"), [("self:c1", "c1")])
         self.assertEqual(folders.of("a")["filed"], {})                     # out of its folder too
-        self.assertEqual(data.alone_names(), ["self:c1"])
-        listed = {g["name"]: (g.get("alone", False), [a["channel"] for a in g["agents"]]) for g in data.home([])["gatherers"]}
+        self.assertEqual(placement.alone_names(), ["self:c1"])
+        listed = {g["name"]: (g.get("alone", False), [a["channel"] for a in g["agents"]]) for g in view_home.home([])["gatherers"]}
         self.assertEqual(listed["self:c1"], (True, ["c1"]))
         self.assertEqual(listed["a"], (False, ["c3"]))
 
@@ -392,13 +397,13 @@ class GroupsTest(unittest.TestCase):
         conn.execute("UPDATE events SET inserted_at = ?", (old,))             # every record so far: long ago
         conn.commit()
         conn.close()
-        since = data._seconds(old)
-        self.assertEqual({k: v for k, v in data.changed().items() if k in ("a", "b")}, {"a": since, "b": since})
+        since = agent_log.seconds(old)
+        self.assertEqual({k: v for k, v in placement.changed().items() if k in ("a", "b")}, {"a": since, "b": since})
         self.groups.move("a", "b", ["c1"])                                         # an actor moved from a to b: both changed
-        now = data.changed()
+        now = placement.changed()
         self.assertGreater(now["a"], since)
         self.assertGreater(now["b"], since)
-        listed = {g["name"]: g for g in views_home.assembled(data.home([]))["gatherers"]}
+        listed = {g["name"]: g for g in views_home.assembled(view_home.home([]))["gatherers"]}
         self.assertEqual((listed["a"]["changed"], listed["b"]["changed"]), (now["a"], now["b"]))
         conn = sqlite3.connect(paths.home_db())
         conn.execute("UPDATE events SET inserted_at = ?", (old,))
@@ -410,15 +415,15 @@ class GroupsTest(unittest.TestCase):
         now = kept.changed()                                                  # (the list's: its folders' records)
         self.assertNotIn("a", now)
         self.assertGreater(now["b"], since)
-        listed = {g["name"]: g for g in views_home.assembled(data.home([]))["gatherers"]}
+        listed = {g["name"]: g for g in views_home.assembled(view_home.home([]))["gatherers"]}
         self.assertEqual((listed["a"]["changed"], listed["b"]["changed"]), (since, now["b"]))
 
     def test_an_actor_on_its_own_runs_under_the_group_it_left_and_comes_back(self):
         self.groups.alone("a", "c1")
-        self.assertEqual(groups.launch_group("c1", "self:c1"), "a")         # ag runs it in a group of the home
-        self.assertEqual(groups.launch_group("c3", "a"), "a")
+        self.assertEqual(store_groups.launch_group("c1", "self:c1"), "a")         # ag runs it in a group of the home
+        self.assertEqual(store_groups.launch_group("c3", "a"), "a")
         self.groups.move("self:c1", "b", ["c1"])
-        self.assertEqual((self.members("b"), data.alone_names()), (["c1", "c2"], []))
+        self.assertEqual((self.members("b"), placement.alone_names()), (["c1", "c2"], []))
 
     def test_an_actor_is_not_taken_out_with_others_of_its_task_nor_the_coordinator(self):
         tasks.add("a", "c1", ["c3"])
@@ -434,7 +439,7 @@ class GroupsTest(unittest.TestCase):
     def test_what_is_written_of_an_actor_on_its_own_goes_through_ag_as_the_group_it_left(self):
         """ag keeps a config for the home's groups, and would make one -- a gatherer -- for `self:<channel>`."""
         self.groups.alone("a", "c1")
-        self.assertEqual((groups.runs_under("self:c1"), groups.runs_under("b")), ("a", "b"))
+        self.assertEqual((store_groups.runs_under("self:c1"), store_groups.runs_under("b")), ("a", "b"))
         ran = []
 
         def wrote(home, group, *rest, then=None, **kw):            # the log's writer, as each asks it: `put`'s group
@@ -470,9 +475,9 @@ class GroupsTest(unittest.TestCase):
         self.assertEqual(event["payload"], {"group": "self:" + sid, "under": "b", "name": ""})
         self.assertNotIn("was", event["payload"])                          # from no group: told of no move
         self.assertEqual((self.members("self:" + sid), self.members("b")), ([sid], ["c2"]))
-        self.assertEqual(groups.launch_group(sid, "self:" + sid), "b")    # ag runs it in the group it was started under
+        self.assertEqual(store_groups.launch_group(sid, "self:" + sid), "b")    # ag runs it in the group it was started under
         listed = {g["name"]: (g.get("alone", False), sorted(a["channel"] for a in g["agents"]))
-                  for g in data.home(started.list())["gatherers"]}
+                  for g in view_home.home(started.list())["gatherers"]}
         self.assertEqual(listed["self:" + sid], (True, [sid]))
         self.assertEqual(listed["b"], (False, ["c2"]))
 
@@ -507,9 +512,9 @@ class GroupsTest(unittest.TestCase):
         self.assertEqual(self.agents.scopes()[sid], Scope(all=True, label="everything"))
         self.recorded.clear()
         with unittest.mock.patch.object(actions, "record") as wrote:
-            coordination.Coordination(self.registry, watch=False)._mark_roles()    # a new platform: read, not again
+            coordination.Coordination(self.registry, watch=False, records=view_actors.Records())._mark_roles()    # a new platform: read, not again
         wrote.assert_not_called()
-        listed = {g["name"]: g for g in views_home.assembled(data.home(self.registry.list()))["gatherers"]}
+        listed = {g["name"]: g for g in views_home.assembled(view_home.home(self.registry.list()))["gatherers"]}
         [a] = listed["self:" + sid]["agents"]
         self.assertEqual((a["role"], a["over"], listed["self:" + sid].get("alone")), ("coordinator", "all", True))
         self.assertEqual(crews.start(self.agents, "all")["session_id"], sid)        # one a node
@@ -518,7 +523,7 @@ class GroupsTest(unittest.TestCase):
         started = self.sessions_here()
         sid = started.create("a", self.tmp.name, harness="claude", alone=True).id
         listed = {g["name"]: (g.get("alone", False), sorted(a["channel"] for a in g["agents"]))
-                  for g in data.home(started.list())["gatherers"]}
+                  for g in view_home.home(started.list())["gatherers"]}
         self.assertEqual(listed["self:" + sid], (True, [sid]))
         self.assertEqual(listed["a"], (False, ["c1", "c3"]))
 
@@ -526,8 +531,8 @@ class GroupsTest(unittest.TestCase):
         started = self.sessions_here()
         sid = groups.start_alone(started, "a", self.tmp.name, "claude")["session_id"]
         started.discard(sid)
-        self.assertEqual(data.alone_names(), ["self:" + sid])              # its record stays: ag keeps every event
-        self.assertNotIn("self:" + sid, [g["name"] for g in data.home(started.list())["gatherers"]])
+        self.assertEqual(placement.alone_names(), ["self:" + sid])              # its record stays: ag keeps every event
+        self.assertNotIn("self:" + sid, [g["name"] for g in view_home.home(started.list())["gatherers"]])
 
     def test_not_started_on_its_own_when_ag_does_not_take_its_record(self):
         started = self.sessions_here()
@@ -584,7 +589,7 @@ class GroupsTest(unittest.TestCase):
                     self.groups.make(bad, under)
         self.assertEqual(titles.stored(), {"Paper_figures": "Paper figures", "b_2": "b"})
         self.assertEqual(gatherer_folders.stored()["filed"], {"b_2": shelf})
-        self.assertEqual(data.gatherer_names(), ["Paper_figures", "a", "b", "b_2"])
+        self.assertEqual(store_groups.gatherer_names(), ["Paper_figures", "a", "b", "b_2"])
 
     def test_a_group_dropped_into_another_is_a_folder_of_it_with_everything_in_it(self):
         work = folders.make("a", "Work")
@@ -610,8 +615,8 @@ class GroupsTest(unittest.TestCase):
         self.assertEqual((said["c1"]["group"], said["c1"]["was_name"]), ("b", "Group A"))
         self.assertIsNone(said["k2"].get("folder"))                # a coordinator agent is in no folder
         self.assertEqual(merges.stored(), {"a": "b"})
-        self.assertEqual(data.gatherer_names(), ["b"])             # gone from the list, its directory kept
-        self.assertEqual(data.gatherer_names(every=True), ["a", "b"])
+        self.assertEqual(store_groups.gatherer_names(), ["b"])             # gone from the list, its directory kept
+        self.assertEqual(store_groups.gatherer_names(every=True), ["a", "b"])
         self.assertEqual(folders.of("a"), {"folders": [], "filed": {}})
 
     def test_a_merge_plan_changes_nothing_and_its_folder_takes_a_name_free_there(self):
@@ -641,7 +646,7 @@ class GroupsTest(unittest.TestCase):
     def test_an_actor_on_its_own_that_left_a_merged_group_runs_under_the_group_it_went_into(self):
         self.groups.alone("a", "c1")
         self.groups.merge("a", "b")
-        self.assertEqual(groups.launch_group("c1", "self:c1"), "b")
+        self.assertEqual(store_groups.launch_group("c1", "self:c1"), "b")
 
     def test_a_merge_refused_changes_nothing(self):
         saved.choose("a", "c1", True)
@@ -656,7 +661,7 @@ class GroupsTest(unittest.TestCase):
             with self.assertRaises(REFUSED):
                 self.groups.merge("a", "b")
         self.assertEqual((self.members("a"), self.rows("saved"), merges.stored()), (["c1"], [("a", "c1")], {}))
-        self.assertEqual(data.gatherer_names(), ["a", "b"])
+        self.assertEqual(store_groups.gatherer_names(), ["a", "b"])
 
 
     # ---- groups inside another group's folder (groups.py's `place`, `own`, `above`): the Notes design "Groups:
@@ -668,7 +673,7 @@ class GroupsTest(unittest.TestCase):
         gatherer_folders.file(["b"], shelf)
         self.assertEqual(list_groups.place(self.agents, "b", "a", work), {"group": "b", "in": "a", "folder": work})
         self.assertEqual(list_groups.places(self.agents), {"b": {"in": "a", "folder": work}})
-        self.assertEqual(views_home.assembled(data.home([]))["places"], {"b": {"in": "a", "folder": work}})
+        self.assertEqual(views_home.assembled(view_home.home([]))["places"], {"b": {"in": "a", "folder": work}})
         self.assertEqual((self.members("a"), self.members("b")), (["c1", "c3"], ["c2"]))   # no one shares anew
         self.assertEqual(gatherer_folders.stored()["filed"], {})                            # out of its folder of groups
         self.assertEqual(folders.of("a")["filed"], {})                                      # no actor of `a`'s
@@ -725,12 +730,12 @@ class GroupsTest(unittest.TestCase):
         work = folders.make("a", "Work")
         list_groups.place(self.agents, "b", "a", work)
         self.groups.alone("a", "c3")
-        tree = coordinators.Tree(data.gatherer_names())
+        tree = coordinators.Tree(store_groups.gatherer_names())
         self.assertEqual(tree.place("b", "c2"), ["all", "group:a", f"folder:{work}", "group:b"])
         self.assertEqual(coordinators.common([tree.place("a", "c1"), tree.place("b", "c2")]), ["all", "group:a"])
         self.assertEqual(tree.place("self:c3", "c3"), [])                     # on its own: under no coordinator agent
         actions.insert("a", [list_groups._placed("a", "b", None)])            # a ring (`place` refuses one): each at its own place
-        self.assertEqual(coordinators.Tree(data.gatherer_names()).place("b", "c2")[-1], "group:b")
+        self.assertEqual(coordinators.Tree(store_groups.gatherer_names()).place("b", "c2")[-1], "group:b")
 
     def test_a_group_placed_in_a_folder_goes_where_the_folder_goes(self):
         work = folders.make("a", "Work")
@@ -1119,10 +1124,10 @@ class GroupAppsTest(GroupsTest):
         self.assertEqual(sorted(os.listdir(paths.TRACE_DIR)), ["a", "b"])  # no gatherer made for its group of one
         self.groups.move("self:c1", "b", ["c1"])
         self.assertEqual(sorted(i.id for i in self.host.instances_of("b")), sorted([news.id, page.id]))
-        self.assertEqual(data.alone_names(), [])
+        self.assertEqual(placement.alone_names(), [])
 
     def test_an_app_s_notifications_are_listed_in_the_group_it_moved_to(self):
-        """The home lists an instance's open notifications under the group the host lists it in (data.py's
+        """The home lists an instance's open notifications under the group the host lists it in (the agent layer's
         `app_records`), not the one it was opened in: moved on its own with its agent, then into another group, they go
         with it."""
         news = self.host.open("news", "a", self.folder)
@@ -1133,7 +1138,7 @@ class GroupAppsTest(GroupsTest):
             self.host.flush()
             conn = store.gatherer(group)
             try:
-                return list(views_home.open_notices(data.app_records(conn, group, views_home.NOTICE_RECORDS)))
+                return list(views_home.open_notices(view_agents.app_records(conn, group, views_home.NOTICE_RECORDS)))
             finally:
                 conn.close()
 

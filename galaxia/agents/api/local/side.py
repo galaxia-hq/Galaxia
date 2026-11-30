@@ -12,8 +12,9 @@ import time
 from typing import Optional
 
 from galaxia.agents.model.application import Application, NoApplication
-from galaxia.agents.coordination import coordination
-from galaxia.agents.log import data
+from galaxia.agents.coordination import actors as coordination, scopes
+from galaxia.agents.view import actors as view_actors, home as view_home
+from galaxia.agents.view import reads as view_reads
 from galaxia.agents.runtime import sessions
 
 from galaxia.agents.model.contributions import ContributionsProvider
@@ -32,7 +33,7 @@ class CallLog:
     def get(self):
         with self.lock:
             if time.time() - self.at > LLM_SECONDS:
-                self.calls, self.at = data.llm_calls(), time.time()
+                self.calls, self.at = view_reads.llm_calls(), time.time()
             return self.calls
 
     def changed(self) -> None:
@@ -51,13 +52,15 @@ def build(live_updates: bool, contributions: Optional[ContributionsProvider] = N
     from . import LocalAgentAPI
     calls, hub = CallLog(), RingsHub()          # each change rung kept for the application's hub (`rings`)
     hub.on_llm = calls.changed
-    known = data.Kept() if live_updates else None    # told what changes in place
+    known = view_home.Kept() if live_updates else None    # told what changes in place
     hub.on_change = known.changed if known else None                                         # by ag's notifications
     application = application if application is not None else NoApplication()
     started = sessions.Sessions(on_change=hub.ring,                    # a session's state: its gatherer's streams
                                 contributions=contributions,
-                                on_discarded=application.agent_discarded)   # the application's own rows of it
-    data.GROUP_TITLES = application.group_titles                     # coordinators named after a titled group
-    crew = coordination.Coordination(started, hub.ring, watch=live_updates, application=application)
+                                on_discarded=application.agent_discarded,   # the application's own rows of it
+                                instructions=scopes.instructions)            # what a coordinator agent is told
+    view_home.GROUP_TITLES = application.group_titles                     # coordinators named after a titled group
+    crew = coordination.Coordination(started, hub.ring, watch=live_updates, application=application,
+                                     records=view_actors.Records())      # what it reads of agents: the view's
     return LocalAgentAPI(AgentParts(sessions=started, hub=hub, crew=crew, known=known, calls=calls,
                                     live_updates=live_updates, application=application))

@@ -15,7 +15,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe"))
 
 from galaxia.agents.model.types import AgentNow, EventPage, StatusCode  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.model import status as status_words
+from galaxia.agents.state import records as agent_records
+from galaxia.agents.view import parts as view_parts
 from galaxia.agents.view import events  # noqa: E402
 from application_layer.testing import HomeBase  # noqa: E402
 
@@ -80,7 +82,7 @@ class LongSession(unittest.TestCase):
 
     def tearDown(self):
         self.conn.close()
-        data.forget_newest()
+        agent_records.forget_newest()
 
     def held_back(self, after: int) -> None:
         """The rows after `after` taken out, kept to be stored again in order (`grow`)."""
@@ -175,7 +177,7 @@ class LongSession(unittest.TestCase):
             if c["type"] == "reply_part":                       # an answer's piece as it came: that piece's parts
                 piece = s["payload"]
                 bare = [{k: v for k, v in p.items() if k not in ("label", "doing")} for p in w["parts"]]
-                self.assertEqual(bare, data.parts(piece["type"], json.dumps(piece["payload"]), piece["text"], None,
+                self.assertEqual(bare, view_parts.parts(piece["type"], json.dumps(piece["payload"]), piece["text"], None,
                                                   "claude"))
                 self.assertTrue(w["parts"])
             elif events.is_record(c["type"]):
@@ -262,7 +264,7 @@ class LongSession(unittest.TestCase):
         self.assertLess(len(p["events"]), len(all_of_it["events"]) / 5)
         self.assertLess(first, whole / 4, (first, whole))
         crowded = self.crowded()
-        data.forget_newest()
+        agent_records.forget_newest()
         among, q = cost(crowded, turns=6)
         crowded.close()
         self.assertEqual([e["type"] for e in q["events"]], [e["type"] for e in p["events"]])
@@ -308,7 +310,7 @@ class AgentNowTest(HomeBase):
                 self.assertIsInstance(got, AgentNow)
                 self.assertEqual(got, AgentNow.from_record("g", record))
                 self.assertEqual(got.status, record["status"])
-                self.assertEqual(data.WORDS[got.code.value], got.status)     # its own code, the page's word of it
+                self.assertEqual(status_words.WORDS[got.code.value], got.status)     # its own code, the page's word of it
                 self.assertEqual(record["state"]["code"], got.code.value)
         from galaxia.agents.api import NotFound
         with self.assertRaises(NotFound):

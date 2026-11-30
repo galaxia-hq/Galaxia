@@ -1,6 +1,6 @@
 """`galaxia` (or `python -m application_layer.server`): how each agent's context changed over time,
 from the context manager's home -- every gatherer's database, read-only -- as a page served on
-localhost (server.py), or one written to a file that stands alone. What it shows is data.py's; the sessions it
+localhost (server.py), or one written to a file that stands alone. What it shows is the agent layer's view's; the sessions it
 starts from the page, and the agents it runs for them, sessions.py's.
 
 A package of its own: it imports nothing of ag. What it knows of ag is the home's layout

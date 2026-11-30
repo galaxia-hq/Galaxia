@@ -16,7 +16,10 @@ from galaxia.agents.harnesses.base import at_option, menu_of  # noqa: E402
 from galaxia.agents.harnesses.claude.facts import MENU_FOOT as CLAUDE_FOOT  # noqa: E402
 from galaxia.agents.harnesses.screen import Screen  # noqa: E402
 import chat_backend  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.model import status as status_words
+from galaxia.agents.state import records as agent_records
+from galaxia.agents.view import home as view_home
+from galaxia.agents.view import status as view_status
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.runtime.drivers import terminal  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
@@ -106,47 +109,47 @@ class ReadTest(unittest.TestCase):
 class AskTest(unittest.TestCase):
     def test_the_ask_a_menu_becomes(self):
         shown = {**menu(), "since": 100.0}
-        self.assertIsNone(data.shown_ask(shown, "codex", now=100.5))
-        got = data.shown_ask(shown, "codex", now=101.5)
+        self.assertIsNone(view_status.shown_ask(shown, "codex", now=100.5))
+        got = view_status.shown_ask(shown, "codex", now=101.5)
         self.assertEqual({k: got[k] for k in ("kind", "title", "said", "options", "cursor", "menu", "restarts", "at")},
                          {"kind": "dialog", "title": menu()["title"], "said": "", "options": menu()["options"], "cursor": 0,
                           "menu": True, "restarts": [0], "at": 100.0})
 
-    @mock.patch.object(data, "_answer_given", lambda *a: None)          # no gatherer's database read
+    @mock.patch.object(agent_records, 'answer_given', lambda *a: None)          # no gatherer's database read
     def test_the_list_waits_on_it_before_anything_was_recorded(self):
         def status(shown, status="terminal"):
             g = [{"name": "g", "agents": [], "last": None}]
-            data._with_started(g, [{"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "codex", "pid": 1,
+            view_home.with_started(g, [{"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "codex", "pid": 1,
                                     "created_at": "2026-11-17T00:00:00+00:00", "status": status, "kept": 0,
                                     "shown": shown}])
             a = g[0]["agents"][0]
             return a["status"], (a.get("asking") or {}).get("title")
-        self.assertEqual(status({**menu(), "since": time.time() - 5}), (data.ASKING, menu()["title"]))
-        self.assertEqual(status(None), (data.IDLE, None))
-        self.assertEqual(status({**menu(), "since": time.time()}), (data.IDLE, None))     # not a moment yet
-        self.assertEqual(status({**menu(menu=False), "since": time.time() - 5})[0], data.IDLE)   # a permission no hook
+        self.assertEqual(status({**menu(), "since": time.time() - 5}), (status_words.ASKING, menu()["title"]))
+        self.assertEqual(status(None), (status_words.IDLE, None))
+        self.assertEqual(status({**menu(), "since": time.time()}), (status_words.IDLE, None))     # not a moment yet
+        self.assertEqual(status({**menu(menu=False), "since": time.time() - 5})[0], status_words.IDLE)   # a permission no hook
         #                                                                                 reported: only while it runs
 
-    @mock.patch.object(data, "_answer_given", lambda *a: None)
+    @mock.patch.object(agent_records, 'answer_given', lambda *a: None)
     def test_a_message_its_harness_has_not_taken_yet_is_at_work(self):
         """As Chat shows it ("Working…"): no Idle between the menu answered and its harness taking the message."""
         now = time.time()
 
         def status(**session):
             g = [{"name": "g", "agents": [], "last": None}]
-            data._with_started(g, [{"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "codex", "pid": 1,
+            view_home.with_started(g, [{"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "codex", "pid": 1,
                                     "created_at": "2026-11-17T00:00:00+00:00", "status": "terminal", "kept": 0,
                                     "terminal": True, **session}], now=now)
             return g[0]["agents"][0]["status"]
         sent = [{"cid": "c1", "text": "hi", "at": now - 3}]
         late = [{"cid": "c1", "text": "hi", "at": now - 20}]
-        self.assertEqual(status(sent=sent), data.RUNNING)
-        self.assertEqual(status(sent=sent, terminal=False), data.IDLE)              # no terminal of the platform's
-        self.assertEqual(status(sent=late), data.IDLE)                              # not seen this long: not at work
-        self.assertEqual(status(sent=late, answer={"call": "dialog:x", "at": now - 2}), data.RUNNING)  # held behind a
+        self.assertEqual(status(sent=sent), status_words.RUNNING)
+        self.assertEqual(status(sent=sent, terminal=False), status_words.IDLE)              # no terminal of the platform's
+        self.assertEqual(status(sent=late), status_words.IDLE)                              # not seen this long: not at work
+        self.assertEqual(status(sent=late, answer={"call": "dialog:x", "at": now - 2}), status_words.RUNNING)  # held behind a
         #                                                                             menu answered a moment ago
-        self.assertEqual(status(sent=sent, shown={**menu(), "since": now - 2}), data.ASKING)
-        self.assertEqual(status(), data.IDLE)
+        self.assertEqual(status(sent=sent, shown={**menu(), "since": now - 2}), status_words.ASKING)
+        self.assertEqual(status(), status_words.IDLE)
 
     def test_chat_waits_on_it_with_the_message_it_holds_back(self):
         session = {"shown": {**menu(), "since": time.time() - 5}, "harness": "codex",
@@ -208,7 +211,7 @@ class PickTest(SessionsBase):
         return sid
 
     def ask(self, **extra):
-        return {**data.shown_ask({**menu(), "since": time.time() - 2}, "codex"), **extra}
+        return {**view_status.shown_ask({**menu(), "since": time.time() - 2}, "codex"), **extra}
 
     def screens(self, *shown):
         seen = list(shown)

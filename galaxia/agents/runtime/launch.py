@@ -41,11 +41,11 @@ from galaxia.agents.model.records import Agent
 from galaxia.agents.model.types import ACTOR_VAR, COORDINATOR, PLATFORM_VAR, Contributions, ToolServer
 from galaxia.agents.runtime import edit_guard
 from galaxia.agents.runtime.errors import SessionError
-from galaxia.agents.store import home
+from galaxia.agents.store import groups as store_groups, home
 from galaxia.agents.runtime import ptys
 from galaxia.agents.store.own import bin_folder
 
-#: What tells a command an actor runs which actor runs it, and which platform delivers its messages (coordination.py,
+#: What tells a command an actor runs which actor runs it, and which platform delivers its messages (coordination's reach.py,
 #: `ag actors`): set in every session the platform starts (`actor_env`), as each harness also says (its own session's
 #: variable: Claude Code's CLAUDE_CODE_SESSION_ID, codex's CODEX_THREAD_ID). Named in the model (types.py), for the
 #: application to leave out of a process it starts from an agent's shell (galaxia/agents/api/environment.py).
@@ -212,7 +212,7 @@ def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
 
 def actor_env(s: Agent, env: Dict[str, str]) -> Dict[str, str]:
     """`env` for the agent `s` to run in: who it is (ACTOR_VAR: the id it was started under --
-    a codex session's before its thread had one, which coordination.py knows it by) and the platform that runs it."""
+    a codex session's before its thread had one, which coordination knows it by) and the platform that runs it."""
     return {**env, ACTOR_VAR: s.started_as or s.id, **({PLATFORM_VAR: PLATFORM} if PLATFORM else {})}
 
 
@@ -243,17 +243,16 @@ def channel_of(s: Agent) -> Optional[str]:
 
 def launch_group(s: Agent) -> str:
     """The group the session's process starts under: its own, or, an actor on its own, the one it left (groups.py)."""
-    from galaxia.agents.coordination import groups       # here: groups.py imports the runtime
-    return groups.launch_group(s.id, s.group)
+    return store_groups.launch_group(s.id, s.group)
 
 
-def instructions(s: Agent) -> Optional[str]:
-    """What the agent `s` is told besides its harness's own instructions, on every run: its
-    role's (coordination.py); None for an actor like any other."""
-    if s.role != COORDINATOR:
+def instructions(s: Agent, told: Optional[Callable[[str, str], str]]) -> Optional[str]:
+    """What the agent `s` is told besides its harness's own instructions, on every run: its role's, as `told(group,
+    agent)` says them (coordination's scopes.py `instructions`, which the registry is given where the agent layer is
+    wired: service.py); None for an actor like any other, or where none says them."""
+    if s.role != COORDINATOR or told is None:
         return None
-    from galaxia.agents.coordination import coordination  # it runs sessions: asked here, once both are loaded
-    return coordination.instructions(s.group, s.id)
+    return told(s.group, s.id)
 
 
 def taken_tools(given: Contributions, s: Agent) -> List[ToolServer]:
@@ -316,30 +315,31 @@ def unsaid(argv: List[str], told: Optional[str]) -> List[str]:
     return [a if not any(h in a for h in hidden) else "<the instructions of its role>" for a in argv]
 
 
-def headless_command(s: Agent, resume: bool, own: Callable[[Agent], str], extra: Callable[[Agent], List[str]]) -> List[str]:
+def headless_command(s: Agent, resume: bool, own: Callable[[Agent], str], extra: Callable[[Agent], List[str]],
+                     told: Optional[str] = None) -> List[str]:
     """The arguments its harness's class launches the agent `s` headless with, as its harness says (its
     `headless_args`): resuming it (`resume`), by the harness's own id for it (`own(s)`), with what the application
-    gives it (`extra(s)`). SessionError for a harness with no headless mode."""
+    gives it (`extra(s)`) and what its role tells it (`told`: `instructions`). SessionError for a harness with no
+    headless mode."""
     h = harnesses.get(s.harness)
     if h is None or not h.headless:
         raise SessionError(f"{s.harness} has no headless mode. Open it in a terminal.")
     return list(h.headless_args(own(s), resume=resume, model=s.model, permission_mode=s.permission_mode,
-                                instructions=instructions(s), extra=tuple(extra(s))))
+                                instructions=told, extra=tuple(extra(s))))
 
 
 def terminal_command(s: Agent, resume: bool, fullscreen: bool, prompt: Optional[str], typed_later: bool,
-                     own: Callable[[Agent], str], extra: Callable[[Agent], List[str]]
+                     own: Callable[[Agent], str], extra: Callable[[Agent], List[str]], told: Optional[str] = None
                      ) -> Tuple[List[str], Dict[str, str], List[str], Optional[str], Optional[str]]:
     """What its harness's class launches the agent `s` in a terminal with, its own interactive UI: in its
     classic screen, or with `fullscreen` the screen its settings choose; resuming it (`resume`); `prompt` its first
     message on its command line, unless it is typed in later (`typed_later`); its folder trusted ahead where the config
-    says to (`trusts_folders`). -> (its arguments, the environment, the part of them that is its first message, what its
-    role tells it, why its folder could not be trusted ahead). SessionError for a harness there is no class for."""
+    says to (`trusts_folders`); what its role tells it (`told`: `instructions`). -> (its arguments, the environment, the
+    part of them that is its first message, what its role tells it, why its folder could not be trusted ahead). SessionError for a harness there is no class for."""
     h = harnesses.get(s.harness)               # its own options: the harness's (its class's `command`)
     if h is None:
         raise SessionError(f"unknown harness {s.harness!r}")
     first = h.first_prompt(prompt) if prompt and not typed_later else []   # its first message, never read as an option
-    told = instructions(s)
     screen = h.screen_env(fullscreen)            # its screen as asked, whatever the platform's own environment says
     env = {**{k: v for k, v in actor_env(s, agent_env()).items() if k not in ptys.OUTER_TERMINAL and k not in screen},
            "TERM": "xterm-256color", "COLORTERM": "truecolor", **{k: v for k, v in screen.items() if v is not None}}

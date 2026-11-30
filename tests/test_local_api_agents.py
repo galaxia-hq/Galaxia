@@ -18,8 +18,12 @@ from galaxia.agents.harnesses.claude.facts import ClaudeCode  # noqa: E402
 from galaxia.agents.api import COORDINATOR, Harness, NotFound, Refused, Renamed, Sent, StartSpec, Started  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.records import Agent  # noqa: E402
-from galaxia.agents.coordination import coordination, groups  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.coordination import groups
+from galaxia.agents.coordination import reach as crew_reach  # noqa: E402
+from galaxia.agents.view import actors as view_actors
+from galaxia.agents.view import agents as view_agents
+from galaxia.agents.view import home as view_home
+from galaxia.agents.view import status as view_status
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.state import live  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
@@ -74,7 +78,7 @@ class StartTest(AgentsBase):
         got = self.api.start(StartSpec(group="g", cwd="", harness="", role=COORDINATOR))
         self.crew.start.assert_called_once_with("g", None, None, None, alone=False)
         self.assertEqual(got.agent, row["session_id"])
-        self.crew.start.side_effect = coordination.CoordinationError("an actor on its own has no coordinator agent")
+        self.crew.start.side_effect = crew_reach.CoordinationError("an actor on its own has no coordinator agent")
         with self.assertRaisesRegex(Refused, "no coordinator agent"):
             self.api.start(StartSpec(group="self:x", cwd=self.work, harness="codex", role=COORDINATOR, alone=True))
         self.assertEqual(self.crew.start.call_args.args, ("self:x", self.work, "codex", None))
@@ -143,7 +147,7 @@ class StopAnswerDiscardTest(AgentsBase):
     def test_an_answer_goes_to_what_it_asks_by_its_id(self):
         sid = self.made()
         asked = {"id": "q1", "kind": "question", "at": 1.0}
-        with unittest.mock.patch.object(data, "asking_of", return_value=asked) as asking, \
+        with unittest.mock.patch.object(view_status, 'asking_of', return_value=asked) as asking, \
                 unittest.mock.patch.object(self.s, "answer") as answered:
             self.assertIsInstance(self.api.answer(sid, "q1", {"answers": [{"text": "Mango"}]}), int)
             answered.assert_called_once_with(sid, asked, {"answers": [{"text": "Mango"}]})
@@ -152,8 +156,8 @@ class StopAnswerDiscardTest(AgentsBase):
                 with self.assertRaisesRegex(Refused, "that question is no longer open"):
                     self.api.answer(sid, other, {})
         shown = {"id": "d1", "kind": "dialog"}           # a dialog only its screen shows, by its id
-        with unittest.mock.patch.object(data, "shown_ask", return_value=shown), \
-                unittest.mock.patch.object(data, "asking_of") as asking, \
+        with unittest.mock.patch.object(view_status, 'shown_ask', return_value=shown), \
+                unittest.mock.patch.object(view_status, 'asking_of') as asking, \
                 unittest.mock.patch.object(self.s, "answer") as answered:
             self.api.answer(sid, "d1", {"pick": 1})
         answered.assert_called_once_with(sid, shown, {"pick": 1})
@@ -163,7 +167,7 @@ class StopAnswerDiscardTest(AgentsBase):
 
     def test_an_answer_today_s_terminal_refuses_is_refused(self):
         sid = self.made()
-        with unittest.mock.patch.object(data, "asking_of", return_value={"id": "q1", "kind": "question"}):
+        with unittest.mock.patch.object(view_status, 'asking_of', return_value={"id": "q1", "kind": "question"}):
             with self.assertRaisesRegex(Refused, "doesn't run this session's terminal"):
                 self.api.answer(sid, "q1", {})
 
@@ -178,7 +182,7 @@ class StopAnswerDiscardTest(AgentsBase):
 
     def test_one_with_a_conversation_is_kept(self):
         sid = self.made()
-        with unittest.mock.patch.object(data, "has_conversation", return_value=True):
+        with unittest.mock.patch.object(view_agents, 'has_conversation', return_value=True):
             with self.assertRaisesRegex(Refused, "already has a conversation"):
                 self.api.discard(sid)
         self.api.send(sid, "hi")
@@ -238,7 +242,7 @@ class QueriesTest(AgentsBase):
         sid, other = self.made(), self.made()
         [record] = self.api.home_records("g", [sid])
         self.assertEqual((record["channel"], record["session"]["session_id"]), (sid, sid))
-        with unittest.mock.patch.object(data, "actors", side_effect=sqlite3.OperationalError("locked")):
+        with unittest.mock.patch.object(view_home, 'actors', side_effect=sqlite3.OperationalError("locked")):
             with self.assertRaisesRegex(Refused, "not read: locked"):
                 self.api.home_records("g", [sid])
 
@@ -254,9 +258,10 @@ class QueriesTest(AgentsBase):
 
 class ActorsOpTest(AgentsBase):
     def test_each_op_is_coordination_s(self):
-        self.crew.show.return_value = {"actor": "b"}
-        self.assertEqual(self.api.actors_op("a1", "show", {"ref": "b"}), {"actor": "b"})
-        self.crew.show.assert_called_once_with("a1", "b")
+        """Its actions coordination's; what only reads (`show`, `list`, ...) the view's, on the same coordination."""
+        with unittest.mock.patch.object(view_actors, "show", return_value={"actor": "b"}) as show:
+            self.assertEqual(self.api.actors_op("a1", "show", {"ref": "b"}), {"actor": "b"})
+        show.assert_called_once_with(self.crew, "a1", "b")
         self.api.actors_op("a1", "send", {"ref": "b", "text": "hi", "with": ["c", 2]})
         self.crew.send.assert_called_once_with("a1", "b", "hi", ["c", "2"])
         self.crew.starters.return_value = {"browser": object()}          # the apps that start an agent: the crew's
@@ -271,8 +276,9 @@ class ActorsOpTest(AgentsBase):
     def test_refused_as_coordination_refuses(self):
         with self.assertRaisesRegex(Refused, "no `ag actors nope`"):
             self.api.actors_op("a1", "nope", {})
-        self.crew.list.side_effect = coordination.CoordinationError("no actor a1 in this platform's home")
-        with self.assertRaisesRegex(Refused, "no actor a1"):
+        with unittest.mock.patch.object(view_actors, "listed",
+                                        side_effect=crew_reach.CoordinationError("no actor a1 in this platform's home")), \
+                self.assertRaisesRegex(Refused, "no actor a1"):
             self.api.actors_op("a1", "list", {})
         self.api.parts.crew = None
         with self.assertRaisesRegex(Refused, "no coordination"):

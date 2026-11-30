@@ -1,6 +1,6 @@
 """Moving actors from one group to another. A group is what a gatherer is (the Notes design "Groups: design"): in the
 home's one database (home.py's `merged`) a gatherer's actors are the channels whose latest `group` record names it
-(data.py's `members`), so an actor changes group by a new record -- with a database per gatherer, an actor's group is
+(placement.py's `members`), so an actor changes group by a new record -- with a database per gatherer, an actor's group is
 its file, and none moves (GroupError). Where an actor is in the application's list -- its folders -- is the
 application's, which files what moved once it has moved (application_layer/server/folders/).
 
@@ -44,7 +44,7 @@ that moves -- is the application's to drop, told of the move, as attaching acros
 Each change is whole to a reader of the home (`settled`): the list never shows one half made -- an actor in both
 groups, as ag's record has it moved and its session's row has it not yet.
 
-A watch of the coordinator agent's on a moved actor goes as coordination.py's `check` says. A coordinator agent moves
+A watch of the coordinator agent's on a moved actor goes as watches.py's `check` says. A coordinator agent moves
 as any agent does: its scope is the application's to set again (AgentAPI's `set_scope`).
 
 THE APPLICATION'S SIDE (galaxia.agents.api.application) is what a change reads of the application -- the user's titles
@@ -53,20 +53,18 @@ GroupMerged), the application then bringing its own records along. The changes t
 `split`, `make`, `merge_plan`, `merge`, `alone` -- are a `Groups`'s, made with the application's side handed in
 (`Groups(application)`); the rest -- `start_alone`, `runs_under`, `settled` -- this module's own."""
 
-import contextlib
 import functools
 import json
 import os
 import re
 import secrets
-import sqlite3
-import threading
 from typing import Any, Dict, Iterable, List, Optional
 
 from galaxia.agents.model import roles
 from galaxia.agents.model.application import AgentsMoved, Application, AppInstance, GroupMade, GroupMerged
 from galaxia.agents.model.records import Attachment
-from galaxia.agents.log import data
+from galaxia.agents.store import groups as store_groups
+from galaxia.agents.store import placement
 from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.store import merged as merges
 from galaxia.agents.store import agents, home, db as store
@@ -74,12 +72,6 @@ from galaxia.agents.store import agents, home, db as store
 GROUP = "group"
 ALONE = "self:"                 # an actor on its own: the group of one `self:<its channel>` (the policy's ALONE too)
 FOLDER_CHARS = 60               # the longest name a group made after a title takes (the list's folders' rule)
-#: Held while a change of groups is made (`_whole`): ag's records, the apps moved, the platform's own rows -- half a second,
-#: as an app's host moves it. A home read waits for it (`settled`: AgentAPI's `home_agents`), so none lists a change half
-#: made: an actor in its new group by ag's record, and in its old one too by its session's row (data.py's
-#: `_with_started`), still to move.
-_CHANGING = threading.RLock()
-SETTLE_SECONDS = 10.0           # the most a home read waits for a change: one stuck, read all the same
 #: The packages whose tables in agent.db a change of groups moves itself (store.py's `within`): the agent layer's.
 #: The application's -- saved, seen, avatars, tasks, titles, hiding -- it moves itself, told (`groups_changed`).
 AGENT_LAYER = ("galaxia.agents",)
@@ -90,21 +82,9 @@ def _whole(change):
     `move`) holds it throughout."""
     @functools.wraps(change)
     def made(*args, **kwargs):
-        with _CHANGING:
+        with store_groups.CHANGING:
             return change(*args, **kwargs)
     return made
-
-
-@contextlib.contextmanager
-def settled(seconds: Optional[float] = None):
-    """No change of groups made while in it: one being made waited for first, up to `seconds` (SETTLE_SECONDS) -- then
-    read all the same, as the list showing it half made beats one not answering."""
-    got = _CHANGING.acquire(timeout=SETTLE_SECONDS if seconds is None else seconds)
-    try:
-        yield
-    finally:
-        if got:
-            _CHANGING.release()
 
 
 class GroupError(ValueError):
@@ -126,7 +106,7 @@ def _members(group: str) -> set:
     if conn is None:
         return set()
     try:
-        return data.members(conn, group) or set()
+        return placement.members(conn, group) or set()
     finally:
         conn.close()
 
@@ -136,7 +116,7 @@ def _sizes(*groups: str) -> Dict[str, int]:
     if conn is None:
         return {g: 0 for g in groups}
     try:
-        return {g: len(data.members(conn, g) or ()) for g in groups}
+        return {g: len(placement.members(conn, g) or ()) for g in groups}
     finally:
         conn.close()
 
@@ -146,7 +126,7 @@ def _check(gatherer: str, to: str) -> None:
         raise GroupError("run `ag home merge` first to move between groups")
     if to == gatherer:
         raise GroupError(f"already in {to}")
-    if to not in data.gatherer_names():
+    if to not in store_groups.gatherer_names():
         raise GroupError(f"no group {to!r}")
 
 
@@ -177,7 +157,7 @@ def _give_roles(kept: Dict[str, AppInstance], own: Dict[str, tuple]) -> None:
 def _group_name(title: str) -> str:
     """A new group's name, from `title`: what ag takes of it (letters, digits, '.', '_', '-'), one no group has."""
     base = re.sub(r"[^A-Za-z0-9._-]+", "_", title).strip("._-")[:60] or "group"
-    taken = {n.lower() for n in data.gatherer_names(every=True)}    # a merged one's too: its directory is kept
+    taken = {n.lower() for n in store_groups.gatherer_names(every=True)}    # a merged one's too: its directory is kept
     name, n = base, 1
     while name.lower() in taken:
         n += 1
@@ -217,11 +197,6 @@ def _settings_from(group: str, made: str) -> None:
         pass
 
 
-def is_alone(group: str) -> bool:
-    """Whether `group` is an actor's on its own (`alone`): a group of one, no group of the home's."""
-    return str(group or "").startswith(ALONE)
-
-
 def start_alone(started, gatherer: str, cwd: str, harness: str, permission_mode: str = "auto",
                 model: Optional[str] = None) -> dict:
     """A new actor on its own from its start: a session of `harness` in `cwd` (`started`'s `create`), listed as its group
@@ -235,7 +210,7 @@ def start_alone(started, gatherer: str, cwd: str, harness: str, permission_mode:
     session forgotten)."""
     if not home.merged():
         raise GroupError("run `ag home merge` first to have an actor on its own")
-    if is_alone(gatherer) or gatherer not in data.gatherer_names():
+    if store_groups.is_alone(gatherer) or gatherer not in store_groups.gatherer_names():
         raise GroupError(f"no group {gatherer!r} to run it under")
     s = started.create(gatherer, cwd, permission_mode, harness, model, alone=True).session()
     channel = s["session_id"]
@@ -247,43 +222,6 @@ def start_alone(started, gatherer: str, cwd: str, harness: str, permission_mode:
         started.discard(channel)
         raise GroupError(f"ag couldn't record it ({exc}). Nothing was started.") from None
     return s
-
-
-def runs_under(group: str) -> str:
-    """The group ag runs a write of `group`'s under (the log's writer, module doc): `group` -- or, for an actor on its
-    own, the group it left (`launch_group`)."""
-    return launch_group(group[len(ALONE):], group) if is_alone(group) else group
-
-
-def launch_group(channel: str, group: str) -> str:
-    """The group a session's process starts under (`ag --gatherer`, sessions.py): its own -- or, for an actor on its
-    own, the group it left, as its latest `group` record says (`was`; one started on its own: the one it was started
-    under, `under`): ag runs a session in a group of the home, and what the actor shares is its record's, no one's.
-    Else the home's first group."""
-    if not is_alone(group):
-        return group
-    path = home.home_db()
-    if os.path.exists(path):
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=8)
-        try:
-            row = conn.execute("SELECT e.payload_json FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
-                               "WHERE t.name = ? AND ifnull(e.p_channel, '') = ? ORDER BY e.row_id DESC LIMIT 1",
-                               (GROUP, channel)).fetchone()
-        except sqlite3.Error:
-            row = None
-        finally:
-            conn.close()
-        p = _payload(row[0]) if row else {}
-        was = p.get("was") or p.get("under")
-        if was and not is_alone(str(was)):
-            gone = merges.stored()
-            seen = set()
-            while was in gone and was not in seen:     # merged into another since: that one
-                seen.add(was)
-                was = gone[was]
-            return str(was)
-    names = data.gatherer_names()
-    return names[0] if names else group
 
 
 class Groups:
@@ -461,7 +399,7 @@ class Groups:
         """What `merge` of `gatherer` into `to` takes -> (its actors, by channel, its app instances). GroupError: not a
         merge (`merge`)."""
         _check(gatherer, to)
-        if is_alone(gatherer) or is_alone(to):
+        if store_groups.is_alone(gatherer) or store_groups.is_alone(to):
             raise GroupError("an actor on its own can only join a group by moving into it")
         channels = _members(gatherer) | {r["session_id"] for r in sessions.stored() if r.get("gatherer") == gatherer}
         return sorted(channels), self.application.app_instances(gatherer)
@@ -527,7 +465,7 @@ class Groups:
         if not home.merged():
             raise GroupError("run `ag home merge` first to have an actor on its own")
         channel = str(channel or "").strip()
-        if is_alone(gatherer):
+        if store_groups.is_alone(gatherer):
             raise GroupError("it is on its own already")
         if channel not in _members(gatherer):
             raise GroupError(f"{gatherer} has no actor {channel}")

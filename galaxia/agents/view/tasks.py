@@ -12,7 +12,7 @@ history into, and each agent's latest build of its own history -- facts of the c
 
 from typing import Any, Dict, List, Optional
 
-from galaxia.agents.log import data
+from galaxia.agents.store import log as agent_log
 from galaxia.agents.store import db as store
 
 from .group import CHANNEL, _which
@@ -20,7 +20,7 @@ from .group import CHANNEL, _which
 
 def of(conn, group: str, agent: Optional[str]) -> List[dict]:
     """The tasks (module doc), of a database open."""
-    if "tasks" not in data._tables(conn):
+    if "tasks" not in agent_log.tables(conn):
         return []
     which, args = _which(conn, group, agent, "channel_key")
     where = f"WHERE 1{which}" if which else ""
@@ -32,10 +32,10 @@ def of(conn, group: str, agent: Optional[str]) -> List[dict]:
 
 def builds(conn, group: str, agent: Optional[str]) -> Dict[str, dict]:
     """Each agent's latest build and its user messages since (module doc), of a database open."""
-    tables = data._tables(conn)
+    tables = agent_log.tables(conn)
     which, args = _which(conn, group, agent)
     where = f"WHERE e.{CHANNEL} IS NOT NULL{which}"
-    cols = data._columns(conn, "_builds") if "_builds" in tables else set()
+    cols = agent_log.columns(conn, "_builds") if "_builds" in tables else set()
     own = "WHERE coalesce(reason, '') != 'join'" if "reason" in cols else ""
     through = dict(conn.execute(f"SELECT channel_key, max(through_row) FROM _builds {own} GROUP BY channel_key")) \
         if "_builds" in tables else {}
@@ -50,8 +50,8 @@ def builds(conn, group: str, agent: Optional[str]) -> Dict[str, dict]:
                               f"{', reason' if 'reason' in cols else ''} FROM _builds WHERE build_id IN "
                               f"(SELECT max(build_id) FROM _builds {own} GROUP BY channel_key)"):
             if r["channel_key"] in out:
-                out[r["channel_key"]].update(build_id=r["build_id"], status=r["status"], started=data._seconds(r["started_at"]),
-                                             finished=data._seconds(r["finished_at"]), error=r["error"],
+                out[r["channel_key"]].update(build_id=r["build_id"], status=r["status"], started=agent_log.seconds(r["started_at"]),
+                                             finished=agent_log.seconds(r["finished_at"]), error=r["error"],
                                              reason=r["reason"] if "reason" in cols else None)
     return out
 
@@ -62,7 +62,7 @@ def tasks(group: str, agent: Optional[str] = None) -> Dict[str, Any]:
     if conn is None:
         return {"tasks": [], "builds": {}}
     try:
-        if not data._channels_kept(conn):
+        if not agent_log.channels_kept(conn):
             return {"tasks": [], "builds": {}}
         return {"tasks": of(conn, group, agent), "builds": builds(conn, group, agent)}
     finally:

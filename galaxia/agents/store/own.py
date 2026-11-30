@@ -3,7 +3,7 @@
     agent.db             its database (store.py): the sessions it started, folders, watches, the state follower's
                          snapshot, ... -- each table declared by the module that keeps it
     gatherer_agent.md    the home's own instructions for a coordinator agent, where the reader wrote some
-                         (galaxia/agents/coordination/coordination.py's `instructions`)
+                         (galaxia/agents/coordination/scopes.py's `instructions`)
     logs/<session>.log   what each session's process printed (galaxia/agents/runtime/sessions.py's `log_path`)
     bin/ag               ag as the agent layer runs it, first on each agent's PATH (galaxia/agents/runtime/launch.py's
                          `ag_folder`)

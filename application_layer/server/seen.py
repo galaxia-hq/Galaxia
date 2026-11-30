@@ -5,7 +5,7 @@ actors FINISHED (the page: done since the reader last looked) -- at either addre
 one row per actor looked at:
 
     gatherer, channel   the actor
-    last                its latest activity (data.py's `last`, in seconds, the server's clock) when looked at
+    last                its latest activity (the agent layer's `last`, in seconds, the server's clock) when looked at
     at                  when it was looked at (ISO, UTC)
 
 A row only moves forward: a look at an older `last` (a page behind the server) keeps the newer one. No

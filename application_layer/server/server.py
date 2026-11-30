@@ -1,5 +1,5 @@
 """The platform's local server: the page (frontend/, built into static/) and the JSON it reads, from the
-context manager's home (data.py), read-only -- a FastAPI app (app.py, its routers in api/) run by uvicorn.
+context manager's home (the agent layer's view), read-only -- a FastAPI app (app.py, its routers in api/) run by uvicorn.
 `python -m application_layer.server --routes` lists the routes, each with the first line of its handler's docstring.
 
 The POSTs are the only writes, and only to the platform's own tables and records, the agents it
@@ -322,7 +322,7 @@ class Server:
         app_notices.py's `Kept` -- the avatars); with the sessions' state, and what a new session starts from -- the harnesses it can run on here (sessions.py's `available`); and
         the user's home directory, which the page shows their directories under as ~. A name held for a session's
         terminal is typed there once its turn is over (the agent layer's, as it reads its part). Its agents as read
-        before (data.py's `Kept`), where kept. With the group each open app is in (`app_groups`: app_host.py's
+        before (home.py's `Kept`), where kept. With the group each open app is in (`app_groups`: app_host.py's
         `groups`) and every open instance, its agents attached (`instances`: `open_instances`, of the groups read so
         far -- every group's, once an app follows them: apps/home.py), which home.watch carries. Never in the middle of a change of groups: the agent
         layer reads its part with none half made (its sessions' rows, ag's records), and the reader's own and the apps'

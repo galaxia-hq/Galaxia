@@ -24,7 +24,8 @@ from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
 from galaxia.agents.harnesses.claude.launch import session_args  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients  # noqa: E402
 from ag.integrations.tools.hook_server.hook_server import Answer  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.view import home as view_home
+from galaxia.agents.view import status as view_status
 from galaxia.agents.runtime import sessions  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
@@ -114,12 +115,12 @@ class ClaimTest(HomeBase):
         child, other = sleeper()
         self.addCleanup(child.kill)
         store.claim(self.conn(), "c1", other, "launcher")
-        a = next(a for g in data.home()["gatherers"] for a in g["agents"] if a["channel"] == "c1")
+        a = next(a for g in view_home.home()["gatherers"] for a in g["agents"] if a["channel"] == "c1")
         self.assertEqual((a["holder"]["pid"], a["alive"]), (child.pid, True))
         self.assertEqual(sessions.holder("g", "c1")["pid"], child.pid)
         child.kill()
         child.wait()
-        a = next(a for g in data.home()["gatherers"] for a in g["agents"] if a["channel"] == "c1")
+        a = next(a for g in view_home.home()["gatherers"] for a in g["agents"] if a["channel"] == "c1")
         self.assertNotIn("holder", a)
         self.assertIsNone(sessions.holder("g", "c1"))
 
@@ -200,14 +201,14 @@ class HookRefusalTest(unittest.TestCase):
 class ChattableTest(unittest.TestCase):
     def test_the_rule(self):
         base = {"harness": "claude", "cwd": "/w"}
-        self.assertTrue(data.chattable(base))
-        self.assertTrue(data.chattable({**base, "alive": False}))
-        self.assertFalse(data.chattable({**base, "alive": True}))                            # its last call's process runs
-        self.assertFalse(data.chattable({**base, "holder": {"pid": 9}}))
-        self.assertTrue(data.chattable({**base, "holder": {"pid": 9, "platform": True}}))  # the platform's own
-        self.assertTrue(data.chattable({**base, "harness": "codex"}))                        # codex too
-        self.assertFalse(data.chattable({**base, "harness": "pi"}))
-        self.assertFalse(data.chattable({"harness": "claude"}))                              # nowhere to resume it
+        self.assertTrue(view_status.chattable(base))
+        self.assertTrue(view_status.chattable({**base, "alive": False}))
+        self.assertFalse(view_status.chattable({**base, "alive": True}))                            # its last call's process runs
+        self.assertFalse(view_status.chattable({**base, "holder": {"pid": 9}}))
+        self.assertTrue(view_status.chattable({**base, "holder": {"pid": 9, "platform": True}}))  # the platform's own
+        self.assertTrue(view_status.chattable({**base, "harness": "codex"}))                        # codex too
+        self.assertFalse(view_status.chattable({**base, "harness": "pi"}))
+        self.assertFalse(view_status.chattable({"harness": "claude"}))                              # nowhere to resume it
 
 
 class AdoptTest(SessionsBase):

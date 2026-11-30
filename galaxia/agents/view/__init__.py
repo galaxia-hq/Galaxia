@@ -16,6 +16,10 @@ General facts only: turns and bubbles, the History view's layout, avatars and fo
     terminal   an agent's terminal output after a byte, waiting for more
     home       the home's agents at once, with their status and groups: one snapshot (home_index.py: kept up to date
                per database, from where it last read)
+    reads      an agent's model calls (the read log): each read's size and contents, its usage, its own events as items
+    actors     `ag actors list | coordinators | show | who`: what an agent asks of the others that only reads
+    replay     `python -m galaxia.agents.view.replay`: the home's statuses now, and the reducer's snapshot against a
+               replay from the start, read-only
 
 Each function takes the parts of the agent layer it reads (the runtime's registry of agents, the state follower) as
 arguments: the view keeps none of its own.

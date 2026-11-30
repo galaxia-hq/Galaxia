@@ -55,7 +55,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from galaxia.agents import harnesses
 from galaxia.agents.model.types import ActorState, Ask, AskKind, Failing, Option, StatusCode, Task
-from galaxia.agents.log.data import APP_RECORDS, GOES_ON, HUNG_UP, OVER, RECORDS, STREAMING, TOLD
+from galaxia.agents.store.log import APP_RECORDS, RECORDS, TOLD
+from galaxia.agents.state.records import GOES_ON, HUNG_UP, OVER, STREAMING
 
 STALE_SECONDS = 1800             # an unfinished turn with no process known to run: over, after this long
 UNSEEN_SECONDS = 15.0            # a message from Chat its harness has not had this long: not seen (its terminal may ask
@@ -72,7 +73,7 @@ RUNTIME = (SESSION_MADE, SESSION_STATE, SESSION_DISCARDED)
 NOT_CONVERSATION = frozenset(RECORDS + APP_RECORDS + RUNTIME)
 #: The runtime's session states in which a process of its own has the session (facts.py's `status`).
 WITH_PROCESS = ("starting", "running", "idle", "terminal")
-CALLS_KEPT = 50                  # the most calls remembered (data.py's FAILED_READS)
+CALLS_KEPT = 50                  # the most calls remembered (the platform's FAILED_READS before it)
 SAID_KEPT = 20                   # the user's newest messages remembered, to tell one held stored since
 SENT_BEFORE = 1.0                # a message stored this long before its harness's record says it was queued: it, sent
 SETTLED_KEPT = 500               # how many settled asks are remembered (an ask settled before its own fact is stored)
@@ -99,7 +100,7 @@ class Outside:
                                      # recorded, or it cannot be told)
     since: Optional[float] = None    # when that process began having it
     dialog: Optional[dict] = None    # a dialog its terminal shows that no hook reported, shown long enough: {id, at,
-                                     # menu (one its harness shows as it starts), ...} (data.py's `shown_ask`)
+                                     # menu (one its harness shows as it starts), ...} (status.py's `shown_ask`)
     queued: bool = False             # messages wait in the runtime's own queue for its terminal
 
 
@@ -550,7 +551,7 @@ def row_facts(row: dict, memory: Dict[str, Any], now: float) -> List[Dict[str, A
 
 
 def over(m: Dict[str, Any]) -> bool:
-    """Whether its turn is over, as what the model last answered says -- else the conversation's newest event (data.py's
+    """Whether its turn is over, as what the model last answered says -- else the conversation's newest event (the home's
     `turn_over`)."""
     pending = [a for a in m["answers"].values() if a["row"] is not None and (a["ended"] or m["turned"] <= a["row"])]
     if pending:                                     # (an answer that broke off as it streamed, a turn's call since: none)
@@ -564,13 +565,13 @@ def over(m: Dict[str, Any]) -> bool:
 
 
 def last(m: Dict[str, Any]) -> Optional[float]:
-    """Its latest activity: its newest call or answer; its newest event where it has neither (data.py's `last`)."""
+    """Its latest activity: its newest call or answer; its newest event where it has neither (the home's `last`)."""
     return max(m["last_read"] or 0, m["answered"] or 0) or (None if m["reads"] else m["last_event"])
 
 
 def said(text) -> str:
     """A message's words, as two are compared: its spaces as one, and a command run with `!` as the harness gives it
-    ("!ls" the same as "! ls"; data.py's `_said`)."""
+    ("!ls" the same as "! ls"; records.py's `_said`)."""
     return " ".join(re.sub(r"^!\s*", "! ", str(text or "").strip()).split())[:TEXT_CHARS]
 
 
@@ -606,7 +607,7 @@ def began(m: Dict[str, Any]) -> Optional[float]:
 
 
 def failing(m: Dict[str, Any]) -> Optional[dict]:
-    """Its calls failing now (data.py's `failing`): the run of failed calls at its newest -- or at the one before, a try
+    """Its calls failing now (the home's `failing`): the run of failed calls at its newest -- or at the one before, a try
     under way since at the same event. {at, first, attempts, status, error, retrying}; None if they are not."""
     calls = list(reversed(m["calls"]))
     if not calls:
@@ -648,7 +649,7 @@ def _moved_on(m: Dict[str, Any], ask: dict) -> bool:
 
 
 def asking(m: Dict[str, Any], running: bool) -> Optional[dict]:
-    """What it waits on the user for (data.py's `_asking`): a RUNNING turn's ask not settled, the newest -- else a
+    """What it waits on the user for (the home's `asking`): a RUNNING turn's ask not settled, the newest -- else a
     question it asked as its turn goes on, the oldest; an IDLE one's plan offered, the oldest."""
     open_asks = [a for a in m["asks"].values() if not _moved_on(m, a)]
     if running:
@@ -784,8 +785,8 @@ def _terminal(session: dict) -> bool:
 
 
 def _sent_pending(m: Dict[str, Any], session: dict, now: float) -> Optional[float]:
-    """When the clock for a message sent from Chat to its terminal, not had by its harness, started (data.py's
-    `_sent_pending`): sent after its latest activity, less than UNSEEN_SECONDS ago (or before its last answer typed
+    """When the clock for a message sent from Chat to its terminal, not had by its harness, started (the platform's
+    `_sent_pending` before it): sent after its latest activity, less than UNSEEN_SECONDS ago (or before its last answer typed
     from the page); None: none such."""
     if not _terminal(session) or not m["chat_at"] or m["chat_at"] <= (last(m) or 0):
         return None

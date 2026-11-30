@@ -33,7 +33,7 @@ from application_layer.installer import finding, installing  # noqa: E402
 from application_layer.server import access, app_host, app_settings, server, task_links, tasks, tool_gateway  # noqa: E402
 from application_layer.server.apps import calls as app_calls, capabilities as app_capabilities, pane  # noqa: E402
 from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
-from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.store import log as agent_log
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.model.records import Agent  # noqa: E402
 from galaxia_interface.events import context_stream  # noqa: E402
@@ -347,7 +347,7 @@ class InstancesTest(HostBase):
         self.assertEqual(self.rows("SELECT p_channel, p_app, p_instance FROM events WHERE event_type_id = "
                                    "(SELECT event_type_id FROM event_types WHERE name = 'app_attached')"),
                          [("c1", "notes", a.id)])
-        shown = self.rows(f"SELECT count(*) FROM events e WHERE e.p_channel = 'c1' AND {data.NOT_RECORD} AND "
+        shown = self.rows(f"SELECT count(*) FROM events e WHERE e.p_channel = 'c1' AND {agent_log.NOT_RECORD} AND "
                           f"e.row_id > (SELECT max(row_id) - 1 FROM events)")
         self.assertEqual(shown[0][0], 0)
 

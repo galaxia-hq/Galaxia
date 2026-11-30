@@ -2,7 +2,7 @@
 
     record(gatherer, channel, name)     a `name` event by "user" in the actor's channel, put in with ag's own code in
                                         this process (galaxia/core/log/writer.py: what `ag home insert` did): what the
-                                        list shows ahead of any name the harness gave (data.py); "" takes the reader's
+                                        list shows ahead of any name the harness gave (the view's agents.py); "" takes the reader's
                                         name back
     in_store(harness, channel, name, cwd)   the name given in the harness's own store (harness_kit's `rename`): Claude
                                         Code's record of the session, codex's state -- where its list of sessions to
@@ -17,9 +17,9 @@ from typing import Optional
 from galaxia.agents import harnesses
 from galaxia.core.log import writer
 from galaxia.agents.runtime import sessions
-from galaxia.agents.store import home
+from galaxia.agents.store import groups as store_groups, home
 
-NAME_CHARS = 120                # the longest name kept, as data.py shows names
+NAME_CHARS = 120                # the longest name kept, as the home shows names
 BY = "user"                     # who gave it, as the `name` event says
 
 
@@ -38,9 +38,8 @@ def record(gatherer: str, channel: str, name: str) -> None:
     if not gatherer or not channel:
         raise NamingError("which actor?")
     event = {"type": "name", "payload": {"text": clean(name), "by": BY}}
-    from galaxia.agents.coordination import groups       # (it imports what imports this module)
     try:
-        writer.insert(home.galaxia(), groups.runs_under(gatherer), [event], {"channel": channel})
+        writer.insert(home.galaxia(), store_groups.runs_under(gatherer), [event], {"channel": channel})
     except (writer.NoLog, writer.NotWritten, ValueError) as exc:
         raise NamingError(str(exc)) from None
 

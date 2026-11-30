@@ -22,7 +22,7 @@ import sys
 import threading
 from typing import Any, Dict, Iterator, Optional, Sequence
 
-from galaxia.agents.log import data
+from galaxia.agents.model import status as status_words
 from galaxia.agents.runtime import actions, launch, migrating
 from galaxia.agents.state import live
 from galaxia.agents.view import agents as view_agents, home as view_home, home_index
@@ -57,7 +57,7 @@ class LifecycleCalls:
         parts.fallback = live.Fallback(parts.hub)
         self._follow_state()
         if parts.known is not None:                     # its agents all read once, now: a page's first read waits less
-            threading.Thread(target=lambda: data.home([], parts.known), name="ag-home-first", daemon=True).start()
+            threading.Thread(target=lambda: view_home.home([], parts.known), name="ag-home-first", daemon=True).start()
 
     def _follow_state(self) -> None:
         """`state` followed (galaxia/agents/state/follow.py), the follower each read of the home takes its agents' statuses
@@ -108,7 +108,7 @@ class LifecycleCalls:
         started = self.parts.sessions
         if started is not None and started.renames:
             started.rename_due(agent["channel"] for group in home["gatherers"] for agent in group["agents"]
-                               if agent.get("turn_over") and agent.get("status") not in (data.ASKING, data.RUNNING))
+                               if agent.get("turn_over") and agent.get("status") not in (status_words.ASKING, status_words.RUNNING))
 
     def start_options(self) -> Dict[str, Any]:
         return view_agents.start_options()

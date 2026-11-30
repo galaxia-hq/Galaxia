@@ -27,7 +27,7 @@ from galaxia.agents.api.local import app_events as local_app_events  # noqa: E40
 from application_layer.server import (access, app_agents, app_catalog, app_docs, app_host, app_schedules, livedocs,  # noqa: E402
                           server, task_links, tool_gateway)
 from galaxia.agents.coordination import groups  # noqa: E402
-from galaxia.agents.log import data
+from galaxia.agents.store import groups as store_groups
 from galaxia.agents.view import files  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
 from application_layer.server.app_backend import AppError, Instance  # noqa: E402
@@ -134,7 +134,7 @@ def insert(group, events, *, agent=None, properties=None, types=()):
     from galaxia.core.log import writer
     from galaxia.agents.model.types import plain
     from galaxia.agents.store import home
-    return writer.insert(home.galaxia(), groups.runs_under(group), list(events),
+    return writer.insert(home.galaxia(), store_groups.runs_under(group), list(events),
                          {**(properties or {}), **({"channel": agent} if agent else {})}, plain(list(types)))
 
 
@@ -167,7 +167,7 @@ class InsertTest(HomeBase):
         rung = []
         from galaxia.core.log import doorbell
         real = doorbell.ring
-        with unittest.mock.patch.object(groups, "runs_under", lambda g: "g" if g == "self:c1" else g), \
+        with unittest.mock.patch.object(store_groups, "runs_under", lambda g: "g" if g == "self:c1" else g), \
                 unittest.mock.patch.object(doorbell, "ring", lambda *a, **k: rung.append(a) or real(*a, **k)):
             rows = insert("self:c1", [{"type": "app_attached", "payload": {"n": 1}},
                                       {"type": "app_attached", "payload": {"n": 2}, "properties": {"by": "x"}}],
@@ -248,9 +248,9 @@ class TransitionalTest(unittest.TestCase):
 
     def test_each_answers_as_today_s_code_does(self):
         api = here()
-        with unittest.mock.patch.object(data, "gatherer_names", return_value=["g", "h"]):
+        with unittest.mock.patch.object(store_groups, 'gatherer_names', return_value=["g", "h"]):
             self.assertEqual(api.group_names(), ["g", "h"])
-        with unittest.mock.patch.object(groups, "runs_under", lambda g: "a" if g == "self:c1" else g):
+        with unittest.mock.patch.object(store_groups, "runs_under", lambda g: "a" if g == "self:c1" else g):
             self.assertEqual((api.runs_under("self:c1"), api.runs_under("g")), ("a", "g"))
         with unittest.mock.patch.object(sessions, "_has_calls", lambda g, c: (g, c) == ("g", "c1")):
             self.assertEqual((api.has_calls("c1", group="g"), api.has_calls("c2", group="g")), (True, False))

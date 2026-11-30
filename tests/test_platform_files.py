@@ -12,7 +12,8 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import chat_backend  # noqa: E402
-from galaxia.agents.log import data
+from galaxia.agents.store import log as agent_log
+from galaxia.agents.view import parts as view_parts
 from galaxia.agents.store import git_found
 from galaxia.agents.view import files, calls as readings  # noqa: E402
 from galaxia.agents.harnesses import shell  # noqa: E402
@@ -203,7 +204,7 @@ class FilesTest(unittest.TestCase):
         (one,), (other,) = got["commands"], direct["commands"]
         self.assertEqual({k: one[k] for k in ("text", "output", "files")}, {k: other[k] for k in ("text", "output", "files")})
         self.assertEqual(one["output"], "two\n")                          # what it printed, without codex's head
-        part, = [p for p in data.parts("tool_call", json.dumps({"type": "custom_tool_call", "call_id": "x1", "name": "exec",
+        part, = [p for p in view_parts.parts("tool_call", json.dumps({"type": "custom_tool_call", "call_id": "x1", "name": "exec",
                                                                 "input": SCRIPT}), None, harness="codex") if p["kind"] == "call"]
         self.assertEqual([c["name"] for c in part["calls"]], ["exec_command"])  # the Chat view titles it by its call
 
@@ -248,13 +249,13 @@ class FilesTest(unittest.TestCase):
         self.add(result("e2", "ok"), at="2026-10-24 09:05:01")
         self.add(call("r1", "Read", {"file_path": "/w/b.py"}), at="2026-10-24 09:06:00")
         self.add(result("r1", "x = 3"), at="2026-10-24 09:06:01")
-        since = data._seconds("2026-10-24 09:01:00")
+        since = agent_log.seconds("2026-10-24 09:01:00")
         got = chat_backend.changes("g", "c1", "/w/b.py", since, cwd="/w")["changes"]
         self.assertEqual([c["call"]["input"]["new_string"] for c in got], ["x = 3"])   # the edit since then; not the read
-        self.assertEqual((got[0]["asked"], got[0]["at"]), ("fix b", data._seconds("2026-10-24 09:05:00")))
-        both = chat_backend.changes("g", "c1", "/w/b.py", data._seconds("2026-10-24 08:59:00"), cwd="/w")["changes"]
+        self.assertEqual((got[0]["asked"], got[0]["at"]), ("fix b", agent_log.seconds("2026-10-24 09:05:00")))
+        both = chat_backend.changes("g", "c1", "/w/b.py", agent_log.seconds("2026-10-24 08:59:00"), cwd="/w")["changes"]
         self.assertEqual([c["call"]["input"]["new_string"] for c in both], ["x = 2", "x = 3"])
-        self.assertEqual(chat_backend.changes("g", "c1", "/w/b.py", data._seconds("2026-10-24 09:10:00"), cwd="/w")["changes"], [])
+        self.assertEqual(chat_backend.changes("g", "c1", "/w/b.py", agent_log.seconds("2026-10-24 09:10:00"), cwd="/w")["changes"], [])
 
     def test_what_the_agent_is_doing_while_its_turn_runs(self):
         self.add(asked("and now?"), thought(""))
