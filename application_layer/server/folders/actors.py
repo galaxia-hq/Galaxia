@@ -315,17 +315,24 @@ def folder(agents, sc: Asker, actor: str, do: str, name: str, to: str = "", grou
     return {**folders(agents, Asker(agents, actor)), **done}
 
 
-def new(agents, sc: Asker, actor: str, body: dict) -> dict:
+def new(agents, sc: Asker, actor: str, body: dict, ring: Ring) -> dict:
     """The agent layer's `new`, in the folder the asker names (module doc): the folder found, or made, first; the new
     actor filed in it by the id it is started under once started; its answer's actor given its folder."""
     folder_path = str(body.get("folder") or "") or None
     g, where = sc.where(folder_path or "", str(body.get("group") or "") or None)
-    target = in_groups.find_or_make(g, where) if where else None
+    if where:
+        with changing():
+            target = in_groups.find_or_make(g, where)
+    else:
+        target = None
     got = agents.actors_op(actor, "new", {**{k: v for k, v in body.items() if k != "folder"}, "group": g})
-    if target is None:
+    if target is None:                               # (started, its message typed: outside any change of the list)
         return got
     channel = got["actor"]["id"]
-    in_groups.file(g, [channel], target)
+    with changing():
+        in_groups.file(g, [channel], target)
+        coordinators.follow(agents)
+    ring()
     kept_of = sc.kept(g)
     view = {"saved": _kept_as({"channel": channel}, kept_of[0]) is not None,
             "folder": kept_of[1].get(channel), **got["actor"]}
@@ -358,7 +365,9 @@ def answer(agents, actor: str, op: str, body: dict, ring: Ring) -> dict:
     given = lambda k: text(k) or None                     # noqa: E731
     if op == "folders":
         return folders(agents, Asker(agents, actor))
-    if op in OWN or op == "new":
+    if op == "new":
+        return new(agents, Asker(agents, actor), actor, body, ring)
+    if op in OWN:
         with changing():
             sc = Asker(agents, actor)
             if op == "save":
@@ -371,15 +380,11 @@ def answer(agents, actor: str, op: str, body: dict, ring: Ring) -> dict:
                 refs = body.get("refs")
                 got = move(agents, sc, actor, [str(r) for r in refs] if isinstance(refs, list) else [],
                            text("folder"), given("group"))
-            elif op == "alone":
-                got = alone(agents, sc, actor, text("ref"))
             else:
-                got = new(agents, sc, actor, body)
-            try:
-                coordinators.follow(agents)
-            finally:
-                ring()
-            return got
+                got = alone(agents, sc, actor, text("ref"))
+            coordinators.follow(agents)
+        ring()                                       # (the change over: what a page reads then is whole)
+        return got
     got = agents.actors_op(actor, op, body)
     if op in ("list", "show"):
         _joined(got.get("gatherer") or "", got["actors"] if op == "list" else [got], agents.sessions())

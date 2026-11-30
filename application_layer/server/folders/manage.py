@@ -345,8 +345,7 @@ def answer(agents, body: dict, ring: Callable[[], None]) -> dict:
     with changing():
         got = manage(agents, body)
         if got.get("done"):
-            try:
-                coordinators.follow(agents)
-            finally:
-                ring()
+            coordinators.follow(agents)
+    if got.get("done"):
+        ring()                                       # (the change over: what a page reads then is whole)
     return got

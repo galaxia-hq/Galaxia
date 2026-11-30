@@ -31,27 +31,28 @@ def _optional(value):
     return None if value in (None, "") else _id(value)
 
 
-def _done(agents, ring: Ring) -> None:
-    """After a change: the coordinator agents' scopes as the tree has them now, and the pages told."""
-    try:
-        coordinators.follow(agents)
-    finally:
-        ring()
-
-
 class _Made:
-    """A change made, then `_done` -- also after one the list could not finish (PartlyDone); never after a refusal,
-    which changed nothing."""
+    """A change of the folders made whole (folders/__init__.py's `changing`), the coordinator agents' scopes set as
+    the tree has them after it (coordinators.py's `follow`), still inside it -- then, once it is over, every open page's
+    list rung. Also after one the list could not finish (PartlyDone); never after a refusal, which changed nothing."""
 
     def __init__(self, agents, ring: Ring):
         self.agents, self.ring = agents, ring
+        self.whole = changing()
 
     def __enter__(self):
+        self.whole.__enter__()
         return self
 
     def __exit__(self, kind, exc, tb):
-        if kind is None or issubclass(kind, PartlyDone):
-            _done(self.agents, self.ring)
+        made = kind is None or issubclass(kind, PartlyDone)
+        try:
+            if made:
+                coordinators.follow(self.agents)
+        finally:
+            self.whole.__exit__(None, None, None)
+            if made:
+                self.ring()
         return False
 
 
@@ -81,7 +82,7 @@ def group_change(agents, body: dict, ring: Ring) -> dict:
         raise ValueError("do what? plan, move, split, alone, new, merge_plan, merge, place, own or above")
     if do in ("own", "split") and folder is None:
         raise ValueError("which folder?")
-    with changing(), _Made(agents, ring):
+    with _Made(agents, ring):
         if do == "new":
             made = groups.make(agents, str(body.get("name") or ""), folder)
             return {"made": made, "titles": titles.stored(), "gatherer_folders": of_groups.stored()}
@@ -125,7 +126,7 @@ def folder_change(agents, body: dict, ring: Ring) -> dict:
     if do == "file" and not isinstance(body.get("channels"), list):
         raise ValueError("which actors? `channels`, a list")
     made, closing = None, {}
-    with changing(), _Made(agents, ring):
+    with _Made(agents, ring):
         if do == "new":
             made = in_groups.make(g, str(body.get("name") or ""), parent)
         elif do == "rename":
@@ -158,7 +159,7 @@ def groups_folder_change(agents, body: dict, ring: Ring) -> dict:
     if do == "file" and not isinstance(names, list):
         raise ValueError("which gatherers? `gatherers`, a list")
     made: Optional[int] = None
-    with changing(), _Made(agents, ring):
+    with _Made(agents, ring):
         if do == "new":
             made = of_groups.make(str(body.get("name") or ""), parent)
         elif do == "rename":
