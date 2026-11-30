@@ -182,7 +182,8 @@ class MergedHomeTest(unittest.TestCase):
         writers = lambda: {rel: sorted(w["channel"] for w in ws) for rel, ws in files.writers(["/w"], 0).items()}  # noqa: E731
         self.assertEqual(writers(), {"x.py": ["c1"], "z.py": ["c1", "c3"], "y.py": ["c1", "c2"], "out.txt": ["c2"],
                                      "gone.txt": ["c1"], "pic.png": ["c1", "c2"]})
-        with unittest.mock.patch.object(files, "GUESS_SPAN", -1.0):             # too far apart: each its own
+        from galaxia.utils.files import who                                       # the rule is the library's
+        with unittest.mock.patch.object(who, "GUESS_SPAN", -1.0):               # too far apart: each its own
             self.assertEqual(writers()["x.py"], ["c1", "c2", "c3"])
 
 class MergedAppsTest(MergedHomeTest):

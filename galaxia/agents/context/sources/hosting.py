@@ -111,12 +111,16 @@ class SourceHost:
             json.dump(r, fh)
         os.replace(tmp, self.record_path)
 
-    def _kept_token(self) -> str:
+    def _kept(self) -> dict:
         try:
             with open(self.record_path) as fh:
-                return str(json.load(fh).get("token") or "")
-        except (OSError, ValueError, AttributeError):
-            return ""
+                got = json.load(fh)
+            return got if isinstance(got, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def _kept_token(self) -> str:
+        return str(self._kept().get("token") or "")
 
     def ensure(self) -> None:
         client = self.h.client
@@ -299,6 +303,7 @@ class SourceHost:
         if not self.s.watches:
             return
         while not self.h.closed.is_set() and self.conn is c:
+            self.wake.clear()                            # (before reading: a row stored meanwhile wakes the wait below)
             moved = False
             for db, group in self.h.feed.dbs():
                 if db not in self.cursors:
@@ -310,7 +315,6 @@ class SourceHost:
                     self.cursors[db], moved = last, True
             if not moved:
                 self.wake.wait(LOOK)
-                self.wake.clear()
 
     def _hand(self, c: _Conn, events: List[dict]) -> bool:
         with c.lock:

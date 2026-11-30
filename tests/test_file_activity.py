@@ -15,6 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "application_layer", "sdk"))
 sys.path.insert(0, os.path.join(ROOT, "apps", "file_activity"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.view import parts as view_parts  # noqa: E402
@@ -368,11 +369,10 @@ class ChangedTest(unittest.TestCase):
             write(os.path.join(self.d, n), "x\n")
 
     def test_the_same_events_as_the_poller_s_call_by_call(self):
-        from ag.ag_pollers.file_changes import FileChangePoller
-        from ag.ag_interface import EventType
+        from file_poller_before import EventType, FileChangePoller      # ag's poller as it was (step 19)
         poller = FileChangePoller(self.d)
         poller.id = "file_changes"
-        types = [EventType("environment_update", id=7)]
+        types = [EventType("environment_update", 7)]
         changed = Changed()
         said = ["Look at a.py", "and src/b.py, .hidden/c.py and later.py", "nothing here", "notes.txt then later.py"]
         since, texts, out_poller, out_source = None, [], [], []

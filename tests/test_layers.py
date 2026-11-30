@@ -375,9 +375,8 @@ SUPERVISOR_UTILS = ("galaxia.utils.terminal", "galaxia.utils.processes")
 #: path an agent's launch settings name would be one too): the module it forwards to. Nothing in the tree imports one;
 #: each is deleted once the live platform has restarted what imports it (the entry's note).
 FORWARDERS = {
-    # the agent service's launches and the context server's ag servers' claims import it lazily: until the live
-    # update's `galaxia restart --agents --context --hooks --web` has run (step 20's second part deletes it)
-    os.path.join("ag", "ag_harness", "store", "processes.py"): "galaxia.utils.processes.recorded",
+    # (none now: step 20's second part deleted ag/ag_harness/store/processes.py, the live platform having run the
+    # first part's restart)
 }
 
 
@@ -510,6 +509,58 @@ class AgentPartsTest(unittest.TestCase):
             if "folders" in name or name in LIST_WORDS:
                 found.add((rel, name))
         self.assertOnly(found, FOLDERS_STILL_NAMED)
+
+
+#: What the agent layer may know of files (step 20): its view reads the file activity app's records (`file_touched`)
+#: and hands them on, a call's files read by the library (readings, who), and a call's words read for its line and its
+#: kind (shell: the view's work.py, codex's code-mode scripts in its facts) -- nothing makes a file record, watches a
+#: folder or tells a file's change: the app does (apps/file_activity/).
+FILES_READ_BY = {"galaxia.utils.files.readings": ("galaxia/agents/view/",), "galaxia.utils.files.who": ("galaxia/agents/view/",),
+                 "galaxia.utils.files.shell": ("galaxia/agents/view/", "galaxia/agents/harnesses/")}
+#: Where the agent layer names the app's records: its view (reading them), the store's list of record types, ag's
+#: records' list -- and ag's copy of an older gatherer's `_touches` as records, which step 21's home move folds away.
+FILE_RECORDS_NAMED_IN = ("galaxia/agents/view/", "galaxia/agents/store/log.py",
+                         "ag/integrations/tools/ag_orchestrator/records.py")
+FILES_STILL_MADE = {("ag/integrations/tools/ag_orchestrator/migrate.py", "galaxia.utils.files.touches")}
+AGENT_LAYER_PACKAGES = ("ag", os.path.join("galaxia", "agents"))
+
+
+class AgentFilesTest(unittest.TestCase):
+    """Nothing about files in the agent layer (step 20): the file activity app records what agents' calls did to files
+    and tells a conversation's files' changes; the agent layer reads its records through its view."""
+
+    assertOnly = LayersTest.assertOnly
+
+    def test_the_agent_layer_reads_a_call_s_files_by_the_library_in_its_view_alone(self):
+        found = set()
+        for package in AGENT_LAYER_PACKAGES:
+            for path in _files(package):
+                rel = os.path.relpath(path, ROOT)
+                for module in _imported(path):
+                    if not (module == "galaxia.utils.files" or module.startswith("galaxia.utils.files.")):
+                        continue
+                    places = FILES_READ_BY.get(module)
+                    if not (places and any(rel.startswith(p) for p in places)):
+                        found.add((rel, module))
+        self.assertOnly(found, FILES_STILL_MADE)
+
+    def test_no_poller_nor_file_record_is_made_in_the_agent_layer(self):
+        found = set()
+        for package in AGENT_LAYER_PACKAGES:
+            for path in _files(package):
+                rel = os.path.relpath(path, ROOT)
+                with open(path, encoding="utf-8") as fh:
+                    text = fh.read()
+                tree = ast.parse(text, path)
+                for n in ast.walk(tree):
+                    if isinstance(n, ast.ClassDef) and (n.name == "Poller" or n.name.endswith("Poller")):
+                        found.add((rel, n.name))
+                    if isinstance(n, ast.FunctionDef) and n.name in ("add_poller", "set_pollers", "gatherer_pollers",
+                                                                     "build_poller"):
+                        found.add((rel, n.name))
+                if "file_touched" in text and not rel.startswith(FILE_RECORDS_NAMED_IN):
+                    found.add((rel, "file_touched"))
+        self.assertOnly(found, {("ag/integrations/tools/ag_orchestrator/migrate.py", "file_touched")})
 
 
 class UtilsTest(unittest.TestCase):

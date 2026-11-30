@@ -22,7 +22,7 @@ class ApiTest(unittest.TestCase):
     def test_exports(self):
         self.assertEqual(ag.ag_harness.__all__,
                          ["ContextManager", "Event", "EventType", "Format", "AgFormat", "FORMAT", "AG", "is_ag",
-                          "LLM", "Poller", "Tokenizer",
+                          "LLM", "Tokenizer",
                           "Manager", "Policy", "Read", "Context", "TypeIds", "db_path"])
         from ag import ag_interface                                         # the contract defines no event type
         for name in ("TYPES", "USER_MESSAGE", "ENVIRONMENT_UPDATE_TYPE", "context_stream"):

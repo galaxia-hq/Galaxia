@@ -13,8 +13,9 @@
     AppError    a refusal: the tool call answers it as an error, a request with its status
 
 An app in the host's process is one of these directly; an app in its own process (galaxia_interface's protocol) is held
-by the host as one of these too (apps/process.py: ProcessApp). An app's pollers are not here: ag builds them in its own
-process from the manifest's [[pollers]] (manifest.Poller). Standard library and galaxia_app only."""
+by the host as one of these too (apps/process.py: ProcessApp). An app's context source is not here: the agent layer runs
+it (its manifest's [context_source], protocol 1.5; [[pollers]], read and run by nothing since). Standard library and
+galaxia_app only."""
 
 import base64
 import json

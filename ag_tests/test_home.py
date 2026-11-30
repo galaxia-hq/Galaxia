@@ -19,27 +19,7 @@ from ag.ag_harness import home as ag_home  # noqa: E402
 import codex_items as codex  # noqa: E402
 from ag.ag_harness.home import ConfigError, Home, gatherer_toml  # noqa: E402
 from ag.ag_harness.home.__main__ import main as cli  # noqa: E402
-from ag.ag_pollers import FileChangePoller  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
-
-TICKETS = '''
-from ag.ag_interface import Event, Poller
-
-
-class TicketPoller(Poller):
-    outputs = ("context_stream",)
-
-    def __init__(self, ticket, cwd=""):
-        self.ticket, self.cwd = ticket, cwd
-        self.name = f"tickets:{ticket}"
-
-    def poll(self, since, types):
-        type_id = next((t.id for t in types if t.name == "context_stream"), None)   # its own type, by name
-        if type_id is None:
-            return []
-        return [Event(type_id, {"stream": f"ticket {self.ticket}", "author": "pat", "text": "use the APAC numbers",
-                                "timestamp": 1790000000}, id=f"context_stream:ticket {self.ticket}:1790000000")]
-'''
 
 MINE = '''
 from ag.ag_interface.policy import Context, Policy
@@ -100,13 +80,11 @@ class RegistryTest(HomeBase):
         self.assertEqual(self.h.problems(), [])
 
     def test_plugins_and_variants(self):
-        self.plugin("tickets.py", TICKETS)
         self.plugin("mine.py", MINE)
         self.config('''
             [pollers.available.tickets]
             file = "tickets.py"
             class = "TicketPoller"
-            args = { ticket = "4123", cwd = "{cwd}" }
 
             [policies.available.pcm_small]
             class = "ag.ag_policies.proactive_context_manager:ProactiveContextManager"
@@ -121,26 +99,13 @@ class RegistryTest(HomeBase):
         policies, pollers = self.h.policies(), self.h.pollers()
         self.assertEqual((policies["pcm_small"].origin, policies["mine"].origin),
                          ("ag.ag_policies.proactive_context_manager:ProactiveContextManager", "mine.py:Everything"))
-        poller = self.h.build_poller(pollers["tickets"], "s", "/w")
-        self.assertEqual((type(poller).__name__, poller.ticket, poller.cwd), ("TicketPoller", "4123", "/w"))
-        self.assertEqual(poller.id, "tickets")                                   # its name in the catalog
-        self.assertIsNone(self.h.build_poller(pollers["tickets"], "s", None))   # needs a cwd the request lacks
+        self.assertEqual(sorted(pollers), ["file_changes", "tickets"])          # names alone: nothing loaded (step 20)
         small = self.h.build_policy(policies["pcm_small"], {})
         self.assertEqual((small.name, small.config.min_context_tokens), ("proactive_context_manager", 5))
         self.assertEqual((small.jobs.factory, small.jobs.paths[-1]), ("ag.ag_harness.home:manager", self.h.plugins))
         self.assertIsNotNone(small.tokenizer)                                        # given by the home
         mine = self.h.build_policy(policies["mine"], {"depth": 3})
         self.assertEqual((mine.name, mine.options), ("everything", {"depth": 3}))   # the gatherer's options win
-
-    def test_a_poller_without_outputs_is_refused(self):
-        self.plugin("silent.py", "from ag.ag_interface import Poller\n\n"
-                    "class Silent(Poller):\n    def poll(self, since, types):\n        return []\n")
-        self.config('''
-            [pollers.available.silent]
-            file = "silent.py"
-            class = "Silent"
-        ''')
-        self.assertIn("declares no outputs", "\n".join(self.h.problems()))
 
     def test_problems_are_named(self):
         self.config('''
@@ -162,8 +127,7 @@ class RegistryTest(HomeBase):
             class = "ag.ag_policies.proactive_context_manager:ProactiveContextManager"
         ''', replace=True)
         problems = "\n".join(self.h.problems())
-        self.assertIn("nope.py does not exist", problems)
-        self.assertIn("no NoSuchPoller in ag.ag_pollers", problems)
+        self.assertNotIn("nope.py", problems)                                    # a poller's class: never loaded now
         self.assertIn("[pollers] default names missing", problems)
 
     def test_a_policy_names_no_pollers(self):
@@ -216,29 +180,6 @@ class GathererTest(HomeBase):
         with self.assertRaises(ConfigError):
             self.h.gatherer("never", create=False)
 
-    def test_pollers_follow_the_gatherer_file(self):
-        self.plugin("tickets.py", TICKETS)
-        self.config('''
-            [pollers.available.tickets]
-            file = "tickets.py"
-            class = "TicketPoller"
-            args = { ticket = "9" }
-        ''')
-        first = self.h.gatherer_pollers("demo", "/w")
-        self.assertEqual([type(p) for p in first], [FileChangePoller])
-        self.assertIs(self.h.gatherer_pollers("demo", "/w"), first)             # not remade while nothing changed
-        cfg = self.h.gatherer("demo")
-        cfg.pollers = ["file_changes", "tickets"]
-        self.h.write_gatherer(cfg)
-        os.utime(cfg.path, (os.path.getmtime(cfg.path) + 5,) * 2)
-        self.assertEqual([type(p).__name__ for p in self.h.gatherer_pollers("demo", "/w")],
-                         ["FileChangePoller", "TicketPoller"])
-        cfg.pollers = ["nobody"]
-        self.h.write_gatherer(cfg)
-        os.utime(cfg.path, (os.path.getmtime(cfg.path) + 10,) * 2)
-        with self.assertRaises(ConfigError):
-            self.h.gatherer_pollers("demo", "/w")
-
     def test_a_gatherer_keeps_its_policy(self):
         manager = codex.CodexItems(self.h.manager("demo"))
         manager.init("demo")
@@ -263,147 +204,7 @@ class GathererTest(HomeBase):
 
     def test_the_module_functions(self):
         self.assertIsInstance(ag_home.manager("s1"), Manager)
-        self.assertEqual([type(p) for p in ag_home.pollers("s1", "/w")], [FileChangePoller])
-
-
-class PluginEndToEndTest(HomeBase):
-    """A user's own poller, registered in config.toml and chosen by a
-    gatherer, feeds the policy through the manager."""
-
-    def test_a_plugin_poller_s_message_reaches_the_context(self):
-        self.plugin("tickets.py", TICKETS)
-        self.config('''
-            [pollers.available.tickets]
-            file = "tickets.py"
-            class = "TicketPoller"
-            args = { ticket = "4123" }
-        ''')
-        self.assertEqual(cli(["new", "demo", "--policy", "proactive_context_manager", "--poller", "tickets"]), 0)
-        manager = codex.CodexItems(ag_home.manager("demo"))
-        manager.set_pollers(ag_home.pollers("demo", None))
-        manager.init("demo")
-        row = manager.insert("demo", {"type": "message", "role": "user", "id": "u1",
-                                      "content": [{"type": "input_text", "text": "which numbers?"}]}, channel_id="t")
-        texts = [t for t in (codex.text(i) for i in manager.read("demo", row, channel_id="t"))
-                 if not t.startswith("About this context, from the gatherer.")]               # the gatherer guide
-        self.assertEqual(texts[0], "which numbers?")
-        self.assertIn("Message in ticket 4123 from pat", texts[1])
-        conn = sqlite3.connect(paths.db_path("demo"))
-        self.assertEqual(conn.execute("SELECT p_channel FROM events WHERE event_id LIKE 'context_stream:%'")
-                         .fetchall(), [(None,)])                              # in the pool: every thread's
-        conn.close()
-
-
-def tickets_source(root: str) -> dict:
-    """A poller source (POLLER_SOURCES) as a platform's would be: the pollers of the apps installed in the home, here
-    the one app whose folder holds its poller."""
-    folder = os.path.join(root, "tickets_app")
-    if not os.path.exists(os.path.join(folder, "inbox.py")):
-        return {}
-    return {"tickets_app": {"tickets_app.inbox": {"class": "TicketPoller", "args": {"ticket": "77"},
-                                                  "file": os.path.join(folder, "inbox.py")}}}
-
-
-class AppPollerTest(HomeBase):
-    """The pollers a package installed beside ag adds (its entry point of POLLER_SOURCES; an app's, say): entries of
-    ag's own catalog, as `<owner>.<name>`, built as any is and checked against the policy as any is; run by every
-    gatherer, once."""
-
-    def setUp(self):
-        super().setUp()
-        folder = os.path.join(self.root, "tickets_app")
-        os.makedirs(folder)
-        with open(os.path.join(folder, "inbox.py"), "w") as fh:
-            fh.write(TICKETS)
-        sources = mock.patch.object(ag_home, "poller_sources", return_value=[("tickets", tickets_source)])
-        sources.start()
-        self.addCleanup(sources.stop)
-
-    def run_with(self, line: str):
-        cfg = self.h.gatherer("demo")
-        with open(cfg.path) as fh:
-            text = fh.read()
-        with open(cfg.path, "w") as fh:                                     # before [options]: a top-level key
-            fh.write(line + "\n" + text)
-        os.utime(cfg.path, (os.path.getmtime(cfg.path) + 5,) * 2)
-        return [type(p).__name__ for p in self.h.gatherer_pollers("demo", "/w")]
-
-    def test_an_app_s_poller_is_in_the_catalog_under_its_app_s_name(self):
-        self.h.ensure()
-        spec = self.h.pollers()["tickets_app.inbox"]
-        self.assertEqual((spec.cls, spec.args), ("TicketPoller", {"ticket": "77"}))
-        self.assertEqual(spec.file, os.path.join(self.root, "tickets_app", "inbox.py"))
-        self.assertEqual(self.h.problems(), [])
-
-    def test_every_gatherer_runs_an_installed_app_s_pollers_once(self):
-        self.h.ensure()
-        self.assertEqual(self.pollers(), ["FileChangePoller", "TicketPoller"])     # installed: on in every gatherer
-        cfg = self.h.gatherer("demo")
-        cfg.pollers = [*cfg.pollers, "tickets_app.inbox"]                         # named too: still run once
-        self.h.write_gatherer(cfg)
-        os.utime(cfg.path, (os.path.getmtime(cfg.path) + 10,) * 2)
-        self.assertEqual(self.pollers(), ["FileChangePoller", "TicketPoller"])
-        cfg.pollers = [p for p in cfg.pollers if p != "tickets_app.inbox"]
-        self.h.write_gatherer(cfg)
-        os.utime(cfg.path, (os.path.getmtime(cfg.path) + 20,) * 2)
-        os.remove(os.path.join(self.root, "tickets_app", "inbox.py"))     # gone from the source: built again, without
-        self.assertEqual(self.pollers(), ["FileChangePoller"])
-
-    def test_a_gatherer_toml_s_old_apps_key_is_ignored(self):
-        self.h.ensure()
-        self.assertEqual(self.run_with('apps = []'), ["FileChangePoller", "TicketPoller"])
-        self.assertNotIn("apps", gatherer_toml(self.h.gatherer("demo")))
-
-    def pollers(self):
-        return [type(p).__name__ for p in self.h.gatherer_pollers("demo", "/w")]
-
-    def test_its_message_reaches_the_context_as_any_poller_s(self):
-        self.assertEqual(cli(["new", "demo", "--policy", "proactive_context_manager", "--poller", "tickets_app.inbox"]), 0)
-        manager = codex.CodexItems(ag_home.manager("demo"))
-        manager.set_pollers(ag_home.pollers("demo", None))
-        manager.init("demo")
-        row = manager.insert("demo", {"type": "message", "role": "user", "id": "u1",
-                                      "content": [{"type": "input_text", "text": "which numbers?"}]}, channel_id="t")
-        texts = [t for t in (codex.text(i) for i in manager.read("demo", row, channel_id="t"))
-                 if not t.startswith("About this context, from the gatherer.")]
-        self.assertIn("Message in ticket 77 from pat", texts[1])
-
-
-class PollerSourcesTest(unittest.TestCase):
-    """POLLER_SOURCES read as importlib.metadata finds an installed package's entry points: a package of the test's own,
-    its dist-info on sys.path."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        info = os.path.join(self.tmp.name, "tickets_platform-1.0.dist-info")
-        os.makedirs(info)
-        with open(os.path.join(info, "METADATA"), "w") as fh:
-            fh.write("Metadata-Version: 2.1\nName: tickets-platform\nVersion: 1.0\n")
-        with open(os.path.join(self.tmp.name, "tickets_platform.py"), "w") as fh:
-            fh.write("def pollers(root):\n    return {'tickets_app': {'tickets_app.inbox': {'class': 'TicketPoller', "
-                     "'file': root + '/inbox.py'}}}\n")
-        self.info = info
-        sys.path.insert(0, self.tmp.name)
-        self.addCleanup(sys.path.remove, self.tmp.name)
-        self.addCleanup(sys.modules.pop, "tickets_platform", None)
-        self.addCleanup(setattr, ag_home, "_sources", None)
-
-    def entry(self, value: str):
-        with open(os.path.join(self.info, "entry_points.txt"), "w") as fh:
-            fh.write(f"[{ag_home.POLLER_SOURCES}]\ntickets = {value}\n")
-        ag_home._sources = None
-
-    def test_an_installed_package_s_source_is_asked_for_the_home_s(self):
-        self.entry("tickets_platform:pollers")
-        got = Home(self.tmp.name).app_pollers()
-        self.assertEqual(got, {"tickets_app": {"tickets_app.inbox": {"class": "TicketPoller",
-                                                                     "file": self.tmp.name + "/inbox.py"}}})
-
-    def test_a_source_that_does_not_load_is_said(self):
-        self.entry("tickets_platform:no_such")
-        with self.assertRaisesRegex(ConfigError, "poller source 'tickets'.*does not load"):
-            Home(self.tmp.name).app_pollers()
+        self.assertFalse(hasattr(ag_home, "pollers"))                         # nothing builds pollers (step 20)
 
 
 class CliTest(HomeBase):

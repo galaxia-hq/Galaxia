@@ -518,7 +518,21 @@ class RealServerTest(ProxyBase):
 
     async def asyncSetUp(self):
         await super().asyncSetUp()
+        from files_source import FilesChanged                  # a file's change told: the app's source (step 20)
+        self.saved_home = os.environ.get("GALAXIA_HOME")
+        os.environ["GALAXIA_HOME"] = self.tmp.name             # the servers' Galaxia home: the source's record in it
+        self.source = FilesChanged(self.tmp.name)
         await self.start(codex_ag.CodexContextManager(log=self.log))
+
+    async def asyncTearDown(self):
+        try:
+            await super().asyncTearDown()
+        finally:
+            self.source.stop()
+            if self.saved_home is None:
+                os.environ.pop("GALAXIA_HOME", None)
+            else:
+                os.environ["GALAXIA_HOME"] = self.saved_home
 
     def database(self, gatherer):
         return os.path.join(self.home, "gatherers", gatherer, "context.db")

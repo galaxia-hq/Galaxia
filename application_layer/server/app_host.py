@@ -9,7 +9,8 @@ app: what it knows of one is its manifest.
                     against the app's manifest
     Bound           the Host (app_backend.py's) an app's backend is given: the same operations, for its own instances only
 
-Where apps are found is the installer's `finding` (AG_APPS_PATH, <home>/apps/), as ag finds their pollers. An app
+Where apps are found is the installer's `finding` (AG_APPS_PATH, <home>/apps/), as the agent layer finds their context
+sources. An app
 whose manifest can't be read is `broken`, with why, and nothing else. What the host keeps of an app is in its folder of
 the home, <home>/apps/<name>/ (finding's `apps_dir`): its data folder (data/: installing.py's `data_folder`,
 taking over what it kept in <home>/apps/<name>/data before), its process's log (apps/process.py), its agent's folder.
@@ -203,7 +204,7 @@ class AppHost:
     # -- the apps
 
     def find(self) -> Dict[str, List[str]]:
-        """The apps found (the installer's `finding`: where ag finds their pollers too), read again: an app already running
+        """The apps found (the installer's `finding`: where the agent layer finds their context sources too), read again: an app already running
         from the same folder, whose manifest is the same, is kept as it is. One no longer found (uninstalled) or
         changed (updated) has its backend stopped, and its instances put aside -- their records stay, so an app
         installed again finds its instances as they were: each gatherer's records are read again for it. -> the

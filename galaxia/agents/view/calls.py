@@ -21,17 +21,17 @@ are the reader's.
 What git did to files in any of the gatherer's sessions (`_git`) is read once a touch is read with its call's
 reading (`touch_reading`), and kept: in memory, by the database's file, and on disk (git_found.py).
 """
-import functools
 import os
 import re
-import tempfile
 import threading
 from typing import Dict, List, Optional
 
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Shape, ToolCall
-from galaxia.utils.files.shell import (
-    GLOB, GREP_PATH_LINE, READ_LINE, _patch_files, _resolve, runs_git, shell_changes, shell_reads, worktrees_added)
+from galaxia.utils.files import readings
+from galaxia.utils.files.readings import (  # noqa: F401 - the library's reading of a call's files, as the view hands it on
+    CHANGES, TEMPORARY, TOUCH_ID, command, says_writes, shown, temporary, view)
+from galaxia.utils.files.shell import _resolve, runs_git, worktrees_added
 
 from galaxia.agents.state import records as agent_records
 from galaxia.agents.store import log as agent_log
@@ -44,39 +44,6 @@ from galaxia.core.log import query  # the log's read schema: direct reads (step 
 COMMAND_OUTPUT = 4000      # the most of a command's output sent
 
 
-def view(part: dict) -> dict:
-    """How a call is shown, as its harness's rules read it (data.parts' `view`: harness_kit's ToolCall.view); {} where
-    no rules read it."""
-    v = part.get("view")
-    return v if isinstance(v, dict) else {}
-
-
-def command(part: dict) -> tuple:
-    """A shell call's command and the directory it runs in (None: the session's), as its harness's rules read it; ("",
-    None) for any other call."""
-    v = view(part)
-    if v.get("shape") != Shape.SHELL:
-        return "", None
-    return str(v.get("command") or ""), v["cwd"] if isinstance(v.get("cwd"), str) and v["cwd"] else None
-
-
-def shown(result: Optional[dict]) -> str:
-    """A call's output as it printed it: its harness's own lines about the run taken off (data.parts' `shown`)."""
-    result = result or {}
-    return str(result.get("shown", result.get("text")) or "")
-
-
-def _temporary_roots() -> tuple:
-    roots = set()
-    for r in ("/tmp", "/private/tmp", "/var/tmp", "/var/folders", tempfile.gettempdir(), os.environ.get("TMPDIR") or ""):
-        if r:                                                          # macOS's /tmp is /private/tmp: named
-            roots |= {os.path.normpath(r), os.path.realpath(r)}        # either way, on any system
-    return tuple(sorted(roots))
-
-
-TEMPORARY = _temporary_roots()   # the temporary folders: /tmp, macOS's per-user /var/folders/..., $TMPDIR
-
-
 def _harness_folders() -> tuple:
     """Every harness's own folders and files (harness_kit's `own_folders`), as given and resolved."""
     return tuple(sorted({p for h in harnesses.HARNESSES.values() for f in h.own_folders()
@@ -87,40 +54,14 @@ def _harness_folders() -> tuple:
 HARNESS_FOLDERS = _harness_folders()
 
 
+def ags(path: str) -> bool:
+    """Whether `path` is in a folder whose changes are no call's unless a call says it writes the file (the library's
+    rule, rules.json): Galaxia's home -- the one this view's store is in -- ~/.claude, ~/.codex."""
+    return readings.ags(path, os.path.dirname(paths.HOME))
+
+
 def under(path: str, roots) -> bool:
     return any(path == r or path.startswith(r.rstrip("/") + "/") for r in roots)
-
-
-def ags(path: str) -> bool:
-    """Whether `path` is in ag's home (<Galaxia's home>/ag: the store's home.HOME), whose files ag itself writes as
-    calls run: its databases at every model call, its logs."""
-    return _ags(path, paths.HOME)
-
-
-@functools.lru_cache(maxsize=16384)
-def _ags(path: str, home: str) -> bool:
-    """`ags`, worked out once a path and home: a long turn's calls touch the same files again and again."""
-    return under(path, {home, os.path.realpath(home)})
-
-
-def says_writes(part: dict, cwd: str) -> set:
-    """The files a call says it changes, as its harness's rules show it (its view): a write's or an edit's file, a
-    patch's, or a shell command's that says so."""
-    v = view(part)
-    shape = v.get("shape")
-    if shape == Shape.SHELL:
-        line, workdir = command(part)
-        return {p for p, _, _ in shell_changes(line, _resolve(workdir, cwd) if workdir else cwd)[0]}
-    if shape in (Shape.WRITE, Shape.EDIT):
-        return {_resolve(v["path"], cwd)} if isinstance(v.get("path"), str) and v["path"] else set()
-    if shape == Shape.PATCH:
-        return {_resolve(p, cwd) for p, _, _ in _patch_files(str(v.get("patch") or ""))}
-    return set()
-
-
-def temporary(path: str) -> bool:
-    """Whether `path` is in a temporary folder: a scratchpad's, a test's -- not the work itself."""
-    return under(path, TEMPORARY)
 
 
 # ------------------------------------------------------------------ a call in a line
@@ -208,107 +149,30 @@ def opened(rules, part: dict, result: Optional[dict]) -> List[tuple]:
     return out
 
 
-def _own(part: dict, cwd: str) -> dict:
-    """What one call (not a script) says it does to files, its paths read from `cwd` (call_reading's doc)."""
-    v = view(part)
-    shape = v.get("shape")
-    out: dict = {"label": label(part, cwd)}
-    if shape == Shape.READ and isinstance(v.get("path"), str) and v["path"]:
-        out["read"] = _resolve(v["path"], cwd)
-    elif shape in (Shape.WRITE, Shape.EDIT, Shape.PATCH):
-        edits = []                                              # [path, old (None: the whole file), new, whole?]
-        if shape == Shape.WRITE:
-            edits.append((v.get("path"), None, str(v.get("content") or ""), True))
-        elif shape == Shape.EDIT:
-            for e in v.get("edits") or []:
-                edits.append((v.get("path"), str(e.get("old") or ""), str(e.get("new") or ""), False))
-        else:                                                   # a patch: each file's hunks
-            for path, how, hunks in _patch_files(str(v.get("patch") or "")):
-                if how == "add":
-                    edits.append((path, None, "\n".join(line for _, new in hunks for line in new), True))
-                else:
-                    for old, new in hunks:
-                        edits.append((path, "\n".join(old), "\n".join(new), False))
-        out["edits"] = [[_resolve(p, cwd), old, new, whole] for p, old, new, whole in edits if isinstance(p, str) and p]
-    elif shape == Shape.SEARCH:
-        out["search"] = _resolve(str(v.get("path") or "."), cwd)
-    line, workdir = command(part)
-    if shape == Shape.SHELL:
-        here = _resolve(workdir, cwd) if workdir else cwd
-        changes, _ = shell_changes(line, here)
-        reads, _ = shell_reads(line, "", here)                      # (what it reads while no output came yet)
-        out["shell"] = {"here": here, "changes": [[p, how, list(what) if how == "pairs" else what]
-                                                   for p, how, what in changes if not GLOB.search(p)],
-                        "reads": [[p, how, n, got] for p, how, n, got in reads if not GLOB.search(p)]}
-    if runs_git(line):
-        out["git"] = True
-    if "worktree" in line:
-        trees = worktrees_added(line, _resolve(workdir, cwd) if workdir else cwd)
-        if trees:
-            out["trees"] = sorted({p for t in trees for p in (t, os.path.realpath(t))})
-    writes = says_writes(part, cwd)
-    if writes:
-        out["writes"] = sorted(writes)
-    return out
+def _labelled(reading: dict, part: dict, cwd: str) -> dict:
+    """A reading of a call (the library's) with each call's line in it (`label`), as the view has always handed it."""
+    if "inner" in reading:
+        for q in reading["inner"]:
+            q["files"] = {"label": label(q, cwd), **q["files"]}
+    return {"label": label(part, cwd), **reading}
 
 
 def call_reading(part: dict, cwd: str, rules) -> dict:
     """What a call says it does to files, its paths read from `cwd` (the session's directory, as the reader names it):
-    {label (`label` from `cwd`), read (a Read's file), edits ([[path, old, new, whole]]: a write's, an edit's, a
-    patch's), search (a search's folder), shell ({here, changes: utils' shell.py's shell_changes, [[path, how,
-    what]], a pattern's left out; reads: its shell_reads with no output yet}), git (it runs git so as to change a
-    checkout's files), trees (the work trees it adds), writes (the files it says it changes)} -- and a script's calls
-    (codex's code mode), each read as itself: `inner` [{id, name, input, view, action, files}], none yet with its
-    result."""
-    got = opened(rules, part, None)
-    if len(got) == 1 and got[0][0] is part:
-        return _own(part, cwd)
-    return {"label": label(part, cwd),
-            "inner": [{**{k: q.get(k) for k in ("id", "name", "input", "view", "action")}, "files": _own(q, cwd)}
-                      for q, _ in got]}
-
-
-def _found(part: dict, result: dict, cwd: str) -> dict:
-    """What one call's result says of the files (result_reading's doc)."""
-    v = view(part)
-    shape = v.get("shape")
-    error = bool(result.get("error"))
-    text = result.get("text") or ""
-    out: dict = {}
-    if shape == Shape.READ:
-        out["lines"] = [] if error else [[int(m.group(1)), m.group(2)] for m in map(READ_LINE.match, text.split("\n")) if m]
-    elif shape == Shape.SHELL:
-        line, workdir = command(part)
-        here = _resolve(workdir, cwd) if workdir else cwd
-        found, _ = shell_reads(line, "" if error else shown(result), here)
-        out["reads"] = [[p, how, n, got] for p, how, n, got in found if not GLOB.search(p)]
-    elif shape == Shape.SEARCH:
-        root = _resolve(str(v.get("path") or "."), cwd)
-        hits = []
-        for line in text.split("\n") if not error else []:
-            m = GREP_PATH_LINE.match(line)
-            if m:
-                hits.append([_resolve(m.group(1), root), int(m.group(2)), m.group(3)])
-            elif line.strip().startswith("/") and " " not in line.strip():
-                hits.append([_resolve(line.strip(), root), None, None])
-        out["hits"] = hits
-    return out
+    galaxia/utils/files/readings.py's `call_reading` -- a script's calls (codex's code mode) split by its harness's
+    rules (`opened`) -- with each call's line (`label`)."""
+    return _labelled(readings.call_reading(part, cwd, opened(rules, part, None)), part, cwd)
 
 
 def result_reading(part: dict, call: Optional[dict], cwd: str, rules) -> dict:
-    """What a call's result (`part`) says of the files, by its call (`call`: its part, as call_reading reads it):
-    {lines (a Read's numbered lines, [[n, text]]), reads (a command's: utils' shell.py's shell_reads, [[path, how,
-    n, got]]), hits (a search's: [[path, n, text]], n None for a file listed by name)} -- and a script's calls each
-    with its own result (`inner`: [{id, name, input, view, action, files, result: {text, error, printed} or None,
-    found}], `found` what that result says)."""
+    """What a call's result (`part`) says of the files, by its call (`call`): the library's `result_reading`, a
+    script's calls each with its own result (`opened`), each inner call with its line (`label`)."""
     if call is None:
         return {}
-    got = opened(rules, call, part)
-    if len(got) == 1 and got[0][0] is call:
-        return _found(call, part, cwd)
-    return {"inner": [{**{k: q.get(k) for k in ("id", "name", "input", "view", "action")}, "files": _own(q, cwd),
-                       "result": None if r is None else {k: r.get(k) for k in ("text", "error", "printed")},
-                       "found": {} if r is None else _found(q, r, cwd)} for q, r in got]}
+    got = readings.result_reading(call, part, cwd, opened(rules, call, part))
+    for q in got.get("inner") or ():
+        q["files"] = {"label": label(q, cwd), **q["files"]}
+    return got
 
 
 # ------------------------------------------------------------------ what git did, as ag's hook found it
@@ -341,9 +205,6 @@ def _git_take(got: dict, f) -> None:
         got["trees"].append({"root": path, "call": cid, "at": at})
 
 
-#: ag's hook's id of a file touched (file_touches' `touched`): the call, how, the file -- what `_git`'s first read of a
-#: database reads its touches by, from the index of ids alone (`_git_far`), not their records.
-TOUCH_ID = re.compile(r"^file_touched:(.*?):(read|hit|created|modified|deleted|-):(.*)$", re.S)
 #: Rows `_git` reads on by their records, as before; more (a database read first, or long unread): by the touches' ids.
 GIT_FAR = 50_000
 NO_GIT = {"calls": {}, "changed": {}, "trees": []}
@@ -408,16 +269,6 @@ def _git_calls(conn, call: int, last: int, top: int) -> list:
     return out
 
 
-def _git_tree(raw, cid, path, how) -> Optional[str]:
-    """The root of the work tree a touch (its record `raw`) found made, by the `.git` file created there; else None."""
-    t = agent_log.parsed(raw) if raw else None
-    lines = t["detail"].get("lines") if isinstance(t, dict) and isinstance(t.get("detail"), dict) else None
-    if lines and how == "created" and cid and isinstance(path, str) and path.endswith("/.git") \
-            and str(lines[0]).startswith("gitdir: "):
-        return path[:-len("/.git")]
-    return None
-
-
 def _git_near(conn, touch: int, last: int, top: int, calls: Dict[str, int]) -> list:
     """What git did as found in the files touched of rows `last` to `top`, read by their records -- `calls`, those that
     ran git, by the row each was found at: [git_found.Found]."""
@@ -430,7 +281,7 @@ def _git_near(conn, touch: int, last: int, top: int, calls: Dict[str, int]) -> l
         at, session = agent_log.seconds(inserted), session or ""
         if calls.get(cid, row_id) < row_id and how in ("created", "modified", "deleted") and isinstance(at_path, str):
             out.append((row_id, git_found.CHANGED, cid, at, session, at_path, how))
-        root = _git_tree(gitdir, cid, at_path, how)
+        root = readings.git_tree(gitdir, cid, at_path, how)
         if root is not None:
             out.append((row_id, git_found.TREE, cid, at, session, root, None))
     return out
@@ -472,14 +323,10 @@ def _git_far(conn, touch: int, last: int, top: int, calls: Dict[str, int]) -> Op
             at = agent_log.seconds(inserted)
             if changed:
                 out.append((row_id, git_found.CHANGED, cid, at, session, path, how))
-            root = _git_tree(raw, cid, path, how) if tree else None
+            root = readings.git_tree(raw, cid, path, how) if tree else None
             if root is not None:
                 out.append((row_id, git_found.TREE, cid, at, session, root, None))
     return out
-
-
-#: How changes are told by a touch (file_touches' `how`): what changes a file.
-CHANGES = ("created", "modified", "deleted")
 
 
 def worktrees(conn, channel: str, cwd: str, harness: Optional[str]) -> frozenset:

@@ -3666,6 +3666,78 @@ As built (step 20, its second part, phase 2: FILE ACTIVITY an app -- it records 
   calls recorded once, every call's change credited, notices 70 of 70; the window's echo and new agent, the restart
   1.2 s, the supervisor and the agent's process the same, sessions, reach and the Sidebar's home the same, AgentAPI 6.
 
+As built (step 20, its second part, phase 3: pollers removed, nothing about files in the agent layer, the forwarder gone):
+
+- *Pollers removed*: ag's Poller interface (ag_interface/poller.py), its file poller (ag/ag_pollers/), the manager's
+  polling (`poll`, `add_poller`, `set_pollers`, its marks' locks: a read asks its context sources alone), the server's
+  `pollers` (`with_sources`), the home's building of pollers (`poller_class`, `build_poller`, `gatherer_pollers`,
+  `app_pollers` and the entry point `ag.pollers`: pyproject.toml's, finding.py's `ag_pollers`). What stays until step
+  21's settings move, as data: config.toml's [pollers] (a catalog of names, file_changes; `default`, what a new group
+  lists) and a group's `pollers` in gatherer.toml -- which say whether the group has the first party sources on by
+  default (found.py's `on_in`) -- so `ag --poller`, `ag home new`, the Settings app's checkboxes and config.defaults
+  keep working, with no class loaded; the manifest's [[pollers]] read and run by nothing, so a 1.x manifest stays
+  valid. tests/file_poller_before.py keeps ag's file poller as it was, the reference files_changed is checked against.
+- *Nothing about files in the agent layer*: what a call's words say of files is the library's -- galaxia/utils/files/
+  readings.py (`call_reading`, `result_reading`, `says_writes`, `temporary`, `ags`, `git_tree`, TOUCH_ID: view/
+  calls.py's file half, moved, a script's split by its harness's rules handed in) and who.py (who changed which
+  files lately: view/files.py's rules, moved) -- the view reads the app's records and the calls' parts, hands them to
+  the library, and puts each call's line (`label`) back in. `ags` (Chat leaves a change there out unless the call
+  says it writes it) is rules.json's: Galaxia's home -- the store's, all of it, not ag's alone -- ~/.claude, ~/.codex.
+  tests/test_layers.py's AgentFilesTest: the agent layer (ag/, galaxia/agents/) imports of galaxia.utils.files only
+  readings and who in its view and shell in its view and harnesses (a call's line and kind; codex's scripts); no
+  class is a Poller, no function builds one; `file_touched` is named only where records are read (the view, the
+  store's list, ag's records' list) -- ag's copy of an older gatherer's `_touches` (migrate.py) the one exception,
+  which step 21's home move folds away. The git cache (store/git_found.py) stays the view's: a cache of what it read.
+- *The forwarder* ag/ag_harness/store/processes.py deleted, and its FORWARDERS entry (the live platform ran the first
+  part's restart).
+- *A source updated*: taken back as it runs -- an update of the app's code applies when its process starts again
+  (the supervisor's restart of `source-<app>`, or a crash). Restarting it on an update was tried (a fingerprint of
+  its code in its record; the rows of the last 30 s handed again) and left out: rehearsed through phase 3's update,
+  the calls in flight came out as "changed nothing" (the new process has no watcher history of them) and one notice
+  was lost (69 of 70: its baseline is the files as they are on starting). Restarting a source well needs a hand-over:
+  pending checks finished at `stopping`, Changed's baseline kept in its data folder -- step 21.
+- *An agent's first call*: the watcher is made when the app starts; the host's feed no longer loses a wake that came
+  while it read (it cleared the wake after its wait). A folder is watched once its events come from the log, not from
+  the source's ask: watchdog starting a folder's FSEvents stream holds the GIL, 50 ms to 1.1 s (the first), which made
+  the ask's answer late (ag's end-to-end notice tests failed with it). Still: FSEvents delivered a fresh
+  watch's first change 1.5-3 s late on the loaded test machine (measure/wfirst.py), past SETTLE (0.3 s) -- in the old
+  hook as here -- so a Bash call's change to a file it does not name, on an agent's first call, may go uncredited;
+  later calls are not affected. Left as it was (same window as before).
+- *ag's end-to-end notice tests* (test_server's, the codex hook's RealServerTest) run the app's source for their home
+  (ag_tests/files_source.py): a file the conversation names changed between two calls, the next call told -- through
+  the real server, its Asker and the source process.
+- *Checked, old (origin/main) vs new, what readers see* -- on the live copy (3.7 GB, 182,981 file records): Chat's
+  Files view as Chat's backend reads it (AgentAPI's `events` in each session's folder: every call's and result's
+  `files`, every touch's `reading`), the 40 sessions with most records, 123,749 events: the same but 826 touches of
+  files in ~/.claude (755 modified, 68 created, 3 deleted), whose `reading` now says `ags` -- the user's choice 2:
+  Chat no longer shows them as the call's unless it says it writes the file (live, files in ~/.galaxia outside ag/
+  too); `writers` -- the Files app's "changed lately", LaTeX's who-changed, `galaxia actors who`'s list -- for the 60
+  folders with most changes and their parents, over the last 10 minutes, hour, day and week of the copy: 240 asks,
+  69 with writers (29,256 entries), the same. *Notices on replayed sessions* (the replays above, on this tree: the
+  source alone, no poller): every notice on the same turn as origin/main's poller gave it, every record the same.
+- *Model-call latency* (the live copy's 20 busiest conversations, 5 calls each, the source process asked as a
+  worker asks it): before, ag's poller in each read -- the whole raw part read and every name resolved -- median 13.2
+  ms, p90 66, max 266 (a conversation's first, cold); after, a conversation's first call (told all of it) 43.5 / 107 /
+  148, each next call (told what is new) 13.0 / 22.1 / 63.5; the source's own time from ask to answer 5.2 / 30.7 /
+  104 ms; none late. On the replays, of 103 asks one took 246 ms (a conversation's first: nothing to tell, so nothing
+  late).
+- *Catch-up* (the live copy, the host's reads as `watched` hands them, a writer inserting every 20 ms meanwhile): where
+  to start, 0.6 ms (a binary search on row ids); the last 10 minutes of the log, 196 rows, 0.16 s; the last hour,
+  1,217 rows, 0.01 s; 200,000 rows (no longer read: the bound is 600 s), 6.5 s in 283 batches, the worst 274 ms; the
+  writer's inserts median 1.53 ms alone, 1.63 ms during the reads (p90 2.8 -> 4.0, max 15 ms): no writer stalled
+  (WAL readers, each batch a short read).
+- *Checked*: the Python suite (but test_utils_files' WatchTest, FSEvents' timing on a loaded machine: it passes on a
+  rerun, as on origin/main), ag_tests 1,283 OK; tests/test_layers.py's AgentFilesTest; Chat's browser specs and the
+  LaTeX math spec in Chromium (6 passed); the Files app's and the LaTeX editor's own browser tests (their repositories
+  at main, galaxia-fileedit v0.1.2) in Chromium against this tree: 6 and 17 passed -- the Files app's changes listed
+  with their actors, the LaTeX editor's who-changed and Overleaf's -- no app repository changed (none calls an
+  interface this changes: `docs.writers` answers as before).
+- *Live update*: `galaxia restart --agents --context --hooks --web`, the supervisor kept, no page reload. Between the
+  pull and the restart the old context workers keep the file pollers they built (a new one would not load: the
+  source, running since phase 2, tells the same changes); pyproject.toml lost the `ag.pollers` entry point, so
+  `update-platform.sh` installs Galaxia again. config.toml's [pollers.available.file_changes] class is no longer
+  loaded (nothing to edit).
+
 #### Step 19b: the agent layer restructured, the plan
 
 Decided by the user on 2026-11-29. **The principle:** the agent layer has nothing designed for apps. It runs agents

@@ -32,7 +32,7 @@ def server_for(factory=None) -> Server:
     from galaxia.agents.context.sources import asking
     from galaxia.core import home as homes
     sources = asking.Asker(homes.galaxia_home(), log_line) if os.environ.get("GALAXIA_HOME") else None
-    return Server(make, pollers=ag_home.pollers, log=log_line, describe=describe, sources=sources)
+    return Server(make, log=log_line, describe=describe, sources=sources)
 
 
 def main(argv=None) -> int:

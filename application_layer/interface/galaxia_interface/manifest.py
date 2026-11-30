@@ -21,8 +21,9 @@ own places a first party app's alone).
 
 An app's events are ag's, said here as plain data: each [[events]] table an EventDef of PropertyDefs, with the names
 and flags of ag's EventType and Property. The server declares them to the log service as its own EventTypeSpecs, plain
-data (its app_events.py's `event_types`); its pollers are ag Pollers that ag's catalog
-builds (PollerDef), and what it inserts is ag's insert shape.
+data (its app_events.py's `event_types`); and what it inserts is ag's insert shape. (1.5) Its context source
+([context_source], ContextSourceDef) is run by the agent layer; [[pollers]] (PollerDef), ag's pollers before it, are
+still read, so a 1.x manifest stays valid, and run by nothing.
 
 A manifest that says something the host doesn't know is refused, not read past: a capability the host can't show the
 user before it is granted, or a key in the wrong place, is a ManifestError naming where it is. Its format is data, read
@@ -199,11 +200,8 @@ class Handles:
 
 @dataclass(frozen=True)
 class PollerDef:
-    """One of the app's ag pollers (ag.ag_interface.Poller), built by ag in its own process before each model call of
-    a gatherer the app is on, as its catalog builds one ([pollers.available]): a class in a file of the app's folder
-    (`file` + `cls`), or an importable "module:Class" (`cls` alone), with `args` ({cwd}, {gatherer}, {home} filled
-    in). ag knows it as `<app>.<name>`. It is an ag Poller like any other: ag checks its `outputs` are among the
-    gatherer's policy's types, so it outputs the context types (CONTEXT_TYPES); the app's own records it inserts."""
+    """One of the app's ag pollers, as protocol 1.0-1.4 declared them: read, so such a manifest stays valid, and run
+    by nothing since 1.5 -- a context source ([context_source], ContextSourceDef) takes their place."""
     name: str
     cls: str
     file: Optional[str] = None

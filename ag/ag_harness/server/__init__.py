@@ -39,7 +39,7 @@ for it from the gatherer's directory (its gatherer.toml and its database) and
 dropped after. `properties` are the request's: every event it inserts
 carries them, and its read is made with them -- {name: value}, the names the
 policy's event types declare (e.g. {"channel": <the harness's thread>});
-none: {}. `cwd` is the working directory the gatherer's pollers look at.
+none: {}. `cwd` is the working directory of the call (what its context sources are told).
 
     {"op": "rewrite", "gatherer", "properties", "cwd", "events", "measured"?, "limit"?, "preamble"?, "process"?, "run"?,
      "latest_types"?}
@@ -378,17 +378,15 @@ class Server:
 
     Args:
         factory: (gatherer) -> a new manager (a `Manager`).
-        pollers: (gatherer, cwd or None) -> the gatherer's pollers for a read.
         log: (gatherer, line) -> None.
         describe: (gatherer) -> what `open` answers besides the gatherer.
         sources: what asks the group's context sources before a read with a conversation (`ask(manager, gatherer,
             properties, cwd)`: galaxia/agents/context/sources/asking.py's Asker), or None.
     """
 
-    def __init__(self, factory: Callable, pollers: Callable = lambda gatherer, cwd: [],
-                 log: Callable[[str, str], None] = lambda gatherer, line: None,
+    def __init__(self, factory: Callable, log: Callable[[str, str], None] = lambda gatherer, line: None,
                  describe: Callable = lambda gatherer: {}, sources=None):
-        self.factory, self.pollers, self.log, self.describe = factory, pollers, log, describe
+        self.factory, self.log, self.describe = factory, log, describe
         self.sources = sources              # the context sources' Asker (galaxia/agents/context/sources/), or None
         self.grouped_seen: set = set()      # (gatherer, its identifying values) known to have a `group` record (`grouped`)
 
@@ -425,14 +423,8 @@ class Server:
         finally:
             conn.close()
 
-    def with_pollers(self, manager, gatherer: str, cwd: Optional[str]):
-        """The manager, with the gatherer's pollers for `cwd` (none, if they
-        cannot be made: a bad poller config must not block the call)."""
-        try:
-            manager.set_pollers(list(self.pollers(gatherer, cwd)))
-        except Exception as exc:  # noqa: BLE001
-            self.log(gatherer, f"pollers failed: {exc}; none this call")
-            manager.set_pollers([])
+    def with_sources(self, manager, gatherer: str, cwd: Optional[str]):
+        """The manager, with the context sources to ask before its read, and the call's folder they are told."""
         manager.sources, manager.cwd = self.sources, cwd
         return manager
 
@@ -514,7 +506,7 @@ class Server:
              limit: Optional[int] = None, preamble: Optional[List[dict]] = None,
              process: Optional[dict] = None, run: Optional[str] = None,
              stopped: Optional[Callable[[], bool]] = None) -> dict:
-        manager = self.with_pollers(manager or self.manager(gatherer), gatherer, cwd)
+        manager = self.with_sources(manager or self.manager(gatherer), gatherer, cwd)
         more = {"stopped": stopped} if stopped is not None else {}
         context, read_id, sizes = manager.read_logged(gatherer, row, properties=properties, limit=limit,
                                                       preamble=preamble, process=process, run=run, **more)

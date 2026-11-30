@@ -2,7 +2,6 @@
 the one recorded (recorded.py), each copy's answers kept -- the options that told them apart -- run for real on this
 OS, and against a /proc of the test's own where the answer depends on what /proc holds."""
 
-import importlib
 import os
 import subprocess
 import sys
@@ -119,15 +118,6 @@ class RecordedTest(unittest.TestCase):
         self.assertIsNone(recorded.alive(self.PID, f"{self.BOOT}:{self.TICKS}"))
         self.assertIs(recorded.alive(self.PID, f"{self.BOOT}:{self.TICKS}", start_unreadable=False), False)
         self.assertIsNone(recorded.identity(self.PID))
-
-    def test_ag_s_old_place_answers_as_ag_s_copy_did(self):
-        """The forwarder left for processes started before the move (tests/test_layers.py's FORWARDERS): its `alive`
-        is ag's copy's, its `identity` the one."""
-        old = importlib.import_module("ag.ag_harness.store.processes")
-        self.assertIs(old.identity, recorded.identity)
-        self.assertTrue(old.alive(self.PID, f"{self.BOOT}:{self.TICKS}"))
-        os.remove(os.path.join(self.proc, "sys", "kernel", "random", "boot_id"))
-        self.assertIs(old.alive(self.PID, f"{self.BOOT}:{self.TICKS}"), False)
 
 
 @unittest.skipUnless(LINUX, "no /proc: a process's start cannot be read")

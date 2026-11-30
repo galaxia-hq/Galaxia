@@ -61,6 +61,8 @@ class Activity:
                  look_back: Optional[Callable[[str, str, int], List[dict]]] = None):
         self.insert, self.log, self.look_back = insert, log, look_back
         self.watcher = Watcher(log=log) if watcher is ... else watcher
+        if self.watcher is not None and hasattr(self.watcher, "_backend"):
+            self.watcher._backend()                      # the system's watcher made now, not on the first call's events
         self.born = time.time() if born is None else born
         self.lock = threading.Lock()
         self.answers: Dict[Tuple[str, str], Dict[str, dict]] = {}   # (channel, answer id) -> its calls so far, by id

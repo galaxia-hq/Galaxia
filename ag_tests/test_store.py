@@ -665,23 +665,6 @@ class PropertiesTest(unittest.TestCase):
         with self.assertRaises(TypeError):
             self.m.add_event_type("p", EventType("bad", (Property("not a name"),)))
 
-    def test_a_poller_s_events_carry_only_the_properties_it_declares(self):
-        class Clock:
-            name, outputs, properties = "clock", ("tick",), ()
-
-            def __init__(self, given):
-                self.given = given
-
-            def poll(self, since, types):
-                tick = next(t.id for t in types if t.name == "tick")
-                return [Event(tick, "t", id=f"t{i}", properties=p) for i, p in enumerate(self.given)]
-
-        self.m.set_pollers([Clock([{}, {"user": "u"}])])
-        self.put("q", "1", user="u")
-        self.m.read("p", 1, properties={"user": "u"})
-        self.assertEqual(self.conn.execute("SELECT event_id FROM events WHERE event_id LIKE 't%'").fetchall(),
-                         [("t0",)])                                   # the undeclared property: dropped
-
 
 if __name__ == "__main__":
     unittest.main()

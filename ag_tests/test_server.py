@@ -204,6 +204,13 @@ class ManagerFunctionsTest(HomeBase):
         self.assertIsNone(answers[6]["context"])
 
     def test_the_policy_s_own_message_comes_back_as_ag(self):
+        from files_source import FilesChanged                      # a file's change told: the app's source (step 20)
+        saved = os.environ.get("GALAXIA_HOME")
+        os.environ["GALAXIA_HOME"] = self.tmp.name
+        source = FilesChanged(self.tmp.name)
+        self.addCleanup(source.stop)
+        self.addCleanup(lambda: os.environ.pop("GALAXIA_HOME") if saved is None else
+                        os.environ.__setitem__("GALAXIA_HOME", saved))
         work = os.path.join(self.tmp.name, "work")
         os.makedirs(work)
         target = os.path.join(work, "a.py")

@@ -67,15 +67,10 @@ def cmd_list(h) -> int:
         print(f"  {spec.name:18s} {spec.origin:34s}{mark}")
         if spec.options:
             print(f"  {'':18s} options: {spec.options}")
-    print(f"\npollers:  (a new gatherer's: {', '.join(h.default_pollers()) or '-'})")
+    print(f"\npollers:  (a new gatherer's: {', '.join(h.default_pollers()) or '-'}; names alone since step 20: a "
+          f"gatherer listing any has the context sources on by default)")
     for spec in pollers.values():
-        try:
-            cls = h.poller_class(spec)
-            outputs = ", ".join(cls.outputs)
-            sets = ", ".join(getattr(cls, "properties", ())) or "-"
-        except ConfigError:
-            outputs, sets = "?", "?"
-        print(f"  {spec.name:18s} {spec.origin:34s} outputs: {outputs:20s} sets: {sets:8s} args: {spec.args}")
+        print(f"  {spec.name}")
     problems = h.problems()
     print("\nproblems:" if problems else "\nno problems")
     for line in problems:
@@ -161,8 +156,8 @@ def cmd_new(h, gatherer: str, policy, pollers, force: bool, none: bool = False) 
 def contract(h, gatherer, policy, pollers, none: bool = False) -> dict:
     """What a run takes: the policy -- the gatherer's, if it exists, else
     `policy` or the default -- its event types (with their properties), and
-    the outputs of each poller, and the properties each sets
-    (`pollers`, else the gatherer's, else [pollers] default)."""
+    its pollers' names (`pollers`, else the gatherer's, else [pollers] default): nothing is built of them since
+    step 20 (a context source's events are checked against its own manifest), so none outputs anything here."""
     cfg = h.gatherer(gatherer, create=False) if gatherer and os.path.exists(h.gatherer_path(gatherer)) else None
     policy = policy or (cfg.policy if cfg else h.default_policy())
     spec = h.policies().get(policy)
@@ -179,9 +174,8 @@ def contract(h, gatherer, policy, pollers, none: bool = False) -> dict:
                                                              "identifies": p.identifies}
                                                             for p in t.properties]}
                             for t in h.policy_class(spec).event_types],
-            "pollers": {name: list(h.poller_class(known[name]).outputs) for name in names},
-            "poller_properties": {name: list(getattr(h.poller_class(known[name]), "properties", ()))
-                                  for name in names},
+            "pollers": {name: [] for name in names},
+            "poller_properties": {name: [] for name in names},
             "pollers_from": source,                                   # given, the gatherer's, or [pollers] default
             "model": h.model(),                                       # the LLM's; "": none set
             "llm_problem": h.llm_problem()}                           # why it cannot run here; "": none

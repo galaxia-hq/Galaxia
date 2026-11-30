@@ -192,24 +192,15 @@ class Harnesses(WithPlugins):
         self.assertNotIn("agent_message requires", text)
         self.assertIn("strict takes: user_message (channel!), agent_message, tick (channel!)", text)
 
-    def test_a_poller_the_policy_does_not_take_is_refused(self):
-        self.add_harness("echo")
-        add_narrow(self.home)
-        code, _, err = self.run_ag("--dry-run", "--gatherer", "x", "--policy", "narrow",
-                                   "--poller", "file_changes", "echo")
-        self.assertEqual(code, 1)
-        self.assertIn("poller file_changes outputs: environment_update", err)
-        self.assertFalse(os.path.exists(os.path.join(self.home, "gatherers", "x")))          # nothing made
-
-    def test_the_default_pollers_are_checked_against_whatever_policy_is_named(self):
+    def test_a_gatherer_s_pollers_are_names_any_policy_takes(self):
+        """Since step 20 nothing is built of a poller (the file activity app's context source takes the file poller's
+        place): a gatherer's `pollers` say whether it has the default sources, and any policy runs with them."""
         self.add_harness("echo")
         add_narrow(self.home)
         code, _, err = self.run_ag("--dry-run", "--gatherer", "y", "--policy", "narrow", "echo")
-        self.assertEqual(code, 1)                                                        # file_changes, by default
-        self.assertIn("poller file_changes outputs: environment_update", err)
-        self.assertIn("[pollers] default: choose others with --poller", err)
+        self.assertEqual(code, 0, err)                                                   # file_changes, by default
         code, out, err = self.run_ag("--dry-run", "--gatherer", "y", "--policy", "narrow", "--no-pollers", "echo")
-        self.assertEqual(code, 0, err)                                                   # none: nothing to take
+        self.assertEqual(code, 0, err)
         self.assertEqual(self.run_ag("--dry-run", "--gatherer", "y", "--no-pollers", "--poller", "file_changes",
                                      "echo")[0], 1)
         main.prepare_gatherer("z", "proactive_context_manager", [], none=True)                           # what a real run does first

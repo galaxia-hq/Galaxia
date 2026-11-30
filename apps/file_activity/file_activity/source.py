@@ -17,6 +17,8 @@ class FileActivity(ContextSource):
         self.galaxia.log("started: following agents' calls, and asked before their calls")
 
     def before_call(self, call):
+        # (its folder is not watched from here: macOS's watcher, starting a folder's stream, holds the process --
+        # 50 ms to 1 s -- which would make this answer late; it is watched once its events come, after the answer)
         return self.changed.before_call(call)
 
     def watched(self, events):

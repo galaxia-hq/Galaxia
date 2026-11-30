@@ -28,7 +28,8 @@ import tokenize
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-AG_SIDE = ("ag_harness", "ag_interface", "ag_tools", "ag_policies", "ag_pollers")   # the context manager's packages
+AG_SIDE = ("ag_harness", "ag_interface", "ag_tools", "ag_policies")   # the context manager's packages (its pollers
+#                                                                         gone at step 20: context sources, apps')
 HARNESS_SIDE = ("integrations",)                     # its package, and its folder
 H_DIR = os.path.join("galaxia", "agents", "harnesses")
 T_DIR = os.path.join("ag", "integrations", "tools")
@@ -52,7 +53,7 @@ TOOLS_ORCHESTRATOR = os.path.join(REPO, T_DIR, "ag_orchestrator") + os.sep
 
 
 #: Every package lives under ag/: `ag.ag_harness` in ag/ag_harness/, `ag.integrations` in ag/integrations/.
-AG_PACKAGES = ("ag_harness", "ag_interface", "ag_tools", "ag_policies", "ag_pollers", "integrations", "cli")
+AG_PACKAGES = ("ag_harness", "ag_interface", "ag_tools", "ag_policies", "integrations", "cli")
 
 
 def folder(top: str) -> str:
@@ -115,8 +116,8 @@ def rel(path):
 
 
 class ContextManagerTest(unittest.TestCase):
-    """The context manager's own four packages: ag_interface the contract,
-    ag_harness what runs it, ag_policies and ag_pollers what plugs into it."""
+    """The context manager's own packages: ag_interface the contract, ag_harness what runs it, ag_policies what
+    plugs into it (ag_pollers, until step 20: context sources took their place)."""
 
     def imports(self, top):
         for path in files(top, ".py"):
@@ -124,14 +125,14 @@ class ContextManagerTest(unittest.TestCase):
 
     def test_the_interface_imports_none_of_the_others(self):
         for path, imported in self.imports("ag_interface"):
-            self.assertEqual(imported & {"ag_harness", "ag_tools", "ag_policies", "ag_pollers"}, set(), rel(path))
+            self.assertEqual(imported & {"ag_harness", "ag_tools", "ag_policies"}, set(), rel(path))
 
     def test_the_tools_import_the_interface_and_themselves_alone(self):
         for path, imported in self.imports("ag_tools"):
             self.assertLessEqual(imported & set(AG_SIDE + HARNESS_SIDE), {"ag_interface", "ag_tools"}, rel(path))
 
-    def test_policies_and_pollers_import_the_interface_and_themselves_alone(self):
-        for top in ("ag_policies", "ag_pollers"):
+    def test_policies_import_the_interface_and_themselves_alone(self):
+        for top in ("ag_policies",):
             for path, imported in self.imports(top):
                 ours = imported & set(AG_SIDE + HARNESS_SIDE)
                 self.assertLessEqual(ours, {"ag_interface", top}, rel(path))
@@ -150,9 +151,9 @@ class ContextManagerTest(unittest.TestCase):
                     self.assertFalse(set(names) & {"TYPES", "USER_MESSAGE", "ENVIRONMENT_UPDATE", "CONTEXT_STREAM"},
                                      f"{rel(path)} defines {names}")
 
-    def test_the_harness_imports_no_policy_or_poller(self):
+    def test_the_harness_imports_no_policy(self):
         for path, imported in self.imports("ag_harness"):
-            self.assertEqual(imported & {"ag_policies", "ag_pollers"}, set(), rel(path))
+            self.assertEqual(imported & {"ag_policies"}, set(), rel(path))
 
     def test_the_harness_names_no_property(self):
         """What an event's properties are is the policies': no name or string
@@ -165,13 +166,14 @@ class ContextManagerTest(unittest.TestCase):
                 if tok.type == tokenize.NAME or (tok.type == tokenize.STRING and not docs):
                     self.assertNotIn("channel", tok.string.lower(), f"{rel(path)}:{tok.start[0]}")
 
-    def test_the_catalog_names_the_policies_and_pollers_by_class_path(self):
+    def test_the_catalog_names_the_policies_by_class_path_and_the_pollers_alone(self):
         import tomllib
         from ag.ag_harness.home import TEMPLATE
         cfg = tomllib.loads(TEMPLATE)
-        for kind, top in (("policies", "ag_policies"), ("pollers", "ag_pollers")):
-            for name, entry in cfg[kind]["available"].items():
-                self.assertTrue(entry["class"].startswith(f"ag.{top}."), f"{kind}.{name}: {entry['class']}")
+        for name, entry in cfg["policies"]["available"].items():
+            self.assertTrue(entry["class"].startswith("ag.ag_policies."), f"policies.{name}: {entry['class']}")
+        for name, entry in cfg["pollers"]["available"].items():
+            self.assertEqual(entry, {}, f"pollers.{name}: a name alone (step 20)")
 
 
 class SidesTest(unittest.TestCase):

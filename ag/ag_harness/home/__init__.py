@@ -32,11 +32,13 @@ this clone ships) names each policy and poller available:
     class = "MyPolicy"                  it takes -- the harness knows no policy but by the catalog
 
     [pollers]
-    default = ["file_changes"]          the pollers a new gatherer gets
+    default = ["file_changes"]          the pollers a new gatherer gets -- names alone since step 20: a gatherer
+                                        that lists any has the context sources on by default (the file activity
+                                        app's files_changed, which took the file poller's place); none, none
+                                        (galaxia/agents/context/sources/found.py). Nothing is built of them; step 21
+                                        makes them `context_sources`
 
-    [pollers.available.file_changes]    a poller: its class, "module:Class" (or `file`/`module`
-    class = "ag.ag_pollers.file_changes:FileChangePoller"   + `class`), built with `args`, where {cwd}
-    args = { root = "{cwd}" }           (the request's working directory), {gatherer}, {home} are filled in
+    [pollers.available.file_changes]    a name the catalog knows (its class, kept as it was written, never loaded)
 
 A GATHERER's `gatherer.toml` is made the first time the gatherer is seen,
 from `[policies] default` and `[pollers] default`, and read from then on:
@@ -46,10 +48,7 @@ from `[policies] default` and `[pollers] default`, and read from then on:
     [options]                           this gatherer's overrides of the policy's options
 
 Its pollers may be changed at any time (the file is re-read when it
-changes). Policies and pollers know nothing of each other: any policy runs
-with any pollers whose outputs are among its event types (ag checks that
-before a run; the manager drops what a poller returns beyond its outputs).
-Its policy may not change, once the gatherer has been read with another:
+changes). Its policy may not change, once the gatherer has been read with another:
 a different policy is a different contract and different tables in the
 same database, so that is refused -- start a new gatherer.
 """
@@ -69,12 +68,6 @@ from typing import Any, Dict, List, Optional, Tuple
 from ag.ag_tools.notify import LISTENERS
 
 from ..store import paths
-
-#: The entry points (importlib.metadata's) through which a package installed beside ag adds pollers to every gatherer
-#: of a home -- a platform's apps', say: each a function of the home's folder that returns {its owner: {"<owner>.<name>":
-#: an entry of the catalog's own shape ([pollers.available]'s, `file` absolute)}}, called each time a gatherer's
-#: pollers are read, so what it gives follows the home (an owner added or gone).
-POLLER_SOURCES = "ag.pollers"
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -151,16 +144,9 @@ default = ["file_changes"]              # the pollers a new gatherer gets, whate
 # ---------------------------------------------------------------- available pollers
 # Every poller a gatherer may list: where its events come from outside the conversation.
 
-# Files changed under the agent's working directory, as environment_update events.
+# The files a conversation names that changed on disk, as environment_update events: since step 20 the file activity
+# app's context source (files_changed), on in every gatherer whose `pollers` lists any -- a name, nothing is built.
 [pollers.available.file_changes]
-class = "ag.ag_pollers.file_changes:FileChangePoller"
-args = { root = "{cwd}" }
-
-# Your own: a Poller in plugins/tickets.py, built with its args.
-# [pollers.available.tickets]
-# file = "tickets.py"
-# class = "TicketPoller"
-# args = { ticket = "4123", cwd = "{cwd}" }
 '''
 
 
@@ -328,25 +314,6 @@ def _headers_after(lines: List[str], start: int):
 
 
 
-_sources: Optional[List[Tuple[str, Any]]] = None
-
-
-def poller_sources() -> List[Tuple[str, Any]]:
-    """[(name, function)] of the entry points POLLER_SOURCES, loaded once a process: what is installed beside ag does
-    not change while it runs. One that does not load is a ConfigError, saying which."""
-    global _sources
-    if _sources is None:
-        from importlib.metadata import entry_points
-        loaded = []
-        for ep in sorted(entry_points(group=POLLER_SOURCES), key=lambda e: e.name):
-            try:
-                loaded.append((ep.name, ep.load()))
-            except Exception as exc:  # noqa: BLE001 - whatever its import raises
-                raise ConfigError(f"the poller source {ep.name!r} ({POLLER_SOURCES}: {ep.value}) does not load: "
-                                  f"{exc}") from exc
-        _sources = loaded
-    return _sources
-
 class Home:
     """The registry and the gatherers under one home directory."""
 
@@ -356,8 +323,7 @@ class Home:
         self.plugins = os.path.join(self.root, "plugins")
         self._loaded: Tuple[float, dict] = (-1.0, {})
         self._modules: Dict[str, Any] = {}
-        self._pollers: Dict[Tuple, List] = {}             # (gatherer, cwd, mtimes) -> the pollers built
-        self._lock = threading.RLock()                    # the server's lanes share the home: its loads, its pollers
+        self._lock = threading.RLock()                    # the server's lanes share the home: its loads
 
     # ---- the registry
 
@@ -426,31 +392,14 @@ class Home:
         return found
 
     def pollers(self) -> Dict[str, PollerSpec]:
-        """Every poller the catalog names ([pollers.available]), and those the packages installed beside ag add
-        (`app_pollers`), as `<owner>.<name>`."""
+        """Every poller the catalog names ([pollers.available]): names alone since step 20 (module doc) -- what a
+        gatherer's `pollers` may list; nothing of them is loaded or built."""
         found = {}
         for name, entry in self._available("pollers").items():
             if not isinstance(entry, dict):
                 raise ConfigError(f"[pollers.available.{name}] is not a table")
-            file, module, cls = self._where(entry, f"[pollers.available.{name}]")
-            found[name] = PollerSpec(name, file=file, module=module, cls=cls, args=dict(entry.get("args") or {}))
-        for owner, polls in self.app_pollers().items():
-            for name, entry in polls.items():
-                file, module, cls = self._where(entry, f"{owner}'s poller {name}")
-                found[name] = PollerSpec(name, file=file, module=module, cls=cls, args=dict(entry.get("args") or {}))
-        return found
-
-    def app_pollers(self) -> Dict[str, Dict[str, dict]]:
-        """{owner: {"<owner>.<name>": its catalog entry}}: the pollers the packages installed beside ag add to every
-        gatherer of this home, each source (POLLER_SOURCES) asked for this home's now."""
-        found: Dict[str, Dict[str, dict]] = {}
-        for name, source in poller_sources():
-            got = source(self.root)
-            if not isinstance(got, dict):
-                raise ConfigError(f"the poller source {name!r} ({POLLER_SOURCES}) gave {type(got).__name__}, not "
-                                  f"{{owner: {{poller: entry}}}}")
-            for owner, polls in got.items():
-                found.setdefault(owner, {}).update(polls)
+            found[name] = PollerSpec(name, file=entry.get("file"), module=entry.get("module"), cls=entry.get("class"),
+                                     args=dict(entry.get("args") or {}))
         return found
 
     def default_pollers(self) -> List[str]:
@@ -501,12 +450,6 @@ class Home:
 
     def policy_class(self, spec: PolicySpec):
         return self._load(spec.file, spec.module, spec.cls, f"policy {spec.name}")
-
-    def poller_class(self, spec: PollerSpec):
-        cls = self._load(spec.file, spec.module, spec.cls, f"poller {spec.name}")
-        if not tuple(getattr(cls, "outputs", ()) or ()):
-            raise ConfigError(f"poller {spec.name}: {spec.cls} declares no outputs (the event types it outputs)")
-        return cls
 
     # ---- building
 
@@ -637,26 +580,6 @@ class Home:
         except Exception as exc:  # noqa: BLE001
             raise ConfigError(f"policy {spec.name}: could not be built: {exc!r}") from exc
 
-    def build_poller(self, spec: PollerSpec, gatherer: str, cwd: Optional[str]):
-        """The poller, with its args filled in, and its id: its name in the
-        catalog. None when an arg needs the working directory and the
-        request states none."""
-        fills = {"cwd": cwd or "", "gatherer": gatherer, "home": self.root}
-        args = {}
-        for key, value in spec.args.items():
-            if isinstance(value, str):
-                if "{cwd}" in value and not cwd:
-                    return None
-                value = os.path.expanduser(value.format(**fills))
-            args[key] = value
-        cls = self.poller_class(spec)
-        try:
-            poller = cls(**args)
-        except Exception as exc:  # noqa: BLE001
-            raise ConfigError(f"poller {spec.name}: could not be built with {args}: {exc!r}") from exc
-        poller.id = spec.name
-        return poller
-
     # ---- gatherers
 
     def gatherer_path(self, gatherer: str) -> str:
@@ -735,32 +658,6 @@ class Home:
                               f"{cfg.policy!r} ({policy.name}). A gatherer keeps its policy: start a new one.")
         return Manager(policy)
 
-    def gatherer_pollers(self, gatherer: str, cwd: Optional[str]) -> List:
-        """The gatherer's pollers for a request in `cwd`: built again only
-        when gatherer.toml or config.toml has changed, so a poller that holds
-        a connection is not remade on every call."""
-        cfg = self.gatherer(gatherer)
-        by_app = self.app_pollers()             # every app installed is on in every gatherer: its pollers too
-        of_apps = [n for polls in by_app.values() for n in polls]
-        key = (gatherer, cwd, os.path.getmtime(cfg.path), os.path.getmtime(self.config_path), tuple(of_apps))
-        with self._lock:                        # built once: lanes in one directory share them (Manager.poll)
-            if key in self._pollers:
-                return self._pollers[key]
-            known = self.pollers()
-            found = []
-            names = list(cfg.pollers)
-            names += [n for n in of_apps if n not in names]
-            for name in names:
-                spec = known.get(name)
-                if spec is None:
-                    raise ConfigError(f"gatherer {gatherer}: poller {name!r} is not known ({cfg.path})")
-                poller = self.build_poller(spec, gatherer, cwd)
-                if poller is not None:
-                    found.append(poller)
-            self._pollers = {k: v for k, v in self._pollers.items() if k[:2] != (gatherer, cwd)}
-            self._pollers[key] = found
-            return found
-
     def problems(self) -> List[str]:
         """What in the registry cannot be resolved, or does not fit."""
         out = []
@@ -768,11 +665,6 @@ class Home:
             policies, pollers = self.policies(), self.pollers()
         except ConfigError as exc:
             return [str(exc)]
-        for spec in pollers.values():
-            try:
-                self.poller_class(spec)
-            except ConfigError as exc:
-                out.append(str(exc))
         for spec in policies.values():
             try:
                 self.policy_class(spec)
@@ -809,7 +701,3 @@ def manager(gatherer: str):
     factory, and the background worker's."""
     return home().manager(gatherer)
 
-
-def pollers(gatherer: str, cwd: Optional[str]) -> List:
-    """The gatherer's pollers for a request in `cwd`."""
-    return home().gatherer_pollers(gatherer, cwd)

@@ -6,18 +6,14 @@ events, finding them again, logging reads -- and hands the one question that
 differs between policies, what the context is, to its `Policy`
 (ag/ag_interface/policy.py):
 
-    Manager(policy, pollers=...)
+    Manager(policy)
       .init(gatherer, types)        shared tables, policy.init(store), the policy's event types, then `types`
-      .insert(gatherer, event)      a row in `events`; neither the policy nor the pollers are involved
-      .read(gatherer, row_id)       the pollers (`poll`), policy.read(store, Read(...)), then the read log
+      .insert(gatherer, event)      a row in `events`; the policy is not involved
+      .read(gatherer, row_id)       the context sources (`sources`), policy.read(store, Read(...)), then the read log
 
-It also brings in events from outside the conversation: its POLLERS
-(`ag.ag_interface.Poller`). When it reads, it first asks each poller for what
-happened since it last asked -- the mark kept per gatherer and per poller in
-`_polls`, and for a poller that follows the conversation (`Poller.watch`) per
-conversation too -- and stores what they return with only the properties the poller
-declares (`Poller.properties`), none of which a read gives, so every read
-sees them and the policy builds the context from them too.
+What happens outside the conversation comes in through the group's CONTEXT SOURCES (since step 20; ag's pollers
+before them): apps' parts the agent layer runs, asked before each read with a conversation, their answers stored
+before the policy builds the context (`sources`, the server's: galaxia/agents/context/sources/asking.py).
 `insert` only stores.
 
 The tokenizer counts each event at insert: the one given, else the
@@ -25,15 +21,12 @@ policy's, else tiktoken; a policy without one is given it, so both count
 alike.
 """
 
-import json
 import os
-import threading
-import time
 from dataclasses import replace
 from datetime import datetime
-from typing import Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Callable, Iterable, List, Optional, Tuple
 
-from ag.ag_interface import AG, ContextManager, Event, EventType, Poller, Tokenizer, is_ag
+from ag.ag_interface import AG, ContextManager, Event, EventType, Tokenizer, is_ag
 from ag.ag_interface.policy import COMPACTION, READER, Context, Policy, Read
 from .store import log as events_log
 from .store import operations as store
@@ -46,31 +39,13 @@ from ag.ag_tools.log import warn
 from ag.ag_tools.tokenizers import Tiktoken
 
 
-# One poll of a source at a time, whichever thread asks: the server's lanes share a gatherer's pollers
-# (the home builds them once per directory), and a poller is told what to watch, then asked.
-_POLLING: Dict[str, threading.Lock] = {}
-_POLLING_LOCK = threading.Lock()
-
-
 def _stopping(stopped: Optional[Callable[[], bool]]) -> dict:
     """A `Read`'s `stopped`, when the caller gave one: whether the harness has given up on the call."""
     return {"stopped": stopped} if stopped is not None else {}
 
 
-def polling(name: str) -> threading.Lock:
-    """The lock for polls of the poller `name`."""
-    with _POLLING_LOCK:
-        return _POLLING.setdefault(name, threading.Lock())
-
-
-def own_mark(name: str, properties: dict) -> str:
-    """The `_polls` mark of the poller `name` for one conversation (`store.own_properties`): its name, then the
-    conversation's properties."""
-    return f"{name} {json.dumps(properties, sort_keys=True, ensure_ascii=False, default=str)}"
-
-
 class Manager(ContextManager):
-    def __init__(self, policy: Policy, tokenizer: Optional[Tokenizer] = None, pollers: Iterable[Poller] = ()):
+    def __init__(self, policy: Policy, tokenizer: Optional[Tokenizer] = None):
         self.policy = policy
         self.name = policy.name
         self.tokenizer = tokenizer or getattr(policy, "tokenizer", None) or Tiktoken()
@@ -81,9 +56,6 @@ class Manager(ContextManager):
             policy.tokenizer = self.tokenizer
         if getattr(policy, "gatherers", None) is None:
             policy.gatherers = StoreGatherers()
-        self.pollers: List[Poller] = []
-        for poller in pollers:
-            self.add_poller(poller)
         #: The context sources asked before a read with a conversation (galaxia/agents/context/sources/asking.py's
         #: Asker, the server's, set per request with the request's folder, `cwd`); None: none.
         self.sources = None
@@ -148,7 +120,7 @@ class Manager(ContextManager):
         say), and the first insert wins. Without an
         id, every insert is a new row. Its `tokens` are stored as given, else
         the tokenizer's count of the payload's JSON. Creates the database if
-        `init` was not called. The pollers are not asked: `read` does that.
+        `init` was not called. The context sources are not asked: `read` does that.
 
         Raises:
             TypeError: `event` is not an Event with an int `type_id`, or its
@@ -233,129 +205,15 @@ class Manager(ContextManager):
         stamp = store.last_inserted_at(self._conn(gatherer_id))
         return datetime.fromisoformat(stamp).timestamp() if stamp else None
 
-    # ------------------------------------------------------------ pollers
-
-    def add_poller(self, poller: Poller) -> None:
-        """Attach a source of outside events; one per name (a second with
-        the same name replaces the first). It must declare its `outputs`."""
-        if not getattr(poller, "outputs", ()):
-            raise ValueError(f"poller {poller.name!r} declares no outputs")
-        self.pollers = [p for p in self.pollers if p.name != poller.name] + [poller]
-
-    def set_pollers(self, pollers: Iterable[Poller]) -> None:
-        """Replace every poller with `pollers` (one per name): what a
-        gatherer's config says, re-read when it changes. A poller dropped
-        keeps its mark, so it resumes where it was if it comes back."""
-        self.pollers = []
-        for poller in pollers:
-            self.add_poller(poller)
-
-    def poll(self, gatherer_id: str, properties: Optional[dict] = None) -> int:
-        """Ask every poller for what happened since it was last asked for
-        this gatherer, and store it, with the properties the poller sets. Returns
-        how many events were newly stored. `read` does this before the
-        policy builds the context, for its own conversation (`properties`); a harness may also call it at a moment of
-        its own choosing.
-
-        Only the properties the poller declares (`properties`: e.g. its id),
-        because what happens outside the conversation -- a file changed, a
-        message posted -- is no one read's: a read sees an event whose
-        properties it does not name or that are unset, although the poll
-        mark is the gatherer's and only one read found it.
-
-        Right before it is asked, a poller that follows the conversation (one with its own `Poller.watch`) is told what
-        the conversation's raw part says: the texts of the events the read's conversation was last sent verbatim, and
-        of its events since (`store.own_raw_texts`) -- so it costs what that one conversation says, however big the
-        gatherer has grown. Such a poller keeps a mark per conversation (`own_mark`): what it found for one, by the
-        files that one names, is no other's to have missed. A call with no conversation (`properties` none of the
-        gatherer's, or none given) tells it the whole gatherer's raw part (`store.raw_texts`), on its one mark.
-
-        A poller's `since` is its mark in `_polls`, or None the first time it
-        is asked for this gatherer (for a conversation that followed: its first own mark is the poller's shared
-        one, if the conversation has read before -- marked while the poller's marks were the gatherer's alone):
-        there is no earlier moment, and each
-        poller decides what that means (the file poller returns nothing). The mark is taken before the poller
-        runs, so nothing that happens while it runs is lost (a duplicate is
-        harmless). One poller is asked by one thread at a time, from its mark to the next (`polling`):
-        the server's lanes share it. A poller that raises, or returns an event of a type it
-        does not declare (`outputs`), with a property it does not declare
-        (`properties`), or one the store refuses, is reported and skipped:
-        polling never fails a read.
-        """
-        if not self.pollers:
-            return 0
-        conn = self._conn(gatherer_id)
-        types = store.event_types(conn)
-        names = {t.id: t.name for t in types}
-        stored = 0
-        watching = [p for p in self.pollers if getattr(type(p), "watch", Poller.watch) is not Poller.watch]
-        own = store.own_properties(conn, properties) if watching else {}
-        latest = store.latest_read(conn, own) if own else None
-        if not watching:
-            texts = []
-        elif own:
-            texts = store.own_raw_texts(conn, own, latest=latest)       # what this conversation's raw part says
-        else:
-            texts = store.raw_texts(conn)                                # every conversation's
-        for poller in self.pollers:
-            with polling(poller.name):
-                if poller in watching and own:
-                    stored += self._poll(conn, gatherer_id, poller, types, names, texts, own_mark(poller.name, own),
-                                         poller.name if latest is not None else None)
-                else:
-                    stored += self._poll(conn, gatherer_id, poller, types, names, texts if poller in watching else None)
-        return stored
-
-    def _poll(self, conn, gatherer_id: str, poller: Poller, types, names: dict, texts: Optional[list],
-              mark: Optional[str] = None, first: Optional[str] = None) -> int:
-        """`poll`, for one poller: told `texts` first, unless None; from its `mark` in `_polls` (its name, unless
-        given) -- or, the first time, the mark `first` -- to the next. How many events were newly stored."""
-        stored = 0
-        mark = mark or poller.name
-        since = store.polled_at(conn, mark)
-        if since is None and first is not None:
-            since = store.polled_at(conn, first)
-        now = time.time()
-        try:
-            if texts is not None:
-                poller.watch(texts)
-            events = list(poller.poll(since, types))
-        except Exception as exc:  # noqa: BLE001 - an outside source must not break a read
-            warn(f"poller {poller.name!r} failed: {exc!r}")
-            return 0
-        store.mark_polled(conn, mark, now)
-        last = None
-        for event in events:
-            if names.get(event.type_id) not in poller.outputs:
-                warn(f"poller {poller.name!r}: an event of type {names.get(event.type_id, event.type_id)!r}, "
-                     f"which it does not declare ({', '.join(poller.outputs)}); dropped")
-                continue
-            undeclared = sorted(k for k, v in (event.properties or {}).items()
-                                if v is not None and k not in getattr(poller, "properties", ()))
-            if undeclared:
-                warn(f"poller {poller.name!r}: an event with the properties {', '.join(undeclared)}, "
-                     f"which it does not declare ({', '.join(getattr(poller, 'properties', ())) or 'none'}); "
-                     f"dropped")
-                continue
-            try:
-                row_id = store.insert_events(conn, [event], self.tokenizer, tag={"gatherer": gatherer_id})[0][0]
-                if row_id is not None:
-                    stored, last = stored + 1, row_id
-            except (TypeError, LookupError, ValueError, RuntimeError) as exc:   # (RuntimeError: the log service's)
-                warn(f"poller {poller.name!r}: event refused: {exc}")
-        if last is not None and not self.remote:
-            notify(gatherer_id, "events", None, last)        # no one read's (above): every channel's
-        return stored
-
     # ------------------------------------------------------------ reads
 
     def read(self, gatherer_id: str, row_id: int, *, properties: Optional[dict] = None) -> list:
         """The policy's context for the next model call of `properties`, in
         response to the event `row_id`, logged as a read (with that row id,
-        the policy's name and its basis). First the pollers are asked
-        (`poll`) and what they return is stored after
+        the policy's name and its basis). First the context sources are asked
+        (`sources`) and what they answer is stored after
         everything inserted so far, so the context is built from it too. A
-        gatherer with no database reads as empty, and is not polled."""
+        gatherer with no database reads as empty, and asks none."""
         return self._context(gatherer_id, row_id, properties)[0].items
 
     def _context(self, gatherer_id: str, row_id: int, properties: Optional[dict],
@@ -369,7 +227,6 @@ class Manager(ContextManager):
         the harness has given up on the call (`Read.stopped`)."""
         if not os.path.exists(db_path(gatherer_id)):
             return Context(), None
-        self.poll(gatherer_id, properties)
         if self.sources is not None:
             try:
                 self.sources.ask(self, gatherer_id, properties, self.cwd)
@@ -428,7 +285,7 @@ class Manager(ContextManager):
                      limit: Optional[int] = None, preamble: Optional[List[dict]] = None) -> Tuple[List[dict], dict]:
         """Not part of the interface: the policy's context for `properties` in response to the event
         `row_id`, as `read_logged` answers it, but read only -- the gatherer's state is as it was:
-        nothing polled, no read logged, no build or check started, and whatever else the policy writes
+        no source asked, no read logged, no build or check started, and whatever else the policy writes
         as it reads (its notices, a build it adopts, a step it stubs) written to copies of the tables it
         writes, thrown away after (`Overlay`: the database read in place). For a harness's side call (a
         prompt suggestion) that should see the context the next call would, without being one, and
@@ -576,7 +433,7 @@ class Manager(ContextManager):
     def insert_at(self, gatherer_id: str, events: List[Event], times: List[Optional[str]]) -> None:
         """Not part of the interface: `events` stored in one transaction, each at its time (`times`, UTC, ISO; None:
         now) -- what happened before they were recorded as events, copied in once (`store.insert_many`: one stored
-        already skipped). The pollers are not asked."""
+        already skipped). The context sources are not asked."""
         if events:
             store.insert_many(self._conn(gatherer_id), events, self.tokenizer, times, tag={"gatherer": gatherer_id})
             if not self.remote:
@@ -598,7 +455,7 @@ class Manager(ContextManager):
         transaction (`store.insert_many`: duplicates skipped, nothing stored
         on an error), each event with `properties` besides its own (its own
         win), then let the policy prepare from it (`Policy.bulk_loaded`, with
-        `properties`); returns what the policy returns. The pollers are not
+        `properties`); returns what the policy returns. The context sources are not
         asked."""
         conn = self._conn(gatherer_id)
         given = dict(properties or {})

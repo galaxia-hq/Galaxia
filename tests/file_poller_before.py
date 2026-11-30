@@ -1,33 +1,18 @@
-"""Which files the conversation refers to changed since the last poll, as
-`environment_update` events (defined here, as the policy that takes them defines its own).
-
-Only files the conversation names are looked at: before each poll the manager
-gives the poller what the call's conversation's raw part says (`Poller.watch`:
-the events it was last sent verbatim, and its events since), and the poller
-takes from it every path-like name of an existing file under its directory --
-absolute, or relative to the directory -- and compares those files'
-modification times with the moment that conversation last polled. Nothing else
-is read: a working directory of any size (a home directory), or a gatherer of
-any size, costs what one conversation names. A change two conversations find is
-stored once (its id is the file and the moment it changed). A change to a file the conversation never named is not reported; a
-policy has nothing to match it against anyway (proactive_context_manager
-shows an update only where the verbatim history refers to its file). Left
-out: files under hidden directories (`.git` and the like), `__pycache__` and
-`node_modules`, and symbolic links. At most `limit` changed files a poll, so a
-mass change (a checkout, a build) costs a bounded number of events.
-
-Files are named the way the agent refers to them: relative to the directory
-(`notes.txt`, `src/a.py`). That is the update's `subject`, what a policy
-matches against the conversation; its `what` says what happened in words:
-"File notes.txt was changed on disk".
-"""
-
+"""ag's file poller as it was before step 20 (ag/ag_pollers/file_changes.py at d300b874, its ag imports stood in for):
+the reference the file activity app's files_changed is checked against, call by call (test_file_activity.py)."""
 import os
 import re
 import threading
 from typing import Dict, Iterable, List, Optional, Tuple
 
-from ag.ag_interface import Event, EventType, Poller
+from collections import namedtuple
+
+Event = namedtuple("Event", "type_id payload id properties text")
+EventType = namedtuple("EventType", "name id")
+
+
+class Poller:
+    id = ""
 
 #: The event type it outputs, by name: what a policy that takes it declares.
 ENVIRONMENT_UPDATE = "environment_update"
@@ -45,8 +30,8 @@ def environment_update(type_id: int, subject: str, what: str, timestamp, source:
     subject is relative to, if given."""
     properties = {k: v for k, v in ((POLLER, poller), (CWD, cwd)) if v}
     return Event(type_id, {"subject": subject, "what": what, "timestamp": timestamp, "source": source},
-                 id=f"environment_update:{source}:{subject}@{timestamp}", properties=properties,
-                 text=f"{subject}: {what}" if what else subject)
+                 f"environment_update:{source}:{subject}@{timestamp}", properties,
+                 f"{subject}: {what}" if what else subject)
 
 SKIP_DIRS = {"__pycache__", "node_modules"}
 

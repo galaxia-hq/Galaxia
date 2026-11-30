@@ -46,10 +46,6 @@ Source = "https://github.com/szeighami/Galaxia"
 galaxia = "application_layer.cli:main"   # the platform's command: start (the server), stop, restart, status, apps, ...
 ag = "ag.cli.main:main"                  # run a harness with the context manager (until step 21: `galaxia` alone)
 
-# The pollers of a home's apps (their manifests' [[pollers]]), which ag runs in every gatherer: given to it through its
-# entry points (ag's POLLER_SOURCES), asked for each home's as a gatherer's pollers are read
-[project.entry-points."ag.pollers"]
-galaxia = "application_layer.installer.finding:ag_pollers"
 
 [tool.setuptools.packages.find]
 # galaxia_interface, the contract between Galaxia and its apps, and galaxia_app, the library apps are written with, are
