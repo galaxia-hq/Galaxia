@@ -2884,14 +2884,14 @@ disarmed and the copied-home switch on.
 
 ##### 7. Choices for the user
 
-1. Rename the home's files as in 3.8.
+1. Rename the home's files as in 3.8: **decided 2026-11-30, rename** (in step 21's home move).
 2. Leave out `~/.claude` and `~/.codex` unless a call names the file: **decided 2026-11-30, yes**. A harness's own transcript and memory writes are no longer credited to whatever call was running; a call that names a file there (writing a memory) is still recorded.
 3. The `context_source` deadline: **decided 2026-11-30, 200 ms, adaptive**. A model call waits at most 200 ms for its sources together; a source that missed the deadline on the previous call is asked without waiting, its answer stored for the next call, until it answers in time again. Each source's time from ask to answer is logged.
 4. The detach key.
-5. Delete the leftover per-group databases (1.8 GB) and `chat_kept` (269 MB).
+5. Delete the leftover per-group databases (1.8 GB) and `chat_kept` (269 MB): **decided 2026-11-30, delete** (in step 21's home move).
 6. Who holds agents' terminals: **decided 2026-11-28, the supervisor** (its rings, input, size, signals, exit status; the screen and every input stay in the agent service), so the agent service restarts without ending agents.
 7. Harness secrets: keep them in `config.toml`'s `env` as now, or move them to the Keychain or a private file, referred
-   to by name.
+   to by name: **decided 2026-11-30, kept in `config.toml`'s `env` for now** (the home move carries them as they are).
 
 ##### 8. To check while building
 
