@@ -714,7 +714,7 @@ fails).
 | 19b | The agent layer restructured, and folders out of it (decided 2026-11-29; the plan: "Step 19b: the agent layer restructured, the plan" below): typed records (`model`), its tables' owners (`store`), `runtime`, `state`, `coordination`, `context`, and a VIEW, the one place information about agents leaves the layer, with AgentAPI over the view and the operations; no cycles between its parts; groups and coordinators' scopes, the list's folders the platform's; the History view's layout to Chat | the agent layer modular, and nothing in it designed for apps |
 | 20 | `galaxia/utils/`, the plain libraries of no layer, first (decided 2026-11-29; the plan: "Utilities: `galaxia/utils/`, the plan" below); `context_source` (protocol 1.5) and pollers removed; FILE ACTIVITY an app: `apps/file_activity/` (no panel, hosted by the supervisor) records `file_touched` from agents' calls and folders and is the `files_changed` context source, its records read through the agents' view; `galaxia/utils/files/` a library (a tool call's files, `rules.json`) | pollers an app kind; nothing of files in the agent layer |
 | 20b | `state/` the reducer alone (decided 2026-11-30; the plan: "Step 20b: `state/` the reducer alone, the plan" below): `state/records.py` to `store/`, `state/live.py`'s hub to `view/feed.py`, `view/replay.py` to `state/`; moves, nothing rewritten (as built: "As built (step 20b)", in its plan below -- `view/replay.py` left in the view: it lists the home as the view does) | `state/` works out what each agent is doing, `view/` publishes it |
-| 20c | The agent layer's data model (decided 2026-11-30; the plan: "Step 20c: the agent layer's data model, the plan" below): first an inventory of every concept and where each is defined, reviewed by the user; then `model/` the domain alone, wire types in `api/` generated from the definition, the store returning domain types only, no dicts past it, pyright on `galaxia/agents/`, one vocabulary; ag's concepts (harness, group, event, settings, home) integrated | each concept defined once |
+| 20c | The agent layer's data model (decided 2026-11-30, revised after its inventory with the user's three decisions; the plan: "Step 20c: the agent layer's data model, the plan" below): the agent layer owns the event types; the policy interface unchanged; "group" in code; the harness one plugin (`info` and six parts); `model/` the domain, the store returning it, no dicts past it, pyright; wire types typed and generated; settings read in one place | each concept defined once |
 | 21 | Commands, environment and the home move, as one release: `galaxia` only (`ag` gone), `GALAXIA_*`, settings as in the plan's 3.11, the split into `log.db` and `agents/context.db` with the attach, the overlay's change, the context side's feed, AG'S CODE INTO `galaxia/agents/context/` and `ag/` gone (decided 2026-11-30; the plan: "Step 21: ag's code into the agent layer, the plan" below), the one-time move (a script outside the repo), szeighami/ag archived | one repo, one command, no `ag/` |
 
 Steps 16-21 (the one-repo plan, approved by the user on 2026-11-28) run in order, each its own restart but 16 and 17 together. Step 12 continues beside them; step 15 comes after both, and ports only the application layer (core and the agent layer stay Python). The plan's choices (its section 7) are the user's: each is asked before the step that needs it -- 6 (who holds agents' terminals) before 18; 1, 5 and 7 before 21.
@@ -2667,7 +2667,7 @@ frontend/
 `output_after` and `resize`. All input goes through the agent service, never straight to the supervisor, so held stop
 keys and the paste-then-Enter order still apply. Closing the terminal detaches.
 
-**A message from Chat:** `AgentAPI.send`, recorded as `message_queued`, typed in when the agent is idle.
+**A message from Chat:** `AgentAPI.send`, recorded as `chat_sent`, typed in when the agent is idle.
 
 **Chat's view:** unchanged. Chat's backend reads `agents.events`, `agents.event_body`, `agents.watch_events` and
 `agents.now` through the platform, and the agent service answers them.
@@ -2680,7 +2680,7 @@ keys and the paste-then-Enter order still apply. Closing the terminal detaches.
   - It rebuilds each one's screen from a forced full redraw (the driver's `redraw`). Until it has seen one
     (`REDRAW_WAIT`), the box is "unknown" and nothing is typed.
   - Input is refused while it's down.
-  - It rebuilds state from the log, where queued messages are kept as `message_queued`, and collects exit statuses.
+  - It rebuilds state from the log, where sends are kept as `chat_sent` (and the harness's own queue as its `message_queued`), and collects exit statuses.
 - **The log service** restarts: calls fail fast and go through unmanaged meanwhile.
 - **`galaxia stop`** stops everything.
 
@@ -2778,6 +2778,7 @@ Turns stay in Chat's backend.
 | the policy catalog | built-in policies by name, with no class path; only the user's own as `file` + `class` in `plugins/` | agent layer |
 | pollers | removed; `[groups] context_sources = ["files_changed"]` for new groups, and `context_sources` in each group's file | agent layer |
 | `[cli] gatherer` | `[start] group`: the group `galaxia <harness>` uses by default | agent layer |
+| `[platform] trust_folders`, `chat` (read by the runtime: start with the folder trusted; what a message opens with no terminal open) | `[agents] trust_folders`, `chat` | agent layer |
 | each harness | `[harnesses.<h>]`, options only (`command`, `upstream`, `port`, `log_dir`, `trace_root`, `system_messages`, `env`, pi's and opencode's timeouts and compaction); no launcher or adaptor class paths; the user's own harness as `class = "plugins/x.py:X"` | agent layer |
 | `harnesses.toml` | each harness class's defaults, in code | agent layer |
 | `gatherer.toml` | `groups/<g>.toml`: `policy` (fixed once read), `options`, `context_sources` | agent layer |
@@ -3343,53 +3344,125 @@ As built (step 20b):
 
 #### Step 20c: the agent layer's data model, the plan
 
-Decided by the user on 2026-11-30, after step 20b and before step 21 (whose move of ag lands on what this unifies).
+Decided by the user on 2026-11-30 and revised the same day after its first phase, the inventory (`concepts.md` in
+`galaxia-plans/`, beside the repo: 31 concepts of the agent layer and ag, 28 with more than one definition, 17 with
+more than one source of truth), with the user's three decisions below. After step 20b, before step 21 (whose move of ag
+lands on what this unifies).
+
 Common practice keeps four kinds of data type apart: the DOMAIN MODEL (the system's nouns, each defined once, no I/O;
-code passes these, never rows), REPOSITORIES (the store: each table one owner, the SQL and schema inside, returning
-domain objects), WIRE TYPES (what crosses a boundary, versioned, apart from the domain, generated from a schema and
-mapped explicitly) and READ MODELS (shapes computed for reading). The log is the truth and state is derived from it by
-a reducer (event sourcing): the reducer's state is a domain type. Where Galaxia stood: `model/` mixed domain records,
-AgentAPI's wire types (`types.py`) and the platform's interfaces; no Group type; the agent's state (`state/step.py`'s
-`Tracked`) built on the wire type `ActorState`; Event three times (ag's interface, AgentAPI's, the log's rows in
-`store/log.py`); about 350 reads of dict fields in the agent layer (`view/` 145, `coordination/` 129, `state/` 39) and
-312 in the platform; several names for one thing (group and gatherer; agent id, session id and channel); no Python
-type checker. And the concepts that came from ag are not integrated, the HARNESS the clearest case:
+code passes these, never rows), REPOSITORIES (the store: each table one owner, its SQL inside, returning domain
+objects), WIRE TYPES (what crosses a boundary, versioned, generated from a schema and mapped from the domain
+explicitly) and READ MODELS (shapes computed for reading). The log is the truth and state is derived from it by a
+reducer: the reducer's state is a domain type. The worst of what the inventory found, ranked: the harness has no single
+shape; an agent has no single record (10 definitions, 8 shapes from AgentAPI, its id under 9 names); the built-in
+policy owns the event types the agent layer depends on; a group has no type, and "gatherer" is as common as "group";
+dicts cross every boundary (33 of AgentAPI's 75 calls answer `object`; about 400 dict-field reads in the agent layer,
+357 in the platform); settings are parsed in 7 places; 26 names have two or more meanings; three `Refused`-like error
+sets and three doorbells.
 
-- *Its class:* `harnesses/base.py`'s `Harness`, about 40 members mixing launching, reading the terminal, reading the
-  transcript, a call's files, renaming, trust and saving memory files; each harness's `facts.py` (`ClaudeCode(Harness)`)
-  and `__init__.py` (`Claude(ClaudeCode)`), registered in `harnesses/__init__.py`.
-- *Its model-call side, ag's framework:* each harness's `adaptor.py` (ag's `HarnessAdaptor`, which makes its own
-  instance of the facts class, apart from the registry's) and `hook.py` (ag's `ProxyHook`).
-- *Its settings:* ag's `config.toml`, `[cli.harnesses.<name>]` (named for ag's command, which launched them).
-- *Its description:* `model/types.py`'s `Harness` (AgentAPI's) and the platform's `HarnessInfo`.
-- *An agent's harness, found four ways:* the store's `sessions.harness`; `state/records.py`'s `harness_of`; `view/
-  events.py`'s `harness_of` (cached, from the log); `view/home_index.py`, from `model_call` events. And `launching.py`'s
-  `harness_of`, which is something else: the class by name.
+**The user's decisions (2026-11-30):**
+1. **The agent layer owns the event types.** A catalog, `model/event_types.py`, names every type the agent layer writes
+   or reads (the conversation's, the hooks' records, harness facts, runtime facts, platform actions) and their
+   properties (`channel`, `cwd`, `kind`, `words`, `action`, `call_id`, `read_id`, `answer_id`, a context source's).
+   The adaptors (pi's and opencode's TypeScript from a generated copy), the view, the reducer and the built-in policy
+   import it; the policy interface re-exports it; a policy declares which types it reads. Today the conversation's
+   type names are defined in the built-in policy's toolkit (`ag_policies/tools/groups.py`, `channel.py`) and
+   re-declared in 5 adaptors and the view, so a policy with other type names would break Chat.
+2. **The policy interface keeps its shapes:** `Event` (the insert form, its type by id), `Row`, `EventType`,
+   `Property` and `TypeIds` are unchanged, and the store translates between them and the domain's. A policy written
+   today runs unchanged. Adopting the domain's types there would be a later, versioned change.
+3. **"group" in code** wherever "gatherer" means a group (520 identifiers in the agent layer, 461 in ag); its other
+   meanings (the context model, a coordinator) take the glossary's words. The policy interface's public names stay
+   (decision 2). What lies outside code -- the 14 tables' `gatherer` columns, `gatherers/` and `gatherer.toml`, `AG_*`
+   variables, command flags -- is renamed in step 21, with the home move and the `galaxia` command, not here. The words
+   the user sees stay ("actor" in the Sidebar, Chat and `galaxia actors`).
 
-**Phase 1, the inventory (reviewed by the user before any code moves):** every concept of the agent layer and of ag --
-agent, group, coordinator and scope, watch, event and event type, model call (read), build and task, harness, policy,
-context source, settings, home, session/channel/agent id, status and ask, terminal, message queue, attachment and
-role -- each with every place it is defined or derived, its names, its sources of truth, and the one definition it
-should have: a glossary, in DESIGN.md, the vocabulary every later step uses.
+**The harness, defined.** A harness is a kind of agent program Galaxia runs (Claude Code, Codex, Antigravity, pi,
+opencode). Each is one package, `galaxia/agents/harnesses/<h>/`, exporting one `HarnessPlugin`: `info` and six parts,
+each a `Protocol` in `harnesses/contract.py`, versioned like the policy interface.
 
-**Then, as approved:**
-1. `model/` the domain only, a module per concept, each defined once (`Agent` with `Role` and `Attachment`, `Group`,
-   `Scope`, `Watch`, `Event`, `AgentState` and its values); the platform's interfaces in `model/ports.py`.
-2. Wire types in `api/`, generated from `agent_api.json`, the view mapping domain to wire; the doing side never sees
-   them. The platform's own copies (`HarnessInfo` and the like) replaced by the generated ones.
-3. The store returns domain types only; what is not a store goes where it belongs (`home.py`, `own.py`: core's home
-   paths; `placement.py` a cache of the view's).
-4. No dicts past the store; pyright on `galaxia/agents/`, run as a test.
-5. One vocabulary in Galaxia's code (as the glossary says; the log's columns keep their names, translated in the store).
-6. The harness: one plugin per harness, as policies are (named in settings, `class = "module:Class"` for one of the
-   user's own), its contract split by who uses it -- launching, reading the terminal, the transcript's format, the
-   model call (adaptor and hook), a call's files -- one instance per harness, one registry; its settings
-   `[harnesses.<name>]` (the one-repo plan's 3.11), no `cli`; an agent's harness one field of `Agent`, set when it
-   starts or first seen in the log, read one way.
-7. The policies' `Event`: the domain's, if they describe the same thing; the policy interface re-exports it, stable.
+| Part | What it answers | Used by |
+|---|---|---|
+| `info` (`model/`'s `HarnessInfo`, data only) | what it is and can do: name, label, mark, terminal or headless, whether Esc takes a message back, asks shown again, where it keeps memory, its saves, how it words a stop or a question | everyone; the view hands it out |
+| `launcher` | how to start it: arguments, environment, models, its settings (one dataclass: options, defaults, notes) | runtime |
+| `terminal` | its screen and keys: the input box, menus, permission prompts, the keys for an answer, its rename command, headless messages | runtime's drivers |
+| `transcript` | its model-call format: which requests are the conversation (not suggestions, recaps, compaction, subagents), the conversation read into parts, titles, recaps, facts derived | hook server, view, state |
+| `record` | its own files of a session: where it keeps one, following it (messages queued and sent, Esc), its hooks' reports, renaming, saving memory files | hook server, runtime, coordination |
+| `calls` | its context-management side: the adaptor, the hook, its hook servers | context side |
+| `files` | its tools that edit files, its own folders, the edit guard's paths | file activity, edit guard, view |
 
-Checked as 19b was: the Python suite, AgentAPI conformance, Chat's replay tests, old-vs-new comparisons on a read-only
-copy of the home, the live update rehearsed with agents kept running.
+- **Parts may be absent:** a headless-only harness has no `terminal`; pi and opencode, whose context manager runs
+  inside them, have no `calls`. Readers go by `info`'s flags, never by probing methods.
+- **Each part has a base** with the common behaviour, so a harness writes only what differs.
+- **A harness's folder is split by part:** `info.py`, `launcher.py` (today's `launch.py` and its settings),
+  `terminal.py`, `transcript.py`, `record.py`, `calls.py` (adaptor and hook), `files.py`. Each constant of today's
+  `facts.py` (Claude's is 1,745 lines, mixing screen rules, transcript wording, trust settings and the session
+  follower) moves with the code that uses it. Moves, not rewrites. Everything per harness that Chat relies on (mid-turn
+  messages, side calls kept out of the conversation, the harness's own texts, questions and plan approvals, permission
+  prompts, startup menus, reading the box before typing, Esc, queued messages, background tasks) is in these parts;
+  the code that applies them (the reducer, the drivers, the view, Chat's backend) names no harness, as today.
+- **Its recordings move beside it,** `<h>/tests/` (today's `tests/chat_runs/<h>-*.json`, `tests/esc_runs/`,
+  `tests/fixtures/menus/<h>-*.txt`), and **one conformance test** replays every harness's recordings through the
+  reducer and Chat's view, so a new harness, or the user's own, gets the checks the existing ones have.
+- **One plugin per harness per process:** `harnesses/registry.py` builds them from settings in every process that
+  reads harnesses (agent service, hook server, context worker, edit guard): built-ins by name, the user's own by
+  `class = "module:Class"` or `file` + `class`. `register()` goes (it never reached the hook server or the context
+  worker). The hooks and adaptors take the plugin's `transcript` and `record` instead of making their own instances
+  (today 3 instances of 2 classes per harness). The stub is a swapped `launcher`. `launching.harness_of` (a class by
+  name) becomes `registry.get`.
+- **An agent's harness is one field,** `Agent.harness`, set by the store when the agent starts or when a model call
+  first names it, the default applied once there. Its 6 derivations, its copies (`Terminal.harness`, `ask["harness"]`,
+  the reducer's memory) and the 17 `or DEFAULT` fallbacks read it.
+- **Members deleted:** `checked_with` and `permission_hooks`; `environment` moves into the launcher's settings;
+  `tool_output` and `menu_up/down/enter` become private.
+- **The reducer** is given `HarnessInfo` by its follower, which `service.py` hands a lookup, so `state/` stops
+  importing harnesses (20b's listed exception). The `state/` rule allows core (`tail.py`'s log queries).
+- **The built-in policy** stops importing `galaxia.agents.harnesses`: its edit tools come from the `action` property
+  the adaptors already write.
+- **One description:** AgentAPI's `Harness`, the view's `harness_info` dict, the platform's `HarnessInfo` and Chat's
+  TypeScript become `info` and the wire type generated from it.
+
+**The rest:**
+- **`model/` the domain only,** a module per concept, each defined once: `Agent` (with `Role` and `Attachment`),
+  `Group`, `Scope`, `Watch`, `Event` (a log row as read: row, type name, at, agent, payload, text, properties) and
+  `NewEvent`, the event type catalog, `AgentState` and its values (status, ask, background task, context size),
+  `HarnessInfo`; the platform's interfaces in `model/ports.py`. The reducer's state is the domain's `AgentState`, no
+  longer a subclass of the wire `ActorState` holding a 37-key dict.
+- **One source of truth each:** an agent's role is the store's record, and the `role` log event the policy reads is
+  written from it; an attachment is the store's record, and the app host's `app_attached` / `app_detached` records are
+  written from it, or read through AgentAPI; group membership is the log's `group` events (19b), and which groups exist
+  one answer, the store's.
+- **The store returns domain types only.** `store/home.py` and `own.py` go to core's home paths, `placement.py` to the
+  view (a cache of it).
+- **No dicts past the store.** pyright runs on `galaxia/agents/` as a test, on each part once it is converted, strict at
+  the end.
+- **Wire types:** first typed (`session`, `sessions`, `home_records`, `detail`, `agent_now`, the history calls,
+  `Event.parts`) and `ActorState` and `AgentNow` merged; then generated from `agent_api.json` into `api/`, the view
+  mapping domain to wire. The platform's hand-written copies (about 40 classes of `application_layer/server/models.py`:
+  `Session`, `Actor`, `Ask`, `Read`, `HarnessInfo`, `Event`, ...) and Chat's TypeScript are replaced by the generated
+  ones. A new protocol version: the usual update, then a page reload.
+- **Settings read in one place,** `settings/`: `config.toml` (7 readers today), `gatherer.toml` (6, one scanning
+  lines) and `[cli.harnesses]` (4) parsed once into typed settings. The sections keep their names until step 21's home
+  move renames them (3.11).
+- **One vocabulary,** the inventory's glossary, written into DESIGN.md first: agent, agent id, harness session; group,
+  group title; coordinator, role, scope, attachment, watch; event, record, event type, property, log; model call,
+  context read, part; build, history task, background task, task; harness, hook, policy, context manager, context model,
+  context source; settings, home; status, run phase, ask, agent state; terminal; runtime queue, harness queue, sent
+  message; feed. One `ConfigError`, one `Refused`, one `NotWritten`. The doorbells go in step 21, as planned.
+
+**Phases,** each landing on `main` once it passes:
+1. The glossary; the renames in code; the event type catalog; the built-in policy's harness import gone.
+2. `model/` the domain, the store returning it, one source each for role, attachment and an agent's harness.
+3. The harness plugin: the contract, the parts, each harness's files and tests split by part, the registry, the
+   conformance test.
+4. No dicts past the store, part by part, with pyright.
+5. Wire types typed, merged and generated; the platform's and Chat's copies replaced (the protocol change).
+6. Settings in one place.
+
+Checked as 19b was: the Python suite, AgentAPI conformance, Chat's replay tests, the harnesses' conformance test,
+old-vs-new comparisons on a read-only copy of the home (every agent's status, reach, coordinators, the home read, Chat's
+view of recorded sessions), and the live update rehearsed with agents kept running. Left to step 15's port of the
+platform: the platform's own copy of the store framework (`application_layer/server/store.py`).
 
 #### Step 21: ag's code into the agent layer, the plan
 
@@ -3812,7 +3885,7 @@ galaxia/agents/
   runtime/       launching, drivers (terminals the supervisor holds, headless), message queues
   state/         the reducer: events -> working, asking, idle, stopped
   coordination/  agents reaching one another: actors.py, reach.py, scopes.py, watches.py, groups.py, naming.py,
-                 coordinator.md
+                 coordinator.md (today still `gatherer_agent.md`; renamed in step 20c)
   context/       what each model sees: the context server, the manager, policies, llm, tokenizers, the hook server,
                  the context sources' host, its own tables
   view/          THE AGENTS' VIEW: the one place information about agents leaves the agent layer
@@ -3852,8 +3925,8 @@ each agent's context (their history, the requests made in parallel, file-change 
 - `list`, `show`, `who`, the coordinators over you: reads, from the view.
 - `send <id>` (and `send coordinator --with <ids>`, to the nearest scope over them all), `new` (an agent started with
   a first message: in your group, like another, or an app's agent), `when <id>` / `watches` / `unwatch`: actions,
-  `coordination/`'s, which hands delivery to `runtime` -- typed in when the agent is idle, else queued
-  (`message_queued`) until its turn ends -- in an envelope saying who it is from and how to answer.
+  `coordination/`'s, which hands delivery to `runtime` -- typed in when the agent is idle, else kept in the
+  runtime's queue (recorded as `chat_sent`) until its turn ends -- in an envelope saying who it is from and how to answer.
 - Reach, as today: an agent reaches its group's actors and the coordinators over it; a coordinator the agents its
   scope covers and the coordinators under it.
 - Apps message agents through the app protocol (`agents.send`, behind their capabilities), not coordination; the
