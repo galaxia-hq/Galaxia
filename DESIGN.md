@@ -158,7 +158,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 | Agents | `start`, `send`, `stop`, `answer`, `close`, `reopen`, `discard`, `rename`; `agents`, `state`, `agent_now`, `detail`, `harnesses`, `models` |
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
 | Organization | `tree`; `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `make_folder`, `rename_folder`, `move_folder`, `close_folder`, `file`. A coordinator is `start` with `role="coordinator"` and `over=<node>`. |
-| History | `events`, `event_body`, `event`, `transcript`, `read`, `search`, `image`, `build`, `complete`, `save_for_harness` |
+| History | `events`, `event_body`, `event`, `transcript`, `read`, `group_events`, `tasks`, `find`, `picked_events`, `image`, `build`, `complete`, `save_for_harness` |
 | Apps' events | `app_events` |
 | Settings, identity | `config`, `set_model`, `set_defaults`, `save_config`, `whoami`, `contribute` |
 | Feeds | `changes(since)`, `new_events(after)`, `output(terminal)` |
@@ -218,10 +218,12 @@ step; "now" what changed.
 | `make_folder` | parent node, name; group | the folder's id | yes | |
 | `rename_folder`, `move_folder`, `file` | folder node, name or parent node, or agents; group, groups | `v` | yes | |
 | `close_folder` | folder node; group | [{channel, why}] | yes | |
-| `transcript`, `read`, `search`, `build` | agent or a read's id, query; group | dict | yes | |
+| `transcript`, `read`, `build` | agent or a read's id; group | dict | yes | |
+| `group_events`, `tasks`, `find`, `picked_events` | group; agent, after, limit, preview, a query, around, or rows | dict | new | step 19b, phase 3b: the view's general reads of a group's history -- its events light after a row, ag's tasks and each agent's latest build, the events whose words hold a query (each one's words around the match), the rows picked whole in parts with their agents' working directories and user messages -- of which Chat's backend makes the History view (apps/chat/backend/src/history/) |
+| `outline`, `search`, `history_text` | group; agent, after, a query, or rows | dict, text | yes | gone, step 19b, phase 3b: the History view's layout -- its outline, a search's snippets, the Markdown transcript -- is Chat's backend's, of the reads above |
 | `files`, `file_changes` | agent, turn, path, since; group | dict | yes | gone, step 11b: a turn's files and a file's changes are Chat's backend's (apps/chat/backend: view/files.ts), asked by the platform through its app host (application_layer/server/chat_turns.py) |
 | `image` | row, call_id; group | (media type, bytes) | no: bytes | bytes as base64 |
-| `complete` | group, rows, instruction; request, purpose | the job's id | yes | |
+| `complete` | group, prompt, instruction; purpose, agent | the job's id | yes | step 19b, phase 3b: given the prompt, which Chat's backend makes of the rows picked (before: the rows, and `request` before them) |
 | `save_for_harness` | kind, made: dict, target; directory, harness, version | dict: the plan, or what was written | yes | new: what the History view's extracts did with harness_kit's `saves` (application_layer/server/extracts.py's `plan`, `save`), done where the harnesses are known (agent_layer/runtime/saves.py) |
 | `insert` | group, events: [dict]; agent, properties, types: [`EventTypeSpec`] | `v` | yes | gone, step 19: the platform writes apps' events to the log service itself, after its capability check (application_layer/server/events_log.py); before, types as AgentAPI's own `EventTypeSpec` (a name, its `PropertySpec`s: plain data), of which ag makes its EventTypes; the application made ag's types of the manifest's before, importing ag. Step 13b: written with ag's own code in the agent layer's process (`log/writer.py`), not `ag home insert` |
 | `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
@@ -232,8 +234,8 @@ step; "now" what changed.
 | `home_records` | group, agents | [dict] | yes | |
 | `put_away` | agent, unused_since | bool | yes | |
 | `actors_op`, `groups_op` | (actor, op,) body: dict | dict | yes | |
-| `read_by_kind`, `agent_history`, `outline`, `event_parts` | a read's id, agent and rows, or a row; group | dict | yes | |
-| `history_text`, `stored_events` | group, rows | text, [dict] | yes | |
+| `read_by_kind`, `agent_history`, `event_parts` | a read's id, agent and rows, or a row; group | dict | yes | |
+| `stored_events` | group, rows | [dict] | yes | |
 | `job`, `stop_job` | job's id; wait | dict, nothing | yes | |
 | `output_after` | terminal, since, wait | (bytes, end, reset, exit code) or None | no: bytes | bytes as base64 |
 | `folders_in_groups`, `folders_of_groups`, `places` | nothing | dict | yes | |
@@ -3839,11 +3841,9 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `actors_op(actor, op, body)` | What an agent's `ag actors <op>` asks, done by `coordination.py` | stage 7 |
 | `read_by_kind` | What one model call was given, by kind: each kind's and each name's tokens and items (`/api/read`) | stage 6 |
 | `agent_history` | An agent's own events from a row, each clipped, and what its model answered that no call has stored yet (`/api/history`) | stage 6 |
-| `outline` | A group's events after a row, light, with ag's tasks of them and each agent's latest build (`/api/outline`) | stage 6 |
-| `event_parts` | One event as the transcript shows it, in parts (`/api/event`) | stage 6 |
-| `history_text` | Picked events as one Markdown transcript, by agent, task and turn (`/api/history/export`) | stage 6 |
-| `stored_events` | Picked events as stored, each payload parsed (`/api/history/export`) | stage 6 |
-| `job` | A `complete` job: what its model is given, and once it is over, its answer (an extract's record) | stage 4 |
+| `event_parts` | One event as the transcript shows it, in parts (`/api/event`, the system tier's `agents.event_parts`) | stage 6 |
+| `stored_events` | Picked events as stored, each payload parsed (the system tier's `agents.stored_events`: Chat's backend's export) | stage 6 |
+| `job` | A `complete` job: its prompt's size, and once it is over, its answer (an extract's record) | stage 4 |
 | `stop_job` | Nothing: a `complete` job's process stopped (an extract deleted) | stage 4 |
 | `output_after(terminal, since, wait)` | What a terminal printed after a byte: those bytes, where they end, whether they start over from all that is kept (a full screen then drawn again), its exit code (`GET /api/terminal`) | stage 6 |
 | `folders_in_groups` | Every group's folders and the agents and apps filed in them, as the home has them (`/api/folders`, `/api/groups`) | stage 6 |

@@ -279,6 +279,63 @@ class SystemAgents(parts.Part):
         """an agent that never started -- no process, no conversation -- forgotten (capability `chat`)"""
         return self._call("agents.discard", {"channel": channel})
 
+    def group_events(
+        self,
+        group: Optional[str] = None,
+        channel: Optional[str] = None,
+        after: Optional[int] = None,
+        limit: Optional[int] = None,
+        preview: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """the group's events after row `after` (the agent's alone, with `channel`), light, oldest first, `limit` at
+        most (5000): {events: [{row_id, channel, type, tokens, at, text}], more} -- each one's `text` the first
+        `preview` characters (300) of its words, its spaces made one: a user message's as ag cleaned it, a tool
+        call's line; {error}: no database, nothing stored yet (capability `chat`)"""
+        return self._call("agents.group_events", {
+            "group": group,
+            "channel": channel,
+            "after": after,
+            "limit": limit,
+            "preview": preview,
+        })
+
+    def tasks(self, group: Optional[str] = None, channel: Optional[str] = None) -> Dict[str, Any]:
+        """what ag's context made of the group's history (the agent's alone, with `channel`): {tasks: [{channel,
+        index, name, description, first_row, last_row, tokens}], builds: {channel: {since, build_id, status,
+        reason, started, finished, error}}} -- each agent's tasks, and its latest build with the user messages it
+        has since (capability `chat`)"""
+        return self._call("agents.tasks", {"group": group, "channel": channel})
+
+    def find(
+        self,
+        q: str,
+        group: Optional[str] = None,
+        channel: Optional[str] = None,
+        around: Optional[int] = None,
+        limit: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """the group's events (the agent's alone, with `channel`) whose words hold `q`, any case, oldest first,
+        `limit` at most (2000): {hits: [{row_id, text, before, after}], more} -- `text` the words around the first
+        match, `around` characters (90) either side, `before` and `after` whether its words go on past it
+        (capability `chat`)"""
+        return self._call("agents.find", {"q": q, "group": group, "channel": channel, "around": around, "limit": limit})
+
+    def picked_events(self, rows: List[Any], group: Optional[str] = None) -> Dict[str, Any]:
+        """picked events (each a row, or a [first, last] run), whole, oldest first, each in parts: {rows (as runs),
+        events: [{row_id, channel, type, tokens, at, parts}], agents: {channel: {cwd, user_messages}}} -- of each
+        agent among them its working directory and the rows of all its user messages; refused: none picked, too
+        many, none of the group's (capability `chat`)"""
+        return self._call("agents.picked_events", {"rows": rows, "group": group})
+
+    def stored_events(self, rows: List[Any], group: Optional[str] = None) -> Dict[str, Any]:
+        """picked events (each a row, or a [first, last] run) as stored, oldest first: {events: [{row_id, channel,
+        type, at, tokens, text, payload}]}, each payload parsed (capability `chat`)"""
+        return self._call("agents.stored_events", {"rows": rows, "group": group})
+
+    def event_parts(self, row: int, group: Optional[str] = None) -> Dict[str, Any]:
+        """one event, as the transcript shows it, in parts: {row_id, type, parts} (capability `chat`)"""
+        return self._call("agents.event_parts", {"row": row, "group": group})
+
     def create(
         self,
         group: str,
@@ -621,51 +678,26 @@ class SystemGroups(parts.Part):
 class SystemHistory(parts.Part):
     _part = "history"
 
-    def outline(
-        self,
-        group: Optional[str] = None,
-        channel: Optional[str] = None,
-        after: Optional[int] = None,
-    ) -> Dict[str, Any]:
-        """the group's events after a row (the agent's alone, with `channel`), light, with ag's tasks of them and
-        each agent's latest build (capability `chat`)"""
-        return self._call("history.outline", {"group": group, "channel": channel, "after": after})
-
-    def event(self, row: int, group: Optional[str] = None) -> Dict[str, Any]:
-        """one event, as the transcript shows it, in parts (capability `chat`)"""
-        return self._call("history.event", {"row": row, "group": group})
-
-    def search(self, q: str, group: Optional[str] = None, channel: Optional[str] = None) -> Dict[str, Any]:
-        """the events whose words hold `q` (the agent's alone, with `channel`): {hits: [{row_id, snippet}], more}
-        (capability `chat`)"""
-        return self._call("history.search", {"q": q, "group": group, "channel": channel})
-
     def build(self, channel: str, group: Optional[str] = None) -> Dict[str, Any]:
         """ag asked to build the agent's history now: what its group's policy says came of it (capability `chat`)"""
         return self._call("history.build", {"channel": channel, "group": group})
 
-    def export(self, rows: List[Any], format: Optional[str] = None, group: Optional[str] = None) -> Dict[str, Any]:
-        """picked events (each a row, or a [first, last] run) as a file to save: {name, text} -- one Markdown
-        transcript ("md") or the events as stored ("json") (capability `chat`)"""
-        return self._call("history.export", {"rows": rows, "format": format, "group": group})
-
     def complete(
         self,
-        rows: List[Any],
+        prompt: str,
         instruction: str,
-        request: Optional[str] = None,
         purpose: Optional[str] = None,
+        channel: Optional[str] = None,
         group: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """the group's model run, in the background, over picked events, `instruction` its system message and
-        `request` before the events, logged as `purpose`: the job as it is given -- {id, rows, messages, turns,
-        channels, dirs, tokens, prompt_tokens, running}; refused when the history is too long for one call
-        (capability `chat`)"""
+        """the group's model run, in the background, over `prompt`, `instruction` its system message, logged as
+        `purpose` and put to the agent `channel` too, where one is named: the job as it is given -- {id, group,
+        purpose, agent, prompt_tokens, running} (capability `chat`)"""
         return self._call("history.complete", {
-            "rows": rows,
+            "prompt": prompt,
             "instruction": instruction,
-            "request": request,
             "purpose": purpose,
+            "channel": channel,
             "group": group,
         })
 

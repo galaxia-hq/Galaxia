@@ -104,13 +104,8 @@ export type Opening = Schemas["Opening"];
 export type Current = Schemas["Current"];
 export type Waits = Schemas["Waits"];
 
-// ---- the History view: /api/outline, /api/search, /api/event
+// ---- the History view: /api/event
 
-export type Outline = Schemas["Outline"];
-export type OutlineEvent = Schemas["OutlineEvent"];
-export type OutlineTask = Schemas["OutlineTask"];
-export type BuildState = Schemas["BuildState"];
-export type Search = Schemas["Search"];
 export type Event = Schemas["Event"];
 
 // ---- the apps: /api/apps

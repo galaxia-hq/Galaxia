@@ -1,6 +1,6 @@
 {
  "$schema": "./agent_api.schema.json",
- "protocol": 4,
+ "protocol": 5,
  "groups": {
   "agents": "Agents",
   "terminal": "An agent's terminal",
@@ -2127,9 +2127,65 @@
    ],
    "returns": "object"
   },
-  "search": {
+  "group_events": {
    "group": "history",
-   "doc": "The events whose words hold the query: {hits: [{row_id, snippet}], more (there are others)}.",
+   "doc": "A group's events after row `after` (the agent's alone, with one), light, oldest first, `limit` at most (the view's group.events): {events: [{row_id, channel, type, tokens, at, text}], more (there are others after)}, each one's `text` the first `preview` characters of its words, its spaces made one -- a user message's as ag cleaned it, its harness's wrapper taken off; a tool call's line. {error}: no database, or nothing stored yet.",
+   "params": [
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "agent",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "after",
+     "type": "integer",
+     "default": 0,
+     "keyword": true
+    },
+    {
+     "name": "limit",
+     "type": "integer",
+     "default": 5000,
+     "keyword": true
+    },
+    {
+     "name": "preview",
+     "type": "integer",
+     "default": 300,
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "tasks": {
+   "group": "history",
+   "doc": "What ag's context made of a group's history (the agent's alone, with one; the view's tasks.tasks): {tasks: [{channel, index, name, description, first_row, last_row, tokens}], builds: {agent: {since, build_id, status, reason, started, finished, error}}} -- each agent's tasks, and its latest build of its own with how many user messages it has after the last row that went through.",
+   "params": [
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "agent",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "find": {
+   "group": "history",
+   "doc": "The group's events (the agent's alone, with one) whose words hold the query, any case, oldest first, `limit` at most (the view's group.find): {hits: [{row_id, text, before, after}], more (there are others)}, `text` the words around the first match, `around` characters either side (its stored JSON's, where only that holds it), `before` and `after` whether its words go on past it. {error}: no database.",
    "params": [
     {
      "name": "group",
@@ -2146,6 +2202,35 @@
      },
      "default": null,
      "keyword": true
+    },
+    {
+     "name": "around",
+     "type": "integer",
+     "default": 90,
+     "keyword": true
+    },
+    {
+     "name": "limit",
+     "type": "integer",
+     "default": 2000,
+     "keyword": true
+    }
+   ],
+   "returns": "object"
+  },
+  "picked_events": {
+   "group": "history",
+   "doc": "The events of picked rows (each a row, or a [first, last] run of them) that are the group's agents', whole, oldest first, each in parts as `event_parts` reads one (the view's group.picked): {rows (the rows picked, as runs), events: [{row_id, channel, type, tokens, at, parts}], agents: {agent: {cwd (its newest model call's), user_messages (the rows of all its user messages)}}}. Refused: none picked, more than one request may pick, none of the group's.",
+   "params": [
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "rows",
+     "type": {
+      "list": "any"
+     }
     }
    ],
    "returns": "object"
@@ -2193,32 +2278,32 @@
   },
   "complete": {
    "group": "history",
-   "doc": "The group's model run over those events (each a row, or a [first, last] run of them) with the instruction (its system message), `request` before the events in its prompt, logged as `purpose`: a job's id, its result in `changes`. Refused: no rows picked of the group's, or too many for one call.",
+   "doc": "The group's model asked, in the background, for what the instruction (its system message) says of `prompt`, logged as `purpose` and put to `agent` too where one is named: a job's id, its result in `changes`.",
    "params": [
     {
      "name": "group",
      "type": "string"
     },
     {
-     "name": "rows",
-     "type": {
-      "list": "any"
-     }
+     "name": "prompt",
+     "type": "string"
     },
     {
      "name": "instruction",
      "type": "string"
     },
     {
-     "name": "request",
-     "type": "string",
-     "default": "",
-     "keyword": true
-    },
-    {
      "name": "purpose",
      "type": "string",
      "default": "complete",
+     "keyword": true
+    },
+    {
+     "name": "agent",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null,
      "keyword": true
     }
    ],
@@ -2772,7 +2857,7 @@
   "event_parts": {
    "group": "history",
    "transitional": "stage 6",
-   "doc": "history.event: one event as the transcript shows it, in parts.",
+   "doc": "One event as the transcript shows it, in parts (the view's parts.event_parts).",
    "params": [
     {
      "name": "row",
@@ -2786,28 +2871,10 @@
    ],
    "returns": "object"
   },
-  "history_text": {
-   "group": "history",
-   "transitional": "stage 6",
-   "doc": "history.render, whole: the events `rows` as one Markdown transcript, by agent, task and turn.",
-   "params": [
-    {
-     "name": "group",
-     "type": "string"
-    },
-    {
-     "name": "rows",
-     "type": {
-      "list": "any"
-     }
-    }
-   ],
-   "returns": "string"
-  },
   "job": {
    "group": "history",
    "transitional": "stage 4",
-   "doc": "A `complete` job as it is once it is over, or `wait` seconds have passed (0: now): {id, rows, messages, turns, channels, dirs, tokens, prompt_tokens, running, model, output, error, finished}. NotFound: no such job, or one over long ago.",
+   "doc": "A `complete` job as it is once it is over, or `wait` seconds have passed (0: now): {id, group, purpose, agent, prompt_tokens, running, model, output, error, finished}. NotFound: no such job, or one over long ago.",
    "params": [
     {
      "name": "job_id",
@@ -2816,32 +2883,6 @@
     {
      "name": "wait",
      "type": "number",
-     "default": 0,
-     "keyword": true
-    }
-   ],
-   "returns": "object"
-  },
-  "outline": {
-   "group": "history",
-   "transitional": "stage 6",
-   "doc": "history.outline: the group's events after row `after` (the agent's only, with one), light; ag's tasks of them, and each agent's latest build.",
-   "params": [
-    {
-     "name": "group",
-     "type": "string"
-    },
-    {
-     "name": "agent",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
-     "keyword": true
-    },
-    {
-     "name": "after",
-     "type": "integer",
      "default": 0,
      "keyword": true
     }
@@ -2880,7 +2921,7 @@
   "stored_events": {
    "group": "history",
    "transitional": "stage 6",
-   "doc": "history.stored: the events `rows` as stored, each payload parsed.",
+   "doc": "The events `rows` as stored, each payload parsed (the view's group.stored).",
    "params": [
     {
      "name": "group",

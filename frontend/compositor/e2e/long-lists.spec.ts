@@ -200,7 +200,7 @@ test("a conversation of thousands of turns: part of it on the page, the end foll
 });
 
 /** History's outline of the Claude Code actor: `ROWS` turns, each a message and its answer (the page's connection's
- * history.outline and history.build, answered here). */
+ * history.build, and Chat's backend's history/outline -- test.ts's history.outline -- answered here). */
 async function longOutline(page: Page) {
   await galaxiaAs(page, {
     "history.build": () => ({ started: false }),

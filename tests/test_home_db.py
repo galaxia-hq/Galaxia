@@ -17,8 +17,8 @@ from ag.ag_harness.store import paths  # noqa: E402
 from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
 from application_layer.server import app_host  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
-from galaxia.agents.log import data, history
-from galaxia.agents.view import files  # noqa: E402
+from galaxia.agents.log import data  # noqa: E402
+from galaxia.agents.view import files, group as group_view, tasks as view_tasks  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 import codex_items  # noqa: E402
 from channels import ch  # noqa: E402
@@ -141,14 +141,14 @@ class MergedHomeTest(unittest.TestCase):
 
 
     def test_history_shows_a_gatherer_its_group_s_events_alone(self):
-        self.assertEqual({e["channel"] for e in history.outline("a")["events"]}, {"c1", "c3"})
-        self.assertEqual({e["channel"] for e in history.outline("b")["events"]}, {"c2"})
-        self.assertEqual(set(history.outline("a")["builds"]), {"c1", "c3"})
+        self.assertEqual({e["channel"] for e in group_view.events("a")["events"]}, {"c1", "c3"})
+        self.assertEqual({e["channel"] for e in group_view.events("b")["events"]}, {"c2"})
+        self.assertEqual(set(view_tasks.tasks("a")["builds"]), {"c1", "c3"})
 
     def test_history_search_keeps_to_the_group(self):
-        self.assertEqual(history.search("a", None, "c2 question")["hits"], [])
-        self.assertTrue(history.search("b", None, "c2 question")["hits"])
-        self.assertTrue(history.search("a", None, "c3 question")["hits"])
+        self.assertEqual(group_view.find("a", "c2 question")["hits"], [])
+        self.assertTrue(group_view.find("b", "c2 question")["hits"])
+        self.assertTrue(group_view.find("a", "c3 question")["hits"])
 
 
     def test_a_file_s_writers_are_read_once_each_under_its_own_gatherer(self):

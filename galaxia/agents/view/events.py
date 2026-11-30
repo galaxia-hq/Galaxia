@@ -561,9 +561,9 @@ def transcript(group: str, agent: str, after: Optional[int] = None, before: Opti
 
 def stored_events(group: str, rows: Sequence[Any]) -> List[Dict[str, Any]]:
     """The events `rows` as stored, each payload parsed: given each as a row, or a run of them as [first, last]
-    (history.py's `stored`). ValueError for none, or more than one request may pick."""
-    from galaxia.agents.log import history
-    return history.stored(group, rows)
+    (group.py's `stored`). Refused for none, or more than one request may pick."""
+    from . import group as group_events
+    return group_events.stored(group, list(rows))
 
 
 # ---- its model calls (the read log)

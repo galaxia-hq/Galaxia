@@ -1,7 +1,8 @@
 // Chat's backend (DESIGN.md "Apps: plan" G.2): what only Chat keeps, moved into it from the server -- the History view's
 // records (records.ts; extracts.py's), the reader's own chat views (views.ts; galaxia_home.py's) and, step 11b, Chat's
-// view of each agent it shows (view/: made from the agent's events, kept from a cursor) -- kept in Chat's own data
-// folder, <home>/apps/chat/data/ (records/, views/, chats/). `setup(galaxia)` registers what it answers on the
+// view of each agent it shows (view/: made from the agent's events, kept from a cursor); and, step 19b, the History
+// view's layout of a group's history (history/: of the agent layer's general reads, kept nowhere) -- kept in Chat's
+// own data folder, <home>/apps/chat/data/ (records/, views/, chats/). `setup(galaxia)` registers what it answers on the
 // `galaxia` object (connect()'s, in main.ts, or a test's FakeGalaxia's): its panel's requests, each a route, none
 // needing an instance (`galaxia.request(path)` from Chat's panel, any of its instances, or none):
 //
@@ -19,6 +20,12 @@
 //                                               (seconds): {path, changes, home} (the platform's docs.changes)
 //   GET    chat/<agent>/watch?group=G           its view at once and each time it changes: frames (Response.stream,
 //                                               its panel's galaxia.stream), each head {view}
+//   GET    history/outline?group=G[&channel=C][&after=A]   the History view's outline (history/history.ts): the
+//                                               events after row A, light, with ag's tasks and each agent's build
+//   GET    history/search?group=G[&channel=C]&q=Q          the events whose words hold Q: {hits: [{row_id, snippet}]}
+//   POST   history/export   {rows, format, group}          picked rows as a file to save: {name, text}
+//   POST   history/complete {rows, instruction, request, purpose, group}   the group's model run over the picked
+//                                               rows' transcript, in the background: the job as it is given
 //
 // A refusal is the SDK's: 400 {"error": "invalid", message} (no such record id, a record not one, no group), 404 a view
 // that is not one. The rest of the hot path -- send, Esc, its terminal, its files -- never comes here: Chat's panel
@@ -27,6 +34,7 @@
 import path from "node:path";
 import { Invalid, NotFound, Response, type Galaxia } from "@galaxia/app";
 import { system } from "@galaxia/app/system";
+import * as history from "./history/history.ts";
 import { Records, type RecordsOptions } from "./records.ts";
 import { Views } from "./views.ts";
 import { Chats, type ChatsOptions } from "./view/keep.ts";
@@ -99,6 +107,33 @@ export function setup(galaxia: Galaxia, o: ChatOptions = {}): void {
       })(),
     );
   });
+
+  // the History view's layout of a group's history, of the system tier's general reads (history/history.ts)
+  const tier = system.of(galaxia);
+  const channelOf = (query: Record<string, unknown>) =>
+    query.channel === undefined || query.channel === null ? null : String(query.channel);
+  const rowsOf = (body: { rows?: unknown }) => (Array.isArray(body.rows) ? body.rows : []);
+  galaxia.requests.get("history/outline", async (here, query) =>
+    history.outline(tier.agents, groupOf(here as never, query), channelOf(query), Math.trunc(Number(query.after || 0))),
+  );
+  galaxia.requests.get("history/search", async (here, query) =>
+    history.search(tier.agents, groupOf(here as never, query), channelOf(query), String(query.q ?? "")),
+  );
+  type Picking = { rows?: unknown; format?: unknown; instruction?: unknown; request?: unknown; purpose?: unknown };
+  galaxia.requests.post("history/export", async (here, body: Picking & Record<string, unknown>) =>
+    history.exported(tier.agents, groupOf(here as never, body), rowsOf(body), String(body.format || "md")),
+  );
+  galaxia.requests.post("history/complete", async (here, body: Picking & Record<string, unknown>) =>
+    history.complete(
+      tier.agents,
+      tier.history,
+      groupOf(here as never, body),
+      rowsOf(body),
+      String(body.instruction ?? ""),
+      String(body.request || ""),
+      String(body.purpose || "complete"),
+    ),
+  );
 
   galaxia.requests.get("views", async () => (await open()).views.names());
   galaxia.requests.get("views/<name>", async (_here, _query, { name }) => {

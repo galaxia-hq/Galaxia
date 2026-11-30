@@ -1,8 +1,9 @@
-// What the History view fetches -- through the page's `galaxia` alone (the system tier's history.* and agents.history),
-// kept by TanStack Query (core/api/query.ts): an actor's outline (history.outline: its events, light, a page at a time
-// -- all at first, then each time only those after the last kept), what the Gatherer's model made of a gatherer's
-// history (its records: the view's host keeps them, host.ts), a search's hits (history.search), an opened message's
-// whole text (agents.history; a tool call's input, history.event). Opening the view on an actor asks ag to build its
+// What the History view fetches -- through the page's `galaxia` alone (Chat's backend's history/* routes, the system
+// tier's history.* and agents.*), kept by TanStack Query (core/api/query.ts): an actor's outline (its backend's
+// history/outline: its events, light, a page at a time -- all at first, then each time only those after the last
+// kept), what the Gatherer's model made of a gatherer's history (its records: the view's host keeps them, host.ts), a
+// search's hits (history/search), an opened message's whole text (agents.history; a tool call's input,
+// agents.event_parts). Opening the view on an actor asks ag to build its
 // history into tasks (an ordinary build, which the actor takes up at its next user message: history.build) once it has
 // BUILD_MESSAGES user messages since its last; while a build runs, the outline is looked at again every few seconds,
 // its tasks coming in when it is done. A record being made is waited for (history.job, a minute at a time) until its
@@ -20,7 +21,7 @@ import type { Outline, OutlineEvent } from "./tree";
 
 export type { Rec };
 
-/** the pages of history.py's OUTLINE_ITEMS loaded at once */
+/** the pages of its backend's OUTLINE_ITEMS loaded at once */
 const PAGES = 10;
 /** ag builds an actor's tasks once it has this many user messages since its last build */
 export const BUILD_MESSAGES = 10;
@@ -72,7 +73,9 @@ async function loadNow(actor: string | null): Promise<void> {
   for (let page = 0; page < PAGES; page++) {
     let got: Got | Failed;
     try {
-      got = (await galaxia.system.history.outline({ group: g, channel: c, after: h.last })) as unknown as Got | Failed;
+      got = (await galaxia.request("history/outline", undefined, {
+        query: { group: g, channel: c, after: h.last },
+      })) as Got | Failed;
     } catch (err) {
       got = { error: `Not loaded: ${why(err)}` };
     }
@@ -231,7 +234,7 @@ export const fullTextKey = (gatherer: string, e: OutlineEvent) =>
 export async function fetchFullText(gatherer: string, e: OutlineEvent): Promise<string> {
   try {
     if (e.type === "tool_call") {
-      const got = (await galaxia.system.history.event(e.row_id, { group: gatherer })) as unknown as Event | Failed;
+      const got = (await galaxia.system.agents.eventParts(e.row_id, { group: gatherer })) as unknown as Event | Failed;
       return (
         (failed(got) ? [] : got.parts)
           .filter((p) => p.kind === "call")
@@ -261,8 +264,9 @@ export interface Hits {
 export async function fetchHits(h: Pick<Outline, "gatherer" | "channel">, q: string): Promise<Hits> {
   let got: Search | Failed;
   try {
-    got = (await galaxia.system.history.search(q, { group: h.gatherer, channel: h.channel })) as unknown as
-      Search | Failed;
+    got = (await galaxia.request("history/search", undefined, {
+      query: { group: h.gatherer, channel: h.channel, q },
+    })) as Search | Failed;
   } catch {
     got = { hits: [], more: false };
   }

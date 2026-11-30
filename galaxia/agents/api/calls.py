@@ -23,7 +23,7 @@ from galaxia.agents.model.types import (ActorState, AgentId, AgentNow, AgentSumm
 
 from .definition import Call, Param
 
-PROTOCOL_VERSION = 4
+PROTOCOL_VERSION = 5
 
 
 class AgentAPI(Protocol):
@@ -182,8 +182,32 @@ class AgentAPI(Protocol):
     def read(self, read_id: int, *, group: str) -> Dict[str, Any]:
         """What one model call was given: each item, in order."""
 
-    def search(self, group: str, query: str, *, agent: Optional[AgentId] = None) -> Dict[str, Any]:
-        """The events whose words hold the query: {hits: [{row_id, snippet}], more (there are others)}."""
+    def group_events(self, group: str, *, agent: Optional[AgentId] = None, after: int = 0, limit: int = 5000,
+                     preview: int = 300) -> Dict[str, Any]:
+        """A group's events after row `after` (the agent's alone, with one), light, oldest first, `limit` at most (the
+        view's group.events): {events: [{row_id, channel, type, tokens, at, text}], more (there are others after)}, each
+        one's `text` the first `preview` characters of its words, its spaces made one -- a user message's as ag cleaned
+        it, its harness's wrapper taken off; a tool call's line. {error}: no database, or nothing stored yet."""
+
+    def tasks(self, group: str, *, agent: Optional[AgentId] = None) -> Dict[str, Any]:
+        """What ag's context made of a group's history (the agent's alone, with one; the view's tasks.tasks): {tasks:
+        [{channel, index, name, description, first_row, last_row, tokens}], builds: {agent: {since, build_id, status,
+        reason, started, finished, error}}} -- each agent's tasks, and its latest build of its own with how many user
+        messages it has after the last row that went through."""
+
+    def find(self, group: str, query: str, *, agent: Optional[AgentId] = None, around: int = 90, limit: int = 2000
+             ) -> Dict[str, Any]:
+        """The group's events (the agent's alone, with one) whose words hold the query, any case, oldest first, `limit`
+        at most (the view's group.find): {hits: [{row_id, text, before, after}], more (there are others)}, `text` the
+        words around the first match, `around` characters either side (its stored JSON's, where only that holds it),
+        `before` and `after` whether its words go on past it. {error}: no database."""
+
+    def picked_events(self, group: str, rows: Sequence[Any]) -> Dict[str, Any]:
+        """The events of picked rows (each a row, or a [first, last] run of them) that are the group's agents', whole,
+        oldest first, each in parts as `event_parts` reads one (the view's group.picked): {rows (the rows picked, as
+        runs), events: [{row_id, channel, type, tokens, at, parts}], agents: {agent: {cwd (its newest model call's),
+        user_messages (the rows of all its user messages)}}}. Refused: none picked, more than one request may pick, none
+        of the group's."""
 
     def image(self, row: int, call_id: str, *, group: str) -> Tuple[str, bytes]:
         """The image a call's result holds: its media type and its bytes. NotFound: none."""
@@ -192,11 +216,10 @@ class AgentAPI(Protocol):
         """The agent's group's policy asked to build its history now: what the policy says came of it (ag's {started},
         {running}, {few}, {failed}; {} for a policy that does not build). The build is in the log."""
 
-    def complete(self, group: str, rows: Sequence[Any], instruction: str, *, request: str = "",
-                 purpose: str = "complete") -> str:
-        """The group's model run over those events (each a row, or a [first, last] run of them) with the instruction
-        (its system message), `request` before the events in its prompt, logged as `purpose`: a job's id, its result in
-        `changes`. Refused: no rows picked of the group's, or too many for one call."""
+    def complete(self, group: str, prompt: str, instruction: str, *, purpose: str = "complete",
+                 agent: Optional[AgentId] = None) -> str:
+        """The group's model asked, in the background, for what the instruction (its system message) says of `prompt`,
+        logged as `purpose` and put to `agent` too where one is named: a job's id, its result in `changes`."""
 
     def save_for_harness(self, kind: str, made: Dict[str, Any], target: str, *, directory: str = "",
                          harness: Optional[str] = None, version: str = "") -> Dict[str, Any]:
@@ -409,9 +432,37 @@ class Calls:
         """What one model call was given: each item, in order."""
         return self._call("read", {"read_id": read_id, "group": group})
 
-    def search(self, group: str, query: str, *, agent: Optional[AgentId] = None) -> Dict[str, Any]:
-        """The events whose words hold the query: {hits: [{row_id, snippet}], more (there are others)}."""
-        return self._call("search", {"group": group, "query": query, "agent": agent})
+    def group_events(self, group: str, *, agent: Optional[AgentId] = None, after: int = 0, limit: int = 5000,
+                     preview: int = 300) -> Dict[str, Any]:
+        """A group's events after row `after` (the agent's alone, with one), light, oldest first, `limit` at most (the
+        view's group.events): {events: [{row_id, channel, type, tokens, at, text}], more (there are others after)}, each
+        one's `text` the first `preview` characters of its words, its spaces made one -- a user message's as ag cleaned
+        it, its harness's wrapper taken off; a tool call's line. {error}: no database, or nothing stored yet."""
+        return self._call("group_events", {"group": group, "agent": agent, "after": after, "limit": limit,
+                                           "preview": preview})
+
+    def tasks(self, group: str, *, agent: Optional[AgentId] = None) -> Dict[str, Any]:
+        """What ag's context made of a group's history (the agent's alone, with one; the view's tasks.tasks): {tasks:
+        [{channel, index, name, description, first_row, last_row, tokens}], builds: {agent: {since, build_id, status,
+        reason, started, finished, error}}} -- each agent's tasks, and its latest build of its own with how many user
+        messages it has after the last row that went through."""
+        return self._call("tasks", {"group": group, "agent": agent})
+
+    def find(self, group: str, query: str, *, agent: Optional[AgentId] = None, around: int = 90, limit: int = 2000
+             ) -> Dict[str, Any]:
+        """The group's events (the agent's alone, with one) whose words hold the query, any case, oldest first, `limit`
+        at most (the view's group.find): {hits: [{row_id, text, before, after}], more (there are others)}, `text` the
+        words around the first match, `around` characters either side (its stored JSON's, where only that holds it),
+        `before` and `after` whether its words go on past it. {error}: no database."""
+        return self._call("find", {"group": group, "query": query, "agent": agent, "around": around, "limit": limit})
+
+    def picked_events(self, group: str, rows: Sequence[Any]) -> Dict[str, Any]:
+        """The events of picked rows (each a row, or a [first, last] run of them) that are the group's agents', whole,
+        oldest first, each in parts as `event_parts` reads one (the view's group.picked): {rows (the rows picked, as
+        runs), events: [{row_id, channel, type, tokens, at, parts}], agents: {agent: {cwd (its newest model call's),
+        user_messages (the rows of all its user messages)}}}. Refused: none picked, more than one request may pick, none
+        of the group's."""
+        return self._call("picked_events", {"group": group, "rows": rows})
 
     def image(self, row: int, call_id: str, *, group: str) -> Tuple[str, bytes]:
         """The image a call's result holds: its media type and its bytes. NotFound: none."""
@@ -422,13 +473,12 @@ class Calls:
         {running}, {few}, {failed}; {} for a policy that does not build). The build is in the log."""
         return self._call("build", {"agent": agent, "group": group})
 
-    def complete(self, group: str, rows: Sequence[Any], instruction: str, *, request: str = "",
-                 purpose: str = "complete") -> str:
-        """The group's model run over those events (each a row, or a [first, last] run of them) with the instruction
-        (its system message), `request` before the events in its prompt, logged as `purpose`: a job's id, its result in
-        `changes`. Refused: no rows picked of the group's, or too many for one call."""
-        return self._call("complete", {"group": group, "rows": rows, "instruction": instruction, "request": request,
-                                       "purpose": purpose})
+    def complete(self, group: str, prompt: str, instruction: str, *, purpose: str = "complete",
+                 agent: Optional[AgentId] = None) -> str:
+        """The group's model asked, in the background, for what the instruction (its system message) says of `prompt`,
+        logged as `purpose` and put to `agent` too where one is named: a job's id, its result in `changes`."""
+        return self._call("complete", {"group": group, "prompt": prompt, "instruction": instruction, "purpose": purpose,
+                                       "agent": agent})
 
     def save_for_harness(self, kind: str, made: Dict[str, Any], target: str, *, directory: str = "",
                          harness: Optional[str] = None, version: str = "") -> Dict[str, Any]:
@@ -560,23 +610,13 @@ class Calls:
                                             })
 
     def event_parts(self, row: int, *, group: str) -> Dict[str, Any]:
-        """history.event: one event as the transcript shows it, in parts."""
+        """One event as the transcript shows it, in parts (the view's parts.event_parts)."""
         return self._call("event_parts", {"row": row, "group": group})
 
-    def history_text(self, group: str, rows: Sequence[Any]) -> str:
-        """history.render, whole: the events `rows` as one Markdown transcript, by agent, task and turn."""
-        return self._call("history_text", {"group": group, "rows": rows})
-
     def job(self, job_id: str, *, wait: float = 0) -> Dict[str, Any]:
-        """A `complete` job as it is once it is over, or `wait` seconds have passed (0: now): {id, rows, messages,
-        turns, channels, dirs, tokens, prompt_tokens, running, model, output, error, finished}. NotFound: no such job,
-        or one over long ago."""
+        """A `complete` job as it is once it is over, or `wait` seconds have passed (0: now): {id, group, purpose,
+        agent, prompt_tokens, running, model, output, error, finished}. NotFound: no such job, or one over long ago."""
         return self._call("job", {"job_id": job_id, "wait": wait})
-
-    def outline(self, group: str, *, agent: Optional[str] = None, after: int = 0) -> Dict[str, Any]:
-        """history.outline: the group's events after row `after` (the agent's only, with one), light; ag's tasks of
-        them, and each agent's latest build."""
-        return self._call("outline", {"group": group, "agent": agent, "after": after})
 
     def read_by_kind(self, read_id: int, *, group: str) -> Dict[str, Any]:
         """data.read: what the read put in the context, by kind -- each group's and each name's tokens and items."""
@@ -587,7 +627,7 @@ class Calls:
         return self._call("stop_job", {"job_id": job_id})
 
     def stored_events(self, group: str, rows: Sequence[Any]) -> List[Dict[str, Any]]:
-        """history.stored: the events `rows` as stored, each payload parsed."""
+        """The events `rows` as stored, each payload parsed (the view's group.stored)."""
         return self._call("stored_events", {"group": group, "rows": rows})
 
     def group_names(self) -> List[str]:
@@ -804,10 +844,27 @@ CALLS: Dict[str, Call] = {
         Param("read_id", int),
         Param("group", str, keyword=True),
     ), Dict[str, Any]),
-    "search": Call("search", (
+    "group_events": Call("group_events", (
+        Param("group", str),
+        Param("agent", Optional[AgentId], None, keyword=True),
+        Param("after", int, 0, keyword=True),
+        Param("limit", int, 5000, keyword=True),
+        Param("preview", int, 300, keyword=True),
+    ), Dict[str, Any]),
+    "tasks": Call("tasks", (
+        Param("group", str),
+        Param("agent", Optional[AgentId], None, keyword=True),
+    ), Dict[str, Any]),
+    "find": Call("find", (
         Param("group", str),
         Param("query", str),
         Param("agent", Optional[AgentId], None, keyword=True),
+        Param("around", int, 90, keyword=True),
+        Param("limit", int, 2000, keyword=True),
+    ), Dict[str, Any]),
+    "picked_events": Call("picked_events", (
+        Param("group", str),
+        Param("rows", Sequence[Any]),
     ), Dict[str, Any]),
     "image": Call("image", (
         Param("row", int),
@@ -820,10 +877,10 @@ CALLS: Dict[str, Call] = {
     ), Dict[str, Any]),
     "complete": Call("complete", (
         Param("group", str),
-        Param("rows", Sequence[Any]),
+        Param("prompt", str),
         Param("instruction", str),
-        Param("request", str, "", keyword=True),
         Param("purpose", str, "complete", keyword=True),
+        Param("agent", Optional[AgentId], None, keyword=True),
     ), str),
     "save_for_harness": Call("save_for_harness", (
         Param("kind", str),
@@ -923,18 +980,9 @@ CALLS: Dict[str, Call] = {
         Param("row", int),
         Param("group", str, keyword=True),
     ), Dict[str, Any]),
-    "history_text": Call("history_text", (
-        Param("group", str),
-        Param("rows", Sequence[Any]),
-    ), str),
     "job": Call("job", (
         Param("job_id", str),
         Param("wait", float, 0, keyword=True),
-    ), Dict[str, Any]),
-    "outline": Call("outline", (
-        Param("group", str),
-        Param("agent", Optional[str], None, keyword=True),
-        Param("after", int, 0, keyword=True),
     ), Dict[str, Any]),
     "read_by_kind": Call("read_by_kind", (
         Param("read_id", int),

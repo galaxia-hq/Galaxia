@@ -1068,29 +1068,53 @@
       "stream": false,
       "doc": "an agent that never started -- no process, no conversation -- forgotten"
     },
-    "history.outline": {
+    "agents.group_events": {
       "where": "both",
-      "params": {"group?": "string", "channel?": "string", "after?": "integer"},
+      "params": {"group?": "string", "channel?": "string", "after?": "integer", "limit?": "integer", "preview?": "integer"},
       "returns": "object",
       "capability": "chat",
       "stream": false,
-      "doc": "the group's events after a row (the agent's alone, with `channel`), light, with ag's tasks of them and each agent's latest build"
+      "doc": "the group's events after row `after` (the agent's alone, with `channel`), light, oldest first, `limit` at most (5000): {events: [{row_id, channel, type, tokens, at, text}], more} -- each one's `text` the first `preview` characters (300) of its words, its spaces made one: a user message's as ag cleaned it, a tool call's line; {error}: no database, nothing stored yet"
     },
-    "history.event": {
+    "agents.tasks": {
+      "where": "both",
+      "params": {"group?": "string", "channel?": "string"},
+      "returns": "object",
+      "capability": "chat",
+      "stream": false,
+      "doc": "what ag's context made of the group's history (the agent's alone, with `channel`): {tasks: [{channel, index, name, description, first_row, last_row, tokens}], builds: {channel: {since, build_id, status, reason, started, finished, error}}} -- each agent's tasks, and its latest build with the user messages it has since"
+    },
+    "agents.find": {
+      "where": "both",
+      "params": {"q": "string", "group?": "string", "channel?": "string", "around?": "integer", "limit?": "integer"},
+      "returns": "object",
+      "capability": "chat",
+      "stream": false,
+      "doc": "the group's events (the agent's alone, with `channel`) whose words hold `q`, any case, oldest first, `limit` at most (2000): {hits: [{row_id, text, before, after}], more} -- `text` the words around the first match, `around` characters (90) either side, `before` and `after` whether its words go on past it"
+    },
+    "agents.picked_events": {
+      "where": "both",
+      "params": {"rows": "array", "group?": "string"},
+      "returns": "object",
+      "capability": "chat",
+      "stream": false,
+      "doc": "picked events (each a row, or a [first, last] run), whole, oldest first, each in parts: {rows (as runs), events: [{row_id, channel, type, tokens, at, parts}], agents: {channel: {cwd, user_messages}}} -- of each agent among them its working directory and the rows of all its user messages; refused: none picked, too many, none of the group's"
+    },
+    "agents.stored_events": {
+      "where": "both",
+      "params": {"rows": "array", "group?": "string"},
+      "returns": "object",
+      "capability": "chat",
+      "stream": false,
+      "doc": "picked events (each a row, or a [first, last] run) as stored, oldest first: {events: [{row_id, channel, type, at, tokens, text, payload}]}, each payload parsed"
+    },
+    "agents.event_parts": {
       "where": "both",
       "params": {"row": "integer", "group?": "string"},
       "returns": "object",
       "capability": "chat",
       "stream": false,
-      "doc": "one event, as the transcript shows it, in parts"
-    },
-    "history.search": {
-      "where": "both",
-      "params": {"q": "string", "group?": "string", "channel?": "string"},
-      "returns": "object",
-      "capability": "chat",
-      "stream": false,
-      "doc": "the events whose words hold `q` (the agent's alone, with `channel`): {hits: [{row_id, snippet}], more}"
+      "doc": "one event, as the transcript shows it, in parts: {row_id, type, parts}"
     },
     "history.build": {
       "where": "both",
@@ -1100,27 +1124,19 @@
       "stream": false,
       "doc": "ag asked to build the agent's history now: what its group's policy says came of it"
     },
-    "history.export": {
-      "where": "both",
-      "params": {"rows": "array", "format?": "string", "group?": "string"},
-      "returns": "object",
-      "capability": "chat",
-      "stream": false,
-      "doc": "picked events (each a row, or a [first, last] run) as a file to save: {name, text} -- one Markdown transcript (\"md\") or the events as stored (\"json\")"
-    },
     "history.complete": {
       "where": "both",
       "params": {
-        "rows": "array",
+        "prompt": "string",
         "instruction": "string",
-        "request?": "string",
         "purpose?": "string",
+        "channel?": "string",
         "group?": "string"
       },
       "returns": "object",
       "capability": "chat",
       "stream": false,
-      "doc": "the group's model run, in the background, over picked events, `instruction` its system message and `request` before the events, logged as `purpose`: the job as it is given -- {id, rows, messages, turns, channels, dirs, tokens, prompt_tokens, running}; refused when the history is too long for one call"
+      "doc": "the group's model run, in the background, over `prompt`, `instruction` its system message, logged as `purpose` and put to the agent `channel` too, where one is named: the job as it is given -- {id, group, purpose, agent, prompt_tokens, running}"
     },
     "history.job": {
       "where": "both",

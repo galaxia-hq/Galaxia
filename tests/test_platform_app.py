@@ -232,8 +232,8 @@ class StreamsTest(HomeBase):
 
 
 #: The GET routes whose answers the page reads, each checked against the model it declares (its `response_model`).
-DESCRIBED = ("/api/home", "/api/agent", "/api/chat", "/api/files", "/api/transcript", "/api/history", "/api/context", "/api/outline",
-             "/api/search", "/api/event", "/api/apps",
+DESCRIBED = ("/api/home", "/api/agent", "/api/chat", "/api/files", "/api/transcript", "/api/history", "/api/context",
+             "/api/event", "/api/apps",
              "/api/apps/catalog", "/api/stream")
 
 
@@ -306,12 +306,10 @@ class Described:
                 self.get(f"/api/files?{at}&turn=0")
             self.get(f"/api/transcript?{at}")
             self.get(f"/api/history?{at}&from=1")
-            self.get(f"/api/outline?{at}")
-            self.get(f"/api/search?{at}&q=the")
             self.assertEqual(set(self.stream(at)), {"agent", "home"})
         self.assertTrue(read and turned)                 # a call's context, and a turn's files, among them
         self.get(f"/api/event?gatherer={gatherer}&row_id=1")
-        for path in ("/api/agent", "/api/transcript", "/api/history", "/api/outline"):
+        for path in ("/api/agent", "/api/transcript", "/api/history"):
             self.assertIn("error", self.get(f"{path}?gatherer=nope&channel=c1&from=1"))
         self.get(f"/api/apps?gatherer={gatherer}")
         self.get("/api/apps")

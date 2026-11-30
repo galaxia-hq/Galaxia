@@ -27,7 +27,10 @@ import { panelRouted } from "./panel-as";
 // {detail} -- and Chat's backend's view of its conversation (`chat/<agent>/watch`: frames over the same connection,
 // requests.stream), which the routes here name as agents.view's {chat} items (`{channel, group}` its args), as they
 // were before Chat's backend made it; what it asks goes on it too (agents.send, ...), but a turn's files, which Chat's
-// backend answers over HTTP (`chat/<agent>/files`: named here the call agents.files, {channel, group, turn?, cwd});
+// backend answers over HTTP (`chat/<agent>/files`: named here the call agents.files, {channel, group, turn?, cwd}),
+// and the History view's outline, search, export and model runs, its backend's too (`history/outline`, `search`,
+// `export`, `complete`: named here the calls history.outline ... history.complete, as they were before its backend made
+// them -- their args the request's query, or its body);
 // the page's own connection carries its home (home.watch: pageHomeRouted, homeAs). One route of those connections for a page (`galaxiaRouted`: each
 // agent pane's, with the same takers as the page's own /_galaxia/ws, which Galaxia's shipped helpers route --
 // application_layer/testing/e2e/connection.ts's pageRouted, which fakePanelSocket adds to too), which each helper below
@@ -97,6 +100,35 @@ export function galaxiaRouted(page: Page): Promise<GalaxiaRouted> {
         stream: () => void route.abort().catch(() => {}),
       };
       if (!r.calls.some((take) => take("agents.files", args, go, u.href))) go.pass();
+    });
+    // the History view's layout, Chat's backend's over HTTP: named here the calls history.outline, search, export,
+    // complete -- their args the request's query (numbers as numbers) or its JSON body
+    await page.route(/\/api\/history\/(outline|search|export|complete)(?:\?|$)/, async (route) => {
+      const u = new URL(route.request().url());
+      const call = `history.${u.pathname.split("/").pop()}`;
+      const body = route.request().postData();
+      const args: Args = body
+        ? (JSON.parse(body) as Args)
+        : Object.fromEntries(
+            [...u.searchParams].map(([k, v]) => [k, k !== "q" && /^-?\d+$/.test(v) ? Number(v) : v] as const),
+          );
+      (r.made[call] ||= []).push(args);
+      const go: CallGo = {
+        pass: () =>
+          void (async () => {
+            if (!r.replies.length) return route.continue();
+            const res = await route.fetch();
+            const value = r.replies.reduce((v, change) => change(call, args, v, u.href), (await res.json()) as unknown);
+            await route.fulfill({ response: res, json: value });
+          })().catch(() => {}),
+        answer: (value) => void route.fulfill({ json: value ?? null }).catch(() => {}),
+        refuse: (kind, message) =>
+          void route
+            .fulfill({ status: kind === "invalid" ? 400 : kind === "busy" ? 409 : 403, json: { error: kind, message } })
+            .catch(() => {}),
+        stream: () => void route.abort().catch(() => {}),
+      };
+      if (!r.calls.some((take) => take(call, args, go, u.href))) go.pass();
     });
     await page.routeWebSocket(AGENT_PANES, (ws) => routeSocket(r, ws, chatWatch));
     return r;

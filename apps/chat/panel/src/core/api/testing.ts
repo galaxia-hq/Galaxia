@@ -433,9 +433,31 @@ export const noticeOf = (more: Partial<api.AppNotices["notices"][number]> = {}):
   ...more,
 });
 
+/** Chat's backend's History routes (`history/outline`, `search`, `export`, `complete`), as the fake's `request` answers
+ * them: each as the call history.outline ... history.complete -- answered by `fake.answers` of that name, given the
+ * request's query or body, and kept in `fake.calls` under that name (`fake.made`) -- as they were before Chat's backend
+ * made them. Any other path: not found, as the fake says. */
+const HISTORY = /^history\/(outline|search|export|complete)$/;
+async function historyRequest(fake: FakeGalaxia, args: Record<string, unknown>): Promise<unknown> {
+  const m = HISTORY.exec(String(args.path));
+  const name = m ? `history.${m[1]}` : "";
+  if (!m || !(name in fake.answers))
+    throw Object.assign(new Error(`${String(args.path)}: no answer given (fake.answers.request)`), {
+      kind: "not_found",
+    });
+  const given = (args.body ?? (args.options as { query?: Record<string, unknown> } | undefined)?.query ?? {}) as Record<
+    string,
+    unknown
+  >;
+  fake.calls.push({ call: name, args: given });
+  const a = fake.answers[name];
+  return typeof a === "function" ? await (a as (x: Record<string, unknown>) => unknown)(given) : a;
+}
+
 /** A fake `galaxia` (@galaxia/kit/testing's FakeGalaxia) as Chat's panel has it -- Chat, first party, asking `chat`,
  * bound to no instance (an agent pane's) -- and put in the panel's registry (core/features/galaxia.ts) for the parts
- * under test: the fake, to answer, push into and read back. */
+ * under test: the fake, to answer, push into and read back. Its backend's History routes answered as calls
+ * (`historyRequest`). */
 export function fakeGalaxia(options: FakeOptions = {}): FakeGalaxia {
   const fake = new FakeGalaxia({
     manifest: {
@@ -447,6 +469,8 @@ export function fakeGalaxia(options: FakeOptions = {}): FakeGalaxia {
     instance: null,
     ...options,
   });
+  if (!("request" in fake.answers))
+    fake.answers.request = (args: Record<string, unknown>) => historyRequest(fake, args);
   provide(galaxia, { ...(fake.galaxia as unknown as PageGalaxia) });
   return fake;
 }
@@ -463,7 +487,7 @@ export function backendAnswers(fake: FakeGalaxia, routes: Partial<Record<"view" 
   fake.answers.request = async (args: Record<string, unknown>) => {
     const m = /^chat\/([^/]+)(?:\/(files))?$/.exec(String(args.path));
     const fn = m ? routes[(m[2] as "files" | undefined) ?? "view"] : undefined;
-    if (!m || !fn) throw Object.assign(new Error(`${String(args.path)}: no such route`), { kind: "not_found" });
+    if (!m || !fn) return historyRequest(fake, args);
     const query = ((args.options as { query?: Record<string, unknown> } | undefined)?.query || {}) as Record<
       string,
       unknown

@@ -68,11 +68,11 @@ async function latestAsks(url) {
       if (!name) continue;
       const o = await (
         await fetch(
-          `${url}api/outline?gatherer=${encodeURIComponent(g.name)}&channel=${encodeURIComponent(a.channel)}`,
+          `${url}api/history?gatherer=${encodeURIComponent(g.name)}&channel=${encodeURIComponent(a.channel)}&from=1`,
         )
       ).json();
-      const asks = o.events.filter(
-        (e) => e.type === "user_message" && e.text && e.text.trim(),
+      const asks = (o.items || []).filter(
+        (e) => e.name === "user_message" && e.text && e.text.trim(),
       );
       out[name] = asks.length
         ? asks[asks.length - 1].text.trim().split("\n")[0].slice(0, 30)
@@ -250,10 +250,13 @@ async function round(url, asks, long) {
     // which its page's height told once the card is drawn in it -- a popup opened anew, not the one before it (marked)
     const popupShown = () =>
       page.mainFrame().evaluate(() => {
-        for (const p of document.querySelectorAll(".app-popup:not(.waiting)")) p.dataset.probeOld = "1"; // (the frame kept ready is the next)
+        for (const p of document.querySelectorAll(".app-popup:not(.waiting)"))
+          p.dataset.probeOld = "1"; // (the frame kept ready is the next)
         window.__t2 = null;
         const look = () => {
-          const p = document.querySelector(".app-popup[data-app=sidebar]:not(.waiting):not(.placing):not([data-probe-old])");
+          const p = document.querySelector(
+            ".app-popup[data-app=sidebar]:not(.waiting):not(.placing):not([data-probe-old])",
+          );
           if (p) window.__t2 = window.__now();
           else requestAnimationFrame(look);
         };
@@ -264,7 +267,9 @@ async function round(url, asks, long) {
       await popupShown();
       const box = await row(target).boundingBox(); // (the page's coordinates, a frame's row's too)
       const t0 = await page.evaluate(() => window.__now());
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 1 });
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, {
+        steps: 1,
+      });
       for (let i = 0; i < 300; i++) {
         const [t1, t2] = await page.evaluate(() => [window.__t1, window.__t2]);
         if (t1) return t1 - t0;
