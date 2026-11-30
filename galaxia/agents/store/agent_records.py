@@ -30,7 +30,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Kind
-from galaxia.agents.store import db as store, home as paths, log as agent_log
+from galaxia.agents.store import db as store, log as agent_log
+from galaxia.core import home as paths
 from galaxia.core.log import query
 from galaxia.agents.model import event_types
 

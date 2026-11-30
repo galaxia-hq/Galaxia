@@ -185,7 +185,7 @@ class LayersTest(unittest.TestCase):
         no module of the application names it, nor its database, to reach it by a path of its own (its words: a
         docstring may say where it is) -- but the one adapter of the list's folders (step 19b, phase 4: STILL_OPENS),
         which reads and writes them where they are until step 21's home move takes them to the platform's database."""
-        from galaxia.agents.store import own
+        from galaxia.core import home as own
         found = set()
         for package in APPLICATION:
             for path in _files(package):
@@ -199,13 +199,13 @@ class LayersTest(unittest.TestCase):
                         and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)}
                 for node in ast.walk(tree):
                     if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docs and (
-                            node.value == own.FOLDER or own.DATABASE in node.value
-                            or f"/{own.FOLDER}/" in node.value):
+                            node.value == own.AGENT_FOLDER or own.AGENT_DATABASE in node.value
+                            or f"/{own.AGENT_FOLDER}/" in node.value):
                         found.add((rel, node.value))
         self.assertEqual(found, set())
         for rel in STILL_OPENS:                          # the exception is still one (else: off the list)
             with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
-                self.assertIn(f'"{own.FOLDER}"', fh.read(), rel)
+                self.assertIn(f'"{own.AGENT_FOLDER}"', fh.read(), rel)
 
     def test_the_agent_layer_imports_nothing_of_the_platform_s_folders(self):
         """The list's folders are the platform's (step 19b, phase 4): no part of the agent layer keeps, reads or names a
@@ -359,14 +359,14 @@ SETS_ELSEWHERE = {
 }
 #: State (step 20b): the reducer, its follower and the log's events after a row -- each module of it imports of Galaxia
 #: only the model, the store (and state itself) and the utilities (galaxia.utils), and of the rest the standard library.
-STATE_IMPORTS_ONLY = ("galaxia.agents.model", "galaxia.agents.store", "galaxia.agents.state", "galaxia.utils")
+#: (core: the home's paths and the log's read schema -- step 20c's rule)
+STATE_IMPORTS_ONLY = ("galaxia.agents.model", "galaxia.agents.store", "galaxia.agents.state", "galaxia.utils",
+                      "galaxia.core")
 #: What it imports besides, each said why (the list only shrinks).
 STATE_STILL_IMPORTS = {
     # the reducer asks an agent's harness class what it does (`harnesses.get(...)`: whether its queue ends with its
     # process, whether its own record ends turns)
     (os.path.join(AGENTS, "state", "step.py"), "galaxia.agents.harnesses"),
-    # the log's read schema, read directly (core's query library, step 19): the newest row of the log, `high_water`
-    (os.path.join(AGENTS, "state", "tail.py"), "galaxia.core.log.query"),
 }
 #: The list's folders are the platform's (phase 4): the agent layer names none of their tables or records -- but these,
 #: each said why (the list only shrinks).

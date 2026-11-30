@@ -51,6 +51,7 @@ from galaxia.core.log import query  # the log's read schema: direct reads (step 
 
 from . import calls as readings
 from galaxia.agents.model import event_types
+from galaxia.agents.model.agent import harness_or_default
 
 #: The most of a body sent (characters), unless asked otherwise: as much of a command's output as Chat shows.
 PREVIEW = 4000
@@ -206,7 +207,7 @@ def _read(typ: str, parts: List[dict], properties: dict, text: Optional[str], ha
     kept its kind and words, those as its harness's rules read its text (its `kind` and `words` properties, as if
     stored). Read in the session's directory `cwd` (None: not), what a call says it does to files and what its result
     says of them (readings.py's `call_reading`, `result_reading`): each part's `files`."""
-    rules = harnesses.get(harness or harnesses.DEFAULT)
+    rules = harnesses.get(harness_or_default(harness))
     for p in parts:
         if p.get("kind") == "call":
             p["label"] = readings.label(p, "")

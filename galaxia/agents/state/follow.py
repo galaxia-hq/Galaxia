@@ -10,7 +10,7 @@ state stepped on, and kept (DESIGN.md, "Decisions": `state` keeps a snapshot and
                              its callbacks, run after each catch-up
       close()                the thread stopped, the snapshot kept
       state(agent)           its ActorState (None: not known)
-      tracked(agent)         its state with what the reducer remembers (step.py's Tracked)
+      tracked(agent)         its state with what the reducer remembers (the model's AgentState)
       changes(since)         the agents changed after version `since` (None: every one), each its state now, by version
       at_row(source)         the last row read of a database
       say(line)              a line in the platform's log, the same one at most every ERROR_SECONDS
@@ -41,7 +41,8 @@ from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 from galaxia.agents.model.types import ActorState, Change
 from galaxia.agents.state import tail
-from galaxia.agents.store import home, db as store
+from galaxia.agents.store import db as store
+from galaxia.core import home
 
 from . import step as reducer
 
@@ -65,7 +66,7 @@ class Follower:
     def __init__(self, keep: bool = True, version: Optional[Callable[[], int]] = None):
         self.keep, self.version = keep, version
         self.lock = threading.RLock()
-        self.states: Dict[Key, reducer.Tracked] = {}
+        self.states: Dict[Key, reducer.AgentState] = {}
         self.where: Dict[str, Key] = {}          # agent -> its key (its newest source's)
         self.rows: Dict[str, int] = {}           # source -> the last row read there
         self.v = 0
@@ -186,7 +187,7 @@ class Follower:
 
     # ---- answering
 
-    def tracked(self, agent: str) -> Optional[reducer.Tracked]:
+    def tracked(self, agent: str) -> Optional[reducer.AgentState]:
         with self.lock:
             key = self.where.get(agent)
             s = self.states.get(key) if key else None
@@ -196,7 +197,7 @@ class Follower:
         s = self.tracked(agent)
         return reducer.public(s) if s is not None else None
 
-    def agents(self) -> Dict[Key, reducer.Tracked]:
+    def agents(self) -> Dict[Key, reducer.AgentState]:
         with self.lock:
             return dict(self.states)
 
@@ -212,7 +213,7 @@ class Follower:
         out = []
         for v, key, s in sorted(found, key=lambda f: f[0]):
             if not reducer.listed(s):
-                if since is not None and s.memory.get("discarded"):
+                if since is not None and s.memory.discarded:
                     out.append(Change(v=v, kind="agent", id=key[1], deleted=True))
                 continue
             out.append(Change(v=v, kind="agent", id=key[1], set=reducer.public(s).to_dict()))
@@ -235,11 +236,12 @@ class Follower:
             if source not in rows:
                 continue
             try:
-                s = reducer.Tracked.from_dict(json.loads(raw))
+                kept = json.loads(raw)
+                s = reducer.AgentState.from_dict(kept)
             except (ValueError, TypeError, KeyError):
                 rows.pop(source, None)                      # read that source again whole
                 continue
-            if not reducer.of_this_reducer(s.memory):      # kept by a reducer that remembered less: all read again,
+            if not reducer.of_this_reducer(kept.get("memory") or {}):      # kept by a reducer that remembered less: all read again,
                 self.say("state: its snapshot is an older reducer's; reading the log from its start")   # versions on
                 self.states, self.where = {}, {}                                                        # from its own
                 self.v = max([self.v] + [kept for _, _, kept, _ in states])
@@ -339,7 +341,7 @@ class Follower:
 
 
 def states(source: str, agents: Optional[Iterable[str]] = None, now: Optional[float] = None,
-           follower: Optional[Follower] = None) -> Dict[str, reducer.Tracked]:
+           follower: Optional[Follower] = None) -> Dict[str, reducer.AgentState]:
     """The states of `agents` of the database `source` (None: every one it has), by agent, as a read of the home finds
     them (module doc): `follower`'s, the agent service's (the reader is given it), where it follows this home --
     caught up first, so it has read at least what the database held as the read began -- else read for them alone
@@ -367,7 +369,7 @@ def states(source: str, agents: Optional[Iterable[str]] = None, now: Optional[fl
     return got
 
 
-def replayed(conn, agents: Optional[Iterable[str]] = None) -> Dict[str, reducer.Tracked]:
+def replayed(conn, agents: Optional[Iterable[str]] = None) -> Dict[str, reducer.AgentState]:
     """The states of `agents` (None: every one) from the events of the database `conn`, from its start: by their
     channel's index where they are FEW, else every event read, the rest passed over."""
     wanted = None if agents is None else set(agents)
@@ -400,7 +402,7 @@ def _by_agent(events: List[dict]) -> Dict[str, List[dict]]:
     return out
 
 
-def _shown(s: reducer.Tracked) -> dict:
+def _shown(s: reducer.AgentState) -> dict:
     """What a change of an agent's state is told by: its ActorState but its version, and whether it is listed."""
     shown = reducer.public(s).to_dict()
     shown.pop("v", None)

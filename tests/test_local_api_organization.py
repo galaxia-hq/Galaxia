@@ -28,7 +28,7 @@ from galaxia.agents.store import groups as store_groups
 from galaxia.agents.view import home as view_home
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.view import feed  # noqa: E402
-from galaxia.agents.store import home as platform_home  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.api import COORDINATOR, Covering, Invalid, NotFound, Refused, Scope  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.api.local.testing import version as agent_version  # noqa: E402

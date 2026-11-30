@@ -19,8 +19,9 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.runtime import launch, sessions  # noqa: E402
-from galaxia.agents.model.records import Agent  # noqa: E402
-from galaxia.agents.store import home, own  # noqa: E402
+from galaxia.agents.model.agent import Agent  # noqa: E402
+from galaxia.core import home  # noqa: E402
+from galaxia.core import home as own  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Another ag's `ag`, as the user's ~/.local/bin/ag is actor-gatherer's: it says it ran, in the file DECOY_LOG names.
@@ -125,7 +126,7 @@ class OwnAgTest(OwnAgBase):
         this Python's own ag's (Galaxia installed editable from it), another ag where Galaxia is installed apart."""
         env = sessions.agent_env()
         folder = env["PATH"].split(os.pathsep)[0]
-        self.assertEqual(folder, own.bin_folder())
+        self.assertEqual(folder, own.agent_bin_folder())
         self.assertEqual(os.listdir(folder), ["ag"])
         self.assertEqual(shutil.which("ag", path=env["PATH"]), os.path.join(folder, "ag"))
         self.assertEqual(env["PATH"].split(os.pathsep)[1:], os.environ["PATH"].split(os.pathsep))
@@ -163,7 +164,7 @@ class OwnAgTest(OwnAgBase):
         with unittest.mock.patch.object(launch, "own_ag", return_value=None):
             env = launch.agent_env()
         self.assertEqual((env["PATH"], env["PYTHONPATH"]), (os.environ["PATH"], os.environ["PYTHONPATH"]))
-        self.assertFalse(os.path.exists(own.bin_folder()))
+        self.assertFalse(os.path.exists(own.agent_bin_folder()))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 """How an agent is launched (DESIGN.md, "The agent layer": the runtime): what its harness's class is given to start it
 -- its arguments, the environment it runs in, its group and channel -- and what the application contributes to it
-(galaxia/agents/model/contributions.py), as its harness takes each; the launch itself is the harness class's, through the
+(galaxia/agents/model/ports.py), as its harness takes each; the launch itself is the harness class's, through the
 one launch path (galaxia/agents/harnesses/launching.py) that `ag <harness>` takes too. Each session a row of the
 runtime's table (sessions.py).
 
@@ -36,14 +36,16 @@ from urllib.parse import urlsplit
 
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import launching, stub
-from galaxia.agents.model.contributions import EDIT
-from galaxia.agents.model.records import Agent
+from galaxia.agents.model.ports import EDIT
+from galaxia.agents.model.agent import Agent
 from galaxia.agents.model.types import ACTOR_VAR, COORDINATOR, PLATFORM_VAR, Contributions, ToolServer
 from galaxia.agents.runtime import edit_guard
 from galaxia.agents.runtime.errors import SessionError
-from galaxia.agents.store import groups as store_groups, home
+from galaxia.agents.store import groups as store_groups
+from galaxia.core import home
 from galaxia.utils.terminal import ptys
-from galaxia.agents.store.own import bin_folder
+from galaxia.core.home import agent_bin_folder as bin_folder
+from galaxia.agents.model.agent import harness_or_default
 
 #: What tells a command an actor runs which actor runs it, and which platform delivers its messages (coordination's reach.py,
 #: `ag actors`): set in every session the platform starts (`actor_env`), as each harness also says (its own session's
@@ -265,7 +267,7 @@ def instructions(s: Agent, told: Optional[Callable[[str, str], str]]) -> Optiona
 def taken_tools(given: Contributions, s: Agent) -> List[ToolServer]:
     """The tool servers the agent `s` is given (`given`) that its harness takes, as MCP servers
     (harness_kit's `mcp_args`)."""
-    h = harnesses.get(s.harness or harnesses.DEFAULT)
+    h = harnesses.get(harness_or_default(s.harness))
     if h is None:
         return []
     return [server for server in given.tools if h.mcp_args(server.name, server.url) is not None]
@@ -279,7 +281,7 @@ def contributed_args(given: Contributions, s: Agent) -> List[str]:
     is given before its own file edits (EDIT), as its harness runs one (`edit_guard_args`): its command, or, given a
     url alone, the agent layer's guard asking that url (edit_guard.py). [] for a harness harness_kit has no rules
     for."""
-    h = harnesses.get(s.harness or harnesses.DEFAULT)
+    h = harnesses.get(harness_or_default(s.harness))
     if h is None:
         return []
     out: List[str] = []

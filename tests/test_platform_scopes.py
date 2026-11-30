@@ -35,7 +35,7 @@ from application_layer.server import server  # noqa: E402
 from application_layer.server.apps import organize  # noqa: E402
 from galaxia.agents.api import AgentAPIError, Scope  # noqa: E402
 from galaxia.agents.runtime import registry, sessions  # noqa: E402
-from galaxia.agents.store import home as platform_home  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 import codex_items  # noqa: E402
 import socket_mode  # noqa: E402
 from channels import ch  # noqa: E402

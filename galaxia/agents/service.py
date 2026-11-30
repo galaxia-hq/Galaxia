@@ -512,9 +512,9 @@ def build(live_updates: bool, contributions=None, application=None):
     Gatherer's call log read at most every so often (the view's reads.py CallLog), the home's agents kept between
     reads (the view's home.py Kept: told what changes in place, when live), the agents started from the platform (the
     runtime's registry: each given at launch what the application contributes -- `contributions`,
-    galaxia/agents/model/contributions.py; None, nothing -- and a coordinator agent what its role tells it,
+    galaxia/agents/model/ports.py; None, nothing -- and a coordinator agent what its role tells it,
     coordination's scopes.py `instructions`), and coordination, which reads the application's records and tells it of
-    changes of groups through `application`, its side (galaxia/agents/model/application.py; None: the agent layer
+    changes of groups through `application`, its side (galaxia/agents/model/ports.py; None: the agent layer
     alone), and reads agents from the view (its Records: the home's records, each read given the state follower once
     it runs and the application's titles of groups). Nothing is started that follows ag: `start_watching` does. The
     daemon builds one (Daemon's `run`); a platform with the agent layer in its own process does (api/client.py's
@@ -522,7 +522,7 @@ def build(live_updates: bool, contributions=None, application=None):
     from galaxia.agents.api.local import AgentParts, LocalAgentAPI
     from galaxia.agents.api.local.rings import RingsHub
     from galaxia.agents.coordination import actors as coordination, scopes
-    from galaxia.agents.model.application import NoApplication
+    from galaxia.agents.model.ports import NoApplication
     from galaxia.agents.runtime import sessions
     from galaxia.agents.view import actors as view_actors, home as view_home, reads as view_reads
     calls, hub = view_reads.CallLog(), RingsHub()       # each change rung kept for the application's hub (`rings`)

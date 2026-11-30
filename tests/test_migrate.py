@@ -25,7 +25,7 @@ from galaxia.agents.view import home as view_home
 from galaxia.agents.view import reads as view_reads
 from galaxia.agents.runtime import migrating  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
-from galaxia.agents.store import home as platform_home  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 
 CALL = {"type": "tool_use", "id": "toolu_1", "name": "Read", "input": {"file_path": "/w/rows.csv"}}
 RESULT = {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": "1\ta,b\n2\t1,2"}]}

@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.context import builds  # noqa: E402
-from galaxia.agents.store import home as platform_home  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.view import parts  # noqa: E402
 
 

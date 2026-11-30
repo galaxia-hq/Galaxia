@@ -17,7 +17,8 @@ from typing import Optional
 from galaxia.agents import harnesses
 from galaxia.core.log import writer
 from galaxia.agents.runtime import sessions
-from galaxia.agents.store import groups as store_groups, home
+from galaxia.agents.store import groups as store_groups
+from galaxia.core import home
 
 NAME_CHARS = 120                # the longest name kept, as the home shows names
 BY = "user"                     # who gave it, as the `name` event says

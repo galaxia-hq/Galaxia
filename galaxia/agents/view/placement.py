@@ -22,14 +22,15 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from galaxia.agents.store import groups as group_records, home
+from galaxia.agents.store import groups as group_records
+from galaxia.core import home
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 from galaxia.agents.model import event_types
+from galaxia.agents.model.group import ALONE  # noqa: F401 - an agent on its own's group of one
 
 GROUP = event_types.GROUP
 OPENED, REGROUPED = event_types.APP_OPENED, event_types.APP_REGROUPED
 TYPES = (GROUP, OPENED, REGROUPED)
-ALONE = "self:"                 # an actor on its own: its group of one, `self:<its channel>` (groups.py)
 
 
 @dataclass

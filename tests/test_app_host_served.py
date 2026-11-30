@@ -27,7 +27,7 @@ from galaxia.agents.coordination import actors as coordination  # noqa: E402
 from galaxia.agents.view import actors as view_actors  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.model import roles  # noqa: E402
-from galaxia.agents.model.records import Agent  # noqa: E402
+from galaxia.agents.model.agent import Agent  # noqa: E402
 from galaxia.agents.view import feed  # noqa: E402
 from application_layer.server import (app_agents, app_host, application_side, desktop, server,  # noqa: E402
                                          task_links, tool_gateway)

@@ -1,8 +1,9 @@
 """What AgentAPI's calls take and answer (DESIGN.md, "AgentAPI"): plain dataclasses that turn into JSON and back, so
-the same values go over the agent layer's socket once it runs as its own process.
+the same values go over the agent layer's socket once it runs as its own process -- the WIRE types (DESIGN.md, "Step
+20c": the model's domain types are its other modules; these are named here too, as AgentAPI's: agent.py's AgentId,
+COORDINATOR, Driver; state.py's StatusCode, Ask, Failing, BackgroundTask, ContextSize; scope.py's
+Scope, Covering; plain.py's Base, plain, typed).
 
-    StatusCode     what an agent is doing, as the agent layer knows it
-    Ask            what an agent is waiting on the person for: a question, a plan, a permission, a menu
     ActorState     what one agent is doing now, and the version it was at
     AgentSummary   an agent as a list shows it
     Harness        a harness an agent can run on here
@@ -12,9 +13,6 @@ the same values go over the agent layer's socket once it runs as its own process
     EventPage      a page of an agent's events, from a cursor; Withdrawn, Read: what ag keeps beside them
     AgentNow       what is the agent's now and not an event, as the home lists it; AgentTerminal, what its terminal
                    shows
-    EventTypeSpec  an event type `insert` declares to ag before its events, with its PropertySpecs
-    Scope          whom a coordinator agent coordinates: every group, some groups, some agents (DESIGN.md, "Groups and
-                   scopes"); Covering, a coordinator agent whose scope covers an agent
     Started, Sent, Renamed, ModelSet   what `start`, `send`, `rename` and `set_model` answer; every other command
                                        answers the version (an int)
     Ring           one change the agent layer rang, in the `rings` feed: what group or agent changed, at which version
@@ -27,93 +25,15 @@ its class's TAG, as the object's "tag", which `typed` picks the class by.
 Standard library only: the application layer imports these, and so does whatever talks to the socket.
 """
 
-import base64
-import collections.abc
-import dataclasses
-import enum
-import functools
-import typing
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
-AgentId = str      # an agent's id: the session id its harness keeps it under (ag's channel)
+from .agent import ACTOR_VAR, COORDINATOR, PLATFORM_VAR, AgentId, Driver  # noqa: F401 - AgentAPI's, named here
+from .plain import PLAIN_TYPES, Base, plain, typed  # noqa: F401
+from .scope import Covering, Scope  # noqa: F401
+from .state import Ask, AskKind, BackgroundTask, ContextSize, Failing, Option, StatusCode  # noqa: F401
+
 Version = int      # a point in the `changes` feed; every command answers the one its effect appears at
-
-COORDINATOR = "coordinator"      # the role of a coordinator agent (StartSpec's `role`, AgentSummary's)
-#: What ties a process to an agent the agent layer runs, in its environment: who the agent is (the id it was started
-#: under) and where the platform that delivers its messages listens -- set in every agent's (`ag actors` and `agapps`
-#: read them)
-ACTOR_VAR, PLATFORM_VAR = "AG_ACTOR", "AG_PLATFORM"
-
-
-class StatusCode(str, enum.Enum):
-    """What an agent is doing. Only what the agent layer knows: whether the person has seen a finished turn (Finished)
-    or kept the agent for later (Saved) is the application layer's to add."""
-    STARTING = "starting"        # its process is starting, or its first message is on its way
-    RUNNING = "running"          # in a turn
-    BACKGROUND = "background"    # its turn is over, but tasks it started still run
-    ASKING = "asking"            # waiting on the person: a question, a plan, a permission, a menu
-    IDLE = "idle"                # its turn is over
-    STOPPED = "stopped"          # its turn was cut off: Esc, or its process ended in the middle of it
-    FAILED = "failed"            # it could not start, or its process is gone
-    ERROR = "error"              # its model calls fail
-    CLOSED = "closed"            # closed: no process, and none wanted
-
-
-class AskKind(str, enum.Enum):
-    QUESTION = "question"
-    PLAN = "plan"
-    PERMISSION = "permission"
-    MENU = "menu"                # a menu its terminal shows as it starts
-
-
-class Driver(str, enum.Enum):
-    TERMINAL = "terminal"        # the harness in a pty, its own screen
-    HEADLESS = "headless"        # the harness's programmatic mode
-
-
-class Base:
-    """Turned into JSON-ready values (`to_dict`) and back (`from_dict`), nested dataclasses and enums included."""
-
-    def to_dict(self) -> Dict[str, Any]:
-        return _plain(self)
-
-    @classmethod
-    def from_dict(cls, value: Dict[str, Any]):
-        return _typed(cls, value)
-
-
-@dataclass
-class Option(Base):
-    id: str
-    label: str
-
-
-@dataclass
-class Ask(Base):
-    id: str
-    kind: AskKind
-    text: str
-    options: List[Option] = field(default_factory=list)
-
-
-@dataclass
-class Failing(Base):
-    error: str
-    retry_at: Optional[float] = None
-
-
-@dataclass
-class Task(Base):
-    id: str
-    text: str
-
-
-@dataclass
-class ContextSize(Base):
-    tokens: int = 0
-    limit: Optional[int] = None
-
 
 @dataclass
 class ActorState(Base):
@@ -124,7 +44,7 @@ class ActorState(Base):
     failing: Optional[Failing] = None
     stopped: Optional[str] = None
     queued: List[str] = field(default_factory=list)          # messages waiting for its turn to end
-    background: List[Task] = field(default_factory=list)
+    background: List[BackgroundTask] = field(default_factory=list)
     context: ContextSize = field(default_factory=ContextSize)
     recap: Optional[str] = None
 
@@ -380,97 +300,3 @@ class Ring(Base):
     agent: Optional[AgentId] = None
     what: str = ""
 
-
-@dataclass
-class Scope(Base):
-    """Whom a coordinator agent coordinates (DESIGN.md, "Groups and scopes"): an agent is COVERED by it if `all` is set
-    and the agent is in one of the home's groups (an agent on its own, its group of one, is in none), or its group is
-    one of `groups`, or it is one of `agents` (by its id, or the one it was started under). `label` is the application's
-    name for it, which agents are told: what a coordinator agent's messages say it is over. The agent layer orders
-    scopes by inclusion alone (coordination/scopes.py); what they stand for -- folders, groups of groups -- is the
-    application's. None covering anything (`empty`): a coordinator agent over nothing."""
-    all: bool = False
-    groups: List[str] = field(default_factory=list)
-    agents: List[AgentId] = field(default_factory=list)
-    label: str = ""
-
-    def empty(self) -> bool:
-        return not self.all and not self.groups and not self.agents
-
-
-@dataclass
-class Covering(Base):
-    """A coordinator agent whose scope covers an agent (`covering`): its id and its scope, its label what `ag actors`
-    shows."""
-    coordinator: AgentId
-    scope: Scope
-
-
-#: The values JSON holds as they are, by their exact type: most of what a large answer holds (the home's read).
-PLAIN_TYPES = frozenset((str, int, float, bool, type(None)))
-
-
-def _plain(value):
-    kind = type(value)                                     # the commonest first, by their exact type: the same answer
-    if kind in PLAIN_TYPES:
-        return value
-    if kind is dict:
-        return {k: _plain(v) for k, v in value.items()}
-    if kind is list:
-        return [_plain(v) for v in value]
-    if isinstance(value, (bytes, bytearray)):
-        return base64.b64encode(value).decode("ascii")
-    if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        made = {f.name: _plain(getattr(value, f.name)) for f in dataclasses.fields(value)}
-        tag = getattr(type(value), "TAG", None)            # one of a Union's (module doc)
-        return {"tag": tag, **made} if tag else made
-    if isinstance(value, enum.Enum):
-        return value.value
-    if isinstance(value, (list, tuple)):
-        return [_plain(v) for v in value]
-    if isinstance(value, collections.abc.Mapping):
-        return {k: _plain(v) for k, v in value.items()}
-    return value
-
-
-@functools.lru_cache(maxsize=None)
-def _record(kind) -> Tuple[Dict[str, Any], frozenset]:
-    """A dataclass's fields' types and names, worked out once: a call's answer may hold thousands of its records."""
-    return typing.get_type_hints(kind), frozenset(f.name for f in dataclasses.fields(kind))
-
-
-def _typed(kind, value):
-    """`value`, as JSON gave it, made `kind` again."""
-    if value is None or kind is Any:
-        return value
-    origin, args = typing.get_origin(kind), typing.get_args(kind)
-    if origin is typing.Union:                                  # Optional[X]; one of several, by its tag
-        inner = [a for a in args if a is not type(None)]
-        if len(inner) == 1:
-            return _typed(inner[0], value)
-        tagged = {getattr(a, "TAG", None): a for a in inner if dataclasses.is_dataclass(a)}
-        if isinstance(value, dict) and value.get("tag") in tagged:
-            return _typed(tagged[value["tag"]], value)
-        return value
-    if origin in (list, List, collections.abc.Sequence):
-        return [_typed(args[0], v) for v in value] if args else list(value)
-    if origin in (tuple, Tuple):
-        if len(args) == 2 and args[1] is Ellipsis:              # Tuple[X, ...]: any number of X
-            return tuple(_typed(args[0], v) for v in value)
-        return tuple(_typed(a, v) for a, v in zip(args, value)) if args else tuple(value)
-    if origin in (dict, Dict, collections.abc.Mapping):
-        if len(args) != 2 or args[1] is Any:
-            return dict(value)
-        return {k: _typed(args[1], v) for k, v in value.items()}
-    if kind is bytes:
-        return base64.b64decode(value)
-    if isinstance(kind, type) and issubclass(kind, enum.Enum):
-        return kind(value)
-    if isinstance(kind, type) and dataclasses.is_dataclass(kind):
-        hints, names = _record(kind)
-        return kind(**{k: _typed(hints[k], v) for k, v in value.items() if k in names})
-    return value
-
-
-plain = _plain          # a value as JSON takes it, by what it is
-typed = _typed          # a value JSON gave, made the type it is declared as again

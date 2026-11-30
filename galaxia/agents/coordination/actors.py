@@ -33,7 +33,7 @@ Each message is kept in its sender's channel as an `actor_message` event (action
 kind: "send" or "new"} -- which Chat shows in the sender's turn; the message itself is the receiver's, in its
 conversation, where Chat knows it by its envelope.
 
-THE APPLICATION'S SIDE (galaxia.agents.model.application), handed to Coordination (`application`): what it reads of the
+THE APPLICATION'S SIDE (galaxia.agents.model.ports), handed to Coordination (`application`): what it reads of the
 records the application keeps -- which actors are saved, the groups' titles, the apps and their instances -- and asks
 of it -- an app's actor started; the changes of groups it makes tell it what moved (groups.py's `Groups`). None given:
 the agent layer alone (NoApplication), nothing saved and no apps. `records`: what it reads of agents, from the view
@@ -53,12 +53,14 @@ from galaxia.agents.coordination import (groups, messages as messaging, naming,
                                          watches as watching)
 from galaxia.agents.coordination.scopes import alone as _alone, Scopes
 from galaxia.agents.model import status as status_words
-from galaxia.agents.model.application import Application, NoApplication
+from galaxia.agents.model.ports import Application, NoApplication
 from galaxia.agents.model.errors import AgentAPIError
 from galaxia.agents.model.types import Scope
 from galaxia.agents.runtime import actions, sessions
-from galaxia.agents.store import db as store, groups as store_groups, home, log as agent_log, scopes as kept_scopes
+from galaxia.agents.store import db as store, groups as store_groups, log as agent_log, scopes as kept_scopes
+from galaxia.core import home
 from galaxia.agents.model import event_types
+from galaxia.agents.model.agent import DEFAULT_HARNESS, harness_or_default
 
 
 MESSAGE_CHARS = 20000           # the longest message sent
@@ -135,7 +137,7 @@ class Coordination:
         can = sessions.available() or list(sessions.HARNESSES)
         fits = [h for h in sessions.HARNESSES if h in can]
         harness = harness if harness in fits else fits[0] if fits else \
-            harness if harness in sessions.HARNESSES else harnesses.DEFAULT
+            harness if harness in sessions.HARNESSES else DEFAULT_HARNESS
         cwd = cwd if cwd and os.path.isdir(cwd) else os.path.expanduser("~")
         if not alone:
             row = self.started.create(group, cwd, "auto", harness, model, role=reaching.COORDINATOR).session()
@@ -214,7 +216,7 @@ class Coordination:
         base = self.reacher.find(sc.g, like, sc.agents) if like else None
         base = base or me
         bs = base.get("session") or {}
-        harness = harness or base.get("harness") or bs.get("harness") or harnesses.DEFAULT
+        harness = harness_or_default(harness or base.get("harness") or bs.get("harness"))
         if harness not in sessions.HARNESSES:
             raise reaching.CoordinationError(f"harness {harness!r}: one of {', '.join(sessions.HARNESSES)}")
         cwd = os.path.abspath(os.path.expanduser(cwd)) if cwd else base.get("cwd") or bs.get("cwd") or me.get("cwd")

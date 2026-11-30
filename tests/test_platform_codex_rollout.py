@@ -31,7 +31,7 @@ from galaxia.agents.view import status as view_status
 from galaxia.agents.runtime import answers, sessions  # noqa: E402
 from galaxia.agents.state import follow  # noqa: E402
 from galaxia.agents.state import step as reducer  # noqa: E402
-from galaxia.agents.store import home as platform_home  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 from followed import Followed, schema as bare_db  # noqa: E402
 from galaxia.agents.harnesses.codex import facts as codex_rules  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
@@ -160,7 +160,7 @@ class RolloutBase(unittest.TestCase):
 
     def stopped(self, since):
         """How its newest turn stopped, as the reducer remembers it, if at or after `since`."""
-        stop = self.state().memory["stop"]
+        stop = self.state().memory.stop
         if stop is None or stop["at"] is None or (since is not None and stop["at"] < since):
             return None
         return {"kind": stop["how"], "status": stop["status"], "text": stop["error"]}
@@ -177,7 +177,7 @@ class RolloutBase(unittest.TestCase):
         return reducer.asking(self.state().memory, False)
 
     def tasks(self, kind):
-        return [(task, t["label"]) for task, t in self.state().memory["tasks"].items() if t["kind"] == kind]
+        return [(task, t["label"]) for task, t in self.state().memory.tasks.items() if t["kind"] == kind]
 
 
 class RecordTest(RolloutBase):
@@ -260,7 +260,7 @@ class RecordTest(RolloutBase):
         self.assertEqual(self.tasks("command"), [("36309", "sleep 50; echo bgdone > bg.txt")])
         self.write(item("t1", {"type": "SubAgentActivity", "kind": "completed", "agent_thread_id": "sub1"}),
                    item("t1", {"type": "CommandExecution", "process_id": "36309", "status": "completed", "exit_code": 0}))
-        self.assertEqual(self.state().memory["tasks"], {})
+        self.assertEqual(self.state().memory.tasks, {})
 
 
 def codex_ask(*questions, asynchronous=False):

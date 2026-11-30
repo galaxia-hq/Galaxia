@@ -38,7 +38,7 @@ after a build's mark."""
 from typing import Callable, Dict, List, Optional, Tuple
 
 from ag.ag_interface import Row, event_text, property_column
-from ag.ag_interface.event_types import GROUP, ROLE
+from ag.ag_interface.event_types import ALONE, GROUP, ROLE
 from ag.ag_interface.policy import TypeIds
 from ag.ag_policies.tools import channel, history
 from ag.ag_policies.tools import tasks as tasks_tool
@@ -50,7 +50,6 @@ from . import sections
 # ROLE: a channel's role, as the agent layer records it: {role, private} (`get_hidden_sessions`); GROUP: a channel's
 # group, as it records it: {group, ...} (`get_hidden_sessions`), each record an id of its own, naming its channel: a
 # read returns an id once, where it was first stored, whatever its channel (the catalog's; the policy's `reads`)
-ALONE = "self:"                 # a group of one: an actor on its own (the platform's `self:<channel>`)
 OPENING_CHARS = 600             # how far into a message its opening is looked for, past a harness's wrapper (`is_user_request`)
 
 

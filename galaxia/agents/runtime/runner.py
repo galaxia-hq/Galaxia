@@ -31,7 +31,7 @@ import time
 from typing import Any, Callable, List, Optional, Tuple
 
 from galaxia.agents import harnesses
-from galaxia.agents.model.records import Agent
+from galaxia.agents.model.agent import Agent
 from galaxia.agents.model.types import ToolServer
 from galaxia.agents.runtime import actions, answers, facts, launch, sessions
 from galaxia.agents.runtime.drivers import held
@@ -41,6 +41,7 @@ from galaxia.agents.runtime.drivers.terminal import Terminal
 from galaxia.agents.runtime.errors import NotAtBox, SessionError
 from galaxia.utils.terminal import ptys
 from galaxia.agents.store import agents, db as store
+from galaxia.agents.model.agent import harness_or_default
 
 IDLE_SECONDS = 30.0                # a runner's thread with no command this long ends; the next command starts another
 CLOSING = "the platform is closing"   # what a command refused at the platform's end says
@@ -451,7 +452,7 @@ class Runner:
             typed = max(t.typed or 0, agent_records.typed_at(self._now("group") or "", sid) or 0)
             if typed and ask.get("at") and typed >= ask["at"]:      # here, or as the group kept it (terminal_input)
                 raise SessionError("something was typed in the terminal since the question appeared. Answer it there.")
-            rules = harnesses.get(ask.get("harness") or harnesses.DEFAULT)
+            rules = harnesses.get(harness_or_default(ask.get("harness")))
             if (permission or rules is not None and not rules.asks_shown_again) and ask.get("at") and t.since > ask["at"]:
                 raise SessionError("the terminal was reopened and no longer shows this question. Answer in a message.")
             shown = t.dialog() if permission else None

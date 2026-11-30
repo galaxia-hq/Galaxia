@@ -63,7 +63,7 @@ def reads(home: str, group: str = "", write: bool = False) -> dict:
     os.environ["GALAXIA_HOME"] = home                  # Galaxia's home, ag's in its ag/
     os.environ["AG_HOME"] = os.path.join(home, "ag")
     sys.path[:0] = PATHS
-    from galaxia.agents.store import placement
+    from galaxia.agents.view import placement
     from galaxia.agents.view import home as view_home
     from galaxia.agents.state import follow
     out = {}
@@ -190,7 +190,7 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
         with lock:
             out["idle_watch_items"] = len(items)
         conn = sqlite3.connect(os.path.join(home, "ag", "context.db"))
-        from galaxia.agents.store import placement
+        from galaxia.agents.view import placement
         from galaxia.agents.store import db as store
         g = store.group_db("x")
         group = group or _biggest(g)

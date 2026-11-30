@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server.folders import in_groups as folders, of_groups as gatherer_folders  # noqa: E402
 from application_layer.server.folders.errors import FolderError  # noqa: E402
-from galaxia.agents.store import home as platform_home  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 
 
 class GathererFoldersTest(unittest.TestCase):

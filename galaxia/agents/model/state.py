@@ -1,0 +1,140 @@
+"""An agent's state (DESIGN.md, "Step 20c": the domain): what an agent is doing (its status), what it waits on the
+person for (an Ask, of an AskKind, with its Options), its calls failing (Failing), the background tasks it went on
+without (BackgroundTask), how much of its context it fills (ContextSize) -- what the reducer works out from the log
+(galaxia/agents/state/step.py) and the view hands out. Standard library only."""
+
+import enum
+from dataclasses import dataclass, field, fields
+from typing import Any, Dict, List, Optional
+
+from .plain import Base
+
+
+class StatusCode(str, enum.Enum):
+    """What an agent is doing. Only what the agent layer knows: whether the person has seen a finished turn (Finished)
+    or kept the agent for later (Saved) is the application layer's to add."""
+    STARTING = "starting"        # its process is starting, or its first message is on its way
+    RUNNING = "running"          # in a turn
+    BACKGROUND = "background"    # its turn is over, but tasks it started still run
+    ASKING = "asking"            # waiting on the person: a question, a plan, a permission, a menu
+    IDLE = "idle"                # its turn is over
+    STOPPED = "stopped"          # its turn was cut off: Esc, or its process ended in the middle of it
+    FAILED = "failed"            # it could not start, or its process is gone
+    ERROR = "error"              # its model calls fail
+    CLOSED = "closed"            # closed: no process, and none wanted
+
+
+class AskKind(str, enum.Enum):
+    QUESTION = "question"
+    PLAN = "plan"
+    PERMISSION = "permission"
+    MENU = "menu"                # a menu its terminal shows as it starts
+
+
+@dataclass
+class Option(Base):
+    id: str
+    label: str
+
+
+@dataclass
+class Ask(Base):
+    id: str
+    kind: AskKind
+    text: str
+    options: List[Option] = field(default_factory=list)
+
+
+@dataclass
+class Failing(Base):
+    error: str
+    retry_at: Optional[float] = None
+
+
+@dataclass
+class BackgroundTask(Base):
+    id: str
+    text: str
+
+
+@dataclass
+class ContextSize(Base):
+    tokens: int = 0
+    limit: Optional[int] = None
+
+
+@dataclass
+class Memory(Base):
+    """What the reducer remembers of an agent between events, to work its state out (galaxia/agents/state/step.py):
+    each field set by the events it reads, in their order. Kept with the state in the follower's snapshot (agent.db's
+    `agent_states`, as JSON, by these names): a snapshot that lacks one was kept by a reducer that remembered less."""
+    now: float = 0.0               # the latest time told
+    row: int = 0                   # the row of the newest event read
+    harness: Any = None            # as its newest model call (or `harness` record) says
+    created: Any = None            # its first event of the conversation or of what it is told
+    events: int = 0                # how many of those
+    last_event: Any = None         # when the newest came
+    event_row: int = 0             # its row: what a call responds to
+    conversation: Any = None       # the type of the conversation's newest event (what it is told aside)
+    #: what the model answered since: {answer: {row, type (its last part's), ended, stop}}
+    answers: Dict[str, Any] = field(default_factory=dict)
+    turned: int = 0                # the row of the newest call of a turn since then
+    reads: int = 0                 # how many calls of its turns
+    last_read: Any = None          # when the newest came
+    answered: Any = None           # when an answer last came (a reply's part or end)
+    failed: Any = None             # when a call last failed
+    said_at: Any = None            # when the user's newest message was stored
+    said_row: int = 0              # its row
+    #: its newest calls, the newest last: [{id (its read: None until an answer or a failure names it), at, event (the
+    #: newest event it could answer), failed, status, error, failed_at, failed_row, answered (some of its answer came),
+    #: ended (all of it), done (a later call carried its answer back: no word of it is to come)}]
+    calls: List[Any] = field(default_factory=list)
+    followed: bool = False         # its harness's record followed by the hook
+    opened: float = 0.0            # when a message last opened a turn, as the record says
+    #: what it asked that is not settled: {call: {first, row, at, kind, async, call, text, options}}
+    asks: Dict[str, Any] = field(default_factory=dict)
+    settled: List[Any] = field(default_factory=list) # the asks settled, newest last
+    stop: Any = None               # how its record says its newest turn stopped: {how, at, error, status}
+    #: its background tasks not ended: {task: {kind, label, started, output, event, event_at, written}}
+    tasks: Dict[str, Any] = field(default_factory=dict)
+    #: each task's output, as its first start said (a resumed agent's start may not)
+    outputs: Dict[str, Any] = field(default_factory=dict)
+    #: the messages its harness holds for its turn's end: {key: {words, at (queued)}}
+    queue: Dict[str, Any] = field(default_factory=dict)
+    #: the user's newest messages stored, each [its words (as `said` compares them), at]
+    said_lately: List[Any] = field(default_factory=list)
+    answer_end: Any = None         # the newest answer's end: {row, stop}
+    call_row: int = 0              # the row of its newest call of a turn
+    said_row_any: int = 0          # the row of its newest message of the user's (a report too) or tool's output
+    session: Any = None            # the runtime's session: {status, kept, ended, since, at, made, adopted, error}
+    discarded: bool = False
+    chat_at: Any = None            # when a message was last sent from Chat (not a "/" command)
+    answer_at: Any = None          # when the platform last answered what it asked
+    typed: Any = None              # when keys were last typed into its terminal from the page
+    recap: Any = None
+    turn: Any = None               # {n, began, ended, message, first, last, calls}
+
+
+@dataclass
+class AgentState(Base):
+    """The reducer's state of one agent (DESIGN.md, "Step 20c": the domain's, no longer a subclass of the wire's
+    ActorState): what it says -- its status, what it asks, its calls failing, how its turn stopped, the messages its
+    harness holds, its background tasks, its context's size, its recap: AgentAPI's ActorState field for field -- at the
+    version `v`, what it remembers to work the next one out (`memory`), and the next time the clock alone changes it
+    (`due`; None: never)."""
+    agent: str
+    v: int
+    status: StatusCode
+    asking: Optional[Ask] = None
+    failing: Optional[Failing] = None
+    stopped: Optional[str] = None
+    queued: List[str] = field(default_factory=list)          # messages waiting for its turn to end
+    background: List[BackgroundTask] = field(default_factory=list)
+    context: ContextSize = field(default_factory=ContextSize)
+    recap: Optional[str] = None
+    memory: Memory = field(default_factory=Memory)
+    due: Optional[float] = None
+
+
+#: The memory's fields: what a snapshot of a state must hold to be this reducer's (`of_this_reducer`).
+MEMORY_FIELDS = tuple(f.name for f in fields(Memory))

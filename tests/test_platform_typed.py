@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import chat_backend  # noqa: E402
 from galaxia.agents.store import agent_records
 from galaxia.agents.view import reads as view_reads
-from galaxia.agents.store import home as platform_home  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 from followed import Followed, insert, schema  # noqa: E402
 from galaxia.agents.harnesses.claude import facts as claude_rules  # noqa: E402
 from galaxia.agents.harnesses.base import Follower, follow  # noqa: E402

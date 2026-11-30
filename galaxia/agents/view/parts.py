@@ -16,6 +16,7 @@ from galaxia.agents.harnesses import Kind, USERS
 from galaxia.agents.harnesses.base import output_of as _output
 from galaxia.agents.store import db as store, log as agent_log
 from galaxia.agents.model import event_types
+from galaxia.agents.model.agent import harness_or_default
 
 
 def event_parts(group: str, row: int) -> Dict[str, Any]:
@@ -80,7 +81,7 @@ def parts(event_type: str, payload_json: Optional[str], text: Optional[str],
     except ValueError:
         p = None
     role = ROLES.get(event_type)
-    h = harnesses.get(harness or harnesses.DEFAULT)
+    h = harnesses.get(harness_or_default(harness))
     if role is None:                         # not the conversation: a system message, the harness's or ag's notices
         out = [{"kind": "note", "name": event_type, "text": text or agent_log.readable(payload_json)}]
         said = next(iter(_read(h, p, kind)), None)

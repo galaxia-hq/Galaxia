@@ -93,7 +93,7 @@ class TurnTest(unittest.TestCase):
         ch.call()
         state = ch.answered()
         self.assertEqual(state.status, StatusCode.IDLE)                  # its answer ended the turn
-        turn = state.memory["turn"]                                       # (the reducer's own: no ActorState's)
+        turn = state.memory.turn                                       # (the reducer's own: no ActorState's)
         self.assertEqual((turn["n"], turn["calls"]), (1, 2))
         self.assertIsNotNone(turn["ended"])
         self.assertEqual(ch.stored("agent_message").status, StatusCode.IDLE)   # stored whole by the next call
@@ -135,9 +135,9 @@ class TurnTest(unittest.TestCase):
         ch = Channel()
         ch.turn()
         ch.answered()
-        said = ch.state.memory["said_at"]
+        said = ch.state.memory.said_at
         ch.user("[Subagent hand-back] done", hand_back=True)
-        self.assertEqual(ch.state.memory["said_at"], said)
+        self.assertEqual(ch.state.memory.said_at, said)
 
 
 class EscTest(unittest.TestCase):
@@ -156,7 +156,7 @@ class EscTest(unittest.TestCase):
         state = ch.failed(agent_records.HUNG_UP, "client closed request", reached="text")
         self.assertEqual((state.status, state.stopped), (StatusCode.STOPPED, "esc"))
         self.assertEqual(ch.turn("go on").status, StatusCode.RUNNING)    # the next message: a new turn
-        self.assertEqual(ch.state.memory["turn"]["n"], 2)
+        self.assertEqual(ch.state.memory.turn["n"], 2)
 
     def test_the_record_says_it_was_interrupted(self):
         ch = Channel()
@@ -431,7 +431,7 @@ class SessionTest(unittest.TestCase):
         ch.answered()
         state = ch.session("session_made", adopted=True)
         self.assertEqual(state.status, StatusCode.IDLE)
-        self.assertTrue(state.memory["session"]["adopted"])
+        self.assertTrue(state.memory.session["adopted"])
         ch.session(status="terminal")
         self.assertEqual(ch.turn("next").status, StatusCode.RUNNING)
 
@@ -505,7 +505,7 @@ class ReadTest(unittest.TestCase):
         self.assertEqual(self.read(ch, dict(row, status="stopped", pid=None, ended=ch.at + 0.5)).status,
                          StatusCode.CLOSED)
         self.assertEqual(self.read(ch, {"status": "stopped", "kept": ch.at + 0.5}).status, StatusCode.IDLE)
-        self.assertIsNone(ch.state.memory["session"])                    # nothing given changed
+        self.assertIsNone(ch.state.memory.session)                    # nothing given changed
 
     def test_what_is_seen_outside_the_log(self):
         ch = self.over()

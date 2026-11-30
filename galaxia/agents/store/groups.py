@@ -29,14 +29,16 @@ import sqlite3
 import threading
 from typing import Dict, List, Mapping, Optional, Set, Tuple
 
-from galaxia.agents.store import home as paths, merged as merges
+from galaxia.agents.store import merged as merges
+from galaxia.core import home as paths
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
-from . import home
+from galaxia.core import home
 from galaxia.agents.model import event_types
+from galaxia.agents.model import group as model_group
+from galaxia.agents.model.group import ALONE  # noqa: F401 - an agent on its own's group of one
 
 GROUP = event_types.GROUP                 # the record's event type
-ALONE = "self:"                 # an agent on its own: its group of one, `self:<its channel>`
 
 _kept: Dict[tuple, Tuple[tuple, Dict[str, Optional[str]]]] = {}   # (database file) -> (its records' mark, their groups)
 _lock = threading.Lock()
@@ -132,6 +134,14 @@ def members(groups: Mapping[str, Optional[str]], group: str) -> Set[str]:
     return {ch for ch, g in groups.items() if g == group}
 
 
+def members_in(conn: sqlite3.Connection, group: str) -> Optional[Set[str]]:
+    """The channels of `group` in `conn`'s database: None -- every one -- while each group has a database of its own;
+    in the home's one database, those whose latest `group` record names it."""
+    if not paths.merged():
+        return None
+    return members(of(conn), group)
+
+
 def alone(groups: Mapping[str, Optional[str]]) -> List[str]:
     """The groups of one of the agents on their own (`self:<channel>`), by name."""
     return sorted({g for g in groups.values() if isinstance(g, str) and g.startswith(ALONE)})
@@ -176,7 +186,7 @@ def settled(seconds: Optional[float] = None):
 
 def is_alone(group: str) -> bool:
     """Whether `group` is an actor's on its own (`alone`): a group of one, no group of the home's."""
-    return str(group or "").startswith(ALONE)
+    return model_group.alone(group)
 
 
 def runs_under(group: str) -> str:

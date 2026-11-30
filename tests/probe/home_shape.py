@@ -35,11 +35,11 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
     os.environ["AG_HOME"] = os.path.join(home, "ag")
     from galaxia.agents.api.where import point_at
     point_at(home)
-    from galaxia.agents.model.application import NoApplication
+    from galaxia.agents.model.ports import NoApplication
     from galaxia.agents.api import local as agent_side
     from galaxia.agents.coordination import groups as coordination_groups
     from galaxia.agents.store import groups as store_groups
-    from galaxia.agents.store import placement
+    from galaxia.agents.view import placement
     from galaxia.agents.runtime import actions, sessions
     from application_layer.server.app_events import host_type
     from galaxia.agents.store import db as store
@@ -70,7 +70,7 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
     t = time.time()
     placed = placement.groups_now()
     rows = 0
-    from galaxia.agents.model.records import Agent
+    from galaxia.agents.model.agent import Agent
     from galaxia.agents.store import agents
     for ch, group in placed.items():
         if agents.get(ch) is not None:

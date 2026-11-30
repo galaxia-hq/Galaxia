@@ -25,7 +25,7 @@ by name when it starts is only what it may use then.
                                  and, for one asking `edit_guard`, the guard on its own edit tools (an EDIT hook
                                  asking /api/apps/guard, which the agent layer runs); nothing if no app is installed
     PROVIDER                     what the agent layer asks for them as it launches an agent
-                                 (galaxia/agents/model/contributions.py): `contributions`, and when the MCP server last
+                                 (galaxia/agents/model/ports.py): `contributions`, and when the MCP server last
                                  listed its tools to the agent (mcp.py's `listed`), which its first message waits for
 
 `HOST` (the AppHost), `ORIGIN` (where the platform serves) and `PLATFORM` (platform_ls's answer: coordination's
@@ -206,7 +206,7 @@ def contributions(s: dict) -> Contributions:
 
 class Provider:
     """The apps' contributions to every agent the platform starts, as the agent layer asks for them at its launch
-    (galaxia/agents/model/contributions.py's ContributionsProvider)."""
+    (galaxia/agents/model/ports.py's ContributionsProvider)."""
 
     def launch(self, s: dict) -> Contributions:
         return contributions(s)

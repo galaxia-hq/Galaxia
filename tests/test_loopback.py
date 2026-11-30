@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from galaxia.agents.api import (AgentAPI, AgentAPIError, Invalid, NotFound, Refused, Ring, Scope, Sent, StartSpec,
                                 Started, loopback)
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from galaxia.agents.model.records import Agent  # noqa: E402
+from galaxia.agents.model.agent import Agent  # noqa: E402
 from galaxia.agents.api.local.rings import RingsHub  # noqa: E402
 from galaxia.agents.api.local.testing import local, parts as agent_parts, version as agent_version  # noqa: E402
 from galaxia.agents.view import home as view_home

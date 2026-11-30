@@ -366,7 +366,7 @@ class CatalogTest(HostBase):
         self.assertNotIn("pager", self.on())
 
     def h_home(self):
-        from galaxia.agents.store import home
+        from galaxia.core import home
         return home.GALAXIA
 
 

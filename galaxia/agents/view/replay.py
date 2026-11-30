@@ -24,7 +24,9 @@ from typing import Any, Dict, Iterator, List, Optional
 
 from galaxia.agents.runtime import sessions
 from galaxia.agents.state import follow, step as reducer, tail
-from galaxia.agents.store import db as store, groups as store_groups, home, placement
+from galaxia.agents.store import db as store, groups as store_groups
+from galaxia.core import home
+from galaxia.agents.view import placement
 from galaxia.agents.view import home as view_home
 
 
@@ -105,10 +107,10 @@ def against_snapshot(group: Optional[str] = None) -> Optional[Dict[str, Any]]:
             return None
         rows = dict(conn.execute(f"SELECT source, last_row FROM {follow.ROWS}").fetchall())
         kept = conn.execute(f"SELECT source, agent, state FROM {follow.STATES}").fetchall()
-    by_source: Dict[str, Dict[str, reducer.Tracked]] = collections.defaultdict(dict)
+    by_source: Dict[str, Dict[str, reducer.AgentState]] = collections.defaultdict(dict)
     for source, agent, raw in kept:
         if source in rows and (group is None or source in (tail.HOME_SOURCE, group)):
-            by_source[source][agent] = reducer.Tracked.from_dict(json.loads(raw))
+            by_source[source][agent] = reducer.AgentState.from_dict(json.loads(raw))
     lines: List[dict] = []
     compared = 0
     for source, theirs in by_source.items():
@@ -124,20 +126,20 @@ def against_snapshot(group: Optional[str] = None) -> Optional[Dict[str, Any]]:
             if mine is None:
                 continue
             compared += 1
-            at = s.memory.get("now") or 0.0
+            at = s.memory.now or 0.0
             ours = reducer.public(reducer.seen(s, s.memory, at)).to_dict()
             fresh = reducer.public(reducer.seen(mine, mine.memory, at)).to_dict()
             ours.pop("v", None), fresh.pop("v", None)
             if ours != fresh:
                 lines.append({"source": source, "agent": agent, "kept": ours["status"], "replayed": fresh["status"],
-                              "row": s.memory.get("row"), "fields": sorted(k for k in ours if ours[k] != fresh.get(k))})
+                              "row": s.memory.row, "fields": sorted(k for k in ours if ours[k] != fresh.get(k))})
     return {"compared": compared, "agree": compared - len(lines), "disagreements": lines,
             "pairs": collections.Counter((x["kept"], x["replayed"]) for x in lines)}
 
 
-def _replayed_to(conn, last_row: int) -> Dict[str, reducer.Tracked]:
+def _replayed_to(conn, last_row: int) -> Dict[str, reducer.AgentState]:
     """Every agent's state from the database's events up to row `last_row`."""
-    out: Dict[str, reducer.Tracked] = {}
+    out: Dict[str, reducer.AgentState] = {}
     after = 0
     while after < last_row:
         got = tail.events_after(conn, after, follow.BATCH)

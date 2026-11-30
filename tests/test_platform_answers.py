@@ -26,7 +26,7 @@ from galaxia.agents.store import agent_records
 from galaxia.agents.view import home as view_home
 from galaxia.agents.view import status as view_status
 from galaxia.agents.runtime import answers, sessions  # noqa: E402
-from galaxia.agents.store import home as platform_home  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 
 

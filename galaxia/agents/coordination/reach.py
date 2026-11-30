@@ -31,13 +31,13 @@ from galaxia.agents.coordination.errors import CoordinationError  # noqa: F401 -
 from galaxia.agents.coordination.scopes import Scopes, alone as _alone
 from galaxia.agents.model import roles, status as status_words
 from galaxia.agents.runtime import sessions
-from galaxia.agents.store import groups as store_groups, placement, scopes as kept_scopes
+from galaxia.agents.store import agents as kept_agents, groups as store_groups, scopes as kept_scopes
+from galaxia.agents.model.group import ALONE  # noqa: F401 - an agent on its own's group of one
 
 
 COORDINATOR = sessions.COORDINATOR
 ASKED_CHARS = 300               # the most of what an actor was asked, in a list
 SAID_CHARS = 1500               # the most of what it said last, in `show` and a watch's message
-ALONE = "self:"                                     # an actor on its own's group of one (groups.py): no coordinator
 
 
 
@@ -133,8 +133,8 @@ class Reacher:
         """Every coordinator agent's scope, as the store keeps them, and an agent's group as the log has it now (the
         home's one database's records), else as its session's row does."""
         rows = self.started.list() if rows is None else rows
-        now_in, by_row = placement.groups_now(), {r["session_id"]: r["gatherer"] for r in rows}
-        started = {r["started_as"]: r["session_id"] for r in rows if r.get("started_as")}
+        now_in, by_row = store_groups.now(), {r["session_id"]: r["gatherer"] for r in rows}
+        started = kept_agents.aliases(rows)
 
         def group_of(agent: str) -> Optional[str]:
             agent = started.get(agent, agent)
@@ -150,11 +150,8 @@ class Reacher:
             raise CoordinationError("which actor asks? Run `ag actors` from an actor's shell: its harness says which "
                                     f"session it is (or set {sessions.ACTOR_VAR})")
         rows = self.started.list()
-        row = next((r for r in rows if actor in (r["session_id"], r.get("started_as"))), None)
-        now_in = placement.groups_now()          # an agent's whole id first (one not run here: in its group), then
-        if row is None and actor not in now_in:  # its id's start (`ag actors --as`), where it names one session alone
-            some = [r for r in rows if r["session_id"].startswith(actor) or (r.get("started_as") or "").startswith(actor)]
-            row = some[0] if len(some) == 1 else None
+        now_in = store_groups.now()              # an agent's whole id first (one not run here: in its group), then
+        row, _ = kept_agents.named(rows, actor, now_in)   # its id's start, where it names one session alone
         channel = row["session_id"] if row else actor
         for g in [row["gatherer"]] if row else [now_in[actor]] if actor in now_in else store_groups.group_names():
             try:
@@ -315,18 +312,18 @@ class Reacher:
 
     def locate(self, sc: Reach, ref: str) -> Tuple[str, Optional[str], Optional[str]]:
         """(its channel, its group, the id it was started under) of the actor `ref` names, in any group of the home:
-        one the asker reaches, else by its id or its start (placement.py's `groups_now`, the sessions started here)."""
+        one the asker reaches, else by its id or its start (the store's groups.py `now`, the sessions started here)."""
         try:
             a = self.find(sc.g, ref, sc.agents)
         except CoordinationError:
             a = None
         if a is not None and not self.is_coordinator(a):
             return a["channel"], a.get("group") or sc.g, (a.get("session") or {}).get("started_as")
-        where = dict(placement.groups_now())
+        where = dict(store_groups.now())
         started = {r["session_id"]: r for r in sc.rows}
         for r in sc.rows:
             where.setdefault(r["session_id"], r["gatherer"])
-        as_of = {r["started_as"]: r["session_id"] for r in sc.rows if r.get("started_as")}
+        as_of = kept_agents.aliases(sc.rows)
         ch = as_of.get(ref) or (ref if ref in where else None)
         if ch is None:
             some = sorted({c for c in where if c.startswith(ref)} | {as_of[k] for k in as_of if k.startswith(ref)})

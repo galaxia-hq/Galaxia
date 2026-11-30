@@ -20,7 +20,7 @@ from galaxia.agents.model import status as status_words
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import log as agent_log
 from galaxia.agents.view import home as view_home
-from galaxia.agents.store import home as platform_home  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.model.types import StatusCode  # noqa: E402
 from galaxia.agents.state import follow  # noqa: E402
 from galaxia.agents.view import feed  # noqa: E402
@@ -336,8 +336,8 @@ class BackgroundTest(unittest.TestCase):
         self.add([("task_activity", {"at": then + 5 * i, "task": "srv", "event": None}, None)
                   for i in range(1, agent_records.FACTS_READ + 300)])
         m = follow.states("g", {"s1"})["s1"].memory                                 # as the reducer remembers it
-        self.assertEqual(list(m["tasks"]), ["srv"])
-        self.assertAlmostEqual(m["tasks"]["srv"]["written"], then + 5 * (agent_records.FACTS_READ + 299), delta=1)   # its newest growth
+        self.assertEqual(list(m.tasks), ["srv"])
+        self.assertAlmostEqual(m.tasks["srv"]["written"], then + 5 * (agent_records.FACTS_READ + 299), delta=1)   # its newest growth
         self.assertEqual((reducer.asking(m, True) or {}).get("call"), "toolu_q")
         self.assertEqual([t["id"] for t in self.actor([self.session()])["background"]], ["srv"])
 

@@ -45,7 +45,7 @@ import time
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 from galaxia.agents import harnesses
-from galaxia.agents.store import home as paths
+from galaxia.core import home as paths
 from galaxia.agents.store import db as store
 
 from galaxia.agents.store import log as agent_log

@@ -42,7 +42,7 @@ from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.types import Contributions, ToolServer  # noqa: E402
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.base import Box  # noqa: E402
-from galaxia.agents.store import home as platform_home  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 import socket_mode  # noqa: E402
 
 # A fake `ag`: writes its arguments, then each message it is sent, to $FAKE_AG_LOG; answers each
@@ -897,7 +897,7 @@ class ChatTerminalTest(SessionsBase):
 
 class FakeContributions:
     """What an application gives each agent at launch, as the platform's tool gateway gives its apps' tools
-    (galaxia/agents/model/contributions.py; tool_gateway.py's PROVIDER): `given`, to every session -- each launch asking
+    (galaxia/agents/model/ports.py; tool_gateway.py's PROVIDER): `given`, to every session -- each launch asking
     for it with the session's row (`asked`) -- and a tool server's listing of its tools, when the test lists them
     (`list_tools`), whichever session it is for."""
 

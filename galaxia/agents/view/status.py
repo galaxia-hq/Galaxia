@@ -40,8 +40,10 @@ from galaxia.agents.model.errors import NotFound
 from galaxia.agents.model.types import ActorState, AgentId, Change
 from galaxia.agents.runtime import sessions
 from galaxia.agents.store import agent_records
-from galaxia.agents.store import db as store, home as paths, log as agent_log
+from galaxia.agents.store import db as store, log as agent_log
+from galaxia.core import home as paths
 from galaxia.agents.view import parts as view_parts
+from galaxia.agents.model.agent import harness_or_default
 
 
 def state(follower, agent: AgentId) -> ActorState:
@@ -131,7 +133,7 @@ def with_state(a: dict, state, now: float, database: Callable[[], Optional[sqlit
                         "written": t.get("written"), "active": t.get("active")} for key, t in why.tasks]
     a["running"] = bool(a.get("building")) or a["status"] in (status_words.RUNNING, status_words.BACKGROUND)
     a["taken_back"], wake = None, got.due
-    h = harnesses.get(a.get("harness") or harnesses.DEFAULT)
+    h = harnesses.get(harness_or_default(a.get("harness")))
     conn = database() if why.cut is not None and h and h.esc_takes_back else None
     if conn is not None:
         try:
@@ -247,7 +249,7 @@ def asking_of(group: str, channel: str, cwd: Optional[str] = None, follower=None
         return None
     conn = store.group_db(group)
     try:
-        return ask_of(ask, m.get("harness"), lambda: conn)
+        return ask_of(ask, m.harness, lambda: conn)
     finally:
         if conn is not None:
             conn.close()

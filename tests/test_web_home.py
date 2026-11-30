@@ -15,7 +15,7 @@ from ag.ag_harness import home as ag_home  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from application_layer.server.folders import in_groups as folders  # noqa: E402
 from galaxia.agents.view import home as view_home
-from galaxia.agents.store import home as platform_home  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 
 
 class WebHomeTest(unittest.TestCase):

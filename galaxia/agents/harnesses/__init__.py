@@ -60,6 +60,8 @@ from typing import Dict, List, Optional
 from .base import (MODELS, USERS, Action, AnswerError, Box, Call, CallKind, Fact, Facts, Follower,  # noqa: F401 - the
                    Harness, InstructionsError, Kind, Named, Part, RenameError, SaveError, Shape, ToolCall, TrustError,
                    ToolResult, follow)  # package's API
+from galaxia.agents.model.agent import DEFAULT_HARNESS
+
 from .agy import Agy
 from .claude import Claude
 from .codex import Codex
@@ -67,9 +69,9 @@ from .opencode import Opencode
 from .pi import Pi
 
 HARNESSES: Dict[str, Harness] = {h.name: h for h in (Claude(), Codex(), Agy(), Pi(), Opencode())}
-#: The harness a session that names none ran on: Claude Code, the first ag ran (sessions and channels from before
-#: the harness was recorded are its).
-DEFAULT = "claude"
+#: The harness a session that names none ran on: the model's (agent.py's DEFAULT_HARNESS, applied by its
+#: `harness_or_default`).
+DEFAULT = DEFAULT_HARNESS
 
 
 def register(harness: Harness) -> Harness:

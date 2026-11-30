@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ag.ag_harness.store import paths  # noqa: E402
 from application_layer.server import app_notices  # noqa: E402
-from galaxia.agents.store import placement  # noqa: E402
+from galaxia.agents.view import placement  # noqa: E402
 from application_layer.server import app_agents, app_host, application_side, saved, server, tasks, titles, tool_gateway  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from galaxia.agents.coordination import groups, naming
@@ -35,7 +35,7 @@ from galaxia.agents.view import home as view_home
 from galaxia.core.log import writer  # noqa: E402
 from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.store import merged as merges  # noqa: E402
-from galaxia.agents.model.records import Agent  # noqa: E402
+from galaxia.agents.model.agent import Agent  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from galaxia.agents.store import agents as agents_table  # noqa: E402
 from replies import insert  # noqa: E402

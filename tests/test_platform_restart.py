@@ -164,7 +164,7 @@ class RestartTest(unittest.TestCase):
         from ag.cli import actors
         from galaxia.agents.api import environment
         from galaxia.agents.runtime import sessions
-        from galaxia.agents.model.records import Agent
+        from galaxia.agents.model.agent import Agent
         self.assertEqual((environment.ACTOR_VAR, environment.PLATFORM_VAR), (sessions.ACTOR_VAR, sessions.PLATFORM_VAR))
         self.assertIn(environment.ACTOR_VAR, actors.ACTOR_VARS)
         self.assertEqual(environment.PLATFORM_VAR, actors.PLATFORM_VAR)

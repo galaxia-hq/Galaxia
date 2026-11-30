@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from application_layer.server import saved  # noqa: E402
 from application_layer.server.folders import in_groups as folders, kept  # noqa: E402
 from galaxia.agents.api import Refused  # noqa: E402
-from galaxia.agents.store import home as platform_home  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 
 
 class FoldersTest(unittest.TestCase):

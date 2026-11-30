@@ -6,8 +6,8 @@ Agent.session() says them as one again. Standard library only."""
 import json
 from typing import Optional, Tuple
 
-from .records import Attachment
-from .types import COORDINATOR
+from .agent import Attachment
+from .agent import COORDINATOR
 
 ROLES = (COORDINATOR,)          # the agent layer's own roles
 

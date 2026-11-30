@@ -32,7 +32,7 @@ from galaxia.agents.view import files  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
 from application_layer.server.app_backend import AppError, Instance  # noqa: E402
 from application_layer.testing.home import HomeBase  # noqa: E402
-from galaxia.agents.store.home import db_path  # noqa: E402
+from galaxia.core.home import db_path  # noqa: E402
 from test_platform_app_host import GatewayBase, HostBase, insert_here  # noqa: E402
 from test_local_api_agents import AgentsBase  # noqa: E402
 import socket_mode  # noqa: E402
@@ -133,7 +133,7 @@ def insert(group, events, *, agent=None, properties=None, types=()):
     are the platform's now: test_log_service.py): under the group ag runs the group's writes under."""
     from galaxia.core.log import writer
     from galaxia.agents.model.types import plain
-    from galaxia.agents.store import home
+    from galaxia.core import home
     return writer.insert(home.galaxia(), store_groups.runs_under(group), list(events),
                          {**(properties or {}), **({"channel": agent} if agent else {})}, plain(list(types)))
 
@@ -184,7 +184,7 @@ class InsertTest(HomeBase):
 
     def test_what_json_would_not_carry_is_refused(self):
         from galaxia.core.log import writer
-        from galaxia.agents.store import home
+        from galaxia.core import home
         with self.assertRaisesRegex(ValueError, "not JSON"):
             writer.insert(home.galaxia(), "g", [{"type": "x.y", "payload": {"what": object()}}])
         self.assertEqual(self.stored("x.y"), [])

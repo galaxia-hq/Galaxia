@@ -30,14 +30,14 @@ from galaxia.agents.coordination import reach as crew_reach
 from galaxia.agents.coordination import scopes
 from galaxia.agents.coordination import watches as crew_watches
 from galaxia.agents.runtime import actions
-from galaxia.agents.store import home
+from galaxia.core import home
 from galaxia.agents.view import actors as view_actors  # noqa: E402
 from application_layer.server.folders import actors as folder_actors, coordinators, kept  # noqa: E402
 from application_layer.server.folders import in_groups as folders, of_groups as gatherer_folders  # noqa: E402
 from application_layer.server.folders import tree as folder_tree  # noqa: E402
 from galaxia.agents.model import status as status_words
 from galaxia.agents.store import groups as store_groups
-from galaxia.agents.store import placement
+from galaxia.agents.view import placement
 from galaxia.agents.view import events as view_events
 from galaxia.agents.view import home as view_home
 from galaxia.agents.view import files  # noqa: E402
@@ -133,7 +133,7 @@ class InstructionsTest(unittest.TestCase):
 
     def test_its_instructions_are_a_file_the_homes_own_copy_first(self):
         import tempfile
-        from galaxia.agents.store import home
+        from galaxia.core import home
         with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(home, "GALAXIA", tmp):
             with open(scopes.INSTRUCTIONS) as fh:
                 self.assertIn("{over}", fh.read())
@@ -706,7 +706,7 @@ class WatchTest(CoordinationBase):
 
     def test_a_watch_whose_target_left_the_watcher_s_group_ends_and_says_only_that(self):
         n = self.coordination.when(self.coordinator, self.b, "then tell A to rebase")["watch"]
-        with unittest.mock.patch.object(placement, 'groups_now', return_value={self.b: "elsewhere", self.coordinator: "g"}):
+        with unittest.mock.patch.object(store_groups, 'now', return_value={self.b: "elsewhere", self.coordinator: "g"}):
             self.assertEqual(self.coordination.check(), [n])
         got = self.until(self.told)[0]
         self.assertEqual((got["from"], got["id"], got["how"], got["watch"]),
@@ -716,7 +716,7 @@ class WatchTest(CoordinationBase):
 
     def test_a_watch_whose_target_and_watcher_moved_together_goes_with_them(self):
         n = self.coordination.when(self.a, self.b)["watch"]
-        with unittest.mock.patch.object(placement, 'groups_now', return_value={self.a: "elsewhere", self.b: "elsewhere"}):
+        with unittest.mock.patch.object(store_groups, 'now', return_value={self.a: "elsewhere", self.b: "elsewhere"}):
             self.assertEqual(self.coordination.check(), [])
         os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
@@ -976,7 +976,7 @@ class AvatarTest(unittest.TestCase):
     def test_the_gatherer_agent_is_always_the_manager_and_no_one_else_is(self):
         import tempfile
         from application_layer.server import avatars
-        from galaxia.agents.store import home
+        from galaxia.core import home
         self.assertNotIn("roles/manager", avatars.pictures())                    # never given out at random
         with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(home, "GALAXIA", tmp):
             got = avatars.assign({"gatherers": [{"name": "g", "agents": [

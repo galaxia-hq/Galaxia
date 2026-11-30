@@ -19,7 +19,7 @@ import json
 import sqlite3
 from typing import Any, Dict, List, Optional, Sequence
 
-from galaxia.agents.store import home as paths
+from galaxia.core import home as paths
 from galaxia.agents.store import db as store
 
 from galaxia.agents.store import groups as store_groups

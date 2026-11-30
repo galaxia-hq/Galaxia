@@ -38,7 +38,7 @@ from galaxia.agents.store import log as agent_log
 from galaxia.agents.view import parts as view_parts
 from galaxia.agents.store import git_found
 from galaxia.agents.view.work import doing  # noqa: F401 - one of the readings, as events.py takes them
-from galaxia.agents.store import home as paths
+from galaxia.core import home as paths
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 COMMAND_OUTPUT = 4000      # the most of a command's output sent

@@ -1,4 +1,4 @@
-"""What the application gives each agent at launch, as the agent layer asks for it (galaxia/agents/model/contributions.py):
+"""What the application gives each agent at launch, as the agent layer asks for it (galaxia/agents/model/ports.py):
 a fake provider driving the runtime's sessions as the platform's tool gateway does (tool_gateway.py's PROVIDER) --
 what the agent is started with, made its harness's own options (sessions.py's `contributed_args`), and which tool
 servers a terminal's first message waits for (`taken_tools`; test_platform_sessions.py's ChatToolsTest)."""
@@ -14,9 +14,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.api import Contributions, Hook, ToolServer  # noqa: E402
 from galaxia.agents.api import local as agent_side  # noqa: E402
-from galaxia.agents.model.contributions import EDIT, NO_CONTRIBUTIONS  # noqa: E402
+from galaxia.agents.model.ports import EDIT, NO_CONTRIBUTIONS  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
-from galaxia.agents.model.records import Agent  # noqa: E402
+from galaxia.agents.model.agent import Agent  # noqa: E402
 from test_platform_sessions import FakeContributions, SessionsBase  # noqa: E402
 
 URL = "http://127.0.0.1:9/mcp/c1"

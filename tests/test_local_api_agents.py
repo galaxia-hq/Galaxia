@@ -17,7 +17,7 @@ from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.claude.facts import ClaudeCode  # noqa: E402
 from galaxia.agents.api import COORDINATOR, Harness, NotFound, Refused, Renamed, Sent, StartSpec, Started  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from galaxia.agents.model.records import Agent  # noqa: E402
+from galaxia.agents.model.agent import Agent  # noqa: E402
 from galaxia.agents.coordination import groups
 from galaxia.agents.coordination import reach as crew_reach  # noqa: E402
 from galaxia.agents.view import actors as view_actors

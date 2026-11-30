@@ -1,11 +1,8 @@
-"""The agent layer's own records (DESIGN.md, "Step 19b": Records), as its store keeps them and its parts pass them to one
-another -- typed, never rows. Standard library only.
-
-    Agent        an agent this layer started: its group, harness, folder on disk, what it last did, its role and the app
-                 it is attached to (two things, kept apart: a ROLE of the agent layer's own -- a coordinator, or none --
-                 and an ATTACHMENT, the app instance it works with, which the agent layer only keeps)
-    Attachment   an app's instance an agent is attached to: the app's name and the instance's id
-    Watch        what an agent asked to be told of another (`ag actors when`), until it is told
+"""An agent (DESIGN.md, "Step 20c": the domain): a harness session the agent layer runs, or has seen in the log -- its
+id, its group, its harness, its folder on disk, its role (the agent layer's own: a coordinator, or none) and the app
+instance it is attached to (an Attachment: kept apart from its role), how it is driven, and the variables its
+environment names it by. The store keeps one per agent it started (galaxia/agents/store/agents.py). Standard library
+only.
 
 An agent's GROUP is what it shares context with. In the home's one database it is the log's record of it, the latest
 `group` event of its channel (galaxia/agents/store/groups.py) -- the one record of a group's members, which context is
@@ -17,11 +14,37 @@ asked with it: its columns under their names, its role and attachment as one `ro
 roles.py's `role`), its group as `gatherer`.
 """
 
+import enum
 import json
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
 
-from .types import COORDINATOR
+
+AgentId = str      # an agent's id: the session id its harness keeps it under (ag's channel)
+
+
+COORDINATOR = "coordinator"      # the role of a coordinator agent (StartSpec's `role`, AgentSummary's)
+
+#: The harness an agent runs on whose harness is not known (nothing recorded it: an agent from before the harness was
+#: recorded) or not named (a start that names none): Claude Code, the first ag ran -- applied in one place,
+#: `harness_or_default`, wherever an agent's harness is read.
+DEFAULT_HARNESS = "claude"
+
+
+def harness_or_default(name: Optional[str]) -> str:
+    """The harness `name` names, else the default one (DEFAULT_HARNESS)."""
+    return name or DEFAULT_HARNESS
+
+
+#: What ties a process to an agent the agent layer runs, in its environment: who the agent is (the id it was started
+#: under) and where the platform that delivers its messages listens -- set in every agent's (`ag actors` and `agapps`
+#: read them)
+ACTOR_VAR, PLATFORM_VAR = "AG_ACTOR", "AG_PLATFORM"
+
+
+class Driver(str, enum.Enum):
+    TERMINAL = "terminal"        # the harness in a pty, its own screen
+    HEADLESS = "headless"        # the harness's programmatic mode
 
 
 @dataclass(frozen=True)
@@ -80,16 +103,3 @@ class Agent:
                 "started_as": self.started_as, "ended": self.ended,
                 "role": self.attached.role() if self.attached is not None else self.role,
                 "harness_id": self.harness_id}
-
-
-@dataclass(frozen=True)
-class Watch:
-    id: int                        # its number, as `ag actors watches` lists it
-    group: str                     # the watcher's group when it asked
-    watcher: str                   # who asked
-    target: str                    # whom it watches
-    note: str = ""
-    created: float = 0.0
-    seen_running: bool = False     # the target was seen at work since
-    fired: float = 0.0             # when the watcher was told (0: not yet)
-    outcome: Optional[str] = None  # what it was told the target did

@@ -1,6 +1,6 @@
 """galaxia.agents.api, described as data (galaxia/agents/api/data/agent_api.json, definition.py): the data well formed, every
 type it names described; what is generated of it (calls.py) current; what is written by hand -- LocalAgentAPI's calls,
-types.py's and application.py's types, errors.py's errors, the services' interfaces -- what the data says; the calls
+types.py's and ports.py's types, errors.py's errors, the services' interfaces -- what the data says; the calls
 the ones DESIGN.md's tables name, no more, no fewer. And its types turn into JSON and back unchanged (as they go over
 the agent layer's socket), its errors too."""
 
@@ -15,7 +15,7 @@ import typing
 import unittest
 
 from galaxia.agents import api
-from galaxia.agents.model import application, contributions, errors
+from galaxia.agents.model import errors, ports
 from galaxia.agents.api import calls, definition, generate
 from galaxia.agents.model import types as t
 
@@ -66,7 +66,7 @@ class TypesTest(unittest.TestCase):
                          asking=t.Ask(id="q1", kind=t.AskKind.QUESTION, text="Which file?",
                                       options=[t.Option("1", "a.py"), t.Option("2", "b.py")]),
                          failing=t.Failing("overloaded", retry_at=12.5), queued=["and then the docs"],
-                         background=[t.Task("b1", "npm test")], context=t.ContextSize(51000, 200000), recap="tests"),
+                         background=[t.BackgroundTask("b1", "npm test")], context=t.ContextSize(51000, 200000), recap="tests"),
             t.ActorState(agent="a2", v=1, status=t.StatusCode.IDLE),
             t.AgentSummary(agent="a1", group="g", name=None, harness="claude", model=None, cwd="/w", role=None,
                            created=1.0, status=t.StatusCode.RUNNING),
@@ -204,8 +204,8 @@ class HeldToTheDataTest(unittest.TestCase):
                                  [p["name"] for p in DATA["calls"][name]["params"]])
 
     def test_the_services_interfaces_are_the_data_s(self):
-        for name, interface in (("application", application.Application),
-                                ("contributions", contributions.ContributionsProvider)):
+        for name, interface in (("application", ports.Application),
+                                ("contributions", ports.ContributionsProvider)):
             declared = {n: f for n, f in vars(interface).items() if not n.startswith("_") and callable(f)}
             self.assertEqual(set(declared), set(DATA["services"][name]["calls"]), name)
             for call, fn in declared.items():
@@ -213,13 +213,14 @@ class HeldToTheDataTest(unittest.TestCase):
                     self.assertSignature(fn, DATA["services"][name]["calls"][call], f"{name}.{call}")
 
     def test_the_types_are_the_data_s(self):
-        """Every dataclass and enum of types.py and application.py described, each as the data says: a record's fields
-        in order, their types and defaults, its tag; an enum's values; an alias, what it names; a union, its records."""
-        modules = (t, application)
+        """Every dataclass and enum types.py and ports.py name (the model's: theirs, or the domain's they name) described,
+        each as the data says: a record's fields in order, their types and defaults, its tag; an enum's values; an alias,
+        what it names; a union, its records."""
+        modules = (t, ports)
         written = {name: kind for m in modules for name, kind in vars(m).items()
-                   if isinstance(kind, type) and kind.__module__ == m.__name__
+                   if isinstance(kind, type) and kind.__module__.startswith("galaxia.agents.model.")
                    and (dataclasses.is_dataclass(kind) or issubclass(kind, enum.Enum))}
-        unions = {"GroupChange": application.GroupChange}
+        unions = {"GroupChange": ports.GroupChange}
         aliases = {"AgentId": t.AgentId, "Version": t.Version}
         self.assertEqual(set(DATA["types"]), set(written) | set(unions) | set(aliases))
         for name, described in DATA["types"].items():

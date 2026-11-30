@@ -33,9 +33,9 @@ from typing import Dict, List, Optional
 from galaxia.agents.coordination import messages as messaging, reach as reaching, scopes
 from galaxia.agents.coordination.scopes import Scopes
 from galaxia.agents.model import status as status_words
-from galaxia.agents.model.records import Watch
+from galaxia.agents.model.watch import Watch
 from galaxia.agents.runtime import sessions
-from galaxia.agents.store import placement, watches as kept_watches
+from galaxia.agents.store import agents as kept_agents, groups as store_groups, watches as kept_watches
 
 
 NOTE_CHARS = 2000               # the longest note a watch keeps
@@ -93,7 +93,7 @@ class Watches:
         if not waiting:
             return []
         started = self.reacher.started.list()
-        now_as = {r["started_as"]: r["session_id"] for r in started if r.get("started_as")}   # a codex session: its thread's
+        now_as = kept_agents.aliases(started)       # a codex session: its thread's
         by_group: Dict[str, Dict[str, dict]] = {}
         for g in {w.group for w in waiting}:
             channels = {now_as.get(w.target, w.target) for w in waiting if w.group == g}
@@ -102,7 +102,7 @@ class Watches:
             except sqlite3.Error:                # not read: left as it is, till the next look
                 continue
         told = []
-        now_in = placement.groups_now()           # the home's one database: where each actor is now (a move between groups)
+        now_in = store_groups.now()           # the home's one database: where each actor is now (a move between groups)
         watching = {r["session_id"]: r for r in started if r.get("role") == reaching.COORDINATOR}
         sc = self.reacher.scopes(started) if any(w.watcher in watching for w in waiting) else None
         for w in waiting:
@@ -181,7 +181,7 @@ class Watches:
         rows = self.reacher.started.list()
         watcher = next((x for x in self.reacher.records.group(g, rows) if x["channel"] == w.watcher), None)
         if watcher is None:
-            row = next((r for r in rows if w.watcher in (r["session_id"], r.get("started_as"))), None)
+            row, _ = kept_agents.named(rows, w.watcher, start=False)
             if row is None:
                 raise reaching.CoordinationError(f"no actor {w.watcher} to tell")
             watcher = {"channel": row["session_id"], "session": row, "harness": row["harness"]}

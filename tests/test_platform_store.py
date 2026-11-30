@@ -14,7 +14,7 @@ from galaxia.agents.store import scopes  # noqa: E402
 from galaxia.agents.store import merged as merges  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from galaxia.agents.store import agents as agents_table  # noqa: E402
-from galaxia.agents.store import home as platform_home  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: Where the modules that keep agent.db's tables are: the agent layer and its kit for the home, store.py's (the

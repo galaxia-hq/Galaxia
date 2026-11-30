@@ -22,7 +22,7 @@ import tomllib
 from typing import Any, Dict, List, Optional
 
 from galaxia.agents.runtime import launch, sessions
-from galaxia.agents.store import home
+from galaxia.core import home
 
 #: The environment variables that override the model's settings in the file, for the processes that have them.
 LLM_ENV = (("AG_LLM_MODEL", "model"), ("AG_LLM_URL", "api_base"), ("AG_LLM_KEY", "key"))

@@ -167,7 +167,7 @@
     }
    ]
   },
-  "Task": {
+  "BackgroundTask": {
    "doc": "A task an agent started that runs in the background.",
    "fields": [
     {
@@ -244,7 +244,7 @@
     {
      "name": "background",
      "type": {
-      "list": "Task"
+      "list": "BackgroundTask"
      },
      "default": []
     },
@@ -2826,7 +2826,7 @@
  },
  "services": {
   "contributions": {
-   "doc": "what the application gives each agent it starts (galaxia/agents/model/contributions.py): asked as an agent is launched",
+   "doc": "what the application gives each agent it starts (galaxia/agents/model/ports.py): asked as an agent is launched",
    "calls": {
     "launch": {
      "doc": "What the session's agent is given at launch (contributions.py's module doc).",

@@ -22,10 +22,11 @@ import sqlite3
 import time
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
-from galaxia.agents.model.records import Agent, Attachment
+from galaxia.agents.model.agent import Agent, Attachment
 from galaxia.agents.model.roles import role_of
 
-from . import db, groups, home, scopes
+from . import db, groups, scopes
+from galaxia.core import home
 
 TABLE = "sessions"
 SCHEMA = """CREATE TABLE IF NOT EXISTS sessions (
@@ -198,6 +199,29 @@ def discard(conn: sqlite3.Connection, agent: Agent) -> None:
     (db.py's `discard_actor`, by the group its row names) and its scope (scopes.py)."""
     db.discard_actor(conn, agent.started_in, agent.id)
     scopes.forget(conn, agent.id)
+
+
+def aliases(rows: Iterable[dict]) -> Dict[str, str]:
+    """{the id an agent was started under: its id} of the sessions `rows` that have one (`started_as`: a codex
+    session's thread, as it was first named)."""
+    return {r["started_as"]: r["session_id"] for r in rows if r.get("started_as")}
+
+
+def named(rows: Sequence[dict], ref: str, known: Iterable[str] = (), start: bool = True) -> Tuple[Optional[dict], bool]:
+    """The session of `rows` (sessions as the registry lists them) the id `ref` names -- the one rule for every match of
+    an agent by its id (DESIGN.md, "Step 20c"): a whole id, or the id one was started under; else, `ref` a whole id
+    among `known` (agents seen in the log, not run here), none of the sessions; only then, `start`, the start of one
+    session's id (or of the id it was started under), where it names that one alone (`galaxia actors --as <start>`).
+    -> (the session, or None; whether `ref` was found whole -- among the rows or `known`)."""
+    whole = next((r for r in rows if ref in (r["session_id"], r.get("started_as"))), None)
+    if whole is not None:
+        return whole, True
+    if ref in set(known):
+        return None, True
+    if not start or not ref:
+        return None, False
+    some = [r for r in rows if r["session_id"].startswith(ref) or (r.get("started_as") or "").startswith(ref)]
+    return (some[0] if len(some) == 1 else None), False
 
 
 def as_json(agent: Agent) -> str:

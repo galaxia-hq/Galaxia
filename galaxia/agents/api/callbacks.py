@@ -28,9 +28,9 @@ Standard library only, but for AgentAPI's own.
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List
 
-from galaxia.agents.model.application import Application, NoApplication
+from galaxia.agents.model.ports import Application, NoApplication
 from .calls import AWAY, CALLBACKS, TOLD, Call
-from galaxia.agents.model.contributions import NO_CONTRIBUTIONS, ContributionsProvider
+from galaxia.agents.model.ports import NO_CONTRIBUTIONS, ContributionsProvider
 from galaxia.agents.model.errors import AgentAPIError
 from galaxia.agents.model.types import typed
 

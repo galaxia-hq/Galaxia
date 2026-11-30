@@ -130,7 +130,7 @@ def _call_entry(name: str, call: Dict[str, Any], indent: int) -> List[str]:
 
 
 def _named(data: Dict[str, Any]) -> List[str]:
-    """Every type the calls name, of types.py's and application.py's."""
+    """Every type the calls name, of types.py's and ports.py's."""
     found = set()
 
     def walk(expr):
@@ -151,8 +151,8 @@ def _named(data: Dict[str, Any]) -> List[str]:
 
 
 def _defined(module: str) -> Set[str]:
-    """The names a module of the model defines at its top (read, not imported: calls.py may be stale as this runs,
-    and the package imports it)."""
+    """The names a module of the model defines at its top, or names there from another of the model (read, not
+    imported: calls.py may be stale as this runs, and the package imports it)."""
     with open(os.path.join(MODEL, module), encoding="utf-8") as fh:
         tree = ast.parse(fh.read())
     found = set()
@@ -161,6 +161,8 @@ def _defined(module: str) -> Set[str]:
             found.add(node.name)
         elif isinstance(node, ast.Assign):
             found |= {t.id for t in node.targets if isinstance(t, ast.Name)}
+        elif isinstance(node, ast.ImportFrom) and node.level == 1:          # (types.py names the domain's types)
+            found |= {a.asname or a.name for a in node.names}
     return found
 
 
@@ -179,14 +181,14 @@ def made() -> str:
     served = {n: c for n, c in data["calls"].items() if c.get("served", True)}
     api = {n: c for n, c in data["calls"].items() if not c.get("transitional")}
     named = _named(data)
-    in_types, in_application = _defined("types.py"), _defined("application.py")
+    in_types, in_application = _defined("types.py"), _defined("ports.py")
     of_types = [n for n in named if n in in_types]
     of_application = [n for n in named if n not in in_types and n in in_application]
     unknown = sorted(set(named) - set(of_types) - set(of_application))
     if unknown:
-        raise SystemExit(f"generate: types the data names that neither types.py nor application.py has: {unknown}")
+        raise SystemExit(f"generate: types the data names that neither types.py nor ports.py has: {unknown}")
     out = [HEAD.rstrip("\n"), ""]
-    out += _imports(f"{MODEL_PACKAGE}.application", of_application)
+    out += _imports(f"{MODEL_PACKAGE}.ports", of_application)
     out += _imports(f"{MODEL_PACKAGE}.types", of_types)
     out += ["", "from .definition import Call, Param"]
     out += ["", f"PROTOCOL_VERSION = {data['protocol']!r}", "", ""]

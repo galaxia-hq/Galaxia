@@ -18,7 +18,7 @@ from galaxia.agents.store import git_found
 from galaxia.agents.view import files, calls as readings  # noqa: E402
 from galaxia.utils.files import shell  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
-from galaxia.agents.store import home as platform_home  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 
 words = lambda replies: [{k: v for k, v in r.items() if k != "after"} for r in replies]   # what they say, not where
 

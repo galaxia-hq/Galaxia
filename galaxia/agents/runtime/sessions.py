@@ -120,16 +120,20 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
 from galaxia.agents import harnesses
-from galaxia.agents.model.records import Agent
+from galaxia.agents.model.agent import Agent
 from galaxia.agents.model import roles
 from galaxia.agents.store import agents
 from galaxia.agents.runtime.errors import NotAtBox, SessionError  # noqa: F401 - the runtime's errors, by these names
 from galaxia.agents.runtime.launch import (ACTOR_VAR, PLATFORM_VAR, PARENT_SESSION, actor_env, agent_env, channel_of,
                                            contributed_args, entry_env, home_command, instructions, picks_id,
                                            taken_tools, trusts_folders)
-from galaxia.agents.store import home, own, db as store
+from galaxia.agents.store import db as store
+from galaxia.core import home
+from galaxia.core import home as own
 from galaxia.utils.processes import recorded
 from galaxia.utils.terminal import ptys
+from galaxia.agents.model.group import ALONE  # noqa: F401 - an agent on its own's group of one
+from galaxia.agents.model.agent import DEFAULT_HARNESS
 
 TERMINALS = ptys.AVAILABLE                      # a terminal needs a pseudo-terminal: Unix only
 HARNESSES = tuple(harnesses.runnable())     # the harnesses a session can be started on here (harness_kit's)
@@ -137,7 +141,6 @@ PERMISSION_MODES = ("auto", "acceptEdits", "plan", "bypassPermissions", "dontAsk
 CHAT_MODES = ("terminal", "headless")          # what a message opens for a session with no terminal (`chat_mode`)
 COORDINATOR = "coordinator"                    # the role of a coordinator agent (coordination's actors.py)
 ROLES = roles.ROLES
-ALONE = "self:"                                 # an actor on its own's group of one, `self:<channel>` (groups.py)
 SENT_KEPT = 20                                  # a session's latest messages from Chat kept in memory (`send`)
 GROUP_NAME = re.compile(r"[A-Za-z0-9._-]+")      # the names ag takes
 SHOWN_SECONDS = 1.0                # a permission dialog shown with none recorded this long: what its screen shows is what
@@ -147,7 +150,7 @@ DIALOG = "dialog"                  # what an ask is that only a terminal's scree
 
 def log_path(session_id: str) -> str:
     """Where the session's process writes: its stderr, every line it printed, and the platform's own lines."""
-    return own.log_file(session_id)
+    return own.agent_log_file(session_id)
 
 
 def stored() -> List[dict]:
@@ -248,7 +251,7 @@ def _session_harness(group: str, session_id: str) -> str:
     DEFAULT when none says."""
     from galaxia.agents.store.agent_records import harness_of  # data imports this module: asked here, once it is loaded
     got = harness_of(group, session_id)
-    return got if got in HARNESSES else harnesses.DEFAULT
+    return got if got in HARNESSES else DEFAULT_HARNESS
 
 
 def _named_id(group: str, channel: str) -> Optional[str]:

@@ -31,7 +31,8 @@ import uuid
 from typing import Dict, List, Optional, Tuple
 
 from galaxia.core.log import writer
-from galaxia.agents.store import groups as store_groups, home
+from galaxia.agents.store import groups as store_groups
+from galaxia.core import home
 from galaxia.agents.model import event_types
 
 CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT = event_types.CHAT_SENT, event_types.ANSWER_GIVEN, event_types.TERMINAL_INPUT

@@ -23,6 +23,7 @@ from galaxia.agents.view import actors as view_actors, agents as view_agents, ho
 
 from galaxia.agents.model.errors import Refused
 from galaxia.agents.model.types import COORDINATOR, AgentId, Harness, Renamed, Sent, StartSpec, Started, Version
+from galaxia.agents.model.agent import harness_or_default
 from .parts import AgentParts
 from .today import today_errors
 
@@ -69,7 +70,7 @@ class AgentsCalls:
         does not take the message, the name, the driver or the contributions: the platform sends the first message
         itself, and gives every agent its tools (stage 5)."""
         started = self.parts.sessions
-        harness = spec.harness or harnesses.DEFAULT
+        harness = harness_or_default(spec.harness)
         with _refused():
             if spec.role == COORDINATOR:
                 if self.parts.coordination is None:

@@ -1,6 +1,6 @@
 """Moving actors from one group to another. A group is what a gatherer is (the Notes design "Groups: design"): in the
 home's one database (home.py's `merged`) a gatherer's actors are the channels whose latest `group` record names it
-(placement.py's `members`), so an actor changes group by a new record -- with a database per group, an actor's group is
+(the store's groups.py `members_in`), so an actor changes group by a new record -- with a database per group, an actor's group is
 its file, and none moves (GroupError). Where an actor is in the application's list -- its folders -- is the
 application's, which files what moved once it has moved (application_layer/server/folders/).
 
@@ -61,17 +61,17 @@ import secrets
 from typing import Any, Dict, Iterable, List, Optional
 
 from galaxia.agents.model import roles
-from galaxia.agents.model.application import AgentsMoved, Application, AppInstance, GroupMade, GroupMerged
-from galaxia.agents.model.records import Attachment
+from galaxia.agents.model.ports import AgentsMoved, Application, AppInstance, GroupMade, GroupMerged
+from galaxia.agents.model.agent import Attachment
 from galaxia.agents.store import groups as store_groups
-from galaxia.agents.store import placement
 from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.store import merged as merges
-from galaxia.agents.store import agents, home, db as store
+from galaxia.agents.store import agents, db as store
+from galaxia.core import home
 from galaxia.agents.model import event_types
+from galaxia.agents.model.group import ALONE  # noqa: F401 - an agent on its own's group of one
 
 GROUP = event_types.GROUP
-ALONE = "self:"                 # an actor on its own: the group of one `self:<its channel>` (the policy's ALONE too)
 FOLDER_CHARS = 60               # the longest name a group made after a title takes (the list's folders' rule)
 #: The packages whose tables in agent.db a change of groups moves itself (store.py's `within`): the agent layer's.
 #: The application's -- saved, seen, avatars, tasks, titles, hiding -- it moves itself, told (`groups_changed`).
@@ -107,7 +107,7 @@ def _members(group: str) -> set:
     if conn is None:
         return set()
     try:
-        return placement.members(conn, group) or set()
+        return store_groups.members_in(conn, group) or set()
     finally:
         conn.close()
 
@@ -117,7 +117,7 @@ def _sizes(*groups: str) -> Dict[str, int]:
     if conn is None:
         return {g: 0 for g in groups}
     try:
-        return {g: len(placement.members(conn, g) or ()) for g in groups}
+        return {g: len(store_groups.members_in(conn, g) or ()) for g in groups}
     finally:
         conn.close()
 

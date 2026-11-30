@@ -21,8 +21,8 @@ from typing import Callable, Dict, List, Optional
 
 from galaxia.agents import harnesses
 from galaxia.agents.model import roles
-from galaxia.agents.model.contributions import NO_CONTRIBUTIONS, ContributionsProvider
-from galaxia.agents.model.records import Agent
+from galaxia.agents.model.ports import NO_CONTRIBUTIONS, ContributionsProvider
+from galaxia.agents.model.agent import Agent
 from galaxia.agents.runtime import actions, facts, launch, sessions
 from galaxia.agents.runtime.drivers import held
 from galaxia.agents.runtime.drivers.terminal import STOP_KEYS
@@ -30,6 +30,7 @@ from galaxia.agents.runtime.errors import SessionError
 from galaxia.agents.runtime.runner import Runner
 from galaxia.agents.runtime.sessions import ALONE, GROUP_NAME, PERMISSION_MODES, SESSION_ID, SENT_KEPT
 from galaxia.agents.store import agents, db as store
+from galaxia.agents.model.agent import DEFAULT_HARNESS
 
 CLOSE_WAIT = 5.0                   # the platform's end: how long the commands still running are waited for, all told
 
@@ -37,9 +38,9 @@ CLOSE_WAIT = 5.0                   # the platform's end: how long the commands s
 class Sessions:
     """The sessions started from the page, and their agents. Thread-safe: the server's handlers share one.
     `on_change(gatherer, session_id)` is told each time a session's state changes (the server rings its streams with
-    it). `contributions`: what the application gives each agent at its launch (galaxia/agents/model/contributions.py), asked
+    it). `contributions`: what the application gives each agent at its launch (galaxia/agents/model/ports.py), asked
     as it starts; None, nothing. `on_discarded(gatherer, session_id)` is told of a session discarded, once its rows are
-    gone (the application's side, which lets go of its own: galaxia/agents/model/application.py's `agent_discarded`).
+    gone (the application's side, which lets go of its own: galaxia/agents/model/ports.py's `agent_discarded`).
     `instructions(group, agent)`: what a coordinator agent is told on every run (coordination's scopes.py), handed in
     where the agent layer is wired (service.py); None, none."""
 
@@ -209,7 +210,7 @@ class Sessions:
 
     # -- sessions made
 
-    def create(self, group: str, cwd: str, permission_mode: str = "auto", harness: str = harnesses.DEFAULT,
+    def create(self, group: str, cwd: str, permission_mode: str = "auto", harness: str = DEFAULT_HARNESS,
                model: Optional[str] = None, role: Optional[str] = None, alone: bool = False) -> Agent:
         """A new session of `harness` in `gatherer` (a new group if none has the name), to run in `cwd`
         on `model` (None: the harness's default), for `role` (as AgentAPI says it, roles.py's `parse`: a role of the

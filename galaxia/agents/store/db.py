@@ -35,7 +35,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Callable, Dict, Iterable, Iterator, Optional, Sequence, Set, Tuple, Union
 
-from galaxia.agents.store import home, own
+from galaxia.core import home
+from galaxia.core import home as own
 
 TIMEOUT = 8                      # seconds a connection waits on another's lock before it raises
 
@@ -91,7 +92,7 @@ def table(name: str, *statements: str, added: Iterable[Tuple[str, str]] = (), on
 
 
 def path() -> str:
-    return own.database()
+    return own.agent_database()
 
 
 def exists() -> bool:

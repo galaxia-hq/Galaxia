@@ -25,9 +25,12 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 from galaxia.agents import harnesses
 from galaxia.agents.store import agent_records
-from galaxia.agents.store import groups as store_groups, home as paths, log as agent_log, placement
+from galaxia.agents.store import groups as store_groups, log as agent_log
+from galaxia.core import home as paths
+from galaxia.agents.view import placement
 from galaxia.agents.view import parts as view_parts
 from galaxia.core.log import query
+from galaxia.agents.model.agent import harness_or_default
 
 KEPT_CALLS = 2000           # script calls kept per feed, for their results that come later
 
@@ -206,7 +209,7 @@ class Feed:
         out = {"db": db, "row": r["row_id"], "type": typ, "at": agent_log.seconds(r["inserted_at"]), "agent": channel,
                "group": group, "cwd": cwd, "harness": harness, "properties": properties, "parts": parts,
                "payload": payload}
-        rules = harnesses.get(harness or harnesses.DEFAULT)
+        rules = harnesses.get(harness_or_default(harness))
         for p in parts:
             if p.get("kind") == "call" and p.get("calls") and p.get("id"):
                 with self.lock:

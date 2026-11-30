@@ -38,14 +38,11 @@ from typing import Callable, Dict, Iterable, List, Optional, Sequence
 
 from galaxia.agents.coordination.errors import CoordinationError
 from galaxia.agents.model.types import COORDINATOR, Scope
-from galaxia.agents.store import groups as store_groups, own, scopes as kept_scopes
+from galaxia.agents.store import groups as store_groups, scopes as kept_scopes
+from galaxia.core import home as own
+from galaxia.agents.model.group import ALONE, alone  # noqa: F401 - an agent on its own's group of one
 
-ALONE = "self:"                 # an agent on its own: its group of one (groups.py's)
 EMPTY = Scope()
-
-
-def alone(group: Optional[str]) -> bool:
-    return str(group or "").startswith(ALONE)
 
 
 def unset(group: Optional[str]) -> Scope:
@@ -206,7 +203,7 @@ def instructions(group: str, channel: Optional[str] = None) -> str:
             "{reads}": ("the group " if len(shown) == 1 else "the groups ") + _and(shown) if shown else "no group",
             "{across}": ", across the groups in it" if kind in ("all", "groups") else "",
             "{paths}": paths, "{id}": channel or "", "{gatherer}": group}
-    for path in (own.instructions_file(), INSTRUCTIONS):
+    for path in (own.coordinator_instructions_file(), INSTRUCTIONS):
         try:
             with open(path, encoding="utf-8") as fh:
                 text = fh.read()

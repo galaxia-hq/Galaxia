@@ -38,9 +38,12 @@ from galaxia.agents.model.errors import NotFound, Refused
 from galaxia.agents.model.types import AgentId, AgentNow
 from galaxia.agents.runtime import answers, sessions
 from galaxia.agents.store import agent_records
-from galaxia.agents.store import db as store, groups as store_groups, home as paths, log as agent_log, placement
+from galaxia.agents.store import db as store, groups as store_groups, log as agent_log
+from galaxia.core import home as paths
+from galaxia.agents.view import placement
 from galaxia.agents.view import feed
 from galaxia.agents.view import agents as view_agents, parts as view_parts, reads as view_reads, status as view_status
+from galaxia.agents.model.agent import DEFAULT_HARNESS
 
 from . import agents as who
 
@@ -167,7 +170,7 @@ def home(started: Optional[List[dict]] = None, kept: Optional["Kept"] = None,
     groups.sort(key=lambda g: g.get("created") or 0, reverse=True)
     return {"home": paths.GALAXIA, "merged": paths.merged(), "now": now,
             "running_seconds": status_words.RUNNING_SECONDS, "gatherers": groups,
-            "hook_servers": _hook_servers(), "harness_info": view_agents.harness_info(), "harness_default": harnesses.DEFAULT}
+            "hook_servers": _hook_servers(), "harness_info": view_agents.harness_info(), "harness_default": DEFAULT_HARNESS}
 
 
 class _Reading:

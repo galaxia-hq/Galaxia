@@ -3,7 +3,7 @@ GALAXIA_HOME and AG_HOME naming stand-ins for the user's real ~/.galaxia and ~/.
 default home before leave both byte for byte as they were -- the recorded runs' replays (chat_replay.py), whose views
 kept what git did in the home's database (the platform's then, the agent layer's now), and the state follower's, whose
 thread kept its states on in the home its test had put back; the guard runs before any test module is imported; and
-Galaxia's code never reads AG_HOME nor ~/.ag, the user's own ag's (galaxia/agents/store/home.py: ag's home is Galaxia's ag/)."""
+Galaxia's code never reads AG_HOME nor ~/.ag, the user's own ag's (galaxia/core/home.py: ag's home is Galaxia's ag/)."""
 
 import ast
 import hashlib

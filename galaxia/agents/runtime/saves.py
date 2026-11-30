@@ -20,6 +20,7 @@ import re
 from typing import Optional
 
 from galaxia.agents import harnesses
+from galaxia.agents.model.agent import harness_or_default
 #: Where a record can be saved: one directory's sessions, or every session of this user.
 TARGETS = ("dir", "user")
 SUFFIX = ".ag-platform"            # a file is written whole beside where it goes, then put in place
@@ -62,7 +63,7 @@ def plan(kind: str, made: dict, target: str, directory: str = "", harness: Optio
     (else harness_kit's DEFAULT) reads it writes, as it would be written now (module doc): {files: [{path, action
     (create / append / replace), text (what the file gets: all of it, or what is added at its end)}], where, note (what
     may keep it from being read, or ""), home (the harness's folder, for every directory), harness, version}."""
-    h = harnesses.get(harness or harnesses.DEFAULT)
+    h = harnesses.get(harness_or_default(harness))
     if h is None:
         raise SaveRefused(f"no harness {harness!r}")
     if kind not in h.saves:

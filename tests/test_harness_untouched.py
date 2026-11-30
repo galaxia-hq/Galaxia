@@ -196,7 +196,7 @@ TOY = textwrap.dedent(r'''
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(galaxia.__file__)), "tests"))
     import chat_backend                                           # (a turn's files: Chat's backend's, its pages read here)
     from galaxia.agents.runtime import sessions
-    from galaxia.agents.store import home
+    from galaxia.core import home
 
     tmp = os.environ["TOY_TMP"]
     home.HOME = os.path.join(tmp, "ag")

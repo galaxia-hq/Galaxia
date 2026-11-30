@@ -16,7 +16,7 @@ import sqlite3
 import time
 from typing import List, Optional
 
-from galaxia.agents.model.records import Watch
+from galaxia.agents.model.watch import Watch
 
 from . import db
 

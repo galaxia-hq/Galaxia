@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(HERE, "probe"))
 
 import big_home  # noqa: E402
-from galaxia.agents.store import placement
+from galaxia.agents.view import placement
 from galaxia.agents.view import agents as view_agents
 from galaxia.agents.view import home as view_home
 from galaxia.agents.view import home_index  # noqa: E402

@@ -31,7 +31,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from galaxia.agents import harnesses
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import log as agent_log
-from galaxia.agents.store import placement
+from galaxia.agents.view import placement
 from galaxia.agents.view import parts as view_parts
 from galaxia.agents.model.errors import Refused
 from galaxia.agents.store import db as store

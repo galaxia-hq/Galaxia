@@ -1,0 +1,96 @@
+"""Values as JSON takes them, and back (DESIGN.md, "AgentAPI"): the model's dataclasses turn into JSON-ready values
+(`to_dict`, `plain`) and are made again from them (`from_dict`, `typed`), nested dataclasses and enums included --
+dataclasses as objects, enums as their values, tuples as lists, bytes as base64 text (a terminal's output, an image). A
+dataclass that is one of several a value may be (a Union of them: the application's GroupChange) names itself with its
+class's TAG, as the object's "tag", which `typed` picks the class by. Standard library only."""
+
+import base64
+import collections.abc
+import dataclasses
+import enum
+import functools
+import typing
+from typing import Any, Dict, List, Tuple
+
+
+class Base:
+    """Turned into JSON-ready values (`to_dict`) and back (`from_dict`), nested dataclasses and enums included."""
+
+    def to_dict(self) -> Dict[str, Any]:
+        return _plain(self)
+
+    @classmethod
+    def from_dict(cls, value: Dict[str, Any]):
+        return _typed(cls, value)
+
+
+#: The values JSON holds as they are, by their exact type: most of what a large answer holds (the home's read).
+PLAIN_TYPES = frozenset((str, int, float, bool, type(None)))
+
+
+def _plain(value):
+    kind = type(value)                                     # the commonest first, by their exact type: the same answer
+    if kind in PLAIN_TYPES:
+        return value
+    if kind is dict:
+        return {k: _plain(v) for k, v in value.items()}
+    if kind is list:
+        return [_plain(v) for v in value]
+    if isinstance(value, (bytes, bytearray)):
+        return base64.b64encode(value).decode("ascii")
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        made = {f.name: _plain(getattr(value, f.name)) for f in dataclasses.fields(value)}
+        tag = getattr(type(value), "TAG", None)            # one of a Union's (module doc)
+        return {"tag": tag, **made} if tag else made
+    if isinstance(value, enum.Enum):
+        return value.value
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    if isinstance(value, collections.abc.Mapping):
+        return {k: _plain(v) for k, v in value.items()}
+    return value
+
+
+@functools.lru_cache(maxsize=None)
+def _record(kind) -> Tuple[Dict[str, Any], frozenset]:
+    """A dataclass's fields' types and names, worked out once: a call's answer may hold thousands of its records."""
+    return typing.get_type_hints(kind), frozenset(f.name for f in dataclasses.fields(kind))
+
+
+def _typed(kind, value):
+    """`value`, as JSON gave it, made `kind` again."""
+    if value is None or kind is Any:
+        return value
+    origin, args = typing.get_origin(kind), typing.get_args(kind)
+    if origin is typing.Union:                                  # Optional[X]; one of several, by its tag
+        inner = [a for a in args if a is not type(None)]
+        if len(inner) == 1:
+            return _typed(inner[0], value)
+        tagged = {getattr(a, "TAG", None): a for a in inner if dataclasses.is_dataclass(a)}
+        if isinstance(value, dict) and value.get("tag") in tagged:
+            return _typed(tagged[value["tag"]], value)
+        return value
+    if origin in (list, List, collections.abc.Sequence):
+        return [_typed(args[0], v) for v in value] if args else list(value)
+    if origin in (tuple, Tuple):
+        if len(args) == 2 and args[1] is Ellipsis:              # Tuple[X, ...]: any number of X
+            return tuple(_typed(args[0], v) for v in value)
+        return tuple(_typed(a, v) for a, v in zip(args, value)) if args else tuple(value)
+    if origin in (dict, Dict, collections.abc.Mapping):
+        if len(args) != 2 or args[1] is Any:
+            return dict(value)
+        return {k: _typed(args[1], v) for k, v in value.items()}
+    if kind is bytes:
+        return base64.b64decode(value)
+    if isinstance(kind, type) and issubclass(kind, enum.Enum):
+        return kind(value)
+    if isinstance(kind, type) and dataclasses.is_dataclass(kind):
+        hints, names = _record(kind)
+        return kind(**{k: _typed(hints[k], v) for k, v in value.items() if k in names})
+    return value
+
+
+plain = _plain          # a value as JSON takes it, by what it is
+
+
+typed = _typed          # a value JSON gave, made the type it is declared as again

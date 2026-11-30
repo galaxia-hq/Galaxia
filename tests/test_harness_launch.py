@@ -21,7 +21,7 @@ from galaxia.agents.harnesses import launching, stub  # noqa: E402
 from galaxia.agents.harnesses.hook_servers import HookServers  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.runtime.drivers.later import Later  # noqa: E402
-from galaxia.agents.store import home as platform_home
+from galaxia.core import home as platform_home
 from galaxia.utils.terminal import ptys  # noqa: E402
 
 # A stand-in Claude Code, on the PATH as `claude`: says what it was run as -- its pid, arguments, the API it was

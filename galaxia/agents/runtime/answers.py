@@ -22,12 +22,13 @@ from typing import List, Optional
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import AnswerError  # noqa: F401 - raised by keys, expected and summary
 from galaxia.agents.harnesses.base import permission_choice, permission_summary
+from galaxia.agents.model.agent import harness_or_default
 
 PERMISSION = "permission"                # what an ask is that a tool waits on (harness_kit's `hooked`)
 
 
 def _harness(ask: dict) -> harnesses.Harness:
-    h = harnesses.get(ask.get("harness") or harnesses.DEFAULT)
+    h = harnesses.get(harness_or_default(ask.get("harness")))
     if h is None:
         raise AnswerError(f"can't answer {ask.get('harness')} here. Answer it in the terminal.")
     return h

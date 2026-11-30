@@ -12,7 +12,7 @@ import subprocess
 from typing import Any, Dict
 
 from galaxia.agents.runtime import sessions
-from galaxia.agents.store import home
+from galaxia.core import home
 
 #: The user messages an agent needs since its last build before one is made: fewer, and they and their answers stay
 #: its running task as they are.

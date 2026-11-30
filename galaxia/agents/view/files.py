@@ -13,9 +13,9 @@ import sqlite3
 from typing import Dict, List, Optional, Tuple
 
 from galaxia.agents.store import groups as store_groups
-from galaxia.agents.store import home as paths
+from galaxia.core import home as paths
 from galaxia.agents.store import log as agent_log
-from galaxia.agents.store import placement
+from galaxia.agents.view import placement
 from galaxia.agents.store import db as store
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 from galaxia.utils.files import who  # who changed which files lately, of the records read (the library's rules)

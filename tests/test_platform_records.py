@@ -27,7 +27,7 @@ from galaxia.agents.view import reads as view_reads
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from galaxia.agents.harnesses.base import Fact, Facts  # noqa: E402
-from galaxia.agents.store import home as platform_home  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 
 ADAPTOR = ClaudeAdaptor()
 

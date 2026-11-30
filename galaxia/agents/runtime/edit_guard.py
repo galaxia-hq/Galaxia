@@ -1,5 +1,5 @@
 """The guard an agent's harness runs before each of its own file edits, when the application gives the agent one: an
-EDIT hook with a `url` (galaxia/agents/model/contributions.py; the platform's, for an agent attached to an app that asks
+EDIT hook with a `url` (galaxia/agents/model/ports.py; the platform's, for an agent attached to an app that asks
 `edit_guard`). What the harness gives it -- the file the edit would change -- and how it refuses are the harness's
 (harness_kit's `guard_path`, `guard_refusal`; its hook is `edit_guard_args`: Claude Code's PreToolUse). It POSTs
 {"path"} to the url, and refuses the edit with the answer's `deny` (why, and what to use instead: DocWriter's edit_doc,

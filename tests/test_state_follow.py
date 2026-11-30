@@ -36,7 +36,7 @@ from galaxia.agents.state import follow
 from galaxia.agents.view import feed
 from galaxia.agents.view import replay  # noqa: E402
 from galaxia.agents.harnesses.base import Fact, Facts  # noqa: E402
-from galaxia.agents.store import home as platform_home  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 
 ADAPTOR = ClaudeAdaptor()

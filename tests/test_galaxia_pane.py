@@ -29,7 +29,7 @@ from galaxia_interface import definition  # noqa: E402
 from galaxia_interface.errors import Refused  # noqa: E402
 from galaxia_interface.manifest import load, parse  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
-from galaxia.agents.store.home import db_path  # noqa: E402
+from galaxia.core.home import db_path  # noqa: E402
 
 PANE = [c for c in definition.SYSTEM.values() if c.capability == "chat"    # an agent's pane (the shell's apps':
         and c.where != definition.PANEL]                                  # test_galaxia_shell.py), served by the

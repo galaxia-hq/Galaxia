@@ -16,7 +16,9 @@ sys.path.insert(0, ROOT)
 from galaxia.agents.api import where, wire  # noqa: E402
 from application_layer.installer import finding, first_run, installing  # noqa: E402
 from application_layer.server import galaxia_home, store  # noqa: E402
-from galaxia.agents.store import home, own, db as agent_store  # noqa: E402
+from galaxia.agents.store import db as agent_store  # noqa: E402
+from galaxia.core import home  # noqa: E402
+from galaxia.core import home as own  # noqa: E402
 
 
 class HomeTest(unittest.TestCase):
@@ -41,7 +43,7 @@ class LayoutTest(HomeTest):
                           f"{h}/logs"))
         self.assertEqual((finding.apps_dir(h), installing.data_path(h, "notes"), first_run.mark_path(h)),
                          (f"{h}/apps", f"{h}/apps/notes/data", f"{h}/first_run.json"))
-        self.assertEqual((own.folder(), agent_store.path(), own.instructions_file()),
+        self.assertEqual((own.agent_folder(), agent_store.path(), own.coordinator_instructions_file()),
                          (f"{h}/agent_layer", f"{h}/agent_layer/agent.db", f"{h}/agent_layer/gatherer_agent.md"))
         self.assertEqual(wire.paths(h), {"socket": f"{h}/agent.sock", "lock": f"{h}/agent-daemon.lock",
                                          "pid": f"{h}/agent-daemon.pid", "log": f"{h}/logs/agent-daemon.log"})

@@ -22,7 +22,7 @@ from application_layer.server import server, sync  # noqa: E402
 from application_layer.server.sync import PatchError, Version, apply, diff, quiet  # noqa: E402
 from application_layer.server.sync import patch as sync_patch  # noqa: E402
 from application_layer.server.sync.records import table  # noqa: E402
-from galaxia.agents.store import home as platform_home  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 import web_home  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
