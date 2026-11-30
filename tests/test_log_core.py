@@ -184,6 +184,39 @@ class ReadSchemaTest(unittest.TestCase):
         from ag.ag_harness.store import operations
         self.assertEqual(operations.KEPT, log_schema.KEPT)
 
+    def test_two_connections_making_a_new_file_s_index_at_once_make_it_once(self):
+        """A new file's identity index made by two connections at once (ag on its own, no transaction, and a writer
+        of the platform's): the second, its turn coming as the first makes it, finds it there as declared."""
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "log.db")
+            first, second = (sqlite3.connect(path, timeout=10, check_same_thread=False) for _ in range(2))
+            self.addCleanup(first.close)
+            self.addCleanup(second.close)
+            log_schema.create(first)
+            first.execute("DROP INDEX events_id")                       # as a new file is: its tables, no index yet
+            errors = []
+
+            def other():
+                try:
+                    log_schema.create(second)
+                except Exception as exc:  # noqa: BLE001 - what the test looks for
+                    errors.append(exc)
+
+            meanwhile = []
+
+            def at(statement):                              # the first's own making of the index: the other's turn
+                if statement.startswith("CREATE UNIQUE INDEX events_id") and not meanwhile:
+                    meanwhile.append(threading.Thread(target=other))
+                    meanwhile[0].start()
+                    meanwhile[0].join(0.5)                  # (made already, or waiting for the first's write lock)
+            first.set_trace_callback(at)
+            log_schema.create(first)
+            first.set_trace_callback(None)
+            meanwhile[0].join(10)
+            self.assertEqual(errors, [])
+            [(sql,)] = first.execute("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'events_id'")
+            self.assertEqual(sql, log_schema.events_index_sql(first))
+
 
 class QueryTest(unittest.TestCase):
     def test_rows_by_type_property_and_order(self):

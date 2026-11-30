@@ -195,7 +195,7 @@ def create(conn: sqlite3.Connection) -> None:
     if "identifies" not in {c[1] for c in conn.execute("PRAGMA table_info(event_type_properties)")}:
         add_column(conn, "event_type_properties", "identifies INTEGER NOT NULL DEFAULT 0")
     if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'events_id'").fetchone() is None:
-        events_index(conn)
+        events_index(conn)                          # (checked again there, under the write lock)
 
 
 def property_names(conn: sqlite3.Connection) -> List[str]:
@@ -222,10 +222,28 @@ def events_index(conn: sqlite3.Connection) -> None:
     a unique index, which would let events with a property unset duplicate. event_id is left bare for exactly that
     reason: rows without an id never collide, so each is stored.
 
+    Its check and its making are one step under the database's write lock: within the caller's transaction (a writer's,
+    begun IMMEDIATE), else in one of its own -- where two connections make a new file's index at once (ag on its own and
+    a writer of the platform's, each its connection), the second finds the first's, as declared, and leaves it.
+
     Raises:
         OutdatedDatabase: the events already stored hold one event twice by the new identity (a file from before
             properties were identifying).
     """
+    if conn.in_transaction:
+        _events_index(conn)
+        return
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        _events_index(conn)
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+
+
+def _events_index(conn: sqlite3.Connection) -> None:
+    """`events_index`, within a transaction that holds the write lock."""
     sql = events_index_sql(conn)
     found = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'events_id'").fetchone()
     if found is not None and found[0] == sql:
