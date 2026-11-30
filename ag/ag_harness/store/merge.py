@@ -29,6 +29,7 @@ from typing import Callable, Dict, List, Tuple
 from urllib.request import pathname2url
 
 from ag.ag_interface import EventType, Property
+from galaxia.utils.processes import running
 
 from . import operations as store
 from .. import platform
@@ -70,14 +71,6 @@ def own(gatherer: str) -> str:
     return os.path.join(paths.gatherer_dir(gatherer), "context.db")
 
 
-def _alive(pid) -> bool:
-    try:
-        os.kill(int(pid), 0)
-    except (OSError, ValueError, TypeError):
-        return False
-    return True
-
-
 def busy() -> List[str]:
     """What uses the home now, said for a person: a hook server, the platform serving it, a session's process (its
     claim)."""
@@ -90,7 +83,7 @@ def busy() -> List[str]:
                 pid = json.load(fh).get("pid")
         except (OSError, ValueError, AttributeError):
             continue
-        if _alive(pid):
+        if running(pid, another_user=False):
             out.append(f"a hook server (pid {pid})")
     serving = platform.running(home)                 # the platform serving the home, as it names itself there
     if serving:
@@ -101,7 +94,7 @@ def busy() -> List[str]:
             held = conn.execute("SELECT session, pid FROM _open").fetchall() if "_open" in _tables(conn) else []
         finally:
             conn.close()
-        out += [f"session {s} of {g} (pid {pid})" for s, pid in held if _alive(pid)]
+        out += [f"session {s} of {g} (pid {pid})" for s, pid in held if running(pid, another_user=False)]
     return out
 
 

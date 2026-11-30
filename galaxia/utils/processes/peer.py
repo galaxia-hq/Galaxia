@@ -1,58 +1,21 @@
 """Which process sent a request: the harness on the other end of a local TCP connection, as
-{"pid", "started"} -- `started` the process's start (the boot's id and its start time since boot,
-from /proc), so a later process given the same pid is not taken for it. Linux only (/proc); None
-elsewhere, for a connection from another machine or another user's process, or when it cannot be
-told.
+{"pid", "started"} (recorded.py's identity: `started` the process's start, the boot's id and its start time since
+boot, from /proc, so a later process given the same pid is not taken for it). Linux only (/proc); None elsewhere, for
+a connection from another machine or another user's process, or when it cannot be told. Standard library only.
 
     process_of(peer, local)     the process holding the client end of the connection from `peer`
                                 (host, port) to `local` (host, port)
-    identity(pid)               {"pid", "started"} of a running process, or None
-    alive(process)              whether that same process still runs (None: cannot be told here)
 
-Finding the process means finding the connection's socket in /proc/net/tcp{,6} and then the
-process with that socket open among /proc/<pid>/fd: a scan, so the hook server does it once per
-connection (a harness keeps its connection open across calls), not once per request."""
+Whether that process still runs is recorded.py's `alive`. Finding the process means finding the connection's socket
+in /proc/net/tcp{,6} and then the process with that socket open among /proc/<pid>/fd: a scan, so the hook server does
+it once per connection (a harness keeps its connection open across calls), not once per request."""
 
 import ipaddress
 import os
 import sys
 from typing import Optional, Tuple
 
-PROC = "/proc"
-
-
-def _boot_id() -> Optional[str]:
-    try:
-        with open(os.path.join(PROC, "sys", "kernel", "random", "boot_id"), encoding="ascii") as fh:
-            return fh.read().strip()
-    except OSError:
-        return None
-
-
-def identity(pid: int) -> Optional[dict]:
-    """{"pid", "started": "<boot id>:<start time in clock ticks since boot>"} of process `pid`,
-    or None if it does not run (or there is no /proc)."""
-    try:
-        with open(os.path.join(PROC, str(pid), "stat"), encoding="ascii", errors="replace") as fh:
-            stat = fh.read()
-    except OSError:
-        return None
-    fields = stat.rsplit(")", 1)[-1].split()     # after the command, which may hold spaces and ')'
-    boot = _boot_id()
-    if len(fields) < 20 or boot is None:
-        return None
-    return {"pid": pid, "started": f"{boot}:{fields[19]}"}      # field 22 of stat: starttime
-
-
-def alive(process) -> Optional[bool]:
-    """Whether `process` ({"pid", "started"}) still runs: True, False, or None when it cannot be
-    told here (no /proc)."""
-    if not isinstance(process, dict) or not isinstance(process.get("pid"), int):
-        return None
-    if not os.path.isdir(PROC):
-        return None
-    now = identity(process["pid"])
-    return now is not None and now["started"] == process.get("started")
+from . import recorded
 
 
 def _hex_address(host: str, port: int) -> Optional[str]:
@@ -74,7 +37,7 @@ def _inode(peer: Tuple[str, int], local: Tuple[str, int]) -> Optional[str]:
         return None
     for table in ("tcp", "tcp6"):
         try:
-            with open(os.path.join(PROC, "net", table), encoding="ascii") as fh:
+            with open(os.path.join(recorded.PROC, "net", table), encoding="ascii") as fh:
                 next(fh, None)
                 for line in fh:
                     parts = line.split()
@@ -97,11 +60,11 @@ def process_of(peer, local) -> Optional[dict]:
         return None
     target = f"socket:[{inode}]"
     try:
-        pids = [int(n) for n in os.listdir(PROC) if n.isdigit()]
+        pids = [int(n) for n in os.listdir(recorded.PROC) if n.isdigit()]
     except OSError:
         return None
     for pid in pids:
-        fd_dir = os.path.join(PROC, str(pid), "fd")
+        fd_dir = os.path.join(recorded.PROC, str(pid), "fd")
         try:
             names = os.listdir(fd_dir)
         except OSError:                          # gone, or another user's
@@ -109,7 +72,7 @@ def process_of(peer, local) -> Optional[dict]:
         for name in names:
             try:
                 if os.readlink(os.path.join(fd_dir, name)) == target:
-                    return identity(pid)
+                    return recorded.identity(pid)
             except OSError:
                 continue
     return None

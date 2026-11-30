@@ -34,6 +34,7 @@ from urllib.parse import urlsplit
 
 from galaxia.agents.api import environment, wire
 from galaxia.agents.api.where import point_at
+from galaxia.utils.processes import running as process_runs
 
 from . import galaxia_home
 
@@ -117,7 +118,7 @@ def running() -> Tuple[Optional[dict], Optional[str]]:
     except (OSError, ValueError, KeyError, TypeError):
         return None, None
     serves = galaxia_home.serves(url + "/")
-    if serves and galaxia_home.alive(pid):
+    if serves and process_runs(pid):
         return {"url": url, "pid": pid, "host": kept.get("host"), "cwd": kept.get("cwd")}, None
     if serves:
         return None, (f"a platform of this home answers at {url}, but not the process {galaxia_home.address_file()} names "
@@ -234,7 +235,7 @@ def stop(pid: int) -> Optional[str]:
 def _ended(pid: int, wait: float) -> bool:
     """Whether `pid` ended within `wait`: gone, or a zombie its parent has yet to collect (which signals still reach)."""
     until = time.time() + wait
-    while galaxia_home.alive(pid) and not _zombie(pid):
+    while process_runs(pid) and not _zombie(pid):
         if time.time() >= until:
             return False
         time.sleep(0.2)

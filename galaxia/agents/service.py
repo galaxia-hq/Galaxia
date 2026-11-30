@@ -55,6 +55,8 @@ import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
+from galaxia.utils.processes import running
+
 LOCK_WAIT = 2.0             # how long a starting daemon tries for the home's lock (another may only be looking at it)
 STOPS_WITH_PLATFORM = "GALAXIA_DAEMON_STOPS_WITH_PLATFORM"   # the tests': "1", stopped with its last platform
 ALONE_GRACE = 5.0           # how long such a daemon waits for a platform to connect again before it stops
@@ -600,15 +602,7 @@ def _another_runs(pid_path: str) -> bool:
             pid = int(json.load(fh)["pid"])
     except (OSError, ValueError, KeyError, TypeError):
         return False
-    if pid == os.getpid():
-        return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
+    return pid != os.getpid() and running(pid)
 
 
 def _log_to(path: str) -> None:

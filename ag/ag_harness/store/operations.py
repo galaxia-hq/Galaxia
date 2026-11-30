@@ -969,14 +969,14 @@ def claim(conn: sqlite3.Connection, session: str, process: Dict[str, Any], by: s
     "opened_at", "opened_by"})}, and nothing changes. A process holds one session: one it held before is
     let go."""
     import signal
-    from .processes import alive
+    from galaxia.utils.processes.recorded import alive
     pid, started = process["pid"], process["started"]
     out = {"claimed": True}
     conn.execute("BEGIN IMMEDIATE")              # read and write as one: two claims never both win
     try:
         row = conn.execute("SELECT pid, pid_started, opened_at, opened_by, yields FROM _open WHERE session = ?",
                            (session,)).fetchone()
-        other = row is not None and (row[0], row[1]) != (pid, started) and alive(row[0], row[1]) is not False
+        other = row is not None and (row[0], row[1]) != (pid, started) and alive(row[0], row[1], start_unreadable=False) is not False
         held = {"pid": row[0], "started": row[1], "opened_at": row[2], "opened_by": row[3]} if other else None
         if other and not row[4]:
             conn.execute("ROLLBACK")
@@ -1010,9 +1010,9 @@ def hold(conn: sqlite3.Connection, session: str, process: Dict[str, Any], yields
 
 def holder(conn: sqlite3.Connection, session: str) -> Optional[dict]:
     """The process that has `session` open and still runs (`claim`'s), or None."""
-    from .processes import alive
+    from galaxia.utils.processes.recorded import alive
     row = conn.execute("SELECT pid, pid_started, opened_at, opened_by, yields FROM _open WHERE session = ?",
                        (session,)).fetchone()
-    if row is None or alive(row[0], row[1]) is False:
+    if row is None or alive(row[0], row[1], start_unreadable=False) is False:
         return None
     return {"pid": row[0], "started": row[1], "opened_at": row[2], "opened_by": row[3], "yields": bool(row[4])}

@@ -3,7 +3,8 @@ import inside a function counts as much as one at the top.
 
     ag, galaxia           import nothing of the application layer (application_layer), nor of agent_layer/ (since
                           step 19b only the edit guard's old path: a script, for the agents launched before it)
-    the application layer imports of galaxia only core (galaxia.core) and AgentAPI (galaxia.agents.api), and of AgentAPI
+    the application layer imports of galaxia only core (galaxia.core), its libraries of no layer (galaxia.utils) and
+                          AgentAPI (galaxia.agents.api), and of AgentAPI
                           never the tests' way to the agent side behind it (galaxia.agents.api.local.testing), nor
                           reaches its parts (`.parts`); and nothing of ag -- in every one of its packages (cli, server,
                           installer, interface, sdk, testing), at any depth; nor names the agent layer's own folder of
@@ -17,11 +18,11 @@ import inside a function counts as much as one at the top.
                           AgentAPI; the parts made and handed to one another in service.py alone, and no module but
                           it sets another module's attribute (no module-level wiring); no folder of the list named
     utils                 galaxia/utils/ (step 20, its first part): plain libraries of no layer -- a utility imports
-                          nothing of Galaxia but other utilities; any layer, and ag, may import one; the supervisor
-                          only galaxia.utils.terminal and galaxia.utils.processes, which import the standard library
-                          alone. Step 20 moves in harnesses/shell.py, file_touches/watch.py, harnesses/screen.py,
-                          runtime/ptys.py, harnesses/processes.py and the stamped.py copies; until then each is where
-                          it is, imported as it is
+                          nothing of Galaxia but other utilities, and of the rest the standard library and what
+                          pyproject.toml declares; any layer, and ag, may import one; the supervisor only
+                          galaxia.utils.terminal and galaxia.utils.processes, which import the standard library alone;
+                          nothing imports a module left at a utility's old place for processes started before it moved
+                          (FORWARDERS)
     core                  galaxia/core (step 18): imports nothing of the layers above it -- application_layer, ag,
                           galaxia.agents -- which both reach it the same way; and the supervisor, galaxia/supervisor,
                           imports nothing of Galaxia at all, not even core: the standard library alone
@@ -104,6 +105,22 @@ def _imported(path):
             for alias in node.names:
                 name = f"{node.module}.{alias.name}"
                 yield name if _is_module(name) else node.module
+
+
+def _imported_relative_too(path):
+    """`_imported`'s modules, and those its relative imports name, made absolute by where `path` is: `from .processes
+    import alive` in ag/ag_harness/store/operations.py imports ag.ag_harness.store.processes."""
+    yield from _imported(path)
+    package = os.path.relpath(os.path.dirname(path), ROOT).split(os.sep)
+    with open(path, encoding="utf-8") as fh:
+        tree = ast.parse(fh.read(), path)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.level > 0:
+            base = package[:len(package) - (node.level - 1)]
+            head = ".".join(base + ([node.module] if node.module else []))
+            for alias in node.names:
+                name = f"{head}.{alias.name}"
+                yield name if _is_module(name) else head
 
 
 def _made(name):
@@ -210,14 +227,16 @@ class LayersTest(unittest.TestCase):
 
     def test_the_application_layer_imports_nothing_of_ag(self):
         """Every package of the application layer, walked to any depth: none imports ag or galaxia but core (galaxia.core:
-        both layers reach it the same way) and AgentAPI, besides the known exceptions above. Its packages are found, not assumed,
+        both layers reach it the same way), the libraries of no layer (galaxia.utils) and AgentAPI, besides the known
+        exceptions above. Its packages are found, not assumed,
         so a package added -- or one gone -- is seen."""
         top = os.path.join(ROOT, "application_layer")
         found = {name for name in os.listdir(top) if os.path.isdir(os.path.join(top, name)) and not _made(name)
                  and _holds_python(os.path.join(top, name))}
         self.assertEqual(found, APPLICATION_PACKAGES)
         def core_or_api(module):
-            return any(module == p or module.startswith(p + ".") for p in ("galaxia.core", "galaxia.agents.api"))
+            return any(module == p or module.startswith(p + ".")
+                       for p in ("galaxia.core", "galaxia.utils", "galaxia.agents.api"))
         self.assertOnly(_crossings(APPLICATION, AG, allowed=core_or_api), APPLICATION_STILL_IMPORTS_AG)
 
     def test_core_imports_nothing_of_the_layers_above(self):
@@ -346,12 +365,19 @@ FOLDERS_STILL_NAMED = {
     (os.path.join(AGENTS, "coordination", "reach.py"), "folder"),
 }
 #: galaxia/utils/ (DESIGN.md, "Utilities: `galaxia/utils/`, the plan"): the plain libraries of no layer. A utility
-#: imports nothing of Galaxia but other utilities; core, the agent layer, the platform and ag may import one. The
-#: supervisor imports of Galaxia only these two, which import the standard library alone. Step 20 moves in
-#: harnesses/shell.py, file_touches/watch.py, harnesses/screen.py, runtime/ptys.py, harnesses/processes.py (and the
-#: copies of its checks), the two stamped.py.
+#: imports nothing of Galaxia but other utilities, and of the rest the standard library and the packages pyproject.toml
+#: declares; core, the agent layer, the platform and ag may import one. The supervisor imports of Galaxia only these
+#: two, which import the standard library alone.
 UTILS = os.path.join("galaxia", "utils")
 SUPERVISOR_UTILS = ("galaxia.utils.terminal", "galaxia.utils.processes")
+#: A module left at a utility's old place, for the processes started before it moved, which import it lazily (a module
+#: path an agent's launch settings name would be one too): the module it forwards to. Nothing in the tree imports one;
+#: each is deleted once the live platform has restarted what imports it (the entry's note).
+FORWARDERS = {
+    # the agent service's launches and the context server's ag servers' claims import it lazily: until the live
+    # update's `galaxia restart --agents --context --hooks --web` has run (step 20's second part deletes it)
+    os.path.join("ag", "ag_harness", "store", "processes.py"): "galaxia.utils.processes.recorded",
+}
 
 
 def _part(module):
@@ -486,7 +512,7 @@ class AgentPartsTest(unittest.TestCase):
 
 
 class UtilsTest(unittest.TestCase):
-    """galaxia/utils/: the plain libraries of no layer (none yet: step 20 makes it; an empty or absent package passes)."""
+    """galaxia/utils/: the plain libraries of no layer (step 20; an empty or absent package passes)."""
 
     def test_a_utility_imports_nothing_of_galaxia_but_other_utilities(self):
         found = set()
@@ -509,6 +535,37 @@ class UtilsTest(unittest.TestCase):
                     if _top(module) not in stdlib and not module.startswith(dotted):
                         found.add((os.path.relpath(path, ROOT), module))
         self.assertEqual(found, set())
+
+    def test_a_utility_imports_of_the_rest_the_standard_library_and_what_galaxia_declares(self):
+        """Besides other utilities: the standard library, and the third-party packages pyproject.toml's dependencies
+        name (watch.py's watchdog, on macOS) -- what a utility needs is installed with Galaxia."""
+        import re
+        import sys
+        import tomllib
+        with open(os.path.join(ROOT, "pyproject.toml"), "rb") as fh:
+            declared = {re.split(r"[<>=!~;\[ ]", d, maxsplit=1)[0].lower().replace("-", "_")
+                        for d in tomllib.load(fh)["project"]["dependencies"]}
+        stdlib = set(sys.stdlib_module_names)
+        found = set()
+        for path in _files(UTILS) if os.path.isdir(os.path.join(ROOT, UTILS)) else []:
+            for module in _imported(path):
+                if _top(module) not in stdlib and _top(module) != "galaxia" and _top(module).lower() not in declared:
+                    found.add((os.path.relpath(path, ROOT), module))
+        self.assertEqual(found, set())
+
+    def test_nothing_imports_a_forwarder(self):
+        """A module left at a utility's old place (FORWARDERS) is for the processes started before the move alone:
+        nothing in the tree imports it, and it forwards to its utility."""
+        forwarders = {old[:-3].replace(os.sep, ".") for old in FORWARDERS}
+        found = set()
+        for package in AG + APPLICATION + ("tests", "ag_tests"):
+            for path in _files(package):
+                rel = os.path.relpath(path, ROOT)
+                found |= {(rel, m) for m in _imported_relative_too(path) if m in forwarders}
+        self.assertEqual(found, set())
+        for old, new in FORWARDERS.items():
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, old)), f"{old}: gone, so off the list")
+            self.assertIn(new, set(_imported(os.path.join(ROOT, old))), old)
 
 
 if __name__ == "__main__":

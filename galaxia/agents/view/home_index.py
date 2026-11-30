@@ -51,6 +51,7 @@ from galaxia.agents.store import db as store
 from galaxia.agents.store import log as agent_log
 from galaxia.agents.view import agents as view_agents
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
+from galaxia.utils.processes import recorded
 
 STATE, CHANNELS = "home_index", "home_index_channels"
 store.table(STATE, "CREATE TABLE IF NOT EXISTS home_index (file TEXT PRIMARY KEY, kept TEXT NOT NULL, kept_at REAL NOT NULL)")
@@ -425,7 +426,7 @@ class Index:
     def _alive(self, pid, started) -> Optional[bool]:
         if (pid, started) in self.ended:
             return False
-        alive = paths.process_alive(pid, started)
+        alive = recorded.alive(pid, started)
         if alive is False:
             self.ended.add((pid, started))
         return alive

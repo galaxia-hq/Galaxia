@@ -28,6 +28,7 @@ from galaxia.agents.model.types import AgentId, Harness
 from galaxia.agents.runtime import sessions as runtime
 from galaxia.agents.state import records as agent_records
 from galaxia.agents.store import db as store, groups as store_groups, home as paths, log as agent_log, placement
+from galaxia.utils.processes import recorded
 
 
 def sessions(registry) -> List[Dict[str, Any]]:
@@ -234,7 +235,7 @@ def _called_from(conn, channel: str) -> dict:
         return {}
     since = conn.execute(f"SELECT min(read_at) FROM _reads WHERE ifnull({agent_log.CHANNEL}, '') = ? AND pid = ? AND pid_started = ?",
                          (channel, p[0], p[1])).fetchone()[0]
-    return {"pid": p[0], "alive": paths.process_alive(p[0], p[1]), "since": agent_log.seconds(since)}
+    return {"pid": p[0], "alive": recorded.alive(p[0], p[1]), "since": agent_log.seconds(since)}
 
 
 def _holders(conn, channel: Optional[str] = None) -> Dict[str, dict]:
@@ -245,7 +246,7 @@ def _holders(conn, channel: Optional[str] = None) -> Dict[str, dict]:
     rows = conn.execute("SELECT session, pid, pid_started, opened_by, opened_at FROM _open"
                         + (" WHERE session = ?" if channel is not None else ""), (channel,) if channel is not None else ())
     return {ch: {"holder": {"pid": pid, "by": by}, "pid": pid, "alive": True, "since": agent_log.seconds(opened)}
-            for ch, pid, started, by, opened in rows if paths.process_alive(pid, started) is not False}
+            for ch, pid, started, by, opened in rows if recorded.alive(pid, started) is not False}
 
 
 def app_records(conn, gatherer: Optional[str], types: Sequence[str]) -> List[dict]:

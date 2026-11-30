@@ -91,8 +91,8 @@ from typing import Any, Callable, Optional
 
 from aiohttp import ClientSession, ClientTimeout, web
 
-from . import peer
 from galaxia.utils.logstamp import stamped
+from galaxia.utils.processes import peer, recorded
 from .trace import ModelTrace, response_of, streamed_of
 
 HOP = {"host", "content-length", "transfer-encoding", "connection", "content-encoding", "accept-encoding"}
@@ -130,7 +130,7 @@ class Request:
     upstream: Optional[str] = None              # where the request is forwarded (path_qs after it)
     state: dict = field(default_factory=dict)   # the hook's own, kept until its `measured` for this request
     process: Optional[dict] = None              # who sent it: {"pid", "started"} of the harness's process
-                                                # (peer.py); None: not told (not Linux, not this machine)
+                                                # (galaxia/utils/processes/peer.py); None: not told (not Linux, not this machine)
     answer_started: Optional[float] = None      # when the answer's first bytes came back (time.time()):
                                                 # nothing it asks for can have run before
     answer_reached: str = "nothing"             # what of the answer had been relayed to the harness, in words
@@ -339,7 +339,8 @@ def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
             return None
         at, me = transport.get_extra_info("peername"), transport.get_extra_info("sockname")
         key = (id(transport), tuple(at) if isinstance(at, (tuple, list)) else at)
-        if key not in senders or senders[key] is not None and not peer.alive(senders[key]):
+        if key not in senders or senders[key] is not None and not recorded.alive(
+                senders[key]["pid"], senders[key]["started"], start_unreadable=False):
             if len(senders) > 1000:             # connections long closed
                 senders.clear()
             senders[key] = peer.process_of(at, me)

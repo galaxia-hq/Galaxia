@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.api import where  # noqa: E402
 from application_layer.server import galaxia_home, restart  # noqa: E402
+from galaxia.utils.processes import running  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -52,9 +53,9 @@ class RestartTest(unittest.TestCase):
                 proc.terminate()
             proc.wait(20)
         for pid in {*self.started, self.address().get("pid")} - {p.pid for p in self.children}:
-            if pid and galaxia_home.alive(pid):
+            if pid and running(pid):
                 os.kill(pid, signal.SIGTERM)
-                wait_for(lambda: not galaxia_home.alive(pid), 20)
+                wait_for(lambda: not running(pid), 20)
         self.tmp.cleanup()
 
     def address(self) -> dict:
@@ -90,7 +91,7 @@ class RestartTest(unittest.TestCase):
         self.assertEqual(old.wait(5), 0)                              # stopped as Ctrl-C stops it, not killed
         new = self.address()
         self.assertNotEqual(new["pid"], old.pid)
-        self.assertTrue(galaxia_home.alive(new["pid"]))
+        self.assertTrue(running(new["pid"]))
         self.assertEqual((new["url"], new["cwd"]), (f"http://127.0.0.1:{port}", self.work))   # where it was
         self.assertTrue(galaxia_home.serves(f"http://127.0.0.1:{port}/"))
         with open(os.path.join(galaxia_home.logs_folder(), restart.LOG), encoding="utf-8") as fh:

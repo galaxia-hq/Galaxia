@@ -9,7 +9,7 @@ the platform and ag may import one. A module comes here when it is general AND u
                  kept (ptys.py). Standard library only: the supervisor imports it
     processes/   whether a pid runs, a process group ended, on Windows who has a file open and when a process started
                  (the package); whether a process is still the one recorded (recorded.py); which local process sent a
-                 TCP request (peer.py). Standard library only: the supervisor imports it
+                 TCP request (peer.py). Standard library only: the supervisor may import it
     logstamp.py  each line a process writes to its log stamped with the time
 
 Nothing is imported here: `import galaxia.utils.terminal.ptys` loads that module and the standard library alone.

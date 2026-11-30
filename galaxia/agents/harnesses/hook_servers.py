@@ -58,10 +58,6 @@ def config_part(folder: str) -> str:
     return "/c/" + base64.urlsafe_b64encode(folder.encode()).decode().rstrip("=")
 
 
-def _alive(pid: int) -> bool:
-    return running(pid)
-
-
 def _detached(breakaway: bool = True) -> dict:
     """Popen's options for a process that outlives the run that started it. POSIX: a session of its own.
     Windows ignores start_new_session; there it gets no console (so closing the terminal, or Ctrl-C in it, does
@@ -117,7 +113,7 @@ class HookServers:
                     server = HookServer(**json.load(fh))
             except (OSError, ValueError, TypeError):
                 continue
-            if _alive(server.pid) or (server.supervised and _listening(server.port)):
+            if running(server.pid) or (server.supervised and _listening(server.port)):
                 found.append(server)                  # (a supervised one started again: its pid is being rewritten)
             else:
                 os.remove(p)
@@ -274,7 +270,7 @@ class HookServers:
         except OSError:                      # gone already (on Windows a bare OSError, not ProcessLookupError)
             pass
         for _ in range(50):
-            if not _alive(server.pid):
+            if not running(server.pid):
                 break
             time.sleep(0.1)
         try:

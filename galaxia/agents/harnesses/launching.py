@@ -383,7 +383,7 @@ def claim(home: str, gatherer: str, session: str, pid: int) -> Optional[str]:
     (no /proc: macOS), nothing is recorded."""
     from ag.ag_harness.store import operations, paths, schema
     from ag.ag_harness.store.notify import notify
-    from ag.ag_harness.store.processes import identity
+    from galaxia.utils.processes.recorded import identity
     process = identity(pid)
     if process is None:
         return None

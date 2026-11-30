@@ -1,7 +1,8 @@
-"""Which files change under the directories sessions work in, as the operating system reports them:
-FSEvents on macOS (through watchdog), inotify on Linux (through the C library) -- neither needs
-root. Each change is kept with when it was reported, for check.py to take those reported while an
-answer's calls ran: a file a call changed without naming it (a script's output, a formatter's).
+"""Which files change under the directories it is told to watch, as the operating system reports them:
+FSEvents on macOS (through watchdog, which pyproject.toml declares for macOS), inotify on Linux
+(through the C library) -- neither needs root. Each change is kept with when it was reported, for
+its reader to take those reported in a window of time: ag's file_touches/check.py, those while an
+answer's calls ran -- a file a call changed without naming it (a script's output, a formatter's).
 
 Left out: anything under a hidden directory (`.git`, `.venv`), `__pycache__` or `node_modules`, and
 `~/Library` on macOS (its caches change all the time); directories themselves.

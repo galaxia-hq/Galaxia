@@ -328,14 +328,14 @@ ag lets one process at a time run a session (`_open`, store/operations.py's `cla
 terminal, the platform's chat -- is refused while the first runs, and the platform's chat agent, idle between
 turns, gives way. A process is told by its id and when it started ("<boot id>:<start ticks>"), so a crashed
 session's id, reused by another process later, does not hold the session forever. Both come from /proc
-(store/processes.py's `identity`), which only Linux has.
+(galaxia/utils/processes/recorded.py's `identity`), which only Linux has.
 
 - [ ] **On macOS no session is ever claimed, for either harness.** `identity` gives nothing there, so the claim
   answers `{"claimed": null}` and records nothing. Two processes can run the same session at once, each sending
   its own history; and `_reads.pid` stays empty, so the platform can't tell from it whether a session's process
   still runs.
   - **Claude Code:** the launcher claims a session it knows (`--resume <id>`, `--session-id`), and the hook claims
-    at every call, by the process at the other end of the call's connection (hook_server/peer.py, which reads
+    at every call, by the process at the other end of the call's connection (galaxia/utils/processes/peer.py, which reads
     /proc/net/tcp). On macOS neither runs: the launcher's process can't be told, and the hook skips the claim
     when it has no process.
   - **Codex:** the launcher claims a thread resumed by its id (`resume <id>`), and a new thread the platform

@@ -233,7 +233,7 @@ def cmd_claim(gatherer: str, session: str, pid: int, by: str) -> int:
     {"claimed": null} when the process cannot be told (no /proc): nothing is recorded."""
     from ..store import operations
     from ..store.notify import notify
-    from ..store.processes import identity
+    from galaxia.utils.processes.recorded import identity
     process = identity(pid)
     if process is None:
         print(json.dumps({"claimed": None}))
@@ -250,7 +250,7 @@ def cmd_hold(gatherer: str, session: str, pid: int, yields: bool) -> int:
     exit 0 while it has the session, 3 once another took it (or it never had it)."""
     from ..store import operations
     from ..store.notify import notify
-    from ..store.processes import identity
+    from galaxia.utils.processes.recorded import identity
     process = identity(pid)
     if process is None or not os.path.exists(paths.db_path(gatherer)):
         return 3

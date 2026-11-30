@@ -128,6 +128,7 @@ from galaxia.agents.runtime.launch import (ACTOR_VAR, PLATFORM_VAR, PARENT_SESSI
                                            contributed_args, entry_env, home_command, instructions, picks_id,
                                            taken_tools, trusts_folders)
 from galaxia.agents.store import home, own, db as store
+from galaxia.utils.processes import recorded
 from galaxia.utils.terminal import ptys
 
 TERMINALS = ptys.AVAILABLE                      # a terminal needs a pseudo-terminal: Unix only
@@ -208,7 +209,7 @@ def holder(gatherer: str, session_id: str) -> Optional[dict]:
     finally:
         conn.close()
     for pid, started, by in rows:
-        if home.process_alive(pid, started):
+        if recorded.alive(pid, started):
             return {"pid": pid, "by": by}
     return None
 
@@ -313,7 +314,7 @@ def hold(gatherer: str, session_id: str, pid: int, yields: bool) -> Optional[boo
     still has the session -- False once another took it (or it never had it); None where that cannot be told."""
     from ag.ag_harness.store import operations, paths, schema
     from ag.ag_harness.store.notify import notify
-    from ag.ag_harness.store.processes import identity
+    from galaxia.utils.processes.recorded import identity
     process = identity(pid)
     try:
         with paths.at(home.HOME):

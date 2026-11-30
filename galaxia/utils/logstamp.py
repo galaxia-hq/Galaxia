@@ -1,6 +1,7 @@
-"""A process's log lines stamped with the time each was written: a context manager server's output goes to a log file
-whole (its stderr), where a line with no time cannot be laid beside another process's (the hook server's, stamped by
-its own copy of this, ag/integrations/tools/hook_server/stamped.py: the harness side imports nothing of this one's).
+"""A process's log lines stamped with the time each was written: a process whose output goes to a log file whole -- a
+context manager server's stderr, a hook server's stdout and stderr -- writes lines that, with no time, cannot be laid
+beside another process's. One copy for both (until step 20 each kept its own: ag/ag_tools/stamped.py and
+hook_server/stamped.py). Standard library only.
 
     stamp(stream) -> a stream that writes each line of what it is given as "<UTC time, to the millisecond> <line>"
     stamped()     sys.stdout and sys.stderr stamped, for a process whose output is a log (never a protocol's stdout)

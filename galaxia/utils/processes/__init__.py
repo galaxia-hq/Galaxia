@@ -1,10 +1,15 @@
-"""Processes, on every OS. Here so that ag's integrations (the hook servers' records, Antigravity's `told` files) and
-the platform share one copy without either importing the other.
+"""Processes, on every OS (DESIGN.md, "Utilities: `galaxia/utils/`, the plan"): one copy for ag, the agent layer and
+the platform. Standard library only, as the supervisor may import it (tests/test_layers.py); it imports none of it
+today.
 
-    running(pid)            whether any process has that pid now: True or False (False for a pid that is no number)
-    end_group(pid, force)   a process started in a group of its own, and all it started, ended
-    using(paths)            Windows: the processes that have any of the files open (elsewhere lsof or /proc tell it)
-    started_as(pid)         Windows: when a process started, and its command line (elsewhere ps tells it)"""
+    running(pid, another_user)  whether any process has that pid now: True or False (False for a pid that is no number,
+                                or no process's: 0 or less)
+    end_group(pid, force)       a process started in a group of its own, and all it started, ended
+    using(paths)                Windows: the processes that have any of the files open (elsewhere lsof or /proc tell it)
+    started_as(pid)             Windows: when a process started, and its command line (elsewhere ps tells it)
+
+Beside it: recorded.py, whether a process is still the one recorded ({"pid", "started"}: not a later one given its
+pid); peer.py, which local process sent a TCP request."""
 
 import os
 import signal
@@ -29,26 +34,34 @@ def end_group(pid: int, force: bool = False) -> None:
         raise ProcessLookupError(pid)
 
 
-def running(pid) -> bool:
-    """Whether a process with `pid` runs now. On POSIX, signal 0 asks without sending anything. Windows has no
-    signal 0 (os.kill raises a bare OSError, WinError 87, for a pid that is gone), so there the process is opened
-    and its exit code read."""
+def running(pid, another_user: bool = True) -> bool:
+    """Whether a process with `pid` runs now: True or False -- False for a pid that is no number, or that names no one
+    process (0 or less, which os.kill takes for a process group: 0 the caller's own, which always runs).
+
+    `another_user`: what a process run by another user counts as -- running (True, by default), or not (False: ag's
+    home merge asks what of the home's own runs, as its copy, store/merge.py's `_alive`, said).
+
+    On POSIX, signal 0 asks without sending anything. Windows has no signal 0 (os.kill raises a bare OSError, WinError
+    87, for a pid that is gone, and its 0 is CTRL_C_EVENT, a Ctrl-C to a console's process group), so there the process
+    is opened and its exit code read."""
     try:
         pid = int(pid)
     except (ValueError, TypeError):
         return False
+    if pid <= 0:
+        return False
     if os.name == "nt":
-        return _running_windows(pid)
+        return _running_windows(pid, another_user)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
     except PermissionError:                  # it runs, as another user
-        return True
+        return another_user
     return True
 
 
-def _running_windows(pid: int) -> bool:
+def _running_windows(pid: int, another_user: bool = True) -> bool:
     import ctypes
     from ctypes import wintypes
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -57,8 +70,8 @@ def _running_windows(pid: int) -> bool:
     kernel32.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
     kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
     handle = kernel32.OpenProcess(0x1000, False, pid)        # PROCESS_QUERY_LIMITED_INFORMATION
-    if not handle:
-        return ctypes.get_last_error() == 5                  # ERROR_ACCESS_DENIED: it runs, as another user
+    if not handle:                                           # ERROR_ACCESS_DENIED: it runs, as another user
+        return another_user and ctypes.get_last_error() == 5
     try:
         code = wintypes.DWORD()
         if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):

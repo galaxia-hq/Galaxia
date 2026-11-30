@@ -148,24 +148,3 @@ def serves(url: str, timeout: float = 10) -> bool:
             return json.load(answer).get("home") == home()
     except (OSError, ValueError, AttributeError):
         return False
-
-
-def alive(pid) -> bool:
-    """Whether a process with `pid` runs now: signal 0 asks, sending nothing. On Windows, where a signal ends the
-    process, it is taken to run."""
-    try:
-        pid = int(pid)
-    except (ValueError, TypeError):
-        return False
-    if pid <= 0:
-        return False
-    if os.name == "nt":
-        return True
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:                  # it runs, as another user
-        return True
-    return True
-

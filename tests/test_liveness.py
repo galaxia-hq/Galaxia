@@ -1,5 +1,5 @@
 """Whether a session is still going: the hook server finds the harness's process on the other end
-of each call's connection (peer.py), ag keeps it with the call's read (`_reads.pid`,
+of each call's connection (galaxia/utils/processes/peer.py), ag keeps it with the call's read (`_reads.pid`,
 `pid_started`), and the platform asks whether that process still runs and whether its turn is
 over -- RUNNING, IDLE, or CLOSED."""
 import os
@@ -12,7 +12,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import operations as store  # noqa: E402
-from ag.integrations.tools.hook_server import peer  # noqa: E402
+from galaxia.utils.processes import peer, recorded  # noqa: E402
 from galaxia.agents.model.types import StatusCode  # noqa: E402
 from galaxia.agents.model import status as status_words
 from galaxia.agents.view import home as view_home
@@ -43,19 +43,19 @@ class PeerTest(unittest.TestCase):
         conn, addr = server.accept()
         self.addCleanup(conn.close)
         found = peer.process_of(addr, conn.getsockname())
-        self.assertEqual(found, peer.identity(child.pid))
-        self.assertTrue(peer.alive(found))
-        self.assertTrue(platform_home.process_alive(found["pid"], found["started"]))   # the platform's own check agrees
+        self.assertEqual(found, recorded.identity(child.pid))
+        self.assertTrue(recorded.alive(found["pid"], found["started"], start_unreadable=False))   # as the hook server asks
+        self.assertTrue(recorded.alive(found["pid"], found["started"]))                       # as the agent layer asks
         child.kill()
         child.wait()
-        self.assertFalse(peer.alive(found))
-        self.assertFalse(platform_home.process_alive(found["pid"], found["started"]))
+        self.assertFalse(recorded.alive(found["pid"], found["started"], start_unreadable=False))
+        self.assertFalse(recorded.alive(found["pid"], found["started"]))
 
     def test_a_pid_given_to_another_process_is_not_it(self):
-        me = peer.identity(os.getpid())
-        self.assertFalse(peer.alive(dict(me, started=me["started"] + "0")))
-        self.assertFalse(platform_home.process_alive(me["pid"], me["started"].split(":")[0] + ":1"))
-        self.assertIsNone(platform_home.process_alive(None, None))          # nothing recorded
+        me = recorded.identity(os.getpid())
+        self.assertFalse(recorded.alive(me["pid"], me["started"] + "0", start_unreadable=False))
+        self.assertFalse(recorded.alive(me["pid"], me["started"].split(":")[0] + ":1"))
+        self.assertIsNone(recorded.alive(None, None))                        # nothing recorded
 
     def test_no_such_connection_no_process(self):
         self.assertIsNone(peer.process_of(("127.0.0.1", 1), ("127.0.0.1", 2)))
@@ -221,7 +221,7 @@ class AgentsTest(HomeBase):
     def test_a_closed_process_is_closed_whatever_its_turn(self):
         child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
         self.addCleanup(child.kill)
-        process = peer.identity(child.pid)
+        process = recorded.identity(child.pid)
         items = codex_items.CodexItems(self.m)
         items.insert("g", user("run the long job", 97), channel_id="c1")
         self.m._context("g", store.high_water(self.m._conn("g")), ch("c1"), process=process)

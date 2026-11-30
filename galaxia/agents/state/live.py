@@ -32,6 +32,7 @@ import time
 from typing import Callable, Dict, Optional, Tuple
 
 from galaxia.agents.store import home
+from galaxia.utils.processes import recorded
 
 FALLBACK_SECONDS = 5.0
 RECORD_SECONDS = 1.0
@@ -238,7 +239,7 @@ def wake_at(found: Dict[Tuple[str, str], float]) -> None:
 
 def watch_processes(found: Dict[Tuple[str, str], tuple]) -> None:
     """The actors whose process the home saw running, from now on in place of those before: {(gatherer, channel): (pid,
-    started)} -- rung once it has ended (the store's home.py `process_alive` False), which nothing writes of."""
+    started)} -- rung once it has ended (galaxia/utils/processes/recorded.py's `alive` False), which nothing writes of."""
     with _RECORDS_LOCK:
         _RUNNING.clear()
         _RUNNING.update(found)
@@ -286,7 +287,7 @@ class Fallback:
     def check_processes(self) -> None:
         with _RECORDS_LOCK:
             running = list(_RUNNING.items())
-        ended = [k for k, (pid, started) in running if home.process_alive(pid, started) is False]
+        ended = [k for k, (pid, started) in running if recorded.alive(pid, started) is False]
         with _RECORDS_LOCK:
             for k in ended:
                 _RUNNING.pop(k, None)

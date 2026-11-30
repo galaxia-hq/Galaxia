@@ -22,6 +22,7 @@ from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
 from galaxia.agents.view import home as view_home
 from galaxia.agents.view import home_index  # noqa: E402
 from galaxia.agents.state import live  # noqa: E402
+from galaxia.utils.processes import recorded  # noqa: E402
 from channels import ch  # noqa: E402
 from scripted import user  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
@@ -249,9 +250,8 @@ class KeptTest(HomeBase):
         conn.execute("UPDATE _reads SET pid = 4343, pid_started = 'boot:2' WHERE read_id = ?", (self.reads[-1],))
         conn.commit()                                          # and the process of c1's newest call
         running = {(4242, "boot:1"): True, (4343, "boot:2"): True}
-        alive = lambda pid, started: running.get((pid, started))   # noqa: E731 - as /proc says
-        with unittest.mock.patch.object(home_index.paths, "process_alive", alive), \
-                unittest.mock.patch.object(live.home, "process_alive", alive):
+        alive = lambda pid, started, start_unreadable=None: running.get((pid, started))   # noqa: E731 - as /proc says
+        with unittest.mock.patch.object(recorded, "alive", alive):
             self.addCleanup(live.watch_processes, {})
             got = self.home()
             self.assertEqual((self.c(got, "c2")["holder"], self.c(got, "c2")["alive"]), ({"pid": 4242, "by": "call"}, True))
