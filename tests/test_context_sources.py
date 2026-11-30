@@ -1,0 +1,412 @@
+"""Context sources (protocol 1.5; DESIGN.md "Steps 16-21", 3.6): the SDK's process and its wire, the agent layer's asks
+before a call -- in time, late, failing; marks; texts and resets -- and its host under a supervisor: the process
+started, taken back, handed what it watches, its inserts checked, turned off after three crashes in a minute."""
+
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import textwrap
+import threading
+import time
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "application_layer", "sdk"))
+sys.path.insert(0, os.path.join(ROOT, "application_layer", "interface"))
+
+from ag.ag_harness import Event, EventType, Manager  # noqa: E402
+from ag.ag_harness.store import operations as store  # noqa: E402
+from ag.ag_harness.store import paths  # noqa: E402
+from ag.ag_interface import Property  # noqa: E402
+from ag.ag_interface.policy import Context, Policy  # noqa: E402
+from galaxia.agents.context.sources import asking, found, marks  # noqa: E402
+from galaxia.core import home as homes  # noqa: E402
+
+SOURCE = '''
+import json, os, time
+from galaxia_app.context_source import ContextSource
+
+class Echo(ContextSource):
+    """Answers each ask with one `told` event saying what it was told; sleeps or fails where told to."""
+
+    def __init__(self):
+        self.watched_events = []
+
+    def before_call(self, call):
+        how = open(os.path.join(os.path.dirname(__file__), "how")).read().strip() if os.path.exists(
+            os.path.join(os.path.dirname(__file__), "how")) else ""
+        if how.startswith("sleep"):
+            time.sleep(float(how.split()[1]))
+        if how == "fail":
+            raise RuntimeError("no")
+        n = len(call.texts or [])
+        return [{"type": "told", "id": f"told:{call.asked}", "payload": {"since": call.since, "reset": call.reset,
+                 "texts": call.texts, "agent": call.agent, "folder": call.folder}, "text": f"told {n}"}]
+
+    def started(self):
+        if os.path.exists(os.path.join(os.path.dirname(__file__), "crash")):
+            raise SystemExit(3)
+
+    def watched(self, events):
+        with open(os.path.join(self.galaxia.data, "watched.log"), "a") as fh:
+            for e in events:
+                fh.write(json.dumps({"row": e.get("row"), "type": e.get("type"), "agent": e.get("agent")}) + "\\n")
+        for e in events:
+            self.galaxia.events.insert([{"type": "told", "id": f"seen:{e['row']}", "payload": {"row": e["row"]},
+                                         "properties": {"channel": e["agent"]}}], group=e["group"])
+            self.galaxia.events.insert([{"type": "secret", "id": f"no:{e['row']}", "payload": {}}], group=e["group"])
+'''
+
+MANIFEST = '''
+name = "echo"
+version = "1"
+galaxia = "1.5"
+
+[capabilities]
+context = true
+transcript = true
+reads = ["note"]
+
+[context_source]
+entry = "echo_source:Echo"
+outputs = ["told"]
+texts = true
+watches = ["note"]
+default = "on"
+'''
+
+
+class Plain(Policy):
+    name = "plain"
+    event_types = [EventType("note", (Property("channel", identifies=True),)), EventType("told", (Property("channel", identifies=True),))]
+
+    def read(self, conn, read):
+        rows = store.rows(conn, match=read.properties)
+        return Context([r.payload for r in rows], [store.Ref(r.row_id, None) for r in rows], None)
+
+
+def _app(folder: str) -> str:
+    app = os.path.join(folder, "echo")
+    os.makedirs(app)
+    with open(os.path.join(app, "app.toml"), "w") as fh:
+        fh.write(MANIFEST)
+    with open(os.path.join(app, "echo_source.py"), "w") as fh:
+        fh.write(SOURCE)
+    return app
+
+
+def _env(data: str, token: str) -> dict:
+    env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_APP",)}
+    env["PYTHONPATH"] = os.pathsep.join([ROOT, os.path.join(ROOT, "application_layer", "sdk")])
+    env.update(GALAXIA_SOURCE_TOKEN=token, GALAXIA_SOURCE_DATA=data, GALAXIA_SOURCE_NAME="echo")
+    return env
+
+
+class Running:
+    """A source's process, run as its host runs it, and its record in a home's run/."""
+
+    def __init__(self, home: str, app: str, token: str = "t0k"):
+        self.sock = homes.source_socket(home, "echo")
+        self.data = os.path.join(home, "apps", "echo", "data")
+        os.makedirs(self.data, exist_ok=True)
+        self.proc = subprocess.Popen([sys.executable, "-P", "-m", "galaxia_app.context_source", "--folder", app,
+                                      "--entry", "echo_source:Echo", "--socket", self.sock, "--name", "echo"],
+                                     env=_env(self.data, token), cwd=app, stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        end = time.time() + 10
+        while not os.path.exists(self.sock) and time.time() < end:
+            time.sleep(0.02)
+        homes.run(home, make=True)
+        with open(homes.source_record(home, "echo"), "w") as fh:
+            json.dump({"name": "echo", "socket": self.sock, "token": token, "off": None}, fh)
+
+    def stop(self):
+        self.proc.terminate()
+        self.proc.wait(5)
+        self.proc.stderr.close()
+
+
+class Hosted(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = os.path.join(self.tmp.name, "home")
+        os.makedirs(os.path.join(self.home, "ag"))
+        apps = os.path.join(self.tmp.name, "apps")
+        os.makedirs(apps)
+        self.app = _app(apps)
+        self.saved = (paths.TRACE_DIR, os.environ.get(found.FIRST_PARTY_ENV), os.environ.get(found.PATH_ENV))
+        paths.TRACE_DIR = os.path.join(self.home, "ag", "gatherers")
+        os.environ[found.FIRST_PARTY_ENV] = apps
+        os.environ[found.PATH_ENV] = apps
+        self.src = Running(self.home, self.app)
+        self.lines = []
+        self.asker = asking.Asker(self.home, lambda g, line: self.lines.append(line))
+        self.m = Manager(Plain())
+        self.m.init("g")
+        self.m.sources, self.m.cwd = self.asker, self.tmp.name
+
+    def tearDown(self):
+        self.src.stop()
+        paths.TRACE_DIR = self.saved[0]
+        for k, v in ((found.FIRST_PARTY_ENV, self.saved[1]), (found.PATH_ENV, self.saved[2])):
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        self.tmp.cleanup()
+
+    def note(self, n, text, channel="c"):
+        return self.m.insert("g", Event(1, {"n": n}, id=f"n{n}", text=text, properties={"channel": channel}))
+
+    def told(self):
+        conn = self.m._conn("g")
+        tid = {t.name: t.id for t in store.event_types(conn)}["told"]
+        return [r.payload for r in store.rows(conn) if r.type.id == tid]
+
+    def how(self, what):
+        with open(os.path.join(self.app, "how"), "w") as fh:
+            fh.write(what)
+
+
+class AskingTest(Hosted):
+    def test_found_and_on_by_default(self):
+        got = found.runnable(self.home)
+        self.assertEqual(list(got), ["echo"])
+        self.assertEqual(got["echo"].watches, ("note",))
+        self.assertEqual(found.on_in({}, got), ["echo"])
+        self.assertEqual(found.on_in({"context_sources": []}, got), [])
+        self.assertEqual(found.on_in({"pollers": []}, got), [])                  # a group made with no pollers
+        self.assertEqual(found.on_in({"pollers": ["file_changes"]}, got), ["echo"])
+
+    def test_asked_before_a_read_with_a_conversation_with_what_is_new(self):
+        r1 = self.note(1, "first")
+        self.m.read("g", r1, properties={"channel": "c"})
+        told = self.told()
+        self.assertEqual(len(told), 1)
+        self.assertEqual((told[0]["since"], told[0]["reset"], told[0]["texts"]), (None, True, ["first"]))
+        self.assertEqual(told[0]["agent"], "c")
+        r2 = self.note(2, "second")
+        self.m.read("g", r2, properties={"channel": "c"})
+        told = self.told()
+        self.assertEqual(told[-1]["reset"], False)
+        self.assertIn("second", told[-1]["texts"])
+        self.assertNotIn("first", told[-1]["texts"])                            # what is new alone
+        self.assertIsNotNone(told[-1]["since"])
+        mark = marks.get(self.m._conn("g"), marks.name("echo", {"channel": "c"}))
+        self.assertIsNotNone(mark)
+
+    def test_a_read_of_no_conversation_asks_none(self):
+        r1 = self.note(1, "first", channel=None)
+        self.m.read("g", r1, properties={})
+        self.assertEqual(self.told(), [])
+
+    def test_a_late_answer_is_stored_for_the_next_call_and_the_source_is_not_waited_for(self):
+        self.how("sleep 0.6")
+        r1 = self.note(1, "first")
+        t0 = time.time()
+        self.m.read("g", r1, properties={"channel": "c"})
+        self.assertLess(time.time() - t0, 0.5)                                  # waited 200 ms at most
+        self.assertEqual(self.told(), [])
+        end = time.time() + 5
+        while not self.told() and time.time() < end:
+            time.sleep(0.05)
+        self.assertEqual(len(self.told()), 1)                                   # stored once it came
+        self.assertTrue(any("late" in line for line in self.lines))
+        self.how("")
+        t0 = time.time()
+        r2 = self.note(2, "second")
+        self.m.read("g", r2, properties={"channel": "c"})                     # asked without waiting
+        self.assertLess(time.time() - t0, 0.15)
+        end = time.time() + 3
+        while len(self.told()) < 2 and time.time() < end:
+            time.sleep(0.02)
+        self.assertEqual(len(self.told()), 2)
+        r3 = self.note(3, "third")
+        self.m.read("g", r3, properties={"channel": "c"})                     # in time again: waited for
+        self.assertEqual(len(self.told()), 3)
+
+    def test_an_error_is_skipped_and_the_mark_stays(self):
+        self.how("fail")
+        r1 = self.note(1, "first")
+        self.assertEqual(self.m.read("g", r1, properties={"channel": "c"}), [{"n": 1}])
+        self.assertEqual(self.told(), [])
+        self.assertIsNone(marks.get(self.m._conn("g"), marks.name("echo", {"channel": "c"})))
+        self.how("")
+        r2 = self.note(2, "second")
+        self.m.read("g", r2, properties={"channel": "c"})
+        self.assertEqual(self.told()[-1]["texts"], ["first", "second"])          # covers what the failed one would
+
+    def test_a_source_not_running_costs_little_and_fails_nothing(self):
+        self.src.stop()
+        os.unlink(self.src.sock) if os.path.exists(self.src.sock) else None
+        r1 = self.note(1, "first")
+        t0 = time.time()
+        self.assertEqual(self.m.read("g", r1, properties={"channel": "c"}), [{"n": 1}])
+        self.assertLess(time.time() - t0, 0.2)
+        self.src = Running(self.home, self.app)
+
+    def test_a_raw_part_rebuilt_is_told_whole_again(self):
+        conn = self.m._conn("g")
+        r1 = self.note(1, "first")
+        self.m.read("g", r1, properties={"channel": "c"})
+        r2 = self.note(2, "second")
+        self.m.read("g", r2, properties={"channel": "c"})
+        # a policy's own rebuild: the newest read sent row 2 alone (the part starts elsewhere)
+        store.record_read(conn, {"channel": "c"}, [store.Ref(r2, None)], manager="plain", row_id=r2)
+        r3 = self.note(3, "third")
+        self.m.read("g", r3, properties={"channel": "c"})
+        last = self.told()[-1]
+        self.assertTrue(last["reset"])
+
+    def test_the_poller_s_mark_is_where_its_first_ask_starts(self):
+        conn = self.m._conn("g")
+        store.mark_polled(conn, 'file_changes:/w {"channel": "c"}', 1234.5)
+        r1 = self.note(1, "first")
+        self.m.read("g", r1, properties={"channel": "c"})
+        self.assertEqual(self.told()[0]["since"], 1234.5)
+
+
+def _json(path):
+    with open(path) as fh:
+        return json.load(fh)
+
+
+def _lines(path):
+    with open(path) as fh:
+        return [json.loads(x) for x in fh]
+
+
+class FakeFeed:
+    """The view's feed, as the host reads it: rows of a list, appended to as they are "stored"."""
+
+    def __init__(self, db):
+        self.db, self.rows, self.lock = db, [], threading.Lock()
+
+    def dbs(self):
+        return [(self.db, "g")]
+
+    def high(self, db):
+        with self.lock:
+            return self.rows[-1]["row"] if self.rows else 0
+
+    def read(self, db, group, after, types, limit):
+        with self.lock:
+            got = [r for r in self.rows if r["row"] > after and r["type"] in types][:limit]
+            return got, (got[-1]["row"] if len(got) >= limit else (self.rows[-1]["row"] if self.rows else after))
+
+    def belongs(self, group, channel):
+        return channel == "c"
+
+    def add(self, typ, agent="c"):
+        with self.lock:
+            row = (self.rows[-1]["row"] if self.rows else 100) + 1
+            self.rows.append({"db": self.db, "row": row, "type": typ, "agent": agent, "group": "g", "parts": []})
+            return row
+
+
+class HostingTest(unittest.TestCase):
+    def setUp(self):
+        from galaxia.core.clients import supervisor as sv
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = os.path.join(self.tmp.name, "h")
+        os.makedirs(os.path.join(self.home, "ag"))
+        apps = os.path.join(self.tmp.name, "apps")
+        os.makedirs(apps)
+        self.app = _app(apps)
+        self.saved = (paths.TRACE_DIR, os.environ.get(found.FIRST_PARTY_ENV), os.environ.get(found.PATH_ENV))
+        paths.TRACE_DIR = os.path.join(self.home, "ag", "gatherers")
+        os.environ[found.FIRST_PARTY_ENV] = apps
+        os.environ[found.PATH_ENV] = apps
+        self.sup = sv.start(self.home, watch_stdin=True)
+        self.client = sv.connect(self.home)
+        sv.use(self.client)
+        self.inserted = []
+        self.said = []
+
+    def tearDown(self):
+        from galaxia.core.clients import supervisor as sv
+        for h in getattr(self, "hostings", []):
+            h.close()
+        try:
+            self.client.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
+        sv.use(None)
+        self.sup.stdin.close()
+        self.sup.wait(10)
+        paths.TRACE_DIR = self.saved[0]
+        for k, v in ((found.FIRST_PARTY_ENV, self.saved[1]), (found.PATH_ENV, self.saved[2])):
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        self.tmp.cleanup()
+
+    def hosting(self, feed):
+        from galaxia.agents.context.sources.hosting import Hosting
+        h = Hosting(self.home, feed, say=self.said.append)
+        h.writes = lambda: self
+        self.hostings = getattr(self, "hostings", []) + [h]
+        h.start()
+        return h
+
+    def insert(self, group, events, tag=None):              # the log's writes, as the host is given them
+        self.inserted.append((group, events))
+        return [1] * len(events)
+
+    def wait(self, what, seconds=10.0):
+        end = time.time() + seconds
+        while time.time() < end:
+            got = what()
+            if got:
+                return got
+            time.sleep(0.05)
+        self.fail(f"not in {seconds} s: {self.said}")
+
+    def test_started_through_the_supervisor_handed_its_watches_its_inserts_checked(self):
+        feed = FakeFeed(os.path.join(self.home, "x.db"))
+        feed.add("note")                                      # before it ran: not handed (a first run is from now)
+        self.hosting(feed)
+        listed = self.wait(lambda: [p for p in self.client.list() if p["name"] == "source-echo"])
+        self.assertEqual(listed[0]["labels"].get("kind"), "context_source")
+        record = self.wait(lambda: os.path.exists(homes.source_record(self.home, "echo"))
+                           and _json(homes.source_record(self.home, "echo")))
+        self.assertTrue(record["token"])
+        self.assertEqual(oct(os.stat(homes.source_record(self.home, "echo")).st_mode & 0o777), "0o600")
+        self.wait(lambda: os.path.exists(homes.source_socket(self.home, "echo")))
+        time.sleep(0.5)
+        row = feed.add("note")
+        feed.add("other")
+        log = os.path.join(self.home, "apps", "echo", "data", "watched.log")
+        got = self.wait(lambda: os.path.exists(log) and _lines(log))
+        self.assertEqual([g["row"] for g in got], [row])
+        told = self.wait(lambda: [e for g, evs in self.inserted for e in evs if e["type"] == "told"])
+        self.assertEqual(told[0]["properties"], {"channel": "c"})
+        self.assertFalse([e for g, evs in self.inserted for e in evs if e["type"] == "secret"])   # not its type
+
+    def test_taken_back_by_a_host_started_again(self):
+        feed = FakeFeed(os.path.join(self.home, "x.db"))
+        h = self.hosting(feed)
+        first = self.wait(lambda: [p for p in self.client.list() if p["name"] == "source-echo" and p["pid"]])[0]["pid"]
+        self.wait(lambda: os.path.exists(homes.source_socket(self.home, "echo")))
+        h.close()
+        self.hosting(feed)
+        self.wait(lambda: any("taken back" in x for x in self.said))
+        again = [p for p in self.client.list() if p["name"] == "source-echo"][0]
+        self.assertEqual(again["pid"], first)                  # the same process
+
+    def test_three_crashes_in_a_minute_turn_it_off(self):
+        open(os.path.join(self.app, "crash"), "w").close()
+        self.hosting(FakeFeed(os.path.join(self.home, "x.db")))
+        record = self.wait(lambda: os.path.exists(homes.source_record(self.home, "echo")) and
+                           _json(homes.source_record(self.home, "echo")).get("off"), seconds=30)
+        self.assertIn("turned off", record)
+        self.assertEqual(asking.Asker(self.home).on_in("g"), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

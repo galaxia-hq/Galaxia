@@ -1,0 +1,366 @@
+"""The context sources' host in the agent service (DESIGN.md "Steps 16-21", 3.6): each source the agent layer runs
+(found.py's `runnable`) is a process of the supervisor's, started through the client the agent service holds its
+processes through -- no change of the supervisor's: the same `start` its agents and the context server are started
+with -- restarted if it dies ("always"), and left running when the agent service restarts (taken back then, as its
+record in run/ says). For each, a thread of the host's:
+
+    its process       started unless it runs ("source-<app>"), with a token of its own (GALAXIA_SOURCE_TOKEN), its
+                      data folder (<home>/apps/<app>/data) and log (<home>/apps/<app>/source.log); its record written
+                      (run/source-<app>.json, 0600: socket, token, what it asks) for the context server's workers,
+                      which ask it before calls (asking.py)
+    its connection    the host's, as "host": what it asks up it answered -- `events.insert {events, group}` checked
+                      (types it declares; a group it is on; an event naming an agent, one of that group) and passed to
+                      the log service (core's writes), `events.query` (rows of its `watches` types after a row, as
+                      `watched` hands them), `log`
+    its watches       the log's new rows of the types it watches, read through the view (`read`: view/watched.py) and
+                      handed to it in batches (`watched`), oldest first, from where it says it has taken them to (a
+                      restart catches up from there, at most CATCH_UP rows back; a first run from now)
+    its crashes       three restarts in a minute: stopped, and its record says it is off (and why); the workers skip it
+                      from then on. Said in the agent service's log, as is each start.
+
+    Hosting(home, feed, say)   .start() (under a supervisor: else none runs, said), .close() (the processes left)"""
+
+import json
+import os
+import secrets
+import socket
+import sys
+import threading
+import time
+from collections import deque
+from typing import Callable, Dict, List, Optional
+
+from galaxia.core import home as homes
+
+from . import found
+
+PROTOCOL = "1.5"
+CRASHES, CRASH_SPAN = 3, 60.0       # restarts within the span that turn a source off
+CONNECT_AGAIN = 0.5                 # seconds between tries to reach a source
+BATCH = 500                         # rows of the watched types a `watched` hands at most
+CATCH_UP = 200_000                  # rows of the log a source started again is caught up on, at most
+LOOK = 1.0                          # seconds between looks for new rows besides the log's feed (and at its crashes)
+STOP_WAIT = 5.0
+_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
+_DROPPED_ENV = ("GALAXIA_APP", "AG_ACTOR", "GALAXIA_AGENT", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "AG_PLATFORM",
+                "GALAXIA_CONTEXT_SOCKET")
+
+
+def process_name(name: str) -> str:
+    return f"source-{name}"
+
+
+class _Conn:
+    def __init__(self, sock: socket.socket):
+        self.sock, self.reader = sock, sock.makefile("rb")
+        self.lock = threading.Lock()
+        self.waiting: Dict[int, dict] = {}
+        self.n = 0
+
+    def send(self, msg: dict) -> bool:
+        data = (json.dumps(msg, ensure_ascii=False, default=str) + "\n").encode("utf-8")
+        with self.lock:
+            try:
+                self.sock.sendall(data)
+                return True
+            except OSError:
+                return False
+
+    def close(self) -> None:
+        try:
+            self.sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+
+class SourceHost:
+    def __init__(self, hosting: "Hosting", source: found.Source):
+        self.h, self.s = hosting, source
+        self.name = process_name(source.name)
+        self.socket = homes.source_socket(hosting.home, source.name)
+        self.record_path = homes.source_record(hosting.home, source.name)
+        self.data = os.path.join(hosting.home, "apps", source.name, "data")
+        self.log_path = os.path.join(hosting.home, "apps", source.name, "source.log")
+        self.token = ""
+        self.conn: Optional[_Conn] = None
+        self.cursors: Dict[str, int] = {}                  # database -> the last row handed
+        self.restarts: deque = deque()
+        self.seen_restarts: Optional[int] = None
+        self.off: Optional[str] = None
+        self.wake = threading.Event()
+
+    # -- its process
+
+    def _record(self, pid: Optional[int]) -> None:
+        r = {"name": self.s.name, "socket": self.socket, "token": self.token, "pid": pid, "protocol": PROTOCOL,
+             "outputs": list(self.s.outputs), "texts": self.s.texts, "watches": list(self.s.watches),
+             "before_call": self.s.before_call, "off": self.off, "at": time.time()}
+        homes.run(self.h.home, make=True)
+        tmp = self.record_path + ".tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as fh:
+            json.dump(r, fh)
+        os.replace(tmp, self.record_path)
+
+    def _kept_token(self) -> str:
+        try:
+            with open(self.record_path) as fh:
+                return str(json.load(fh).get("token") or "")
+        except (OSError, ValueError, AttributeError):
+            return ""
+
+    def ensure(self) -> None:
+        client = self.h.client
+        listed = next((p for p in client.list() if p["name"] == self.name), None)
+        if listed is not None and listed["state"] != "exited" and self._kept_token():
+            self.token = self._kept_token()
+            self.seen_restarts = listed.get("restarts") or 0
+            self._record(listed.get("pid"))
+            self.h.say(f"context source {self.s.name}: runs (pid {listed.get('pid')}), taken back")
+            return
+        if listed is not None:
+            if listed["state"] != "exited":
+                client.stop(self.name, STOP_WAIT)
+            client.collect(self.name)
+        self.token = secrets.token_hex(16)
+        env = {k: v for k, v in self.h.env().items() if k not in _DROPPED_ENV}
+        sdk = os.path.join(_ROOT, "application_layer", "sdk")
+        env["PYTHONPATH"] = os.pathsep.join([_ROOT, sdk] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep)
+                                                            if p and p not in (_ROOT, sdk)])
+        env.update(GALAXIA_HOME=self.h.home, AG_HOME=os.path.join(self.h.home, "ag"), PYTHONUNBUFFERED="1",
+                   GALAXIA_SOURCE_TOKEN=self.token, GALAXIA_SOURCE_DATA=self.data, GALAXIA_SOURCE_NAME=self.s.name)
+        os.makedirs(self.data, exist_ok=True)
+        got = client.start({"name": self.name, "argv": [sys.executable, "-P", "-m", "galaxia_app.context_source",
+                                                        "--folder", self.s.folder, "--entry", self.s.entry,
+                                                        "--socket", self.socket, "--name", self.s.name],
+                            "env": env, "cwd": self.s.folder, "restart": "always", "stop_wait": STOP_WAIT,
+                            "log": self.log_path, "labels": {"kind": "context_source", "app": self.s.name}})
+        self.seen_restarts = 0
+        self._record(got.get("pid"))
+        self.h.say(f"context source {self.s.name}: started (pid {got.get('pid')}); its log {self.log_path}")
+
+    def _crashed(self) -> bool:
+        """Whether it has died CRASHES times in CRASH_SPAN (the supervisor's count of its restarts): then stopped, and
+        its record says it is off."""
+        listed = next((p for p in self.h.client.list() if p["name"] == self.name), None)
+        if listed is None:
+            return False
+        n = listed.get("restarts") or 0
+        now = time.time()
+        if self.seen_restarts is not None and n > self.seen_restarts:
+            self.restarts.extend([now] * (n - self.seen_restarts))
+        self.seen_restarts = n
+        while self.restarts and now - self.restarts[0] > CRASH_SPAN:
+            self.restarts.popleft()
+        if len(self.restarts) < CRASHES:
+            return False
+        self.off = f"it ended {len(self.restarts)} times in {CRASH_SPAN:.0f} s: turned off; its log {self.log_path}"
+        try:
+            self.h.client.stop(self.name, STOP_WAIT)
+        except Exception:  # noqa: BLE001
+            pass
+        self._record(None)
+        self.h.say(f"context source {self.s.name}: {self.off}")
+        return True
+
+    # -- its connection
+
+    def _connect(self) -> Optional[_Conn]:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            s.settimeout(1.0)
+            s.connect(self.socket)
+            s.sendall((json.dumps({"id": 0, "op": "hello", "role": "host", "token": self.token,
+                                   "protocol": PROTOCOL}) + "\n").encode())
+            c = _Conn(s)
+            line = c.reader.readline()
+            hello = json.loads(line) if line else {}
+            if not hello.get("ok"):
+                s.close()
+                return None
+            s.settimeout(None)
+        except (OSError, ValueError):
+            s.close()
+            return None
+        after = hello.get("after") if isinstance(hello.get("after"), dict) else {}
+        self.cursors = {}
+        for db, _ in self.h.feed.dbs():
+            high = self.h.feed.high(db)
+            kept = after.get(db) if isinstance(after.get(db), int) else None
+            self.cursors[db] = high if kept is None else max(kept, high - CATCH_UP)
+        return c
+
+    def run(self) -> None:
+        try:
+            self.ensure()
+        except Exception as exc:  # noqa: BLE001
+            self.h.say(f"context source {self.s.name}: not started ({exc!r})")
+            return
+        while not self.h.closed.is_set() and self.off is None:
+            c = self._connect()
+            if c is None:
+                if self._crashed():
+                    return
+                self.h.closed.wait(CONNECT_AGAIN)
+                continue
+            self.conn = c
+            threading.Thread(target=self._feeding, args=(c,), name=f"source-feed-{self.s.name}", daemon=True).start()
+            self._serve(c)
+            self.conn = None
+            c.close()
+            if not self.h.closed.is_set() and self._crashed():
+                return
+
+    def _serve(self, c: _Conn) -> None:
+        """What the source asks up the connection, answered; the answers to the host's own requests taken."""
+        while not self.h.closed.is_set():
+            try:
+                line = c.reader.readline()
+            except (OSError, ValueError):
+                return
+            if not line:
+                return
+            try:
+                msg = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(msg, dict):
+                continue
+            if "op" not in msg:                                     # an answer to the host's `watched`
+                with c.lock:
+                    slot = c.waiting.pop(msg.get("id"), None)
+                if slot is not None:
+                    slot["answer"] = msg
+                    slot["event"].set()
+                continue
+            threading.Thread(target=self._answer, args=(c, msg), daemon=True).start()
+
+    def _answer(self, c: _Conn, msg: dict) -> None:
+        rid, op = msg.get("id"), msg.get("op")
+        try:
+            if op == "events.insert":
+                out = {"rows": self._insert(msg.get("events") or [], msg.get("group"))}
+            elif op == "events.query":
+                out = self._query(msg)
+            elif op == "log":
+                self.h.say(f"context source {self.s.name}: {str(msg.get('text') or '')[:2000]}")
+                out = {}
+            else:
+                c.send({"id": rid, "error": f"unknown op {op!r}"})
+                return
+        except Exception as exc:  # noqa: BLE001 - said to the source, which asked
+            c.send({"id": rid, "error": f"{type(exc).__name__}: {exc}"})
+            return
+        c.send({"id": rid, "ok": True, **out})
+
+    def _insert(self, events: list, group) -> List[Optional[int]]:
+        if not isinstance(group, str) or not group:
+            raise ValueError("events.insert names the group they belong to")
+        cfg = found.group_config(group)
+        if self.s.name not in found.on_in(cfg, {self.s.name: self.s}):
+            raise PermissionError(f"{self.s.name} is not on in group {group}")
+        for e in events:
+            if not isinstance(e, dict) or e.get("type") not in self.s.outputs:
+                raise PermissionError(f"an event of type {e.get('type') if isinstance(e, dict) else e!r}, which "
+                                      f"{self.s.name} does not declare (outputs: {', '.join(self.s.outputs)})")
+            channel = (e.get("properties") or {}).get("channel")
+            if channel and not self.h.feed.belongs(group, str(channel)):
+                raise PermissionError(f"agent {channel} is not of group {group}")
+        if not events:
+            return []
+        return self.h.writes().insert(group, events, tag={"gatherer": group})
+
+    def _query(self, msg: dict) -> dict:
+        types = [t for t in msg.get("types") or self.s.watches if t in self.s.watches]
+        db = msg.get("db") or (self.h.feed.dbs()[0][0] if self.h.feed.dbs() else "")
+        group = dict(self.h.feed.dbs()).get(db)
+        after = int(msg.get("after") or 0)
+        events, last = self.h.feed.read(db, group, after, types, min(int(msg.get("limit") or BATCH), BATCH))
+        return {"events": events, "next": last}
+
+    # -- its watches
+
+    def _feeding(self, c: _Conn) -> None:
+        if not self.s.watches:
+            return
+        while not self.h.closed.is_set() and self.conn is c:
+            moved = False
+            for db, group in self.h.feed.dbs():
+                if db not in self.cursors:
+                    self.cursors[db] = 0
+                events, last = self.h.feed.read(db, group, self.cursors[db], self.s.watches, BATCH)
+                if events and not self._hand(c, events):
+                    return
+                if last != self.cursors[db]:
+                    self.cursors[db], moved = last, True
+            if not moved:
+                self.wake.wait(LOOK)
+                self.wake.clear()
+
+    def _hand(self, c: _Conn, events: List[dict]) -> bool:
+        with c.lock:
+            c.n += 1
+            rid = c.n
+            slot = {"event": threading.Event(), "answer": None}
+            c.waiting[rid] = slot
+        if not c.send({"id": rid, "op": "watched", "events": events}):
+            return False
+        return slot["event"].wait(30.0)
+
+
+class Hosting:
+    def __init__(self, home: str, feed, say: Callable[[str], None] = lambda line: None,
+                 env: Optional[Callable[[], Dict[str, str]]] = None):
+        self.home, self.feed, self.say = home, feed, say
+        self.env = env or (lambda: dict(os.environ))
+        self.closed = threading.Event()
+        self.hosts: Dict[str, SourceHost] = {}
+        self.client = None
+        self.follower = None
+        self._writes = None
+
+    def writes(self):
+        if self._writes is None:
+            from galaxia.core.log.writes import Writes
+            self._writes = Writes(self.home)
+        return self._writes
+
+    def start(self) -> None:
+        from galaxia.core.clients import supervisor as sv
+        self.client = sv.current()
+        every = found.find(self.home)
+        if not every:
+            return
+        if self.client is None:
+            self.say(f"context sources: none runs, no supervisor here ({', '.join(sorted(every))})")
+            return
+        for name, s in sorted(every.items()):
+            why = s.refusal()
+            if why:
+                self.say(f"context source {name}: not run ({why})")
+                continue
+            host = self.hosts[name] = SourceHost(self, s)
+            threading.Thread(target=host.run, name=f"source-host-{name}", daemon=True).start()
+        if any(h.s.watches for h in self.hosts.values()):
+            from galaxia.core.clients import log as log_client
+            path = log_client.socket_of()
+            if path:
+                self.follower = log_client.follow(path, self._changed)
+
+    def _changed(self, change: dict) -> None:
+        if change.get("kind") in ("rows", "revived"):
+            for host in self.hosts.values():
+                host.wake.set()
+
+    def close(self) -> None:
+        self.closed.set()
+        if self.follower is not None:
+            self.follower.close()
+        for host in self.hosts.values():
+            host.wake.set()
+            if host.conn is not None:
+                host.conn.close()

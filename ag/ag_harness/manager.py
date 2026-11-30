@@ -84,6 +84,10 @@ class Manager(ContextManager):
         self.pollers: List[Poller] = []
         for poller in pollers:
             self.add_poller(poller)
+        #: The context sources asked before a read with a conversation (galaxia/agents/context/sources/asking.py's
+        #: Asker, the server's, set per request with the request's folder, `cwd`); None: none.
+        self.sources = None
+        self.cwd: Optional[str] = None
         self._prepared = set()          # database files this manager has set up
         self._specs = {}                # database file -> its properties (store.Spec), while no type is added
 
@@ -366,6 +370,11 @@ class Manager(ContextManager):
         if not os.path.exists(db_path(gatherer_id)):
             return Context(), None
         self.poll(gatherer_id, properties)
+        if self.sources is not None:
+            try:
+                self.sources.ask(self, gatherer_id, properties, self.cwd)
+            except Exception as exc:  # noqa: BLE001 - a source never fails a read
+                warn(f"context sources not asked: {exc!r}")
         conn = self._conn(gatherer_id)
         ids = [store.record_preamble(conn, p["name"], p["text"], self.tokenizer) for p in preamble or ()]
         ctx = self.policy.read(Store(conn, gatherer_id), Read(gatherer_id, dict(properties or {}), row_id, limit,

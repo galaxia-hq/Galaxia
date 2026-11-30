@@ -2031,6 +2031,106 @@
       ],
       "refused": "badges",
       "by": "rule"
+    },
+    {
+      "about": "(1.5) a context source: asked before calls, given texts, handed tool calls",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.5\"",
+        "[capabilities]",
+        "context = true",
+        "transcript = true",
+        "reads = [\"tool_call\"]",
+        "[context_source]",
+        "entry = \"probe.source:Probe\"",
+        "outputs = [\"environment_update\"]",
+        "texts = true",
+        "watches = [\"tool_call\"]",
+        "default = \"on\""
+      ],
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "context_source": {"entry": "probe.source:Probe", "outputs": ["environment_update"], "before_call": true, "texts": true, "watches": ["tool_call"], "default": "on"}, "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": ["tool_call"], "files": false, "commands": false, "message_agents": false, "transcript": true, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": true, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+    },
+    {
+      "about": "(1.5) a context source's defaults: asked before calls, nothing else",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.5\"",
+        "[context_source]",
+        "entry = \"probe.source:Probe\""
+      ],
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "context_source": {"entry": "probe.source:Probe", "outputs": [], "before_call": true, "texts": false, "watches": [], "default": "off"}, "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+    },
+    {
+      "about": "(1.5) a context source's entry not module:Class",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.5\"",
+        "[context_source]",
+        "entry = \"probe\""
+      ],
+      "refused": "context_source.entry",
+      "by": "schema"
+    },
+    {
+      "about": "(1.5) a context source with no entry",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.5\"",
+        "[context_source]",
+        "texts = false"
+      ],
+      "refused": "context_source.entry",
+      "by": "schema"
+    },
+    {
+      "about": "(1.5) a context source's unknown key",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.5\"",
+        "[context_source]",
+        "entry = \"a:B\"",
+        "every = 3"
+      ],
+      "refused": "context_source.every",
+      "by": "schema"
+    },
+    {
+      "about": "(1.5) texts without the transcript capability",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.5\"",
+        "[context_source]",
+        "entry = \"a:B\"",
+        "texts = true"
+      ],
+      "refused": "context_source.texts",
+      "by": "rule"
+    },
+    {
+      "about": "(1.5) outputs without the context capability",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.5\"",
+        "[context_source]",
+        "entry = \"a:B\"",
+        "outputs = [\"environment_update\"]"
+      ],
+      "refused": "context_source.outputs",
+      "by": "rule"
+    },
+    {
+      "about": "(1.5) watching a type its reads do not name",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.5\"",
+        "[capabilities]",
+        "reads = [\"tool_call\"]",
+        "[context_source]",
+        "entry = \"a:B\"",
+        "watches = [\"tool_output\"]"
+      ],
+      "refused": "context_source.watches[0]",
+      "by": "rule"
     }
   ]
 }

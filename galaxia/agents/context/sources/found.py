@@ -1,0 +1,149 @@
+"""Which context sources there are, and which a group has on (DESIGN.md "Steps 16-21", 3.6): the apps whose manifest
+(app.toml) has a [context_source] table, read by the agent layer itself -- it imports nothing of the platform -- from
+where the platform finds apps, in its order (a later folder's app wins its name):
+
+    AG_APPS_PATH       folders named in it, os.pathsep apart (an app being written)
+    <home>/apps/       the home's own: what the platform installs
+    SHIPPED            Galaxia's own, first party: the repository's apps/ (in a wheel, the installer's copy of it)
+
+    Source             one: its app's name and folder, and its [context_source] table
+    find(home)         {name: Source} of every app that has one, first party or not
+    runnable(home)     those the agent layer runs: first party ones (shipped, or in a folder GALAXIA_FIRST_PARTY_APPS
+                       names: tests), whose manifest asks the capabilities they use -- `context` for any output,
+                       `transcript` for `texts`, `reads` naming each type it `watches`. Another app's waits for the
+                       platform to grant it (step 21's Apps page), so none is run yet
+    on_in(group, sources)  the names of those on in the group: its gatherer.toml's `context_sources` where it says,
+                       else every one whose `default` is "on" -- but none where it lists `pollers` and names none
+                       (a group made with no pollers keeps none)
+
+Standard library only."""
+
+import os
+import tomllib
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Tuple
+
+PATH_ENV = "AG_APPS_PATH"
+FIRST_PARTY_ENV = "GALAXIA_FIRST_PARTY_APPS"
+FILE = "app.toml"
+TABLE = "context_source"
+_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
+_BUILT = os.path.join(_ROOT, "application_layer", "installer", "apps")
+SHIPPED = os.path.join(_ROOT, "apps") if os.path.isdir(os.path.join(_ROOT, "apps")) else _BUILT
+
+
+@dataclass(frozen=True)
+class Source:
+    """One app's context source: what its [context_source] table says."""
+    name: str
+    folder: str
+    entry: str
+    outputs: Tuple[str, ...] = ()
+    before_call: bool = True
+    texts: bool = False
+    watches: Tuple[str, ...] = ()
+    default: bool = False
+    first_party: bool = False
+    capabilities: Dict[str, object] = field(default_factory=dict)
+
+    def refusal(self) -> Optional[str]:
+        """Why the agent layer does not run it now, or None."""
+        if not self.first_party:
+            return "not first party: another app's source waits for the platform to grant what it asks"
+        caps = self.capabilities
+        if self.outputs and not caps.get("context"):
+            return "it outputs events but does not ask the `context` capability"
+        if self.texts and not caps.get("transcript"):
+            return "it asks `texts` but not the `transcript` capability"
+        reads = caps.get("reads") if isinstance(caps.get("reads"), list) else []
+        missing = [t for t in self.watches if t not in reads]
+        if missing:
+            return f"it watches {', '.join(missing)}, which its `reads` capability does not name"
+        if not self.entry or ":" not in self.entry:
+            return f"its entry {self.entry!r} is not module:Class"
+        return None
+
+
+def search_path(home: str) -> List[str]:
+    given = [p for p in os.environ.get(PATH_ENV, "").split(os.pathsep) if p]
+    return [*given, os.path.join(home, "apps"), SHIPPED]
+
+
+def _first_party(folder: str) -> bool:
+    parent = os.path.dirname(os.path.realpath(folder))
+    roots = [SHIPPED, *[p for p in os.environ.get(FIRST_PARTY_ENV, "").split(os.pathsep) if p]]
+    return any(parent == os.path.realpath(r) for r in roots if r)
+
+
+def _strings(value) -> Tuple[str, ...]:
+    return tuple(str(v) for v in value) if isinstance(value, list) else ()
+
+
+def read(folder: str) -> Optional[Source]:
+    """The context source of the app in `folder`, or None: it has none (or its app.toml can't be read)."""
+    try:
+        with open(os.path.join(folder, FILE), "rb") as fh:
+            data = tomllib.load(fh)
+    except (OSError, tomllib.TOMLDecodeError):
+        return None
+    table = data.get(TABLE)
+    if not isinstance(table, dict) or not isinstance(data.get("name"), str):
+        return None
+    caps = data.get("capabilities") if isinstance(data.get("capabilities"), dict) else {}
+    first = _first_party(folder)
+    return Source(name=data["name"], folder=os.path.abspath(folder), entry=str(table.get("entry") or ""),
+                  outputs=_strings(table.get("outputs")), before_call=bool(table.get("before_call", True)),
+                  texts=bool(table.get("texts", False)), watches=_strings(table.get("watches")),
+                  default=first and table.get("default") == "on", first_party=first, capabilities=dict(caps))
+
+
+def find(home: str) -> Dict[str, Source]:
+    found: Dict[str, Source] = {}
+    for root in search_path(home):
+        if not os.path.isdir(root):
+            continue
+        for entry in sorted(os.listdir(root)):
+            folder = os.path.join(root, entry)
+            if not os.path.isfile(os.path.join(folder, FILE)):
+                continue
+            got = read(folder)
+            if got is not None:
+                found[got.name] = got
+            else:
+                found.pop(_name_of(folder) or "", None)          # a later app of that name without one: none
+    return found
+
+
+def _name_of(folder: str) -> Optional[str]:
+    try:
+        with open(os.path.join(folder, FILE), "rb") as fh:
+            name = tomllib.load(fh).get("name")
+        return name if isinstance(name, str) else None
+    except (OSError, tomllib.TOMLDecodeError):
+        return None
+
+
+def runnable(home: str) -> Dict[str, Source]:
+    return {n: s for n, s in find(home).items() if s.refusal() is None}
+
+
+def group_config(group: str) -> dict:
+    """The group's gatherer.toml as data, where ag's home keeps it ({} when it has none or it can't be read)."""
+    from ag.ag_harness.store.paths import gatherer_dir
+    path = os.path.join(gatherer_dir(group), "gatherer.toml")
+    try:
+        with open(path, "rb") as fh:
+            return tomllib.load(fh)
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}
+
+
+def on_in(config: dict, sources: Dict[str, Source]) -> List[str]:
+    """The names of `sources` on in a group whose gatherer.toml says `config` (module doc), in their names' order."""
+    chosen = config.get("context_sources")
+    if isinstance(chosen, list):
+        return [n for n in sorted(sources) if n in chosen]
+    pollers = config.get("pollers")
+    if isinstance(pollers, list) and not pollers:
+        return []
+    return [n for n in sorted(sources) if sources[n].default]

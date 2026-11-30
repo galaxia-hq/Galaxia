@@ -106,6 +106,7 @@
     },
     "events": {"type": "array", "items": {"$ref": "#/$defs/event"}, "default": []},
     "pollers": {"type": "array", "items": {"$ref": "#/$defs/poller"}, "default": []},
+    "context_source": {"$ref": "#/$defs/context_source"},
     "handles": {"type": "array", "items": {"$ref": "#/$defs/handles"}, "default": []},
     "links": {"type": "array", "items": {"$ref": "#/$defs/link"}, "default": []},
     "schedules": {"type": "array", "items": {"$ref": "#/$defs/schedule"}, "default": []},
@@ -246,6 +247,20 @@
     },
     "event_property_name": {
       "allOf": [{"$ref": "#/$defs/property_name"}, {"not": {"enum": ["app", "instance", "channel"]}}]
+    },
+    "context_source": {
+      "description": "(1.5) Its context source: a ContextSource subclass (galaxia_app.context_source) in its folder, `entry` \"module:Class\", run by the agent layer and asked before each model call of a group it is on that has a conversation (`before_call`), given what the conversation says (`texts`, with the `transcript` capability), handed what agents do as it is stored (`watches`, the types its `reads` capability names); what it puts in, of the types it `outputs` (with the `context` capability). `default` \"on\": on in every group unless turned off (first party only)",
+      "type": "object",
+      "required": ["entry"],
+      "additionalProperties": false,
+      "properties": {
+        "entry": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_][A-Za-z0-9_]*$"},
+        "outputs": {"type": "array", "items": {"type": "string"}, "default": []},
+        "before_call": {"type": "boolean", "default": true},
+        "texts": {"type": "boolean", "default": false},
+        "watches": {"type": "array", "items": {"type": "string"}, "default": []},
+        "default": {"enum": ["on", "off"], "default": "off"}
+      }
     },
     "poller": {
       "description": "One of its ag pollers: a class in a file of its folder (`file` + `class`), or an importable \"module:Class\" (`class` alone), with `args` ({cwd}, {gatherer}, {home} filled in)",

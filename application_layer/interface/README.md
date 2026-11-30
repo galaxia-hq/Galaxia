@@ -230,6 +230,23 @@ no schema says:
 - (1.4) Contributions: commands, badges and status items each named once; a `[[menus]]` entry's `command`, and a status
   item's, one of its `[[commands]]`, a command offered at one point once; a `when` that is one ("Contributions" below),
   testing only facts its point has; `[[commands]]` need a `[backend]` (the handler runs there).
+- (1.5) `[context_source]`: its `entry` a module of the app's folder; `outputs` need the capability `context`, `texts`
+  the capability `transcript`, each of `watches` a type its `reads` names.
+
+## Context sources
+
+(1.5) An app's `[context_source]` is a part the agent layer runs, not the platform: a process of its own
+(`galaxia_app.context_source`: a `ContextSource` subclass, `run`), asked before each model call of a group it is on that
+has a conversation (`before_call(call)`: the group, the agent, its conversation, its folder, `since` its answer for it
+was last stored, and with `texts` what the conversation's raw part says that is new since then -- all of it, `reset`,
+the first time and whenever the part was rebuilt), and handed the types it `watches` as they are stored
+(`watched(events)`). What it answers is stored before the call's context is built: events of the types it `outputs`,
+the group's (none names an agent) unless one does. Its calls are waited for together 200 ms at most: one late is asked
+without waiting until it answers in time again, its answer stored for the next call; one failing is skipped; three
+crashes in a minute turn it off. Up its host's connection it may insert events (`galaxia.events.insert`, checked as the
+answers are) and read the watched types (`galaxia.events.query`). Its wire is its own (the module's doc): a Unix
+socket it serves, lines of JSON, each connection's first request a `hello` with the token its host gave it. Only first
+party apps' sources run for now (another's waits for the Apps page to grant what it asks).
 
 ## Contributions
 

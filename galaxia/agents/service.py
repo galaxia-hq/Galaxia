@@ -121,6 +121,7 @@ class Daemon:
         self.started = time.time()
         self.supervisor = None                      # the supervisor's client, where one started it (`_supervised`)
         self.own_log = None                         # the log service it started itself, running alone (`_log_service`)
+        self.sources = None                         # the context sources' host (`_sources`), under a supervisor
 
     def _supervised(self) -> None:
         """Under the supervisor that started it (module doc): its client, used by every driver and launch of this
@@ -173,6 +174,20 @@ class Daemon:
         if said:
             say(said)
 
+    def _sources(self) -> None:
+        """The context sources (galaxia/agents/context/sources/hosting.py): under the supervisor, each started through it
+        unless it runs, and hosted here -- what they ask answered, their watches handed to them (the view's feed)."""
+        if self.supervisor is None:
+            return
+        from galaxia.agents.context.sources.hosting import Hosting
+        from galaxia.agents.view.watched import Feed
+        from galaxia.core.clients import supervisor as sv
+        try:
+            self.sources = Hosting(self.home, Feed(self.home), say=say, env=lambda: sv.without_own(dict(os.environ)))
+            self.sources.start()
+        except Exception as exc:  # noqa: BLE001 - never in the way of the agents
+            say(f"context sources not hosted: {exc!r}")
+
     def _supervisor_lost(self, why: str) -> None:
         if not self.stopping.is_set():
             say(f"the supervisor's connection ended ({why}): its agents are gone with it; stopping")
@@ -192,6 +207,7 @@ class Daemon:
             if taken:
                 say(f"took back {len(taken)} agent(s) the supervisor held: {', '.join(t[:8] for t in taken)}")
         self.local.start_watching()
+        self._sources()
         say(f"serving {self.where['socket']} for {self.home} (live updates: {self.live_updates}; ag followed by "
             f"{self.local.listening()})")
         threading.Thread(target=self._accept, name="agent-daemon-accept", daemon=True).start()
@@ -251,6 +267,8 @@ class Daemon:
             connections = list(self.connections)
         for connection in connections:
             connection.link.close("the agent layer's daemon stopped")
+        if self.sources is not None:                # (their processes the supervisor's: left running)
+            self.sources.close()
         if self.local is not None:
             self.local.shutdown()
         if self.supervisor is not None:

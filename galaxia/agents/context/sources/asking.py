@@ -1,0 +1,323 @@
+"""The context sources asked before a model call (DESIGN.md "Steps 16-21", 3.6; the user's choice 3, 2026-11-30): in a
+context server's worker, for every read that has a conversation, the group's sources (found.py's `on_in`) that run
+(their host's record in run/: hosting.py) are asked at once, each over a connection kept open (`Link`), and waited for
+together up to DEADLINE. One that answers in time has its events stored before the policy builds the context, and its
+mark (marks.py) moved to that ask. One that does not is LATE: its answer, when it comes, is stored then -- for the next
+call -- and until it answers in time again it is asked without waiting. One asked while an earlier ask of the same
+conversation is still unanswered is not asked again: that answer is stored when it comes. An error is skipped (said in
+the group's log), and never fails a call; its mark stays, so the next ask covers what this one would have. Each
+answer's time from ask to answer is logged.
+
+An answer's events are stored as a poller's were: only of the types the source declares (`outputs`) and the gatherer
+has, with the properties their types declare (the source's name as `poller` where the type has it and the event names
+none), belonging to no conversation unless they name one; the same event twice is stored once (its id).
+
+    Asker(home, log)           one per worker process
+    .ask(manager, gatherer, properties, cwd)   -> how many events were stored before the call"""
+
+import json
+import os
+import queue
+import socket
+import threading
+import time
+from typing import Callable, Dict, List, Optional, Tuple
+
+from . import found, marks
+
+DEADLINE = 0.2              # seconds a call waits for its sources, together (the user's choice 3)
+CONNECT_WAIT = 0.05         # seconds a connection to a source is waited for: a source not there costs no more
+CONFIG_CHECK = 2.0          # seconds between looks at the sources' records and the groups' files
+WAITING, LATE, TAKEN = "waiting", "late", "taken"
+
+
+class Link:
+    """One connection to a source (its socket and token: its host's record), requests side by side, each answered by
+    id: `ask` sends, and calls `done(answer, seconds)` from its reader once the answer comes (or {"error"} once the
+    connection ends)."""
+
+    def __init__(self, path: str, token: str):
+        self.path, self.token = path, token
+        self.sock: Optional[socket.socket] = None
+        self.lock = threading.Lock()
+        self.waiting: Dict[int, Tuple[float, Callable[[dict, float], None]]] = {}
+        self.n = 0
+
+    def _open(self) -> None:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            s.settimeout(CONNECT_WAIT)
+            s.connect(self.path)
+            s.settimeout(1.0)
+            s.sendall((json.dumps({"id": 0, "op": "hello", "role": "ask", "token": self.token,
+                                   "protocol": "1.5"}) + "\n").encode())
+            reader = s.makefile("rb")
+            line = reader.readline()
+            hello = json.loads(line) if line else {}
+            if not hello.get("ok"):
+                raise ConnectionError(hello.get("error") or "no answer to hello")
+            s.settimeout(None)
+        except BaseException:
+            s.close()
+            raise
+        self.sock = s
+        threading.Thread(target=self._read, args=(s, reader), name="source-link", daemon=True).start()
+
+    def _read(self, s: socket.socket, reader) -> None:
+        while True:
+            try:
+                line = reader.readline()
+            except (OSError, ValueError):
+                line = b""
+            if not line:
+                break
+            try:
+                msg = json.loads(line)
+            except ValueError:
+                continue
+            with self.lock:
+                got = self.waiting.pop(msg.get("id"), None)
+            if got is not None:
+                got[1](msg, time.time() - got[0])
+        with self.lock:
+            if self.sock is s:
+                self.sock = None
+            left, self.waiting = self.waiting, {}
+        try:
+            s.close()
+        except OSError:
+            pass
+        for asked, done in left.values():
+            done({"error": "its connection ended"}, time.time() - asked)
+
+    def ask(self, op: str, args: dict, done: Callable[[dict, float], None]) -> None:
+        data = None
+        with self.lock:
+            if self.sock is None:
+                self._open()
+            self.n += 1
+            rid = self.n
+            data = (json.dumps({"id": rid, "op": op, **args}, ensure_ascii=False, default=str) + "\n").encode("utf-8")
+            self.waiting[rid] = (time.time(), done)
+            try:
+                self.sock.sendall(data)
+            except OSError:
+                self.waiting.pop(rid, None)
+                try:
+                    self.sock.close()
+                finally:
+                    self.sock = None
+                raise
+
+
+class _Asked:
+    """One ask under way (module doc)."""
+    __slots__ = ("source", "group", "manager", "mark", "at", "start", "last", "kept", "event", "answer", "took",
+                 "state")
+
+    def __init__(self, source, group, manager, mark, at, start, last, kept, waited: bool):
+        self.source, self.group, self.manager, self.mark = source, group, manager, mark
+        self.at, self.start, self.last, self.kept = at, start, last, kept
+        self.event = threading.Event()
+        self.answer: Optional[dict] = None
+        self.took = 0.0
+        self.state = WAITING if waited else LATE
+
+
+class Asker:
+    """A worker's asks of its groups' sources (module doc)."""
+
+    def __init__(self, home: str, log: Callable[[str, str], None] = lambda group, line: None):
+        self.home, self.log = home, log
+        self.ag_home = os.path.join(home, "ag")
+        self.lock = threading.Lock()
+        self.links: Dict[str, Link] = {}
+        self.late: Dict[str, bool] = {}                  # a source that missed the deadline last time
+        self.under_way: Dict[str, _Asked] = {}           # by mark: an ask whose answer has not come
+        self.checked = 0.0
+        self.records: Dict[str, dict] = {}               # each running source's record (its host's)
+        self.sources: Dict[str, found.Source] = {}
+        self.configs: Dict[str, dict] = {}
+        self.later: "queue.Queue[_Asked]" = queue.Queue()   # late answers, stored in order by one thread
+        threading.Thread(target=self._storing, name="source-late", daemon=True).start()
+
+    # -- what runs, and what a group has on
+
+    def _look(self) -> None:
+        now = time.time()
+        if now - self.checked < CONFIG_CHECK:
+            return
+        self.checked = now
+        from galaxia.core import home as homes
+        records = {}
+        for path in homes.source_records(self.home):
+            try:
+                with open(path) as fh:
+                    r = json.load(fh)
+            except (OSError, ValueError):
+                continue
+            if isinstance(r, dict) and r.get("name") and r.get("socket") and not r.get("off"):
+                records[r["name"]] = r
+        self.records = records
+        self.sources = found.runnable(self.home) if records else {}
+        self.configs = {}
+
+    def on_in(self, gatherer: str) -> List[Tuple[found.Source, dict]]:
+        with self.lock:
+            self._look()
+            if not self.records:
+                return []
+            cfg = self.configs.get(gatherer)
+            if cfg is None:
+                cfg = self.configs[gatherer] = found.group_config(gatherer)
+            names = found.on_in(cfg, self.sources)
+            return [(self.sources[n], self.records[n]) for n in names
+                    if n in self.records and self.sources[n].before_call]
+
+    def _link(self, record: dict) -> Link:
+        with self.lock:
+            link = self.links.get(record["name"])
+            if link is None or link.path != record["socket"] or link.token != record.get("token"):
+                link = self.links[record["name"]] = Link(record["socket"], record.get("token") or "")
+            return link
+
+    # -- asking
+
+    def ask(self, manager, gatherer: str, properties: Optional[dict], cwd: Optional[str]) -> int:
+        on = self.on_in(gatherer)
+        if not on:
+            return 0
+        conn = manager._conn(gatherer)
+        own = marks.store.own_properties(conn, properties)
+        if not own:
+            return 0                                     # a read of no conversation: no source is asked
+        raw = None
+        high = marks.store.high_water(conn)
+        asked: List[_Asked] = []
+        for source, record in on:
+            mark = marks.name(source.name, own)
+            with self.lock:
+                if mark in self.under_way:
+                    continue                             # its answer to an earlier ask is still to come
+                waited = not self.late.get(source.name)
+            kept = marks.get(conn, mark)
+            since = kept.at if kept is not None else marks.pollers_mark(conn, own)
+            call = {"group": gatherer, "agent": str(own.get("channel") or ""), "conversation": own,
+                    "cwd": os.path.abspath(cwd) if cwd else "", "since": since, "mark": mark}
+            start = last = count = None
+            if source.texts:
+                raw = raw or marks.Raw(conn, own)
+                texts, reset, count = marks.told(conn, raw, kept, high, source.outputs)
+                call.update(texts=texts, reset=reset or kept is None)
+                start, last = raw.start, high
+            a = _Asked(source, gatherer, manager, mark, time.time(), start, last, count, waited)
+            call["asked"] = a.at
+            with self.lock:
+                self.under_way[mark] = a
+            try:
+                self._link(record).ask("before_call", {"call": call},
+                                       lambda msg, took, a=a: self._answered(a, msg, took))
+            except (OSError, ValueError, ConnectionError) as exc:
+                with self.lock:
+                    self.under_way.pop(mark, None)
+                self.log(gatherer, f"source {source.name}: not asked ({exc!r})")
+                continue
+            asked.append(a)
+        end = time.time() + DEADLINE
+        for a in asked:
+            if a.state == WAITING:
+                a.event.wait(max(0.0, end - time.time()))
+        stored = 0
+        for a in asked:
+            with self.lock:
+                if a.state != WAITING:
+                    continue
+                if a.answer is None:                     # not in time: stored when it comes, for the next call
+                    a.state = LATE
+                    self.late[a.source.name] = True
+                    mine = False
+                else:
+                    a.state, mine = TAKEN, True
+            if mine:
+                stored += self._store(a)
+            else:
+                self.log(gatherer, f"source {a.source.name}: late (no answer in {DEADLINE * 1000:.0f} ms): its "
+                                   f"answer is stored when it comes, for the next call; asked without waiting until "
+                                   f"it answers in time again")
+        return stored
+
+    def _answered(self, a: _Asked, msg: dict, took: float) -> None:
+        """The link's reader's: an answer came. Taken by the call waiting for it, else stored by the late thread."""
+        with self.lock:
+            a.answer, a.took = msg, took
+            if took <= DEADLINE and "error" not in msg:
+                self.late.pop(a.source.name, None)
+            late = a.state == LATE
+            if late:
+                a.state = TAKEN
+        a.event.set()
+        if late:
+            self.later.put(a)
+
+    def _storing(self) -> None:
+        while True:
+            a = self.later.get()
+            try:
+                self._store(a)
+            except Exception as exc:  # noqa: BLE001
+                self.log(a.group, f"source {a.source.name}: its late answer not stored ({exc!r})")
+
+    def _store(self, a: _Asked) -> int:
+        """`a`'s answer stored, its mark moved; how many events were newly stored."""
+        with self.lock:
+            if self.under_way.get(a.mark) is a:
+                del self.under_way[a.mark]
+        msg = a.answer or {}
+        ms = f"{a.took * 1000:.0f} ms"
+        if "error" in msg or not msg.get("ok"):
+            self.log(a.group, f"source {a.source.name}: {msg.get('error') or 'no answer'} after {ms}: skipped")
+            return 0
+        events = [e for e in msg.get("events") or [] if isinstance(e, dict)]
+        conn = a.manager._conn(a.group)
+        stored = insert(a.manager, conn, a.group, a.source, events, self.log)
+        marks.keep(conn, a.mark, a.at, a.start, a.last, a.kept)
+        late = "" if a.took <= DEADLINE else ", late: for the next call"
+        self.log(a.group, f"source {a.source.name}: answered in {ms}, {stored} stored{late}")
+        return stored
+
+
+def insert(manager, conn, gatherer: str, source: found.Source, events: List[dict],
+           log: Callable[[str, str], None]) -> int:
+    """A source's events stored in the gatherer (module doc): how many were newly stored."""
+    from ag.ag_interface import Event
+    from ag.ag_harness.store import operations as store
+    from ag.ag_harness.store.notify import notify
+    types = {t.name: t for t in store.event_types(conn)}
+    stored, last = 0, None
+    for e in events:
+        t = types.get(str(e.get("type") or ""))
+        if t is None or t.name not in source.outputs:
+            log(gatherer, f"source {source.name}: an event of type {e.get('type')!r}, which "
+                          + ("it does not declare" if t is not None else "the group does not have") + "; dropped")
+            continue
+        declared = {p.name for p in t.properties}
+        props = {k: v for k, v in (e.get("properties") or {}).items() if v is not None}
+        if "poller" in declared and "poller" not in props:
+            props["poller"] = source.name
+        undeclared = sorted(k for k in props if k not in declared)
+        if undeclared:
+            log(gatherer, f"source {source.name}: an event with the properties {', '.join(undeclared)}, which its "
+                          f"type does not declare; dropped")
+            continue
+        try:
+            row = store.insert_events(conn, [Event(t.id, e.get("payload"), id=str(e.get("id") or ""),
+                                                   properties=props, text=e.get("text"))], manager.tokenizer,
+                                      tag={"gatherer": gatherer})[0][0]
+        except (TypeError, LookupError, ValueError, RuntimeError) as exc:     # (RuntimeError: the log service's)
+            log(gatherer, f"source {source.name}: event refused: {exc}")
+            continue
+        if row is not None:
+            stored, last = stored + 1, row
+    if last is not None and not manager.remote:
+        notify(gatherer, "events", None, last)
+    return stored

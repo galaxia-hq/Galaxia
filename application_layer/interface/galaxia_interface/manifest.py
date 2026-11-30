@@ -218,6 +218,25 @@ class PollerDef:
 
 
 @dataclass(frozen=True)
+class ContextSourceDef:
+    """(1.5) Its context source, [context_source] (galaxia_app.context_source; DESIGN.md "Steps 16-21", 3.6): run by the
+    agent layer, not the platform -- `entry` ("module:Class" in the app's folder), the types it puts in (`outputs`),
+    whether it is asked before calls (`before_call`), given the conversation's texts (`texts`: the `transcript`
+    capability), handed these types as they are stored (`watches`: each named by its `reads` capability), on in every
+    group unless turned off (`default`, first party only)."""
+    entry: str
+    outputs: Tuple[str, ...] = ()
+    before_call: bool = True
+    texts: bool = False
+    watches: Tuple[str, ...] = ()
+    default: str = "off"
+
+    def to_dict(self) -> dict:
+        return {"entry": self.entry, "outputs": list(self.outputs), "before_call": self.before_call,
+                "texts": self.texts, "watches": list(self.watches), "default": self.default}
+
+
+@dataclass(frozen=True)
 class Backend:
     """Where the app's backend runs: `command`, a process of its own speaking Galaxia's app protocol over its stdin
     and stdout (galaxia_interface's protocol.py; `["python", "-m", "notepad.backend"]` for a program written with
@@ -408,6 +427,8 @@ class Manifest:
     tools: Tuple[Tool, ...] = ()
     events: Tuple[EventDef, ...] = ()         # as declared, its own properties only (the host's added by the host)
     pollers: Tuple[PollerDef, ...] = ()
+    #: (1.5) Its context source ([context_source]), or None.
+    context_source: Optional[ContextSourceDef] = None
     handles: Tuple[Handles, ...] = ()
     links: Tuple["_links.Link", ...] = ()     # the `ag://<name>/...` paths its panel opens (links.py)
     schedules: Tuple[Schedule, ...] = ()      # work its backend does on its own, at its times (App.scheduled)
@@ -518,6 +539,7 @@ class Manifest:
                                                           "identifies": p.identifies} for p in e.properties]}
                        for e in self.events],
             "pollers": [{"name": p.name, "class": p.cls, "file": p.file, "args": p.args} for p in self.pollers],
+            **({"context_source": self.context_source.to_dict()} if self.context_source else {}),
             "handles": [{"intent": h.intent, "types": list(h.types)} for h in self.handles],
             "links": [{"form": k.form, "about": k.about, **({"paths": True} if k.paths else {})} for k in self.links],
             "replaces": list(self.replaces),
@@ -691,6 +713,7 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
     pollers = tuple(_poller(r, i, p, folder) for i, p in enumerate(r.tables(data, "pollers")))
     if len({p.name for p in pollers}) != len(pollers):
         r.fail("pollers", "a poller named twice")
+    source = _context_source(r, data.get("context_source"), folder, data)
     handles = tuple(_handles(r, i, h) for i, h in enumerate(r.tables(data, "handles")))
     if handles and panel is None:
         r.fail("handles", "an app handles intents in its panel, and it has no [panel]")
@@ -720,7 +743,7 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
     return Manifest(name=name, label=r.string(data, "label", name), version=r.string(data, "version", "0"),
                     description=r.string(data, "description", ""), instances=instances, access=access, on_task=on_task,
                     instructions=instructions, agent=agent, asked=asked, mark=mark,
-                    backend=backend, panel=panel, compact=compact, popups=popups, tools=tools, events=events, pollers=pollers, handles=handles,
+                    backend=backend, panel=panel, compact=compact, popups=popups, tools=tools, events=events, pollers=pollers, context_source=source, handles=handles,
                     links=links, schedules=schedules, capabilities=_capabilities(r, data.get("capabilities", {})),
                     folder=folder, replaces=replaces, galaxia=galaxia, folded=r.string(data, "folded", "").strip(),
                     settings=settings, slot=slot, commands=commands, menus=menus, badges=badges, status=status)
@@ -899,6 +922,42 @@ def _poller(r: _Reader, i: int, d: dict, folder: Optional[str]) -> PollerDef:
     if not isinstance(args, dict):
         r.fail(at + "args", "a table")
     return PollerDef(name=name, cls=cls, file=file, args=dict(args))
+
+
+def _context_source(r: _Reader, d: Any, folder: Optional[str], data: dict) -> Optional[ContextSourceDef]:
+    """[context_source] (1.5): its keys, and what it asks against the capabilities the app asks."""
+    if d is None:
+        return None
+    at = "context_source."
+    if not isinstance(d, dict):
+        r.fail("context_source", "a table")
+    _known(r, d, at, _keys(_DEFS["context_source"]))
+    entry = r.string(d, "entry", at=at)
+    if not re.match(_DEFS["context_source"]["properties"]["entry"]["pattern"], entry):
+        r.fail(at + "entry", f"{entry!r}: \"module:Class\", a ContextSource in the app's folder")
+    if folder is not None:
+        module = entry.split(":")[0].replace(".", os.sep)
+        if not any(os.path.isfile(os.path.join(folder, module + x)) for x in (".py", os.sep + "__init__.py")):
+            r.fail(at + "entry", f"{entry}: no module {entry.split(':')[0]} in the app's folder")
+    outputs, watches = r.strings(d, "outputs", at=at), r.strings(d, "watches", at=at)
+    caps = data.get("capabilities") if isinstance(data.get("capabilities"), dict) else {}
+    texts = bool(d.get("texts", False))
+    if outputs and not caps.get("context"):
+        r.fail(at + "outputs", "events put in agents' context: the app asks the `context` capability")
+    if texts and not caps.get("transcript"):
+        r.fail(at + "texts", "the conversation's texts: the app asks the `transcript` capability")
+    reads = caps.get("reads") if isinstance(caps.get("reads"), list) else []
+    for i, t in enumerate(watches):
+        if t not in reads:
+            r.fail(f"{at}watches[{i}]", f"{t!r}: a type its `reads` capability names")
+    default = d.get("default", "off")
+    if default not in ("on", "off"):
+        r.fail(at + "default", f"{default!r}: \"on\" or \"off\"")
+    for key in ("before_call", "texts"):
+        if key in d and not isinstance(d[key], bool):
+            r.fail(at + key, "true or false")
+    return ContextSourceDef(entry=entry, outputs=outputs, before_call=bool(d.get("before_call", True)), texts=texts,
+                            watches=watches, default=default)
 
 
 def _handles(r: _Reader, i: int, d: dict) -> Handles:

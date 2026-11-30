@@ -381,12 +381,15 @@ class Server:
         pollers: (gatherer, cwd or None) -> the gatherer's pollers for a read.
         log: (gatherer, line) -> None.
         describe: (gatherer) -> what `open` answers besides the gatherer.
+        sources: what asks the group's context sources before a read with a conversation (`ask(manager, gatherer,
+            properties, cwd)`: galaxia/agents/context/sources/asking.py's Asker), or None.
     """
 
     def __init__(self, factory: Callable, pollers: Callable = lambda gatherer, cwd: [],
                  log: Callable[[str, str], None] = lambda gatherer, line: None,
-                 describe: Callable = lambda gatherer: {}):
+                 describe: Callable = lambda gatherer: {}, sources=None):
         self.factory, self.pollers, self.log, self.describe = factory, pollers, log, describe
+        self.sources = sources              # the context sources' Asker (galaxia/agents/context/sources/), or None
         self.grouped_seen: set = set()      # (gatherer, its identifying values) known to have a `group` record (`grouped`)
 
     def manager(self, gatherer: str):
@@ -430,6 +433,7 @@ class Server:
         except Exception as exc:  # noqa: BLE001
             self.log(gatherer, f"pollers failed: {exc}; none this call")
             manager.set_pollers([])
+        manager.sources, manager.cwd = self.sources, cwd
         return manager
 
     @staticmethod

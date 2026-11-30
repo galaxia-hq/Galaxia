@@ -9,6 +9,8 @@ galaxia/agents/store/home.py) and stays where it is until step 21 moves the rest
     supervisor_pid(home)    run/supervisor.pid
     context_socket(home)    the context server's socket: run/context.sock, or a temporary file where too long
     log_socket(home)        the log service's socket: run/log.sock, or a temporary file where too long
+    source_socket(home, n), source_record(home, n), source_records(home)
+                            a context source's socket, and what its host says of it while it runs (step 20)
     log_db(home, group)     the database a group's events are in until step 21's log.db: the home's one (ag/context.db)
                             once it has one, else the group's own (ag/gatherers/<group>/context.db), as ag lays them out
     is_copy(home)           whether the home is marked as a copy of another (COPY_MARK): no real harness starts there
@@ -72,6 +74,27 @@ def log_socket(home: str) -> str:
 
 def log_lock(home: str) -> str:
     return os.path.join(home, RUN, LOG_LOCK)
+
+
+def source_socket(home: str, name: str) -> str:
+    """Context source `name`'s socket (step 20): run/source-<name>.sock, or a temporary file where too long."""
+    return _socket(home, f"source-{name}.sock", f"source-{name}")
+
+
+def source_record(home: str, name: str) -> str:
+    """What its host says of context source `name` while it runs (run/source-<name>.json, 0600): its socket, its
+    token, whether it is off."""
+    return os.path.join(home, RUN, f"source-{name}.json")
+
+
+def source_records(home: str) -> list:
+    """Every context source's record in run/ (their paths)."""
+    folder = os.path.join(home, RUN)
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return []
+    return sorted(os.path.join(folder, n) for n in names if n.startswith("source-") and n.endswith(".json"))
 
 
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]")

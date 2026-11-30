@@ -820,17 +820,21 @@ def latest_read(conn: sqlite3.Connection, properties: Dict[str, Any]) -> Optiona
 
 def own_raw_texts(conn: sqlite3.Connection, properties: Dict[str, Any],
                   skip_types: Iterable[str] = ("environment_update", "context_stream"),
-                  latest: Optional[Tuple[int, Optional[int]]] = None) -> List[str]:
+                  latest: Optional[Tuple[int, Optional[int]]] = None, after_row: int = 0,
+                  upto: Optional[int] = None, sent: Optional[List[int]] = None, rows: bool = False) -> list:
     """The texts of ONE conversation's raw part, the reads with `properties` (`own_properties`): the events its
     newest read (`latest`, else looked up) sent verbatim, and the events since that its reads see (its own, and
     those with its properties unset); all it sees, before any read. Left out, as by `raw_texts`: the events of
-    `skip_types` and those with no text. What one call's conversation names, however much else the gatherer holds."""
+    `skip_types` and those with no text. What one call's conversation names, however much else the gatherer holds.
+    Of its rows after `after_row` alone, to `upto` (None: all): what a context source is given of what is new since
+    it last asked (galaxia/agents/context/sources/). `sent`: the newest read's rows, if read already (`raw_sent`);
+    `rows`: [(row, text)] in place of the texts."""
     skip = list(skip_types)
     latest = latest if latest is not None else latest_read(conn, properties)
-    after, sent = 0, []
-    if latest is not None:
-        after = latest[1] or 0
-        sent = [r for r, _ in read_items(conn, latest[0]) if r is not None]
+    after = (latest[1] or 0) if latest is not None else 0
+    if sent is None:
+        sent = raw_sent(conn, latest)
+    sent = [r for r in sent if r > after_row and (upto is None or r <= upto)]
     kinds = f"t.name NOT IN ({','.join('?' * len(skip))}) AND " if skip else ""
     found: Dict[int, str] = {}
     for i in range(0, len(sent), 500):
@@ -839,10 +843,17 @@ def own_raw_texts(conn: sqlite3.Connection, properties: Dict[str, Any],
             f"SELECT e.row_id, e.text FROM {_FROM} WHERE {kinds}e.text IS NOT NULL AND "
             f"e.row_id IN ({','.join('?' * len(chunk))})", (*skip, *chunk)).fetchall())
     theirs = "".join(f"ifnull(e.{property_column(n)}, '') IN (?, '') AND " for n in properties)   # unset: everyone's
+    top = "" if upto is None else " AND e.row_id <= ?"
     found.update(conn.execute(
-        f"SELECT e.row_id, e.text FROM {_FROM} WHERE {theirs}{kinds}e.text IS NOT NULL AND e.row_id > ?",
-        (*properties.values(), *skip, after)).fetchall())
-    return [found[r] for r in sorted(found)]
+        f"SELECT e.row_id, e.text FROM {_FROM} WHERE {theirs}{kinds}e.text IS NOT NULL AND e.row_id > ?{top}",
+        (*properties.values(), *skip, max(after, after_row), *([] if upto is None else [upto]))).fetchall())
+    return [(r, found[r]) if rows else found[r] for r in sorted(found)]
+
+
+def raw_sent(conn: sqlite3.Connection, latest: Optional[Tuple[int, Optional[int]]]) -> List[int]:
+    """The rows the newest read of a conversation (`latest`: `latest_read`'s) sent verbatim, in its order; [] before
+    any read."""
+    return [r for r, _ in read_items(conn, latest[0]) if r is not None] if latest is not None else []
 
 
 def record_real_tokens(conn: sqlite3.Connection, read_id: int, tokens: int) -> bool:

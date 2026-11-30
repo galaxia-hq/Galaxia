@@ -1,0 +1,168 @@
+"""What agents do, handed to the context sources that watch it as it is stored (the view, DESIGN.md "Steps 16-21", 3.6:
+a source's `watches`): the log's rows of some types after a cursor, each read as AgentAPI's events read it -- a
+conversation's event into its parts through its harness's class (parts.py), a record by its payload, an answer's piece
+(`reply_part`) into the parts of the event it will be -- with what a reader of plain parts needs besides: the agent
+(its channel), its group, the folder it works in (the event's `cwd`, else the agent's newest known), its harness, and,
+for a result of a call that runs a script calling other tools (codex's code mode), those calls each with its own result
+(`script`: the harness's `script_results`).
+
+    Feed(home)                 one per host, its caches kept between reads
+      .dbs()                   the databases to follow: the home's one, else each group's own
+      .high(db)                the newest row of one
+      .read(db, after, types, limit) -> (events, the last row read)
+
+Each event: {db, row, type, at, agent, group, cwd, harness, properties, parts, payload (a record's), script?}."""
+
+import json
+import os
+import sqlite3
+import threading
+from typing import Dict, List, Optional, Sequence, Tuple
+
+from galaxia.agents import harnesses
+from galaxia.agents.state import records as agent_records
+from galaxia.agents.store import groups as store_groups, home as paths, log as agent_log, placement
+from galaxia.agents.view import parts as view_parts
+from galaxia.core.log import query
+
+KEPT_CALLS = 2000           # script calls kept per feed, for their results that come later
+
+
+class Feed:
+    def __init__(self, home: str):
+        self.home = home
+        self.lock = threading.Lock()
+        self.cwds: Dict[Tuple[str, str], Optional[str]] = {}
+        self.harnesses: Dict[Tuple[str, str], Optional[str]] = {}
+        self.scripts: Dict[str, dict] = {}            # a script call's part, by its id
+
+    def dbs(self) -> List[Tuple[str, Optional[str]]]:
+        """[(database, its group: None for the home's one)]."""
+        if paths.merged():
+            return [(paths.home_db(), None)]
+        return [(paths.db_path(g), g) for g in store_groups.gatherer_names() if os.path.exists(paths.db_path(g))]
+
+    @staticmethod
+    def _open(db: str) -> sqlite3.Connection:
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=8)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def high(self, db: str) -> int:
+        try:
+            conn = self._open(db)
+        except sqlite3.Error:
+            return 0
+        try:
+            return query.high_water(conn)
+        finally:
+            conn.close()
+
+    def belongs(self, group: str, channel: str) -> bool:
+        """Whether agent `channel` is of `group`: in the home's one database, its latest `group` record names it;
+        else it has an event in the group's own."""
+        db = paths.home_db() if paths.merged() else paths.db_path(group)
+        try:
+            conn = self._open(db)
+        except sqlite3.Error:
+            return False
+        try:
+            if paths.merged():
+                return placement.of(conn).groups.get(channel) == group
+            return conn.execute("SELECT 1 FROM events WHERE ifnull(p_channel, '') = ? LIMIT 1",
+                                (channel,)).fetchone() is not None
+        except sqlite3.Error:
+            return False
+        finally:
+            conn.close()
+
+    def read(self, db: str, group: Optional[str], after: int, types: Sequence[str], limit: int) -> Tuple[List[dict], int]:
+        try:
+            conn = self._open(db)
+        except sqlite3.Error:
+            return [], after
+        try:
+            ids = query.type_ids(conn, list(types))
+            names = {v: k for k, v in ids.items()}
+            if not ids:
+                return [], query.high_water(conn)
+            cols = query.columns(conn)
+            props = [c for c in cols if c.startswith("p_")]
+            marks = ", ".join("?" * len(ids))
+            rows = conn.execute(f"SELECT row_id, event_type_id, inserted_at, text, payload_json"
+                                f"{''.join(', ' + c for c in props)} FROM events WHERE row_id > ? AND event_type_id IN "
+                                f"({marks}) ORDER BY row_id LIMIT ?", (after, *ids.values(), limit)).fetchall()
+            last = rows[-1]["row_id"] if len(rows) >= limit else query.high_water(conn)
+            places = placement.of(conn) if group is None else None
+            out = []
+            for r in rows:
+                properties = {c[2:]: r[c] for c in props if r[c] is not None}
+                channel = str(properties.pop("channel", "") or "")
+                out.append(self._event(conn, db, r, names[r["event_type_id"]], channel, properties,
+                                       group if group is not None else (places.groups.get(channel) if places else None)))
+            return out, max(last, after)
+        finally:
+            conn.close()
+
+    def _cwd(self, conn, db: str, channel: str, given: Optional[str]) -> Optional[str]:
+        key = (db, channel)
+        with self.lock:
+            if given:
+                self.cwds[key] = given
+                return given
+            if key in self.cwds:
+                return self.cwds[key]
+        got = None
+        if channel and "p_cwd" in query.columns(conn):
+            r = conn.execute("SELECT p_cwd FROM events WHERE ifnull(p_channel, '') = ? AND p_cwd IS NOT NULL "
+                             "ORDER BY row_id DESC LIMIT 1", (channel,)).fetchone()
+            got = r[0] if r else None
+        with self.lock:
+            self.cwds[key] = got
+        return got
+
+    def _harness(self, conn, db: str, channel: str, typ: str, payload) -> Optional[str]:
+        key = (db, channel)
+        if typ == "model_call" and isinstance(payload, dict) and payload.get("harness"):
+            with self.lock:
+                self.harnesses[key] = payload["harness"]
+        with self.lock:
+            if key in self.harnesses:
+                return self.harnesses[key]
+        got = agent_records.harness_in(conn, channel) if channel else None
+        with self.lock:
+            self.harnesses[key] = got
+        return got
+
+    def _event(self, conn, db: str, r, typ: str, channel: str, properties: dict, group: Optional[str]) -> dict:
+        raw, text = r["payload_json"], r["text"]
+        record = typ in agent_log.RECORDS or typ in agent_log.APP_RECORDS or "." in typ
+        payload = agent_log.parsed(raw) if record else None
+        harness = self._harness(conn, db, channel, typ, payload)
+        parts = [] if record else view_parts.parts(typ, raw, text, None, harness, properties.get("kind"))
+        if typ == "reply_part" and isinstance(payload, dict):
+            parts = view_parts.parts(str(payload.get("type") or "?"), json.dumps(payload.get("payload")),
+                                     payload.get("text"), None, harness)
+        cwd = self._cwd(conn, db, channel, properties.get("cwd") if isinstance(properties.get("cwd"), str) else None)
+        out = {"db": db, "row": r["row_id"], "type": typ, "at": agent_log.seconds(r["inserted_at"]), "agent": channel,
+               "group": group, "cwd": cwd, "harness": harness, "properties": properties, "parts": parts,
+               "payload": payload}
+        rules = harnesses.get(harness or harnesses.DEFAULT)
+        for p in parts:
+            if p.get("kind") == "call" and p.get("calls") and p.get("id"):
+                with self.lock:
+                    self.scripts[p["id"]] = p
+                    while len(self.scripts) > KEPT_CALLS:
+                        self.scripts.pop(next(iter(self.scripts)))
+            elif p.get("kind") == "result" and p.get("id") and rules is not None:
+                with self.lock:
+                    call = self.scripts.get(p["id"])
+                if call is not None:
+                    inner, printed = rules.script_results(harnesses.ToolCall(call["id"], call.get("name") or "",
+                                                                             call.get("input")),
+                                                          (p.get("text") or "", bool(p.get("error"))))
+                    p["script"] = [{"id": iid, "name": name, "input": inp,
+                                    "result": None if got is None else {"text": got[0], "error": bool(got[1])}}
+                                   for iid, name, inp, got in inner or []]
+                    p["printed"] = printed
+        return out
