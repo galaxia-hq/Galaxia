@@ -15,8 +15,8 @@ on while it waits; recorded `ask_settled` (`moved_on`). A "No" that interrupts t
 
 A subclass gives:
     harness           the harness's rules (harness_kit.Harness)
-    ANSWERED, FILES   its keys in the hook server's `request.state`: where a call's (gatherer, channel, cwd) is kept
-                      for its answer, and (gatherer, channel, cwd, since) for the files the answer's calls touch
+    ANSWERED          its key in the hook server's `request.state`: where a call's (gatherer, channel, cwd) is kept
+                      for its answer
     answer_items      the harness's messages an answer's output items are (Claude Code's: one assistant message)
 and may override `overtaken` (an answer a later call has carried back already) and `side_answered`.
 
@@ -76,14 +76,13 @@ def process_ended(pid) -> Optional[bool]:
 class ProxyHook:
     harness: Harness
     ANSWERED = "answered"
-    FILES = "files"
     SESSION = "ag_session"           # its key in `request.state`: the call's (gatherer, channel), once known (`following`)
 
     #: How long the hook waits for ag to take a hang-up (`hung_up`): it answers at once, beside the reads.
     HUNG_UP_SECONDS = 5.0
 
-    def __init__(self, ag_clients, log: Callable[[str, str], None], files=None, sessions: Optional[SessionFiles] = ...):
-        self.ag_clients, self.log, self.files = ag_clients, log, files
+    def __init__(self, ag_clients, log: Callable[[str, str], None], sessions: Optional[SessionFiles] = ...):
+        self.ag_clients, self.log = ag_clients, log
         self.outbox = Outbox(ag_clients, log)        # every event it records: in order per channel, none lost to a lock
         self.sessions = SessionFiles(ag_clients, log, outbox=self.outbox) if sessions is ... else sessions
         self.adaptor = getattr(self, "adaptor", None)
@@ -241,8 +240,7 @@ class ProxyHook:
                    body: dict, preamble: list, since: float, adaptor=None, run: Optional[str] = None,
                    first: Optional[Callable[[dict], None]] = None) -> Tuple[Optional[list], dict]:
         """A turn's call of the session, read for by ag, the same for every harness: recorded before ag reads for it
-        (`calling`); its keys kept for its answer; the files its last answer's calls touched checked, and what came
-        since derived (`arrived`); its context read (`call_ag`), and -- from COUNT_FROM of the budget -- counted as the
+        (`calling`); its keys kept for its answer; what came since derived (`arrived`); its context read (`call_ag`), and -- from COUNT_FROM of the budget -- counted as the
         provider counts (`count`) and read again if over; the read kept (`kept`), and the counter started (`counting`).
         `items` is the harness's history, sent as `body[field]`; `adaptor`, this call's (else the hook's); `first`, what
         the call does with its first read's `out`, before it is counted. -> (the history to send, or None: the harness's
@@ -250,10 +248,6 @@ class ProxyHook:
         await self.calling(request, gatherer, channel, call)
         if isinstance(getattr(request, "state", None), dict):
             request.state[self.ANSWERED] = (gatherer, channel, cwd)
-            if self.files is not None:
-                request.state[self.FILES] = (gatherer, channel, cwd, since)
-        if self.files is not None:                         # the results of the last answer's calls: checked
-            self.files.arrived(gatherer, channel, cwd, items)
         self.arrived(gatherer, channel, items)
         client = self.ag_clients.client(gatherer)
 
@@ -357,7 +351,8 @@ class ProxyHook:
         answer_id = answer.get("response_id") or f"read{read_of(request)}"
         out = reply_parts(answer_id, events)
         if ended:
-            out.append(reply_end(answer_id, answer.get("status"), read_of(request)))
+            out.append(reply_end(answer_id, answer.get("status"), read_of(request),
+                                 getattr(request, "answer_started", None)))
         await self.recorded(gatherer, channel, out)
         if ended:                                         # what it asks the user, once the answer is whole
             body = getattr(request, "body", None)
@@ -434,26 +429,13 @@ class ProxyHook:
             return False
         return bool(await asyncio.to_thread(process_ended, pid))
 
-    async def before_end(self, request, status: int, answer: dict) -> None:
-        """The hook server's report, once the answer to one of the session's own calls is back whole and before the
-        harness has its end -- before it runs the tools the answer calls: the files they name, looked at as they are
-        (file_touches)."""
-        kept = (getattr(request, "state", None) or {}).get(self.FILES)
-        if kept is None or self.files is None or status != 200 or not isinstance(answer, dict) or answer.get("error"):
-            return
-        gatherer, channel, cwd, since = kept              # the answer's calls can't have run before it began
-        self.files.started(gatherer, channel, cwd, self.answer_items(answer.get("output_items") or []),
-                           getattr(request, "answer_started", None) or since)
-
     async def close(self) -> None:
-        """Let what is under way finish -- records, counts, file checks -- then stop every gatherer's server."""
+        """Let what is under way finish -- records, counts -- then stop every gatherer's server."""
         if self.under_way:
             await asyncio.gather(*list(self.under_way), return_exceptions=True)
         counter = getattr(self, "counter", None)
         if counter is not None:
             await counter.close()
-        if self.files is not None:
-            await self.files.close()
         if self.sessions is not None:
             await self.sessions.close()
         await self.outbox.close()

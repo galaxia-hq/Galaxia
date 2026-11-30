@@ -64,6 +64,11 @@ QUEUED = 10_000                     # inserts kept while no host is connected; p
 LINE_MAX = 64 << 20                 # the longest line read
 
 
+class NeedReset(Exception):
+    """What `before_call` raises when it is told what is new since an ask it knows nothing of (it started again since):
+    nothing is stored, and the next ask tells it the conversation's whole raw part (`reset`), from the same `since`."""
+
+
 class Call:
     """What a context source is asked before a model call (`before_call`)."""
 
@@ -339,8 +344,11 @@ class _Server:
             if op == "ping":
                 out: dict = {"pid": os.getpid()}
             elif op == "before_call" and role == "ask":
-                got = self.source.before_call(Call(msg.get("call") or {}))
-                out = {"events": [e for e in (got or []) if isinstance(e, dict)]}
+                try:
+                    got = self.source.before_call(Call(msg.get("call") or {}))
+                    out = {"events": [e for e in (got or []) if isinstance(e, dict)]}
+                except NeedReset:
+                    out = {"events": [], "reset": True}
             elif op == "watched" and role == "host":
                 events = [e for e in msg.get("events") or [] if isinstance(e, dict)]
                 self.watch_q.put(events)

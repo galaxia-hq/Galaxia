@@ -113,7 +113,7 @@ class Link:
 class _Asked:
     """One ask under way (module doc)."""
     __slots__ = ("source", "group", "manager", "mark", "at", "start", "last", "kept", "event", "answer", "took",
-                 "state")
+                 "state", "since")
 
     def __init__(self, source, group, manager, mark, at, start, last, kept, waited: bool):
         self.source, self.group, self.manager, self.mark = source, group, manager, mark
@@ -122,6 +122,7 @@ class _Asked:
         self.answer: Optional[dict] = None
         self.took = 0.0
         self.state = WAITING if waited else LATE
+        self.since = None
 
 
 class Asker:
@@ -167,10 +168,9 @@ class Asker:
             self._look()
             if not self.records:
                 return []
-            cfg = self.configs.get(gatherer)
-            if cfg is None:
-                cfg = self.configs[gatherer] = found.group_config(gatherer)
-            names = found.on_in(cfg, self.sources)
+            if gatherer not in self.configs:
+                self.configs[gatherer] = found.group_config(gatherer)
+            names = found.on_in(self.configs[gatherer], self.sources)
             return [(self.sources[n], self.records[n]) for n in names
                     if n in self.records and self.sources[n].before_call]
 
@@ -211,6 +211,7 @@ class Asker:
                 call.update(texts=texts, reset=reset or kept is None)
                 start, last = raw.start, high
             a = _Asked(source, gatherer, manager, mark, time.time(), start, last, count, waited)
+            a.since = since
             call["asked"] = a.at
             with self.lock:
                 self.under_way[mark] = a
@@ -273,12 +274,16 @@ class Asker:
             if self.under_way.get(a.mark) is a:
                 del self.under_way[a.mark]
         msg = a.answer or {}
-        ms = f"{a.took * 1000:.0f} ms"
+        ms = f"{a.took * 1000:.1f} ms"
         if "error" in msg or not msg.get("ok"):
             self.log(a.group, f"source {a.source.name}: {msg.get('error') or 'no answer'} after {ms}: skipped")
             return 0
-        events = [e for e in msg.get("events") or [] if isinstance(e, dict)]
         conn = a.manager._conn(a.group)
+        if msg.get("reset"):                             # it knows nothing of what it was last told: told all of it
+            marks.keep(conn, a.mark, a.since if a.since is not None else a.at, None, None, None)   # next, from the
+            self.log(a.group, f"source {a.source.name}: asks to be told the whole conversation: next call")  # same since
+            return 0
+        events = [e for e in msg.get("events") or [] if isinstance(e, dict)]
         stored = insert(a.manager, conn, a.group, a.source, events, self.log)
         marks.keep(conn, a.mark, a.at, a.start, a.last, a.kept)
         late = "" if a.took <= DEADLINE else ", late: for the next call"

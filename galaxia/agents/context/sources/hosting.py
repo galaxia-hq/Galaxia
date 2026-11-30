@@ -10,11 +10,12 @@ record in run/ says). For each, a thread of the host's:
                       which ask it before calls (asking.py)
     its connection    the host's, as "host": what it asks up it answered -- `events.insert {events, group}` checked
                       (types it declares; a group it is on; an event naming an agent, one of that group) and passed to
-                      the log service (core's writes), `events.query` (rows of its `watches` types after a row, as
-                      `watched` hands them), `log`
+                      the log service (core's writes), `events.query` (rows of its `watches` types after a row, or one
+                      agent's newest before a row, as `watched` hands them), `log`
     its watches       the log's new rows of the types it watches, read through the view (`read`: view/watched.py) and
                       handed to it in batches (`watched`), oldest first, from where it says it has taken them to (a
-                      restart catches up from there, at most CATCH_UP rows back; a first run from now)
+                      restart catches up from there, at most CATCH_UP seconds back; a first run from FIRST_CATCH_UP
+                      seconds back: each found by a few lookups by row, whatever the log's size)
     its crashes       three restarts in a minute: stopped, and its record says it is off (and why); the workers skip it
                       from then on. Said in the agent service's log, as is each start.
 
@@ -38,7 +39,11 @@ PROTOCOL = "1.5"
 CRASHES, CRASH_SPAN = 3, 60.0       # restarts within the span that turn a source off
 CONNECT_AGAIN = 0.5                 # seconds between tries to reach a source
 BATCH = 500                         # rows of the watched types a `watched` hands at most
-CATCH_UP = 200_000                  # rows of the log a source started again is caught up on, at most
+CATCH_UP = 600.0                    # seconds of the log a source started again is caught up on, at most: what came
+                                    # longer ago than this is not handed (the files have changed since; a check of a
+                                    # call that old finds nothing the call did)
+FIRST_CATCH_UP = 120.0              # seconds of the log a source's first run is handed (what came just before it: the
+                                    # results of calls the processes it takes over from may not have finished with)
 LOOK = 1.0                          # seconds between looks for new rows besides the log's feed (and at its crashes)
 STOP_WAIT = 5.0
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
@@ -189,9 +194,8 @@ class SourceHost:
         after = hello.get("after") if isinstance(hello.get("after"), dict) else {}
         self.cursors = {}
         for db, _ in self.h.feed.dbs():
-            high = self.h.feed.high(db)
             kept = after.get(db) if isinstance(after.get(db), int) else None
-            self.cursors[db] = high if kept is None else max(kept, high - CATCH_UP)
+            self.cursors[db] = max(kept or 0, self.h.feed.row_since(db, FIRST_CATCH_UP if kept is None else CATCH_UP))
         return c
 
     def run(self) -> None:
@@ -275,11 +279,18 @@ class SourceHost:
         return self.h.writes().insert(group, events, tag={"gatherer": group})
 
     def _query(self, msg: dict) -> dict:
+        """Rows of its watched types as `watched` hands them: after a row (`after`), or one agent's newest before a
+        row (`agent`, `before`), of a database of the home's (`db`: the one a handed event names)."""
         types = [t for t in msg.get("types") or self.s.watches if t in self.s.watches]
-        db = msg.get("db") or (self.h.feed.dbs()[0][0] if self.h.feed.dbs() else "")
-        group = dict(self.h.feed.dbs()).get(db)
-        after = int(msg.get("after") or 0)
-        events, last = self.h.feed.read(db, group, after, types, min(int(msg.get("limit") or BATCH), BATCH))
+        dbs = dict(self.h.feed.dbs())
+        db = msg.get("db") or next(iter(dbs), "")
+        if db not in dbs:
+            raise PermissionError(f"{db}: no database of the home's")
+        limit = min(int(msg.get("limit") or BATCH), BATCH)
+        if msg.get("agent"):
+            return {"events": self.h.feed.read_before(db, dbs[db], str(msg["agent"]), int(msg.get("before") or 0),
+                                                      types, limit)}
+        events, last = self.h.feed.read(db, dbs[db], int(msg.get("after") or 0), types, limit)
         return {"events": events, "next": last}
 
     # -- its watches

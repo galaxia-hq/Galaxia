@@ -1,0 +1,27 @@
+# File activity: which files agents' calls read and changed, found on disk as they ran, and the change notices before
+# each model call (DESIGN.md "Steps 16-21", 3.6 and 3.7; step 20). Shipped with Galaxia (apps/: the installer's
+# finding.SHIPPED), first party, no panel: its context source is run by the agent layer -- a process of the
+# supervisor's, the agent service its host -- not by the platform. What it records (`file_touched`, one per call and
+# file) is read through the agents' view: Chat's Files view, the Files app's "changed lately", LaTeX's who-changed,
+# `galaxia actors who`. Its rules are galaxia/utils/files/'s (rules.json: what is left out or marked).
+name = "file_activity"
+label = "File activity"
+version = "1"
+description = "which files agents' calls read and changed, and notices of the files a conversation names changed on disk"
+galaxia = "1.5"
+access = "group"
+on_task = "no"
+
+[capabilities]
+context = true
+transcript = true
+files = true
+reads = ["model_call", "reply_part", "reply_end", "tool_call", "tool_output", "file_touched"]
+
+[context_source]
+entry = "file_activity.source:FileActivity"
+outputs = ["environment_update", "file_touched"]
+before_call = true
+texts = true
+watches = ["model_call", "reply_part", "reply_end", "tool_call", "tool_output", "file_touched"]
+default = "on"

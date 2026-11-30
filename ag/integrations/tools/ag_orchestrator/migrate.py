@@ -9,7 +9,7 @@ It asks ag's server for what the old tables kept (its `old_tables`) and inserts 
 
     _recaps        recap          {text}                   a channel's, unless it has a `recap` record
     _names         name           {text, by}               a channel's, unless it has a `name` record
-    _touches       file_touched   as the hook records one (file_touches' `touched`): the same id, never stored twice
+    _touches       file_touched   as the hook recorded one (galaxia/utils/files/touches.py's `record`): the same id, never stored twice
     _pending       reply_part, and its answer's reply_end  a channel's, unless it has a `reply_part` record
     _reads.error   call_failed    {status, error}          by its read, as the hook records one (`failed:<read_id>`)
     _reads.answered_at  reply_end  {}                      a channel's newest answer, when it came: its latest
@@ -34,7 +34,7 @@ from galaxia.agents.harnesses.codex.facts import SHAPES as CODEX_SHAPES
 
 from ag.integrations.tools.ag_connection.ag_client import AgClient, home
 from .adaptor import CHANNEL
-from .file_touches import touched
+from galaxia.utils.files.touches import record as touched
 from .records import HARNESS, MODEL_CALL, NAME, RECAP, RECORDS, REPLY_PART, call_failed, reply_end, reply_parts
 
 DONE = "records"            # the copy's name in the gatherer (the server's `migrated`)

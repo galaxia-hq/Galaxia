@@ -1,25 +1,18 @@
-"""What a session's tool calls did to files, found on disk as they run (ag/integrations/tools/
-file_touches/): the command parser's reading of a call, the checks against the disk, the watcher
-(on the system the tests run on: FSEvents on macOS, inotify on Linux), the store, and the whole of
-it through the Claude Code and codex hooks, on real files in a folder of the test's own."""
-import asyncio
+"""A tool call's files (galaxia/utils/files/): the command parser's reading of a call, the checks against the disk
+(touches.py), the watcher (on the system the tests run on: FSEvents on macOS, inotify on Linux) and the rules
+(rules.json), on real files in a folder of the test's own. The whole of it, as the file activity app runs it on the
+agents' calls: tests/test_file_activity.py."""
 import json
 import os
-import sqlite3
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
-from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag.integrations.tools.ag_orchestrator.file_touches import Files, check as ck  # noqa: E402
-from galaxia.utils.files import watch  # noqa: E402
-from ag.integrations.tools.ag_orchestrator.file_touches.calls import calls_in, last_results, results_in  # noqa: E402
-from ag.integrations.tools.ag_orchestrator.file_touches.calls import opened  # noqa: E402
-from galaxia.agents import harnesses  # noqa: E402
+from galaxia.utils.files import rules, touches as ck, watch  # noqa: E402
 from galaxia.agents.harnesses.claude.facts import tool_call  # noqa: E402
 from galaxia.utils.files.shell import (  # noqa: E402
     opened_script, script_calls, script_output, script_prints_result, shell_changes, shell_reads, read_only)
@@ -216,42 +209,24 @@ class CheckTest(unittest.TestCase):
         loose = self.p("loose.txt")                                             # one holding repositories: not theirs
         self.assertEqual(self.unnamed_of("cd .. && sqlite3 db 'select 1'", mine, [loose, out, other]), {"loose.txt": "created"})
 
-    def test_ag_s_own_writes_in_its_home_are_not_a_call_s_change(self):
-        home = os.path.join(self.d, "aghome")
-        os.makedirs(home)
-        db, notes = os.path.join(home, "context.db"), os.path.join(home, "notes.txt")
+    def test_galaxia_s_own_writes_in_its_home_are_not_a_call_s_change(self):
+        home = os.path.join(self.d, "ghome")
+        os.makedirs(os.path.join(home, "ag"))
+        db, notes = os.path.join(home, "ag", "context.db"), os.path.join(home, "notes.txt")
         write(db, "rows\n")
         write(notes, "old\n")
-        saved = os.environ.get("AG_HOME")
-        os.environ["AG_HOME"] = home
-        self.addCleanup(lambda: os.environ.pop("AG_HOME") if saved is None else os.environ.__setitem__("AG_HOME", saved))
+        saved = os.environ.get("GALAXIA_HOME")
+        os.environ["GALAXIA_HOME"] = home
+        self.addCleanup(lambda: os.environ.pop("GALAXIA_HOME") if saved is None else
+                        os.environ.__setitem__("GALAXIA_HOME", saved))
 
-        def change():                                                          # ag writes its database as the calls run
+        def change():                                                     # Galaxia writes its database as calls run
             write(db, "rows\nmore rows\n")
             write(notes, "new\n")
         got = self.run_calls(("q", "Bash", {"command": f"sqlite3 {db} 'SELECT 1' || true"}),
                              ("w", "Bash", {"command": f"echo new > {notes}"}), change=change, watched={db: "modified"})
         self.assertEqual({k for k in got if k[1] == "context.db"}, set())       # a query names it: not an edit of it
         self.assertIn(("w", "notes.txt", "modified"), got)                     # a command that says it writes there: is
-
-    def test_the_messages_calls_and_results_whichever_harness(self):
-        claude = [{"role": "user", "content": "go"},
-                  {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "ls"}}]},
-                  {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": [{"type": "text", "text": "a"}]}]}]
-        seen = lambda calls: {i: (c.name, c.input, c.view["shape"], c.view.get("command")) for i, c in calls.items()}  # noqa: E731
-        self.assertEqual((seen(calls_in(claude)), results_in(claude), last_results(claude)),
-                         ({"t1": ("Bash", {"command": "ls"}, "shell", "ls")}, {"t1": ("a", False)}, ["t1"]))
-        codex = [{"type": "function_call", "call_id": "c1", "name": "exec_command", "arguments": '{"cmd": "ls"}'},
-                 {"type": "function_call_output", "call_id": "c1", "output": "a"}]
-        self.assertEqual((seen(calls_in(codex)), results_in(codex), last_results(codex)),     # its harness's, unnamed
-                         ({"c1": ("exec_command", {"cmd": "ls"}, "shell", "ls")}, {"c1": ("a", False)}, ["c1"]))
-        ran = [{"type": "function_call", "call_id": "c1", "name": "exec_command", "arguments": '{"cmd": "ls"}'},
-               {"type": "function_call_output", "call_id": "c1",
-                "output": "Chunk ID: 1\nWall time: 0.1 seconds\nProcess exited with code 0\nOutput:\nx\n"}]
-        self.assertEqual(results_in(ran), {"c1": ("x\n", False)})               # as the command printed it
-        said = [{"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "ls"}}]},
-                {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": "x\nShell cwd was reset to /r"}]}]
-        self.assertEqual(results_in(said, harnesses.get("claude")), {"t": ("x", False)})
 
 
 def until(test, timeout=5.0):
@@ -350,124 +325,6 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(until(lambda: w.between(t0, time.time())), {f: "created"})
 
 
-class Server:
-    """The context manager's server, as the hooks see it: answers what it is asked, recording it."""
-
-    def __init__(self):
-        self.asked = []
-
-    async def request(self, op, body=None, timeout=None):
-        touched = [e for e in (body or {}).get("events") or [] if e.get("type") == "file_touched"] if op == "insert" else []
-        if touched:                                    # what the hook records of each call, as the touches it found
-            assert body.get("lane") == "records" and all(e["properties"]["call_id"] == e["payload"]["call"] for e in touched)
-            self.asked.append(("touches", {"session": body["properties"]["channel"], "touches": [
-                {"call_id": e["payload"]["call"], **{k: e["payload"][k] for k in ("path", "how", "checked", "named", "detail")}}
-                for e in touched]}))
-            return {"rows": [1] * len(touched)}
-        if op == "insert":                             # the hook's other records (its model calls): not what is checked here
-            return {"rows": [None] * len(body["events"])}
-        self.asked.append((op, body))
-        if op == "rewrite":
-            return {"context": body["events"], "note": "ok", "read_id": len(self.asked), "basis": None}
-        return {}
-
-    async def stop(self):
-        pass
-
-
-class HookTest(unittest.TestCase):
-    """Two calls of a session through each hook: the answer's calls run between them, on real files."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.d = os.path.realpath(self.tmp.name)
-        write(os.path.join(self.d, "a.py"), "x = 1\nfoo()\n")
-        write(os.path.join(self.d, "b.py"), "z = 3\n")
-        script = "p = 'b.py'; s = open(p).read(); open(p, 'w').write(s.replace('z = 3', 'z = 4'))"
-        self.commands = ["grep -n foo a.py; date", f"{sys.executable} -c \"{script}\""]
-
-    def session(self, hook, first, answer, second):
-        """`first` through the hook, `answer` back, its commands run, then `second` (with their results)."""
-        from ag.integrations.tools.ag_connection.ag_client import AgClient  # noqa: F401 - the hooks' own import
-        from ag.integrations.tools.hook_server.trace import response_of
-
-        def req(body, headers):
-            return SimpleNamespace(method="POST", path=body.pop("_path"), label="g", limit=None, state={}, upstream=None,
-                                   headers=headers, body=body)
-
-        async def go():
-            r1 = req(first, self.headers)
-            await hook(r1)
-            await asyncio.sleep(0.1)                     # the model, before its answer begins to come back
-            r1.answer_started = time.time()
-            got = response_of(answer)
-            await hook.before_end(r1, 200, got)
-            await hook.answered(r1, 200, got)
-            outputs = [sh(c, self.d) for c in self.commands]
-            await hook(req(second(outputs), self.headers))
-            await hook.close()
-        asyncio.run(go())
-
-    def touches(self, server):
-        sent = [b for op, b in server.asked if op == "touches"]
-        self.assertEqual(len(sent), 1)
-        return {(t["call_id"], os.path.basename(t["path"]), t["how"]): t for t in sent[0]["touches"]}
-
-    def test_claude_code(self):
-        from galaxia.agents.harnesses.claude import hook as claude_ag
-        from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients
-        server = Server()
-        hook = claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda g: server), log=lambda g, l: None, count="off")
-        self.headers = {"X-Claude-Code-Session-Id": "s"}
-        ask = {"role": "user", "content": [{"type": "text", "text": f"Primary working directory: {self.d}"},
-                                           {"type": "text", "text": "fix it"}]}
-        uses = [{"type": "tool_use", "id": f"t{i}", "name": "Bash", "input": {"command": c}} for i, c in enumerate(self.commands)]
-        events = [{"type": "message_start", "message": {"id": "m1", "role": "assistant", "content": [], "usage": {}}}]
-        for i, u in enumerate(uses):
-            events += [{"type": "content_block_start", "index": i, "content_block": dict(u, input={})},
-                       {"type": "content_block_delta", "index": i, "delta": {"type": "input_json_delta",
-                                                                              "partial_json": json.dumps(u["input"])}},
-                       {"type": "content_block_stop", "index": i}]
-        events += [{"type": "message_delta", "delta": {"stop_reason": "tool_use"}}, {"type": "message_stop"}]
-        answer = "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events).encode()
-        body = lambda messages: {"_path": "/v1/messages", "model": "m", "tools": [{"name": "Bash"}], "messages": messages}  # noqa: E731
-        self.session(hook, body([ask]), answer, lambda outs: body([ask, {"role": "assistant", "content": uses}, {
-            "role": "user", "content": [{"type": "tool_result", "tool_use_id": u["id"], "content": o}
-                                        for u, o in zip(uses, outs)]}]))
-        got = self.touches(server)
-        self.assertEqual(set(got), {("t0", "a.py", "hit"), ("t1", "b.py", "modified")})
-        self.assertEqual(got["t0", "a.py", "hit"]["detail"], {"hits": [[2, "foo()"]]})
-        self.assertEqual(got["t1", "b.py", "modified"]["detail"]["hunks"][0]["new"], ["z = 4"])
-
-    def test_codex(self):
-        from galaxia.agents.harnesses.codex import hook as codex_ag
-        from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients
-        server = Server()
-        hook = codex_ag.CodexContextManager(ag_clients=AgClients(lambda g: server), log=lambda g, l: None)
-        self.headers = {"session-id": "th"}
-        ask = {"type": "message", "role": "user", "content": [{"type": "input_text", "text": f"<environment_context><cwd>{self.d}</cwd></environment_context>"}]}
-        fcs = [{"type": "function_call", "call_id": f"c{i}", "name": "exec_command", "arguments": json.dumps({"cmd": c})}
-               for i, c in enumerate(self.commands)]
-        events = [{"type": "response.output_item.done", "item": f} for f in fcs] + \
-                 [{"type": "response.completed", "response": {"id": "r1", "status": "completed", "output": fcs}}]
-        answer = "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events).encode()
-        body = lambda items: {"_path": "/v1/responses", "model": "m", "input": items}  # noqa: E731
-        self.session(hook, body([ask]), answer, lambda outs: body([ask] + fcs + [
-            {"type": "function_call_output", "call_id": f["call_id"], "output": f"Wall time: 0.1 seconds\nOutput:\n{o}"}
-            for f, o in zip(fcs, outs)]))
-        got = self.touches(server)
-        self.assertEqual(set(got), {("c0", "a.py", "hit"), ("c1", "b.py", "modified")})
-
-    def test_off(self):
-        from galaxia.agents.harnesses.claude import hook as claude_ag
-        from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients
-        hook = claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda g: Server()), log=lambda g, l: None, files="off")
-        self.assertIsNone(hook.files)
-        with self.assertRaises(ValueError):
-            claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda g: Server()), files="maybe")
-
-
 class CodeModeTest(unittest.TestCase):
     """Codex's code mode: one `exec` call whose JavaScript script makes the calls that touch files."""
 
@@ -504,134 +361,30 @@ class CodeModeTest(unittest.TestCase):
         self.assertEqual(opened_script("c4", SCRIPT), [("c4", "exec_command", script_calls(SCRIPT)[0][1], None)])
         self.assertEqual(opened_script("c5", "text(1)", done), [])
 
-    def test_a_script_in_a_turn_is_its_calls(self):
-        items = [{"type": "custom_tool_call", "call_id": "c1", "name": "exec", "input": SCRIPT},
-                 {"type": "custom_tool_call_output", "call_id": "c1", "output": SCRIPT_OUT},
-                 {"type": "function_call", "call_id": "f1", "name": "exec_command", "arguments": json.dumps({"cmd": "ls"})},
-                 {"type": "function_call_output", "call_id": "f1", "output": "a"}]
-        calls, results = opened(calls_in(items), results_in(items), harnesses.get("codex"))
-        self.assertEqual({k: (v.name, v.view["shape"]) for k, v in calls.items()},
-                         {"c1": ("exec_command", "shell"), "f1": ("exec_command", "shell")})
-        self.assertEqual(results["c1"], ("two\n", False))                    # the output under codex's head
-        self.assertEqual(results["f1"], ("a", False))
 
-    def test_a_file_a_script_creates_and_changes_is_found_on_disk(self):
-        server = Server()
-        files = Files(SimpleNamespace(client=lambda g: server), log=lambda g, l: None, watcher=None)
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        d = os.path.realpath(tmp.name)
-        call = {"type": "custom_tool_call", "call_id": "c1", "name": "exec", "input": SCRIPT}
+class RulesTest(unittest.TestCase):
+    """rules.json: the one list of what is left out or marked (the user's choice 2: Galaxia's home, ~/.claude and
+    ~/.codex left out unless a call says it writes the file)."""
 
-        async def go():
-            files.started("g", "s", d, [call])
-            sh("printf 'one\\n' > notes.txt && printf 'two\\n' > notes.txt && cat notes.txt", d)
-            files.arrived("g", "s", d, [call, {"type": "custom_tool_call_output", "call_id": "c1", "output": SCRIPT_OUT}])
-            await files.close()
-        asyncio.run(go())
-        (op, body), = server.asked
-        got = {(t["call_id"], os.path.basename(t["path"]), t["how"]) for t in body["touches"] if t.get("path")}
-        self.assertIn(("c1", "notes.txt", "created"), got)
+    def test_what_is_left_out_always_and_what_is_marked(self):
+        home = os.path.expanduser("~")
+        self.assertTrue(rules.skipped(os.path.join(home, "w", ".git", "index")))
+        self.assertTrue(rules.skipped(os.path.join(home, "w", "node_modules", "x", "a.js")))
+        self.assertTrue(rules.skipped("/w/__pycache__/a.pyc"))
+        self.assertFalse(rules.skipped("/w/src/a.py"))
+        self.assertEqual(watch.skipped("/w/.venv/x/a.py"), True)
+        self.assertTrue(rules.temporary("/tmp/x/a.py"))
+        self.assertTrue(rules.temporary(os.path.join(tempfile.gettempdir(), "a.py")))
+        self.assertFalse(rules.temporary("/w/a.py"))
 
-
-class FilesTrackerTest(unittest.TestCase):
-    def test_a_call_run_as_the_answer_streamed_in_and_another_in_the_same_file(self):
-        """As Claude Code did live: its Edit ran before the answer ended (before the look at its file),
-        then a sed in the same answer changed another line of the file."""
-        server = Server()
-        files = Files(SimpleNamespace(client=lambda g: server), log=lambda g, l: None, watcher=None)
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        d = os.path.realpath(tmp.name)
-        f = os.path.join(d, "shapes.py")
-        write(f, "def area(w, h):\n    return w * h\n\n\ndef perimeter(w, h):\n    return 2 * (w + h)\n")
-        files.seen[f] = ["def area(w, h):", "    return w * h", "", "", "def perimeter(w, h):", "    return 2 * (w + h)"]
-        edit = {"type": "tool_use", "id": "e", "name": "Edit", "input": {"file_path": f, "old_string": "return w * h",
-                                                                           "new_string": "return h * w"}}
-        sed = {"type": "tool_use", "id": "s", "name": "Bash", "input": {"command": "sed -i.bak 's/2 \\* (w + h)/(w + h) * 2/' shapes.py"}}
-
-        async def go():
-            began = time.time() - 0.5
-            time.sleep(0.05)
-            with open(f) as fh:
-                text = fh.read()
-            write(f, text.replace("return w * h", "return h * w"))                 # the Edit, as the answer streams in
-            files.started("g", "c", d, [{"role": "assistant", "content": [edit, sed]}],   # the answer's end, as the
-                          since=began)                                                 # hook gives it: looked at
-            sh("sed -i.bak 's/2 \\* (w + h)/(w + h) * 2/' shapes.py", d)          # Claude Code runs the sed
-            files.arrived("g", "c", d, [{"role": "assistant", "content": [edit, sed]}, {"role": "user", "content": [
-                {"type": "tool_result", "tool_use_id": "e", "content": "ok"}, {"type": "tool_result", "tool_use_id": "s", "content": ""}]}])
-            await files.close()
-        asyncio.run(go())
-        (op, body), = server.asked
-        got = {(t["call_id"], os.path.basename(t["path"])): t["detail"] for t in body["touches"] if t.get("path")}
-        self.assertEqual([(h["at"], h["new"]) for h in got["e", "shapes.py"]["hunks"]], [(2, ["    return h * w"])])
-        self.assertEqual([(h["at"], h["new"]) for h in got["s", "shapes.py"]["hunks"]], [(6, ["    return (w + h) * 2"])])
-
-    def test_results_that_come_before_their_answer_s_end_are_checked_against_it(self):
-        """As codex did live: it runs a call as soon as the answer streams it, and its next call (the results)
-        comes while the hook is still at the answer's end. The results wait for that answer; a file the NEXT
-        answer's call creates is that call's, not the one before's (as it was: it took the earlier window)."""
-
-        class Watched:                               # what the watcher reported, each change at its time
-            def __init__(self):
-                self.changes = []
-
-            def watch(self, cwd):
-                pass
-
-            def between(self, t0, t1):
-                return {p: how for when, p, how in self.changes if t0 <= when <= t1}
-
-            def close(self):
-                pass
-
-        server, seen = Server(), Watched()
-        files = Files(SimpleNamespace(client=lambda g: server), log=lambda g, l: None, watcher=seen)
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        d = os.path.realpath(tmp.name)
-        shell = lambda cid, cmd: {"type": "function_call", "call_id": cid, "name": "exec_command", "arguments": json.dumps({"cmd": cmd})}
-        out = lambda cid: {"type": "function_call_output", "call_id": cid, "output": "Process exited with code 0"}
-        b, c = shell("b1", "printf 'x' > x.txt"), shell("c1", "printf 'y' > y.txt")
-
-        async def go():
-            began = time.time()
-            sh("printf 'x' > x.txt", d)                                      # b1, run as answer B streamed it in
-            seen.changes.append((began + 0.01, os.path.join(d, "x.txt"), "created"))
-            files.arrived("g", "s", d, [b, out("b1")])                       # its results, before B's end
-            arrived = time.time()
-            seen.changes.append((arrived + 0.5, os.path.join(d, "y.txt"), "created"))   # c1, answer C's, later
-            files.started("g", "s", d, [b], since=began)                     # B's end, at last
-            await asyncio.sleep(0.6)
-            sh("printf 'y' > y.txt", d)
-            files.arrived("g", "s", d, [b, out("b1"), c, out("c1")])         # C's results, again before its end
-            files.started("g", "s", d, [c], since=arrived + 0.4)
-            await files.close()
-        asyncio.run(go())
-        got = {(t["call_id"], os.path.basename(t["path"]), t["how"]) for _, body in server.asked for t in body["touches"]
-               if t.get("path")}
-        self.assertIn(("b1", "x.txt", "created"), got)
-        self.assertIn(("c1", "y.txt", "created"), got)
-        self.assertNotIn("y.txt", {p for cid, p, how in got if cid == "b1"})
-
-    def test_a_call_whose_answer_was_not_seen_end_is_checked_for_what_it_read(self):
-        server = Server()
-        files = Files(SimpleNamespace(client=lambda g: server), log=lambda g, l: None, watcher=None)
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        d = os.path.realpath(tmp.name)
-        write(os.path.join(d, "a.py"), "x\n")
-        messages = [{"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Read",
-                                                       "input": {"file_path": os.path.join(d, "a.py")}}]},
-                    {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": "1\tx"}]}]
-
-        async def go():
-            files.arrived("g", "s", d, messages)
-            await files.close()
-        asyncio.run(go())
-        (op, body), = server.asked
-        self.assertEqual([(t["how"], t["checked"]) for t in body["touches"]], [("read", True)])
+    def test_galaxia_s_home_and_the_harnesses_folders_are_left_out_unless_written(self):
+        home = os.path.expanduser("~")
+        g = os.path.join(tempfile.gettempdir(), "a-galaxia-home")
+        for path in (os.path.join(g, "ag", "context.db"), os.path.join(g, "galaxia.db"),
+                     os.path.join(home, ".claude", "projects", "x", "s.jsonl"), os.path.join(home, ".codex", "a.jsonl")):
+            self.assertTrue(rules.unless_written(path, g), path)
+        self.assertFalse(rules.unless_written(os.path.join(home, "w", "a.py"), g))
+        self.assertFalse(rules.unless_written(os.path.join(home, ".claude-not", "a"), g))
 
 
 if __name__ == "__main__":

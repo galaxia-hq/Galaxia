@@ -58,9 +58,8 @@ the context manager could not answer, or its context is codex's input as it
 was. Options (given by the hook server's --option): `adaptor`, the adaptor
 class as `module:Class`; `cwd`, the working directory when a request states
 none; `factory` and `path` (paths joined by the OS's path separator), handed
-to each gatherer's server; `files`, "on" (the default) or "off": what each of the
-thread's tool calls did to files, found on disk as they run and kept in the gatherer
-for the platform's Files view -- as the Claude Code hook does (its Files). From each of the thread's own turns on,
+to each gatherer's server; `files`, "on" or "off", taken and not used: what each of the
+thread's tool calls did to files is the file activity app's (apps/file_activity/). From each of the thread's own turns on,
 codex's rollout of it is followed, and what it says recorded as events of the thread (galaxia.agents.harnesses.codex.facts's Rollout;
 session_files.py) -- as the Claude Code hook does its record.
 
@@ -142,7 +141,6 @@ from ag.integrations.tools.ag_connection.ag_client import AgClient
 from ag.integrations.tools.ag_orchestrator.adaptor import CHANNEL, Adaptor, load_adaptor
 from ag.integrations.tools.ag_orchestrator.call_ag import call_ag, preamble_of, read_of
 from ag.integrations.tools.ag_orchestrator.proxy_hook import ProxyHook
-from ag.integrations.tools.ag_orchestrator.file_touches import Files
 from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients
 from .adaptor import CodexAdaptor
 
@@ -269,7 +267,7 @@ class CodexContextManager(ProxyHook):
         ag_clients = ag_clients or AgClients(lambda gatherer: AgClient("codex", args=args))
         if files not in ("on", "off"):
             raise ValueError(f"files: {files!r}, not on or off")
-        super().__init__(ag_clients, log, Files(ag_clients, log, harness=self.harness) if files == "on" else None)
+        super().__init__(ag_clients, log)
         self.cwd = cwd
         self.adaptor = load_adaptor(adaptor) if isinstance(adaptor, str) else (adaptor or CodexAdaptor())
         if count not in ("on", "check", "off"):

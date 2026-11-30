@@ -12,9 +12,10 @@ folders, and a file another actor changed in its own folder, while this call ran
 A shell command that only reads (galaxia.utils.files.shell.read_only: `ls`, `cat`, `git log`, `curl` with no output
 file, ...) changed nothing, named or not: a file that changed while it ran -- a sync's write (Dropbox), another
 program's -- was changed by something else, and is not the command's.
-A change to a file in ag's home (AG_HOME, ~/.ag: its databases, its logs) is ag's own -- it writes them
-as the calls run, a gatherer's database at every model call -- and is left out, unless a call says it
-writes the file: `sqlite3 ~/.ag/.../context.db "SELECT ..."` is not an edit of it.
+A change to a file in Galaxia's home (its databases, its logs), ~/.claude or ~/.codex (a harness's transcripts and
+memory) is theirs -- written as the calls run -- and is left out, unless a call says it writes the file (rules.json's
+`unless_written`; the user's choice 2): `sqlite3 ~/.galaxia/ag/context.db "SELECT ..."` is not an edit of it, a memory
+file written by name is.
 
 A read is found by reading the call's output (galaxia/utils/files/shell.py), and kept only where the file says so:
 a path is kept when it is a file; a line shown as line 12 of a file, when line 12 of the file is that
@@ -37,10 +38,42 @@ import re
 import shlex
 from typing import Dict, Iterable, List, Optional, Tuple
 
-from ag.integrations.tools.ag_connection.ag_client import home
-from galaxia.agents.harnesses import Action, Shape, ToolCall
+from dataclasses import dataclass, field
+from typing import Any
+
+from galaxia.utils.files import rules
 from galaxia.utils.files.shell import (GLOB, GREP_PATH_LINE, READ_LINE, _expand, _patch_files, _path, _resolve, _simple_commands,
                        read_only, shell_changes, shell_reads)
+
+
+class Shape:
+    """How a call is shown (its view's `shape`), as every harness's rules say it (the agent layer's harnesses' Shape)."""
+    READ, WRITE, EDIT, PATCH, SHELL, SEARCH = "read", "write", "edit", "patch", "shell", "search"
+
+
+class Action:
+    """What a call does (its `action`), as every harness's rules say it (the agent layer's harnesses' Action)."""
+    DELEGATE = "delegate"
+
+
+@dataclass
+class ToolCall:
+    """A tool call as a reader of plain parts has it (the agents' view's parts: {id, name, input, action, view, calls}):
+    its id, its tool, its input, what it does (`action`), how it is shown (`view`: a shape and what it holds), and, for a
+    script calling other tools, those calls (`calls`, each a ToolCall with no id)."""
+    id: Optional[str]
+    name: str
+    input: Any = None
+    action: str = "other"
+    view: Dict[str, Any] = field(default_factory=dict)
+    calls: List["ToolCall"] = field(default_factory=list)
+
+    @classmethod
+    def of(cls, part: dict) -> "ToolCall":
+        """The call a part is ({kind: "call", id, name, input, action, view, calls})."""
+        return cls(part.get("id"), str(part.get("name") or ""), part.get("input"), str(part.get("action") or "other"),
+                   dict(part.get("view") or {}), [cls.of({**c, "id": None}) for c in part.get("calls") or []
+                                                  if isinstance(c, dict)])
 
 MAX_BYTES = 2 << 20        # the most of a file read: a larger one is told changed by its size and time alone
 MAX_NAMED = 64             # the most files an answer's calls name that are looked at
@@ -169,9 +202,10 @@ class Look:
 
 
 def ags(path: str) -> bool:
-    """Whether `path` is in ag's home (AG_HOME, ~/.ag), whose files ag itself writes as the calls run."""
-    roots = {home(), os.path.realpath(home())}                       # macOS's /var is /private/var
-    return any(path == r or path.startswith(r.rstrip(os.sep) + os.sep) for r in roots)
+    """Whether `path` is in a folder whose changes are no call's unless a call says it writes the file (rules.json's
+    `unless_written`: Galaxia's home, whose files it writes as the calls run, ~/.claude and ~/.codex, where the
+    harnesses keep their transcripts and memory -- the user's choice 2)."""
+    return rules.unless_written(path)
 
 
 def look(path: str) -> Optional[Look]:
@@ -194,6 +228,17 @@ def look(path: str) -> Optional[Look]:
         except OSError:
             pass
     return Look(st.st_size, st.st_mtime, lines, getattr(st, "st_birthtime", None))
+
+
+def record(t: dict) -> dict:
+    """What a tool call did to a file (`check`'s touch), as the event that records it (`file_touched`): {call (its id),
+    path (None: it touched none), how (read, hit, created, modified, deleted), checked, named, detail} -- the same each
+    time, by its call, file and how (its id: "file_touched:<call>:<how>:<path>")."""
+    path, how = t.get("path"), t.get("how")
+    return {"type": "file_touched", "id": f"file_touched:{t['call_id']}:{how or '-'}:{path or '-'}",
+            "payload": {"call": t["call_id"], "path": path, "how": how, "checked": t.get("checked"),
+                        "named": t.get("named"), "detail": t.get("detail") or {}},
+            "properties": {"call_id": t["call_id"]}}
 
 
 # ------------------------------------------------------------------ the files a call names
@@ -511,7 +556,7 @@ def check(calls: List[Tuple[str, ToolCall, str, bool]], cwd: Optional[str],
             got = change(path, None, seen.get(path), watched=how)   # (a call run as it streamed in): there before,
                                                                      # it was not created
         if got and ags(path) and not any(path in s for s in says.values()):
-            continue                                        # ag's own writes (its database, its logs), not the calls'
+            continue                                        # Galaxia's or a harness's own writes, not the calls'
         if got:
             if got[0] == "modified":
                 got[1]["path"] = path                      # for _share; not sent (see below)

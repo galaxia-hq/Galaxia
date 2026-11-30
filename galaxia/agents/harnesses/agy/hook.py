@@ -91,7 +91,6 @@ from ag.integrations.tools.ag_orchestrator.adaptor import load_adaptor
 from ag.integrations.tools.ag_connection.ag_client import AgClient
 from ag.integrations.tools.ag_orchestrator.adaptor import CHANNEL, Adaptor
 from ag.integrations.tools.ag_orchestrator.call_ag import call_ag, preamble_of
-from ag.integrations.tools.ag_orchestrator.file_touches import Files
 from ag.integrations.tools.ag_orchestrator.proxy_hook import ProxyHook
 from ag.integrations.tools.ag_orchestrator.records import derived
 from .adaptor import AntigravityAdaptor
@@ -278,7 +277,7 @@ class AntigravityContextManager(ProxyHook):
         ag_clients = ag_clients or AgClients(lambda gatherer: AgClient("antigravity", args=args))
         if files not in ("on", "off"):
             raise ValueError(f"files: {files!r}, not on or off")
-        super().__init__(ag_clients, log, Files(ag_clients, log, harness=self.harness) if files == "on" else None)
+        super().__init__(ag_clients, log)
         self.cwd = cwd
         self.adaptor = load_adaptor(adaptor) if isinstance(adaptor, str) else (adaptor or AntigravityAdaptor())
         if count not in ("on", "check", "off"):

@@ -9,7 +9,10 @@ for a result of a call that runs a script calling other tools (codex's code mode
     Feed(home)                 one per host, its caches kept between reads
       .dbs()                   the databases to follow: the home's one, else each group's own
       .high(db)                the newest row of one
+      .row_since(db, seconds)  the row before the first of the last `seconds` (a source's first run starts there)
       .read(db, after, types, limit) -> (events, the last row read)
+      .read_before(db, group, agent, before, types, limit)   one agent's newest rows before a row (a source's look back)
+      .belongs(group, agent)    whether an agent is of a group
 
 Each event: {db, row, type, at, agent, group, cwd, harness, properties, parts, payload (a record's), script?}."""
 
@@ -17,6 +20,7 @@ import json
 import os
 import sqlite3
 import threading
+import time
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from galaxia.agents import harnesses
@@ -58,6 +62,30 @@ class Feed:
         finally:
             conn.close()
 
+    def row_since(self, db: str, seconds: float) -> int:
+        """The row before the first stored in the last `seconds` (the newest row: none was), found by the rows' order
+        (row ids grow as rows are stored): a few lookups by row id, whatever the log's size."""
+        try:
+            conn = self._open(db)
+        except sqlite3.Error:
+            return 0
+        try:
+            top = query.high_water(conn)
+            since = time.time() - seconds
+            lo, hi = 0, top                             # the answer: the last row stored before `since`
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                r = conn.execute("SELECT inserted_at FROM events WHERE row_id >= ? ORDER BY row_id LIMIT 1",
+                                 (mid,)).fetchone()
+                at = agent_log.seconds(r[0]) if r else None
+                if at is not None and at < since:
+                    lo = mid
+                else:
+                    hi = mid - 1
+            return lo
+        finally:
+            conn.close()
+
     def belongs(self, group: str, channel: str) -> bool:
         """Whether agent `channel` is of `group`: in the home's one database, its latest `group` record names it;
         else it has an event in the group's own."""
@@ -73,6 +101,37 @@ class Feed:
                                 (channel,)).fetchone() is not None
         except sqlite3.Error:
             return False
+        finally:
+            conn.close()
+
+    def read_before(self, db: str, group: Optional[str], channel: str, before: int, types: Sequence[str],
+                    limit: int) -> List[dict]:
+        """One agent's newest rows of some types before row `before`, newest first (`limit` at most): what a source
+        looks back for -- the answer whose results came while it was not following."""
+        try:
+            conn = self._open(db)
+        except sqlite3.Error:
+            return []
+        try:
+            ids = query.type_ids(conn, list(types))
+            names = {v: k for k, v in ids.items()}
+            if not ids:
+                return []
+            cols = query.columns(conn)
+            props = [c for c in cols if c.startswith("p_")]
+            marks = ", ".join("?" * len(ids))
+            rows = conn.execute(f"SELECT row_id, event_type_id, inserted_at, text, payload_json"
+                                f"{''.join(', ' + c for c in props)} FROM events WHERE ifnull(p_channel, '') = ? AND "
+                                f"row_id < ? AND event_type_id IN ({marks}) ORDER BY row_id DESC LIMIT ?",
+                                (channel, before, *ids.values(), limit)).fetchall()
+            places = placement.of(conn) if group is None else None
+            out = []
+            for r in rows:
+                properties = {c[2:]: r[c] for c in props if r[c] is not None}
+                ch = str(properties.pop("channel", "") or "")
+                out.append(self._event(conn, db, r, names[r["event_type_id"]], ch, properties,
+                                       group if group is not None else (places.groups.get(ch) if places else None)))
+            return out
         finally:
             conn.close()
 
@@ -158,9 +217,13 @@ class Feed:
                 with self.lock:
                     call = self.scripts.get(p["id"])
                 if call is not None:
-                    inner, printed = rules.script_results(harnesses.ToolCall(call["id"], call.get("name") or "",
-                                                                             call.get("input")),
-                                                          (p.get("text") or "", bool(p.get("error"))))
+                    shown = p.get("shown") if p.get("shown") is not None else p.get("text")
+                    try:
+                        inner, printed = rules.script_results(harnesses.ToolCall(call["id"], call.get("name") or "",
+                                                                                 call.get("input")),
+                                                              (shown or "", bool(p.get("error"))))
+                    except Exception:  # noqa: BLE001 - a script its rules can't split: as it is
+                        continue
                     p["script"] = [{"id": iid, "name": name, "input": inp,
                                     "result": None if got is None else {"text": got[0], "error": bool(got[1])}}
                                    for iid, name, inp, got in inner or []]

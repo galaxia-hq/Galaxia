@@ -9,11 +9,10 @@ the calls its script makes, where it writes their arguments out (`opened_script`
 
 Read, not run: what a command reads or writes is told from its words, the way a reader of it
 would. Words the command fills in itself are filled in (`S=/tmp/x; cat $S/a`), as is `cd`; a
-path that still holds a variable is not a path known, and is left out. The hook server reads calls
-this way as each call's result arrives, before it checks what was found against the disk
-(ag/integrations/tools/ag_orchestrator/file_touches/check.py); the agent layer's view reads
-those it did not check the same way (galaxia/agents/view/calls.py, work.py). One copy, for both: a library of no layer
-(galaxia/utils/), standard library only."""
+path that still holds a variable is not a path known, and is left out. The file activity app reads calls this way as
+each call's result is stored, before it checks what was found against the disk (touches.py); the agent layer's view
+reads them the same way for its readers (galaxia/agents/view/calls.py, work.py). One copy, for both: a library of no
+layer (galaxia/utils/), standard library only."""
 import ast
 import fnmatch
 import functools

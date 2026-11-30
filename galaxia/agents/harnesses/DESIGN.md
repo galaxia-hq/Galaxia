@@ -247,7 +247,8 @@ keeps the readers it had, until step 6. The session-file watcher looks at each r
 channel's activity apart from its other facts (the newest 200, beside the newest 400 others), so a task that writes
 all along never pushes its own start, or what is asked, out of what is read.
 
-**`file_touched`.** What each call did to files (file_touches/) is recorded as `file_touched` events (`<call>:<how>:
+**`file_touched`.** What each call did to files (file_touches/ then; since step 20 the file activity app's,
+apps/file_activity/, on galaxia/utils/files/) is recorded as `file_touched` events (`<call>:<how>:
 <path>`, property `call_id`) beside the session's reads, in place of the `touches` op and `_touches`, which stay for
 older hook servers until step 6; the platform reads the events, and the table for a call with none. The checks read
 calls and results by the harness's rules (`read`'s `tool` and `result`): on the 9,344 calls of the last 60,000 events

@@ -73,7 +73,8 @@ ROUTES_STILL_USE = set()
 # The Python packages at the top level: the application layer, ag (until step 21 moves it), galaxia (the agent layer,
 # core, the supervisor), the tests: Galaxia's and ag's (ag_tests, its CI job of their own); and agent_layer/, which
 # holds one script: the edit guard's old path, which agents launched before step 19b run by it.
-TOP_LEVEL = {"ag", "galaxia", "agent_layer", "application_layer", "tests", "ag_tests"}
+TOP_LEVEL = {"ag", "galaxia", "agent_layer", "application_layer", "tests", "ag_tests",
+             "apps"}            # the shipped apps: File activity's context source is Python (step 20)
 # Folders that hold no Python of the repository's: made by a tool (an install, a build), never committed.
 MADE = ("node_modules", "__pycache__", "build", "dist")
 
@@ -550,6 +551,20 @@ class UtilsTest(unittest.TestCase):
         for path in _files(UTILS) if os.path.isdir(os.path.join(ROOT, UTILS)) else []:
             for module in _imported(path):
                 if _top(module) not in stdlib and _top(module) != "galaxia" and _top(module).lower() not in declared:
+                    found.add((os.path.relpath(path, ROOT), module))
+        self.assertEqual(found, set())
+
+    def test_a_shipped_app_reaches_galaxia_only_through_its_sdk_and_the_utilities(self):
+        """apps/ (a first party app's Python: File activity's context source, step 20): of Galaxia only the app SDK
+        (galaxia_app, galaxia_interface) and the libraries of no layer (galaxia.utils) -- never core, the agent layer,
+        the platform or ag ("Apps and context_sources never reach core or the agent layer directly")."""
+        found = set()
+        for path in _files("apps"):
+            for module in _imported(path):
+                top = _top(module)
+                if (top in GALAXIA + AG and not (module == "galaxia.utils" or module.startswith("galaxia.utils.")
+                                                 or module.startswith("application_layer.sdk")
+                                                 or module.startswith("application_layer.interface"))):
                     found.add((os.path.relpath(path, ROOT), module))
         self.assertEqual(found, set())
 

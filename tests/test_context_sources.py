@@ -142,6 +142,8 @@ class Hosted(unittest.TestCase):
         paths.TRACE_DIR = os.path.join(self.home, "ag", "gatherers")
         os.environ[found.FIRST_PARTY_ENV] = apps
         os.environ[found.PATH_ENV] = apps
+        shipped, found.SHIPPED = found.SHIPPED, apps                  # the test's apps alone, none of Galaxia's
+        self.addCleanup(setattr, found, "SHIPPED", shipped)
         self.src = Running(self.home, self.app)
         self.lines = []
         self.asker = asking.Asker(self.home, lambda g, line: self.lines.append(line))
@@ -177,10 +179,12 @@ class AskingTest(Hosted):
         got = found.runnable(self.home)
         self.assertEqual(list(got), ["echo"])
         self.assertEqual(got["echo"].watches, ("note",))
-        self.assertEqual(found.on_in({}, got), ["echo"])
+        self.assertEqual(found.on_in(None, got), ["echo"])                       # a new group: [pollers] default's
+        self.assertEqual(found.on_in({"pollers": ["file_changes"]}, got), ["echo"])   # it ran the file poller
         self.assertEqual(found.on_in({"context_sources": []}, got), [])
+        self.assertEqual(found.on_in({"context_sources": ["echo"], "pollers": []}, got), ["echo"])
         self.assertEqual(found.on_in({"pollers": []}, got), [])                  # a group made with no pollers
-        self.assertEqual(found.on_in({"pollers": ["file_changes"]}, got), ["echo"])
+        self.assertEqual(found.on_in({"policy": "p"}, got), [])                  # nor any said: it had none
 
     def test_asked_before_a_read_with_a_conversation_with_what_is_new(self):
         r1 = self.note(1, "first")
@@ -293,6 +297,9 @@ class FakeFeed:
         with self.lock:
             return self.rows[-1]["row"] if self.rows else 0
 
+    def row_since(self, db, seconds):
+        return self.high(db)
+
     def read(self, db, group, after, types, limit):
         with self.lock:
             got = [r for r in self.rows if r["row"] > after and r["type"] in types][:limit]
@@ -321,6 +328,8 @@ class HostingTest(unittest.TestCase):
         paths.TRACE_DIR = os.path.join(self.home, "ag", "gatherers")
         os.environ[found.FIRST_PARTY_ENV] = apps
         os.environ[found.PATH_ENV] = apps
+        shipped, found.SHIPPED = found.SHIPPED, apps
+        self.addCleanup(setattr, found, "SHIPPED", shipped)
         self.sup = sv.start(self.home, watch_stdin=True)
         self.client = sv.connect(self.home)
         sv.use(self.client)
@@ -369,7 +378,7 @@ class HostingTest(unittest.TestCase):
 
     def test_started_through_the_supervisor_handed_its_watches_its_inserts_checked(self):
         feed = FakeFeed(os.path.join(self.home, "x.db"))
-        feed.add("note")                                      # before it ran: not handed (a first run is from now)
+        feed.add("note")                                      # before it ran: not handed (the fake rows have no time: from now)
         self.hosting(feed)
         listed = self.wait(lambda: [p for p in self.client.list() if p["name"] == "source-echo"])
         self.assertEqual(listed[0]["labels"].get("kind"), "context_source")

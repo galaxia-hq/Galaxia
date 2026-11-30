@@ -12,9 +12,8 @@ where the platform finds apps, in its order (a later folder's app wins its name)
                        names: tests), whose manifest asks the capabilities they use -- `context` for any output,
                        `transcript` for `texts`, `reads` naming each type it `watches`. Another app's waits for the
                        platform to grant it (step 21's Apps page), so none is run yet
-    on_in(group, sources)  the names of those on in the group: its gatherer.toml's `context_sources` where it says,
-                       else every one whose `default` is "on" -- but none where it lists `pollers` and names none
-                       (a group made with no pollers keeps none)
+    on_in(config, sources) the names of those on in a group: its gatherer.toml's `context_sources` where it says, else
+                       every one whose `default` is "on" where it ran pollers (its `pollers`, or no gatherer.toml yet)
 
 Standard library only."""
 
@@ -127,23 +126,30 @@ def runnable(home: str) -> Dict[str, Source]:
     return {n: s for n, s in find(home).items() if s.refusal() is None}
 
 
-def group_config(group: str) -> dict:
-    """The group's gatherer.toml as data, where ag's home keeps it ({} when it has none or it can't be read)."""
+def group_config(group: str) -> Optional[dict]:
+    """The group's gatherer.toml as data, where ag's home keeps it; None when it has none yet ({} where it can't be
+    read)."""
     from ag.ag_harness.store.paths import gatherer_dir
     path = os.path.join(gatherer_dir(group), "gatherer.toml")
     try:
         with open(path, "rb") as fh:
             return tomllib.load(fh)
+    except FileNotFoundError:
+        return None
     except (OSError, tomllib.TOMLDecodeError):
         return {}
 
 
-def on_in(config: dict, sources: Dict[str, Source]) -> List[str]:
-    """The names of `sources` on in a group whose gatherer.toml says `config` (module doc), in their names' order."""
+def on_in(config: Optional[dict], sources: Dict[str, Source]) -> List[str]:
+    """The names of `sources` on in a group whose gatherer.toml says `config` (None: it has none yet), in their names'
+    order: those it lists as `context_sources`, where it does; else the first party ones on by `default` -- where it
+    lists pollers (it ran ag's file poller, which they take the place of) or has no gatherer.toml yet (a new group
+    gets [pollers] default's); none where its gatherer.toml lists no poller or says nothing of them (it had none)."""
+    config = config if config is not None else {"pollers": ["(a new group's)"]}
     chosen = config.get("context_sources")
     if isinstance(chosen, list):
         return [n for n in sorted(sources) if n in chosen]
     pollers = config.get("pollers")
-    if isinstance(pollers, list) and not pollers:
+    if not (isinstance(pollers, list) and pollers):
         return []
     return [n for n in sorted(sources) if sources[n].default]

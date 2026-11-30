@@ -3548,6 +3548,69 @@ As built (step 20, its second part, phase 1: the `context_source` protocol, dorm
 - *Live update*: `galaxia restart --agents --context --hooks --web` (no source to start yet); the supervisor kept; no
   page reload (the generated PROTOCOL constant alone changed in TypeScript; a 1.4 page runs on a 1.5 platform).
 
+As built (step 20, its second part, phase 2: FILE ACTIVITY an app -- it records what agents' calls did to files, and is
+`files_changed`; the hooks record none):
+
+- *The library* (galaxia/utils/files/): `touches.py` -- ag's file_touches/check.py moved, its code unchanged but for its
+  own ToolCall (built from the view's plain parts: `ToolCall.of`), Shape and Action, and `ags`, now rules.json's --
+  and `record(touch)`, the `file_touched` event (its id "file_touched:<call>:<how>:<path>", as the hook's);
+  `mentions.py`, the change notices' rules (ag's file poller's: the names a text holds, an existing file under the
+  folder, not under a hidden folder, `__pycache__` or `node_modules`, no link, modified since, 500 at most, 5,000
+  watched; `changes(root, names, since)` the poller's events, ids and properties -- `poller` "file_changes", `cwd`);
+  `rules.json` + `rules.py`, the one list: left out always -- hidden folders, `__pycache__`, `node_modules`,
+  ~/Library; left out unless a call says it writes the file -- Galaxia's home, ~/.claude, ~/.codex (and where
+  CLAUDE_CONFIG_DIR and CODEX_HOME put them): the user's choice 2; marked -- the temporary folders. watch.py reads it.
+- *apps/file_activity/* (first party, no panel; [context_source]: outputs environment_update and file_touched,
+  `texts`, watches model_call, reply_part, reply_end, tool_call, tool_output, file_touched; default "on"; Python on the
+  SDK and the library alone -- tests/test_layers.py: a shipped app reaches Galaxia only so). `activity.py` is the
+  hook's Files, fed by the host instead of the hook server: an answer's end (`reply_end`; its calls from its
+  `reply_part`s) looks at the files its calls name, the next call's results (`tool_output`) are checked SETTLE (0.3 s)
+  after they were stored against the window from when the answer began (`began`, the hook's `answer_started`, now on
+  `reply_end`), the folders watched from each agent's first event on; one check at a time, in the order the results
+  were stored; each call's results arrived before that agent's next answer is taken (a batch may hold both); results
+  whose answer's end it did not see looked back for in the log (`events.query` by agent before a row) -- else, codex's
+  results before their end, waited for 10 s; a call that has records (the hook's, during the switch) not recorded
+  again -- in its first 180 s what it found is held 2 s for them. `changed.py` is files_changed: each conversation's
+  names kept, in the order first named, from what is new in it (`texts`), every one looked at again each call (a file
+  named before it existed, watched once it does); told what is new of a conversation it knows nothing of (started
+  again), it asks for all of it (`NeedReset`).
+- *The hooks* (claude, codex, agy) and ProxyHook record no files: ag's file_touches/ gone (its `before_end` and the
+  results' check with it); migrate.py's old `_touches` made by the library's `record`. `reply_end` carries `began`.
+- *The host*: `events.query` with `agent` and `before` (one agent's newest rows before a row: the look-back); a
+  source's catch-up bounded by time -- 600 s back from its mark after a restart, 120 s back on its first run (what came
+  just before it: results of calls the processes it takes over from may not have finished with) -- the row found by
+  a binary search on row ids (a few lookups, whatever the log's size); a group's sources on where its gatherer.toml
+  lists pollers (it ran the file poller), or it has none yet; off where it lists none or says nothing -- all eight
+  live groups list file_changes. The view's parts mark a provider's own tool (`server`), which no file check reads.
+- *Tests*: tests/test_utils_files.py (ag_tests/test_file_touches.py's library tests, moved; rules.json), tests/
+  test_file_activity.py (the app on events as the feed hands them: Claude Code and codex sessions on real files, code
+  mode, a call run as it streamed, results before their end, a look-back, two calls in one batch, a call recorded
+  already, the user's choice 2; files_changed against ag's file poller call by call: the same events).
+- *Checked*: the Python suite (1,939: all but two tests listing the shipped apps and the supervisor's processes,
+  which now name File activity -- updated); ag_tests 1,330 OK; FSEvents is silent inside the shell's sandbox, so the
+  watcher's tests, the replays and the rehearsals ran outside it. *The app's inputs equal the hook's*: every call and
+  result recorded in the live copy (134,575: Claude Code, codex, agy), read as the hook read the request (the harness's
+  `read` of its items) and as the app reads the stored event (the view's parts), the same, field by field. *Credit,
+  old vs new* (scratchpad step20/replay/: a stand-in Claude Code launched by the platform in a terminal, its calls
+  through the real hook server to a scripted upstream, each tool run on real files as soon as it streamed in; the
+  same sessions on origin/main and on this): 2 synthetic sessions (Read, Edit, sed -i, a Write, a python script's
+  unnamed file, grep, git checkout, a temporary file) and 15 recorded Claude Code sessions of the live copy, replayed
+  call by call (157 calls: their Read, Write, Edit, Grep and safe Bash, each file made with what the session first
+  saw of it) -- every record the same (call, file, how, named, checked, detail), every notice on the same turn. A run
+  on a loaded machine showed what a follower too far behind costs: a batch holding two answers' results checked the
+  later answer's alone, the earlier calls' changes credited to the next call -- fixed (each call's results arrive
+  before the next answer is taken; checks in order) -- and when the follower is a whole answer behind, the earlier
+  check sees the later call's change too (the hook, checking 0.3 s after each call, never was).
+- *Live update*: `galaxia restart --agents --context --hooks --web` (one command), the supervisor kept. The new agent
+  service starts the app (source-file_activity, the supervisor's), then the context server's workers ask it, then the
+  hook servers come back recording no files. Rehearsed (scratchpad step20/rehearse/rehearse2.py: step20-utils', and a
+  stand-in Claude Code agent calling every 1.6 s through the pull, the window and the restart, 70 answers, 108 calls):
+  every call recorded once -- by the old hook before, by the app after, those in between by whichever saw them (the
+  app's first run catches up 120 s, its look-back finds the answers whose end it missed) -- none lost, none twice;
+  every change of a named file told once on the next call (70 of 70 steps, ids distinct): the source's first ask of a
+  conversation starts from the poller's last mark, the poller and the source make the same events. A first run caught
+  up from now lost one call in the window (its results stored before the app followed): why it starts 120 s back.
+
 #### Step 19b: the agent layer restructured, the plan
 
 Decided by the user on 2026-11-29. **The principle:** the agent layer has nothing designed for apps. It runs agents

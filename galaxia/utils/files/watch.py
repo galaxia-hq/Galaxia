@@ -1,7 +1,7 @@
 """Which files change under the directories it is told to watch, as the operating system reports them:
 FSEvents on macOS (through watchdog, which pyproject.toml declares for macOS), inotify on Linux
 (through the C library) -- neither needs root. Each change is kept with when it was reported, for
-its reader to take those reported in a window of time: ag's file_touches/check.py, those while an
+its reader to take those reported in a window of time: touches.py's reader, those while an
 answer's calls ran -- a file a call changed without naming it (a script's output, a formatter's).
 
 Left out: anything under a hidden directory (`.git`, `.venv`), `__pycache__` or `node_modules`, and
@@ -25,22 +25,21 @@ import time
 from collections import deque
 from typing import Callable, Dict, Optional
 
+from galaxia.utils.files import rules
+
 KEEP_SECONDS = 600          # how long a change is kept: longer than any answer's calls take to run
 KEEP_CHANGES = 200_000      # and at most this many
 LAG = 0.02                  # how far a file's modification time may lag the clock (the kernel's coarse clock)
 MAX_DIRS = 50_000           # inotify: the most directories one tree may have to be watched
 MAX_WALK_SECONDS = 5.0      # inotify: the longest its walk may take
-SKIP = {"__pycache__", "node_modules"}
-LIBRARY = os.path.join(os.path.expanduser("~"), "Library")
+SKIP = rules.SKIP_NAMES      # (rules.json: what is left out always)
 
 Report = Callable[[str, str], None]          # (path, created/modified/deleted)
 
 
 def skipped(path: str) -> bool:
-    """Whether a change to `path` is left out: under a hidden directory, one of SKIP, or ~/Library."""
-    if sys.platform == "darwin" and (path == LIBRARY or path.startswith(LIBRARY + os.sep)):
-        return True
-    return any(p.startswith(".") or p in SKIP for p in path.split(os.sep)[1:-1])
+    """Whether a change to `path` is left out: under a hidden directory, one of SKIP, or ~/Library (rules.json)."""
+    return rules.skipped(path)
 
 
 class Watcher:

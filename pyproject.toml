@@ -81,6 +81,8 @@ ag = ["cli/ag", "integrations/**/*.ts"]
 galaxia_interface = ["data/*.json", "vectors/*.json"]
 "galaxia.agents.coordination" = ["gatherer_agent.md"]
 "galaxia.agents.api" = ["data/*.json"]
+# what file tracking leaves out or marks: the one list (galaxia/utils/files/rules.json)
+"galaxia.utils.files" = ["rules.json"]
 # Galaxia's index of apps
 "application_layer.installer" = ["index.toml"]
 # the harness apps test themselves with (application_layer/testing/README.md): its Playwright helpers, its panel lint,

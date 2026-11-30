@@ -127,6 +127,8 @@ def _view(x: "harnesses.Part", role: str) -> List[dict]:
                 "view": bare(x.tool.view)}
         if x.tool.calls:
             call["calls"] = [{"name": c.name, "input": c.input, "action": c.action, "view": bare(c.view)} for c in x.tool.calls]
+        if x.tool.server:                                # a tool the model's provider ran itself, not the harness
+            call["server"] = True
         return [call]
     if x.result is not None:
         r = x.result

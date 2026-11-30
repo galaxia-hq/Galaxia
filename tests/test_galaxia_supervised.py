@@ -157,7 +157,8 @@ class SupervisedTest(unittest.TestCase):
     def test_the_supervisor_runs_the_platform_and_holds_the_agents_terminals(self):
         self.start()
         procs = self.held()
-        self.assertEqual({n for n in procs if not n.startswith("p")}, {"log", "agents", "web", "context"})
+        self.assertEqual({n for n in procs if not n.startswith("p")},
+                         {"log", "agents", "web", "context", "source-file_activity"})   # (File activity's: step 20)
         self.assertTrue(all(procs[n]["state"] == "running" for n in ("log", "agents", "web", "context")))
         self.assertTrue(os.path.exists(homes.context_socket(self.home)))
         self.assertTrue(os.path.exists(homes.log_socket(self.home)))          # the home's one writer of events

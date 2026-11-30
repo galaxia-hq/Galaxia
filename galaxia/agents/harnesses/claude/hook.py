@@ -52,7 +52,8 @@ them: only `messages` is the context manager's. Options: `adaptor` (module:Class
 `path`, as the codex hook takes them; `system_messages`: how the adaptor sends system messages back
 (ClaudeAdaptor), "keep" or "user" for every request, or "auto" (the default): "user" for a Gemini
 model (whose gateway moves system messages into its system instruction), else "keep"; `count`:
-"on" (the default), "check" or "off" -- see Counting; `files`: "on" (the default) or "off" -- see Files.
+"on" (the default), "check" or "off" -- see Counting; `files`: kept for the hook
+servers started before step 20, which pass it: what each call did to files is the file activity app's now.
 
 Counting (its Counter, below). ag's own count of a context is not Claude's: Claude's tokenizer makes about
 half as many tokens again of the same text, and the thinking Claude Code sends back (encrypted) is
@@ -68,12 +69,8 @@ thinking from before the switch is not sent (its Counter says why). Tool search 
 tool, cannot be counted and is left out (the count then differs from the call's by a few dozen
 tokens); an upstream that cannot count is not asked again.
 
-Files (ag/integrations/tools/ag_orchestrator/file_touches/). With `files` "on", what each of the session's tool calls
-did to files is found on disk as they run, and kept in the gatherer (the server's `touches`) for the
-platform's Files view: once an answer is back whole, before Claude Code has its end (`before_end`),
-the files its calls name are looked at; once their results come in, with the session's next call,
-the files are looked at again, and the changes the operating system reported under the session's
-directory taken -- in the background, the call not held up.
+What each of the session's tool calls did to files is not this hook's (step 20): the file activity app
+(apps/file_activity/) finds it on disk from the answers and results this hook records, and records it.
 
 Its record (ag/integrations/tools/ag_orchestrator/session_files.py). From each call of a session on, Claude Code's
 own record of it (<its config folder>/projects/<dir>/<session>.jsonl; the folder as the launcher put it in the URL,
@@ -155,7 +152,6 @@ from ag.integrations.tools.hook_server.hook_server import Answer
 from ag.integrations.tools.ag_orchestrator.call_ag import (HUNG_UP, call_ag, keep_stored, preamble_of,
                                                           report_withdrawn)
 from ag.integrations.tools.ag_orchestrator.proxy_hook import ProxyHook
-from ag.integrations.tools.ag_orchestrator.file_touches import Files
 from . import adaptor as back
 from .adaptor import ClaudeAdaptor
 from .adaptor import COUNTED, TAIL, Continuity
@@ -586,7 +582,7 @@ class ClaudeContextManager(ProxyHook):
             "user" -- the adaptor's setting for a request (see ClaudeAdaptor).
         count: "on" (a context near its budget counted before it is sent, and every call's new
             events after it is), "check" (only the first), or "off".
-        files: "on" (what each tool call did to files, found on disk -- see Files) or "off".
+        files: "on" or "off", taken and not used (what each call did to files: the file activity app's).
         log: (gatherer, line) -> None, for what each model call came to.
     """
     harness = ClaudeCode()
@@ -601,7 +597,7 @@ class ClaudeContextManager(ProxyHook):
         ag_clients = ag_clients or AgClients(lambda gatherer: AgClient("claude", args=args))
         if files not in ("on", "off"):
             raise ValueError(f"files: {files!r}, not on or off")
-        super().__init__(ag_clients, log, Files(ag_clients, log, harness=self.harness) if files == "on" else None)
+        super().__init__(ag_clients, log)
         self.cwd = cwd
         self.adaptor = load_adaptor(adaptor) if isinstance(adaptor, str) else (adaptor or ClaudeAdaptor())
         if system_messages not in ("auto", "keep", "user"):
