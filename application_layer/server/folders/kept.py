@@ -36,6 +36,7 @@ What step 21 moves into the platform's own database (galaxia.db): `folders`, `fi
 `folders` and `filed` (each item's latest); `sessions.over` as the platform's record of which coordinator agent is over
 which folder. Then this module goes, and its callers read galaxia.db's tables."""
 
+import contextlib
 import json
 import os
 import secrets
@@ -210,17 +211,41 @@ def _seconds(value) -> Optional[float]:
     return (stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)).timestamp()
 
 
+_once = threading.local()      # within `one_read`: [the records read there, or None before]
+
+
+@contextlib.contextmanager
+def one_read():
+    """Within it (on this thread), the records read once (`records`): what one read of the home asks of them --
+    the folders, the places, when each group's changed -- all from the same read."""
+    if getattr(_once, "held", None) is not None:
+        yield
+        return
+    _once.held = [None]
+    try:
+        yield
+    finally:
+        _once.held = None
+
+
 def records() -> Records:
     """The home's one database's records of the list, read again only once a record of their types has been added
     since (the last of their row ids, how many, and their sum); NONE before there is one. A database or table not
-    there yet is nothing read; any other error (a database locked past the timeout) is raised."""
+    there yet is nothing read; any other error (a database locked past the timeout) is raised. Within `one_read`,
+    the first read's."""
+    held = getattr(_once, "held", None)
+    if held is not None and held[0] is not None:
+        return held[0]
     if not merged():
         return NONE
     conn = query.connect(one_database(), TIMEOUT)
     try:
-        return _of(conn)
+        got = _of(conn)
     finally:
         conn.close()
+    if held is not None:
+        held[0] = got
+    return got
 
 
 def _missing(exc: sqlite3.OperationalError) -> bool:
@@ -467,6 +492,8 @@ def copy_in() -> None:
             by.setdefault(g, []).append(placed_event(g, ch, fid, tag="folder-copied"))
     for g, events in by.items():
         put(g, events)
+    if by and getattr(_once, "held", None) is not None:
+        _once.held[0] = None                         # (within a `one_read`: read again, with the copy)
     _transaction((MARKED,), lambda c: c.execute(f"INSERT INTO {COPIED} (at) VALUES (?)", (_now(),)))
     _copied.add(path)
 

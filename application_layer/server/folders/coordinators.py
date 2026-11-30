@@ -10,11 +10,13 @@ SCOPE (tree.py's `scope`), set through AgentAPI (`set_scope`) -- after every cha
                                     group -- one above groups on its own, run under a group under its node (AgentAPI's
                                     `start`, role COORDINATOR, `alone`) -- then its node kept and its scope set
     follow(agents)                  every coordinator agent's scope worked out from the tree now, and those that changed
-                                    set (a repeat changes nothing); one whose node is gone (its folder deleted) closed,
-                                    once a platform's run -- it is over nothing now, and no message goes to it
+                                    set (a repeat changes nothing; what the agent layer has asked of it once, then
+                                    kept as they are set); one whose node is gone (its folder deleted) closed, once a
+                                    platform's run -- it is over nothing now, and no message goes to it
     with_over(row)                  a session's row as the page reads it: its node beside it (`over`)
 """
 
+import os
 import sys
 import threading
 import time
@@ -28,6 +30,9 @@ from .tree import ALONE, Tree, above_groups, group_node, kind, node_of
 
 _starting = threading.RLock()
 _closed: set = set()            # the coordinator agents closed for a node gone, by this platform's run
+_known: Dict[tuple, tuple] = {}  # (id(agents), its home's agent database) -> (agents, {coordinator: its scope as the
+#                                  agent layer has it}): read once (AgentAPI's `scopes`), then kept as this platform
+#                                  sets them -- it alone sets them
 START_TRIES = 60                # at the platform's start: tries to set every scope, while the agent side comes up
 START_WAIT = 1.0                # seconds between them
 
@@ -105,13 +110,18 @@ def follow(agents) -> Dict[str, Scope]:
     nodes = {r["session_id"]: node_of(r, overs) for r in mine}
     member = {r["session_id"]: str(r.get("gatherer") or "") for r in mine}
     t = tree(agents)
-    have = agents.scopes()
+    have = _had(agents)
     out: Dict[str, Scope] = {}
     for r in mine:
         c = r["session_id"]
         want = out[c] = t.scope(nodes[c], nodes, member, mine=c)
         if have.get(c) != want:
-            agents.set_scope(c, want)
+            try:
+                agents.set_scope(c, want)
+            except Exception:
+                have.pop(c, None)                    # (not known now: asked again next time)
+                raise
+            have[c] = want
         if t.path(nodes[c]) is None and c not in _closed:
             _closed.add(c)
             try:
@@ -120,6 +130,20 @@ def follow(agents) -> Dict[str, Scope]:
             except AgentAPIError:
                 pass
     return out
+
+
+def _had(agents) -> Dict[str, Scope]:
+    """The scopes the agent layer has (`_known`): asked of it the first time, for this AgentAPI on this home."""
+    where = kept.agents_database()
+    try:
+        st = os.stat(where)
+        key = (id(agents), where, st.st_dev, st.st_ino)
+    except OSError:                                  # (no database yet: asked each time)
+        return dict(agents.scopes())
+    kept_for = _known.get(key)
+    if kept_for is None or kept_for[0] is not agents:
+        kept_for = _known[key] = (agents, dict(agents.scopes()))
+    return kept_for[1]
 
 
 def follow_at_start(agents) -> None:

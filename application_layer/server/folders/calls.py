@@ -36,8 +36,8 @@ class _Made:
     the tree has them after it (coordinators.py's `follow`), still inside it -- then, once it is over, every open page's
     list rung. Also after one the list could not finish (PartlyDone); never after a refusal, which changed nothing."""
 
-    def __init__(self, agents, ring: Ring):
-        self.agents, self.ring = agents, ring
+    def __init__(self, agents, ring: Ring, follow: bool = True):
+        self.agents, self.ring, self.follow = agents, ring, follow
         self.whole = changing()
 
     def __enter__(self):
@@ -47,13 +47,21 @@ class _Made:
     def __exit__(self, kind, exc, tb):
         made = kind is None or issubclass(kind, PartlyDone)
         try:
-            if made:
+            if made and self.follow:
                 coordinators.follow(self.agents)
         finally:
             self.whole.__exit__(None, None, None)
             if made:
                 self.ring()
         return False
+
+
+def _scoped_inside(group: str) -> bool:
+    """Whether a change of `group`'s own folders can change a scope: a coordinator agent is over one of them (a
+    folder's scope its actors, its label its path). Over the group, a folder of groups or everything, a scope is groups
+    whole, whatever their folders hold -- the scopes left as they are, and the call as quick as it was."""
+    overs = set(kept.overs().values())
+    return any(f"folder:{f['id']}" in overs for f in in_groups.of(group)["folders"])
 
 
 def group_change(agents, body: dict, ring: Ring) -> dict:
@@ -126,7 +134,8 @@ def folder_change(agents, body: dict, ring: Ring) -> dict:
     if do == "file" and not isinstance(body.get("channels"), list):
         raise ValueError("which actors? `channels`, a list")
     made, closing = None, {}
-    with _Made(agents, ring):
+    placing = any(str(c).startswith(kept.PLACED) for c in body.get("channels") or [])   # (a group moved: groups')
+    with _Made(agents, ring, follow=placing or _scoped_inside(g)):
         if do == "new":
             made = in_groups.make(g, str(body.get("name") or ""), parent)
         elif do == "rename":

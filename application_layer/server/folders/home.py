@@ -19,6 +19,11 @@ from . import in_groups, kept, of_groups
 def join(home: Dict[str, Any]) -> Dict[str, Any]:
     """The agent layer's home (AgentAPI's `home_agents`) with the list's folders folded in (module doc): a new dict, the
     agent layer's own left as it was."""
+    with kept.one_read():
+        return _joined(home)
+
+
+def _joined(home: Dict[str, Any]) -> Dict[str, Any]:
     overs, changed = kept.overs(), kept.changed()
     groups = []
     for g in home.get("gatherers") or []:

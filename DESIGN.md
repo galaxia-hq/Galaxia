@@ -3607,6 +3607,87 @@ As built (step 19b, phase 3b: the History view's layout to Chat's backend):
   events) and a search (48 hits) the same through Chat's backend after as through the system tier before, and the
   system tier's history.outline and history.search refused (not_found) to a panel not reloaded.
 
+As built (step 19b, phase 4: folders out, scopes in):
+
+- *The agent layer keeps no folder*: groups (who shares context) and scopes (whom a coordinator agent coordinates).
+  `model.Scope` {all, groups, agents, label} and `model.Covering` {coordinator, scope}; `store/scopes.py` (table
+  `scopes`: agent, every, groups and agents as JSON, label, at); `coordination/scopes.py`, the order -- a scope COVERS
+  an agent if `all` (an agent of a home group: not one on its own), its group is in `groups`, or it is in `agents`;
+  one INCLUDES another if `all`, or each of the other's groups is in its groups and each of its agents is in its agents
+  or in a group of its groups (an empty scope includes and is included by none); nearest first = strictly inside, or
+  equal and the older coordinator. A coordinator agent in a group with no scope set covers its group (its label the
+  group's), as a coordinator over its group did; one on its own (`self:<id>`) covers no one until one is set.
+- *Reach as it was* (coordination.py's `_reach`): an actor -- its group's actors, and the coordinator agents whose
+  scopes cover it, nearest first; a coordinator agent in a group -- the agents of its group its scope covers (not
+  those of a group placed in one of its folders: today's asymmetry, kept), the coordinator agents whose scopes its own
+  includes (under) and those whose scopes include it (over); one on its own -- the agents of the groups its scope
+  covers whole, and its own agents. `send coordinator --with X` goes to the nearest scope covering the asker and all
+  of X; when two coordinators disagree, the wider is followed. A coordinator agent's role record carries what it reads
+  (`reads`: the groups its scope covers whole, for one on its own) instead of the node it was over; its instructions
+  (`gatherer_agent.md`) say "scope" where they said "folder", and its scope's label is its name to agents.
+- *AgentAPI* (protocol 5 -> 6): `set_scope(coordinator, scope)` (the whole scope, replaced; a repeat changes
+  nothing), `scopes()`, `covering(agent)`; gone: `tree`, `tree_text`, `make_folder`, `rename_folder`, `move_folder`,
+  `close_folder`, `reopen_folder`, `delete_folder`, `file`, `folders_in_groups`, `folders_of_groups`, `place_group`,
+  `places`, `groups_op`; `merge_groups(source, into)` and `split_group(group, agents, into, settings)` take no folder;
+  `StartSpec.over` gone (a coordinator starts with its group, or `alone`); `actors_op` no longer answers `save`,
+  `unsave`, `folders`, `folder`, `move`, `alone`, and answers `reach` and `find` (whom an asker reaches, an actor
+  found by its words: the platform's, for the ops it answers itself).
+- *The platform's folders* (`application_layer/server/folders/`): `tree.py` (the nodes -- all, groups:<id>,
+  group:<name>, folder:<id> -- and a node's scope: `Tree.scope`), `in_groups.py` and `of_groups.py` (the folders in
+  and above groups), `groups.py` (moves, merges, splits, placing a group in a folder, with the folders' part of each:
+  filing, carrying a folder with its actors, a merged group's new folder), `coordinators.py` (a coordinator agent
+  started over a node: AgentAPI's `start`, then the node kept and its scope set; `follow`: every coordinator agent's
+  scope worked out from the tree and set where it differs -- one over a node gone stopped, once -- after every change
+  and, on a thread of its own, at each start), `calls.py` (the Sidebar's organize calls: `group_change`,
+  `folder_change`, `groups_folder_change`, the shapes they always had), `actors.py` (`galaxia actors folders | folder
+  | move | save | unsave | alone`, and `new --folder`; the rest passed to AgentAPI's `actors_op`, `list` and `show`
+  given their folders), `manage.py` (`ag groups`), `home.py` (the one join: the home's `folders`,
+  `gatherer_folders`, `places` and each coordinator's `over`, in views/home.py's `assembled`). Each change is made
+  whole (`folders.changing`: the home read again if one ran across it), the scopes followed inside it, every page's
+  list rung once it is over -- never after a refusal (a FolderError, the system tier's 403 as AgentAPI's refusal
+  was). A folder closed stops its agents through AgentAPI (`stop`, a never-started one `discard`).
+- *The one adapter* (`folders/kept.py`, tests/test_layers.py's one exception; deleted at step 21): the folders stay
+  where they are -- in a merged home the log's `folder` and `filed` records and the `folder` field of `group`
+  records (read through core's query library, written through core's log service); agent.db's `gatherer_folders`
+  and `gatherers_filed` (and, in a home with a database per group, `folders` and `filed`), and `sessions.over`,
+  through its own connection, a column of the agent layer's table that the agent layer neither reads nor writes.
+  **Step 21 moves** into galaxia.db: `folders`, `filed`, `gatherer_folders`, `gatherers_filed` as they are; the
+  `folder`/`filed` records and the `group` records' `folder` field as rows of `folders` and `filed` (each item's
+  latest); `sessions.over` as the platform's record of which coordinator agent is over which folder; then kept.py
+  goes, and agents.db's `over` column with it. No migration code now: the platform sets every scope at its start.
+- *Noted*: a group change rings every page's list twice (the agent layer's change, then the platform's), where it
+  rang once; the page reads the home once a frame, so it shows once. ag's own `actors` printer still says "folder" in
+  the lines it makes itself (ag untouched).
+- *The same as before*, old (origin/main, 03bc3035) against new: every organize call, every agent's reach and the
+  home in tests/web_home.py's merged home with coordinator agents over each kind of node (scratchpad
+  19b-4/tools/scenario.py) -- identical but the words "your folder" -> "your scope"; on the read-only copy of the
+  live home (539 sessions, 5 coordinator agents, each over its group; tools/live_check.py), every agent's `ag actors
+  list --all` and `coordinators`, and GET /api/home, the volatile fields left out: all 539 the same (527 with a
+  coordinator agent over them), the home the same but for the home's own first-party app instances, which the old
+  tree (a `git archive`, its panels not built) could not open. (A group's agents and their states read from its log
+  once and given again to every ask, in both trees alike: with no follower on a copy each `list` replayed making_ag's
+  660,000 events, 10 s an ask.)
+- *Measured* (tools/measure.py, measure_join.py, on that copy, in-process, old then new): the Sidebar's folders.file
+  of an actor into another folder of job_apps and back, 8.4 -> 4.3 ms (median of ten): no coordinator agent is over a
+  folder of that group, so no scope can change and none is worked out (calls.py's `_scoped_inside`); with one over a
+  folder there, the scopes are followed too (about 10 ms more: AgentAPI's `sessions`, the tree read again). The home
+  read whole, 21.4 -> 10.8 s (median of five; 10.7 -> 9.0 s at the least): the agents' rows and states with no
+  follower on a loaded machine, the same code in both, so noise; the folders' part of it -- old, the agent layer's
+  three folder fields; new, folders/home.py's join with the coordinators' `over` and the groups' `changed` too, the
+  list's records read once for it (kept.py's `one_read`) -- 0.61 -> 0.61-0.64 ms. The scopes AgentAPI has are asked
+  once a platform's run and then kept as it sets them (coordinators.py's `_known`): the platform alone sets them.
+- *Live update*: `galaxia restart --agents --context --hooks --web` -- the agent service and the platform together, as
+  AgentAPI's protocol moves 5 -> 6 -- the supervisor unchanged; no page reload needed (the page and the Sidebar's
+  calls are the same). The platform sets every scope on a thread as it starts (from the folders and `sessions.over`
+  as they are); at the first start after the update, until it has (about a second), a coordinator agent in a group
+  reaches its group's agents and one on its own none. Rehearsed (scratchpad
+  19b-4/rehearse/rehearse.py, out4.json): origin/main started on a scratch merged home (two groups, folders in
+  groups, a folder of both groups), coordinator agents started through the Sidebar's calls over a folder in each
+  group, a group, the folder of groups and everything, an agent in a terminal; the tree replaced in place and the one
+  restart run (1.1 s): the supervisor and the agent's process the same, its terminal echoing, the sessions as before,
+  AgentAPI 5 -> 6 on both sides, all ten agents' reach and coordinators over and under the same 1.3 s after the
+  restart began, and the home as the Sidebar reads it (folders, places, coordinators' nodes and names) the same.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
