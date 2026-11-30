@@ -157,7 +157,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 |---|---|
 | Agents | `start`, `send`, `stop`, `answer`, `close`, `reopen`, `discard`, `rename`; `agents`, `state`, `agent_now`, `detail`, `harnesses`, `models` |
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
-| Organization | `tree`; `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `make_folder`, `rename_folder`, `move_folder`, `close_folder`, `file`. A coordinator is `start` with `role="coordinator"` and `over=<node>`. |
+| Organization | `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `set_scope`, `scopes`, `covering`. A coordinator is `start` with `role="coordinator"`, then whom it coordinates `set_scope` (step 19b, phase 4: the list's folders are the platform's). |
 | History | `events`, `event_body`, `event`, `transcript`, `read`, `group_events`, `tasks`, `find`, `picked_events`, `image`, `build`, `complete`, `save_for_harness` |
 | Apps' events | `app_events` |
 | Settings, identity | `config`, `set_model`, `set_defaults`, `save_config`, `whoami`, `contribute` |
@@ -214,10 +214,9 @@ step; "now" what changed.
 | `open_terminal` | agent, cols, rows; fullscreen, group | the terminal's id | yes | |
 | `type` | terminal, data: bytes | nothing | no: bytes | bytes as base64 |
 | `resize` | terminal, cols, rows | nothing | yes | |
-| `make_group`, `merge_groups`, `split_group`, `move` | names, agents, folder nodes | dict (what was made, what moved) | yes | |
-| `make_folder` | parent node, name; group | the folder's id | yes | |
-| `rename_folder`, `move_folder`, `file` | folder node, name or parent node, or agents; group, groups | `v` | yes | |
-| `close_folder` | folder node; group | [{channel, why}] | yes | |
+| `make_group`, `merge_groups`, `split_group`, `move` | names, agents | dict (what was made, what moved) | yes | step 19b, phase 4: no folder in them (before: folder nodes, `under`, `to_folder`, `here`) -- the platform files what moved in its folders after |
+| `set_scope`, `scopes`, `covering` | coordinator and `Scope`, or agent | `v`, {agent: `Scope`}, [`Covering`] | new | step 19b, phase 4: whom a coordinator agent coordinates, as the platform makes it of its folders; the coordinator agents over an agent, the nearest first |
+| `make_folder()`, `rename_folder()`, `move_folder()`, `close_folder()`, `file()`, `delete_folder()`, `reopen_folder()`, `folders_in_groups()`, `folders_of_groups()`, `places()`, `place_group()`, `groups_op()`, `tree_text()`, `tree()` | folder nodes, names, agents, groups | the folders, `v` | yes | gone, step 19b, phase 4: the list's folders are the platform's (application_layer/server/folders/: kept where they were by kept.py until step 21), `ag groups` and platform_ls with them; a folder closed is AgentAPI's `stop` and `discard` of its agents |
 | `transcript`, `read`, `build` | agent or a read's id; group | dict | yes | |
 | `group_events`, `tasks`, `find`, `picked_events` | group; agent, after, limit, preview, a query, around, or rows | dict | new | step 19b, phase 3b: the view's general reads of a group's history -- its events light after a row, ag's tasks and each agent's latest build, the events whose words hold a query (each one's words around the match), the rows picked whole in parts with their agents' working directories and user messages -- of which Chat's backend makes the History view (apps/chat/backend/src/history/) |
 | `outline`, `search`, `history_text` | group; agent, after, a query, or rows | dict, text | yes | gone, step 19b, phase 3b: the History view's layout -- its outline, a search's snippets, the Markdown transcript -- is Chat's backend's, of the reads above |
@@ -233,20 +232,18 @@ step; "now" what changed.
 | `sessions`, `session` | (agent) | [dict], dict: a session's row | yes | |
 | `home_records` | group, agents | [dict] | yes | |
 | `put_away` | agent, unused_since | bool | yes | |
-| `actors_op`, `groups_op` | (actor, op,) body: dict | dict | yes | |
+| `actors_op` | actor, op, body: dict | dict | yes | step 19b, phase 4: but `folders`, `folder`, `move`, `save`, `unsave` and `alone`, the platform's, which asks `reach` and `find` |
 | `read_by_kind`, `agent_history`, `event_parts` | a read's id, agent and rows, or a row; group | dict | yes | |
 | `stored_events` | group, rows | [dict] | yes | |
 | `job`, `stop_job` | job's id; wait | dict, nothing | yes | |
 | `output_after` | terminal, since, wait | (bytes, end, reset, exit code) or None | no: bytes | bytes as base64 |
-| `folders_in_groups`, `folders_of_groups`, `places` | nothing | dict | yes | |
-| `move_plan`, `merge_plan`, `place_group` | groups, agents, folder nodes | dict | yes | |
-| `delete_folder`, `reopen_folder` | folder node; group | `v` | yes | |
+| `move_plan`, `merge_plan` | groups, agents | dict | yes | step 19b, phase 4: no folder in them |
 | `runs_under`, `has_calls`, `set_role`, `group_names` | group, or agent and group or role | text, bool, `v`, [text] | yes | |
 | `writers` | directories, since | {path: [dict]} | yes | |
 | `has_log`, `merged` | group, or nothing | bool | new | gone, step 19: the home's paths, core's (galaxia/core/home.py's `log_db`), read by the platform itself; before, step 13a: what the apps' host read of ag's files itself (home_kit's `db_path`, `merged`): whether a group has its log yet, to write its records held till then; whether the home's groups are in its one database, to name a context event's group |
 | `start_watching`, `serve_at`, `listening`, `shutdown` | (url) | nothing, text | yes | `shutdown` also ends every feed |
 | `home_agents` | app_record_types | dict | yes | read with no change of groups half made; names due typed as it reads |
-| `start_options`, `tree_text`, `snapshot` | (actor and where, app_record_types) | dict, text | yes | |
+| `start_options`, `snapshot` | (app_record_types) | dict | yes | |
 | `chat_view` | agent, group | dict | yes | gone, step 11b: Chat's view is Chat's backend's, of `events` and `agent_now` |
 | `hub()` | nothing | the hub: an object | no: live | gone: `rings(since)`, a feed of `Ring` {v, group, agent, what} that the application's own hub (`application_layer/server/hub.py`) is rung with |
 | `rings` | since: `v` | an iterator of `Ring` | new | the agent layer's changes, each as it comes, until it shuts down (`agent_layer/api/local/rings.py`) |
@@ -3368,7 +3365,10 @@ organises agents: the platform's own, with no tie to the agent layer.
 
 - `agents.db` holds the list's tree: `folders` and `filed` (folders in a group, and the actors in them),
   `gatherer_folders` and `gatherers_filed` (folders above groups), `folders_in_home`, and `sessions.over` (the node a
-  coordinator agent is over).
+  coordinator agent is over). (Found as phase 4 began: in a home merged into its one database -- the live home -- the
+  folders in groups are the log's records instead: `folder` and `filed`, and the `folder` field of each actor's
+  `group` record; `folders` and `filed` there a copy made once, no longer read. agents.db holds only the folders above
+  groups and `sessions.over` then.)
 - AgentAPI has ten calls about folders (`make_folder`, `move_folder`, `rename_folder`, `close_folder`,
   `reopen_folder`, `delete_folder`, `place_group`, `places`, `folders_in_groups`, `folders_of_groups`), and
   `merge_groups` / `split_group` take folder arguments.
@@ -3449,7 +3449,7 @@ Each phase lands green, with no change anyone sees:
 1. Types out of `api` into `model` (most cycles broken).
 2. `store`: one owner per table, typed records; `role` split; one record of a group's members.
 3. `view/`, and AgentAPI's reads through it; `history.py` to Chat's backend.
-4. Folders out, scopes in (the platform's side and `set_scope`).
+4. Folders out, scopes in (the platform's side and `set_scope`). Done (below, as built).
 5. `log/data.py` split and gone; `coordination/` split by direction.
 6. `service.py`'s wiring; the layering test strict.
 
@@ -3463,9 +3463,12 @@ agent's start.
   so a process can name another actor -- a coordinator agent included -- and act with its reach.
 - **Reach is checked in `ag actors` alone.** The platform's routes behind it answer any process on this machine, and
   an agent runs as the user: it can run `galaxia` and `ag` itself, stop processes, and change any file the user can.
-- **A scope bounds whom a coordinator lists and messages (`send`, `when`), not everything it does.** To check: what
-  `ag actors new` lets a coordinator start outside its scope, and anything else a coordinator does that its scope
-  does not bound.
+- **A scope bounds whom a coordinator lists and messages (`send`, `when`), not everything it does.** Checked in phase
+  4: `ag actors new` starts an actor in the coordinator agent's own group -- one above groups, in a group its scope
+  covers whole -- and `--folder` names a folder under its node; but `ag actors move <id>... --group <g>` and `ag
+  actors folder move <path> ... --group <g>` move the actors it reaches, and a folder under its node, into any other
+  group of the home (only when the user asks, its instructions say), and `ag groups` changes any group by name, as
+  any process can. Anything else a coordinator does that its scope does not bound: still to check.
 
 As built (step 19b, phases 1-2: the model and the store):
 
@@ -3908,15 +3911,8 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `job` | A `complete` job: its prompt's size, and once it is over, its answer (an extract's record) | stage 4 |
 | `stop_job` | Nothing: a `complete` job's process stopped (an extract deleted) | stage 4 |
 | `output_after(terminal, since, wait)` | What a terminal printed after a byte: those bytes, where they end, whether they start over from all that is kept (a full screen then drawn again), its exit code (`GET /api/terminal`) | stage 6 |
-| `folders_in_groups` | Every group's folders and the agents and apps filed in them, as the home has them (`/api/folders`, `/api/groups`) | stage 6 |
-| `folders_of_groups` | The folders of groups and the groups in each, as the home has them (`/api/gatherer-folders`, `/api/groups`) | stage 6 |
-| `places` | Each group placed in another group's folder: where it is (`/api/groups`) | stage 6 |
-| `move_plan` | What `move` would do, nothing done: who moves, the groups' sizes before and after, the apps that go (`/api/groups` plan) | stage 6 |
-| `merge_plan` | What `merge_groups` would do, nothing done: the folder's name, how many move, the apps that go (`/api/groups` merge_plan) | stage 6 |
-| `place_group` | A group put in another group's folder, keeping its own group: where it is now (`/api/groups` place) | stage 3 |
-| `delete_folder` | Its version: a folder deleted, what was in it moved up into the one it was in (`/api/folders`, `/api/gatherer-folders`) | stage 3 |
-| `reopen_folder` | Its version: a closed folder open again, with the folders in it (`/api/folders`) | stage 3 |
-| `groups_op` | What `ag groups` asks, done by `group_admin.py`: what it says, and whether it was done (`/api/groups/manage`) | stage 7 |
+| `move_plan` | What `move` would do, nothing done: who moves, the groups' sizes before and after, the apps that go (the Sidebar's groups.move_plan, the platform adding the folder) | stage 6 |
+| `merge_plan` | What `merge_groups` would do, nothing done: how many move, the apps that go (the Sidebar's groups.merge_plan, the platform adding the folder it would make) | stage 6 |
 | `runs_under(group)` | The group ag runs a group's writes under: an agent on its own's, the group it left (the apps' host, for its own writer) | stage 3 |
 | `has_calls(agent)` | Whether an agent has made a model call yet (an app's agent named once it has; an agent told of an app it may use) | stage 4 |
 | `set_role(agent, role)` | The version at which an app's agent has the role of the app that took its instance over | stage 5 |
@@ -3929,7 +3925,6 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `shutdown()` | Nothing: the agent side stopped (listener, fallback, coordination, sessions). Over the socket the client's own: its connection ended, the daemon left running | stage 7 |
 | `home_agents(app_record_types)` | Every group and its agents, as the home lists them (`data.home`), read with no change of groups half made, and the app host's records of those types of each group's instances: what the application's views fold their own records into (hidden, titles, saved, seen, tasks, the apps' notifications, avatars). Names queued for agents' terminals are typed as it reads them, where a turn is over | stage 6 |
 | `start_options()` | What a new agent can start with: permission modes, terminals, harnesses | stage 6 |
-| `tree_text(actor, where)` | `platform_ls`: the platform as an agent walks it | stage 6 |
 | `snapshot(app_record_types)` | The agents' part of the home as a page shows it with no server (`galaxia --out`): `home_agents`, every agent over time, the last read's contents of each; the views fold in the rest | stage 6 |
 
 ## The rename

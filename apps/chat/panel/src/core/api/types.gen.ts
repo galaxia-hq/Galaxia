@@ -264,8 +264,8 @@ export interface paths {
     put?: never;
     /**
      * Folder
-     * @description {gatherer, do, ...}: the gatherer's folders changed (folders.py) -> {folders: every gatherer's, made?}: new,
-     *     rename, move, delete, file, close, reopen (apps/organize.py's `folder_change` says each).
+     * @description {gatherer, do, ...}: the gatherer's folders changed (folders/in_groups.py) -> {folders: every gatherer's, made?}:
+     *     new, rename, move, delete, file, close, reopen (folders/calls.py's `folder_change` says each).
      */
     post: operations["folder_api_folders_post"];
     delete?: never;
@@ -286,7 +286,7 @@ export interface paths {
     /**
      * Manage Groups
      * @description `ag groups` (ag/cli/groups.py): the home's groups read, or changed by name, each change said first -- and only
-     *     said, `dry_run` (group_admin.py) -> {said: [lines], done, ...}.
+     *     said, `dry_run` (folders/manage.py) -> {said: [lines], done, ...}.
      */
     post: operations["manage_groups_api_groups_manage_post"];
     delete?: never;
@@ -327,8 +327,8 @@ export interface paths {
     put?: never;
     /**
      * Gatherer Folder
-     * @description {do, ...}: the folders gatherers are kept in changed (gatherer_folders.py) -> {gatherer_folders: all, made?}: new,
-     *     rename, move, delete, file (apps/organize.py's `groups_folder_change` says each).
+     * @description {do, ...}: the folders gatherers are kept in changed (folders/of_groups.py) -> {gatherer_folders: all, made?}:
+     *     new, rename, move, delete, file (folders/calls.py's `groups_folder_change` says each).
      */
     post: operations["gatherer_folder_api_gatherer_folders_post"];
     delete?: never;
@@ -794,7 +794,7 @@ export interface paths {
      *     note?}, watches, unwatch {watch},
      *     save {ref, folder?, unfiled?}, unsave {ref}, folders, folder {do: new | rename | move | split | delete, name, to?,
      *     group?}, move {refs, folder, group?} (folders: by path, "top" or none for the gatherer's top; group: another one,
-     *     groups.py), alone {ref}.
+     *     groups.py), alone {ref} -- the list's folders' the platform's (folders/actors.py), the rest the agent layer's.
      */
     post: operations["actors_api_actors__op__post"];
     delete?: never;
@@ -1472,7 +1472,7 @@ export interface components {
       session?: components["schemas"]["Session"];
       /** @description its session's role: a coordinator agent's, or an app's actor's (its app and instance, as JSON) */
       role?: string;
-      /** @description a coordinator agent's node (coordinators.py): "all", "groups:<id>", "folder:<id>"; none, its group's */
+      /** @description a coordinator agent's node of the list (folders/tree.py): "all", "groups:<id>", "folder:<id>"; none, its group's */
       over?: string;
       answer?: components["schemas"]["Answered"];
     };
@@ -2097,13 +2097,13 @@ export interface components {
     };
     /**
      * Folder
-     * @description A folder of a gatherer's (folders.py), or of the gatherers' (gatherer_folders.py).
+     * @description A folder of a gatherer's (folders/in_groups.py), or of the gatherers' (folders/of_groups.py).
      */
     Folder: {
       id: number;
       parent: number | null;
       name: string;
-      /** @description closed (folders.py's `close`): when, as an ISO time */
+      /** @description closed (folders/in_groups.py's `close`): when, as an ISO time */
       closed?: string | null;
     };
     /**
@@ -2590,7 +2590,7 @@ export interface components {
     };
     /**
      * Place
-     * @description Where a group is placed in another group (folders.py's `places`): that group, and its folder there (None: its
+     * @description Where a group is placed in another group (folders/in_groups.py's `places`): that group, and its folder there (None: its
      *     top).
      */
     Place: {
@@ -2700,7 +2700,11 @@ export interface components {
       ended: number;
       /** @description a coordinator agent's role, or an app's actor's: its app and instance, as JSON (app_agents.py's `role_of`) */
       role: string | null;
-      over: string | null;
+      /**
+       * @description the part of the list a coordinator agent is over, the platform's (folders/kept.py's `overs`): in the home's
+       *     rows (folders/home.py), as on its agent; none, its group's
+       */
+      over?: string | null;
       harness_id: string | null;
       /** @description its messages waiting in the platform's queue */
       queued: string[];

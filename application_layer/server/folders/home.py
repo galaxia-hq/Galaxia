@@ -22,17 +22,18 @@ def join(home: Dict[str, Any]) -> Dict[str, Any]:
     overs, changed = kept.overs(), kept.changed()
     groups = []
     for g in home.get("gatherers") or []:
-        agents = []
+        agents, joined = [], False
         for a in g.get("agents") or []:
             s = a.get("session")
             if s is not None:
-                a = {**a, "session": {**s, "over": overs.get(s.get("session_id") or "")}}
+                a, joined = {**a, "session": {**s, "over": overs.get(s.get("session_id") or "")}}, True
             if a.get("role") and overs.get(a.get("channel") or ""):
-                a = {**a, "over": overs[a["channel"]]}
+                a, joined = {**a, "over": overs[a["channel"]]}, True
             agents.append(a)
-        g = {**g, "agents": agents}
+        if joined:
+            g = {**g, "agents": agents}
         if g.get("name") in changed:
-            g["changed"] = max(g.get("changed") or 0.0, changed[g["name"]])
-        groups.append(g)
+            g = {**g, "changed": max(g.get("changed") or 0.0, changed[g["name"]])}
+        groups.append(g)                             # (a group with nothing of the list's: as it was)
     return {**home, "gatherers": groups, "folders": in_groups.stored(), "gatherer_folders": of_groups.stored(),
             "places": in_groups.places()}

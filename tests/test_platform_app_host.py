@@ -609,9 +609,10 @@ class GalaxiaCallsTest(HostBase):
         m = self.host.hosted("notes").manifest
         actors = dataclasses.replace(m, capabilities=dataclasses.replace(m.capabilities, message_actors=True))
         with unittest.mock.patch.object(self.host.agent_api, "start", start), \
+                unittest.mock.patch.object(self.host.agent_api, "session", lambda agent: {"session_id": agent}), \
                 unittest.mock.patch.object(self.host.hosted("notes"), "manifest", actors):
             self.assertEqual(self.serve("agents.send", channel="gatherer", text="plan the week"), {"channel": "coord-1"})
-        self.assertEqual([(s.role, s.over) for s in started], [(COORDINATOR, "g")])
+        self.assertEqual([(s.role, s.group, s.alone) for s in started], [(COORDINATOR, "g", False)])   # over its group
         self.assertEqual(sent, [("g", "coord-1", "plan the week", "notes")])
 
 

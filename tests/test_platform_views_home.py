@@ -38,6 +38,7 @@ FIELDS = ["home", "merged", "now", "running_seconds", "gatherers", "hook_servers
 SERVER_FIELDS = ["app_groups", "instances", "cwd", "permission_modes", "terminals", "harnesses", "home_dir",
                  "app_requests", "apps_version"]
 READERS = ("hiding", "titles", "saved", "tasks", "seen")          # the application's records of the reader's own
+LIST = ("folders", "gatherer_folders", "places")                   # and its list's folders (folders/home.py's)
 
 
 class HomeTest(unittest.TestCase):
@@ -173,7 +174,7 @@ class HomeTest(unittest.TestCase):
 
     def test_the_agent_layer_s_home_has_none_of_the_reader_s_records(self):
         got = data.home([], app_record_types=views_home.NOTICE_RECORDS)
-        self.assertEqual(list(got), [f for f in FIELDS if f not in READERS])
+        self.assertEqual(list(got), [f for f in FIELDS if f not in READERS + LIST])
         a = next(g for g in got["gatherers"] if g["name"] == "a")
         self.assertNotIn("apps", a)
         self.assertEqual({r["instance"] for r in a["app_records"]}, {self.a_notes.id, self.closed.id})   # not b's, in

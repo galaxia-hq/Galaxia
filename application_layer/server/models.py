@@ -200,7 +200,9 @@ class Session(Model):
     ended: Number
     role: Optional[str]
     """a coordinator agent's role, or an app's actor's: its app and instance, as JSON (app_agents.py's `role_of`)"""
-    over: Optional[str]
+    over: Maybe[Optional[str]]
+    """the part of the list a coordinator agent is over, the platform's (folders/kept.py's `overs`): in the home's
+    rows (folders/home.py), as on its agent; none, its group's"""
     harness_id: Optional[str]
     queued: List[str]
     """its messages waiting in the platform's queue"""
@@ -269,7 +271,7 @@ class Actor(Model):
     role: Maybe[str]
     """its session's role: a coordinator agent's, or an app's actor's (its app and instance, as JSON)"""
     over: Maybe[str]
-    """a coordinator agent's node (coordinators.py): "all", "groups:<id>", "folder:<id>"; none, its group's"""
+    """a coordinator agent's node of the list (folders/tree.py): "all", "groups:<id>", "folder:<id>"; none, its group's"""
     answer: Maybe[Answered]
 
 
@@ -315,13 +317,13 @@ class Gatherer(Model):
 
 
 class Folder(Model):
-    """A folder of a gatherer's (folders.py), or of the gatherers' (gatherer_folders.py)."""
+    """A folder of a gatherer's (folders/in_groups.py), or of the gatherers' (folders/of_groups.py)."""
 
     id: int
     parent: Optional[int]
     name: str
     closed: Maybe[Optional[str]]
-    """closed (folders.py's `close`): when, as an ISO time"""
+    """closed (folders/in_groups.py's `close`): when, as an ISO time"""
 
 
 class Folders(Model):
@@ -333,7 +335,7 @@ class Folders(Model):
 
 
 class Place(Model):
-    """Where a group is placed in another group (folders.py's `places`): that group, and its folder there (None: its
+    """Where a group is placed in another group (folders/in_groups.py's `places`): that group, and its folder there (None: its
     top)."""
 
     in_: str = Field(alias="in")

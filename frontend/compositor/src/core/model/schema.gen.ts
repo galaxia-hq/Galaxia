@@ -56,7 +56,7 @@ export interface components {
       session?: components["schemas"]["Session"];
       /** @description its session's role: a coordinator agent's, or an app's actor's (its app and instance, as JSON) */
       role?: string;
-      /** @description a coordinator agent's node (coordinators.py): "all", "groups:<id>", "folder:<id>"; none, its group's */
+      /** @description a coordinator agent's node of the list (folders/tree.py): "all", "groups:<id>", "folder:<id>"; none, its group's */
       over?: string;
       answer?: components["schemas"]["Answered"];
     };
@@ -460,13 +460,13 @@ export interface components {
     };
     /**
      * Folder
-     * @description A folder of a gatherer's (folders.py), or of the gatherers' (gatherer_folders.py).
+     * @description A folder of a gatherer's (folders/in_groups.py), or of the gatherers' (folders/of_groups.py).
      */
     Folder: {
       id: number;
       parent: number | null;
       name: string;
-      /** @description closed (folders.py's `close`): when, as an ISO time */
+      /** @description closed (folders/in_groups.py's `close`): when, as an ISO time */
       closed?: string | null;
     };
     /**
@@ -780,7 +780,7 @@ export interface components {
     };
     /**
      * Place
-     * @description Where a group is placed in another group (folders.py's `places`): that group, and its folder there (None: its
+     * @description Where a group is placed in another group (folders/in_groups.py's `places`): that group, and its folder there (None: its
      *     top).
      */
     Place: {
@@ -864,7 +864,11 @@ export interface components {
       ended: number;
       /** @description a coordinator agent's role, or an app's actor's: its app and instance, as JSON (app_agents.py's `role_of`) */
       role: string | null;
-      over: string | null;
+      /**
+       * @description the part of the list a coordinator agent is over, the platform's (folders/kept.py's `overs`): in the home's
+       *     rows (folders/home.py), as on its agent; none, its group's
+       */
+      over?: string | null;
       harness_id: string | null;
       /** @description its messages waiting in the platform's queue */
       queued: string[];

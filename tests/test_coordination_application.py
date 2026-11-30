@@ -19,7 +19,8 @@ from galaxia.agents.api import Refused
 from galaxia.agents.model import roles  # noqa: E402
 from galaxia.agents.model.application import (AgentsMoved, App, AppAgent, Application, AppInstance, GroupMade,
                                               GroupMerged, NoApplication)
-from galaxia.agents.coordination import coordination, folders, group_admin, groups  # noqa: E402
+from galaxia.agents.coordination import coordination, groups  # noqa: E402
+from application_layer.server.folders import in_groups as folders  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from galaxia.agents.store import agents as agents_table  # noqa: E402
@@ -150,10 +151,8 @@ class FakeSideGroupsTest(unittest.TestCase):
         self.assertEqual(self.rows("saved"), [("a", "c1")])                 # the application's own: left to it
 
     def test_a_split_tells_of_the_group_made_before_what_moved_into_it(self):
-        work = folders.make("a", "Work: notes")
-        folders.file("a", ["c1"], work)
         with unittest.mock.patch.object(groups.sessions, "new_gatherer", side_effect=self.made):
-            got = self.changes.split("a", work)
+            got = self.changes.split("a", ["c1"], "Work: notes")
         made, moved = self.fake.told
         self.assertEqual(made, GroupMade(group="Work_notes", title="Work: notes"))
         self.assertEqual((moved.source, moved.group, moved.agents), ("a", "Work_notes", ("c1",)))
@@ -162,24 +161,23 @@ class FakeSideGroupsTest(unittest.TestCase):
                     and e["payload"].get("was") not in (None, e["payload"]["group"])]     # the move, not its filing
         self.assertEqual(record["payload"]["name"], "Work: notes")         # the title it was given, read back
 
-    def test_a_merge_names_its_folder_after_the_title_and_tells_of_the_group_merged(self):
+    def test_a_merge_tells_of_the_group_merged(self):
         self.fake.titles = {"a": "Group A"}
         got = self.changes.merge("a", "b")
-        self.assertEqual(got["name"], "Group A")
-        self.assertEqual(self.fake.told, [GroupMerged(source="a", group="b", folder=got["folder"], agents=("c1", "c3"),
-                                                      apps=())])
+        self.assertEqual((got["group"], got["actors"]), ("b", ["c1", "c3"]))
+        self.assertEqual(self.fake.told, [GroupMerged(source="a", group="b", agents=("c1", "c3"), apps=())])
+        said = {e["payload"]["was_name"] for e in self.events("group") if e["payload"].get("was") == "a"}
+        self.assertEqual(said, {"Group A"})                                # its title, read of it
 
     def test_apps_move_only_where_the_application_runs_them(self):
-        work = folders.make("a", "Work")
-        folders.file("a", ["c1", "app:x1"], work)
         with self.assertRaisesRegex(groups.GroupError, "the platform that runs them"):
-            self.changes.move("a", "b", folder=work)
+            self.changes.move("a", "b", ["c1", "app:x1"])
         self.fake.running_apps = True
         with self.assertRaisesRegex(groups.GroupError, "a has no app x1"):
-            self.changes.move("a", "b", folder=work)
+            self.changes.move("a", "b", ["c1", "app:x1"])
         self.fake.instances["a"] = [instance("x1", "board", "Board", one_per_group=True)]
         with self.assertRaisesRegex(groups.GroupError, "Board is the group's only one"):
-            self.changes.plan("a", "b", folder=work)
+            self.changes.plan("a", "b", ["c1", "app:x1"])
         self.assertEqual(self.fake.told, [])
 
     def test_an_app_s_own_agent_takes_over_the_other_group_s_one_of_its_app(self):
@@ -196,15 +194,6 @@ class FakeSideGroupsTest(unittest.TestCase):
         [row] = [r for r in sessions.stored() if r["session_id"] == "c1"]
         self.assertEqual((row["gatherer"], roles.role_of(row)), ("b", ("news", "y1")))   # the agent layer's own rows
 
-    def test_ag_groups_reads_titles_and_renames_through_it(self):
-        self.fake.titles = {"a": "Group A"}
-        said = group_admin.manage({"op": "list"}, self.fake)["said"]
-        self.assertIn("- Group A (a): 2 actors", said)
-        got = group_admin.manage({"op": "rename", "group": "Group A", "title": "Lab"}, self.fake)
-        self.assertTrue(got["done"])
-        self.assertEqual(self.fake.titles, {"a": "Lab"})
-        self.assertEqual(titles.stored(), {})                               # the application's to keep, not the agent layer's
-
 
 class FakeSideCoordinationTest(test_platform_coordination.CoordinationBase):
     """`ag actors` with a fake application's side: two actors of gatherer g started here, A and B (CoordinationBase's)."""
@@ -214,20 +203,10 @@ class FakeSideCoordinationTest(test_platform_coordination.CoordinationBase):
         self.fake = FakeApplication(self.s)
         self.crew = coordination.Coordination(self.s, watch=False, application=self.fake)
 
-    def test_saving_an_actor_is_the_application_s(self):
-        self.crew.save(self.a, self.b)
-        self.assertEqual(list(self.fake.saved_marks["g"]), [self.b])
+    def test_what_is_saved_is_read_of_the_application(self):
+        self.fake.saved_marks["g"] = {self.b: "now"}
         self.assertEqual({x["channel"]: x["saved"] for x in self.crew.list(self.a)["actors"]}, {self.a: False, self.b: True})
-        self.crew.unsave(self.a, self.b)
-        self.assertEqual(self.fake.saved_marks["g"], {})
-        self.assertEqual(saved.stored(), {})                                # nothing of the platform's own written
-
-    def test_platform_ls_shows_its_tasks_and_app_instances(self):
-        self.fake.task_records["g"] = {"tasks": [{"id": 7, "name": "Trip"}], "tasked": {self.a: 7, "app:b12": 7}}
-        self.fake.instances["g"] = [instance("b12", "browser", "work")]
-        top = self.crew.tree_text(self.a, "/")
-        self.assertIn('  task:7 "Trip" -- task · 1 actor(s), 1 app(s) · your task', top)
-        self.assertIn("app Browser 'work' (id b12) -- used by the agents in its task", self.crew.tree_text(self.a, "task:7"))
+        self.assertEqual(saved.stored(), {})                                # nothing of the platform's own read
 
     def test_an_app_s_agent_is_started_by_it_and_its_refusal_said(self):
         self.fake.app_list = {"docwriter": App(name="docwriter", label="DocWriter", starts_agent=True),
@@ -270,7 +249,7 @@ class RealSideTest(unittest.TestCase):
         placed.start()
         self.addCleanup(placed.stop)
         self.folder = tempfile.mkdtemp(dir=self.tmp.name)
-        self.changes = groups.Groups(application_side.ApplicationSide())
+        self.changes = test_platform_groups.ListGroups(self.agents)        # the list's, the application's side told
 
     def in_a_task(self, group, channel, inst):
         """`channel` and the instance `inst` in one task, attached (task_links.py's `link`)."""
