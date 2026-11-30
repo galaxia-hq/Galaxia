@@ -3494,6 +3494,60 @@ wait on the user's two choices):
   the sessions, every agent's reach and the coordinators over and under it, and the home as the Sidebar reads it, the
   same (the two agents added left out); AgentAPI 6 both sides; the edit guard by its old path refusing as asked.
 
+As built (step 20, its second part, phase 1: the `context_source` protocol, dormant -- no app has a source yet):
+
+- *The app protocol 1.5* (application_layer/interface: definition.json's `protocol` and `added`, its record
+  tests/galaxia_schema/1.5.json, the kit's and the Node SDK's generated constant): the manifest's `[context_source]`
+  -- `entry` ("module:Class" in the app's folder), `outputs`, `before_call` (true), `texts`, `watches`, `default`
+  ("off"; "on" counts for a first party app alone) -- checked against the app's capabilities (`context` for any
+  output, `transcript` for `texts`, `reads` naming each watched type; vectors/manifest.json's cases); the interface
+  README's "Context sources". A panel or backend of 1.4 runs on as it was: nothing of theirs changed.
+- *The SDK* (application_layer/sdk/galaxia_app/context_source.py): `ContextSource` (`started`, `before_call(call)`,
+  `watched(events)`, `stopping`; `self.galaxia.events.insert(events, group)`, `.query`, `.log`, `.data`), `Call`
+  (group, agent, conversation, folder, since, texts, reset, asked, mark), `NeedReset`, `run`; `python -m
+  galaxia_app.context_source --folder F --entry M:C --socket S --name N`, its token in GALAXIA_SOURCE_TOKEN. It serves
+  a Unix socket (lines of JSON, requests side by side, `hello {token, role}` first): role "ask" (a worker's
+  `before_call`), role "host" (the agent service's `watched`, `ping`, `stop`; up the same connection the source's
+  `events.insert`, `events.query`, `log`, ids "s<n>"). What it has taken of its watches is kept in its data folder
+  (`watched.json`: {database: row}), told in its `hello`'s answer.
+- *The host* (galaxia/agents/context/sources/: the agent layer's, no import of the platform): `found.py` reads the
+  apps' manifests itself (AG_APPS_PATH, <home>/apps, the repository's apps/) and runs a first party app's source only
+  (another's waits for the platform's grant: step 21's Apps page); a group has the first party sources whose
+  `default` is "on" unless its gatherer.toml lists `context_sources` (or `pollers = []`: a group made with none).
+  `hosting.py`, in the agent service under the supervisor: each source a supervisor's process named source-<app>
+  (restart "always"), started through the client the agent service already holds its agents through -- the
+  supervisor's code unchanged, protocol 1 -- taken back by an agent service started again (its record in run/,
+  run/source-<app>.json, 0600: socket, token, what it asks, off and why); its host connection; its watches read
+  through the view (galaxia/agents/view/watched.py: the log's rows of the watched types after a cursor, each as
+  AgentAPI's events read it -- parts through the harness's class, a reply's piece as the event it will be, the
+  agent's folder and harness, a script call's own calls with their results) and handed in batches of 500 from where
+  it says it has taken them (a restart catches up at most 200,000 rows back; a first run from now); its inserts
+  checked (its types; a group it is on; an event naming an agent, one of that group) and written by core's writes
+  through the log service; three restarts in a minute: stopped, its record "off", the workers skip it.
+  `asking.py`, in each context server's worker (ag's server: the manager asks its Asker after its pollers, before the
+  policy reads): for a read with a conversation, the group's sources asked at once, waited for together 200 ms (the
+  user's choice 3); one late is stored when it answers, for the next call, and asked without waiting until it answers
+  in time again; one asked while its last ask for the conversation is unanswered is not asked twice; an error is
+  skipped, its mark kept; each answer logged with its time from ask to answer (logs/context/<group>.log). `marks.py`:
+  one mark a source and conversation in `_polls` ("source:<app> <its properties>"; three columns added: start_row,
+  last_row, kept); `since` its time, or -- its first ask -- the newest poller mark of the conversation (nothing lost
+  across the switch from pollers); with `texts`, what is new after `last_row` from ag's own_raw_texts (`after_row`,
+  `upto`: the function the policy reads), all of it (`reset`) when the raw part starts at another row or holds another
+  number of rows up to `last_row`; the source's own types left out of its texts. A source that asks for all of it
+  (`NeedReset`, started again) is told all of it on the next call, from the same `since`.
+- *Tests*: tests/test_context_sources.py (a source process run as its host runs it: asked with what is new, a read
+  of no conversation asks none, late answers stored and the source not waited for until in time, errors skipped and
+  the mark kept, a source not running costs < 200 ms, a rebuilt raw part told whole, the poller's mark where the first
+  ask starts; under a supervisor: started, its record 0600, handed its watches, its inserts checked, taken back by a
+  host started again, three crashes turning it off).
+- *Checked*: the Python suite OK (16 skipped); ag_tests 1,360 but one -- test_file_touches.WatchTest, FSEvents
+  reporting nothing in this sandbox's folders, on origin/main's code too; the rehearsal (scratchpad
+  step20/rehearse/out1.json, step20-utils' rehearse.py, origin/main 9869f518 -> this) all the same: the window's
+  echo and new agent, the restart 1.1 s, the supervisor and the agent's process the same, echo and resize after, a new
+  agent after, sessions, reach and the Sidebar's home the same, AgentAPI 6 both sides, the edit guard by its old path.
+- *Live update*: `galaxia restart --agents --context --hooks --web` (no source to start yet); the supervisor kept; no
+  page reload (the generated PROTOCOL constant alone changed in TypeScript; a 1.4 page runs on a 1.5 platform).
+
 #### Step 19b: the agent layer restructured, the plan
 
 Decided by the user on 2026-11-29. **The principle:** the agent layer has nothing designed for apps. It runs agents
