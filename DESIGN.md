@@ -3568,8 +3568,8 @@ As built (step 20, its second part, phase 2: FILE ACTIVITY an app -- it records 
   after they were stored against the window from when the answer began (`began`, the hook's `answer_started`, now on
   `reply_end`), the folders watched from each agent's first event on; one check at a time, in the order the results
   were stored; each call's results arrived before that agent's next answer is taken (a batch may hold both); results
-  whose answer's end it did not see looked back for in the log (`events.query` by agent before a row) -- else, codex's
-  results before their end, waited for 10 s; a call that has records (the hook's, during the switch) not recorded
+  whose answer's end it did not see looked back for in the log (`events.query` by agent before a row) -- its end, or,
+  never stored (a hook restarted before it stored it), its pieces -- else waited for 10 s; a call that has records (the hook's, during the switch) not recorded
   again -- in its first 180 s what it found is held 2 s for them. `changed.py` is files_changed: each conversation's
   names kept, in the order first named, from what is new in it (`texts`), every one looked at again each call (a file
   named before it existed, watched once it does); told what is new of a conversation it knows nothing of (started
@@ -3608,8 +3608,12 @@ As built (step 20, its second part, phase 2: FILE ACTIVITY an app -- it records 
   every call recorded once -- by the old hook before, by the app after, those in between by whichever saw them (the
   app's first run catches up 120 s, its look-back finds the answers whose end it missed) -- none lost, none twice;
   every change of a named file told once on the next call (70 of 70 steps, ids distinct): the source's first ask of a
-  conversation starts from the poller's last mark, the poller and the source make the same events. A first run caught
-  up from now lost one call in the window (its results stored before the app followed): why it starts 120 s back.
+  conversation starts from the poller's last mark, the poller and the source make the same events. Earlier runs found
+  the gaps the code now closes: a first run caught up from now lost a call in the window (its results stored before
+  the app followed: it starts 120 s back), and a call whose answer's end the old hook never stored, restarted
+  meanwhile, was checked for its reads alone (its pieces are the answer now). The final code: two runs, 108 of 108
+  calls recorded once, every call's change credited, notices 70 of 70; the window's echo and new agent, the restart
+  1.2 s, the supervisor and the agent's process the same, sessions, reach and the Sidebar's home the same, AgentAPI 6.
 
 #### Step 19b: the agent layer restructured, the plan
 
