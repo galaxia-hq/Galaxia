@@ -1,6 +1,11 @@
 """A process in a pseudo-terminal of its own, and what it printed: an agent's terminal's (the agent layer's terminal
-driver). Unix only (AVAILABLE).
+driver), and the supervisor's terminals' start and size. Unix only (AVAILABLE). Standard library only: the supervisor
+imports it (a change here is the supervisor's, live only at a full restart, which ends every agent).
 
+    fork()       a child forked into a new pseudo-terminal, its controlling terminal: (its pid, the terminal's fd) in
+                 the parent, (0, an fd of no use) in the child -- which sizes it (`resize(0, ...)`) before its program
+    resize(fd, cols, rows)
+                 a terminal made `cols` x `rows` (its process told: SIGWINCH); `size_of(fd)` its (cols, rows)
     spawn(argv, env, cwd, cols, rows)
                  the process started in a new pseudo-terminal, sized before it runs: (its pid, the terminal's fd)
     Pty          that terminal: written to and sized only while it is open, hung up, its output kept (the last `limit`
@@ -37,14 +42,33 @@ OUTER_TERMINAL = ("TMUX", "TMUX_PANE", "STY", "TERM_PROGRAM", "TERM_PROGRAM_VERS
 Printed = Tuple[bytes, int, bool, Optional[int]]
 
 
+def fork() -> Tuple[int, int]:
+    """A child forked into a new pseudo-terminal, which is its controlling terminal (its session's, its stdin, stdout
+    and stderr): (its pid, the terminal's fd) in the parent; (0, an fd of no use) in the child. OSError where no
+    terminal could be made."""
+    return pty.fork()
+
+
+def resize(fd: int, cols: int, rows: int) -> None:
+    """The terminal on `fd` -- its fd in the parent, 0 in the child -- made `cols` x `rows`: its process told
+    (SIGWINCH). OSError where it cannot be (the fd closed)."""
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+
+
+def size_of(fd: int) -> Tuple[int, int]:
+    """(cols, rows) of the terminal on `fd`, as it is now. OSError where it cannot be read."""
+    rows, cols = struct.unpack("HHHH", fcntl.ioctl(fd, termios.TIOCGWINSZ, b"\0" * 8))[:2]
+    return cols, rows
+
+
 def spawn(argv: List[str], env: dict, cwd: str, cols: int, rows: int, keep_fd: Optional[int] = None) -> Tuple[int, int]:
     """`argv` run in a new pseudo-terminal, `cols` x `rows`, in `cwd`, in the environment `env`, its program found on
     the PATH; `keep_fd` left open in it (and in it alone: made inheritable in the child only). -> (its pid, the
     terminal's fd). OSError where no terminal could be made; a program that cannot be run exits 127."""
-    pid, fd = pty.fork()
+    pid, fd = fork()
     if pid == 0:                        # the child: its terminal sized, then the program
         try:
-            fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+            resize(0, cols, rows)
             os.chdir(cwd)
             if keep_fd is not None:
                 os.set_inheritable(keep_fd, True)
@@ -82,12 +106,11 @@ class Pty:
 
     def size(self) -> Tuple[int, int]:
         """(cols, rows), as its terminal is now; OSError once it is gone."""
-        rows, cols = struct.unpack("HHHH", self.use_fd(lambda fd: fcntl.ioctl(fd, termios.TIOCGWINSZ, b"\0" * 8)))[:2]
-        return cols, rows
+        return self.use_fd(size_of)
 
     def set_size(self, cols: int, rows: int) -> None:
         """Its terminal made `cols` x `rows`: its process told (SIGWINCH). OSError once it is gone."""
-        self.use_fd(lambda fd: fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0)))
+        self.use_fd(lambda fd: resize(fd, cols, rows))
 
     def hang_up(self) -> None:
         """Closed as a terminal window is: its process group hung up."""

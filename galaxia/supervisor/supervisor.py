@@ -1,10 +1,13 @@
 """The supervisor: the one process of a home that runs every other -- the agent service, the web server, the context
 server, the hook servers, and each agent's harness -- and holds agents' terminals (DESIGN.md, "Steps 16-21: one repo,
-the plan", 3.2 and 3.3; choice 6). Standard library only, importing nothing of Galaxia: it is run as a script,
+the plan", 3.2 and 3.3; choice 6). Standard library only, and of Galaxia only its terminal library
+(galaxia/utils/terminal/ptys.py: a terminal started and sized), which is standard library only too: it is run as a
+script,
 
     python -I -S supervisor.py --home <Galaxia's home> [--watch-stdin]
 
-and stays small and rarely changed -- changing it ends every agent, since their terminals are its own.
+its checkout's root put on sys.path by itself (after the standard library's, which nothing there shadows), and stays
+small and rarely changed -- changing it, or a library it imports, ends every agent, since their terminals are its own.
 
 WHAT IT DOES
   runs processes from specs: a command, its environment (given whole: nothing of the supervisor's own is added), its
@@ -76,16 +79,19 @@ import fcntl
 import hashlib
 import json
 import os
-import pty
 import secrets
 import selectors
 import signal
 import socket
-import struct
 import sys
 import tempfile
-import termios
 import time
+
+if not __package__:              # run as a script (`python -I -S supervisor.py`): <root>/galaxia/supervisor/this file
+    _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    if _ROOT not in sys.path:
+        sys.path.append(_ROOT)
+from galaxia.utils.terminal import ptys  # noqa: E402 - its terminals' start and size (standard library only)
 
 PROTOCOL = 1
 RUN = "run"
@@ -420,7 +426,7 @@ class Supervisor:
         keep = list(zip(fds, places))
         if p.terminal:
             cols, rows = int(spec["terminal"].get("cols") or 80), int(spec["terminal"].get("rows") or 24)
-            pid, master = pty.fork()
+            pid, master = ptys.fork()
             if pid == 0:
                 self._child(argv, env, cwd, keep, size=(cols, rows))
             os.set_blocking(master, False)
@@ -465,7 +471,7 @@ class Supervisor:
         closed, then its program. Never returns."""
         try:
             if size is not None:
-                fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", size[1], size[0], 0, 0))
+                ptys.resize(0, size[0], size[1])
             for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGCHLD, signal.SIGPIPE):
                 signal.signal(sig, signal.SIG_DFL)
             signal.set_wakeup_fd(-1)
@@ -914,7 +920,7 @@ class Supervisor:
         if p.master is None:
             raise Refused("its terminal is gone")
         cols, rows = int(request["cols"]), int(request["rows"])
-        fcntl.ioctl(p.master, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+        ptys.resize(p.master, cols, rows)
         p.cols, p.rows = cols, rows
         return {}
 
@@ -922,7 +928,7 @@ class Supervisor:
         p = self._mine(c, request.get("name"))
         if p.master is None:
             raise Refused("its terminal is gone")
-        rows, cols = struct.unpack("HHHH", fcntl.ioctl(p.master, termios.TIOCGWINSZ, b"\0" * 8))[:2]
+        cols, rows = ptys.size_of(p.master)
         return {"cols": cols, "rows": rows}
 
     def op_signal(self, c, request, raw):
