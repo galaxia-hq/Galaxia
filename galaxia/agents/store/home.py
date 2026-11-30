@@ -40,6 +40,12 @@ def point_at(galaxia: str) -> str:
     return before
 
 
+def galaxia() -> str:
+    """Galaxia's home, as the one ag's home (HOME) is in: what the log's writer is given (a test may point HOME alone
+    elsewhere)."""
+    return os.path.dirname(HOME)
+
+
 def gatherers_dir() -> str:
     return os.path.join(HOME, "gatherers")
 

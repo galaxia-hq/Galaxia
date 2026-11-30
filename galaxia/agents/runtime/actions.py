@@ -1,5 +1,5 @@
 """The platform's own actions on a session, kept in its gatherer as events of the session -- put in with ag's own code
-in this process (galaxia/agents/log/writer.py: what `ag home insert` did), as naming.py keeps a name -- so what the
+in this process (galaxia/core/log/writer.py: what `ag home insert` did), as naming.py keeps a name -- so what the
 harness then did can be checked against what the reader did:
 
     chat_sent        text, cid: a message sent from Chat (typed into the session's terminal, or held for its next
@@ -30,7 +30,7 @@ import time
 import uuid
 from typing import Dict, List, Optional, Tuple
 
-from galaxia.agents.log import writer
+from galaxia.core.log import writer
 from galaxia.agents.store import home
 
 CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT = "chat_sent", "answer_given", "terminal_input"
@@ -57,7 +57,7 @@ def insert(gatherer: str, events: List[dict]) -> List[Optional[int]]:
     gatherer (folders.py's records) needs to know."""
     from galaxia.agents.coordination import groups
     try:
-        return writer.insert(groups.runs_under(gatherer), events)
+        return writer.insert(home.galaxia(), groups.runs_under(gatherer), events)
     except (writer.NoLog, writer.NotWritten, ValueError) as exc:
         raise RuntimeError(str(exc)) from None
 
@@ -69,7 +69,7 @@ def record(gatherer: Optional[str], channel: Optional[str], events: List[dict], 
     if not ENABLED or not gatherer or not channel or not events:
         return
     from galaxia.agents.coordination import groups
-    end, root = time.time() + NEW_GATHERER_SECONDS, home.HOME
+    end, root, galaxia = time.time() + NEW_GATHERER_SECONDS, home.HOME, home.galaxia()
 
     def failed(error: Optional[BaseException]) -> bool:
         """Whether to try again: a new gatherer's, still in time, its home still there. Said in the log, the rest."""
@@ -83,7 +83,7 @@ def record(gatherer: Optional[str], channel: Optional[str], events: List[dict], 
 
     def ask() -> None:
         try:
-            writer.put(lambda: groups.runs_under(gatherer), events, {"channel": channel},
+            writer.put(galaxia, lambda: groups.runs_under(gatherer), events, {"channel": channel},
                        then=lambda rows, error: failed(error) and _later(ask))
         except ValueError as exc:
             failed(exc)
@@ -93,7 +93,7 @@ def record(gatherer: Optional[str], channel: Optional[str], events: List[dict], 
         return
     while True:
         try:
-            writer.insert(groups.runs_under(gatherer), events, {"channel": channel})
+            writer.insert(galaxia, groups.runs_under(gatherer), events, {"channel": channel})
             return
         except (writer.NoLog, writer.NotWritten, ValueError) as exc:
             if not failed(exc):

@@ -129,17 +129,18 @@ class AppEventsTest(HostBase):
 
 
 def insert(group, events, *, agent=None, properties=None, types=()):
-    """The agent layer's own write (galaxia/agents/log/writer.py), as AgentAPI's `insert` did it before step 19 (the apps'
+    """The agent layer's own write (galaxia/core/log/writer.py), as AgentAPI's `insert` did it before step 19 (the apps'
     are the platform's now: test_log_service.py): under the group ag runs the group's writes under."""
-    from galaxia.agents.log import writer
+    from galaxia.core.log import writer
     from galaxia.agents.model.types import plain
-    return writer.insert(groups.runs_under(group), list(events),
+    from galaxia.agents.store import home
+    return writer.insert(home.galaxia(), groups.runs_under(group), list(events),
                          {**(properties or {}), **({"channel": agent} if agent else {})}, plain(list(types)))
 
 
 class InsertTest(HomeBase):
     """The agent layer's writes: what `ag home insert` did, done by its log writer with ag's own code in this process
-    (galaxia/agents/log/writer.py), under the group ag runs the group's writes under -- the same events, in the order
+    (galaxia/core/log/writer.py), under the group ag runs the group's writes under -- the same events, in the order
     asked, the doorbell rung after each (no log service here), nothing of ag's database left open."""
 
     def read(self, sql, args=()):
@@ -182,13 +183,14 @@ class InsertTest(HomeBase):
         self.assertEqual([e.properties.get("by") for e in read], [None, "x"])  # an event's own property, declared
 
     def test_what_json_would_not_carry_is_refused(self):
-        from galaxia.agents.log import writer
+        from galaxia.core.log import writer
+        from galaxia.agents.store import home
         with self.assertRaisesRegex(ValueError, "not JSON"):
-            writer.insert("g", [{"type": "x.y", "payload": {"what": object()}}])
+            writer.insert(home.galaxia(), "g", [{"type": "x.y", "payload": {"what": object()}}])
         self.assertEqual(self.stored("x.y"), [])
 
     def test_ag_s_refusal_in_its_own_words(self):
-        from galaxia.agents.log import writer
+        from galaxia.core.log import writer
         with self.assertRaisesRegex(writer.NoLog, "no database for gatherer nowhere"):
             insert("nowhere", [{"type": "x.y", "payload": {}}])
         self.assertFalse(os.path.exists(os.path.join(self.home, "gatherers", "nowhere")))   # none made of it
@@ -226,7 +228,7 @@ class InsertTest(HomeBase):
         self.assertEqual([p["batch"] for p in got], [b for b in first for _ in range(5)])
 
     def test_nothing_of_ag_s_database_is_held_between_inserts(self):
-        from galaxia.agents.log import writer
+        from galaxia.core.log import writer
         from ag.ag_harness.store import schema
         insert("g", [{"type": "x.y", "payload": {}}])
         opened = []

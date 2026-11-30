@@ -61,7 +61,7 @@ class Table:
 #: The modules that declare tables (a test checks it is all of them): each imported before a move, a merge or a
 #: discard, so every table is there to follow it, whatever the process has loaded so far.
 OWNERS = ("galaxia.agents.store.agents", "galaxia.agents.store.merged", "galaxia.agents.store.watches",
-          "galaxia.agents.store.scopes", "galaxia.agents.log.git_found", "galaxia.agents.state.follow",
+          "galaxia.agents.store.scopes", "galaxia.agents.store.git_found", "galaxia.agents.state.follow",
           "galaxia.agents.runtime.facts", "galaxia.agents.view.home_index")
 TABLES: Dict[str, Table] = {}
 # (database file) -> (its schema's version then, the tables made and given their columns at it), in this process: a

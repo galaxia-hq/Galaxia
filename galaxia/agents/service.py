@@ -137,7 +137,7 @@ class Daemon:
     def _log_service(self) -> None:
         """The home's log service (galaxia/core/log/service.py): through the supervisor, unless it runs (`galaxia start`
         starts it first); or, where this service runs alone, one of its own, ending with it -- unless one answers for the
-        home already. Its socket then named in this process's environment, which its writes (galaxia/agents/log/writer.py)
+        home already. Its socket then named in this process's environment, which its writes (galaxia/core/log/writer.py)
         and what it starts -- the context server, the hook servers, the harnesses and the context code's commands --
         go by (ag's store/log.py)."""
         from galaxia.core import home as homes

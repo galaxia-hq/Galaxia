@@ -27,7 +27,8 @@ from ag.integrations.tools.ag_orchestrator import records  # noqa: E402
 from galaxia.agents.api import NotFound  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.types import StatusCode  # noqa: E402
-from galaxia.agents.log import data, tail  # noqa: E402
+from galaxia.agents.log import data
+from galaxia.agents.state import tail  # noqa: E402
 from galaxia.agents.state import follow, live, replay  # noqa: E402
 from galaxia.agents.harnesses.base import Fact, Facts  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402

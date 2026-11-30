@@ -22,7 +22,8 @@ import sys
 import time
 from typing import Any, Dict, Iterator, List, Optional
 
-from galaxia.agents.log import data, tail
+from galaxia.agents.log import data
+from galaxia.agents.state import tail
 from galaxia.agents.runtime import sessions
 from galaxia.agents.store import home, db as store
 

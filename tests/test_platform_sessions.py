@@ -137,7 +137,7 @@ class SessionsBase(unittest.TestCase):
 
     def keeps_log(self, group="g"):
         """`group`'s log made, in a home ag's own code writes in -- what the agent layer writes there in its process
-        (galaxia/agents/log/writer.py: an actor's name, what Chat sent): ag's settings' catalog (its template) in
+        (galaxia/core/log/writer.py: an actor's name, what Chat sent): ag's settings' catalog (its template) in
         config.toml beside the platform's, and the group's database, which ag's first insert sets up."""
         from ag.ag_harness.home import TEMPLATE
         self.catalog = TEMPLATE + "\n"

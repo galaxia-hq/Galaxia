@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ag.ag_harness.store import paths  # noqa: E402
 from application_layer.server import app_notices  # noqa: E402
-from galaxia.agents.coordination import placement  # noqa: E402
+from galaxia.agents.store import placement  # noqa: E402
 from application_layer.server import app_agents, app_host, application_side, saved, server, tasks, titles, tool_gateway  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from galaxia.agents.coordination import coordination, groups, naming  # noqa: E402
@@ -26,7 +26,8 @@ from application_layer.server.folders import kept, manage as group_admin, of_gro
 from application_layer.server.folders import tree as coordinators  # noqa: E402
 from application_layer.server.folders.errors import FolderError  # noqa: E402
 from galaxia.agents.api import AgentAPIError  # noqa: E402
-from galaxia.agents.log import data, writer  # noqa: E402
+from galaxia.agents.log import data
+from galaxia.core.log import writer  # noqa: E402
 from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.store import merged as merges  # noqa: E402
 from galaxia.agents.model.records import Agent  # noqa: E402
@@ -436,7 +437,7 @@ class GroupsTest(unittest.TestCase):
         self.assertEqual((groups.runs_under("self:c1"), groups.runs_under("b")), ("a", "b"))
         ran = []
 
-        def wrote(group, *rest, then=None, **kw):                  # the log's writer, as each asks it: `put`'s group
+        def wrote(home, group, *rest, then=None, **kw):            # the log's writer, as each asks it: `put`'s group
             ran.append(group() if callable(group) else group)      # said on its own thread
             return []
         with unittest.mock.patch.object(writer, "insert", side_effect=wrote), \

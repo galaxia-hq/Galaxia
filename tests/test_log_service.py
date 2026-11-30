@@ -97,7 +97,7 @@ class AgThroughTheServiceTest(ServiceBase):
         self.assertIn("log service is down", got["error"])
 
     def test_the_agent_layer_s_writer_tries_again_while_the_service_restarts(self):
-        from galaxia.agents.log import writer
+        from galaxia.core.log import writer
         from galaxia.agents.store import home as hk
         with mock.patch.object(hk, "HOME", os.path.join(self.home, "ag")):
             self.manager()
@@ -105,7 +105,7 @@ class AgThroughTheServiceTest(ServiceBase):
             later = threading.Timer(0.6, lambda: setattr(self, "proc", start_service(self.home)))
             later.start()
             began = time.monotonic()
-            rows = writer.insert("g", [{"type": "x.y", "payload": {"n": 1}}], {"channel": "c1"})
+            rows = writer.insert(self.home, "g", [{"type": "x.y", "payload": {"n": 1}}], {"channel": "c1"})
             later.join()
         self.assertGreater(time.monotonic() - began, 0.5)
         self.assertEqual(len(rows), 1)

@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Optional, Sequence
 from galaxia.agents.store import home as paths
 from galaxia.agents.store import db as store
 
-from . import data
+from galaxia.agents.log import data
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 HOME_SOURCE = ""

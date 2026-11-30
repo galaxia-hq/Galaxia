@@ -1,5 +1,5 @@
 """Writes by group: what the platform (apps' events and its records, after its capability check) and the agent layer
-(its records, the runtime's facts, the platform's actions: galaxia/agents/log/writer.py) put in a group's log -- to the
+(its records, the runtime's facts, the platform's actions: galaxia/core/log/writer.py) put in a group's log -- to the
 home's log service (service.py), the group's database where core's home says (`log_db`). The types declared first,
 once a process for each database; an event's type declared where it is not, and the properties it carries declared
 on it (the service's `add_types`: the rule the agent layer's `events_of` had). A group with no database yet (before

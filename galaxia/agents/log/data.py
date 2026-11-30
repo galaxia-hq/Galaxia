@@ -69,7 +69,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from galaxia.agents.store import home as paths
-from galaxia.agents.coordination import placement
+from galaxia.agents.store import placement
 from galaxia.agents.runtime import answers, sessions
 from galaxia.agents.store import merged as merges
 from galaxia.agents.state import live
@@ -623,7 +623,7 @@ def _with_states(gatherers: List[dict], now: float) -> None:
                 opened[0].close()
 
 
-HOME_SOURCE = ""                                     # the home's one database, as galaxia/agents/log/tail.py names it
+HOME_SOURCE = ""                                     # the home's one database, as galaxia/agents/state/tail.py names it
 _SAID: Dict[str, float] = {}                         # a line said -> when: each said at most once a minute
 
 

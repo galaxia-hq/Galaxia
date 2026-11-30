@@ -11,7 +11,7 @@ deadline is a step like any other. Pure: no I/O, no clock read; the state given 
 
 An event is a dict: {row, type, at (when ag stored it, in seconds), agent (its channel), payload (what the types this
 reads carry; None for the conversation's), read_id, answer_id, text (a user message's words), hand_back (whether a
-user message is a background agent's report)}. galaxia/agents/log/tail.py reads them so.
+user message is a background agent's report)}. galaxia/agents/state/tail.py reads them so.
 
 What the state remembers between events is its `memory`; what it says -- its status and the rest of ActorState -- is
 worked out from that memory at `now`, the latest time it was told (an event's or a tick's), in this order:

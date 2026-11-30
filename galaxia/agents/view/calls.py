@@ -33,7 +33,8 @@ from galaxia.agents.harnesses import Shape, ToolCall
 from galaxia.agents.harnesses.shell import (
     GLOB, GREP_PATH_LINE, READ_LINE, _patch_files, _resolve, runs_git, shell_changes, shell_reads, worktrees_added)
 
-from galaxia.agents.log import data, git_found
+from galaxia.agents.log import data
+from galaxia.agents.store import git_found
 from galaxia.agents.view.work import doing  # noqa: F401 - one of the readings, as events.py takes them
 from galaxia.agents.store import home as paths
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
