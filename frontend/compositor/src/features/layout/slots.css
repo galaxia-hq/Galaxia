@@ -75,15 +75,23 @@
 .slot-corner > .slot-pane > .app-frame {
   background: transparent;
 }
-.lay-empty.slotted:not([hidden]) {
+/* A NEW TAB'S PAGE (new-tab.ts): the Launcher's frame the whole of the box of a tab showing nothing -- not centred in it
+   as the box's note is (place.css's .lay-empty), which left the frame an iframe's own 300px wide, its page cut off. The
+   work area not placed (a phone's width), the box is not drawn, as place.css has it: not a frame left from a wider
+   window, 150px tall under whatever is shown */
+.work.placed > .lay-empty.slotted:not([hidden]) {
   padding: 0;
-  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  overflow: hidden;
 }
 .lay-empty.slotted > .slot-pane {
   flex: 1 1 auto;
   position: relative;
   display: flex;
   flex-direction: column;
+  min-height: 0;
 }
 .lay-empty.slotted > .slot-pane > .app-x {
   display: none;
