@@ -21,7 +21,9 @@ const WATCH = () => {
   };
   const start = () => {
     look();
-    new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true });
+    // (a document with no body by then -- a frame's, in Firefox -- watched whole, or not at all)
+    const root = document.body || document.documentElement;
+    if (root) new MutationObserver(look).observe(root, { subtree: true, childList: true, characterData: true });
   };
   if (document.body) start();
   else document.addEventListener("DOMContentLoaded", start);
