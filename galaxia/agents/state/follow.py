@@ -282,11 +282,9 @@ class Follower:
 
     def start(self, hub=None) -> "Follower":
         """Caught up in a thread of its own from now on, woken by `hub`'s rings (live.py's Hub) and its deadlines."""
-        global _started
         if hub is not None:
             hub.listen(self.wake)
         self.thread = threading.Thread(target=self._run, name="agent-state", daemon=True)
-        _started = self
         self.wake()                                         # caught up at once: before a page's first read, if it can
         self.thread.start()
         return self
@@ -322,9 +320,6 @@ class Follower:
         return min(WAIT_SECONDS, max(0.0, due - time.time()))
 
     def close(self) -> None:
-        global _started
-        if _started is self:
-            _started = None
         self.stopping.set()
         self.wakened.set()
         if self.thread is not None and self.thread is not threading.current_thread():
@@ -343,18 +338,14 @@ class Follower:
             print(f"platform: {line}", file=sys.stderr, flush=True)
 
 
-_started: Optional[Follower] = None     # the follower started (`start`), till it is closed
-
-
-def states(source: str, agents: Optional[Iterable[str]] = None,
-           now: Optional[float] = None) -> Dict[str, reducer.Tracked]:
+def states(source: str, agents: Optional[Iterable[str]] = None, now: Optional[float] = None,
+           follower: Optional[Follower] = None) -> Dict[str, reducer.Tracked]:
     """The states of `agents` of the database `source` (None: every one it has), by agent, as a read of the home finds
-    them (module doc): the started follower's where it follows this home -- caught up first, so it has read at least
-    what the database held as the read began -- else read for them alone (`replayed`). An agent nothing is known of is
-    left out. sqlite3.Error: the database could not be read."""
-    follower = _started
+    them (module doc): `follower`'s, the agent service's (the reader is given it), where it follows this home --
+    caught up first, so it has read at least what the database held as the read began -- else read for them alone
+    (`replayed`). An agent nothing is known of is left out. sqlite3.Error: the database could not be read."""
     wanted = None if agents is None else set(agents)
-    if follower is not None and follower.home == home.HOME:
+    if follower is not None and follower.home == home.HOME and not follower.stopping.is_set():
         try:
             follower.catch_up(now)
         except Exception as exc:  # noqa: BLE001 - this read works them out itself

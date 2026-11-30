@@ -23,7 +23,7 @@ Reacher says who reaches whom (coordination/reach.py).
 
 import os
 import time
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 from galaxia.agents.coordination import reach as crew_reach
 from galaxia.agents.coordination.reach import Reach
@@ -169,13 +169,18 @@ def _ownable(crew, sc: Reach, ref: str) -> dict:
 
 class Records:
     """What coordination reads of agents, from the view (reach.py's `records`): the home's records of a group's agents
-    (home.py's `gatherer_actors`), of some of them (home.py's `actors`), an agent's latest turn (`latest`)."""
+    (home.py's `gatherer_actors`), of some of them (home.py's `actors`), an agent's latest turn (`latest`) -- each read
+    with what `given()` says of the agent layer's other parts now (home.py's Given: the state follower, once it runs;
+    the application's titles of groups). Made, and handed to coordination, where the agent layer is wired."""
+
+    def __init__(self, given: Callable[[], "view_home.Given"] = lambda: view_home.NOTHING):
+        self.given = given
 
     def group(self, gatherer: str, rows: List[dict]) -> List[dict]:
-        return view_home.gatherer_actors(gatherer, rows)
+        return view_home.gatherer_actors(gatherer, rows, self.given())
 
     def of(self, gatherer: str, channels, rows: List[dict]) -> List[dict]:
-        return view_home.actors(gatherer, set(channels), rows)
+        return view_home.actors(gatherer, set(channels), rows, self.given())
 
     def latest(self, gatherer: str, channel: str, cwd: Optional[str]) -> dict:
         return latest(gatherer, channel, cwd)

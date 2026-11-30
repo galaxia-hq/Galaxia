@@ -151,7 +151,7 @@ class StopAnswerDiscardTest(AgentsBase):
                 unittest.mock.patch.object(self.s, "answer") as answered:
             self.assertIsInstance(self.api.answer(sid, "q1", {"answers": [{"text": "Mango"}]}), int)
             answered.assert_called_once_with(sid, asked, {"answers": [{"text": "Mango"}]})
-            asking.assert_called_once_with("g", sid, self.work)
+            asking.assert_called_once_with("g", sid, self.work, None)     # (no follower: none watching)
             for other in ("q2", ""):
                 with self.assertRaisesRegex(Refused, "that question is no longer open"):
                     self.api.answer(sid, other, {})

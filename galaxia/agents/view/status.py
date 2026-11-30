@@ -62,7 +62,7 @@ PLAN_CHARS = 20000             # the most of a plan it returns
 ERROR_CHARS = 2000             # the most of an error's words it returns
 
 
-def with_states(gatherers: List[dict], now: float) -> None:
+def with_states(gatherers: List[dict], now: float, follower=None) -> None:
     """Each agent's status, as the reducer has it (galaxia/agents/state: its state read now, with its session's row and
     what is seen of its process and terminal -- step.py's `as_read`), in the words the page reads (`_with_state`). The
     states of each database's agents read once."""
@@ -74,7 +74,7 @@ def with_states(gatherers: List[dict], now: float) -> None:
             by_source.setdefault(agent_log.HOME_SOURCE if merged else g["name"], []).append((g["name"], a))
     for source, agents in by_source.items():
         try:
-            states = follow.states(source, {a["channel"] for _, a in agents}, now)
+            states = follow.states(source, {a["channel"] for _, a in agents}, now, follower)
         except Exception as exc:  # noqa: BLE001 - the home read all the same, its statuses as nothing of them read
             states = {}
             agent_log.say(f"the statuses of {source or 'the home'}'s agents not read: {exc!r}")
@@ -232,13 +232,13 @@ def shown_ask(shown: Optional[dict], harness: Optional[str], now: Optional[float
             "cursor": shown.get("cursor"), "menu": bool(shown.get("menu")), "restarts": list(shown.get("restarts") or [])}
 
 
-def asking_of(gatherer: str, channel: str, cwd: Optional[str] = None) -> Optional[dict]:
+def asking_of(gatherer: str, channel: str, cwd: Optional[str] = None, follower=None) -> Optional[dict]:
     """What the agent waits on the user for now, as its hook recorded it -- what its turn waits on, or a question asked
     as it goes on; its turn over, the plan it proposed (galaxia/agents/state/step.py's `asking`) -- as `ask_view` has it,
     None if nothing; `cwd`, where the session runs (no longer needed)."""
     from galaxia.agents.state import follow, step as reducer
     source = agent_log.HOME_SOURCE if paths.merged() else gatherer
-    state = follow.states(source, {channel}).get(channel)
+    state = follow.states(source, {channel}, follower=follower).get(channel)
     if state is None:
         return None
     m = state.memory

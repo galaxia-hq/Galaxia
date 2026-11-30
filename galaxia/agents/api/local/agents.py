@@ -41,6 +41,7 @@ def _refused():
 class AgentsCalls:
     parts: AgentParts
     _version: Callable[[], Version]                         # LocalAgentAPI's
+    _given: Callable[[], Any]                               # LocalAgentAPI's
 
     def _dialog(self, agent: AgentId) -> Optional[dict]:
         """What the agent's terminal -- the platform's -- shows asking the user now, where a message typed into it
@@ -51,7 +52,7 @@ class AgentsCalls:
         rules = harnesses.get(row.get("harness")) if row is not None else None
         if row is None or rules is None or not rules.messages_answer_asks or not row.get("terminal"):
             return None
-        ask = view_status.asking_of(row["gatherer"], agent, row.get("cwd"))
+        ask = view_status.asking_of(row["gatherer"], agent, row.get("cwd"), self.parts.follower)
         if ask is None or ask.get("async") or (row.get("since") or 0) > (ask.get("at") or 0) \
                 or (row.get("typed") and row["typed"] >= (ask.get("at") or 0)):
             return None                              # answered as it works; or not shown there, or touched since
@@ -129,7 +130,8 @@ class AgentsCalls:
         ask = None
         if ask_id:
             shown = view_status.shown_ask(row.get("shown"), row.get("harness"))
-            ask = shown if shown and shown["id"] == ask_id else view_status.asking_of(row["gatherer"], agent, row.get("cwd"))
+            ask = shown if shown and shown["id"] == ask_id else \
+                view_status.asking_of(row["gatherer"], agent, row.get("cwd"), self.parts.follower)
         if not ask or (ask.get("id") or ask.get("call")) != ask_id:
             raise Refused("that question is no longer open")
         with _refused():
@@ -190,7 +192,7 @@ class AgentsCalls:
 
     def home_records(self, group: str, agents: Sequence[AgentId]) -> List[Dict[str, Any]]:
         """Those agents of the group as the home lists them (the view's agents.home_records)."""
-        return view_home.home_records(self.parts.sessions, group, agents)
+        return view_home.home_records(self.parts.sessions, group, agents, self._given())
 
     def put_away(self, agent: AgentId, unused_since: float) -> bool:
         """The platform's own process for the agent ended as the platform's own end ends it, kept -- shown Idle, and

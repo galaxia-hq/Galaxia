@@ -12,6 +12,16 @@ import inside a function counts as much as one at the top.
                           imports, import the standard library alone -- no part of the agent layer, no I/O
     api                   galaxia/agents/api (step 19b): AgentAPI, the boundary -- no part of the agent layer imports
                           it; the agent service (service.py) serves it
+    the agent layer's parts  galaxia/agents/ (step 19b, phase 6): no cycle between runtime, state, coordination and
+                          context; the doing side (every part but the view and AgentAPI) never imports the view nor
+                          AgentAPI; the parts made and handed to one another in service.py alone, and no module but
+                          it sets another module's attribute (no module-level wiring); no folder of the list named
+    utils                 galaxia/utils/ (step 20, its first part): plain libraries of no layer -- a utility imports
+                          nothing of Galaxia but other utilities; any layer, and ag, may import one; the supervisor
+                          only galaxia.utils.terminal and galaxia.utils.processes, which import the standard library
+                          alone. Step 20 moves in harnesses/shell.py, file_touches/watch.py, harnesses/screen.py,
+                          runtime/ptys.py, harnesses/processes.py and the stamped.py copies; until then each is where
+                          it is, imported as it is
     core                  galaxia/core (step 18): imports nothing of the layers above it -- application_layer, ag,
                           galaxia.agents -- which both reach it the same way; and the supervisor, galaxia/supervisor,
                           imports nothing of Galaxia at all, not even core: the standard library alone
@@ -243,11 +253,14 @@ class LayersTest(unittest.TestCase):
         self.assertEqual(found, set())
 
     def test_the_supervisor_imports_nothing_of_galaxia(self):
-        """galaxia/supervisor: the standard library alone -- it runs as a script, changing it ends every agent."""
+        """galaxia/supervisor: the standard library alone, and of Galaxia only its two standard-library utilities
+        (galaxia/utils/terminal, galaxia/utils/processes: step 20) -- it runs as a script, changing it ends every
+        agent."""
         import sys
         stdlib = set(sys.stdlib_module_names)
         found = {(os.path.relpath(path, ROOT), module) for path in _files(os.path.join("galaxia", "supervisor"))
-                 for module in _imported(path) if _top(module) not in stdlib}
+                 for module in _imported(path) if _top(module) not in stdlib
+                 and not any(module == u or module.startswith(u + ".") for u in SUPERVISOR_UTILS)}
         self.assertEqual(found, set())
 
     def test_the_daemon_is_the_agent_layer_s_and_its_client_agentapi_s(self):
@@ -289,6 +302,213 @@ class LayersTest(unittest.TestCase):
                         isinstance(node.value, ast.Name) and node.value.id == "srv":
                     found.add((rel, node.attr))
         self.assertOnly(found, ROUTES_STILL_USE)
+
+
+# ---------------------------------------------------------------- the agent layer's parts (step 19b, phase 6)
+
+AGENTS = os.path.join("galaxia", "agents")
+#: The agent layer's parts (DESIGN.md, "Step 19b": the structure after): each a package of galaxia/agents/, and the
+#: agent service, service.py, which builds them and wires them.
+PARTS = ("model", "store", "harnesses", "runtime", "state", "coordination", "context", "view", "api")
+#: The doing side: every part but the view and AgentAPI. None of them imports the view (nor AgentAPI): what they read of
+#: agents from the view -- coordination's records of a group's agents -- they are given, where the service wires them.
+DOING = ("model", "store", "harnesses", "runtime", "state", "coordination", "context")
+#: Among these, no cycle: each may import those after it in some order, never back.
+NO_CYCLES = ("runtime", "state", "coordination", "context")
+#: Where a part is made and handed to another: the service alone (`build`, `start_watching`, `shutdown`). Each is the
+#: class (or function) that makes one of the agent side's parts; made in its own module, a test, or service.py only.
+PARTS_MADE = {"Sessions", "Coordination", "RingsHub", "Kept", "CallLog", "Follower", "Listener", "Fallback",
+              "LogFollower", "Records"}
+#: Made elsewhere all the same, and why (an entry the test finds gone fails it, so the list only shrinks).
+MADE_ELSEWHERE = {
+    # the replay tool's own follower: it reads a home once, read-only, and keeps nothing (`python -m ...view.replay`)
+    (os.path.join(AGENTS, "view", "replay.py"), "Follower"),
+    # AgentAPI over no platform's parts (api/local's `alone`): its `state` and `changes` read by a follower of its own
+    (os.path.join(AGENTS, "api", "local", "feeds.py"), "Follower"),
+}
+#: A module of the agent layer that sets another module's attribute: none but the service's -- the one place the
+#: process's switches are flipped -- and these, each said why (the list only shrinks).
+SETS_ELSEWHERE = {
+    # the replay tool's read-only guard: agent.db's writes and any open of the home not read-only refused while it runs
+    (os.path.join(AGENTS, "view", "replay.py"), "store.write"),
+    (os.path.join(AGENTS, "view", "replay.py"), "store.transaction"),
+    (os.path.join(AGENTS, "view", "replay.py"), "sqlite3.connect"),
+}
+#: The list's folders are the platform's (phase 4): the agent layer names none of their tables or records -- but these,
+#: each said why (the list only shrinks).
+FOLDER_WORDS = {"folder", "folders", "filed", "gatherer_folders", "gatherers_filed", "folders_in_home"}
+LIST_WORDS = FOLDER_WORDS - {"folder"}  # a module or function may say "folder": a folder on disk (own.py's, a harness's)
+FOLDERS_STILL_NAMED = {
+    # the application's records of its list's folders are in the log until step 21's home move: read as no conversation
+    (os.path.join(AGENTS, "store", "log.py"), "folder"),
+    (os.path.join(AGENTS, "store", "log.py"), "filed"),
+    # the field `ag actors list` and `show` give each actor, None here: the platform fills it (folders/actors.py)
+    (os.path.join(AGENTS, "coordination", "reach.py"), "folder"),
+}
+#: galaxia/utils/ (DESIGN.md, "Utilities: `galaxia/utils/`, the plan"): the plain libraries of no layer. A utility
+#: imports nothing of Galaxia but other utilities; core, the agent layer, the platform and ag may import one. The
+#: supervisor imports of Galaxia only these two, which import the standard library alone. Step 20 moves in
+#: harnesses/shell.py, file_touches/watch.py, harnesses/screen.py, runtime/ptys.py, harnesses/processes.py (and the
+#: copies of its checks), the two stamped.py.
+UTILS = os.path.join("galaxia", "utils")
+SUPERVISOR_UTILS = ("galaxia.utils.terminal", "galaxia.utils.processes")
+
+
+def _part(module):
+    """The agent layer's part `module` is of ("service" for the service), None for none."""
+    p = module.split(".")
+    if p[:2] != ["galaxia", "agents"] or len(p) < 3:
+        return None
+    return p[2]
+
+
+def _part_of_path(rel):
+    p = rel.split(os.sep)
+    if p[:2] != ["galaxia", "agents"] or len(p) < 3:
+        return None
+    return p[2][:-3] if p[2].endswith(".py") else p[2]
+
+
+def _agent_files():
+    for path in _files(AGENTS):
+        yield path, os.path.relpath(path, ROOT)
+
+
+class AgentPartsTest(unittest.TestCase):
+    """The agent layer's parts and how they reach one another (DESIGN.md, "Step 19b": Rules), checked on every
+    module's imports at any depth."""
+
+    assertOnly = LayersTest.assertOnly
+
+    def edges(self):
+        found = {}
+        for path, rel in _agent_files():
+            src = _part_of_path(rel)
+            for module in _imported(path):
+                dst = _part(module)
+                if dst and src and dst != src:
+                    found.setdefault((src, dst), set()).add((rel, module))
+        return found
+
+    def test_no_cycle_between_the_runtime_state_coordination_and_context(self):
+        edges = {e for e in self.edges() if e[0] in NO_CYCLES and e[1] in NO_CYCLES}
+        graph = {p: {d for s, d in edges if s == p} for p in NO_CYCLES}
+        seen, path, cycles = set(), [], []
+
+        def walk(p):
+            if p in path:
+                cycles.append(path[path.index(p):] + [p])
+                return
+            if p in seen:
+                return
+            seen.add(p)
+            path.append(p)
+            for q in sorted(graph[p]):
+                walk(q)
+            path.pop()
+        for p in NO_CYCLES:
+            walk(p)
+        found = self.edges()
+        self.assertEqual(cycles, [], "cycles: " + "; ".join(
+            " -> ".join(c) + ": " + ", ".join(sorted(f"{f} imports {m}" for a, b in zip(c, c[1:])
+                                                     for f, m in found[(a, b)]))
+            for c in cycles))
+
+    def test_the_doing_side_never_imports_the_view_nor_agent_api(self):
+        found = sorted((f, m) for (s, d), lst in self.edges().items() if s in DOING and d in ("view", "api")
+                       for f, m in lst)
+        self.assertEqual(found, [])
+
+    def test_every_module_is_of_a_part(self):
+        top = os.path.join(ROOT, AGENTS)
+        found = {n[:-3] if n.endswith(".py") else n for n in os.listdir(top) if not _made(n)
+                 and (n.endswith(".py") or os.path.isdir(os.path.join(top, n)))} - {"__init__"}
+        self.assertEqual(found, set(PARTS) | {"service"})
+
+    def test_only_the_service_makes_the_parts_and_hands_them_on(self):
+        """The agent side's parts are made in service.py alone (and in their own modules), so what one part is given of
+        another is the service's to say."""
+        found = set()
+        for path, rel in _agent_files():
+            if rel == os.path.join(AGENTS, "service.py"):
+                continue
+            with open(path, encoding="utf-8") as fh:
+                tree = ast.parse(fh.read(), path)
+            own = {n.name for n in ast.walk(tree) if isinstance(n, ast.ClassDef)}
+            for n in ast.walk(tree):
+                if isinstance(n, ast.Call):
+                    name = n.func.attr if isinstance(n.func, ast.Attribute) else n.func.id \
+                        if isinstance(n.func, ast.Name) else None
+                    if name in PARTS_MADE and name not in own:
+                        found.add((rel, name))
+        self.assertOnly(found, MADE_ELSEWHERE)
+
+    def test_no_module_sets_another_s_attribute_but_the_service(self):
+        """No module-level wiring: no part finds another through a module's attribute set from outside it -- the
+        process's switches (actions.py's ENABLED, home_index.py's KEEP, launch.py's PLATFORM) are flipped by their own
+        modules' calls, and the service alone calls them."""
+        found = set()
+        for path, rel in _agent_files():
+            if rel == os.path.join(AGENTS, "service.py"):
+                continue
+            with open(path, encoding="utf-8") as fh:
+                tree = ast.parse(fh.read(), path)
+            bound = set()
+            for n in ast.walk(tree):
+                if isinstance(n, ast.Import):
+                    bound |= {a.asname or a.name.split(".")[0] for a in n.names}
+                elif isinstance(n, ast.ImportFrom):
+                    bound |= {a.asname or a.name for a in n.names}
+            for n in ast.walk(tree):
+                targets = n.targets if isinstance(n, ast.Assign) else \
+                    [n.target] if isinstance(n, (ast.AugAssign, ast.AnnAssign)) else []
+                for t in targets:
+                    for x in (t.elts if isinstance(t, ast.Tuple) else [t]):
+                        if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and x.value.id in bound:
+                            found.add((rel, f"{x.value.id}.{x.attr}"))
+        self.assertOnly(found, SETS_ELSEWHERE)
+
+    def test_the_agent_layer_names_no_folder_of_the_list(self):
+        """Neither a module, function or class of it, nor a string naming one of the list's tables or records."""
+        found = set()
+        for path, rel in _agent_files():
+            with open(path, encoding="utf-8") as fh:
+                tree = ast.parse(fh.read(), path)
+            for n in ast.walk(tree):
+                if isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value in FOLDER_WORDS:
+                    found.add((rel, n.value))
+                elif isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name.lower().strip("_") in LIST_WORDS:
+                    found.add((rel, n.name))
+            name = os.path.basename(rel)[:-3]
+            if "folders" in name or name in LIST_WORDS:
+                found.add((rel, name))
+        self.assertOnly(found, FOLDERS_STILL_NAMED)
+
+
+class UtilsTest(unittest.TestCase):
+    """galaxia/utils/: the plain libraries of no layer (none yet: step 20 makes it; an empty or absent package passes)."""
+
+    def test_a_utility_imports_nothing_of_galaxia_but_other_utilities(self):
+        found = set()
+        for path in _files(UTILS) if os.path.isdir(os.path.join(ROOT, UTILS)) else []:
+            for module in _imported(path):
+                if _top(module) in GALAXIA + AG and not (module == "galaxia.utils" or module.startswith("galaxia.utils.")):
+                    found.add((os.path.relpath(path, ROOT), module))
+        self.assertEqual(found, set())
+
+    def test_the_supervisor_s_utilities_are_the_standard_library_s_alone(self):
+        import sys
+        stdlib = set(sys.stdlib_module_names)
+        found = set()
+        for dotted in SUPERVISOR_UTILS:
+            folder = os.path.join(ROOT, *dotted.split("."))
+            paths = list(_files(os.path.join(*dotted.split(".")))) if os.path.isdir(folder) else \
+                [folder + ".py"] if os.path.isfile(folder + ".py") else []
+            for path in paths:
+                for module in _imported(path):
+                    if _top(module) not in stdlib and not module.startswith(dotted):
+                        found.add((os.path.relpath(path, ROOT), module))
+        self.assertEqual(found, set())
 
 
 if __name__ == "__main__":

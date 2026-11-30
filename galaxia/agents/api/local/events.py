@@ -8,7 +8,7 @@ backend does, where the agent layer makes no conversation of them.
                                    Sidebar shows, the runtime's queue and terminal (the view's status.agent_now)
 """
 
-from typing import Any, Optional, Sequence
+from typing import Any, Callable, Optional, Sequence
 
 from galaxia.agents.model.types import AgentId, AgentNow, EventPage
 from galaxia.agents.view import events as view_events, home as view_home
@@ -17,6 +17,7 @@ from .parts import AgentParts
 
 
 class EventsCalls:
+    _given: Callable[[], Any]                               # LocalAgentAPI's
     parts: AgentParts
 
     def events(self, agent: AgentId, *, group: str, after: int = 0, before: Optional[int] = None,
@@ -36,4 +37,4 @@ class EventsCalls:
 
     def agent_now(self, agent: AgentId, *, group: str) -> AgentNow:
         """What is the agent's own now beside its events (the view's status.agent_now)."""
-        return view_home.agent_now(self.parts.sessions, group, agent)
+        return view_home.agent_now(self.parts.sessions, group, agent, self._given())

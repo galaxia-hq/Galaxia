@@ -22,6 +22,7 @@ replaced. A database written before a column existed reads as None there. Nothin
 import glob
 import json
 import os
+import threading
 import time
 from typing import Dict, List, Optional
 
@@ -424,6 +425,27 @@ def context(gatherer: str, read_id: int) -> dict:
 
 
 # ---------------------------------------------------------------- the Gatherer's own model calls
+
+LLM_SECONDS = 10.0          # how long the Gatherer's call log is reused before it is read again (`CallLog`)
+
+
+class CallLog:
+    """The Gatherer's call log (`llm_calls`), read at most every LLM_SECONDS: polling reads it often. `changed`: a call
+    was logged (ag's notification), read again next time. One kept by the agent side (service.py's `build`)."""
+
+    def __init__(self):
+        self.lock, self.at, self.calls = threading.Lock(), 0.0, []
+
+    def get(self):
+        with self.lock:
+            if time.time() - self.at > LLM_SECONDS:
+                self.calls, self.at = llm_calls(), time.time()
+            return self.calls
+
+    def changed(self) -> None:
+        with self.lock:
+            self.at = 0.0
+
 
 def llm_calls() -> List[dict]:
     """The Gatherer's model calls, as its call log keeps them (<home>/logs/llm): each one's

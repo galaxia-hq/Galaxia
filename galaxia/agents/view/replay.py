@@ -65,37 +65,34 @@ def read_only(root: str) -> Iterator[None]:
 
 
 def now_listed(group: Optional[str] = None) -> Dict[str, Any]:
-    """The home's agents now, by status, as data.py lists them -- each group read alone, with the runtime's rows, their
+    """The home's agents now, by status, as the home lists them -- each group read alone, with the runtime's rows, their
     states from one follower that read the home once, as a platform's does: {agents, words: {the page's word: how
     many}, codes: {the reducer's StatusCode: how many}, seconds}."""
     began = time.time()
     follower = follow.Follower(keep=False)
     follower.catch_up()
-    before, follow._started = follow._started, follower
+    given = view_home.Given(follower=follower)           # the home's reads given it, as the agent service's are
     words: Dict[str, int] = collections.Counter()
     codes: Dict[str, int] = collections.Counter()
-    try:
-        stored = sessions.stored()
-        merged = home.merged()
-        for name in store_groups.gatherer_names() + placement.alone_names():
-            if group is not None and name != group:
-                continue
-            try:
-                agents = view_home.gatherer_actors(name, stored)
-            except sqlite3.Error as exc:
-                print(f"replay: {name} not read: {exc}", file=sys.stderr)
-                continue
-            now = time.time()
-            states = follow.states(tail.HOME_SOURCE if merged else name, {a["channel"] for a in agents}, now)
-            for a in agents:
-                words[a["status"]] += 1
-                session = a.get("session")
-                got, _ = reducer.as_read(states.get(a["channel"]), a["channel"], now, session,
-                                         reducer.Outside(alive=a.get("alive"), since=a.get("since"),
-                                                         queued=bool((session or {}).get("queued"))))
-                codes[got.status.value] += 1
-    finally:
-        follow._started = before
+    stored = sessions.stored()
+    merged = home.merged()
+    for name in store_groups.gatherer_names() + placement.alone_names():
+        if group is not None and name != group:
+            continue
+        try:
+            agents = view_home.gatherer_actors(name, stored, given)
+        except sqlite3.Error as exc:
+            print(f"replay: {name} not read: {exc}", file=sys.stderr)
+            continue
+        now = time.time()
+        states = follow.states(tail.HOME_SOURCE if merged else name, {a["channel"] for a in agents}, now, follower)
+        for a in agents:
+            words[a["status"]] += 1
+            session = a.get("session")
+            got, _ = reducer.as_read(states.get(a["channel"]), a["channel"], now, session,
+                                     reducer.Outside(alive=a.get("alive"), since=a.get("since"),
+                                                     queued=bool((session or {}).get("queued"))))
+            codes[got.status.value] += 1
     return {"agents": sum(words.values()), "words": dict(words), "codes": dict(codes), "seconds": time.time() - began}
 
 

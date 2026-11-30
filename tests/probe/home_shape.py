@@ -36,7 +36,7 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
     from galaxia.agents.api.where import point_at
     point_at(home)
     from galaxia.agents.model.application import NoApplication
-    from galaxia.agents.api.local import side
+    from galaxia.agents.api import local as agent_side
     from galaxia.agents.coordination import groups as coordination_groups
     from galaxia.agents.store import groups as store_groups
     from galaxia.agents.store import placement
@@ -45,7 +45,7 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
     from galaxia.agents.store import db as store
 
     rnd = random.Random(seed)
-    local = side.build(False)
+    local = agent_side.build(False)
     made = coordination_groups.Groups(NoApplication())
     out = {}
     conn = store.gatherer("big")

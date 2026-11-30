@@ -15,8 +15,8 @@ changed, not with the database (DESIGN.md, "The agent layer": the home's reads).
     looked(file, channel, call), look(file, channel, call, row, found)
                               what an answer of the channel's came to (status.py's `answer_result`), as of its newest row
                               then: kept with the channel, in the snapshot too
-    KEEP                      whether each index keeps its snapshot in agent.db (the daemon's, a live platform's: set
-                              by `start_watching`); else it is in memory alone, for this process's reads
+    KEEP, keep(on)            whether each index keeps its snapshot in agent.db (the daemon's, a live platform's: the
+                              agent service's switch, `keep`); else it is in memory alone, for this process's reads
     save_all()                every index's snapshot kept now (as the agent layer shuts down)
 
 What is kept of each channel, folded in from each new row of `events` and `_reads`: its newest row, how many events of
@@ -166,6 +166,14 @@ def _of_file(file: str) -> Optional["Index"]:
     key = _key(file)
     with _lock:
         return _indexes.get(key) if key else None
+
+
+def keep(on: bool) -> bool:
+    """Each index's snapshot kept in agent.db from now on (`on`), or in memory alone -> whether it was (KEEP): the agent
+    service's switch, as it starts following ag and as it stops (service.py's `start_watching`, `shutdown`)."""
+    global KEEP
+    was, KEEP = KEEP, bool(on)
+    return was
 
 
 def save_all() -> None:

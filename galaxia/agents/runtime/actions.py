@@ -37,13 +37,21 @@ CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT = "chat_sent", "answer_given", "terminal
 ASK_SETTLED = "ask_settled"     # a harness's fact (harness_kit's Facts), kept here for a permission answered here
 ACTIONS = (CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT)
 QUIET_SECONDS = 2.0             # keys typed after this long with none: another terminal_input
-ENABLED = False                 # set by the server (server.py) that runs the page
+ENABLED = False                 # whether the actions are kept: by an agent service that follows ag (`keep`)
 NO_DATABASE = writer.NO_LOG                   # before a new gatherer's first call made its database: tried again
 NEW_GATHERER_SECONDS = 30.0                   # for this long,
 AGAIN_SECONDS = 2.0                           # this often
 
 _typed: Dict[Tuple[str, str], float] = {}     # (gatherer, channel) -> when keys were last typed there
 _lock = threading.Lock()
+
+
+def keep(on: bool) -> bool:
+    """The actions kept from now on (`on`), or not -> whether they were: the agent service's switch, as it starts
+    following ag and as it stops (service.py's `start_watching`, `shutdown`). The runtime's facts with them (facts.py)."""
+    global ENABLED
+    was, ENABLED = ENABLED, bool(on)
+    return was
 
 
 def _event(kind: str, **payload) -> dict:

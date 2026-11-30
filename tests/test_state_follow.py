@@ -31,6 +31,7 @@ from galaxia.agents.model import status as status_words
 from galaxia.agents.state import records as agent_records
 from galaxia.agents.view import home as view_home
 from galaxia.agents.state import tail  # noqa: E402
+from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
 from galaxia.agents.state import follow, live
 from galaxia.agents.view import replay  # noqa: E402
 from galaxia.agents.harnesses.base import Fact, Facts  # noqa: E402
@@ -265,7 +266,7 @@ class LifecycleTest(HomeTest):
             self.reply("working", "m9", [{"type": "text", "text": "There are 42 rows."}], "end_turn")
             got = {a["channel"]: a["status"] for g in api.home_agents()["gatherers"] for a in g["agents"]}
         self.assertEqual(got["working"], status_words.IDLE)                    # caught up before it answered
-        self.assertIs(follow._started, api.state_follower)
+        self.assertIsNotNone(agent_parts(api).follower)                       # the one the reads were given
 
     def test_a_follower_that_fails_leaves_the_home_read(self):
         self.some_agents()
@@ -282,7 +283,7 @@ class LifecycleTest(HomeTest):
         with unittest.mock.patch.object(follow.Follower, "start", side_effect=RuntimeError("no threads")), \
                 unittest.mock.patch("sys.stderr", io.StringIO()) as said:
             api = self.watching()
-        self.assertIsNone(api.state_follower)
+        self.assertIsNone(agent_parts(api).follower)
         self.assertIn("state not followed", said.getvalue())
         got = {a["channel"]: a["status"] for g in api.home_agents()["gatherers"] for a in g["agents"]}
         self.assertEqual(got, {a: status_words.WORDS[code.value] for a, code in FollowTest.WANT.items()})

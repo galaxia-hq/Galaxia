@@ -49,7 +49,7 @@ from galaxia.agents.store.own import bin_folder
 #: `ag actors`): set in every session the platform starts (`actor_env`), as each harness also says (its own session's
 #: variable: Claude Code's CLAUDE_CODE_SESSION_ID, codex's CODEX_THREAD_ID). Named in the model (types.py), for the
 #: application to leave out of a process it starts from an agent's shell (galaxia/agents/api/environment.py).
-PLATFORM: Optional[str] = None                # this platform's address, as its server set it (lifecycle.py's `serve_at`)
+PLATFORM: Optional[str] = None                # this platform's address, as its server said it (`serve_at`)
 # What says the platform itself runs inside a harness's session (its class's `session_env`); its agents are sessions
 # of their own.
 PARENT_SESSION = tuple(sorted({v for h in harnesses.HARNESSES.values() for v in h.session_env}))
@@ -83,6 +83,13 @@ except m.PackageNotFoundError:
 print(json.dumps({"package": os.path.dirname(os.path.dirname(s.origin)), "distribution": d, "version": v}
                  if s and s.origin else None))
 """
+
+
+def serve_at(url: Optional[str]) -> None:
+    """Where this platform serves, from now on (PLATFORM): what every agent launched after is told (PLATFORM_VAR), so its
+    `ag actors` reaches it -- AgentAPI's `serve_at`, as the newest application that said so serves."""
+    global PLATFORM
+    PLATFORM = url
 
 
 def _say_once(text: str) -> None:

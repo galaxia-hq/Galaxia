@@ -13,7 +13,7 @@ COPY_MARK) has the stub stand in for every harness here, whatever the environmen
 ALONE (a test's, `python -m galaxia.agents.service` by hand, the platform starting one where it finds none): it holds
 its agents itself, and its end ends them, as below.
 
-It builds the agent side (galaxia/agents/api/local/side.py's `build`) with the application's callbacks made over the socket
+It builds the agent side (`build`, below: the one place the agent layer's parts are made and wired) with the application's callbacks made over the socket
 (Remote: each call made of the application connected, or as callbacks.py's rule says while none is), follows ag
 (`start_watching`), and serves AgentAPI on `<home>/agent.sock` (mode 0600; `<home>` Galaxia's: ag's is <home>/ag) in the
 socket's protocol (galaxia/agents/api/ wire.py) to the applications that connect -- the platform, through
@@ -27,6 +27,13 @@ terminals.
                       socket of a home at a long path is in the temporary folder: wire.py's `paths` -- or replaced): its
                       connections closed, the agent side shut down -- every agent's process ended, as the platform's
                       end did before -- its socket and pid file removed. The platform's going does not end it.
+
+THE WIRING: `build` makes the agent side's parts and hands them to one another -- the one place in the agent layer
+where that is done (tests/test_layers.py) -- and `start_watching` and `shutdown` start and stop what follows ag, and
+flip the process's switches (actions.py's `keep`, home_index.py's `keep`); the daemon runs them, and so does a platform
+with the agent layer in its own process (api/local's `build`, `start_watching`, `shutdown`). No part finds another
+through a module's global: each is given what it reads of the others (coordination its records of agents, the
+runtime what a coordinator agent is told, each read of the home the state follower and the application's titles).
 
 What it answers itself, of AgentAPI's: `start_watching` (it follows ag from its start: nothing more), `serve_at` (where
 the newest application that said so serves: where agents' `ag actors` reach it) and `shutdown` (refused: it stops as
@@ -172,13 +179,12 @@ class Daemon:
     # -- its life
 
     def run(self) -> None:
-        from galaxia.agents.api.local import side
         self._listen()                              # bound first, while nothing else runs (its umask); accepted later
         self._supervised()                          # its agents the supervisor's, where one started it
         if self.supervisor is None:
             self._log_service()                     # (under one: as it took its client)
-        self.local = side.build(self.live_updates, contributions=RemoteContributions(self, "contributions"),
-                                application=Remote(self, "application"))
+        self.local = build(self.live_updates, contributions=RemoteContributions(self, "contributions"),
+                           application=Remote(self, "application"))
         if self.supervisor is not None:
             taken = self.local.parts.sessions.reattach()
             if taken:
@@ -475,6 +481,98 @@ class Daemon:
 
 
 # -------------------------------------------------------------------------------------------- the process
+
+
+
+# ---------------------------------------------------------------- the agent side: its parts made and wired
+
+def build(live_updates: bool, contributions=None, application=None):
+    """The agent side, made and wired (DESIGN.md, "Step 19b": service.py builds the parts and wires them), a LocalAgentAPI
+    over it -- here, the one place a part is handed another: the hub every change is rung on (api/local/rings.py), the
+    Gatherer's call log read at most every so often (the view's reads.py CallLog), the home's agents kept between
+    reads (the view's home.py Kept: told what changes in place, when live), the agents started from the platform (the
+    runtime's registry: each given at launch what the application contributes -- `contributions`,
+    galaxia/agents/model/contributions.py; None, nothing -- and a coordinator agent what its role tells it,
+    coordination's scopes.py `instructions`), and coordination, which reads the application's records and tells it of
+    changes of groups through `application`, its side (galaxia/agents/model/application.py; None: the agent layer
+    alone), and reads agents from the view (its Records: the home's records, each read given the state follower once
+    it runs and the application's titles of groups). Nothing is started that follows ag: `start_watching` does. The
+    daemon builds one (Daemon's `run`); a platform with the agent layer in its own process does (api/client.py's
+    in-process mode, through api/local's `build`)."""
+    from galaxia.agents.api.local import AgentParts, LocalAgentAPI
+    from galaxia.agents.api.local.rings import RingsHub
+    from galaxia.agents.coordination import actors as coordination, scopes
+    from galaxia.agents.model.application import NoApplication
+    from galaxia.agents.runtime import sessions
+    from galaxia.agents.view import actors as view_actors, home as view_home, reads as view_reads
+    calls, hub = view_reads.CallLog(), RingsHub()       # each change rung kept for the application's hub (`rings`)
+    hub.on_llm = calls.changed
+    known = view_home.Kept() if live_updates else None                # told what changes in place
+    hub.on_change = known.changed if known else None                  # by ag's notifications
+    application = application if application is not None else NoApplication()
+    started = sessions.Sessions(on_change=hub.ring,                   # a session's state: its gatherer's streams
+                                contributions=contributions,
+                                on_discarded=application.agent_discarded,   # the application's own rows of it
+                                instructions=scopes.instructions)            # what a coordinator agent is told
+    parts = AgentParts(sessions=started, hub=hub, known=known, calls=calls, live_updates=live_updates,
+                       application=application)
+    records = view_actors.Records(lambda: view_home.Given(follower=parts.follower, titles=application.group_titles))
+    parts.crew = coordination.Coordination(started, hub.ring, watch=live_updates, application=application,
+                                           records=records)
+    return LocalAgentAPI(parts)
+
+
+def start_watching(parts) -> None:
+    """The agent side `parts` (api/local/parts.py's AgentParts, `build`'s) following ag, where it is live: the
+    reader's actions and the runtime's facts kept in the gatherers (actions.py's `keep`), the home's index kept in
+    agent.db (home_index.py's `keep`), the runtime's facts of its start and of every session from before facts were
+    kept, an older gatherer's tables made new (migrating.py), the log service's feed of events (live.py's
+    LogFollower), ag's doorbell for what is not the events' (Listener), the fallback check (Fallback), the state
+    follower each read of the home takes its agents' states from (state/follow.py's Follower: should it not start,
+    each read works them out itself) -- and the home's agents read once, now, so a page's first read waits less."""
+    from galaxia.agents.runtime import actions, migrating
+    from galaxia.agents.state import live
+    from galaxia.agents.state.follow import Follower
+    from galaxia.agents.view import home as view_home, home_index
+    if not parts.live_updates:
+        return
+    parts.keeps_actions = not actions.keep(True)                     # (as it was before: put back at `shutdown`)
+    parts.keeps_index = not home_index.keep(True)
+    if parts.sessions is not None:                  # the runtime's facts: those of its start first, and every
+        parts.sessions.record_stopped_at_start()    # session's from before facts were kept, once
+        parts.sessions.keep_facts_of_all_once()
+    parts.migrating = migrating.start(parts.hub.ring)
+    parts.log_follower = live.LogFollower(parts.hub)
+    parts.listener = live.Listener(parts.hub)
+    parts.fallback = live.Fallback(parts.hub)
+    try:
+        parts.follower = Follower(keep=True, version=lambda: parts.hub.version).start(parts.hub)
+    except Exception as exc:  # noqa: BLE001 - never in the platform's way
+        parts.follower = None
+        print(f"platform: state not followed: {exc!r}", file=sys.stderr, flush=True)
+    if parts.known is not None:
+        given = view_home.Given(follower=parts.follower, titles=parts.application.group_titles)
+        threading.Thread(target=lambda: view_home.home([], parts.known, (), given), name="ag-home-first",
+                         daemon=True).start()
+
+
+def shutdown(parts) -> None:
+    """Everything `start_watching` started stopped, the switches it turned put back, the registry closed."""
+    from galaxia.agents.runtime import actions
+    from galaxia.agents.view import home_index
+    for part in (parts.log_follower, parts.listener, parts.fallback, parts.crew, parts.follower):
+        if part is not None:
+            part.close()
+    parts.follower = None
+    if hasattr(parts.hub, "rings"):                 # its feeds ended (rings.py)
+        parts.hub.close()
+    if parts.keeps_actions:
+        actions.keep(False)
+    if parts.keeps_index:
+        home_index.save_all()
+        home_index.keep(False)
+    if parts.sessions is not None:
+        parts.sessions.close()
 
 
 def _locked(path: str, pid_path: str) -> Optional[int]:

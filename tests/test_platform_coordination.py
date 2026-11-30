@@ -188,7 +188,7 @@ class CoordinationBase(SessionsBase):
         """The coordinator agent over `node`, as the page starts one (folders/coordinators.py's `start`)."""
         return coordinators.start(self.api, node, cwd or self.work)
 
-    def _gatherer_actors(self, g, rows):
+    def _gatherer_actors(self, g, rows, given=None):
         return [{"channel": r["session_id"], "session": r, "harness": r["harness"], "cwd": r["cwd"],
                  "status": self.status.get(r["session_id"], status_words.IDLE), "last": time.time(),
                  "name": {"text": self.names[r["session_id"]]} if r["session_id"] in self.names else None,
@@ -198,7 +198,7 @@ class CoordinationBase(SessionsBase):
     def _gatherer_names(self):
         return ["g"]
 
-    def _actors(self, g, channels, rows):
+    def _actors(self, g, channels, rows, given=None):
         return [a for a in self._gatherer_actors(g, rows) if a["channel"] in channels]
 
     def _record(self, gatherer, channel, events, wait=False):

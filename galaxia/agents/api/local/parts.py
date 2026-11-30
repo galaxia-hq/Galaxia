@@ -20,6 +20,8 @@ class AgentParts:
     listener: Any = None                            # galaxia.agents.state.live.Listener, once watching (lifecycle.py)
     log_follower: Any = None                        # galaxia.agents.state.live.LogFollower, once watching (lifecycle.py)
     fallback: Any = None                            # galaxia.agents.state.live.Fallback, once watching
+    follower: Any = None                            # galaxia.agents.state.follow.Follower, once watching: what each
+    #                                                 read of the home takes its agents' states from
     migrating: Any = None                           # an older gatherer's tables being made new, once watching
     keeps_actions: bool = False                     # the reader's actions kept in the gatherers while this serves
     keeps_index: bool = False                       # the home's index kept in agent.db while this serves (home_index.py)
