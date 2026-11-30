@@ -222,6 +222,11 @@ class Policy(ABC):
     #: is created, before any the caller adds.
     event_types: Tuple[EventType, ...] = ()
 
+    #: The records of the agent layer's this policy reads besides (by their names in its catalog,
+    #: ag.ag_interface.event_types: GROUP, ROLE, ...): what it relies on the agent layer to write. Its
+    #: declaration only -- none is registered for it. Default: none.
+    reads: Tuple[str, ...] = ()
+
     #: What the harness gives it, when its constructor was not given them:
     #: the tokenizer events are counted with, and `Gatherers` (store.py), which
     #: opens a gatherer's store for work outside a read. Set by the manager.

@@ -40,14 +40,14 @@ class RingsHub(feed.Hub):
     def version(self, value: Version) -> None:
         """feed.Hub's own count (its `__init__` and each `ring`): this hub counts after the ring instead."""
 
-    def ring(self, gatherer: Optional[str], channel: Optional[str] = None, what: str = "",
+    def ring(self, group: Optional[str], channel: Optional[str] = None, what: str = "",
              row: Optional[int] = None) -> None:
-        super().ring(gatherer, channel, what, row)
+        super().ring(group, channel, what, row)
         if what == "llm":                               # the call log: no change of the home, not counted
             return
         with self._more:
             self._count += 1
-            self._kept.append(Ring(v=self._count, group=gatherer, agent=channel, what=what))
+            self._kept.append(Ring(v=self._count, group=group, agent=channel, what=what))
             self._more.notify_all()
 
     def rings(self, since: Optional[Version] = None) -> Iterator[Ring]:

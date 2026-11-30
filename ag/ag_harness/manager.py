@@ -1,15 +1,15 @@
-"""The context manager: the gatherer's database, run under a policy.
+"""The context manager: the group's database, run under a policy.
 
 `Manager` is the one implementation of `ag.ag_interface.ContextManager`. It
-owns what every policy shares -- creating a gatherer, its event types, storing
+owns what every policy shares -- creating a group, its event types, storing
 events, finding them again, logging reads -- and hands the one question that
 differs between policies, what the context is, to its `Policy`
 (ag/ag_interface/policy.py):
 
     Manager(policy)
-      .init(gatherer, types)        shared tables, policy.init(store), the policy's event types, then `types`
-      .insert(gatherer, event)      a row in `events`; the policy is not involved
-      .read(gatherer, row_id)       the context sources (`sources`), policy.read(store, Read(...)), then the read log
+      .init(group, types)        shared tables, policy.init(store), the policy's event types, then `types`
+      .insert(group, event)      a row in `events`; the policy is not involved
+      .read(group, row_id)       the context sources (`sources`), policy.read(store, Read(...)), then the read log
 
 What happens outside the conversation comes in through the group's CONTEXT SOURCES (since step 20; ag's pollers
 before them): apps' parts the agent layer runs, asked before each read with a conversation, their answers stored
@@ -32,7 +32,7 @@ from .store import log as events_log
 from .store import operations as store
 from .store import schema
 from .store.paths import db_path
-from .store.gatherer import Store, StoreGatherers
+from .store.gatherer import Store, StoreGroups
 from .store.notify import notify
 from .store.overlay import Overlay
 from ag.ag_tools.log import warn
@@ -50,12 +50,12 @@ class Manager(ContextManager):
         self.name = policy.name
         self.tokenizer = tokenizer or getattr(policy, "tokenizer", None) or Tiktoken()
         # What the policy is given when its constructor was not: the tokenizer
-        # events are counted with, and Gatherers, to open a gatherer's store
+        # events are counted with, and Gatherers, to open a group's store
         # outside a read (a background job).
         if getattr(policy, "tokenizer", None) is None:
             policy.tokenizer = self.tokenizer
         if getattr(policy, "gatherers", None) is None:
-            policy.gatherers = StoreGatherers()
+            policy.gatherers = StoreGroups()
         #: The context sources asked before a read with a conversation (galaxia/agents/context/sources/asking.py's
         #: Asker, the server's, set per request with the request's folder, `cwd`); None: none.
         self.sources = None
@@ -64,7 +64,7 @@ class Manager(ContextManager):
         self._specs = {}                # database file -> its properties (store.Spec), while no type is added
 
     def _conn(self, gatherer_id: str):
-        """The process's connection to the gatherer, with the shared tables and
+        """The process's connection to the group, with the shared tables and
         the policy's in place (checked once per file per manager)."""
         conn = schema.connection(gatherer_id)
         path = db_path(gatherer_id)
@@ -81,7 +81,7 @@ class Manager(ContextManager):
     def _prepare(self, conn, gatherer_id: str) -> None:
         """The policy's tables, then the types it expects (its contract with
         the harness), in its order, so their ids are the same in every
-        gatherer it runs -- and with them a column for every property they
+        group it runs -- and with them a column for every property they
         declare, so whatever the policy's events may carry has its place."""
         self.policy.init(Store(conn, gatherer_id))
         store.register_types(conn, list(self.policy.event_types))
@@ -105,7 +105,7 @@ class Manager(ContextManager):
         return store.register_type(self._conn(gatherer_id), event_type)
 
     def _spec(self, gatherer_id: str, type_id=None):
-        """The gatherer's properties, as last loaded; loaded again when `type_id`
+        """The group's properties, as last loaded; loaded again when `type_id`
         is not among its types (added since, maybe by another process)."""
         path = db_path(gatherer_id)
         spec = self._specs.get(path)
@@ -125,7 +125,7 @@ class Manager(ContextManager):
         Raises:
             TypeError: `event` is not an Event with an int `type_id`, or its
                 payload is not JSON-serializable. Nothing is stored.
-            LookupError: the gatherer has no event type with that id.
+            LookupError: the group has no event type with that id.
             ValueError: its properties are not what its type declares.
         """
         return self.insert_kept(gatherer_id, event, [])
@@ -198,7 +198,7 @@ class Manager(ContextManager):
         return store.event_types(self._conn(gatherer_id))
 
     def last_inserted_at(self, gatherer_id: str) -> Optional[float]:
-        """Not part of the interface: when the gatherer's most recent event was
+        """Not part of the interface: when the group's most recent event was
         stored, as seconds since the epoch (UTC), or None when it has none."""
         if not os.path.exists(db_path(gatherer_id)):
             return None
@@ -213,7 +213,7 @@ class Manager(ContextManager):
         the policy's name and its basis). First the context sources are asked
         (`sources`) and what they answer is stored after
         everything inserted so far, so the context is built from it too. A
-        gatherer with no database reads as empty, and asks none."""
+        group with no database reads as empty, and asks none."""
         return self._context(gatherer_id, row_id, properties)[0].items
 
     def _context(self, gatherer_id: str, row_id: int, properties: Optional[dict],
@@ -260,7 +260,7 @@ class Manager(ContextManager):
         """Not part of the interface: the harness compacted its own history, in response to the event
         `row_id` -- the policy is asked to build now, and waited for (`Policy.request_build`, COMPACTION),
         until the harness gives up on the call (`stopped`). What it came to, in the policy's words; "" for a
-        policy that does not build, or a gatherer with no database."""
+        policy that does not build, or a group with no database."""
         if not os.path.exists(db_path(gatherer_id)):
             return ""
         conn = self._conn(gatherer_id)
@@ -273,7 +273,7 @@ class Manager(ContextManager):
     def requested(self, gatherer_id: str, *, properties: Optional[dict] = None, min_messages: int = 0) -> dict:
         """Not part of the interface: a build a reader asked for, outside any call (`Policy.request_build`,
         READER): started in the background, not waited for. What came of it, in the policy's words; {} for a
-        policy that does not build, or a gatherer with no database."""
+        policy that does not build, or a group with no database."""
         if not os.path.exists(db_path(gatherer_id)):
             return {}
         conn = self._conn(gatherer_id)
@@ -284,13 +284,13 @@ class Manager(ContextManager):
     def context_only(self, gatherer_id: str, row_id: int, *, properties: Optional[dict] = None,
                      limit: Optional[int] = None, preamble: Optional[List[dict]] = None) -> Tuple[List[dict], dict]:
         """Not part of the interface: the policy's context for `properties` in response to the event
-        `row_id`, as `read_logged` answers it, but read only -- the gatherer's state is as it was:
+        `row_id`, as `read_logged` answers it, but read only -- the group's state is as it was:
         no source asked, no read logged, no build or check started, and whatever else the policy writes
         as it reads (its notices, a build it adopts, a step it stubs) written to copies of the tables it
         writes, thrown away after (`Overlay`: the database read in place). For a harness's side call (a
         prompt suggestion) that should see the context the next call would, without being one, and
         costs what that read does. (events, {"tokens", "budget", "basis", "sent_tokens"}); ([], {}) for
-        a gatherer with no database."""
+        a group with no database."""
         if not os.path.exists(db_path(gatherer_id)):
             return [], {}
         conn = self._conn(gatherer_id)                  # (its -wal and -shm kept: what a read-only one reads)
@@ -374,7 +374,7 @@ class Manager(ContextManager):
         "took_over"?}."""
         got = store.claim(self._conn(gatherer_id), session, process, by)
         if got["claimed"]:
-            notify(gatherer_id, "open")          # no property named: every stream of the gatherer looks
+            notify(gatherer_id, "open")          # no property named: every stream of the group looks
         return got
 
     def record_real_tokens(self, gatherer_id: str, read_id: int, tokens: int) -> bool:
@@ -392,7 +392,7 @@ class Manager(ContextManager):
     def record_gap(self, gatherer_id: str, properties: Optional[dict], at: Optional[str] = None,
                    process: Optional[dict] = None, run: Optional[str] = None) -> Optional[int]:
         """Not part of the interface: a gap in the read log (`store.record_gap`) -- a call whose read was cut off, the
-        context server restarted under it. Its read_id; None for a gatherer with no database."""
+        context server restarted under it. Its read_id; None for a group with no database."""
         if not os.path.exists(db_path(gatherer_id)):
             return None
         read_id = store.record_gap(self._conn(gatherer_id), properties, at=at, process=process, run=run)

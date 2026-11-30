@@ -137,7 +137,7 @@ class MigrateTest(unittest.TestCase):
         self.assertEqual(s["last"], self.t + 4)                                  # when its answer came, as its read kept it
         self.assertEqual([i["text"] for i in view_reads.agent("g", "s", [])["pending"]], ["There are 42 rows."])
         self.assertEqual(s["turn_over"], True)                                   # its last answer, ended (end_turn)
-        conn = store.gatherer("g")
+        conn = store.group_db("g")
         try:
             (newest,) = agent_records.newest_reads(conn, "s", 1)
         finally:

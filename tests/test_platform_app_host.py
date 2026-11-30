@@ -694,7 +694,7 @@ class GatewayBase(HostBase):
                       "harness": "codex"},
                      {"session_id": "c3", "gatherer": "g", "cwd": self.folder, "harness": "antigravity"}]
 
-    def gatherer_toml(self, text):
+    def group_toml(self, text):
         with open(os.path.join(self.ag_home, "gatherers", "g", "gatherer.toml"), "w") as fh:
             fh.write('policy = "proactive_context_manager"\n' + text)
 
@@ -713,7 +713,7 @@ class GatewayTest(GatewayBase):
         self.assertIn("`import agapps`", said)                                    # the same from the agent's Python
 
     def test_every_app_installed_is_on_in_every_group_whatever_its_gatherer_toml_says(self):
-        self.gatherer_toml("apps = []\n")                               # the old key: no longer read
+        self.group_toml("apps = []\n")                               # the old key: no longer read
         self.assertEqual([m.name for m in tool_gateway.on("g")], ["notes"])
         self.assertEqual([m.name for m in tool_gateway.on("another")], ["notes"])
         self.assertTrue(launched(self.rows[0]))

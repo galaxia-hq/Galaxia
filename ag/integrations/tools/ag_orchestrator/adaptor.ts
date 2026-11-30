@@ -27,10 +27,11 @@
 import type { ContextEntry, Event } from "../ag_connection/protocol.ts";
 
 export const AG = "ag";
-/** The property the plugins set: which of the harness's threads an event or a read belongs to (adaptor.py's CHANNEL). */
-export const CHANNEL = "channel";
-/** The property call_ag sets from the request's working directory (adaptor.py's CWD). */
-export const CWD = "cwd";
+/**
+ * The properties (the agent layer's catalog's, its generated copy): CHANNEL, which the plugins set -- which of the
+ * harness's threads an event or a read belongs to; CWD, which call_ag sets from the request's working directory.
+ */
+export { CHANNEL, CWD } from "../../../../galaxia/agents/harnesses/event_types.gen.ts";
 
 export interface Adaptor<M> {
 	toEvents(messages: M[]): Event[];

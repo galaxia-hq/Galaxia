@@ -47,13 +47,13 @@ class Sections:
 
 def overview(config: ProactiveContextManagerConfig, joined: bool = False) -> str:
     """The sections' fixed preamble: how they are organised. `joined`: for a session that started
-    from the gatherer's other sessions (a `join` build), which has no earlier history of its own."""
+    from the group's other sessions (a `join` build), which has no earlier history of its own."""
     return f"{OVERVIEW_HEADER}\n\n{JOINED_OPENING if joined else OPENING}\n\n{OVERVIEW}"
 
 
 def guide(config: ProactiveContextManagerConfig, db_path: Optional[str], group: Optional[str] = None,
           reads: Sequence[str] = ()) -> str:
-    """The gatherer guide that opens every context (`config.gatherer_guide`), with where the full
+    """The group guide that opens every context (`config.gatherer_guide`), with where the full
     history is when db_hint is set -- and, `group` given (a database every group's sessions share), how
     to keep to the session's own group there, or to the groups it is shown (`reads`: a coordinator agent's
     over several); "" for none."""
@@ -76,7 +76,7 @@ def every_earlier_request(turns: List[Turn], stop_row: int, other: List[Tuple[Op
                           config: ProactiveContextManagerConfig, tokenizer: Tokenizer) -> str:
     """This channel's user requests before `stop_row`, then the other
     channels' requests -- within parallel_index_tokens, or, with none of this channel's own (a
-    session that joined the gatherer), within all_task_tokens as well."""
+    session that joined the group), within all_task_tokens as well."""
     lines = [REQUESTS_HEADER, "", REQUESTS_INTRO]
     used = tokenizer.count("\n".join(lines))
     mine = [turn.entries[0] for turn in turns if turn.first_row < stop_row]
@@ -238,7 +238,7 @@ def build_sections(turns: List[Turn], tasks: List[Task], ranked: List[Task],
     verbatim part's start there: the steps before it become "This task so far". Every section
     is within its budget (`clip`); the overview, the agent's view of how the sections work, is
     the sections' fixed preamble and is not counted. `joined`: a session that started from the
-    gatherer's other sessions (a `join` build) -- its one task is the running one, and the
+    group's other sessions (a `join` build) -- its one task is the running one, and the
     sections are the other channels' requests and tasks.
     """
     running = tasks[-1]

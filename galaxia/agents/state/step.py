@@ -57,6 +57,7 @@ from galaxia.agents import harnesses
 from galaxia.agents.model.types import ActorState, Ask, AskKind, Failing, Option, StatusCode, Task
 from galaxia.agents.store.log import APP_RECORDS, RECORDS, TOLD
 from galaxia.agents.store.agent_records import GOES_ON, HUNG_UP, OVER, STREAMING
+from galaxia.agents.model import event_types
 
 STALE_SECONDS = 1800             # an unfinished turn with no process known to run: over, after this long
 UNSEEN_SECONDS = 15.0            # a message from Chat its harness has not had this long: not seen (its terminal may ask
@@ -67,7 +68,8 @@ GIVE_UP_LONG = 600               # the same for an error answered, where its rec
 
 TICK = "tick"
 #: The runtime's facts (galaxia/agents/runtime/facts.py), which say what it did to a session, never what the agent says.
-SESSION_MADE, SESSION_STATE, SESSION_DISCARDED = "session_made", "session_state", "session_discarded"
+SESSION_MADE, SESSION_STATE, SESSION_DISCARDED = (event_types.SESSION_MADE, event_types.SESSION_STATE,
+                                                  event_types.SESSION_DISCARDED)
 RUNTIME = (SESSION_MADE, SESSION_STATE, SESSION_DISCARDED)
 #: Records: everything but the agent's conversation and what it is told.
 NOT_CONVERSATION = frozenset(RECORDS + APP_RECORDS + RUNTIME)

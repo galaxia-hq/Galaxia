@@ -61,7 +61,7 @@ class Stub:
     hook = None
 
     def launch(self, run: Run, settings: Dict[str, Any], home: str) -> Launch:
-        argv = [*command(), "--gatherer", run.gatherer or ".", *(["--channel", run.channel] if run.channel else []),
+        argv = [*command(), "--gatherer", run.group or ".", *(["--channel", run.channel] if run.channel else []),
                 self.name, *run.args]
         return Launch(argv, dict(run.env), [f"the stub stands in for {self.label or self.name} ({VARIABLE})"])
 

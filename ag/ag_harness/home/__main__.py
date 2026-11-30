@@ -2,41 +2,41 @@
 
     python -m ag.ag_harness.home path                 where it is (AG_HOME, or ~/.ag)
     python -m ag.ag_harness.home list                 every policy and poller, and any problem
-    python -m ag.ag_harness.home gatherers                every gatherer: its policy, pollers, events, last activity
-    python -m ag.ag_harness.home show <gatherer>          a gatherer's config, as it resolves
-    python -m ag.ag_harness.home new <gatherer> [--policy P] [--poller X ... | --no-pollers] [--force]
-                                                        make a gatherer's config ahead of use
+    python -m ag.ag_harness.home gatherers                every group: its policy, pollers, events, last activity
+    python -m ag.ag_harness.home show <group>          a group's config, as it resolves
+    python -m ag.ag_harness.home new <group> [--policy P] [--poller X ... | --no-pollers] [--force]
+                                                        make a group's config ahead of use
     python -m ag.ag_harness.home model [NAME] [--api-base URL] [--key-env VAR]
                                                         the LLM the policies call: shown, or set in
-                                                        config.toml ([policies.llm]) for every gatherer
+                                                        config.toml ([policies.llm]) for every group
     python -m ag.ag_harness.home contract [--gatherer S] [--policy P] [--poller X ... | --no-pollers]
                                                         what a run would take, as JSON: the policy,
                                                         its event types, each poller's outputs
-    python -m ag.ag_harness.home claim <gatherer> <session> --pid N [--by WHAT]
+    python -m ag.ag_harness.home claim <group> <session> --pid N [--by WHAT]
                                                         process N opens the session (as JSON: claimed,
                                                         or the process that has it); exit 3 when held
-    python -m ag.ag_harness.home hold <gatherer> <session> --pid N (--yields | --keeps)
+    python -m ag.ag_harness.home hold <group> <session> --pid N (--yields | --keeps)
                                                         process N, which has the session open, gives way
                                                         to another's claim (idle) or not; exit 3 when it
                                                         no longer has it
     python -m ag.ag_harness.home complete [--purpose P] [--system TEXT] [--effort E] [--timeout S] [--json]
-                                                        the Gatherer's model asked once, as a policy asks
+                                                        the context model asked once, as a policy asks
                                                         it: the prompt on stdin, its answer on stdout
                                                         (--json: {"text", "model", "error"}); exit 1 when
                                                         the call failed
-    python -m ag.ag_harness.home insert <gatherer> --properties JSON --events JSON
-                                                        events put into the gatherer: a reader's record
+    python -m ag.ag_harness.home insert <group> --properties JSON --events JSON
+                                                        events put into the group: a reader's record
                                                         of what it did (the platform's: a name it gave an
                                                         actor), as the server's `insert` takes a harness's;
                                                         each one's row, as JSON
-    python -m ag.ag_harness.home build <gatherer> --properties JSON [--min-messages N]
+    python -m ag.ag_harness.home build <group> --properties JSON [--min-messages N]
                                                         a build of the history these properties name (a
                                                         channel's, e.g.) started in the background -- an
                                                         ordinary one, adopted at its next user message --
                                                         once it has N user messages since the last; what
                                                         came of it, as JSON (`Manager.requested`)
-    python -m ag.ag_harness.home migrate [<gatherer> ...] [--no-vacuum] [--now]
-                                                        a gatherer's file an older ag wrote moved to the
+    python -m ag.ag_harness.home migrate [<group> ...] [--no-vacuum] [--now]
+                                                        a group's file an older ag wrote moved to the
                                                         current layout (ag/ag_harness/store/migrate.py): those
                                                         named, else every one due; a line for each. ag runs it
                                                         in the background as it starts (ag/cli/main.py)
@@ -78,11 +78,11 @@ def cmd_list(h) -> int:
     return 1 if problems else 0
 
 
-def gatherer_stats(gatherer: str) -> dict:
-    """What a gatherer's database holds, read without writing to it: its events,
+def group_stats(group: str) -> dict:
+    """What a group's database holds, read without writing to it: its events,
     when the last was stored, and how many distinct values each property
     has (e.g. its channels); {} with no database."""
-    path = paths.db_path(gatherer)
+    path = paths.db_path(group)
     if not os.path.exists(path):
         return {}
     conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=8)
@@ -97,7 +97,7 @@ def gatherer_stats(gatherer: str) -> dict:
         conn.close()
 
 
-def cmd_gatherers(h) -> int:
+def cmd_groups(h) -> int:
     """Every gatherer in the home, newest activity first."""
     root = paths.TRACE_DIR
     names = sorted(n for n in os.listdir(root) if os.path.isfile(os.path.join(root, n, "gatherer.toml"))) \
@@ -108,11 +108,11 @@ def cmd_gatherers(h) -> int:
     rows = []
     for name in names:
         try:
-            cfg = h.gatherer(name, create=False)
+            cfg = h.group(name, create=False)
             policy, pollers = cfg.policy, ", ".join(cfg.pollers) or "-"
         except ConfigError as exc:
             policy, pollers = "?", str(exc)
-        rows.append((name, policy, pollers, gatherer_stats(name)))
+        rows.append((name, policy, pollers, group_stats(name)))
     rows.sort(key=lambda r: r[3].get("last") or "", reverse=True)
     print(f"gatherers in {root}:")
     width = max(len(r[0]) for r in rows)
@@ -129,11 +129,11 @@ def cmd_gatherers(h) -> int:
     return 0
 
 
-def cmd_show(h, gatherer: str) -> int:
-    cfg = h.gatherer(gatherer, create=False)
-    print(f"gatherer:    {gatherer}\nconfig:  {cfg.path}\ndatabase: {paths.db_path(gatherer)}"
-          f"{'' if os.path.exists(paths.db_path(gatherer)) else '  (not yet)'}")
-    print(f"policy:  {cfg.policy}" + (f"  (read with {h.locked_policy(gatherer)})" if h.locked_policy(gatherer) else ""))
+def cmd_show(h, group: str) -> int:
+    cfg = h.group(group, create=False)
+    print(f"gatherer:    {group}\nconfig:  {cfg.path}\ndatabase: {paths.db_path(group)}"
+          f"{'' if os.path.exists(paths.db_path(group)) else '  (not yet)'}")
+    print(f"policy:  {cfg.policy}" + (f"  (read with {h.locked_policy(group)})" if h.locked_policy(group) else ""))
     if cfg.options:
         print(f"options: {cfg.options}")
     known = h.pollers()
@@ -144,21 +144,21 @@ def cmd_show(h, gatherer: str) -> int:
     return 0
 
 
-def cmd_new(h, gatherer: str, policy, pollers, force: bool, none: bool = False) -> int:
+def cmd_new(h, group: str, policy, pollers, force: bool, none: bool = False) -> int:
     try:
-        print(h.new_gatherer(gatherer, policy, pollers, force, none))
+        print(h.new_group(group, policy, pollers, force, none))
     except ConfigError as exc:
         print(exc, file=sys.stderr)
         return 1
     return 0
 
 
-def contract(h, gatherer, policy, pollers, none: bool = False) -> dict:
-    """What a run takes: the policy -- the gatherer's, if it exists, else
+def contract(h, group, policy, pollers, none: bool = False) -> dict:
+    """What a run takes: the policy -- the group's, if it exists, else
     `policy` or the default -- its event types (with their properties), and
-    its pollers' names (`pollers`, else the gatherer's, else [pollers] default): nothing is built of them since
+    its pollers' names (`pollers`, else the group's, else [pollers] default): nothing is built of them since
     step 20 (a context source's events are checked against its own manifest), so none outputs anything here."""
-    cfg = h.gatherer(gatherer, create=False) if gatherer and os.path.exists(h.gatherer_path(gatherer)) else None
+    cfg = h.group(group, create=False) if group and os.path.exists(h.group_path(group)) else None
     policy = policy or (cfg.policy if cfg else h.default_policy())
     spec = h.policies().get(policy)
     if spec is None:
@@ -176,7 +176,7 @@ def contract(h, gatherer, policy, pollers, none: bool = False) -> dict:
                             for t in h.policy_class(spec).event_types],
             "pollers": {name: [] for name in names},
             "poller_properties": {name: [] for name in names},
-            "pollers_from": source,                                   # given, the gatherer's, or [pollers] default
+            "pollers_from": source,                                   # given, the group's, or [pollers] default
             "model": h.model(),                                       # the LLM's; "": none set
             "llm_problem": h.llm_problem()}                           # why it cannot run here; "": none
 def cmd_model(h, model, api_base, key_env) -> int:
@@ -221,7 +221,7 @@ def cmd_model(h, model, api_base, key_env) -> int:
     return 0
 
 
-def cmd_claim(gatherer: str, session: str, pid: int, by: str) -> int:
+def cmd_claim(group: str, session: str, pid: int, by: str) -> int:
     """Process `pid` opens `session` in `gatherer`'s database -- made if there is none yet -- unless
     another running process has it: {"claimed": true}, or {"claimed": false, "holder": {...}} (exit 3);
     {"claimed": null} when the process cannot be told (no /proc): nothing is recorded."""
@@ -232,30 +232,30 @@ def cmd_claim(gatherer: str, session: str, pid: int, by: str) -> int:
     if process is None:
         print(json.dumps({"claimed": None}))
         return 0
-    got = operations.claim(schema.connect(gatherer), session, process, by)
+    got = operations.claim(schema.connect(group), session, process, by)
     if got["claimed"]:
-        notify(gatherer, "open")
+        notify(group, "open")
     print(json.dumps(got))
     return 0 if got["claimed"] else 3
 
 
-def cmd_hold(gatherer: str, session: str, pid: int, yields: bool) -> int:
+def cmd_hold(group: str, session: str, pid: int, yields: bool) -> int:
     """Process `pid`, which has `session` open, yields to another's claim or not (`operations.hold`):
     exit 0 while it has the session, 3 once another took it (or it never had it)."""
     from ..store import operations
     from ..store.notify import notify
     from galaxia.utils.processes.recorded import identity
     process = identity(pid)
-    if process is None or not os.path.exists(paths.db_path(gatherer)):
+    if process is None or not os.path.exists(paths.db_path(group)):
         return 3
-    kept = operations.hold(schema.connect(gatherer), session, process, yields)
+    kept = operations.hold(schema.connect(group), session, process, yields)
     if kept:
-        notify(gatherer, "open")
+        notify(group, "open")
     return 0 if kept else 3
 
 
 def cmd_complete(h, purpose: str, system: str, effort: str, timeout: float, as_json: bool) -> int:
-    """The Gatherer's model, [policies.llm]'s, asked once with the prompt on stdin, the call logged
+    """The context model, [policies.llm]'s, asked once with the prompt on stdin, the call logged
     with the policies' own (and put to the job AG_JOB names). A client never raises: a failed call
     answers "", and its error is read back from the call's own record in the log."""
     prompt = sys.stdin.read()
@@ -278,10 +278,10 @@ def cmd_complete(h, purpose: str, system: str, effort: str, timeout: float, as_j
     return 1 if error else 0
 
 
-def cmd_build(h, gatherer: str, properties: str, min_messages: int) -> int:
+def cmd_build(h, group: str, properties: str, min_messages: int) -> int:
     """A build the reader asked for: started in the background, not waited for (the policy's
     `request_build`, asked by a reader), for the events `properties` (a JSON object, in the policy's own
-    names) name; what came of it on stdout, as JSON. Exit 1 when the gatherer has no database, or the
+    names) name; what came of it on stdout, as JSON. Exit 1 when the group has no database, or the
     properties do not read as an object."""
     try:
         props = json.loads(properties or "{}")
@@ -290,23 +290,23 @@ def cmd_build(h, gatherer: str, properties: str, min_messages: int) -> int:
     if not isinstance(props, dict):
         print(json.dumps({"error": "--properties is a JSON object"}))
         return 1
-    if not os.path.exists(paths.db_path(gatherer)):
-        print(json.dumps({"error": f"no database for gatherer {gatherer}"}))
+    if not os.path.exists(paths.db_path(group)):
+        print(json.dumps({"error": f"no database for gatherer {group}"}))
         return 1
-    manager = h.manager(gatherer)
-    manager.init(gatherer)
-    print(json.dumps(manager.requested(gatherer, properties=props, min_messages=min_messages)))
+    manager = h.manager(group)
+    manager.init(group)
+    print(json.dumps(manager.requested(group, properties=props, min_messages=min_messages)))
     return 0
 
 
-def cmd_insert(h, gatherer: str, properties: str, events: str, types: str = "[]") -> int:
-    """Events put into the gatherer -- a reader's record of what it did (the platform's: a name it gave an actor),
+def cmd_insert(h, group: str, properties: str, events: str, types: str = "[]") -> int:
+    """Events put into the group -- a reader's record of what it did (the platform's: a name it gave an actor),
     as the server's `insert` takes a harness's: each {"type", "payload", "id"?, "text"?, "properties"?}, with
-    `properties` (a JSON object, in the policy's own names); a type the gatherer does not have is added, its
+    `properties` (a JSON object, in the policy's own names); a type the group does not have is added, its
     properties optional -- unless `types` declares it first: a JSON list of {"name", "properties": [{"name",
     "required"?, "identifies"?}]}, each an EventType registered as the manager registers any (an app's, declared in
     its manifest). Each event's row on stdout, as JSON: {"rows": [row id, or null when it was stored already]}. Exit 1
-    when the gatherer has no database, or an argument does not read, or an event or a type is not one."""
+    when the group has no database, or an argument does not read, or an event or a type is not one."""
     from ..server import BadEvent, Server
     try:
         props, given, declared = json.loads(properties or "{}"), json.loads(events or "[]"), json.loads(types or "[]")
@@ -320,15 +320,15 @@ def cmd_insert(h, gatherer: str, properties: str, events: str, types: str = "[]"
     except (TypeError, ValueError, KeyError) as exc:
         print(json.dumps({"error": f"--types: {exc}"}))
         return 1
-    if not os.path.exists(paths.db_path(gatherer)):         # not made here: a misspelled name would make one
-        print(json.dumps({"error": f"no database for gatherer {gatherer}"}))
+    if not os.path.exists(paths.db_path(group)):         # not made here: a misspelled name would make one
+        print(json.dumps({"error": f"no database for gatherer {group}"}))
         return 1
-    manager = h.manager(gatherer)
-    manager.init(gatherer)
+    manager = h.manager(group)
+    manager.init(group)
     try:
         for t in declared:
-            manager.add_event_type(gatherer, t)
-        rows = [manager.insert(gatherer, e) for e in Server.events_of(manager, gatherer, given, props)]
+            manager.add_event_type(group, t)
+        rows = [manager.insert(group, e) for e in Server.events_of(manager, group, given, props)]
     except (BadEvent, TypeError, LookupError, ValueError) as exc:
         print(json.dumps({"error": str(exc)}))
         return 1
@@ -361,8 +361,8 @@ def _locked(fh) -> bool:
     return True
 
 
-def cmd_migrate(h, gatherers, vacuum: bool, now: bool = False) -> int:
-    """Each gatherer's file moved to the current layout (store/migrate.py): those named, else every one due. One run
+def cmd_migrate(h, groups, vacuum: bool, now: bool = False) -> int:
+    """Each group's file moved to the current layout (store/migrate.py): those named, else every one due. One run
     at a time in a home: another that finds it running leaves it to it."""
     from ..store import migrate
     h.ensure()
@@ -370,13 +370,13 @@ def cmd_migrate(h, gatherers, vacuum: bool, now: bool = False) -> int:
         if not _locked(lock):
             print("another `ag home migrate` is running in this home", flush=True)
             return 0
-        names = gatherers or [g for g in (sorted(os.listdir(paths.TRACE_DIR)) if os.path.isdir(paths.TRACE_DIR) else [])
+        names = groups or [g for g in (sorted(os.listdir(paths.TRACE_DIR)) if os.path.isdir(paths.TRACE_DIR) else [])
                               if migrate.due(paths.db_path(g))]
         failed = 0
         for g in names:
             try:
                 print(migrate.said(migrate.migrate(g, vacuum=vacuum, now=now)), flush=True)
-            except Exception as exc:  # noqa: BLE001 - the next gatherer's is still to do
+            except Exception as exc:  # noqa: BLE001 - the next group's is still to do
                 print(f"{g}: failed: {exc!r}", flush=True)
                 failed += 1
         return 1 if failed else 0
@@ -396,7 +396,7 @@ def cmd_merge(dry_run: bool) -> int:
 
         def policy(g):
             try:
-                return h.gatherer(g, create=False).policy
+                return h.group(g, create=False).policy
             except ConfigError:                     # no config of its own: made by hand, the default's
                 return None
         policies = {g: policy(g) for g in [p["target"], *p["others"]]}
@@ -500,7 +500,7 @@ def main(argv=None) -> int:
         if a.cmd == "list":
             return cmd_list(h)
         if a.cmd == "gatherers":
-            return cmd_gatherers(h)
+            return cmd_groups(h)
         if a.cmd == "migrate":
             return cmd_migrate(h, a.gatherer, not a.no_vacuum, a.now)
         if a.cmd == "merge":

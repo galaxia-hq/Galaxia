@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from galaxia.agents import harnesses
 from galaxia.agents.coordination import groups, naming
-from galaxia.agents.coordination import reach as crew_reach
+from galaxia.agents.coordination import reach as reaching
 from galaxia.agents.view import status as view_status
 from galaxia.agents.view import actors as view_actors, agents as view_agents, home as view_home
 
@@ -72,9 +72,9 @@ class AgentsCalls:
         harness = spec.harness or harnesses.DEFAULT
         with _refused():
             if spec.role == COORDINATOR:
-                if self.parts.crew is None:
+                if self.parts.coordination is None:
                     raise Refused("this platform runs no coordinator agents")
-                row = self.parts.crew.start(spec.group, spec.cwd or None, spec.harness or None, spec.model,
+                row = self.parts.coordination.start(spec.group, spec.cwd or None, spec.harness or None, spec.model,
                                             alone=spec.alone)
             elif spec.alone:
                 row = groups.start_alone(started, spec.group, spec.cwd, harness, spec.permission_mode, spec.model)
@@ -123,7 +123,7 @@ class AgentsCalls:
     def answer(self, agent: AgentId, ask_id: str, choice: Dict[str, Any]) -> Version:
         """What it asks whose id is `ask_id` answered with `choice` (answers.py; a menu's, {"pick": its option}): a
         dialog only its terminal's screen shows (status.py's `shown_ask`: a menu as it starts, a permission no hook
-        reported), else what its gatherer's records say it asks (`asking_of`: a question, a plan, a permission).
+        reported), else what its group's records say it asks (`asking_of`: a question, a plan, a permission).
         Refused once that is no longer open. Typed into the platform's terminal for it, with its dialog's keys
         (sessions.py's `answer`)."""
         row = self.session(agent)
@@ -139,7 +139,7 @@ class AgentsCalls:
         return self._version()
 
     def discard(self, agent: AgentId) -> Version:
-        """One that never started -- no process of it running, no conversation of it in its gatherer (the view's
+        """One that never started -- no process of it running, no conversation of it in its group (the view's
         `has_conversation`: an app's notes to an agent it started, which no model call has carried, are none) --
         forgotten: listed nowhere, nothing of it kept (sessions.py's `discard`). Every open page's list is told."""
         row = self.session(agent)
@@ -202,44 +202,45 @@ class AgentsCalls:
 
     def actors_op(self, actor: str, op: str, body: Dict[str, Any]) -> Dict[str, Any]:
         """What the agent `actor`'s `ag actors <op>` asked, `body` its options: coordination's answer (its reads the view's)."""
-        crew = self.parts.crew
-        if crew is None:
+        coordination = self.parts.coordination
+        if coordination is None:
             raise Refused("this platform runs no coordination")
         text = lambda k: str(body.get(k) or "")              # noqa: E731
         given = lambda k: text(k) or None                     # noqa: E731
         with _refused():
             if op == "list":
-                return view_actors.listed(crew, actor, bool(body.get("all")))
+                return view_actors.listed(coordination, actor, bool(body.get("all")))
             if op == "show":
-                return view_actors.show(crew, actor, text("ref"))
+                return view_actors.show(coordination, actor, text("ref"))
             if op == "who":
-                return view_actors.who(crew, actor, text("path"))
+                return view_actors.who(coordination, actor, text("path"))
             if op == "send":
                 conflict = body.get("with")
-                return crew.send(actor, text("ref"), text("text"),
+                return coordination.send(actor, text("ref"), text("text"),
                                  [str(w) for w in conflict] if isinstance(conflict, list) else [])
             if op == "coordinators":
-                return view_actors.coordinators_of(crew, actor)
+                return view_actors.coordinators_of(coordination, actor)
             if op == "new":                                      # an app's agent: `app` (or the older {<app>: true})
                 if body.get("branch") or body.get("approve"):    # an older ag's --branch, --approve
                     raise Refused("an actor on a branch of its own: agent branches were removed. Start it without "
                                   "--branch and --approve: it works in its folder")
-                asked = {**{n: True for n in crew.starters() if body.get(n) is True},
+                asked = {**{n: True for n in coordination.starters() if body.get(n) is True},
                          **({text("app"): True} if given("app") else {})}
-                return crew.new(actor, text("text"), given("cwd"), given("harness"), given("model"), given("like"),
+                return coordination.new(actor, text("text"), given("cwd"), given("harness"), given("model"),
+                                        given("like"),
                                 given("name"), group=given("group"), **asked)
             if op == "apps":
-                return crew.apps_offering()
+                return coordination.apps_offering()
             if op == "when":
-                return crew.when(actor, text("ref"), text("note"))
+                return coordination.when(actor, text("ref"), text("note"))
             if op == "watches":
-                return crew.watches(actor)
+                return coordination.watches(actor)
             if op == "unwatch":
-                return crew.unwatch(actor, body.get("watch"))
+                return coordination.unwatch(actor, body.get("watch"))
             if op == "reach":                                    # the application's, for its own answers
-                return view_actors.reach_of(crew, actor)
+                return view_actors.reach_of(coordination, actor)
             if op == "find":
-                return view_actors.find(crew, actor, text("ref"), bool(body.get("ownable")))
-            raise crew_reach.CoordinationError(f"no `ag actors {op}`: one of list, coordinators, show, who, send, "
+                return view_actors.find(coordination, actor, text("ref"), bool(body.get("ownable")))
+            raise reaching.CoordinationError(f"no `ag actors {op}`: one of list, coordinators, show, who, send, "
                                                  "new, when, watches, unwatch, save, unsave, folders, folder, move, "
                                                  "alone")

@@ -1,5 +1,5 @@
 """The events a proxy hook records of what it sees of a session besides its conversation -- HARNESS events, in the
-gatherer beside the conversation's, which no policy groups, so they never reach a context. A reader of the gatherer
+group beside the conversation's, which no policy groups, so they never reach a context. A reader of the group
 (the platform) reads them in place of asking the harness, or a table of ag's own:
 
     model_call    every call the hook sees, side calls included: what it is (`kind`: harness_kit's CallKind), the
@@ -12,7 +12,7 @@ gatherer beside the conversation's, which no policy groups, so they never reach 
     call_failed   a call failed: its endpoint's HTTP status (None: no answer came), and why; `read_id`
     recap         a recap of the session the harness made, in its words: what it did, and what comes next
     name          a name for the session, as `by` gave it (codex's title for its thread; Claude Code's, from its record)
-    harness       the harness a session from before `model_call` ran on, as its pieces' shapes told when its gatherer's
+    harness       the harness a session from before `model_call` ran on, as its pieces' shapes told when its group's
                   old tables were copied into records (migrate.py)
 
 and, from the harness's own record of the session as it grows (session_files.py), what no model call carries:
@@ -43,15 +43,13 @@ import uuid
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from galaxia.agents.harnesses.base import Fact, Facts
+from galaxia.agents.model.event_types import (ANSWER_ID, CALL_FAILED, FILE_TOUCHED, HARNESS, HOOK_RECORDS,  # noqa: F401
+                                              MODEL_CALL, NAME, READ_ID, RECAP, REPLY_END, REPLY_PART, SESSION_FILE)
 
 from .adaptor import CHANNEL
 
-MODEL_CALL, REPLY_PART, REPLY_END, CALL_FAILED, RECAP, NAME, SESSION_FILE, FILE_TOUCHED, HARNESS = (
-    "model_call", "reply_part", "reply_end", "call_failed", "recap", "name", "session_file", "file_touched", "harness")
-#: Every harness event type a proxy hook records.
-RECORDS = (MODEL_CALL, REPLY_PART, REPLY_END, CALL_FAILED, RECAP, NAME, SESSION_FILE, FILE_TOUCHED, HARNESS) + \
-    tuple(t for t in Facts.ALL if t != NAME)
-READ_ID, ANSWER_ID = "read_id", "answer_id"
+#: Every harness event type a proxy hook records (the catalog's HOOK_RECORDS, and the harness's facts).
+RECORDS = HOOK_RECORDS + tuple(t for t in Facts.ALL if t != NAME)
 RECORDS_LANE = "records"    # ag's server's lane for records, beside a session's (its server's RECORDS_LANE)
 STREAMING = "streaming"     # a reply_part's stop while the answer still streams (no reply_end yet)
 
@@ -119,24 +117,25 @@ def derived(f: Fact) -> dict:
     return {"type": f.type, "id": f"{f.type}:{f.key}", "payload": {"at": f.at, **f.data}}
 
 
-async def record(client, gatherer: str, channel: str, events: List[dict],
+async def record(client, group: str, channel: str, events: List[dict],
                  log: Optional[Callable[[str, str], None]] = None, beside: bool = False) -> Optional[dict]:
     """The events inserted into the channel (the server's `insert`); the answer, or None when it failed -- said in the
     log, never raised. `beside`: in the server's lane for records, beside the session's own (its RECORDS_LANE), so
     they are not held up behind a read that waits for its build -- for events no read depends on."""
     if not events:
         return None
-    got, error = await _insert(client, gatherer, channel, events, beside)
+    got, error = await _insert(client, group, channel, events, beside)
     if error is not None:
         if log is not None:
-            log(gatherer, f"[{channel}] {_types(events)} not recorded: {error}")
+            log(group, f"[{channel}] {_types(events)} not recorded: {error}")
         return None
     return got
 
 
-async def _insert(client, gatherer: str, channel: str, events: List[dict], beside: bool) -> Tuple[Optional[dict], Optional[str]]:
+async def _insert(client, group: str, channel: str, events: List[dict], beside: bool) -> Tuple[Optional[dict],
+                                                                                               Optional[str]]:
     """(the server's answer, None) -- or (None, why it failed); never raises."""
-    request = {"gatherer": gatherer, "properties": {CHANNEL: channel}, "events": events}
+    request = {"gatherer": group, "properties": {CHANNEL: channel}, "events": events}
     try:
         got = await client.request("insert", {**request, "lane": RECORDS_LANE} if beside else request)
     except Exception as exc:  # noqa: BLE001 - a lost record never holds up a call
@@ -152,7 +151,7 @@ def _types(events: List[dict]) -> str:
 
 #: What an insert's error says when it may pass if tried again: the database locked past the server's wait (another
 #: writer held it), or the server gone, not answering, or starting again (ag_client.py's). A request the server
-#: refuses (no events, no gatherer) fails the same each time.
+#: refuses (no events, no group) fails the same each time.
 PASSING = ("database is locked", "database is busy", "server gone", "no answer in", "server exited",
            "server failed to start")
 RETRY_SECONDS = 1.0         # an insert failed: tried again no sooner
@@ -186,8 +185,8 @@ class Outbox:
     Each event is stored once however often it is sent: by its id.
 
     Args:
-        ag_clients: the server client per gatherer.
-        log: (gatherer, line) -> None.
+        ag_clients: the server client per group.
+        log: (group, line) -> None.
     """
 
     BATCH = 200
@@ -196,12 +195,12 @@ class Outbox:
         self.ag_clients, self.log = ag_clients, log
         self.lines: Dict[Tuple[str, str, bool], _Line] = {}
 
-    async def record(self, gatherer: str, channel: str, events: List[dict], beside: bool = False) -> Optional[dict]:
+    async def record(self, group: str, channel: str, events: List[dict], beside: bool = False) -> Optional[dict]:
         """`events` inserted into the channel after those sent before them (`record`'s, `beside` as there): the
         server's answer, or None -- not stored now, and kept to be sent again if it may pass."""
         if not events:
             return None
-        line = self.lines.setdefault((gatherer, channel, beside), _Line())
+        line = self.lines.setdefault((group, channel, beside), _Line())
         if line.waiting:
             line.waiting += events                 # behind those that wait
             return None
@@ -211,49 +210,49 @@ class Outbox:
                 line.waiting += events
                 return None
             begun = time.monotonic()
-            got, error = await _insert(self.ag_clients.client(gatherer), gatherer, channel, events, beside)
+            got, error = await _insert(self.ag_clients.client(group), group, channel, events, beside)
             done = time.monotonic()
             if error is None and done - asked >= SLOW_SECONDS:     # what held it up shows: the channel's inserts
-                self._log(gatherer, f"[{channel}] {_types(events)} stored after {done - asked:.1f} s "   # before it,
+                self._log(group, f"[{channel}] {_types(events)} stored after {done - asked:.1f} s "   # before it,
                                     f"({begun - asked:.1f} s behind the channel's inserts before it)")   # or the server
             if error is None:
                 return got
             if not passing(error):
-                self._log(gatherer, f"[{channel}] {_types(events)} not recorded: {error}")
+                self._log(group, f"[{channel}] {_types(events)} not recorded: {error}")
                 return None
             line.waiting, line.since, line.error = list(events), time.time(), error
-            self._log(gatherer, f"[{channel}] {_types(events)} not recorded yet: {error}; sent again every "
+            self._log(group, f"[{channel}] {_types(events)} not recorded yet: {error}; sent again every "
                                 f"{RETRY_SECONDS:g}s, the channel's later events after them")
-            line.task = asyncio.ensure_future(self._again(gatherer, channel, beside, line))
+            line.task = asyncio.ensure_future(self._again(group, channel, beside, line))
             return None
 
-    async def _again(self, gatherer: str, channel: str, beside: bool, line: _Line) -> None:
+    async def _again(self, group: str, channel: str, beside: bool, line: _Line) -> None:
         """What waits on the line sent again until it is stored, or dropped once it has failed GIVE_UP_SECONDS."""
         sent = 0
         while line.waiting:
             await asyncio.sleep(RETRY_SECONDS)
             if time.time() - line.since > GIVE_UP_SECONDS:
-                self._log(gatherer, f"[{channel}] {len(line.waiting)} events ({_types(line.waiting)}) not recorded for "
+                self._log(group, f"[{channel}] {len(line.waiting)} events ({_types(line.waiting)}) not recorded for "
                                     f"{GIVE_UP_SECONDS:.0f}s ({line.error}): dropped")
                 line.waiting = []
                 return
             while line.waiting:
                 batch = line.waiting[:self.BATCH]
                 async with line.lock:
-                    _, error = await _insert(self.ag_clients.client(gatherer), gatherer, channel, batch, beside)
+                    _, error = await _insert(self.ag_clients.client(group), group, channel, batch, beside)
                 if error is not None and passing(error):
                     line.error = error
                     break                          # tried again later
                 if error is not None:
-                    self._log(gatherer, f"[{channel}] {_types(batch)} not recorded: {error}")
+                    self._log(group, f"[{channel}] {_types(batch)} not recorded: {error}")
                 else:
                     sent += len(batch)
                 del line.waiting[:len(batch)]
-        self._log(gatherer, f"[{channel}] recorded {sent} events after {time.time() - line.since:.1f}s")
+        self._log(group, f"[{channel}] recorded {sent} events after {time.time() - line.since:.1f}s")
 
-    def _log(self, gatherer: str, text: str) -> None:
+    def _log(self, group: str, text: str) -> None:
         if self.log is not None:
-            self.log(gatherer, text)
+            self.log(group, text)
 
     async def close(self) -> None:
         """Sent again no more: what waits dropped, said in the log (sending it now could wait on a server gone)."""
@@ -262,8 +261,8 @@ class Outbox:
             t.cancel()
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
-        for (gatherer, channel, _), line in self.lines.items():
+        for (group, channel, _), line in self.lines.items():
             if line.waiting:
-                self._log(gatherer, f"[{channel}] {len(line.waiting)} events ({_types(line.waiting)}) not recorded as "
+                self._log(group, f"[{channel}] {len(line.waiting)} events ({_types(line.waiting)}) not recorded as "
                                     f"the hook closed ({line.error}): dropped")
                 line.waiting = []

@@ -1,6 +1,6 @@
 """Organization: which agents share context (groups) and whom a coordinator agent coordinates (scopes) -- DESIGN.md,
 "Groups and scopes" -- done with today's code: groups made, moved, merged and split (groups.py, and sessions.py's
-`new_gatherer`), and the coordinator agents' scopes (the store's scopes.py, coordination's). The list's folders are the
+`new_group`), and the coordinator agents' scopes (the store's scopes.py, coordination's). The list's folders are the
 application's (application_layer/server/folders/): it names the agents a change takes, and files them after.
 
 Each change rings every open page's list once it is made. A command whose answer the page reads answers today's:
@@ -54,12 +54,12 @@ class OrganizationCalls:
 
     def make_group(self, name: str, *, as_title: bool = False) -> Dict[str, Any]:
         """A new group, made by `ag new` -> {group: its name, title}: named `name`, its title that name (sessions.py's
-        `new_gatherer`), Refused for a name ag does not take, or one a group has. `as_title`: `name` is what the reader
+        `new_group`), Refused for a name ag does not take, or one a group has. `as_title`: `name` is what the reader
         calls it -- the group named after it as ag takes a name, one no group has, `name` kept as its title where that
         differs -- and the list rung (groups.py's `make`)."""
         if not as_title:
             with _refused():
-                made = sessions.new_gatherer(name)
+                made = sessions.new_group(name)
             return {"group": made["name"], "title": made["name"]}
         with _refused():
             made = self._groups().make(name)
@@ -101,11 +101,11 @@ class OrganizationCalls:
 
     # -- scopes --------------------------------------------------------------------------------------------------------
 
-    def _crew(self):
-        crew = self.parts.crew
-        if crew is None:
+    def _coordination(self):
+        coordination = self.parts.coordination
+        if coordination is None:
             raise Refused("this platform runs no coordinator agents")
-        return crew
+        return coordination
 
     def set_scope(self, coordinator: AgentId, scope: Scope) -> Version:
         """Whom the coordinator agent coordinates from now on: `scope`, whole (a repeat changes nothing): its reach and
@@ -114,7 +114,7 @@ class OrganizationCalls:
         for no coordinator agent of that id."""
         with today_errors():
             try:
-                changed = self._crew().set_scope(coordinator, scope)
+                changed = self._coordination().set_scope(coordinator, scope)
             except ValueError as exc:
                 raise NotFound(str(exc)) from exc
         if changed:
@@ -123,15 +123,15 @@ class OrganizationCalls:
 
     def scopes(self) -> Dict[str, Scope]:
         """{coordinator agent: its scope}, of every coordinator agent: an empty one where none is set."""
-        sc = self._crew().scopes()
-        return {c: sc.of(c) for c in sc.crews}
+        sc = self._coordination().scopes()
+        return {c: sc.of(c) for c in sc.coordinators}
 
     def covering(self, agent: AgentId) -> List[Covering]:
         """The coordinator agents whose scopes cover the agent, the nearest first (the smallest scope; of two equal ones,
         the older coordinator agent's) -- a coordinator agent's, those whose scopes include its own."""
-        crew = self._crew()
+        coordination = self._coordination()
         rows = self.parts.sessions.list()
-        sc = crew.scopes(rows)
+        sc = coordination.scopes(rows)
         if agent in sc.rows:
             over = sc.above(agent)
         else:

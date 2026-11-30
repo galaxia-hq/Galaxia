@@ -59,7 +59,7 @@ class Run:
     args: List[str]                 # the harness's arguments
     command: List[str]              # the harness's command (its settings', expanded): `launch` sets it
     env: Dict[str, str]             # the environment it runs in (with AG_HOME)
-    gatherer: Optional[str]         # the group it files into, if one is named: each harness passes it its own way
+    group: Optional[str]         # the group it files into, if one is named: each harness passes it its own way
     cwd: str
     dry_run: bool = False           # nothing may be started
     adaptor: str = ""               # its adaptor, as its class names it (a TypeScript path made absolute)
@@ -276,7 +276,7 @@ def shown(event_type: dict) -> str:
     return event_type["name"] + (f" ({', '.join(props)})" if props else "")
 
 
-def contract(home: str, gatherer: Optional[str], policy: Optional[str] = None, pollers=(), none: bool = False) -> dict:
+def contract(home: str, group: Optional[str], policy: Optional[str] = None, pollers=(), none: bool = False) -> dict:
     """What a run takes, as the home says (ag's `contract`, in this process): the policy, its event types, the outputs
     of each poller and the properties each sets, where the pollers come from, the model. LaunchError for a policy or
     poller the home does not know."""
@@ -285,18 +285,18 @@ def contract(home: str, gatherer: Optional[str], policy: Optional[str] = None, p
     from ag.ag_harness.store import paths
     with paths.at(home):
         try:
-            return asked(ag_home(home), gatherer, policy, list(pollers), none)
+            return asked(ag_home(home), group, policy, list(pollers), none)
         except ConfigError as exc:
             raise LaunchError(str(exc)) from exc
 
 
-def contract_problems(adaptor: str, gatherer: Optional[str], home: str, policy: Optional[str] = None, pollers=(),
+def contract_problems(adaptor: str, group: Optional[str], home: str, policy: Optional[str] = None, pollers=(),
                       none: bool = False, warn=None) -> List[str]:
     """Why the policy this run would use cannot take what the adaptor and the group's pollers output -- nothing, if it
     can. It takes an event type it declares, with the properties it declares, and every one it requires: an adaptor's
     or a poller's events carry the properties it sets (`properties`). `warn` is told what is no problem but worth
     saying (no model set)."""
-    asked = contract(home, gatherer, policy, pollers, none)
+    asked = contract(home, group, policy, pollers, none)
     if asked.get("llm_problem"):
         raise LaunchError(asked["llm_problem"])
     if not asked.get("model", True) and warn:
@@ -331,7 +331,7 @@ def contract_problems(adaptor: str, gatherer: Optional[str], home: str, policy: 
     problems = problems + mismatched
     if problems:
         where = {"default": "the pollers are [pollers] default: choose others with --poller (or --no-pollers), or change it",
-                 "gatherer": f"the pollers are the gatherer's: edit its gatherer.toml (`ag home show {gatherer}`)",
+                 "gatherer": f"the pollers are the gatherer's: edit its gatherer.toml (`ag home show {group}`)",
                  "given": "the pollers are the ones --poller named"}.get(asked.get("pollers_from"), "")
         problems = [f"the policy {asked['policy']} does not take what this run would send it:",
                     *(f"  {p}" + ("" if p in mismatched else f"   (not among {asked['policy']}'s event types)")
@@ -344,11 +344,11 @@ def contract_problems(adaptor: str, gatherer: Optional[str], home: str, policy: 
 # ---------------------------------------------------------------- the session it opens
 
 
-def paired_channel(home: str, gatherer: str, session: str) -> Optional[str]:
+def paired_channel(home: str, group: str, session: str) -> Optional[str]:
     """The channel the harness's own session `session` is kept in where that is not its own id -- a run a platform
     started kept it under the platform's (`--channel`), its turns' `model_call` events naming the session -- as the
-    gatherer's database says; None: none such (it is kept under its own id), or no database to read."""
-    path = next((p for p in (os.path.join(home, "context.db"), os.path.join(home, "gatherers", gatherer, "context.db"))
+    group's database says; None: none such (it is kept under its own id), or no database to read."""
+    path = next((p for p in (os.path.join(home, "context.db"), os.path.join(home, "gatherers", group, "context.db"))
                  if os.path.isfile(p)), None)
     if path is None:
         return None
@@ -376,7 +376,7 @@ def shown_process(pid) -> str:
     return f" ({line[:160]})" if line else ""
 
 
-def claim(home: str, gatherer: str, session: str, pid: int) -> Optional[str]:
+def claim(home: str, group: str, session: str, pid: int) -> Optional[str]:
     """Process `pid` -- the harness, once exec'd -- opens `session`, unless another process that still runs has it
     open (another terminal, the platform's agent mid-turn): then LaunchError. The platform's agent between its turns
     yields: it is stopped, and the session taken over (what is said of it, returned). Where a process cannot be told
@@ -388,9 +388,9 @@ def claim(home: str, gatherer: str, session: str, pid: int) -> Optional[str]:
     if process is None:
         return None
     with paths.at(home):
-        got = operations.claim(schema.connect(gatherer), session, process, "launcher")
+        got = operations.claim(schema.connect(group), session, process, "launcher")
         if got["claimed"]:
-            notify(gatherer, "open")
+            notify(group, "open")
     if got.get("claimed") is False:
         held = got.get("holder") or {}
         raise LaunchError(f"session {session} is open in another process, {held.get('pid')}"
@@ -428,7 +428,7 @@ def launch(name: str, run: Run, home: str, entry: Optional[Dict[str, Any]] = Non
         raise LaunchError(f"[cli.harnesses.{name}]: its class, {type(h).__name__}, names no adaptor")
     run.adaptor = resolve_adaptor(h.adaptor) if h.adaptor else ""
     if check and not stand_in:
-        problems = contract_problems(run.adaptor, run.gatherer, home, policy, pollers, no_pollers, warn=warnings.append)
+        problems = contract_problems(run.adaptor, run.group, home, policy, pollers, no_pollers, warn=warnings.append)
         if problems:
             raise LaunchError("\n    ".join(problems))
     env = {**run.env, **extra_env(section), "AG_HOME": home}
@@ -441,8 +441,8 @@ def launch(name: str, run: Run, home: str, entry: Optional[Dict[str, Any]] = Non
     if not run.command:
         raise LaunchError(f"[cli.harnesses.{name}] command is empty in {path}")
     out = h.launch(run, section, home)
-    if not run.channel and out.session and run.gatherer and h.picks_session_id:
-        kept = paired_channel(home, run.gatherer, out.session)     # a session a platform kept under its own id,
+    if not run.channel and out.session and run.group and h.picks_session_id:
+        kept = paired_channel(home, run.group, out.session)     # a session a platform kept under its own id,
         if kept and kept != out.session:                             # resumed here: kept there still
             run.channel = kept
             out = h.launch(run, section, home)
@@ -450,7 +450,7 @@ def launch(name: str, run: Run, home: str, entry: Optional[Dict[str, Any]] = Non
     out.warnings = [*warnings, *out.warnings]
     own = run.channel or out.session                     # the channel the run's session is kept in, where known
     if own and run.pid and not run.dry_run:
-        said = claim(home, run.gatherer or own, own, run.pid)
+        said = claim(home, run.group or own, own, run.pid)
         if said:
             out.notes.append(said)
     return out

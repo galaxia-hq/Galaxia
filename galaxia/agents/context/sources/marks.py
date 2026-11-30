@@ -18,8 +18,9 @@ import sqlite3
 from typing import Any, Dict, List, Optional, Tuple
 
 from ag.ag_harness.store import operations as store
+from galaxia.agents.model import event_types
 
-SKIP = ("environment_update", "context_stream")
+SKIP = (event_types.ENVIRONMENT_UPDATE, event_types.CONTEXT_STREAM)
 _COLUMNS = (("start_row", "INTEGER"), ("last_row", "INTEGER"), ("kept", "INTEGER"))
 _READY: set = set()
 

@@ -28,8 +28,10 @@ from typing import Dict, Iterable, List, Optional
 from galaxia.agents.model.records import Agent
 from galaxia.agents.runtime import actions
 from galaxia.agents.store import db as store
+from galaxia.agents.model import event_types
 
-SESSION_MADE, SESSION_STATE, SESSION_DISCARDED = "session_made", "session_state", "session_discarded"
+SESSION_MADE, SESSION_STATE, SESSION_DISCARDED = (event_types.SESSION_MADE, event_types.SESSION_STATE,
+                                                  event_types.SESSION_DISCARDED)
 FACTS = (SESSION_MADE, SESSION_STATE, SESSION_DISCARDED)
 STATE_FIELDS = ("status", "turns", "last_error", "kept", "ended")
 KEPT_ALL = "runtime_facts_kept"         # agent.db: when every session from before was given its facts (`keep_all_once`)
@@ -41,26 +43,26 @@ _writer: Optional[threading.Thread] = None
 _writer_lock = threading.Lock()
 
 
-def made(gatherer: str, channel: str, agent: Agent, adopted: bool = False) -> None:
-    _put(gatherer, channel, SESSION_MADE, adopted=adopted,
+def made(group: str, channel: str, agent: Agent, adopted: bool = False) -> None:
+    _put(group, channel, SESSION_MADE, adopted=adopted,
          **{k: row.get(k) for k in ("harness", "cwd", "permission_mode", "model", "role", "over")
             for row in [agent.session()]})
 
 
-def state(gatherer: str, channel: str, agent: Agent) -> None:
+def state(group: str, channel: str, agent: Agent) -> None:
     row = agent.session()
-    _put(gatherer, channel, SESSION_STATE, **{k: row.get(k) for k in STATE_FIELDS})
+    _put(group, channel, SESSION_STATE, **{k: row.get(k) for k in STATE_FIELDS})
 
 
-def discarded(gatherer: str, channel: str) -> None:
-    _put(gatherer, channel, SESSION_DISCARDED)
+def discarded(group: str, channel: str) -> None:
+    _put(group, channel, SESSION_DISCARDED)
 
 
-def _put(gatherer: Optional[str], channel: Optional[str], kind: str, **payload) -> None:
-    if not actions.ENABLED or not gatherer or not channel:
+def _put(group: Optional[str], channel: Optional[str], kind: str, **payload) -> None:
+    if not actions.ENABLED or not group or not channel:
         return
     event = actions._event(kind, seq=next(_order), **payload)
-    _waiting.put((gatherer, channel, event))
+    _waiting.put((group, channel, event))
     _ensure_writer()
 
 
@@ -74,9 +76,9 @@ def _ensure_writer() -> None:
 
 def _write_all() -> None:
     while True:
-        gatherer, channel, event = _waiting.get()
+        group, channel, event = _waiting.get()
         try:
-            actions.record(gatherer, channel, [event], wait=True)
+            actions.record(group, channel, [event], wait=True)
         finally:
             _waiting.task_done()
 

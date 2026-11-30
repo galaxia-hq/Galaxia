@@ -3,7 +3,7 @@ lifecycle primitives around its background builds. The tools return tasks,
 a ranking, a verdict; how they are kept is decided here, by the policy.
 
 Created by the policy's `init` (`create`), beside the shared tables in the
-gatherer's store (ag.ag_interface.GathererStore):
+group's store (ag.ag_interface.GathererStore):
 
     tasks        each channel's tasks, by row range, with what each established
     cleaned_messages
@@ -104,7 +104,7 @@ def get_channel_key(channel_id: Optional[str]) -> str:
 
 
 def notify_changed(conn, what: str, channel_id=None, row: Optional[int] = None) -> None:
-    """Tell whoever watches the gatherer that `what` of these tables was written, for the channel
+    """Tell whoever watches the group that `what` of these tables was written, for the channel
     (None: no channel, or not at hand), after it committed (GathererStore.changed). A bare
     connection (a test's) tells no one."""
     tell = getattr(conn, "changed", None)
@@ -117,7 +117,7 @@ def _notify_build_changed(conn, build_id: int) -> None:
     notify_changed(conn, "build", row[0] if row else None, build_id)
 
 
-# ---------------------------------------------------------------- the gatherer's messages
+# ---------------------------------------------------------------- the group's messages
 
 #: The names the policy's own messages (made items) are stored under, by kind. A message from a stream and a
 #: file-change notice are named by the event types they show (events.py).
@@ -196,7 +196,7 @@ def get_own_tasks(conn, channel_id) -> list:
 def get_tasks(conn, channel_id) -> list:
     """The tasks a channel continues from: its own, or -- while it has none
     -- the no-channel pool's, since a channel sees the pool's history as its
-    own past (a bulk-loaded gatherer, joined later)."""
+    own past (a bulk-loaded group, joined later)."""
     own = get_own_tasks(conn, channel_id)
     if own or channel_id is None:
         return own
@@ -215,7 +215,7 @@ BUILD_COLUMNS = ("build_id, status, started_at, finished_at, through_row, open_f
 #: Why a build was started: the context was over max_context_tokens; the boundary check found a new
 #: task; build_every_request; run directly (bulk loading, tests); the harness compacted its own
 #: history (a build that closes the running task, as `limit` does, and is adopted whatever its size); a
-#: channel with no build of its own joined a gatherer where another channel has one (`is_joinable`): it
+#: channel with no build of its own joined a group where another channel has one (`is_joinable`): it
 #: starts from their work, its own history all the running task; a reader asked for one from outside
 #: any call (the platform's History view: `requested`), an ordinary build; the channel's group changed since the
 #: build its context comes from (`regrouped`): an ordinary build, adopted whatever its size, mid-turn too.
@@ -321,7 +321,7 @@ def get_latest_build(conn, channel_id) -> Optional[dict]:
 
 
 def is_joinable(conn, channel_id, keep=None) -> bool:
-    """Whether a channel with no build of its own can start from the gatherer's other channels:
+    """Whether a channel with no build of its own can start from the group's other channels:
     another channel (not the no-channel pool) has a ready build -- one `keep(channel)` keeps, given one
     (the policy's: one of its group)."""
     if channel_id is None:
@@ -396,7 +396,7 @@ def get_boundary_verdict(conn, row_id: int) -> Optional[dict]:
             "asked_at": row[2], "decided_at": row[3]}
 
 
-# ---------------------------------------------------------------- another gatherer's, appended (`ag home merge`)
+# ---------------------------------------------------------------- another group's, appended (`ag home merge`)
 
 #: The tables a channel goes on from, each with its columns that name rows. `_builds` apart: its ids are new where it is
 #: appended, and `cleaned_messages` names them.
@@ -405,7 +405,7 @@ BUILD_ROWS = ("through_row", "open_from_row", "parallel_mark")
 
 
 def append(conn, db: str, offset: int) -> None:
-    """Another gatherer's tables, attached as `db`, copied into `conn`'s (Policy.append): every channel's tasks, builds
+    """Another group's tables, attached as `db`, copied into `conn`'s (Policy.append): every channel's tasks, builds
     (new ids), cleaned messages and boundary checks, their row ids moved by `offset` -- not the no-channel pool's, whose
     every channel would take it up."""
     def tables(schema):

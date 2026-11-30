@@ -48,7 +48,7 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
     local = agent_side.build(False)
     made = coordination_groups.Groups(NoApplication())
     out = {}
-    conn = store.gatherer("big")
+    conn = store.group_db("big")
     try:
         big = sorted(placement.members(conn, "big") or ())
     finally:
@@ -81,7 +81,7 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
         rows += 1
     out["sessions"], out["sessions_s"] = rows, round(time.time() - t, 1)
     t = time.time()
-    every = ["big", *names, *(g for g in store_groups.gatherer_names() if g not in names and g != "big")]
+    every = ["big", *names, *(g for g in store_groups.group_names() if g not in names and g != "big")]
     instances = []
     for i in range(apps):
         group, app = every[i % len(every)], APPS[i % len(APPS)]
@@ -110,7 +110,7 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
                          types=[host_type("app_notified"), host_type("app_notice_settled")])
     out["notices_s"] = round(time.time() - t, 1)
     t = time.time()
-    conn = store.gatherer("big")
+    conn = store.group_db("big")
     try:                                             # answered in a session of its middling or short ones
         sizes = dict(conn.execute("SELECT ifnull(p_channel, ''), count(*) FROM events GROUP BY 1").fetchall())
     finally:

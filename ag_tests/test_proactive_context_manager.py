@@ -18,6 +18,9 @@ from ag.ag_policies.proactive_context_manager import ProactiveContextManager, Pr
 from ag.ag_harness.store import operations as store  # noqa: E402
 from test_core import PREAMBLE, Base, ScriptedLLM, agent, call, conversation, note, output, user  # noqa: E402
 from channels import ch, on  # noqa: E402
+from dataclasses import replace  # noqa: E402
+from ag.ag_interface import EventType, Property  # noqa: E402
+from ag.ag_interface.event_types import ACTION, ACTION_EDIT  # noqa: E402
 
 KNOBS = dict(min_context_tokens=0, build_every_request=True, require_smaller=False, sync_seconds=0)
 
@@ -383,11 +386,19 @@ class OwnChangeTest(ParallelBase):
         self.assertTrue(ProactiveContextManagerConfig().notice_repeat.startswith(" This is a new change that just happened"))
 
     def edited(self, name, args, n=9):
-        self.put([{"type": "function_call", "id": f"fc{n}", "call_id": f"c{n}", "name": name, "arguments": json.dumps(args)},
-                  {"type": "function_call_output", "id": f"fco{n}", "call_id": f"c{n}", "output": "ok"}])
+        """A harness's editing tool's call and its result: the call as its adaptor makes it, `action` ACTION_EDIT (the
+        property each harness's adaptor sets by its rules; the server declares it on the type as it first sees it)."""
+        call = {"type": "function_call", "id": f"fc{n}", "call_id": f"c{n}", "name": name, "arguments": json.dumps(args)}
+        made = self.wrapped.event("w", call)
+        declared = next(t for t in self.m.event_types("w") if t.id == made.type_id)
+        if ACTION not in {p.name for p in declared.properties}:
+            self.m.add_event_type("w", EventType(declared.name, declared.properties + (Property(ACTION),)))
+        self.m.insert("w", replace(on(made, "c1"), properties={**ch("c1"), ACTION: ACTION_EDIT}))
+        self.put([{"type": "function_call_output", "id": f"fco{n}", "call_id": f"c{n}", "output": "ok"}])
 
     def test_a_harness_s_own_editing_tool_on_the_file_is_the_agent_s_own(self):
-        # making_ag: Claude Code's Edit of call_ag.py was taken for someone else's change
+        # making_ag: Claude Code's Edit of call_ag.py was taken for someone else's change. Each harness's editing tool,
+        # told by its `action` (`edited`), by its path argument's key
         for name, args in (("Edit", {"file_path": "salaries.csv", "old_string": "a", "new_string": "b"}),
                            ("Write", {"file_path": "salaries.csv", "content": "x"}),
                            ("MultiEdit", {"file_path": "salaries.csv", "edits": []}),
@@ -404,6 +415,18 @@ class OwnChangeTest(ParallelBase):
                 self.edited(name, args)
                 self.change("salaries.csv", 5)
                 self.assertEqual(self.notices(self.read()), [])
+
+    def test_a_call_not_marked_an_edit_is_read_by_its_words(self):
+        """A call whose adaptor said no ACTION_EDIT -- an `Edit` of a harness that has none -- names the file but cannot
+        be told to write it: someone else's change, said."""
+        self.put(PREAMBLE + [user("fix salaries.csv", 1)])
+        self.read()
+        self.ran("cat salaries.csv", n=8)
+        self.put([{"type": "function_call", "id": "fc9", "call_id": "c9", "name": "Edit",
+                   "arguments": json.dumps({"file_path": "salaries.csv", "old_string": "a", "new_string": "b"})},
+                  {"type": "function_call_output", "id": "fco9", "call_id": "c9", "output": "ok"}])
+        self.change("salaries.csv", 5)
+        self.assertEqual(self.notices(self.read()), ["Notice: File salaries.csv was changed on disk (at 5)."])
 
     def test_an_editing_tool_on_another_file_does_not_hide_the_change(self):
         self.put(PREAMBLE + [user("fix notes.md", 1)])

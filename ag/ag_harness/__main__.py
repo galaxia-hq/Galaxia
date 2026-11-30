@@ -1,4 +1,4 @@
-"""Command line: create a gatherer's database ahead of time, define its event
+"""Command line: create a group's database ahead of time, define its event
 types, or list them.
 
     python3 -m ag.ag_harness init <gatherer_id> [--type NAME[:PROPERTIES] ...]
@@ -9,7 +9,7 @@ PROPERTIES are the type's, comma-separated, each `name` (optional) or
 `name!` (required), with `*` after it when it identifies an event (`channel*`,
 `channel!*`).
 
-`init` is idempotent: calling it again for the same gatherer changes nothing; a type already defined keeps its id. All of this
+`init` is idempotent: calling it again for the same group changes nothing; a type already defined keeps its id. All of this
 works on the storage alone: no model, no Format.
 """
 

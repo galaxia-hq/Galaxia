@@ -15,7 +15,7 @@ they were when each step was built.
 
 ## Goal
 
-Every fact ag learns about a harness session becomes an event in the gatherer, inserted by ag's integration for
+Every fact ag learns about a harness session becomes an event in the group, inserted by ag's integration for
 that harness, and the platform reads only events. Before this work the rules that recognise each kind of message
 sat in about 15 files across the hooks, the adaptors, the platform and the page, and the platform read Claude
 Code's and Codex's session files itself (`queued.py`, `rollout.py`).
@@ -37,7 +37,7 @@ Code's and Codex's session files itself (`queued.py`, `rollout.py`).
 | Harness module | `harness_kit/` (top level, beside `ag/`; since step 17 each folder's `facts.py`) | facts true without ag: what each call is, which text is the harness's own, what each tool does, the shell parser | the standard library only (`ag_tests/test_harness_kit.py`) |
 | ag integration | `ag/integrations/harnesses/<harness>/` (since step 17 each folder's `adaptor.py`, `hook.py`), `ag/integrations/tools/ag_orchestrator/` | event ids, `to_messages`, the hook flow (`ProxyHook`), the records it inserts | `harness_kit`, ag |
 | Policy binding | attributes of the harness's adaptor | which event type each `Kind` becomes (`event_types`, `other`), `outputs`, `accepts`, `properties`, `event_properties` | ag |
-| Platform | a package of its own, outside this repository (actor-gatherer's `ag_dashboard/`; Galaxia's agent layer) | reads events, draws them, sends actions | `harness_kit`; of ag, what its own rules allow |
+| Platform | a package of its own, outside this repository (actor-group's `ag_dashboard/`; Galaxia's agent layer) | reads events, draws them, sends actions | `harness_kit`; of ag, what its own rules allow |
 
 `harness_kit` is the package's name: `harnesses`, the name the doc proposed, is taken on PyPI (so are
 `agent_harnesses` and `agent-harnesses`). `pyproject.toml` finds it beside `ag*`.
@@ -89,7 +89,7 @@ class Harness(ABC):
   them; `task` is a background task a result says started, resumed or was stopped.
 - `words(text)` is new: the History outline and the actor list have only an event's text, not its payload.
 - No `owns`, the doc's `recognizes`: ag records which harness made each call (`model_call.harness`), and a channel
-  from before that has its harness recorded once, by the shape of its pieces, as its gatherer's old tables are copied
+  from before that has its harness recorded once, by the shape of its pieces, as its group's old tables are copied
   (`harness`, step 6). The shape test lives there alone (migrate.py's `shape_of`).
 
 `command` is the harness's own options for a session in a terminal (after `ag ... <name>`), `trust` what makes it start
@@ -279,7 +279,7 @@ message, `harness_ended`). From each call of a session on, it follows the sessio
 
 ## The old tables (step 6)
 
-What ag kept before its hooks recorded it as events is copied into records once per gatherer, so the platform
+What ag kept before its hooks recorded it as events is copied into records once per group, so the platform
 reads records alone. The core keeps its tables and knows no harness: its server serves what they kept (`old_tables`:
 the rows of `_recaps`, `_names`, `_touches`, `_pending`, `_reads.error` and each channel's newest `_reads.answered_at`,
 and for a property given, `by`, each of its values with the record types it has and its first pieces), takes events
@@ -288,7 +288,7 @@ with the time they happened (`insert`'s `at`, stored in one transaction) and kee
 migrate.py`, a program on ag's server's client): each row as the record the hooks would have made, by the same id
 (`file_touched:<call>:<how>:<path>`, `failed:<read>`, an answer's `reply_part`s and `reply_end`), skipping a channel
 that has records of that type already, and for a channel with no `model_call`, its harness by its pieces' shapes
-(`harness`, migrate.py's `shape_of`). A platform that serves the page runs it for each gatherer that still has the
+(`harness`, migrate.py's `shape_of`). A platform that serves the page runs it for each group that still has the
 old tables (`migrating.py`), in the background. On the real `making_ag` (763 MB) it copied 10,483 file touches, 33
 recaps, 68 pending parts, 92 failed calls and 87 channels' harnesses in about 6 s; the platform then read each actor
 as it had read the tables, but for the background tasks a hook server not yet restarted had not recorded.

@@ -16,7 +16,7 @@ own guard (galaxia/agents/runtime/edit_guard.py), run before each of the harness
 them: it POSTs {"path": the file the edit would change} to the url, which answers {"deny": why} to refuse the edit (null,
 or anything else, lets it go) -- the harness's words for the refusal its own. A `command` is run instead, given what
 the harness says of the edit on its stdin. `session` is a row of the sessions the runtime keeps, as today's
-code has it ({session_id, started_as, gatherer, harness, role, cwd, ...}), until stage 5. Standard library only.
+code has it ({session_id, started_as, group, harness, role, cwd, ...}), until stage 5. Standard library only.
 
     NO_CONTRIBUTIONS          a provider that gives nothing: the agent side built with none
 """

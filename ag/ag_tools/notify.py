@@ -1,4 +1,4 @@
-"""Telling whoever watches a gatherer that its database changed: a doorbell,
+"""Telling whoever watches a group that its database changed: a doorbell,
 rung after each write commits, so a reader (the platform) can show the change
 as it happens instead of polling the file.
 
@@ -20,7 +20,7 @@ when it stops. Every write sends each socket there one datagram, a JSON object:
                 a policy may name its own
     properties  the identifying properties of what was written (a channel's
                 `channel`), as far as the writer knows them; {}: unknown, or the
-                gatherer's (a poller's events), so check every channel
+                group's (a poller's events), so check every channel
     row         a row id, as above; absent: none
 
 It says only that something changed, never what: the listener reads that from

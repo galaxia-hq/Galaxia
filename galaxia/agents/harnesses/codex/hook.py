@@ -35,14 +35,14 @@ What it decides, codex's own:
                    its limit): `request_kind` compaction, its input ending with a
                    `compaction_trigger` item -- or, compacting on its own side (a
                    provider other than OpenAI's), with its prompt as a user message:
-                   the trigger either way. The gatherer builds in its place (the
+                   the trigger either way. The group builds in its place (the
                    server's `compaction`: the history's events inserted, a build that
                    closes the running task), and the call gets that context read only,
                    the trigger after it, for the summary codex goes on from -- which
                    ag does not store, holding the history itself (adaptor.py's `to_events`)
     the thread     the `thread-id` header (then `session-id`, then the body's
                    `prompt_cache_key`), the same when a thread is resumed; none: None
-    gatherer       the request's label (/h/<label>/ in the URL codex was pointed
+    group          the request's label (/h/<label>/ in the URL codex was pointed
                    at), each thread a channel in it; without one, the thread id,
                    and the channel the thread id too -- but the run's own thread, in
                    a run started for a channel the starter chose (/a/<channel>/: the
@@ -53,12 +53,12 @@ What it decides, codex's own:
 
 Then one model call through routing (ag/integrations/tools/ag_orchestrator/call_ag.py) with codex's
 adaptor (adaptor/adaptor.py, or the one named by the `adaptor` option), each
-gatherer with a context manager server of its own (ag_orchestrator/ag_clients.py). None when
+group with a context manager server of its own (ag_orchestrator/ag_clients.py). None when
 the context manager could not answer, or its context is codex's input as it
 was. Options (given by the hook server's --option): `adaptor`, the adaptor
 class as `module:Class`; `cwd`, the working directory when a request states
 none; `factory` and `path` (paths joined by the OS's path separator), handed
-to each gatherer's server; `files`, "on" or "off", taken and not used: what each of the
+to each group's server; `files`, "on" or "off", taken and not used: what each of the
 thread's tool calls did to files is the file activity app's (apps/file_activity/). From each of the thread's own turns on,
 codex's rollout of it is followed, and what it says recorded as events of the thread (galaxia.agents.harnesses.codex.facts's Rollout;
 session_files.py) -- as the Claude Code hook does its record.
@@ -222,8 +222,8 @@ class Counter(counting.Counter):
 
 
 ANSWERED = "codex_answered"   # the hook's key in the hook server's `request.state`: where a call's answer is kept
-FILES = "codex_files"         # the same, for what the answer's calls do to files: (gatherer, thread, cwd, since)
-SIDE = "codex_side"                   # the same, for a side call whose answer is kept: (kind, gatherer, thread)
+FILES = "codex_files"         # the same, for what the answer's calls do to files: (group, thread, cwd, since)
+SIDE = "codex_side"                   # the same, for a side call whose answer is kept: (kind, group, thread)
 KEPT = ("thread_title", "system")     # the side calls whose answers are kept: a title, a recap
 NAME_CHARS = 120                      # the longest name kept (codex asks for 36 characters at most)
 
@@ -240,8 +240,8 @@ def answer_object(answer: dict) -> dict:
     return found if isinstance(found, dict) else {}
 
 
-def _print(gatherer: str, line: str) -> None:
-    print(f"[{gatherer}] {line}", flush=True)
+def _print(group: str, line: str) -> None:
+    print(f"[{group}] {line}", flush=True)
 
 
 class CodexContextManager(ProxyHook):
@@ -249,12 +249,12 @@ class CodexContextManager(ProxyHook):
 
     Args:
         cwd: the working directory when a request does not state one.
-        factory, path: handed to each gatherer's server (`--factory`, `--path`).
-        ag_clients: the server client per gatherer (`AgClients` of `ag_client.AgClient`
+        factory, path: handed to each group's server (`--factory`, `--path`).
+        ag_clients: the server client per group (`AgClients` of `ag_client.AgClient`
             by default).
         adaptor: the adaptor, or its class as "module:Class"; codex's own by default.
         files: "on" (what each tool call did to files, found on disk) or "off".
-        log: (gatherer, line) -> None, for what each model call came to.
+        log: (group, line) -> None, for what each model call came to.
     """
     harness = Codex()
     ANSWERED, FILES = ANSWERED, FILES
@@ -264,7 +264,7 @@ class CodexContextManager(ProxyHook):
                  adaptor: Union[Adaptor, str, None] = None, count: str = "on", files: str = "on"):
         args = (["--factory", factory] if factory else []) + \
             [x for p in (path.split(os.pathsep) if path else []) for x in ("--path", p)]
-        ag_clients = ag_clients or AgClients(lambda gatherer: AgClient("codex", args=args))
+        ag_clients = ag_clients or AgClients(lambda group: AgClient("codex", args=args))
         if files not in ("on", "off"):
             raise ValueError(f"files: {files!r}, not on or off")
         super().__init__(ag_clients, log)
@@ -274,8 +274,8 @@ class CodexContextManager(ProxyHook):
             raise ValueError(f"count: {count!r}, not on, check or off")
         self.counter = Counter(self.adaptor, enabled=count != "off", log=log)
         self.count_events = count == "on"
-        self.runs = {}                    # (label, run) -> (gatherer, thread): the thread whose own turn it sent last
-        self.latest = {}                  # (gatherer, thread) -> the read its newest call's context came from
+        self.runs = {}                    # (label, run) -> (group, thread): the thread whose own turn it sent last
+        self.latest = {}                  # (group, thread) -> the read its newest call's context came from
 
     async def __call__(self, request) -> Optional[dict]:
         body, since = request.body, time.time()
@@ -286,7 +286,7 @@ class CodexContextManager(ProxyHook):
         if not thread:
             print("a model call with no thread id; request unchanged", file=sys.stderr, flush=True)
             return None
-        gatherer = request.label if request.label else thread
+        group = request.label if request.label else thread
         metadata = call.detail.get("metadata") or {}
         kind, run = call.detail.get("source"), getattr(request, "run", None)
         if kind is not None:                              # in a thread of its own, never the run's own (`channel_of`):
@@ -295,52 +295,52 @@ class CodexContextManager(ProxyHook):
                 request.state[SIDE] = (kind, *of)
                 self.log(of[0], f"[{thread}] codex's own {kind} call, for {of[1]}: as it is, its answer kept")
             else:
-                self.log(gatherer, f"[{thread}] codex's own {kind} call: as it is, not stored")
+                self.log(group, f"[{thread}] codex's own {kind} call: as it is, not stored")
             if of is not None:                            # recorded in the thread it is for; one of a thread of its own, not
                 self.called(*of, call, source=kind)
             return None
         channel = self.channel_of(request, thread)              # the platform's id for its own thread (/a/)
         if run:
-            self.runs[(request.label, run)] = (gatherer, channel)
-        self.following(request, gatherer, channel, call)       # its rollout, followed (session_files.py)
+            self.runs[(request.label, run)] = (group, channel)
+        self.following(request, group, channel, call)       # its rollout, followed (session_files.py)
         items = body["input"]
         cwd = cwd_of(items) or self.cwd
         compaction = compaction_split(metadata, items)
         if compaction is not None:
-            self.called(gatherer, channel, call)
-            return await self.compaction(request, gatherer, channel, body, cwd, *compaction)
+            self.called(group, channel, call)
+            return await self.compaction(request, group, channel, body, cwd, *compaction)
         preamble = preamble_of({"instructions": body.get("instructions"), "tools": body.get("tools")})
-        learn = lambda out: self.counter.learn(gatherer, channel, out.get("context"))   # noqa: E731 - reasoning as
-        messages, out = await self.turn(request, call, gatherer, channel, cwd, items, "input", body, preamble, since,
+        learn = lambda out: self.counter.learn(group, channel, out.get("context"))   # noqa: E731 - reasoning as
+        messages, out = await self.turn(request, call, group, channel, cwd, items, "input", body, preamble, since,
                                         run=run, first=learn)                            # costed: for the check
         if messages is None or messages == items:
             return None                                   # nothing to change: codex's own bytes go through
         return dict(body, input=messages)
 
-    def kept(self, request, gatherer: str, channel: str, call, out: dict, stored) -> None:
+    def kept(self, request, group: str, channel: str, call, out: dict, stored) -> None:
         if isinstance(out.get("read_id"), int):           # the newest read of the channel's (`overtaken`)
-            self.latest[(gatherer, channel)] = max(out["read_id"], self.latest.get((gatherer, channel), 0))
+            self.latest[(group, channel)] = max(out["read_id"], self.latest.get((group, channel), 0))
 
-    async def compaction(self, request, gatherer: str, channel: str, body: dict, cwd: Optional[str], history: list,
+    async def compaction(self, request, group: str, channel: str, body: dict, cwd: Optional[str], history: list,
                          trigger: list) -> Optional[dict]:
-        """A compaction call's body: the gatherer built in codex's place (the server's `compaction`), its
+        """A compaction call's body: the group built in codex's place (the server's `compaction`), its
         context read only, with codex's trigger after it (codex requires it last); None (codex's own)
         when there is none."""
-        new, note = await call_ag(self.ag_clients.client(gatherer), gatherer, {CHANNEL: channel}, cwd, history,
+        new, note = await call_ag(self.ag_clients.client(group), group, {CHANNEL: channel}, cwd, history,
                                   self.adaptor, limit=getattr(request, "limit", None), op="compaction",
                                   preamble=preamble_of({"instructions": body.get("instructions"), "tools": body.get("tools")}))
-        self.log(gatherer, f"[{channel}] compaction: {note}")
+        self.log(group, f"[{channel}] compaction: {note}")
         if new is None:
             return None
         return dict(body, input=new + [dict(t) for t in trigger])
 
-    def overtaken(self, request, gatherer: str, channel: str) -> bool:
+    def overtaken(self, request, group: str, channel: str) -> bool:
         """Whether a later call of the thread has been read since this one: codex sends its next call
         once it has the whole answer -- before the end of its stream is written, before the hook server
         is done with it -- and that call carries this answer back, stored. Recorded now, it would show
         twice until the thread's next call."""
         read_id = read_of(request)
-        return isinstance(read_id, int) and read_id < self.latest.get((gatherer, channel), 0)
+        return isinstance(read_id, int) and read_id < self.latest.get((group, channel), 0)
 
     async def side_answered(self, request, status: int, answer) -> bool:
         """A side call's answer, kept for the thread it was for: a title as its name (by "codex"); a recap
@@ -349,15 +349,15 @@ class CodexContextManager(ProxyHook):
         side = (getattr(request, "state", None) or {}).get(SIDE)
         if side is None:
             return False
-        kind, gatherer, thread = side
+        kind, group, thread = side
         ok = status == 200 and isinstance(answer, dict) and not answer.get("error")
         reply = self.harness.read(answer.get("output_items") or []) if ok else []
         if kind == "thread_title":
             text = self.harness.title(reply)
-            await self.named(gatherer, thread, text, "codex")
+            await self.named(group, thread, text, "codex")
         else:
             text = self.harness.recap(reply)
-            await self.recapped(gatherer, thread, text)
+            await self.recapped(group, thread, text)
         if not text:
-            self.log(gatherer, f"[{thread}] codex's {kind}: nothing to keep ({status})")
+            self.log(group, f"[{thread}] codex's {kind}: nothing to keep ({status})")
         return True

@@ -1,6 +1,6 @@
 """The context management itself: what the agent's context holds, and how it is made.
 
-    assembly.py         one read: which build it uses, the items in order, the gatherer's messages at their rows,
+    assembly.py         one read: which build it uses, the items in order, the group's messages at their rows,
                         and over the limit, where the word-for-word part starts and which steps become notes
     summaries.py        what gets summarized, and when: a build (tasks, their summaries, a ranking of earlier
                         ones) and the new-task check, and what starts each

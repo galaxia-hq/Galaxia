@@ -108,7 +108,7 @@ class RecordsTest(unittest.TestCase):
         self.assertEqual(self.agent()["status"], status_words.IDLE)
         self.record(context_stream("Browser", "the user", "opened a page"))      # what the user did there, told it
         self.assertEqual(self.agent()["status"], status_words.IDLE)                      # its turn over all the same
-        self.assertEqual([r["text"] for r in agent_records.replies(store.gatherer("g"), "s")], ["There are 42 rows."])
+        self.assertEqual([r["text"] for r in agent_records.replies(store.group_db("g"), "s")], ["There are 42 rows."])
 
     def test_what_an_app_told_an_agent_before_its_first_call_is_no_conversation(self):
         from galaxia_interface.events import context_stream
@@ -125,9 +125,9 @@ class RecordsTest(unittest.TestCase):
     def test_an_answer_that_broke_off_as_it_streamed_is_dropped_at_the_next_turn(self):
         read = self.turn([user("count the rows")])
         self.reply("msg_1", [TEXT])                                          # streams, then breaks off: no end
-        self.assertEqual(len(agent_records.replies(store.gatherer("g"), "s")), 1)
+        self.assertEqual(len(agent_records.replies(store.group_db("g"), "s")), 1)
         self.record(records.model_call("turn", "claude", None, read))        # Claude Code tries again
-        self.assertEqual(agent_records.replies(store.gatherer("g"), "s"), [])
+        self.assertEqual(agent_records.replies(store.group_db("g"), "s"), [])
 
     def test_a_call_the_user_stopped_ends_the_turn_and_is_no_failure(self):
         read = self.turn([user("count the rows")])
@@ -271,10 +271,10 @@ class RecordsTest(unittest.TestCase):
         time.sleep(0.05)
         sent = time.time()                                                   # Claude Code sends it again
         q = {"text": "count the rows", "at": sent, "sent": sent, "joins": False}
-        conn = store.gatherer("g")
+        conn = store.group_db("g")
         self.assertEqual(view_reads.unstored(conn, "s", [q]), [q])               # not yet read: not had
         self.turn(first)                                                     # its call: nothing new stored
-        self.assertEqual(view_reads.unstored(store.gatherer("g"), "s", [q]), [])
+        self.assertEqual(view_reads.unstored(store.group_db("g"), "s", [q]), [])
 
     def test_one_actor_s_records_are_found_by_its_channel_not_by_their_type(self):
         """Searched by type, each actor's would go through every actor's records newer than its own last event: the
@@ -282,7 +282,7 @@ class RecordsTest(unittest.TestCase):
         read = self.turn([user("count the rows")])
         self.reply("msg_1", [TEXT, CALL], "tool_use", read)
         self.record(records.call_failed(read, 529, "overloaded_error: Overloaded"))
-        conn, plans = store.gatherer("g"), []
+        conn, plans = store.group_db("g"), []
 
         class Planned:                                                       # the plan of each query on events
             def execute(self, sql, args=()):
@@ -295,7 +295,7 @@ class RecordsTest(unittest.TestCase):
         agent_records.replies(Planned(), "s")
         agent_records.harness_in(Planned(), "s")
         agent_records.newest_reads(Planned(), "s", 2)
-        with unittest.mock.patch.object(store, "gatherer", lambda g: Planned()):   # (closes `conn` after)
+        with unittest.mock.patch.object(store, "group_db", lambda g: Planned()):   # (closes `conn` after)
             agent_records.result_of("g", "s", "permission:0a1b")                # a permission's answer: no tool's result carries it
         conn.close()
         self.assertEqual(len(plans), 4)

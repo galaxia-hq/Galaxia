@@ -78,7 +78,7 @@ def _preview(text: Optional[str], payload: Optional[str], preview: int) -> str:
 def events(group: str, agent: Optional[str] = None, after: int = 0, limit: int = LIMIT,
            preview: int = PREVIEW) -> Dict[str, Any]:
     """{events: [{row_id, channel, type, tokens, at, text}], more} (module doc), or {"error"}."""
-    conn = store.gatherer(group)
+    conn = store.group_db(group)
     if conn is None:
         return _no_database(group)
     try:
@@ -122,7 +122,7 @@ def find(group: str, query: str, agent: Optional[str] = None, around: int = AROU
     q = (query or "").strip()
     if not q:
         return {"hits": [], "more": False}
-    conn = store.gatherer(group)
+    conn = store.group_db(group)
     if conn is None:
         return _no_database(group)
     try:
@@ -195,7 +195,7 @@ def stored(group: str, picked: Any) -> List[Dict[str, Any]]:
     """The events picked as stored, oldest first: each one's row_id, channel, type, at (as stored), tokens, text and
     payload (parsed, where it parses). Refused: none picked (`rows`), no database."""
     wanted = rows(picked)
-    conn = store.gatherer(group)
+    conn = store.group_db(group)
     if conn is None:
         raise Refused(f"no database for gatherer {group!r}")
     try:
@@ -220,7 +220,7 @@ def picked(group: str, picked_rows: Any) -> Dict[str, Any]:
     known), user_messages: the rows of all its user messages, oldest first}. Refused: none picked, no database, nothing
     stored yet, none of the rows an agent's of this database."""
     wanted = rows(picked_rows)
-    conn = store.gatherer(group)
+    conn = store.group_db(group)
     if conn is None:
         raise Refused(f"no database for gatherer {group!r}")
     try:

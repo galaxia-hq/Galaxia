@@ -187,12 +187,12 @@ class GroupsCallsTest(unittest.TestCase):
         self.home_set_up()
         self.hub = feed.Hub()
         self.api = LocalAgentAPI(AgentParts(sessions=self.registry, hub=self.hub, application=self.groups.application,
-                                            crew=coordination.Coordination(self.registry, watch=False,
+                                            coordination=coordination.Coordination(self.registry, watch=False,
                                                                            application=self.groups.application, records=view_actors.Records())))
 
     def making(self):
         """`ag new`, as it makes a group here (its config)."""
-        return mock.patch.object(sessions, "new_gatherer", side_effect=self.made)
+        return mock.patch.object(sessions, "new_group", side_effect=self.made)
 
     def rung(self, call, times=1):
         """`call()`'s answer, checked to have rung every page's list `times` times."""
@@ -215,7 +215,7 @@ class GroupsCallsTest(unittest.TestCase):
             self.assertEqual(made, {"group": "Paper_figures", "title": "Paper figures"})
             self.assertEqual(self.api.make_group("b", as_title=True), {"group": "b_2", "title": "b"})
         self.assertEqual(titles.stored(), {"Paper_figures": "Paper figures", "b_2": "b"})
-        self.assertIn("fresh", store_groups.gatherer_names())
+        self.assertIn("fresh", store_groups.group_names())
         for call, why in ((lambda: self.api.make_group("a"), "there is a gatherer a already"),
                           (lambda: self.api.make_group("a b"), "a gatherer name can only contain"),
                           (lambda: self.api.make_group("a/b", as_title=True), "can't contain")):
@@ -239,7 +239,7 @@ class GroupsCallsTest(unittest.TestCase):
         self.assertEqual((plan["actors"], plan["before"]), (2, {"a": 2, "b": 1}))
         merged = self.rung(lambda: self.api.merge_groups("a", "b"))
         self.assertEqual(merged, {"group": "b", "actors": ["c1", "c3"], "apps": [], "joined": {}, "from": "a"})
-        self.assertEqual((store_groups.gatherer_names(), self.members("b")), (["b"], ["c1", "c2", "c3"]))
+        self.assertEqual((store_groups.group_names(), self.members("b")), (["b"], ["c1", "c2", "c3"]))
         self.assertEqual(folders.of("b"), {"folders": [], "filed": {}})    # no folder made: the list's to make
         self.refused(lambda: self.api.merge_groups("b", "nope"), "no group 'nope'")
 
@@ -371,7 +371,7 @@ class RoutesTest(unittest.TestCase):
         code, got = self.change({"gatherer": "b", "do": "above"})
         self.assertEqual((code, list(got), got["merged"]["group"]), (200, ["merged", "folders", "tasks", "places"], "a"))
         self.assertEqual(got["places"], list_groups.places(self.httpd.agent_api))
-        with mock.patch.object(sessions, "new_gatherer", side_effect=self.made):
+        with mock.patch.object(sessions, "new_group", side_effect=self.made):
             code, got = self.change({"gatherer": "a", "folder": work, "do": "own"})
             self.assertEqual((code, list(got), got["own"]["group"], got["own"]["in"]),
                              (200, ["own", "folders", "tasks", "titles", "places"], "Work", "a"))
@@ -406,7 +406,7 @@ class RoutesTest(unittest.TestCase):
 
     @socket_mode.in_process("actions.insert, faked to run in this process (GroupsTest's)")
     def test_a_group_made_by_name_and_ag_groups(self):
-        with mock.patch.object(sessions, "new_gatherer", side_effect=self.made):
+        with mock.patch.object(sessions, "new_group", side_effect=self.made):
             self.assertEqual(self.post("/api/gatherers", {"name": "fresh"}, rings=0), (200, {"name": "fresh"}))
         self.assertEqual(self.post("/api/gatherers", {"name": "a"}), (400, {"error": "there is a gatherer a already"}))
         code, got = self.post("/api/groups/manage", {"op": "list"}, rings=0)

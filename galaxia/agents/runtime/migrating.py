@@ -1,10 +1,10 @@
-"""A gatherer's old tables copied into records, once, as a platform that serves the page starts -- by ag's harness
+"""A group's old tables copied into records, once, as a platform that serves the page starts -- by ag's harness
 side, through ag's server (ag/integrations/tools/ag_orchestrator/migrate.py, run as a program). The platform reads
-records alone, so a gatherer from before its hooks recorded them would otherwise show none of what those tables kept:
+records alone, so a group from before its hooks recorded them would otherwise show none of what those tables kept:
 its recaps and names, what its calls did to files, the answers no call carried back, its failed calls, which harness
 each of its sessions ran on.
 
-Due for a gatherer whose database has the old tables (`_pending`, `_recaps`, `_names`, `_touches`: an older ag made
+Due for a group whose database has the old tables (`_pending`, `_recaps`, `_names`, `_touches`: an older ag made
 them; this one does not) and no `_migrated` "records" yet. Run in the background: the page is served meanwhile, and
 every page rung once it is done. A failure is a line in the platform's log; the next start tries again."""
 
@@ -25,9 +25,9 @@ SECONDS = 600                   # the most a run may take
 PROGRAM = "ag.integrations.tools.ag_orchestrator.migrate"
 
 
-def due(gatherer: str) -> bool:
+def due(group: str) -> bool:
     """Whether the gatherer's old tables are still to be copied (module doc)."""
-    conn = store.gatherer(gatherer)
+    conn = store.group_db(group)
     if conn is None:
         return False
     try:
@@ -45,7 +45,7 @@ def due(gatherer: str) -> bool:
 def start(ring: Callable[[Optional[str]], None]) -> Optional[threading.Thread]:
     """The copy (PROGRAM) for the gatherers due, in the background, on ag's own Python (AG_PYTHON, else the
     platform's); `ring(None)` once it is done. None: none due."""
-    names: List[str] = [g for g in store_groups.gatherer_names() if due(g)]
+    names: List[str] = [g for g in store_groups.group_names() if due(g)]
     if not names:
         return None
 

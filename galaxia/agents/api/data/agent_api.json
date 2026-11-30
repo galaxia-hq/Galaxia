@@ -2660,7 +2660,7 @@
   "group_names": {
    "group": "app_events",
    "transitional": "stage 3",
-   "doc": "The home's groups, by name (the store's groups.py `gatherer_names`): each with a log or a config of its own, but those merged into another.",
+   "doc": "The home's groups, by name (the store's groups.py `group_names`): each with a log or a config of its own, but those merged into another.",
    "params": [],
    "returns": {
     "list": "string"

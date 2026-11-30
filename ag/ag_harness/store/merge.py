@@ -1,20 +1,20 @@
-"""Every gatherer's database made one, the home's (`paths.home_db`): `ag home merge`.
+"""Every group's database made one, the home's (`paths.home_db`): `ag home merge`.
 
-Once `<home>/context.db` exists every gatherer's database is that one (`paths.merged`), and a gatherer is the group of
+Once `<home>/context.db` exists every gatherer's database is that one (`paths.merged`), and a group is the group of
 its conversations: those whose latest `group` record names it. This makes that file, once, from the gatherers' own:
 
-    1. The largest gatherer's file, copied whole (SQLite's backup): its rows keep their row ids, so the `[id N]` its
+    1. The largest group's file, copied whole (SQLite's backup): its rows keep their row ids, so the `[id N]` its
        sessions were shown stay right.
-    2. Each other gatherer's appended to it, its row ids moved past the rows before (`offset`): its events (their
+    2. Each other group's appended to it, its row ids moved past the rows before (`offset`): its events (their
        types matched by name, a type or property it lacks added) and the events its harness took back (`_withdrawn`),
        so they stay taken back; and the policy's own tables, by the policy (`append`: Policy.append), their row ids
        moved the same way. Not its read log: each session takes up its latest build again at its next call. Its
        records of no conversation (an app's, a poller's) name its group (`group` in their payload), so they reach
        its sessions alone.
-    3. A `group` record for every conversation with none -- its gatherer's -- and the largest one's records of no
+    3. A `group` record for every conversation with none -- its group's -- and the largest one's records of no
        conversation named for its group too.
 
-A conversation is a combination of values of the gatherer's identifying properties (`schema.identifying_names`); this
+A conversation is a combination of values of the group's identifying properties (`schema.identifying_names`); this
 module names none of them. The file is written beside the home as `context.db.part` and moved into place last,
 checked, so the home is merged whole or not at all. Nothing of the gatherers' own files is changed: going back is
 removing `<home>/context.db`, losing what was done after. It runs with nothing using the home (`busy`): no hook server,
@@ -29,13 +29,13 @@ from typing import Callable, Dict, List, Tuple
 from urllib.request import pathname2url
 
 from ag.ag_interface import EventType, Property
+from ag.ag_interface.event_types import GROUP
 from galaxia.utils.processes import running
 
 from . import operations as store
 from .. import platform
 from . import paths, schema
 
-GROUP = "group"
 Key = Tuple                     # a conversation: its values of the identifying properties, in their order
 
 
@@ -43,7 +43,7 @@ class MergeError(Exception):
     """Why the home cannot be merged now."""
 
 
-def gatherers() -> List[str]:
+def groups() -> List[str]:
     """The gatherers with a database of their own, by name: a file with events in it -- an empty one (made, never
     written: no tables) holds nothing to merge."""
     root = paths.TRACE_DIR
@@ -52,10 +52,10 @@ def gatherers() -> List[str]:
     return sorted(g for g in os.listdir(root) if os.path.isfile(os.path.join(root, g, "context.db")) and _written(g))
 
 
-def _written(gatherer: str) -> bool:
+def _written(group: str) -> bool:
     """Whether the gatherer's own database has its events table."""
     try:
-        conn = _read_only(own(gatherer))
+        conn = _read_only(own(group))
     except sqlite3.Error:
         return False
     try:
@@ -66,9 +66,9 @@ def _written(gatherer: str) -> bool:
         conn.close()
 
 
-def own(gatherer: str) -> str:
+def own(group: str) -> str:
     """The gatherer's own database file, whatever `paths.db_path` names."""
-    return os.path.join(paths.gatherer_dir(gatherer), "context.db")
+    return os.path.join(paths.group_dir(group), "context.db")
 
 
 def busy() -> List[str]:
@@ -88,7 +88,7 @@ def busy() -> List[str]:
     serving = platform.running(home)                 # the platform serving the home, as it names itself there
     if serving:
         out.append(f"the platform at {serving['url']} (pid {serving['pid']})")
-    for g in gatherers():
+    for g in groups():
         conn = _read_only(own(g))
         try:
             held = conn.execute("SELECT session, pid FROM _open").fetchall() if "_open" in _tables(conn) else []
@@ -124,7 +124,7 @@ def _conversations(conn, cols: List[str], db: str = "main") -> List[Key]:
 
 def plan() -> dict:
     """What a merge would do: {target, others, sizes (bytes), events and conversations of each}."""
-    names = gatherers()
+    names = groups()
     if not names:
         raise MergeError("no gatherer has a database")
     sizes = {g: os.path.getsize(own(g)) for g in names}
@@ -141,10 +141,10 @@ def plan() -> dict:
             "conversations": conversations}
 
 
-def merge(append: Callable[[str, sqlite3.Connection, str, int], None] = lambda gatherer, conn, db, offset: None,
+def merge(append: Callable[[str, sqlite3.Connection, str, int], None] = lambda group, conn, db, offset: None,
           say: Callable[[str], None] = print) -> dict:
-    """The home's one database made from every gatherer's (module doc): {target, others, copied: {gatherer: events},
-    skipped: {gatherer: events already there}, grouped: conversations given a record}. `append(gatherer, conn, db,
+    """The home's one database made from every group's (module doc): {target, others, copied: {group: events},
+    skipped: {group: events already there}, grouped: conversations given a record}. `append(group, conn, db,
     offset)`: the gatherer's policy's own tables copied from the attached `db` (Policy.append). MergeError: merged
     already, nothing to merge, or the home in use."""
     home = paths.home_db()
@@ -197,15 +197,15 @@ def _remove(path: str) -> None:
             os.remove(leftover)
 
 
-def _append(conn, gatherer: str, append) -> Tuple[int, int, List[Key]]:
+def _append(conn, group: str, append) -> Tuple[int, int, List[Key]]:
     """`gatherer`'s file appended (module doc, 2): (events stored, events already there -- the same event id of the
     same conversation -- and its conversations)."""
-    src = _read_only(own(gatherer))
+    src = _read_only(own(group))
     try:
         types, ident = store.event_types(src), _identity(src)
     finally:
         src.close()
-    conn.execute("ATTACH DATABASE ? AS src", (f"file:{pathname2url(own(gatherer))}?mode=ro",))
+    conn.execute("ATTACH DATABASE ? AS src", (f"file:{pathname2url(own(group))}?mode=ro",))
     try:
         offset = conn.execute("SELECT ifnull(max(row_id), 0) FROM events").fetchone()[0]
         mapped = {t.id: store.register_type(conn, EventType(t.name, t.properties)) for t in types}
@@ -228,13 +228,13 @@ def _append(conn, gatherer: str, append) -> Tuple[int, int, List[Key]]:
         before = conn.execute("SELECT count(*) FROM events").fetchone()[0]
         with conn:
             conn.execute(f"INSERT OR IGNORE INTO events ({', '.join(names)}) SELECT {', '.join(values)} FROM src.events s "
-                         f"JOIN type_map m ON m.old = s.event_type_id ORDER BY s.row_id", (offset, gatherer))
+                         f"JOIN type_map m ON m.old = s.event_type_id ORDER BY s.row_id", (offset, group))
             stored = conn.execute("SELECT count(*) FROM events").fetchone()[0] - before
             total = conn.execute("SELECT count(*) FROM src.events").fetchone()[0]
             if "_withdrawn" in _tables(conn, "src"):
                 conn.execute("INSERT OR IGNORE INTO _withdrawn (row_id, withdrawn_at) "
                              "SELECT row_id + ?, withdrawn_at FROM src._withdrawn", (offset,))
-            append(gatherer, conn, "src", offset)
+            append(group, conn, "src", offset)
         return stored, total - stored, _conversations(conn, ident, "src")
     finally:
         conn.execute("DETACH DATABASE src")
@@ -242,7 +242,7 @@ def _append(conn, gatherer: str, append) -> Tuple[int, int, List[Key]]:
 
 def _group(conn, owners: Dict[Key, str], target: str) -> int:
     """A `group` record for every conversation with none, its gatherer's (`owners`); and the records of no conversation
-    that name no group -- the largest gatherer's, the others' named as they were appended -- named for the largest
+    that name no group -- the largest group's, the others' named as they were appended -- named for the largest
     one's group. How many conversations were given a record."""
     ident = _identity(conn)
     if not ident:

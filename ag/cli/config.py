@@ -1,7 +1,7 @@
 """ag's own settings: the [cli] section of the home's config.toml -- how each
 harness is launched.
 
-    [cli]                   ag's own: the gatherer runs file into
+    [cli]                   ag's own: the group runs file into
     [cli.harnesses.<name>]  each harness ag can run: its settings, over its
                             class's defaults (a built-in harness's class found by
                             its name, galaxia/agents/harnesses/<harness>/; a harness of
@@ -34,11 +34,11 @@ HEADER = '''
 gatherer = "default"
 '''
 
-#: The gatherer a run files into when neither --gatherer nor [cli] gatherer names one
+#: The group a run files into when neither --gatherer nor [cli] group names one
 #: ("" names none: a config.toml written before there was a default says so).
-DEFAULT_GATHERER = "default"
+DEFAULT_GROUP = "default"
 #: ag's own defaults; a harness's settings default to its class's `defaults`.
-DEFAULTS: Dict[str, Any] = {"gatherer": DEFAULT_GATHERER}
+DEFAULTS: Dict[str, Any] = {"gatherer": DEFAULT_GROUP}
 #: What [cli.harnesses] says above the harnesses, as ag writes them.
 HARNESSES_HEADER = """
 # The harnesses ag can run: each section a harness's settings, over its class's

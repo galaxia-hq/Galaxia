@@ -12,7 +12,7 @@ from galaxia.agents.model.application import Application, NoApplication
 class AgentParts:
     sessions: Any                                   # galaxia.agents.runtime.sessions.Sessions
     hub: Any                                        # galaxia.agents.view.feed.Hub
-    crew: Any = None                                # galaxia.agents.coordination.coordination.Coordination
+    coordination: Any = None                                # galaxia.agents.coordination.coordination.Coordination
     known: Any = None                               # galaxia.agents.view.home.Kept
     calls: Any = None                               # the Server's call log (`_Calls`)
     dialog: Optional[Callable[[str], Optional[dict]]] = None   # what a session's terminal asks now; None: agents.py's
@@ -22,7 +22,7 @@ class AgentParts:
     fallback: Any = None                            # galaxia.agents.view.feed.Fallback, once watching
     follower: Any = None                            # galaxia.agents.state.follow.Follower, once watching: what each
     #                                                 read of the home takes its agents' states from
-    migrating: Any = None                           # an older gatherer's tables being made new, once watching
+    migrating: Any = None                           # an older group's tables being made new, once watching
     keeps_actions: bool = False                     # the reader's actions kept in the gatherers while this serves
     keeps_index: bool = False                       # the home's index kept in agent.db while this serves (home_index.py)
     #: the application's side (galaxia.agents.api.application), handed in by `build`: what coordination and groups read of

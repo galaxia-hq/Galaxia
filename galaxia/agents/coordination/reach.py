@@ -26,7 +26,7 @@ import json
 import sqlite3
 from typing import List, NamedTuple, Optional, Tuple
 
-from galaxia.agents.coordination import messages as crew_messages, scopes
+from galaxia.agents.coordination import messages as messaging, scopes
 from galaxia.agents.coordination.errors import CoordinationError  # noqa: F401 - named here for the rest
 from galaxia.agents.coordination.scopes import Scopes, alone as _alone
 from galaxia.agents.model import roles, status as status_words
@@ -87,7 +87,7 @@ def kept_as(a: dict, keys: dict) -> Optional[str]:
 
 def unwrapped(text: Optional[str]) -> Optional[str]:
     """A message as a list says it: one in an envelope, by whom it is from, then its words."""
-    got = crew_messages.opened(text or "")
+    got = messaging.opened(text or "")
     if got is None:
         return text
     if got["from"] == "update":
@@ -115,9 +115,9 @@ class Reacher:
     def __init__(self, started, application, records):
         self.started, self.application, self.records = started, application, records
 
-    def saved(self, gatherer: str) -> dict:
+    def saved(self, group: str) -> dict:
         """{channel: when saved} of `gatherer`'s actors: the application's."""
-        return self.application.saved(gatherer)
+        return self.application.saved(group)
 
     def label(self, app: str) -> str:
         got = self.application.apps().get(app)
@@ -142,7 +142,7 @@ class Reacher:
         return Scopes(rows, kept_scopes.every(), group_of)
 
     def asker(self, actor: str) -> Tuple[str, dict, List[dict]]:
-        """(its gatherer, the asker as an agent, the gatherer's agents) for the actor whose id is `actor`."""
+        """(its group, the asker as an agent, the group's agents) for the actor whose id is `actor`."""
         actor = (actor or "").strip()
         if not actor:
             raise CoordinationError("which actor asks? Run `ag actors` from an actor's shell: its harness says which "
@@ -153,7 +153,7 @@ class Reacher:
             some = [r for r in rows if r["session_id"].startswith(actor) or (r.get("started_as") or "").startswith(actor)]
             row = some[0] if len(some) == 1 else None
         channel = row["session_id"] if row else actor
-        for g in [row["gatherer"]] if row else store_groups.gatherer_names():
+        for g in [row["gatherer"]] if row else store_groups.group_names():
             try:
                 agents = self.records.group(g, rows)
             except sqlite3.Error:
@@ -167,14 +167,14 @@ class Reacher:
     def is_coordinator(a: dict) -> bool:
         return (a.get("session") or {}).get("role") == COORDINATOR
 
-    def find(self, gatherer: str, ref: str, agents: List[dict]) -> Optional[dict]:
+    def find(self, group: str, ref: str, agents: List[dict]) -> Optional[dict]:
         """The agent `ref` names among `agents`: an alias of a coordinator agent (the first among them; None for none),
         an id or its start, the id it was started under, or a name."""
         ref = (ref or "").strip()
         if not ref:
             raise CoordinationError("which actor? Give its id (`ag actors` lists them), or `coordinator` for the "
                                     "coordinator agent over you")
-        if ref.lower() in crew_messages.ALIASES:
+        if ref.lower() in messaging.ALIASES:
             return next((a for a in agents if self.is_coordinator(a)), None)
 
         def ids(a: dict) -> List[str]:
@@ -209,7 +209,7 @@ class Reacher:
             mine = sc.of(me["channel"])
             reach: List[dict] = []
             if _alone(g):                        # on its own: the agents of the groups its scope covers whole
-                for x in sc.groups_read(me["channel"], store_groups.gatherer_names()):
+                for x in sc.groups_read(me["channel"], store_groups.group_names()):
                     try:
                         reach += [{**a, "group": x} for a in self.records.group(x, rows)]
                     except sqlite3.Error:
@@ -249,7 +249,7 @@ class Reacher:
 
     def target(self, sc: Reach, ref: str) -> dict:
         """The agent `ref` names in the reach: a coordinator agent's alias, the nearest over the asker."""
-        if (ref or "").strip().lower() in crew_messages.ALIASES:
+        if (ref or "").strip().lower() in messaging.ALIASES:
             if not sc.over:
                 raise CoordinationError(none_over(sc, []))
             return sc.over[0]
@@ -263,7 +263,7 @@ class Reacher:
     def shown(self, a: dict, me: Optional[dict] = None, saved: Optional[dict] = None) -> dict:
         """An actor as `ag actors` shows it -- by its whole id: a codex thread's opens with the time it was made, so
         codex actors started within a minute share their first characters (a command takes any start of an id that
-        names one actor). With `saved` -- its gatherer's (_saved) -- whether it is saved, and its folder: none here (the
+        names one actor). With `saved` -- its group's (_saved) -- whether it is saved, and its folder: none here (the
         list's folders are the application's, which fills it in)."""
         s = a.get("session") or {}
         app = self.app_of(s)
@@ -300,7 +300,7 @@ class Reacher:
             elif not sc.scopes.covers(scope, me, sc.g, s.get("started_as")):
                 return False
             return all(g is not None and sc.scopes.covers(scope, ch, g, started_as) for ch, g, started_as in others)
-        c = sc.scopes.smallest(x for x in sc.scopes.crews if x != me and holds(x))
+        c = sc.scopes.smallest(x for x in sc.scopes.coordinators if x != me and holds(x))
         if c is None:
             raise CoordinationError(none_over(sc, named, alone=any(g is None for _, g, _ in others)
                                                or (mine is None and _alone(sc.g))))

@@ -156,14 +156,14 @@ class DataTest(HomeBase):
         """Each agent's events found by ag's index on the channel, not by a scan of them all: by the bare column,
         a home of 64 agents in a 425 MB file took 2 s, every update."""
         def scans():
-            run, connect = [], dstore.gatherer
+            run, connect = [], dstore.group_db
 
             def traced(gatherer):
                 conn = connect(gatherer)
                 if conn is not None:
                     conn.set_trace_callback(run.append)
                 return conn
-            with unittest.mock.patch.object(dstore, "gatherer", traced):
+            with unittest.mock.patch.object(dstore, "group_db", traced):
                 view_home.home()
             conn = sqlite3.connect(paths.db_path("g"))
             try:

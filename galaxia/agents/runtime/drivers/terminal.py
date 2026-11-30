@@ -95,13 +95,13 @@ class Terminal(ptys.Pty):
         self.pasted = 0.0               # when it last pasted one: a stop key waits until the harness has taken it (`type`)
         self.prompted = 0.0             # when it was started with its first message on its command line: a stop key
         #                                 waits until the harness has begun that turn (`unsent`)
-        self.session_id = ""            # the session it runs, its harness and gatherer, as it was started
+        self.session_id = ""            # the session it runs, its harness and group, as it was started
         self.harness: Optional[str] = None
-        self.gatherer: Optional[str] = None
+        self.group: Optional[str] = None
         self.row: Callable[[], Optional[Agent]] = lambda: None   # the session's agent now, while this is its terminal
         self.ahead: Callable[[], bool] = lambda: False   # whether the platform's own keys are handed to its runner and
         #                                 not typed yet -- a message, an answer, keys: a stop key waits for them (`type`)
-        self.on_change: Callable[[str, str], None] = lambda gatherer, session_id: None   # (gatherer, session id): what
+        self.on_change: Callable[[str, str], None] = lambda group, session_id: None   # (group, session id): what
         #                                 the page shows of it changed
         self.boxed: Optional[str] = None     # its message box as last seen after a stop key (`follow`)
         self.shown: Optional[dict] = None    # the permission dialog its screen shows (`watch_shown`), and `since` --
@@ -123,7 +123,7 @@ class Terminal(ptys.Pty):
 
     def tell(self) -> None:
         """The page told: what it shows of this terminal changed."""
-        self.on_change(self.gatherer or "", self.session_id)
+        self.on_change(self.group or "", self.session_id)
 
     def note(self, line: str) -> None:
         """A line of the platform's own in its log (sessions.py's `log_path`), as its start and end are written; none
@@ -444,13 +444,13 @@ class Terminal(ptys.Pty):
     def began(self) -> bool:
         """Whether the harness has begun the turn of the message it was started with, so a stop key stops it: the turn's
         first call has come in -- the hook's `model_call` of a turn in the session's channel since it started, recorded
-        as the call comes in, before ag reads for it (seconds, on a busy gatherer). True where that is not known (no
+        as the call comes in, before ag reads for it (seconds, on a busy group). True where that is not known (no
         session for it now)."""
         s = self.row()
         if s is None:
             return True
         from galaxia.agents.store import log as agent_log
-        conn = store.gatherer(s.group)
+        conn = store.group_db(s.group)
         if conn is None:
             return False
         since = datetime.fromtimestamp(self.prompted, timezone.utc).isoformat()
@@ -570,7 +570,7 @@ class Terminal(ptys.Pty):
                 raise SessionError(f"its cursor is not on the option picked ({got and got['options'][got['cursor']]!r})")
             time.sleep(0.1)
 
-    def watch_closing(self, gatherer: Optional[str], sent: dict, shown: Optional[dict] = None) -> None:
+    def watch_closing(self, group: Optional[str], sent: dict, shown: Optional[dict] = None) -> None:
         """Once a permission's keys are in: its dialog (`shown`) gone from its screen within CLOSE_SECONDS settles it --
         recorded in `gatherer` (actions.py's `ask_settled`), `sent` (the answer) marked `closed`, the page told. The tool
         it allowed may run long before its harness calls its model again, which settles it too. Its dialog still shown
@@ -585,7 +585,7 @@ class Terminal(ptys.Pty):
                 return
             if not same(self.dialog()):
                 sent["closed"] = time.time()
-                actions.ask_settled(gatherer, self.session_id, sent["call"], sent.get("summary"))
-                self.on_change(gatherer or "", self.session_id)
+                actions.ask_settled(group, self.session_id, sent["call"], sent.get("summary"))
+                self.on_change(group or "", self.session_id)
                 return
             time.sleep(0.2)

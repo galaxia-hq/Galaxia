@@ -62,14 +62,14 @@ PLAN_CHARS = 20000             # the most of a plan it returns
 ERROR_CHARS = 2000             # the most of an error's words it returns
 
 
-def with_states(gatherers: List[dict], now: float, follower=None) -> None:
+def with_states(groups: List[dict], now: float, follower=None) -> None:
     """Each agent's status, as the reducer has it (galaxia/agents/state: its state read now, with its session's row and
     what is seen of its process and terminal -- step.py's `as_read`), in the words the page reads (`_with_state`). The
     states of each database's agents read once."""
     from galaxia.agents.state import follow
     merged = paths.merged()
     by_source: Dict[str, List[Tuple[str, dict]]] = {}
-    for g in gatherers:
+    for g in groups:
         for a in g["agents"]:
             by_source.setdefault(agent_log.HOME_SOURCE if merged else g["name"], []).append((g["name"], a))
     for source, agents in by_source.items():
@@ -83,7 +83,7 @@ def with_states(gatherers: List[dict], now: float, follower=None) -> None:
 
         def database(group=agents[0][0]) -> Optional[sqlite3.Connection]:
             if not opened:
-                opened.append(store.gatherer(source or group))
+                opened.append(store.group_db(source or group))
             return opened[0]
         try:
             for _, a in agents:
@@ -232,12 +232,12 @@ def shown_ask(shown: Optional[dict], harness: Optional[str], now: Optional[float
             "cursor": shown.get("cursor"), "menu": bool(shown.get("menu")), "restarts": list(shown.get("restarts") or [])}
 
 
-def asking_of(gatherer: str, channel: str, cwd: Optional[str] = None, follower=None) -> Optional[dict]:
+def asking_of(group: str, channel: str, cwd: Optional[str] = None, follower=None) -> Optional[dict]:
     """What the agent waits on the user for now, as its hook recorded it -- what its turn waits on, or a question asked
     as it goes on; its turn over, the plan it proposed (galaxia/agents/state/step.py's `asking`) -- as `ask_view` has it,
     None if nothing; `cwd`, where the session runs (no longer needed)."""
     from galaxia.agents.state import follow, step as reducer
-    source = agent_log.HOME_SOURCE if paths.merged() else gatherer
+    source = agent_log.HOME_SOURCE if paths.merged() else group
     state = follow.states(source, {channel}, follower=follower).get(channel)
     if state is None:
         return None
@@ -245,7 +245,7 @@ def asking_of(gatherer: str, channel: str, cwd: Optional[str] = None, follower=N
     ask = reducer.asking(m, not reducer.over(m))
     if ask is None:
         return None
-    conn = store.gatherer(gatherer)
+    conn = store.group_db(group)
     try:
         return ask_of(ask, m.get("harness"), lambda: conn)
     finally:
@@ -258,13 +258,13 @@ _RECORDED_LOCK = threading.Lock()                  # (home reads run in threads 
 RECORDED_KEPT = 4096                               # the most kept (the oldest let go first)
 
 
-def newest_row(gatherer: str, channel: str) -> Optional[int]:
+def newest_row(group: str, channel: str) -> Optional[int]:
     """The channel's newest row, as the home's index has it (home_index.py's `newest`): caught up by the read asking."""
     from galaxia.agents.view import home_index
-    return home_index.newest(paths.db_path(gatherer), channel)
+    return home_index.newest(paths.db_path(group), channel)
 
 
-def answer_result(gatherer: str, channel: str, call: Optional[str], newest: Optional[int] = None) -> Optional[str]:
+def answer_result(group: str, channel: str, call: Optional[str], newest: Optional[int] = None) -> Optional[str]:
     """What the harness recorded as the answer to `call` -- as its own record says (`Record.result`), else the words of
     the tool's result once a call has carried it -- None before either has. The record's, once there, is kept: the home
     asks again on every read, for each session the platform answered, closed ones included, and the record's first
@@ -277,14 +277,14 @@ def answer_result(gatherer: str, channel: str, call: Optional[str], newest: Opti
     from galaxia.agents.view import home_index
     if not call:
         return None
-    key = (paths.db_path(gatherer), channel, call)
+    key = (paths.db_path(group), channel, call)
     with _RECORDED_LOCK:
         if key in _RECORDED:
             return _RECORDED[key]
     looked = home_index.looked(key[0], channel, call) if newest is not None else None
     if looked is not None and looked[0] >= newest:
         return looked[1]
-    conn = store.gatherer(gatherer)
+    conn = store.group_db(group)
     if conn is None:
         return None
     try:

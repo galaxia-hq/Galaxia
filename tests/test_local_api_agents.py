@@ -37,9 +37,10 @@ class AgentsBase(SessionsBase):
         super().setUp()
         self.keeps_log("g")                           # where a name's event is put in
         self.hub = feed.Hub()
-        self.crew = unittest.mock.Mock()
+        self.coordination = unittest.mock.Mock()
         self.asks = {}                                # what each session's terminal asks now (the Server's `dialog`)
-        self.api = LocalAgentAPI(AgentParts(sessions=self.s, hub=self.hub, crew=self.crew, dialog=self.asks.get))
+        self.api = LocalAgentAPI(AgentParts(sessions=self.s, hub=self.hub, coordination=self.coordination,
+                                            dialog=self.asks.get))
 
     def made(self, **spec):
         return self.api.start(StartSpec(**{"group": "g", "cwd": self.work, "harness": "claude", **spec})).agent
@@ -74,15 +75,15 @@ class StartTest(AgentsBase):
 
     def test_a_coordinator_is_started_in_its_group_or_on_its_own(self):
         row = self.s.create("g", self.work, role=COORDINATOR).session()
-        self.crew.start.return_value = row
+        self.coordination.start.return_value = row
         got = self.api.start(StartSpec(group="g", cwd="", harness="", role=COORDINATOR))
-        self.crew.start.assert_called_once_with("g", None, None, None, alone=False)
+        self.coordination.start.assert_called_once_with("g", None, None, None, alone=False)
         self.assertEqual(got.agent, row["session_id"])
-        self.crew.start.side_effect = crew_reach.CoordinationError("an actor on its own has no coordinator agent")
+        self.coordination.start.side_effect = crew_reach.CoordinationError("an actor on its own has no coordinator agent")
         with self.assertRaisesRegex(Refused, "no coordinator agent"):
             self.api.start(StartSpec(group="self:x", cwd=self.work, harness="codex", role=COORDINATOR, alone=True))
-        self.assertEqual(self.crew.start.call_args.args, ("self:x", self.work, "codex", None))
-        self.api.parts.crew = None
+        self.assertEqual(self.coordination.start.call_args.args, ("self:x", self.work, "codex", None))
+        self.api.parts.coordination = None
         with self.assertRaisesRegex(Refused, "no coordinator agents"):
             self.api.start(StartSpec(group="g", cwd="", harness="", role=COORDINATOR))
 
@@ -261,17 +262,18 @@ class ActorsOpTest(AgentsBase):
         """Its actions coordination's; what only reads (`show`, `list`, ...) the view's, on the same coordination."""
         with unittest.mock.patch.object(view_actors, "show", return_value={"actor": "b"}) as show:
             self.assertEqual(self.api.actors_op("a1", "show", {"ref": "b"}), {"actor": "b"})
-        show.assert_called_once_with(self.crew, "a1", "b")
+        show.assert_called_once_with(self.coordination, "a1", "b")
         self.api.actors_op("a1", "send", {"ref": "b", "text": "hi", "with": ["c", 2]})
-        self.crew.send.assert_called_once_with("a1", "b", "hi", ["c", "2"])
-        self.crew.starters.return_value = {"browser": object()}          # the apps that start an agent: the crew's
+        self.coordination.send.assert_called_once_with("a1", "b", "hi", ["c", "2"])
+        self.coordination.starters.return_value = {"browser": object()}          # the apps that start an agent: the crew's
         self.api.actors_op("a1", "new", {"text": "go", "browser": True, "docwriter": True})
-        self.assertEqual(self.crew.new.call_args.args, ("a1", "go", None, None, None, None, None))
-        self.assertEqual(self.crew.new.call_args.kwargs, {"group": None, "browser": True})   # no folder: the list's
+        self.assertEqual(self.coordination.new.call_args.args, ("a1", "go", None, None, None, None, None))
+        self.assertEqual(self.coordination.new.call_args.kwargs, {"group": None,
+                                                                  "browser": True})   # no folder: the list's
         for older in ({"branch": 1}, {"approve": True}):                  # an older ag's: agent branches are gone
             with self.subTest(older), self.assertRaisesRegex(Refused, "agent branches were removed"):
                 self.api.actors_op("a1", "new", {"text": "go", **older})
-        self.assertEqual(self.crew.new.call_count, 1)
+        self.assertEqual(self.coordination.new.call_count, 1)
 
     def test_refused_as_coordination_refuses(self):
         with self.assertRaisesRegex(Refused, "no `ag actors nope`"):
@@ -280,7 +282,7 @@ class ActorsOpTest(AgentsBase):
                                         side_effect=crew_reach.CoordinationError("no actor a1 in this platform's home")), \
                 self.assertRaisesRegex(Refused, "no actor a1"):
             self.api.actors_op("a1", "list", {})
-        self.api.parts.crew = None
+        self.api.parts.coordination = None
         with self.assertRaisesRegex(Refused, "no coordination"):
             self.api.actors_op("a1", "list", {})
 

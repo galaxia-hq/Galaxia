@@ -506,7 +506,7 @@ class FakeServerTest(ProxyBase):
             status, body = await self.call(items, thread="f")
             self.assertEqual((status, body), (200, SSE))
             self.assertEqual(self.received[-1][2]["input"], items)
-            self.hook.ag_clients.by_gatherer.clear()
+            self.hook.ag_clients.by_group.clear()
 
 
 @unittest.skipIf(web is None, "the hook server needs aiohttp")

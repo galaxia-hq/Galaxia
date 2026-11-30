@@ -36,7 +36,7 @@ def point_at(home: str) -> str:
 
 
 def group_key(name: str) -> str:
-    return os.path.basename(_home.gatherer_dir(name or ""))
+    return os.path.basename(_home.group_dir(name or ""))
 
 
 def reading() -> str:

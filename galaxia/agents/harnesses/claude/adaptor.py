@@ -36,7 +36,7 @@ When Claude Code rewrites history further back (its own compaction; or, resuming
 session, its notes at the start: the tools a connector announced mid-session listed
 among the deferred ones instead), every chained id after the change would differ, and
 the whole history after it would be stored again. A `Continuity` guards against that.
-It holds the channel's last TAIL events as the gatherer stored them (the server's
+It holds the channel's last TAIL events as the group stored them (the server's
 `latest`, read on every call: nothing is remembered between calls, so a hook server
 started again, or another one, carries on as well), and finds where they are in the
 request by the ids themselves: an id is the hash of its piece and of the id before it,
@@ -125,11 +125,10 @@ import copy
 from typing import Optional
 
 
-USER_MESSAGE, AGENT_MESSAGE, TOOL_CALL, TOOL_OUTPUT, CONTEXT = (
-    "user_message", "agent_message", "tool_call", "tool_output", "context")
-AGENT_REASONING = "agent_reasoning"
-#: Every event type to_events makes, and nothing else.
-OUTPUTS = (USER_MESSAGE, AGENT_MESSAGE, TOOL_CALL, TOOL_OUTPUT, CONTEXT, AGENT_REASONING)
+from galaxia.agents.model.event_types import (AGENT_MESSAGE, AGENT_REASONING, CONTEXT,  # noqa: E402
+                                              CONVERSATION, TOOL_CALL, TOOL_OUTPUT, USER_MESSAGE)
+#: Every event type to_events makes, and nothing else: the conversation's (the agent layer's catalog).
+OUTPUTS = CONVERSATION
 #: Which event type each Kind of a piece becomes (the adaptor's `event_types`): the user's words (typed commands, a
 #: message sent mid-turn, answers to what the harness asked as it worked) a user message; the model's words, reasoning
 #: and calls, and the tools' results, their own; any other Kind -- the harness's own notes, a skill's instructions, a
@@ -199,7 +198,7 @@ def merged_key(item) -> Optional[str]:
 
 
 class Continuity:
-    """Where a request carries on from its channel's history as the gatherer stored it: `stored`, the
+    """Where a request carries on from its channel's history as the group stored it: `stored`, the
     channel's last TAIL events as (payload, id), oldest first (the server's `latest`)."""
 
     def __init__(self, stored: Iterable[Tuple[object, str]] = ()):
@@ -383,7 +382,7 @@ def compacted_opening(items: list, typed=None) -> set:
     opens with its summary (`COMPACTED`), the summary and every note of its own up to the first reply to the user's
     first words after it, or to a note queued in their name that opens the turn instead (another session's message) --
     its reminders and environment notes again, the /compact command's lines, the files it read
-    before restored ("Called the Read tool ..."), its tools announced again (COMPACTION_REPEAT). The gatherer holds the
+    before restored ("Called the Read tool ..."), its tools announced again (COMPACTION_REPEAT). The group holds the
     history they stand for, and built in its place; what the conversation said there (the reply it kept, the user's
     words, the note that opened the turn, the prompt a command they typed expands to) stays. Nothing, for a history that does not open with the
     summary."""

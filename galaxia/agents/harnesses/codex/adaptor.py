@@ -20,7 +20,7 @@ After codex compacts its history, it starts its input again: its preamble re-sen
 under new ids, the user messages it kept, and its summary (an encrypted
 `compaction` item; compacted on codex's own side, with a provider other than
 OpenAI's, a user message opening with galaxia.agents.harnesses.codex.facts.LOCAL_SUMMARY), then what
-comes after. None of that up to the summary is an event: the gatherer holds the
+comes after. None of that up to the summary is an event: the group holds the
 history the summary stands for, and built in its place (the hook's `compaction`).
 Nor is the compaction call's own trigger (a `compaction_trigger`, or the prompt
 its input ends with, as galaxia.agents.harnesses.codex.facts.compaction_split finds it).
@@ -53,11 +53,10 @@ from typing import Optional
 from ag.integrations.tools.ag_orchestrator.adaptor import CHANNEL, AG, CWD, HarnessAdaptor
 
 
-USER_MESSAGE, AGENT_MESSAGE, TOOL_CALL, TOOL_OUTPUT, CONTEXT = (
-    "user_message", "agent_message", "tool_call", "tool_output", "context")
-AGENT_REASONING = "agent_reasoning"
-#: Every event type to_events makes, and nothing else.
-OUTPUTS = (USER_MESSAGE, AGENT_MESSAGE, TOOL_CALL, TOOL_OUTPUT, CONTEXT, AGENT_REASONING)
+from galaxia.agents.model.event_types import (AGENT_MESSAGE, AGENT_REASONING, CONTEXT,  # noqa: E402
+                                              CONVERSATION, TOOL_CALL, TOOL_OUTPUT, USER_MESSAGE)
+#: Every event type to_events makes, and nothing else: the conversation's (the agent layer's catalog).
+OUTPUTS = CONVERSATION
 #: Which event type each Kind of a piece becomes (the adaptor's `event_types`): the user's words (typed commands, a
 #: message sent mid-turn, answers to what the harness asked as it worked) a user message; the model's words, reasoning
 #: and calls, and the tools' results, their own; any other Kind -- the harness's own notes, a skill's instructions, a

@@ -191,8 +191,8 @@ class Runner:
     def _set(self, **values) -> None:
         self.registry._set(self.session_id, **values)
 
-    def _changed(self, gatherer: str) -> None:
-        self.registry._changed(gatherer, self.session_id)
+    def _changed(self, group: str) -> None:
+        self.registry._changed(group, self.session_id)
 
     def _log(self):
         """Its log (sessions.py's `log_path`), open to add to."""
@@ -201,20 +201,20 @@ class Runner:
 
     # -- commands (each run on the runner's thread: `call`)
 
-    def adopt(self, gatherer: str) -> Agent:
+    def adopt(self, group: str) -> Agent:
         """The registry's `adopt`: the session, not started here, taken into the table -- or as it is there already."""
         s = self.row()
         if s is not None:
             return s
-        cwd = sessions._session_cwd(gatherer, self.session_id)
+        cwd = sessions._session_cwd(group, self.session_id)
         if not cwd or not os.path.isdir(cwd):
             raise SessionError(f"can't resume session {self.session_id}: its directory is missing"
                                + (f" ({cwd})" if cwd else ""))
-        taken = agents.add(Agent(id=self.session_id, group=gatherer, started_in=gatherer,
-                                 harness=sessions._session_harness(gatherer, self.session_id), cwd=cwd,
+        taken = agents.add(Agent(id=self.session_id, group=group, started_in=group,
+                                 harness=sessions._session_harness(group, self.session_id), cwd=cwd,
                                  permission_mode="auto", created_at=sessions.timestamp(), turns=1, status="stopped"))
-        facts.made(gatherer, self.session_id, taken, adopted=True)
-        self._changed(gatherer)
+        facts.made(group, self.session_id, taken, adopted=True)
+        self._changed(group)
         return taken
 
     def send(self, text: str, cols: int, rows: int, fullscreen: bool) -> dict:
@@ -449,7 +449,7 @@ class Runner:
                 raise SessionError("an answer is already being typed")
             from galaxia.agents.store import agent_records
             typed = max(t.typed or 0, agent_records.typed_at(self._now("group") or "", sid) or 0)
-            if typed and ask.get("at") and typed >= ask["at"]:      # here, or as the gatherer kept it (terminal_input)
+            if typed and ask.get("at") and typed >= ask["at"]:      # here, or as the group kept it (terminal_input)
                 raise SessionError("something was typed in the terminal since the question appeared. Answer it there.")
             rules = harnesses.get(ask.get("harness") or harnesses.DEFAULT)
             if (permission or rules is not None and not rules.asks_shown_again) and ask.get("at") and t.since > ask["at"]:
@@ -462,11 +462,11 @@ class Runner:
                     "expect": answers.expected(ask, choice), "at": time.time()}
             self.answered = sent
             t.answering = True
-            gatherer = self._now("group")
-        actions.answer_given(gatherer, sid, sent)        # kept in its gatherer
-        after = (lambda: t.watch_closing(gatherer, sent, shown)) if permission else None
+            group = self._now("group")
+        actions.answer_given(group, sid, sent)        # kept in its group
+        after = (lambda: t.watch_closing(group, sent, shown)) if permission else None
         threading.Thread(target=t.type_keys, args=(keys, after), daemon=True).start()
-        self._changed(gatherer)
+        self._changed(group)
         return sent
 
     def _pick(self, ask: dict, choice: dict) -> dict:
@@ -490,11 +490,11 @@ class Runner:
             self.answered = sent
             t.answering = True
             t.restart = place in (shown.get("restarts") or [])
-            gatherer = self._now("group")
+            group = self._now("group")
         t.note(f"picked {shown['options'][place]!r} in {shown['title'] or 'its menu'!r} from the page"
                f"{': started again once it ends' if t.restart else ''}")
         threading.Thread(target=t.type_keys, args=(keys, None), daemon=True).start()
-        self._changed(gatherer)
+        self._changed(group)
         return sent
 
     # -- its terminal
@@ -563,7 +563,7 @@ class Runner:
 
     def _wire(self, t: Terminal, s: Agent) -> None:
         """The terminal `t` of the session `s`'s told what it is and whom it tells."""
-        t.session_id, t.harness, t.gatherer = self.session_id, s.harness, s.group
+        t.session_id, t.harness, t.group = self.session_id, s.harness, s.group
         t.row = lambda: self.row() if self.terminal is t else None
         t.on_change = self.registry._changed
         t.ahead = self.keys_ahead

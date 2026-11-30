@@ -9,9 +9,9 @@
     the file      the space this frees given back to the disk (VACUUM), when nothing else has the file open
                   and the disk has room for it; else the file keeps it, and fills it before it grows again
 
-ag runs it when it starts (ag/cli/main.py), in the background, for each gatherer `due`; by hand:
+ag runs it when it starts (ag/cli/main.py), in the background, for each group `due`; by hand:
 
-    ag home migrate [<gatherer> ...] [--no-vacuum] [--now]      --now: without waiting for an older ag
+    ag home migrate [<group> ...] [--no-vacuum] [--now]      --now: without waiting for an older ag
 
 It works beside running sessions (schema.py's triggers take the writes of an older ag that slipped in): it reads
 what it moves without holding the write lock, then writes in short transactions (the switch; the read log; the made
@@ -169,7 +169,7 @@ def _home() -> str:
 
 
 def reader(home: Optional[str] = None) -> str:
-    """Say that this process reads the home's gatherer files and never opens them as ag does (schema.connect): a
+    """Say that this process reads the home's group files and never opens them as ag does (schema.connect): a
     migration does not wait for it (`older`). For as long as it runs: its file (READERS/<pid>, which this returns)
     names when it started, so one left behind once it ended -- or that names a pid now another process's -- is
     nothing; it is removed as the process exits."""
@@ -391,10 +391,10 @@ def _vacuum(conn: sqlite3.Connection, path: str) -> str:
     return "given back"
 
 
-# ---------------------------------------------------------------- one gatherer
+# ---------------------------------------------------------------- one group
 
 def migrate(gatherer_id: str, vacuum: bool = True, now: bool = False) -> dict:
-    """Move the gatherer's file to the current layout (the module's doc): {"gatherer", "waiting" (why the read log
+    """Move the gatherer's file to the current layout (the module's doc): {"group", "waiting" (why the read log
     was not moved yet: None when it was, or had been), "read_items" (the old read log's rows; None: nothing moved),
     "stays", "made_before", "made_after", "folded_map" ("emptied" when a later run emptied it), "vacuum" (what came of
     giving the space back), "bytes_before", "bytes_after"}. `now`: without waiting for an older ag (`older`)."""

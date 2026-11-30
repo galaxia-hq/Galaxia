@@ -13,8 +13,8 @@ import os
 from typing import Any
 
 from ag.ag_interface import Property
+from ag.ag_interface.event_types import CWD
 
-CWD = "cwd"
 CWD_PROPERTY = Property(CWD)
 
 

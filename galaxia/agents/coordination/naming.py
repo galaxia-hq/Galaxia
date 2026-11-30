@@ -1,6 +1,6 @@
-"""The reader's name for an actor: kept in its gatherer, as an event of the platform's, and given to its harness.
+"""The reader's name for an actor: kept in its group, as an event of the platform's, and given to its harness.
 
-    record(gatherer, channel, name)     a `name` event by "user" in the actor's channel, put in with ag's own code in
+    record(group, channel, name)     a `name` event by "user" in the actor's channel, put in with ag's own code in
                                         this process (galaxia/core/log/writer.py: what `ag home insert` did): what the
                                         list shows ahead of any name the harness gave (the view's agents.py); "" takes the reader's
                                         name back
@@ -32,14 +32,14 @@ def clean(name: Optional[str]) -> str:
     return " ".join((name or "").split())[:NAME_CHARS].strip()
 
 
-def record(gatherer: str, channel: str, name: str) -> None:
+def record(group: str, channel: str, name: str) -> None:
     """The reader's name for the actor (or "": none), a `name` event in its channel, put in with ag's code (the log's
     writer), waited for. NamingError, in ag's words, where it was not."""
-    if not gatherer or not channel:
+    if not group or not channel:
         raise NamingError("which actor?")
     event = {"type": "name", "payload": {"text": clean(name), "by": BY}}
     try:
-        writer.insert(home.galaxia(), store_groups.runs_under(gatherer), [event], {"channel": channel})
+        writer.insert(home.galaxia(), store_groups.runs_under(group), [event], {"channel": channel})
     except (writer.NoLog, writer.NotWritten, ValueError) as exc:
         raise NamingError(str(exc)) from None
 

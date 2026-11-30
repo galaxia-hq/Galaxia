@@ -3,8 +3,8 @@
     python -m ag.ag_harness.server [--factory module:attr] [--path DIR ...]
 
 What every harness starts (ag/integrations/tools/ag_connection/ag_client.py, ag/integrations/tools/ag_connection/ag_client.ts). Each
-gatherer is what its config in the home says (`ag.ag_harness.home`: ~/.ag,
-or AG_HOME); `--factory` names a callable (gatherer) -> a manager instead,
+group is what its config in the home says (`ag.ag_harness.home`: ~/.ag,
+or AG_HOME); `--factory` names a callable (group) -> a manager instead,
 with each `--path` on sys.path.
 """
 
@@ -20,15 +20,15 @@ from galaxia.utils.logstamp import stamped
 from . import Server, log_line, serve
 
 
-def describe(gatherer: str) -> dict:
-    cfg = ag_home.home().gatherer(gatherer)
-    return {"policy": cfg.policy, "pollers": cfg.pollers, "config": cfg.path, "database": paths.db_path(gatherer)}
+def describe(group: str) -> dict:
+    cfg = ag_home.home().group(group)
+    return {"policy": cfg.policy, "pollers": cfg.pollers, "config": cfg.path, "database": paths.db_path(group)}
 
 
 def server_for(factory=None) -> Server:
     """The server: gatherers as the home configures them (or managers from
     `factory`)."""
-    make = (lambda gatherer: call(factory, gatherer)) if factory else ag_home.manager
+    make = (lambda group: call(factory, group)) if factory else ag_home.manager
     from galaxia.agents.context.sources import asking
     from galaxia.core import home as homes
     sources = asking.Asker(homes.galaxia_home(), log_line) if os.environ.get("GALAXIA_HOME") else None

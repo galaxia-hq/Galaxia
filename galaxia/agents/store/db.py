@@ -1,4 +1,4 @@
-"""The agent layer's own database, <galaxia home>/agent_layer/agent.db (own.py), and how it opens a gatherer's. (The
+"""The agent layer's own database, <galaxia home>/agent_layer/agent.db (own.py), and how it opens a group's. (The
 application keeps its own in a database of its own, <galaxia home>/galaxia.db: application_layer/server/store.py.)
 
 Each table of agent.db is declared once, by the module that keeps it (`table`): its statements (CREATE TABLE, its
@@ -23,7 +23,7 @@ absence (seen.py's) -- and, once made, given the columns added since, once per d
 `read()`, read-only, None while the file does not exist, and `has()`: a missing file or table is nothing kept; any
 other error (the database locked past TIMEOUT seconds) is raised, never taken for nothing kept.
 
-`gatherer(name)` opens a gatherer's database (ag's: the home's one, or the gatherer's own), read-only."""
+`gatherer(name)` opens a group's database (ag's: the home's one, or the group's own), read-only."""
 import importlib
 import os
 import random
@@ -226,16 +226,16 @@ def _present(conn: sqlite3.Connection, within: Optional[Sequence[str]] = None) -
             yield t
 
 
-def _tidy(conn: sqlite3.Connection, changed: Iterable[Table], *gatherers: str) -> None:
+def _tidy(conn: sqlite3.Connection, changed: Iterable[Table], *groups: str) -> None:
     """Each changed table's `tidy` for `gatherers`, once every table has changed: what one table's tidy reads of another
     (tasks.py's: `tasked` and `tasks`) is then as the change left it, whatever order the tables were declared in."""
     for t in changed:
         if t.tidy:
-            for g in gatherers:
+            for g in groups:
                 t.tidy(conn, g)
 
 
-def move_actors(conn: sqlite3.Connection, gatherer: str, to: str, actors: Sequence[str],
+def move_actors(conn: sqlite3.Connection, group: str, to: str, actors: Sequence[str],
                 within: Optional[Sequence[str]] = None) -> None:
     """In `conn`'s transaction: the rows of `actors` (channels, and so session ids) moved from the group `gatherer` to
     `to`, in every table that keeps any -- of those the modules of the packages `within` declared (None: every
@@ -246,44 +246,44 @@ def move_actors(conn: sqlite3.Connection, gatherer: str, to: str, actors: Sequen
     changed = []
     for t in list(_present(conn, within)):
         if t.on_move:
-            t.on_move(conn, gatherer, to, actors)
+            t.on_move(conn, group, to, actors)
         elif t.actor:
             conn.execute(f"UPDATE {t.name} SET gatherer = ? WHERE gatherer = ? AND {t.actor} IN ({marks})",
-                         (to, gatherer, *actors))
+                         (to, group, *actors))
         else:
             continue
         changed.append(t)
-    _tidy(conn, changed, gatherer, to)
+    _tidy(conn, changed, group, to)
 
 
-def merge_group(conn: sqlite3.Connection, gatherer: str, to: str, within: Optional[Sequence[str]] = None) -> None:
+def merge_group(conn: sqlite3.Connection, group: str, to: str, within: Optional[Sequence[str]] = None) -> None:
     """In `conn`'s transaction: every table's rows of the group `gatherer`, merged into `to`, as each says -- of the
     tables the modules of the packages `within` declared (None: every one) (module doc)."""
     changed = []
     for t in list(_present(conn, within)):
         if t.merged == MOVE:
-            conn.execute(f"UPDATE {t.name} SET gatherer = ? WHERE gatherer = ?", (to, gatherer))
+            conn.execute(f"UPDATE {t.name} SET gatherer = ? WHERE gatherer = ?", (to, group))
         elif t.merged == DROP:
-            conn.execute(f"DELETE FROM {t.name} WHERE gatherer = ?", (gatherer,))
+            conn.execute(f"DELETE FROM {t.name} WHERE gatherer = ?", (group,))
         elif callable(t.merged):
-            t.merged(conn, gatherer, to)
+            t.merged(conn, group, to)
         else:
             continue
         changed.append(t)
     _tidy(conn, changed, to)
 
 
-def discard_actor(conn: sqlite3.Connection, gatherer: str, actor: str) -> None:
+def discard_actor(conn: sqlite3.Connection, group: str, actor: str) -> None:
     """In `conn`'s transaction: every row kept of the actor `actor` of `gatherer`, gone (module doc)."""
     changed = []
     for t in list(_present(conn)):
         if t.actor and t.discarded:
-            conn.execute(f"DELETE FROM {t.name} WHERE gatherer = ? AND {t.actor} = ?", (gatherer, actor))
+            conn.execute(f"DELETE FROM {t.name} WHERE gatherer = ? AND {t.actor} = ?", (group, actor))
             changed.append(t)
-    _tidy(conn, changed, gatherer)
+    _tidy(conn, changed, group)
 
 
-def gatherer(name: str) -> Optional[sqlite3.Connection]:
+def group_db(name: str) -> Optional[sqlite3.Connection]:
     """The gatherer `name`'s database (ag's), read-only, its rows as sqlite3.Row; None while it has none."""
     p = home.db_path(name)
     if not os.path.exists(p):

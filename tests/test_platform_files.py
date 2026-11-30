@@ -710,7 +710,7 @@ class FarGitTest(FilesTest):
     def test_by_the_touches_ids_what_the_records_read_finds(self):
         self.test_what_git_changes_as_another_session_s_calls_run_is_git_s()
         self.assertTrue(self.far and all(self.far))            # read by the ids
-        conn = store.gatherer("g")
+        conn = store.group_db("g")
         self.addCleanup(conn.close)
         types = dict(conn.execute("SELECT name, event_type_id FROM event_types"))
         top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0]

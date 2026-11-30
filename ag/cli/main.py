@@ -15,8 +15,8 @@ from . import __doc__ as USAGE
 from . import config, usage
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the directory that holds ag/
-GATHERER = re.compile(r"^[A-Za-z0-9._-]+$")
-#: `--gatherer .` (or `[cli] gatherer = "."`): no shared gatherer, one per harness session, named as the harness names it.
+GROUP_NAME = re.compile(r"^[A-Za-z0-9._-]+$")
+#: `--gatherer .` (or `[cli] gatherer = "."`): no shared group, one per harness session, named as the harness names it.
 PER_SESSION = "."
 
 
@@ -44,7 +44,7 @@ def parse(argv: List[str]):
             if name == "--poller":
                 opts["pollers"].append(value)
             else:
-                opts["gatherer" if name == "--group" else name[2:]] = value     # --group: a gatherer is a group
+                opts["gatherer" if name == "--group" else name[2:]] = value     # --group: a group is a group
         elif a == "--no-pollers":
             opts["no_pollers"] = True
         elif a == "--dry-run":
@@ -76,18 +76,18 @@ def poller_args(pollers: List[str], none: bool = False) -> List[str]:
     return ["--no-pollers"] if none else [x for p in pollers for x in ("--poller", p)]
 
 
-def prepare_gatherer(gatherer: str, policy: Optional[str], pollers: List[str], none: bool = False,
+def prepare_group(group: str, policy: Optional[str], pollers: List[str], none: bool = False,
                      quiet: bool = False) -> None:
-    """Make the named gatherer with this policy and pollers (`none`: no pollers),
+    """Make the named group with this policy and pollers (`none`: no pollers),
     or check the one there is (`quiet`: without saying it was made)."""
-    shown = home_cli(["show", gatherer], capture=True)
+    shown = home_cli(["show", group], capture=True)
     if shown.returncode != 0:
-        made = home_cli(["new", gatherer, *(["--policy", policy] if policy else []), *poller_args(pollers, none)],
+        made = home_cli(["new", group, *(["--policy", policy] if policy else []), *poller_args(pollers, none)],
                         capture=True)
         if made.returncode != 0:
             raise AgError((made.stderr or made.stdout).strip())
         if not quiet:
-            say(f"made gatherer {gatherer}: {made.stdout.strip()}")
+            say(f"made gatherer {group}: {made.stdout.strip()}")
         return
     lines = shown.stdout.splitlines()
     has = next((l.split()[1] for l in lines if l.startswith("policy:")), None)
@@ -95,9 +95,9 @@ def prepare_gatherer(gatherer: str, policy: Optional[str], pollers: List[str], n
     at = next((n for n, l in enumerate(lines) if l.startswith("pollers:")), len(lines))
     has_pollers = [l.split()[0] for l in lines[at + 1:] if l.startswith("  ")]
     if policy and policy != has:
-        raise AgError(f"gatherer {gatherer} exists with policy {has}; name a new gatherer for {policy}")
+        raise AgError(f"gatherer {group} exists with policy {has}; name a new gatherer for {policy}")
     if (pollers or none) and sorted([] if none else pollers) != sorted(has_pollers):
-        raise AgError(f"gatherer {gatherer} exists with pollers {', '.join(has_pollers) or '-'}; "
+        raise AgError(f"gatherer {group} exists with pollers {', '.join(has_pollers) or '-'}; "
                       f"edit {config_path} to change them")
 
 
@@ -105,18 +105,18 @@ def launch(harness: str, args: List[str], opts, settings) -> int:
     """Run the harness through the one launch path (galaxia/agents/harnesses/launching.py) -- its class, its settings,
     the policy known to take what its adaptor and pollers output, its own launch, its session claimed for this process
     -- then exec it: this process becomes the harness."""
-    gatherer = opts["gatherer"] or settings["defaults"].get("gatherer") or config.DEFAULT_GATHERER
-    gatherer = None if gatherer == PER_SESSION else gatherer
-    if gatherer and not GATHERER.match(gatherer):
-        raise AgError(f"a gatherer may hold letters, digits, '.', '_' and '-' only: {gatherer}")
+    group = opts["gatherer"] or settings["defaults"].get("gatherer") or config.DEFAULT_GROUP
+    group = None if group == PER_SESSION else group
+    if group and not GROUP_NAME.match(group):
+        raise AgError(f"a gatherer may hold letters, digits, '.', '_' and '-' only: {group}")
     if opts["no_pollers"] and opts["pollers"]:
         raise AgError("--no-pollers and --poller: one or the other")
-    if (opts["policy"] or opts["pollers"] or opts["no_pollers"]) and not gatherer:
+    if (opts["policy"] or opts["pollers"] or opts["no_pollers"]) and not group:
         raise AgError("--policy, --poller and --no-pollers make a named gatherer, not one per session (--gatherer .)")
     dry = opts["dry_run"]
-    if gatherer and (opts["policy"] or opts["pollers"] or opts["no_pollers"]) and not dry:
-        prepare_gatherer(gatherer, opts["policy"], opts["pollers"], opts["no_pollers"], opts["quiet"])
-    run = Run(args, [], dict(os.environ), gatherer, os.getcwd(), dry, channel=opts["channel"],
+    if group and (opts["policy"] or opts["pollers"] or opts["no_pollers"]) and not dry:
+        prepare_group(group, opts["policy"], opts["pollers"], opts["no_pollers"], opts["quiet"])
+    run = Run(args, [], dict(os.environ), group, os.getcwd(), dry, channel=opts["channel"],
               pid=None if dry else os.getpid())                  # the harness, once exec'd, runs as this process
     try:
         out = launching.launch(harness, run, config.home(), settings["harnesses"][harness], policy=opts["policy"],
@@ -128,8 +128,8 @@ def launch(harness: str, args: List[str], opts, settings) -> int:
     if not opts["quiet"]:                    # what was set up
         for note in out.notes:
             say(note)
-        if gatherer:
-            say(f"gatherer {gatherer}")
+        if group:
+            say(f"gatherer {group}")
     if dry:
         changed = {k: v for k, v in out.env.items() if os.environ.get(k) != v}
         print(" ".join([*(f"{k}={shlex.quote(v)}" for k, v in sorted(changed.items())), *map(shlex.quote, out.argv)]))
@@ -162,8 +162,8 @@ def run_child(argv: List[str], env: Dict[str, str]) -> int:
 def show_config(settings) -> int:
     print(f"home:       {config.home()}")
     print(f"config:     {config.path()}  ([cli]: ag's; [policies], [pollers]: `ag home list`)")
-    gatherer = settings["defaults"].get("gatherer") or config.DEFAULT_GATHERER
-    print(f"gatherer:   {'(one per harness session)' if gatherer == PER_SESSION else gatherer}")
+    group = settings["defaults"].get("gatherer") or config.DEFAULT_GROUP
+    print(f"gatherer:   {'(one per harness session)' if group == PER_SESSION else group}")
     for harness, entry in settings["harnesses"].items():
         print(f"\n[cli.harnesses.{harness}]")
         for line in launching.describe(harness, config.home(), entry):
@@ -236,7 +236,7 @@ def running_under(most: int = 64) -> List[str]:
 
 
 def migrations(quiet: bool = False) -> None:
-    """A gatherer file an older ag wrote, moved to the current layout once (ag/ag_harness/store/migrate.py), as ag
+    """A group file an older ag wrote, moved to the current layout once (ag/ag_harness/store/migrate.py), as ag
     starts: `ag home migrate` in the background, for the home's gatherers that are due, so ag starts as it would; its
     output in logs/migrate.log. Never in ag's way: a problem here is only said."""
     try:
@@ -244,7 +244,7 @@ def migrations(quiet: bool = False) -> None:
         root = config.home()
         folder = os.path.join(root, "gatherers")
         listed = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
-        one = os.path.join(root, "context.db")             # the home's one database: every gatherer's, by any name
+        one = os.path.join(root, "context.db")             # the home's one database: every group's, by any name
         found = ({listed[0]: due(one)} if listed else {}) if os.path.isfile(one) else \
             {g: due(os.path.join(folder, g, "context.db")) for g in listed}
         names = [g for g, what in found.items() if what]

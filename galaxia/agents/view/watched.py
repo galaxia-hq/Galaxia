@@ -44,7 +44,7 @@ class Feed:
         """[(database, its group: None for the home's one)]."""
         if paths.merged():
             return [(paths.home_db(), None)]
-        return [(paths.db_path(g), g) for g in store_groups.gatherer_names() if os.path.exists(paths.db_path(g))]
+        return [(paths.db_path(g), g) for g in store_groups.group_names() if os.path.exists(paths.db_path(g))]
 
     @staticmethod
     def _open(db: str) -> sqlite3.Connection:

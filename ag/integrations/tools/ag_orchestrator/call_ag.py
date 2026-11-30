@@ -1,7 +1,7 @@
 r"""One model call, for a hook in Python (call_ag.ts is the same in TypeScript): the harness's
-messages through its adaptor and the Gatherer's server, and back.
+messages through its adaptor and the context model's server, and back.
 
-The hook works out where the call belongs: the gatherer, the channel (the harness's session
+The hook works out where the call belongs: the group, the channel (the harness's session
 id) and the working directory. It then runs one call through `call_ag`, which never raises:
 
 ```python
@@ -9,12 +9,12 @@ from ag.integrations.tools.ag_connection.ag_client import AgClient
 from ag.integrations.tools.ag_orchestrator.adaptor import CHANNEL
 from ag.integrations.tools.ag_orchestrator.call_ag import call_ag
 
-client = AgClient("mine")                  # starts the Gatherer's server on first use
-messages, note = await call_ag(client, gatherer, {CHANNEL: session_id}, cwd, harness_messages, MyAdaptor())
-send(messages if messages is not None else harness_messages)   # None: the Gatherer could not answer
+client = AgClient("mine")                  # starts the context model's server on first use
+messages, note = await call_ag(client, group, {CHANNEL: session_id}, cwd, harness_messages, MyAdaptor())
+send(messages if messages is not None else harness_messages)   # None: the context model could not answer
 ```
 
-`call_ag` runs `to_events`, sends the events to the Gatherer, and runs `to_messages` on the
+`call_ag` runs `to_events`, sends the events to the context model, and runs `to_messages` on the
 context it returns. A call that makes no events -- all it sends is the harness's restatement of
 what is stored, as after it compacts mid-turn -- is answered from the conversation's newest stored
 event of the adaptor's `outputs` (the server's `latest_types`). In TypeScript, `call_ag(server, {gatherer, properties, cwd}, messages,
@@ -28,7 +28,7 @@ not answer, or a context that is not a list each give None and a note.
 For a proxy-based harness, ag/integrations/tools/hook_server/hook_server.py is the proxy: it
 calls a given hook on every request to the model's endpoint, and relays everything else
 unchanged. A URL that starts with `/h/<label>/` hands the hook that label, which the shipped
-hooks use as the gatherer.
+hooks use as the group.
 """
 
 import json
@@ -37,7 +37,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from .adaptor import CWD, Adaptor
 
 
-async def call_ag(client, gatherer: str, properties: Dict[str, Any], cwd: Optional[str], messages: list,
+async def call_ag(client, group: str, properties: Dict[str, Any], cwd: Optional[str], messages: list,
                   adaptor: Adaptor, out: Optional[dict] = None,
                   measured: Optional[dict] = None, limit: Optional[int] = None,
                   preamble: Optional[list] = None, op: str = "rewrite",
@@ -57,7 +57,7 @@ async def call_ag(client, gatherer: str, properties: Dict[str, Any], cwd: Option
     its tool definitions), kept with the read; `process`, {"pid", "started"}, the harness's process
     that made the call, kept with it too (so a reader can tell whether the session still runs), as is `run`, the
     harness's run that made it, as its launcher named it (`request.run`). `op` "context" asks for the context read only
-    (the server's `context`: the events inserted, nothing else of the gatherer changed, no read)."""
+    (the server's `context`: the events inserted, nothing else of the group changed, no read)."""
     if cwd:
         properties = {**properties, CWD: cwd}                     # where the agent works
     unset = sorted(set(properties) - set(adaptor.properties))
@@ -77,7 +77,7 @@ async def call_ag(client, gatherer: str, properties: Dict[str, Any], cwd: Option
     if own:
         return None, (f"adaptor {adaptor.name} set properties on its events it does not declare "
                       f"({', '.join(own)}); request unchanged")
-    body = {"gatherer": gatherer, "properties": properties, "cwd": cwd, "events": events}
+    body = {"gatherer": group, "properties": properties, "cwd": cwd, "events": events}
     if not events and op != "compaction":       # nothing new: answered from the conversation's newest event
         body["latest_types"] = list(adaptor.outputs)
     if measured is not None:
@@ -118,8 +118,8 @@ async def call_ag(client, gatherer: str, properties: Dict[str, Any], cwd: Option
     return routed, note
 
 
-READ = "ag_read"      # a proxy hook's key in the hook server's `request.state`: (gatherer, read_id)
-STORED = "ag_stored"  # and (gatherer, properties, the rows the call stored), for `report_withdrawn`
+READ = "ag_read"      # a proxy hook's key in the hook server's `request.state`: (group, read_id)
+STORED = "ag_stored"  # and (group, properties, the rows the call stored), for `report_withdrawn`
 #: The hook server's status for a call the harness hung up on before its answer was through (hook_server.HUNG_UP).
 HUNG_UP = 499
 
@@ -143,12 +143,12 @@ def preamble_of(parts) -> list:
     return out
 
 
-def keep_read(request, gatherer: str, out: dict) -> None:
+def keep_read(request, group: str, out: dict) -> None:
     """For a proxy hook: keep the read this request's context came from (`call_ag`'s `out`)
     on the request, for `report_measured` once the answer is back (and `read_of`)."""
     state = getattr(request, "state", None)
     if isinstance(state, dict) and isinstance(out.get("read_id"), int):
-        state[READ] = (gatherer, out["read_id"])
+        state[READ] = (group, out["read_id"])
 
 
 def read_of(request) -> Optional[int]:
@@ -164,18 +164,18 @@ async def report_measured(ag_clients, request, tokens: Optional[int]) -> Optiona
     kept = (getattr(request, "state", None) or {}).get(READ)
     if kept is None or not tokens:
         return None
-    gatherer, read_id = kept
-    got = await ag_clients.client(gatherer).request("measured", {"gatherer": gatherer, "read_id": read_id,
+    group, read_id = kept
+    got = await ag_clients.client(group).request("measured", {"gatherer": group, "read_id": read_id,
                                                                  "tokens": tokens})
     return str(got.get("error")) if isinstance(got, dict) and got.get("error") else None
 
 
-def keep_stored(request, gatherer: str, properties: Dict[str, Any], rows: List[int]) -> None:
+def keep_stored(request, group: str, properties: Dict[str, Any], rows: List[int]) -> None:
     """For a proxy hook: keep the rows of the events this request's call stored (`call_ag`'s `inserted`, of each
     read it made), for `report_withdrawn` should the harness hang up on it."""
     state = getattr(request, "state", None)
     if isinstance(state, dict) and rows:
-        state[STORED] = (gatherer, dict(properties), list(rows))
+        state[STORED] = (group, dict(properties), list(rows))
 
 
 async def report_withdrawn(ag_clients, request) -> bool:
@@ -186,9 +186,9 @@ async def report_withdrawn(ag_clients, request) -> bool:
     kept = state.get(STORED)
     if kept is None:
         return False
-    gatherer, properties, rows = kept
-    body = {"gatherer": gatherer, "properties": properties, "rows": rows}
+    group, properties, rows = kept
+    body = {"gatherer": group, "properties": properties, "rows": rows}
     if state.get(READ):
         body["read_id"] = state[READ][1]
-    await ag_clients.client(gatherer).request("withdraw", body)
+    await ag_clients.client(group).request("withdraw", body)
     return bool(rows)

@@ -71,7 +71,7 @@ APPLICATION_STILL_IMPORTS_AG = {
 STILL_OPENS = {os.path.join("application_layer", "server", "folders", "kept.py")}
 # The agent side's parts (galaxia/agents/api/local/parts.py): a route reaches agents through `srv.agent_api`, never
 # these, which the Server no longer holds. (The hub, `srv.hub`, is the application's own: hub.py.)
-SERVER_PARTS = {"sessions", "crew", "known", "calls", "listener", "fallback"}
+SERVER_PARTS = {"sessions", "coordination", "known", "calls", "listener", "fallback"}
 ROUTES_STILL_USE = set()
 # The Python packages at the top level: the application layer, ag (until step 21 moves it), galaxia (the agent layer,
 # core, the supervisor), the tests: Galaxia's and ag's (ag_tests, its CI job of their own); and agent_layer/, which
@@ -374,8 +374,9 @@ FOLDER_WORDS = {"folder", "folders", "filed", "gatherer_folders", "gatherers_fil
 LIST_WORDS = FOLDER_WORDS - {"folder"}  # a module or function may say "folder": a folder on disk (own.py's, a harness's)
 FOLDERS_STILL_NAMED = {
     # the application's records of its list's folders are in the log until step 21's home move: read as no conversation
-    (os.path.join(AGENTS, "store", "log.py"), "folder"),
-    (os.path.join(AGENTS, "store", "log.py"), "filed"),
+    # (the agent layer's catalog of event types names them, PLATFORM_RECORDS)
+    (os.path.join(AGENTS, "model", "event_types.py"), "folder"),
+    (os.path.join(AGENTS, "model", "event_types.py"), "filed"),
     # the field `ag actors list` and `show` give each actor, None here: the platform fills it (folders/actors.py)
     (os.path.join(AGENTS, "coordination", "reach.py"), "folder"),
 }
@@ -548,7 +549,7 @@ FILES_READ_BY = {"galaxia.utils.files.readings": ("galaxia/agents/view/",), "gal
                  "galaxia.utils.files.shell": ("galaxia/agents/view/", "galaxia/agents/harnesses/")}
 #: Where the agent layer names the app's records: its view (reading them), the store's list of record types, ag's
 #: records' list -- and ag's copy of an older gatherer's `_touches` as records, which step 21's home move folds away.
-FILE_RECORDS_NAMED_IN = ("galaxia/agents/view/", "galaxia/agents/store/log.py",
+FILE_RECORDS_NAMED_IN = ("galaxia/agents/view/", "galaxia/agents/store/log.py", "galaxia/agents/model/event_types.py",
                          "ag/integrations/tools/ag_orchestrator/records.py")
 FILES_STILL_MADE = {("ag/integrations/tools/ag_orchestrator/migrate.py", "galaxia.utils.files.touches")}
 AGENT_LAYER_PACKAGES = ("ag", os.path.join("galaxia", "agents"))

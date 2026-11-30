@@ -18,7 +18,7 @@ are the reader's.
                                    {ags, changed, trees}
     says_writes, temporary, ags, short_path, tool_name, HARNESS_FOLDERS, TEMPORARY
 
-What git did to files in any of the gatherer's sessions (`_git`) is read once a touch is read with its call's
+What git did to files in any of the group's sessions (`_git`) is read once a touch is read with its call's
 reading (`touch_reading`), and kept: in memory, by the database's file, and on disk (git_found.py).
 """
 import os
@@ -190,7 +190,7 @@ class _GitRead:
             _git_take(self.got, f)
 
 
-_GIT: Dict[str, _GitRead] = {}   # a gatherer's database -> what `_git` has of it
+_GIT: Dict[str, _GitRead] = {}   # a group's database -> what `_git` has of it
 _GIT_LOCK = threading.Lock()
 
 
@@ -211,13 +211,13 @@ NO_GIT = {"calls": {}, "changed": {}, "trees": []}
 
 
 def git(conn) -> dict:
-    """What git did to files in any of the gatherer's sessions, as ag's hook found it: {calls: {id: (when stored,
+    """What git did to files in any of the group's sessions, as ag's hook found it: {calls: {id: (when stored,
     session)} -- the calls that ran git so as to change a checkout's files (`runs_git`: a pull, a merge, a checkout,
     `git worktree add` ...); changed: {path: [(when, session, call, how)]} -- the files they changed, and how (created,
     modified, deleted); trees: [{root, call, at}] -- the work trees `git worktree add` made, each told by the `.git` file
     it writes at the root ("gitdir: <repository>/.git/worktrees/<name>"), which the hook found a call (`call`: the one
     that made it, or one running then, of any session) created, recorded at `at`}. Kept, and read on from the last row
-    read: a gatherer's calls and what they did to files are many, what git did far fewer. Kept on disk too
+    read: a group's calls and what they did to files are many, what git did far fewer. Kept on disk too
     (git_found.py): a platform started again reads on from where it was kept up to, not from the database's start.
     Of every session, as another's git changes the files a session's calls find changed."""
     types = query.type_ids(conn, ("tool_call", "file_touched"))

@@ -27,22 +27,18 @@ from abc import ABC, abstractmethod
 from typing import ClassVar, Dict, List, Tuple
 
 from galaxia.agents.harnesses import Harness, Kind, Part
+from galaxia.agents.model.event_types import (ACTION, CALL_ID, CHANNEL, CWD, EVENT_PROPERTIES, KIND,  # noqa: F401
+                                              WORDS)
 
 #: The type of the context manager's own messages in a context.
 AG = "ag"
-#: The property the harnesses' routing sets: which of the harness's threads
-#: or sessions an event or a read belongs to -- the name the policies' event
-#: types declare it by.
-CHANNEL = "channel"
-#: The property call_ag sets from the request's working directory: where the
-#: agent works, which the file poller's events are matched against.
-CWD = "cwd"
-#: The properties an adaptor built on a harness module sets on each event of its own (`event_properties`), from what
-#: the harness's rules read of it: its Kind; the user's words, as they typed them; what a tool call does; the tool
-#: call it is or answers. Optional, and no part of an event's identity: the server declares them on the event's
-#: type the first time it sees them, so a policy need not -- it may read them, or not.
-KIND, WORDS, ACTION, CALL_ID = "kind", "words", "action", "call_id"
-EVENT_PROPERTIES = (KIND, WORDS, ACTION, CALL_ID)
+# The properties, the agent layer's (its catalog, galaxia/agents/model/event_types.py): CHANNEL, which the harnesses'
+# routing sets -- which of the harness's threads or sessions an event or a read belongs to; CWD, which call_ag sets from
+# the request's working directory -- where the agent works, which a file notice is matched against; and what an
+# adaptor built on a harness module sets on each event of its own (`event_properties`: EVENT_PROPERTIES), from what the
+# harness's rules read of it -- its Kind; the user's words, as they typed them; what a tool call does; the tool call it
+# is or answers. Those are optional, and no part of an event's identity: the server declares them on the event's type
+# the first time it sees them, so a policy need not -- it may read them, or not.
 
 
 class Adaptor(ABC):

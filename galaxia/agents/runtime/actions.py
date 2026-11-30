@@ -1,4 +1,4 @@
-"""The platform's own actions on a session, kept in its gatherer as events of the session -- put in with ag's own code
+"""The platform's own actions on a session, kept in its group as events of the session -- put in with ag's own code
 in this process (galaxia/core/log/writer.py: what `ag home insert` did), as naming.py keeps a name -- so what the
 harness then did can be checked against what the reader did:
 
@@ -18,9 +18,9 @@ the order taken (the writer's): the action is never held up for it, and a failur
 never in the reader's way. Only a platform that serves a page keeps them (`ENABLED`, server.py's): a test's sessions
 keep none.
 
-    insert(gatherer, events)            events put in, waited for (what keeps state in a gatherer: groups.py's and
+    insert(group, events)            events put in, waited for (what keeps state in a group: groups.py's and
                                         folders.py's records, the runtime's facts) -> each one's row
-    record(gatherer, channel, events)   events of the actor's channel put in, not waited for (unless `wait`)
+    record(group, channel, events)   events of the actor's channel put in, not waited for (unless `wait`)
 """
 
 import os
@@ -32,17 +32,18 @@ from typing import Dict, List, Optional, Tuple
 
 from galaxia.core.log import writer
 from galaxia.agents.store import groups as store_groups, home
+from galaxia.agents.model import event_types
 
-CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT = "chat_sent", "answer_given", "terminal_input"
-ASK_SETTLED = "ask_settled"     # a harness's fact (harness_kit's Facts), kept here for a permission answered here
+CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT = event_types.CHAT_SENT, event_types.ANSWER_GIVEN, event_types.TERMINAL_INPUT
+ASK_SETTLED = event_types.ASK_SETTLED     # a harness's fact (Facts), kept here for a permission answered here
 ACTIONS = (CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT)
 QUIET_SECONDS = 2.0             # keys typed after this long with none: another terminal_input
 ENABLED = False                 # whether the actions are kept: by an agent service that follows ag (`keep`)
-NO_DATABASE = writer.NO_LOG                   # before a new gatherer's first call made its database: tried again
-NEW_GATHERER_SECONDS = 30.0                   # for this long,
+NO_DATABASE = writer.NO_LOG                   # before a new group's first call made its database: tried again
+NEW_GROUP_SECONDS = 30.0                   # for this long,
 AGAIN_SECONDS = 2.0                           # this often
 
-_typed: Dict[Tuple[str, str], float] = {}     # (gatherer, channel) -> when keys were last typed there
+_typed: Dict[Tuple[str, str], float] = {}     # (group, channel) -> when keys were last typed there
 _lock = threading.Lock()
 
 
@@ -58,24 +59,24 @@ def _event(kind: str, **payload) -> dict:
     return {"type": kind, "id": f"{kind}:{uuid.uuid4().hex}", "payload": {"at": time.time(), **payload}}
 
 
-def insert(gatherer: str, events: List[dict]) -> List[Optional[int]]:
+def insert(group: str, events: List[dict]) -> List[Optional[int]]:
     """`events` put in in one insert, waited for, whether or not a page is served -- each in the channel its own
-    `properties` name ({"channel": ...}; none: no channel's), under the group ag runs the gatherer's writes under -> each
+    `properties` name ({"channel": ...}; none: no channel's), under the group ag runs the group's writes under -> each
     one's row (None: stored already). RuntimeError if ag did not take them, in its words: what keeps state in the
-    gatherer (folders.py's records) needs to know."""
+    group (folders.py's records) needs to know."""
     try:
-        return writer.insert(home.galaxia(), store_groups.runs_under(gatherer), events)
+        return writer.insert(home.galaxia(), store_groups.runs_under(group), events)
     except (writer.NoLog, writer.NotWritten, ValueError) as exc:
         raise RuntimeError(str(exc)) from None
 
 
-def record(gatherer: Optional[str], channel: Optional[str], events: List[dict], wait: bool = False) -> None:
+def record(group: Optional[str], channel: Optional[str], events: List[dict], wait: bool = False) -> None:
     """`events` put in the actor's channel, in the background, in their place in the order (`wait`: before returning).
-    A new gatherer's, before its first call made its database: tried again, AGAIN_SECONDS apart, for
-    NEW_GATHERER_SECONDS, while its home is there; any other failure a line in the log."""
-    if not ENABLED or not gatherer or not channel or not events:
+    A new group's, before its first call made its database: tried again, AGAIN_SECONDS apart, for
+    NEW_GROUP_SECONDS, while its home is there; any other failure a line in the log."""
+    if not ENABLED or not group or not channel or not events:
         return
-    end, root, galaxia = time.time() + NEW_GATHERER_SECONDS, home.HOME, home.galaxia()
+    end, root, galaxia = time.time() + NEW_GROUP_SECONDS, home.HOME, home.galaxia()
 
     def failed(error: Optional[BaseException]) -> bool:
         """Whether to try again: a new gatherer's, still in time, its home still there. Said in the log, the rest."""
@@ -89,7 +90,7 @@ def record(gatherer: Optional[str], channel: Optional[str], events: List[dict], 
 
     def ask() -> None:
         try:
-            writer.put(galaxia, lambda: store_groups.runs_under(gatherer), events, {"channel": channel},
+            writer.put(galaxia, lambda: store_groups.runs_under(group), events, {"channel": channel},
                        then=lambda rows, error: failed(error) and _later(ask))
         except ValueError as exc:
             failed(exc)
@@ -99,7 +100,7 @@ def record(gatherer: Optional[str], channel: Optional[str], events: List[dict], 
         return
     while True:
         try:
-            writer.insert(galaxia, store_groups.runs_under(gatherer), events, {"channel": channel})
+            writer.insert(galaxia, store_groups.runs_under(group), events, {"channel": channel})
             return
         except (writer.NoLog, writer.NotWritten, ValueError) as exc:
             if not failed(exc):
@@ -114,27 +115,28 @@ def _later(fn) -> None:
     timer.start()
 
 
-def chat_sent(gatherer: str, channel: str, text: str, at: Optional[float] = None, cid: Optional[str] = None) -> None:
+def chat_sent(group: str, channel: str, text: str, at: Optional[float] = None, cid: Optional[str] = None) -> None:
     """`at`: when it was sent, where that was before now (as the platform took it, before typing it; a new codex
     session's, kept until it had its thread). `cid`: the send's id (sessions.py's `send`)."""
-    record(gatherer, channel, [_event(CHAT_SENT, text=text, **({"at": at} if at is not None else {}),
+    record(group, channel, [_event(CHAT_SENT, text=text, **({"at": at} if at is not None else {}),
                                       **({"cid": cid} if cid else {}))])
 
 
-def answer_given(gatherer: str, channel: str, sent: dict) -> None:
+def answer_given(group: str, channel: str, sent: dict) -> None:
     """`sent`: the answer as sessions.py's `answer` gives it -- {call, summary, expect, at}."""
-    record(gatherer, channel, [_event(ANSWER_GIVEN, **{k: sent.get(k) for k in ("call", "summary", "expect")})])
+    record(group, channel, [_event(ANSWER_GIVEN, **{k: sent.get(k) for k in ("call", "summary", "expect")})])
 
 
-def ask_settled(gatherer: Optional[str], channel: str, call: str, summary: Optional[str] = None) -> None:
+def ask_settled(group: Optional[str], channel: str, call: str, summary: Optional[str] = None) -> None:
     """A permission (`call`, its ask's key) answered here, its dialog seen closed: no longer asked."""
-    record(gatherer, channel, [_event(ASK_SETTLED, call=call, how="answered", result=None, by="platform", summary=summary)])
+    record(group, channel, [_event(ASK_SETTLED, call=call, how="answered", result=None, by="platform",
+                                   summary=summary)])
 
 
-def terminal_input(gatherer: Optional[str], channel: str, now: Optional[float] = None) -> None:
+def terminal_input(group: Optional[str], channel: str, now: Optional[float] = None) -> None:
     """Keys typed into the session's terminal: recorded once QUIET_SECONDS passed with none."""
     now = time.time() if now is None else now
     with _lock:
-        last, _typed[(gatherer or "", channel)] = _typed.get((gatherer or "", channel)), now
+        last, _typed[(group or "", channel)] = _typed.get((group or "", channel)), now
     if last is None or now - last >= QUIET_SECONDS:
-        record(gatherer, channel, [_event(TERMINAL_INPUT)])
+        record(group, channel, [_event(TERMINAL_INPUT)])

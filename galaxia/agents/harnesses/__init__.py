@@ -42,7 +42,7 @@ A new harness is a folder here with its class, and its line in HARNESSES (or a c
 section of config.toml, `class = "file.py:Class"`: launching.py's `harness_of`). Each class's `own_folders` are what
 the agent layer leaves out of a session's work (galaxia/agents/view/calls.py's HARNESS_FOLDERS).
 
-| harness | type | what the launch does | gatherer | channel | the Gatherer's own messages arrive as | turned off | token counts |
+| harness | type | what the launch does | group | channel | the context model's own messages arrive as | turned off | token counts |
 |---|---|---|---|---|---|---|---|
 | Pi | hook | Loads the extension with `-e`, unless Pi already has the package installed. | `--ag-gatherer NAME` | the session | a hidden custom message | Pi's compaction | ag's, and each call's own |
 | OpenCode | hook | Adds the plugin through `OPENCODE_CONFIG_CONTENT`. | the plugin's `gatherer` option | the session | a synthetic user message | auto-compaction and tool-output pruning | ag's, and each call's own |

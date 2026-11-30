@@ -28,7 +28,7 @@ from galaxia.agents.runtime.drivers import held
 from galaxia.agents.runtime.drivers.terminal import STOP_KEYS
 from galaxia.agents.runtime.errors import SessionError
 from galaxia.agents.runtime.runner import Runner
-from galaxia.agents.runtime.sessions import ALONE, GATHERER, PERMISSION_MODES, SESSION_ID, SENT_KEPT
+from galaxia.agents.runtime.sessions import ALONE, GROUP_NAME, PERMISSION_MODES, SESSION_ID, SENT_KEPT
 from galaxia.agents.store import agents, db as store
 
 CLOSE_WAIT = 5.0                   # the platform's end: how long the commands still running are waited for, all told
@@ -139,10 +139,10 @@ class Sessions:
                 facts.state(row.group, session_id, row)
             self._changed(row.group, session_id)
 
-    def _changed(self, gatherer: str, session_id: str) -> None:
+    def _changed(self, group: str, session_id: str) -> None:
         if self.on_change is not None:
             try:
-                self.on_change(gatherer, session_id)
+                self.on_change(group, session_id)
             except Exception:  # noqa: BLE001 - a listener's trouble is not the session's
                 pass
 
@@ -152,7 +152,7 @@ class Sessions:
         return self._own(s) if s is not None else session_id
 
     def _own(self, s: Agent) -> str:
-        """The harness's own id for the agent `s`, `own_id` -- kept as its `harness_id` once the gatherer names it,
+        """The harness's own id for the agent `s`, `own_id` -- kept as its `harness_id` once the group names it,
         where the row had none."""
         got = sessions.own_id(s)
         if got != s.id and not s.harness_id:
@@ -209,15 +209,15 @@ class Sessions:
 
     # -- sessions made
 
-    def create(self, gatherer: str, cwd: str, permission_mode: str = "auto", harness: str = harnesses.DEFAULT,
+    def create(self, group: str, cwd: str, permission_mode: str = "auto", harness: str = harnesses.DEFAULT,
                model: Optional[str] = None, role: Optional[str] = None, alone: bool = False) -> Agent:
-        """A new session of `harness` in `gatherer` (a new gatherer if none has the name), to run in `cwd`
+        """A new session of `harness` in `gatherer` (a new group if none has the name), to run in `cwd`
         on `model` (None: the harness's default), for `role` (as AgentAPI says it, roles.py's `parse`: a role of the
         agent layer's own, or an app's attachment; None: an actor like any other). Its agent starts
         with its first message. `alone`: listed on its own, its row's group its group of one (`self:<its id>`), run under
         `gatherer` -- its `group` record is the caller's to write (groups.py's `start_alone`)."""
-        gatherer = (gatherer or "").strip()
-        if not GATHERER.fullmatch(gatherer):
+        group = (group or "").strip()
+        if not GROUP_NAME.fullmatch(group):
             raise SessionError("a gatherer name can only contain letters, digits, '.', '_' and '-'")
         cwd = os.path.abspath(os.path.expanduser((cwd or "").strip() or "."))
         if not os.path.isdir(cwd):
@@ -234,24 +234,24 @@ class Sessions:
         except ValueError as exc:
             raise SessionError(str(exc)) from None
         session_id = str(uuid.uuid4())
-        group = ALONE + session_id if alone else gatherer
-        made = agents.add(Agent(id=session_id, group=group, started_in=group, harness=harness, cwd=cwd,
+        its_group = ALONE + session_id if alone else group
+        made = agents.add(Agent(id=session_id, group=its_group, started_in=its_group, harness=harness, cwd=cwd,
                                 permission_mode=permission_mode, created_at=sessions.timestamp(), status="stopped",
                                 model=model, role=own, attached=attached))
         facts.made(made.group, session_id, made)
-        self._changed(group, session_id)
+        self._changed(its_group, session_id)
         return made
 
-    def adopt(self, gatherer: str, session_id: str) -> Agent:
+    def adopt(self, group: str, session_id: str) -> Agent:
         """A session of `gatherer` not started here, taken into the table so the page can message it:
         resumed in the directory its calls named, permissions auto. The one there already, if it is."""
-        if not GATHERER.fullmatch(gatherer or "") or not SESSION_ID.fullmatch(session_id or ""):
+        if not GROUP_NAME.fullmatch(group or "") or not SESSION_ID.fullmatch(session_id or ""):
             raise SessionError("not a session of a gatherer")
         s = self._row(session_id)
         if s is not None:
             return s
         runner = self._runner(session_id)            # one at a time: by its runner, made before its row is there
-        return runner.call(runner.adopt, gatherer)
+        return runner.call(runner.adopt, group)
 
     # -- commands, each run by the session's runner: the answer waited for
 
@@ -263,7 +263,7 @@ class Sessions:
         terminal opened (`cols` x `rows`, `fullscreen` as `terminal` takes it) with the message its first
         prompt, or a turn of its agent -- now, or, while one runs, after it -- the agent started if it is not
         running. A turn of the agent's running or waiting takes it in either mode. The session as `list` has it;
-        the message kept in its gatherer as sent from Chat (actions.py's `chat_sent`). `cid`: the send's id,
+        the message kept in its group as sent from Chat (actions.py's `chat_sent`). `cid`: the send's id,
         as the page that sent it knows it (one made here if none): kept with it, before it is typed (`sent`), and with
         `chat_sent` -- Chat's view tells the message it became by it."""
         sent = {"cid": str(cid or f"chat:{uuid.uuid4().hex}")[:80], "text": (text or "").strip(), "at": time.time()}
@@ -312,7 +312,7 @@ class Sessions:
         """A session that never started, forgotten (module doc): its row deleted, and the agent layer's rows of it as an
         actor (store.discard_actor); then the application told (`on_discarded`), which lets go of its own -- what it
         answers said, the session forgotten all the same. Refused while a process of the platform's runs for it, or a
-        message waits for one, and once a turn of it has ended; that its gatherer has no conversation of it is the caller's to tell (the view's
+        message waits for one, and once a turn of it has ended; that its group has no conversation of it is the caller's to tell (the view's
         `has_conversation`)."""
         runner = self._runner_of(session_id)
         if runner is None:

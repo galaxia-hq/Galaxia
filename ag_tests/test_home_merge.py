@@ -86,7 +86,7 @@ class PlanTest(MergeBase):
     def test_a_gatherer_whose_database_was_never_written_has_nothing_to_merge(self):
         os.makedirs(os.path.join(paths.TRACE_DIR, "empty"))
         open(os.path.join(paths.TRACE_DIR, "empty", "context.db"), "w").close()        # made, never written: no tables
-        self.assertEqual(merge.gatherers(), ["big", "small"])
+        self.assertEqual(merge.groups(), ["big", "small"])
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(home_cli.cmd_merge(dry_run=True), 0)

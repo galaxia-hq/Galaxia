@@ -19,7 +19,7 @@ thousands of tokens -- in a read-only sandbox with every approval denied, in
 an empty directory. Codex's config.toml and login apply, as when you run it.
 
 Either CLI gets this process's environment without ag's: no AG_* variable, and
-no base URL pointing at one of ag's hook servers, so the Gatherer's own calls
+no base URL pointing at one of ag's hook servers, so the context model's own calls
 never come back through ag. Every call counts against the subscription's limits.
 """
 

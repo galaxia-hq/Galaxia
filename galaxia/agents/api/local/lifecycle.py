@@ -4,7 +4,7 @@ pages are sent patches (stage 6). Each answers what JSON holds: nothing live -- 
 
     rings(since)             the changes rung on the agent layer's hub after a version, then each as it comes: what the
                              application's own hub, which its streams and apps wait on, is rung with (rings.py)
-    start_watching()         ag followed: its notifications, the fallback check, an older gatherer's tables, `state`
+    start_watching()         ag followed: its notifications, the fallback check, an older group's tables, `state`
                              (galaxia/agents/state/follow.py: what the home's statuses are read from), the first read
                              -- the parts made and started by the agent service (service.py's `start_watching`)
     serve_at(url)            where agents' `ag actors` reach the platform

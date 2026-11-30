@@ -43,7 +43,7 @@ class ProactiveContextManagerConfig:
     #
     # A harness that states its own limit with a call (where it compacts by itself, or
     # where its model's window ends: the `limit` of a read) sets max_context_tokens for that
-    # call's channel to harness_limit_fraction of it, unless the gatherer's options set
+    # call's channel to harness_limit_fraction of it, unless the group's options set
     # max_context_tokens; below the default, the budgets and min_context_tokens shrink with
     # it in proportion (`within_limit`). The fraction leaves room for one step's growth: the
     # harness checks its limit right after an answer, before ag's next read can act.
@@ -105,7 +105,7 @@ class ProactiveContextManagerConfig:
     # Events: how the policy groups the event types it works from (tools/groups.py).
     groups: Groups = field(default_factory=Groups)
 
-    # Tell the agent where its full history is (in the gatherer guide, below).
+    # Tell the agent where its full history is (in the group guide, below).
     db_hint: bool = True
 
     # The text of each, and what it says, is in core/prompts.py.
@@ -131,7 +131,7 @@ class ProactiveContextManagerConfig:
     reads_removed: str = prompts.READS_REMOVED
 
     # A user message of another channel that opens a line, in its first characters, with one of these is not
-    # shown to this one (core/parallel_sessions.py's `is_user_request`): a message the actors of the gatherer sent each other through the
+    # shown to this one (core/parallel_sessions.py's `is_user_request`): a message the actors of the group sent each other through the
     # platform (`ag actors`, the envelopes the platform wraps them in), the receiver's to act on, not a request of the
     # user's. () = every one shown.
     unshared_openings: Tuple[str, ...] = ("Message from the coordinator agent", "Message from the gatherer agent", "Message from actor ",

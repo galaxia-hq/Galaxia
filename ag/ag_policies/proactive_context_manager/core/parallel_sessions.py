@@ -2,8 +2,8 @@
 session is told when its group changes.
 
 Not every channel is shown to the others. A channel shares only with those of its GROUP: the latest `group` record
-in it (GROUP: the platform's, from the folder the actor is in) names it, and a channel with none is in the gatherer's
-own group, "" -- so in a gatherer where no channel has one, every channel shares with every other, as before groups.
+in it (GROUP: the platform's, from the folder the actor is in) names it, and a channel with none is in the group's
+own group, "" -- so in a group where no channel has one, every channel shares with every other, as before groups.
 One in another group is seen neither by its requests, as parallel messages or in the index, nor by its tasks, ranked
 into the sections, nor counts for a join (`get_hidden_sessions`). One whose latest `role` record (ROLE: the platform's, for a
 coordinator agent) says `private` is seen by no other channel, though it sees theirs -- and one whose record lists
@@ -30,7 +30,7 @@ remade on every read and never reused as sections.
 
 With no build in use, the requests made before the channel's first row are messages too while
 they fit within all_task_tokens + parallel_index_tokens; past that -- a session that started
-in a busy gatherer and has not taken up its join -- they are one block, the newest that fit
+in a busy group and has not taken up its join -- they are one block, the newest that fit
 (`make_earlier_requests_block`), made at the channel's first read without a build and reused after, so
 it neither moves nor changes. Those made since the channel's first row are messages, as
 after a build's mark."""
@@ -38,6 +38,7 @@ after a build's mark."""
 from typing import Callable, Dict, List, Optional, Tuple
 
 from ag.ag_interface import Row, event_text, property_column
+from ag.ag_interface.event_types import GROUP, ROLE
 from ag.ag_interface.policy import TypeIds
 from ag.ag_policies.tools import channel, history
 from ag.ag_policies.tools import tasks as tasks_tool
@@ -46,10 +47,9 @@ from ..db import tables
 from ..db.tables import GROUP_CHANGE, PARALLEL_BEFORE, PARALLEL_REQUEST
 from . import sections
 
-ROLE = "role"                   # a channel's role, as the platform records it: {role, private} (`get_hidden_sessions`)
-GROUP = "group"                 # a channel's group, as the platform records it: {group, ...} (`get_hidden_sessions`); each
-                                # record an id of its own, naming its channel: a read returns an id once, where it
-                                # was first stored, whatever its channel
+# ROLE: a channel's role, as the agent layer records it: {role, private} (`get_hidden_sessions`); GROUP: a channel's
+# group, as it records it: {group, ...} (`get_hidden_sessions`), each record an id of its own, naming its channel: a
+# read returns an id once, where it was first stored, whatever its channel (the catalog's; the policy's `reads`)
 ALONE = "self:"                 # a group of one: an actor on its own (the platform's `self:<channel>`)
 OPENING_CHARS = 600             # how far into a message its opening is looked for, past a harness's wrapper (`is_user_request`)
 
@@ -212,7 +212,7 @@ class ParallelSessions:
     def get_other_sessions_tasks(self, conn, types: TypeIds, channel_id,
                     stopped: Callable[[], bool] = lambda: False) -> Tuple[List, Dict]:
         """(the other channels' tasks, located in their turns; those turns, by channel): each channel's whole history
-        read, so seconds in a big gatherer -- cut short, with what was found so far, once `stopped` (the harness hung
+        read, so seconds in a big group -- cut short, with what was found so far, once `stopped` (the harness hung
         up on the call: `Read.stopped`)."""
         tasks_found, turns_by_channel, hidden = [], {}, self.get_hidden_sessions(conn, types, channel_id)
         for other in tables.get_channels_with_tasks(conn):

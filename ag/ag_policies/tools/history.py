@@ -8,7 +8,7 @@ serving one objective, as segmentation found it.
 
 A task is kept by ROW range (`first_row`..`last_row`), not turn number, so it
 stays put if rows are added before it later (e.g. a history loaded into the
-no-channel pool of a gatherer already running). Turn numbers are derived from
+no-channel pool of a group already running). Turn numbers are derived from
 the rows whenever a history is loaded (`tasks.locate`).
 
 Every load here is by the ids of the types a policy's groups name: nothing

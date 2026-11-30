@@ -30,7 +30,7 @@ def arity(fn) -> int:
 def call(fn, *args):
     """`fn` called with the first of `args` it takes positionally: all of
     them if it takes *args, none if it takes none. So a factory can take
-    the gatherer or not."""
+    the group or not."""
     try:
         params = list(inspect.signature(fn).parameters.values())
     except (TypeError, ValueError):                    # a builtin without a signature: give it all

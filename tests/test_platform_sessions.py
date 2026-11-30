@@ -802,7 +802,7 @@ class ChatTerminalTest(SessionsBase):
             got = sqlite3.connect(db)
             got.row_factory = sqlite3.Row
             return got
-        with unittest.mock.patch.object(store, "gatherer", side_effect=opened):
+        with unittest.mock.patch.object(store, "group_db", side_effect=opened):
             self.assertFalse(t.began())                           # no call yet
             called("turn", t.prompted - 5)                               # one of before it started
             called("other", t.prompted + 0.5)                            # a side call is no turn's
@@ -1476,17 +1476,17 @@ class GathererTest(SessionsBase):
         self.chat("headless")
 
     def test_a_new_gatherer_is_made_by_ag_and_listed_with_no_actors(self):
-        self.assertEqual(sessions.new_gatherer("fresh"), {"name": "fresh"})
+        self.assertEqual(sessions.new_group("fresh"), {"name": "fresh"})
         g = next(x for x in view_home.home([])["gatherers"] if x["name"] == "fresh")
         self.assertEqual((g["policy"], g["agents"]), ("proactive_context_manager", []))
-        with open(os.path.join(platform_home.gatherer_dir("fresh"), "gatherer.toml")) as fh:
+        with open(os.path.join(platform_home.group_dir("fresh"), "gatherer.toml")) as fh:
             self.assertIn('pollers = ["file_changes"]', fh.read())       # [pollers] default
 
     def test_what_it_refuses(self):
-        sessions.new_gatherer("fresh")
+        sessions.new_group("fresh")
         for name in ("fresh", "a b", "", "../x"):
             with self.assertRaises(sessions.SessionError):
-                sessions.new_gatherer(name)
+                sessions.new_group(name)
 
 
 class AvailableTest(SessionsBase):

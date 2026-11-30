@@ -154,7 +154,7 @@ class FakeSideGroupsTest(unittest.TestCase):
         self.assertEqual(self.rows("saved"), [("a", "c1")])                 # the application's own: left to it
 
     def test_a_split_tells_of_the_group_made_before_what_moved_into_it(self):
-        with unittest.mock.patch.object(groups.sessions, "new_gatherer", side_effect=self.made):
+        with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made):
             got = self.changes.split("a", ["c1"], "Work: notes")
         made, moved = self.fake.told
         self.assertEqual(made, GroupMade(group="Work_notes", title="Work: notes"))
@@ -204,27 +204,29 @@ class FakeSideCoordinationTest(test_platform_coordination.CoordinationBase):
     def setUp(self):
         super().setUp()
         self.fake = FakeApplication(self.s)
-        self.crew = coordination.Coordination(self.s, watch=False, application=self.fake, records=view_actors.Records())
+        self.coordination = coordination.Coordination(self.s, watch=False, application=self.fake,
+                                                      records=view_actors.Records())
 
     def test_what_is_saved_is_read_of_the_application(self):
         self.fake.saved_marks["g"] = {self.b: "now"}
-        self.assertEqual({x["channel"]: x["saved"] for x in view_actors.listed(self.crew, self.a)["actors"]}, {self.a: False, self.b: True})
+        self.assertEqual({x["channel"]: x["saved"] for x in view_actors.listed(self.coordination, self.a)["actors"]},
+                         {self.a: False, self.b: True})
         self.assertEqual(saved.stored(), {})                                # nothing of the platform's own read
 
     def test_an_app_s_agent_is_started_by_it_and_its_refusal_said(self):
         self.fake.app_list = {"docwriter": App(name="docwriter", label="DocWriter", starts_agent=True),
                               "notes": App(name="notes", label="Notes", starts_agent=False)}
-        self.assertEqual(list(self.crew.starters()), ["docwriter"])
+        self.assertEqual(list(self.coordination.starters()), ["docwriter"])
         with unittest.mock.patch.object(coordination, '_name_it'):
-            got = self.crew.new(self.a, "Tighten it.", cwd=self.work, name="Paper", docwriter=True)
+            got = self.coordination.new(self.a, "Tighten it.", cwd=self.work, name="Paper", docwriter=True)
         self.assertEqual(self.fake.asked, [("docwriter", "g", self.work, "claude", None, "Paper")])
         self.assertEqual(got["docwriter"], {"key": "i1", "root": self.work})
         self.assertTrue(got["actor"]["docwriter"])                          # an app's actor, of an app it runs
         self.fake.refusal = "no directory /nope"
         with self.assertRaisesRegex(crew_reach.CoordinationError, "no DocWriter started: no directory /nope"):
-            self.crew.new(self.a, "Write.", cwd="/nope", docwriter=True)
+            self.coordination.new(self.a, "Write.", cwd="/nope", docwriter=True)
         with self.assertRaisesRegex(crew_reach.CoordinationError, "no app named notes here starts an agent"):
-            self.crew.new(self.a, "Write.", cwd=self.work, notes=True)    # no agent of its own
+            self.coordination.new(self.a, "Write.", cwd=self.work, notes=True)    # no agent of its own
 
 
 class RealSideTest(unittest.TestCase):
@@ -312,7 +314,7 @@ class RealSideTest(unittest.TestCase):
         folders.file("a", ["c1", "c3"], work)
         tid = tasks.add("a", "c1", ["c3"])
         seen.look([["a", "c1", 5.0], ["a", "c3", 6.0]])
-        with unittest.mock.patch.object(groups.sessions, "new_gatherer", side_effect=self.made):
+        with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made):
             got = self.changes.split("a", work)
         self.assertEqual(got["group"], "Work_notes")
         self.assertEqual(titles.stored(), {"Work_notes": "Work: notes"})

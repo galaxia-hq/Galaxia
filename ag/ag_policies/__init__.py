@@ -1,4 +1,4 @@
-"""Policies: each one a way of turning a gatherer's database into a context.
+"""Policies: each one a way of turning a group's database into a context.
 
     tools/          the toolkit every policy composes its context from: history,
                     segmentation, summaries, boundary checks, ranking, rendering,
@@ -14,13 +14,13 @@
 A policy imports ag.ag_interface -- the contract -- and nothing of the context
 manager's harness (ag.ag_harness): everything it works with is given to it.
 At construction, whichever of format, llm (with its default model), options,
-tokenizer, gatherers, jobs and log it takes; on each call, the gatherer's
+tokenizer, gatherers, jobs and log it takes; on each call, the group's
 store (ag.ag_interface.GathererStore), which holds what policies share -- the
 events, their types, the made items, the read log -- and gives a sqlite3
 connection's methods for the tables the policy keeps itself. Background work
 goes through `jobs` (ag.ag_interface.Jobs), which runs the policy's method of
 that name in another process. A policy knows events by their types alone:
-the event types it works from, grouped, resolved to the gatherer's ids.
+the event types it works from, grouped, resolved to the group's ids.
 
 To add a policy, add a package (here, or anywhere importable) with a
 ag.ag_interface.Policy subclass, and name it in the catalog of config.toml:

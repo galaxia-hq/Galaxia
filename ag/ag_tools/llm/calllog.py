@@ -1,10 +1,10 @@
 """One JSON file per model call, for any LLM implementation: purpose, model,
 usage, duration, any error and the answer (first 20,000 characters) -- so a
 build can be priced and checked -- and, with `prompts`, the system text and the
-prompt, whole. A call made by a worker's job carries the job (`job`: its gatherer,
-job, id and properties, from JOB_ENV), so its cost can be put to the gatherer and
+prompt, whole. A call made by a worker's job carries the job (`job`: its group,
+job, id and properties, from JOB_ENV), so its cost can be put to the group and
 channel it was for. With `listeners` (the home's listeners/ folder), each record
-written is told to them as `llm` (ag/ag_tools/notify.py), for the job's gatherer and
+written is told to them as `llm` (ag/ag_tools/notify.py), for the job's group and
 properties."""
 
 import json

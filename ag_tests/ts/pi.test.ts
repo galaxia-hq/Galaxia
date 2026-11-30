@@ -113,3 +113,11 @@ test("each event's text is what the model reads, without pi's bookkeeping", () =
 		assert.ok(!json.includes(bookkeeping), bookkeeping);
 	}
 });
+
+test("a call of a tool that changes files says so (ACTION: edit), as the Python adaptors' do; no other call does", () => {
+	const edit = { type: "toolCall", id: "call_2", name: "edit", arguments: { path: "a.py", edits: [] } };
+	const write = { type: "toolCall", id: "call_3", name: "write", arguments: { path: "b.py", content: "x" } };
+	const events = toEvents([assistant([edit]), assistant([write]), assistant([CALL]), assistant([CALL2]), user("hi")]);
+	assert.deepEqual(events.map((e) => e.properties ?? null),
+		[{ action: "edit" }, { action: "edit" }, null, null, null]);
+});

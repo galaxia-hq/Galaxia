@@ -2,11 +2,11 @@
 is run as a command (the context code's, launch.py's `home_command`). Read (`read`: AgentAPI's `config`) and written here, as the
 application's Settings page shows and edits them through AgentAPI:
 
-    [policies.llm]      the Gatherer's model: set through `ag model`, as from the command line (`set_model`: AgentAPI's
+    [policies.llm]      the context model: set through `ag model`, as from the command line (`set_model`: AgentAPI's
                         `set_model`)
-    [policies] default  the policy a new gatherer gets       (`set_defaults`: AgentAPI's `set_defaults`)
-    [pollers] default   the pollers a new gatherer gets
-    [cli] gatherer      the gatherer `ag <harness>` files into when none is named
+    [policies] default  the policy a new group gets       (`set_defaults`: AgentAPI's `set_defaults`)
+    [pollers] default   the pollers a new group gets
+    [cli] group      the group `ag <harness>` files into when none is named
     the rest            the catalog of policies and pollers, and each harness's launcher: shown,
                         and edited as the file itself      (`save_text`: AgentAPI's `save_config`)
 
@@ -26,7 +26,7 @@ from galaxia.agents.store import home
 
 #: The environment variables that override the model's settings in the file, for the processes that have them.
 LLM_ENV = (("AG_LLM_MODEL", "model"), ("AG_LLM_URL", "api_base"), ("AG_LLM_KEY", "key"))
-GATHERER_NAME = re.compile(r"[A-Za-z0-9._-]+")      # the gatherer names ag takes, as its own command checks them
+GROUP_NAME = re.compile(r"[A-Za-z0-9._-]+")      # the group names ag takes, as its own command checks them
 
 
 class ConfigError(ValueError):
@@ -35,7 +35,7 @@ class ConfigError(ValueError):
 
 
 class BadSetting(ConfigError):
-    """What was asked is not a setting ag takes: a policy or poller it does not have, a gatherer's name it would not
+    """What was asked is not a setting ag takes: a policy or poller it does not have, a group's name it would not
     take, a text that does not parse."""
 
 
@@ -154,7 +154,7 @@ def _write(text: str, version: str) -> None:
 
 
 def set_defaults(version: str, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
-                 gatherer: Optional[str] = None) -> Dict[str, Any]:
+                 group: Optional[str] = None) -> Dict[str, Any]:
     """[policies] default, [pollers] default, [cli] gatherer: each given set, the rest of the file kept."""
     if _text() is None:
         raise ConfigError("there is no config.toml yet. Set the model first or run ag once.")
@@ -169,11 +169,11 @@ def set_defaults(version: str, policy: Optional[str] = None, pollers: Optional[L
         if unknown:
             raise BadSetting(f"no poller {', '.join(unknown)} among [pollers.available]")
         text = set_key(text, "pollers", "default", list(pollers))
-    if gatherer is not None:
-        gatherer = gatherer.strip()
-        if gatherer != "." and not GATHERER_NAME.fullmatch(gatherer):
+    if group is not None:
+        group = group.strip()
+        if group != "." and not GROUP_NAME.fullmatch(group):
             raise BadSetting("a gatherer name can only contain letters, digits, '.', '_' and '-' (or \".\" for one per session)")
-        text = set_key(text, "cli", "gatherer", gatherer)
+        text = set_key(text, "cli", "gatherer", group)
     _write(text, version)
     return read()
 

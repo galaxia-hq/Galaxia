@@ -573,8 +573,8 @@ class Calls:
         return self._call("stored_events", {"group": group, "rows": rows})
 
     def group_names(self) -> List[str]:
-        """The home's groups, by name (the store's groups.py `gatherer_names`): each with a log or a config of its own,
-        but those merged into another."""
+        """The home's groups, by name (the store's groups.py `group_names`): each with a log or a config of its own, but
+        those merged into another."""
         return self._call("group_names", {})
 
     def has_calls(self, agent: AgentId, *, group: str) -> bool:

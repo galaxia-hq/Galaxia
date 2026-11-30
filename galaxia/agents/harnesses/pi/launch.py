@@ -8,7 +8,7 @@ project's .pi/settings.json), pi loads the extension itself and `-e` is left
 out, so it is not loaded twice; pi without ag then runs the context manager
 too (`pi remove <this clone>` undoes that).
 
-The gatherer is given by the extension's own flag, `--ag-gatherer NAME`.
+The group is given by the extension's own flag, `--ag-gatherer NAME`.
 pi's own package commands (install, remove, update, list, config) run as
 they are.
 """
@@ -54,13 +54,13 @@ def installed_in(cwd: str, env: Dict[str, str]) -> Optional[str]:
 
 
 def argv(command: List[str], args: List[str], cwd: str, env: Dict[str, str],
-         gatherer: Optional[str] = None) -> List[str]:
+         group: Optional[str] = None) -> List[str]:
     """pi's command: the extension by -e (unless pi's settings install it), the
-    gatherer by the extension's own --ag-gatherer."""
+    group by the extension's own --ag-group."""
     if args and args[0] in COMMANDS:
         return [*command, *args]
     extension = [] if installed_in(cwd, env) else ["-e", EXTENSION]
-    return [*command, *extension, *(["--ag-gatherer", gatherer] if gatherer else []), *args]
+    return [*command, *extension, *(["--ag-gatherer", group] if group else []), *args]
 
 
 def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
@@ -70,7 +70,7 @@ def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
         if where:
             notes.append(f"the extension is installed by {where}; pi loads it itself")
     env = {**run.env, "AG_ADAPTOR": run.adaptor} if run.adaptor else run.env      # setup.ts loads it
-    return Launch(argv(run.command, run.args, run.cwd, run.env, run.gatherer), env, notes)
+    return Launch(argv(run.command, run.args, run.cwd, run.env, run.group), env, notes)
 
 
 def describe(settings: Dict[str, Any], env: Dict[str, str]) -> List[str]:

@@ -58,7 +58,7 @@ def builds(conn, group: str, agent: Optional[str]) -> Dict[str, dict]:
 
 def tasks(group: str, agent: Optional[str] = None) -> Dict[str, Any]:
     """{tasks, builds} (module doc)."""
-    conn = store.gatherer(group)
+    conn = store.group_db(group)
     if conn is None:
         return {"tasks": [], "builds": {}}
     try:

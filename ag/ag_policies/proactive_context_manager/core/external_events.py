@@ -24,8 +24,8 @@ import re
 from datetime import datetime, timezone
 from typing import Dict, List, Tuple
 
-from galaxia.agents import harnesses
 from ag.ag_interface import event_text
+from ag.ag_interface.event_types import ACTION, ACTION_EDIT
 from ag.ag_interface.policy import TypeIds
 from ag.ag_policies.tools import history
 from ag.ag_policies.tools.cwd import cwd_of, same_place
@@ -46,26 +46,21 @@ WRITE = re.compile(
     r"|\.write\(|writelines|write_text\(|to_csv\(|\.dump\(|shutil\.(?:copy|move)")
 # `>` alone also matches 2>/dev/null or `x > 5` in a script: a redirect only counts when the file follows it.
 
-# A harness's own file-editing tool (harness_kit's `edit_tools`, every harness's: Claude Code's Edit, Write, MultiEdit,
-# NotebookEdit; agy's write_file, edit_file; pi's and opencode's edit, write), as a tool call's text shows it:
-# `Name({...})`. It writes the file its path argument names, and only that one.
-def get_edit_patterns() -> Tuple["re.Pattern", "re.Pattern"]:
-    """(the call of an editing tool, the path argument it names) for every harness harness_kit knows now."""
-    names = sorted({name for harness in harnesses.HARNESSES.values() for name in harness.edit_tools},
-                   key=lambda name: (-len(name), name))
-    keys = sorted({key for harness in harnesses.HARNESSES.values() for key in harness.edit_tools.values()},
-                  key=lambda key: (-len(key), key))
-    return (re.compile(r"(?:" + "|".join(map(re.escape, names)) + r")\("),
-            re.compile(r'"(?:' + "|".join(map(re.escape, keys)) + r')"\s*:\s*"((?:[^"\\]|\\.)*)"'))
+# A harness's own file-editing tool -- a tool call whose `action` property is ACTION_EDIT, as its adaptor read it by
+# its harness's rules (Claude Code's Edit, Write, MultiEdit, NotebookEdit; agy's write_file, edit_file; pi's and opencode's
+# edit, write) -- as its text shows it, `Name({...})`, writes the file its path argument names, and only that one: the
+# argument by its key, the harnesses' editing tools' (EDIT_PATH).
+EDIT_PATH = re.compile(r'"(?:notebook_path|file_path|filePath|Path|path)"\s*:\s*"((?:[^"\\]|\\.)*)"')
 
 
-def is_file_written(call_text: str, subject: str, cwd=None) -> bool:
-    """Whether a tool call that names `subject` could have written it: a harness's editing tool
-    whose path is the subject (`get_edit_patterns`), a redirect INTO it, an in-place editor, a move/copy/
-    remove, an apply_patch, or a script that opens something for writing. Unclear means no."""
-    edit_tool, edit_path = get_edit_patterns()
-    if edit_tool.match(call_text):
-        return any(is_file_mentioned(path, subject, cwd) for path in edit_path.findall(call_text))
+def is_file_written(call_text: str, subject: str, cwd=None, action=None) -> bool:
+    """Whether a tool call that names `subject` could have written it: a harness's editing tool (`action`
+    ACTION_EDIT) whose path is the subject (EDIT_PATH), a redirect INTO it, an in-place editor, a move/copy/remove, an
+    apply_patch, or a script that opens something for writing. Unclear means no."""
+    if action == ACTION_EDIT:
+        paths = EDIT_PATH.findall(call_text)
+        if paths:                                       # (an editing tool with no path argument -- apply_patch: below)
+            return any(is_file_mentioned(path, subject, cwd) for path in paths)
     for match in WRITE.finditer(call_text):
         if match.group(0).startswith(">"):                      # a redirect: only into the subject itself
             if re.match(r">>?\s*['\"\\]*[^\s'\"\\]*" + re.escape(subject), call_text[match.start():]):
@@ -168,7 +163,7 @@ class ExternalEvents(ParallelSessions):
         updates = self.get_visible_events(conn, types, channel_id, verbatim_start, ENVIRONMENT_UPDATE)
         if not updates:
             return []
-        texts = [(row.row_id, row.type.id, event_text(row)) for row in verbatim]
+        texts = [(row.row_id, row.type.id, event_text(row), row.properties.get(ACTION)) for row in verbatim]
         calls = types.of(TOOL_CALL)
         noticed: Dict[str, Tuple[int, int]] = {}              # subject -> (its last notice's update row, batch start)
         polls: Dict[int, dict] = {}                          # batch start -> {subject: (row id, subject, payload, repeat)}
@@ -186,7 +181,7 @@ class ExternalEvents(ParallelSessions):
                 continue
             after = previous_notice[0] if previous_notice else 0
             if not any(after < row < update.row_id and type_id in calls and is_file_mentioned(text, subject, cwd)
-                       for row, type_id, text in texts):
+                       for row, type_id, text, _ in texts):
                 continue                                     # not seen, or not again since its notice
             if self.is_own_change(texts, types, start, update.row_id, subject, cwd):
                 continue                                     # the agent's own doing
@@ -227,5 +222,5 @@ class ExternalEvents(ParallelSessions):
         written it (`is_file_written`). A call that only read the file, or an output that shows it, does not
         hide someone else's change."""
         calls = types.of(TOOL_CALL)
-        return any(start < row < row_id and type_id in calls and is_file_mentioned(text, subject, cwd) and is_file_written(text, subject, cwd)
-                   for row, type_id, text in texts)
+        return any(start < row < row_id and type_id in calls and is_file_mentioned(text, subject, cwd)
+                   and is_file_written(text, subject, cwd, action) for row, type_id, text, action in texts)

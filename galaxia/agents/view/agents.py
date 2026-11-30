@@ -45,9 +45,9 @@ def session(registry, agent: AgentId) -> Dict[str, Any]:
 
 
 def group_names() -> List[str]:
-    """The home's groups, by name (groups.py's `gatherer_names`): each with a log or a config of its own, but those
+    """The home's groups, by name (groups.py's `group_names`): each with a log or a config of its own, but those
     merged into another."""
-    return store_groups.gatherer_names()
+    return store_groups.group_names()
 
 
 def has_calls(group: str, agent: AgentId) -> bool:
@@ -119,11 +119,11 @@ def harness_info() -> Dict[str, dict]:
     return _HARNESS_INFO
 
 
-def has_conversation(gatherer: str, channel: str) -> bool:
+def has_conversation(group: str, channel: str) -> bool:
     """Whether `gatherer` holds a conversation of the agent `channel`: a model call of it (`_reads`), or an event of its
     conversation. What it was only told (TOLD: an app's notes of what the user does in it, written before its first
     call) and the records of it (its name, its app attached) are none. sqlite3.Error: the database could not be read."""
-    conn = store.gatherer(gatherer)
+    conn = store.group_db(group)
     if conn is None:
         return False
     try:
@@ -208,7 +208,7 @@ def agents_of(conn, now: float, only: Optional[set] = None) -> List[dict]:
         a["name"] = names.get(ch)
         # its latest activity: its newest call or answer, not a side call's events; its newest event only where it has
         # neither (a harness whose calls ag does not see). One with an answer and no call -- its read log left behind by
-        # `ag home merge`, which copies a gatherer's events alone -- is active as of that answer, not of what was stored
+        # `ag home merge`, which copies a group's events alone -- is active as of that answer, not of what was stored
         # after it (the answer's own events, an app's note), so a reader who looked at it since sees it not Finished
         a["last"] = max(a["last_read"] or 0, answered.get(ch) or 0) or (None if a["reads"] else a["last_event"])
         a["building"] = ch in building
@@ -249,8 +249,8 @@ def _holders(conn, channel: Optional[str] = None) -> Dict[str, dict]:
             for ch, pid, started, by, opened in rows if recorded.alive(pid, started) is not False}
 
 
-def app_records(conn, gatherer: Optional[str], types: Sequence[str]) -> List[dict]:
-    """The records of `types` (some of APP_RECORDS) the app host kept of the gatherer's app instances, oldest first:
+def app_records(conn, group: Optional[str], types: Sequence[str]) -> List[dict]:
+    """The records of `types` (some of APP_RECORDS) the app host kept of the group's app instances, oldest first:
     each {type, app, instance, payload} -- the payload as JSON read, None where it is no object. What the application
     reads an instance's state from, as `_status` reads an agent's from its facts: its notifications, sent and not
     settled since, its instance not closed (application_layer/server/views/home.py's `open_notices`). Read by type (its index):
@@ -258,7 +258,7 @@ def app_records(conn, gatherer: Optional[str], types: Sequence[str]) -> List[dic
     types."""
     if not types or agent_log.CHANNEL not in agent_log.columns(conn, "events") or not {"p_app", "p_instance"} <= agent_log.columns(conn, "events"):
         return []
-    mine = _instances_of(conn, gatherer) if gatherer is not None and paths.merged() else None
+    mine = _instances_of(conn, group) if group is not None and paths.merged() else None
     kinds = tuple(types)
     rows = conn.execute(f"SELECT t.name, e.p_app, e.p_instance, e.payload_json FROM events e JOIN event_types t "
                         f"ON t.event_type_id = e.event_type_id WHERE t.name IN ({', '.join('?' * len(kinds))}) "
@@ -267,10 +267,10 @@ def app_records(conn, gatherer: Optional[str], types: Sequence[str]) -> List[dic
             for kind, app, instance, raw in rows if mine is None or instance in mine]
 
 
-def _instances_of(conn, gatherer: str) -> set:
+def _instances_of(conn, group: str) -> set:
     """The app instances in `gatherer` now, by id (placement.py's `apps`): opened in it, or moved to it since -- as the
     app host reads them, so a notification is listed in the group that lists its app."""
-    return placement.of(conn).instances(gatherer)
+    return placement.of(conn).instances(group)
 
 
 def names_of(conn, tables: set) -> Dict[str, dict]:

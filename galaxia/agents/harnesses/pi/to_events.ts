@@ -21,13 +21,11 @@
 
 import { contentId, type Event, isObject } from "../../../../ag/integrations/tools/ag_connection/protocol.ts";
 
-// The event types the policies expect: the standard five, and the model's own reasoning.
-export const USER_MESSAGE = "user_message";
-export const AGENT_MESSAGE = "agent_message";
-export const TOOL_CALL = "tool_call";
-export const TOOL_OUTPUT = "tool_output";
-export const CONTEXT = "context";
-export const AGENT_REASONING = "agent_reasoning";
+// The event types the policies expect -- the conversation's, the agent layer's (its catalog's generated copy) -- and
+// the property a call of a tool that changes files carries (ACTION: ACTION_EDIT), as the harnesses' Python adaptors
+// set it: what a policy tells an agent's own changes by.
+import { ACTION, ACTION_EDIT, AGENT_MESSAGE, AGENT_REASONING, CONTEXT, TOOL_CALL, TOOL_OUTPUT, USER_MESSAGE } from "../event_types.gen.ts";
+export { AGENT_MESSAGE, AGENT_REASONING, CONTEXT, TOOL_CALL, TOOL_OUTPUT, USER_MESSAGE };
 
 /** A message's role -> its event type; an assistant piece is typed by its block. pi's own messages are CONTEXT. */
 export const ROLE_TYPES: Record<string, string> = {
@@ -39,6 +37,8 @@ export const ROLE_TYPES: Record<string, string> = {
 	branchSummary: CONTEXT,
 };
 export const BLOCK_TYPES: Record<string, string> = { text: AGENT_MESSAGE, thinking: AGENT_REASONING, toolCall: TOOL_CALL };
+/** pi's tools that change files (its harness class's `edit_tools`, facts.py). */
+export const EDIT_TOOLS: ReadonlySet<string> = new Set(["edit", "write"]);
 
 export type Message = Record<string, any>;
 
@@ -132,6 +132,10 @@ export function event(item: Message): Event {
 	if (text !== undefined) out.text = text;
 	const blocks = isObject(item) && item.role === "assistant" ? item.content : undefined;
 	if (Array.isArray(blocks) && blocks.length === 1 && isObject(blocks[0]) && blocks[0].type === "thinking") out.tokens = 0;
+	if (out.type === TOOL_CALL && Array.isArray(blocks)
+		&& blocks.some((b) => isObject(b) && b.type === "toolCall" && EDIT_TOOLS.has(String(b.name)))) {
+		out.properties = { [ACTION]: ACTION_EDIT };
+	}
 	return out;
 }
 

@@ -248,7 +248,7 @@ class TransitionalTest(unittest.TestCase):
 
     def test_each_answers_as_today_s_code_does(self):
         api = here()
-        with unittest.mock.patch.object(store_groups, 'gatherer_names', return_value=["g", "h"]):
+        with unittest.mock.patch.object(store_groups, 'group_names', return_value=["g", "h"]):
             self.assertEqual(api.group_names(), ["g", "h"])
         with unittest.mock.patch.object(store_groups, "runs_under", lambda g: "a" if g == "self:c1" else g):
             self.assertEqual((api.runs_under("self:c1"), api.runs_under("g")), ("a", "g"))

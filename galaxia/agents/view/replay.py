@@ -76,11 +76,11 @@ def now_listed(group: Optional[str] = None) -> Dict[str, Any]:
     codes: Dict[str, int] = collections.Counter()
     stored = sessions.stored()
     merged = home.merged()
-    for name in store_groups.gatherer_names() + placement.alone_names():
+    for name in store_groups.group_names() + placement.alone_names():
         if group is not None and name != group:
             continue
         try:
-            agents = view_home.gatherer_actors(name, stored, given)
+            agents = view_home.group_agents(name, stored, given)
         except sqlite3.Error as exc:
             print(f"replay: {name} not read: {exc}", file=sys.stderr)
             continue

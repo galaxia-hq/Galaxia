@@ -1,19 +1,19 @@
 """Knowing when the home changed, the moment it does: what `/api/stream` waits on.
 
-    Hub        the open streams, each watching a gatherer's channel (and the home); `ring` marks
+    Hub        the open streams, each watching a group's channel (and the home); `ring` marks
                the ones a change concerns and wakes them, counts it (`version`: the home one read
                serves every stream until the next), and tells what changed (`on_change`: the
                actors kept between reads of the home, home.py's `Kept`)
     LogFollower  the log service's `follow` (galaxia/core/log/service.py), where the home runs one: each
                commit's new events, revived, withdrawn and counted rung on the hub as "events" and "counts" of
-               the gatherer their writer named, as the doorbell rang them before
+               the group their writer named, as the doorbell rang them before
     Listener   ag's notifications: a Unix datagram socket in <home>/listeners/, which ag sends
                one JSON message to after each write it commits -- {"gatherer", "what",
                "properties": {"channel"}, "row"} (ag/ag_tools/notify.py) -- rung on the hub. Under a
                log service, the writes that are not events' alone (until step 21): a read logged
                ("read"), its counts, a session claimed ("open"), the policy's builds, tasks and
-               boundary checks, the Gatherer's model calls ("llm"); and an older writer's
-    Fallback   every FALLBACK_SECONDS, the size and time of each gatherer's context.db and
+               boundary checks, the context model calls ("llm"); and an older writer's
+    Fallback   every FALLBACK_SECONDS, the size and time of each group's context.db and
                its -wal, and of the call log: rung on a change. It covers a writer that sends
                nothing (an older ag; Windows, which has no Unix datagram sockets) and a lost message;
                and every RECORD_SECONDS, each actor whose failed call would count as given up by now, with
@@ -37,26 +37,26 @@ from galaxia.utils.processes import recorded
 FALLBACK_SECONDS = 5.0
 RECORD_SECONDS = 1.0
 PROCESS_SECONDS = 2.0
-HEARD_SECONDS = 2 * FALLBACK_SECONDS   # a gatherer ag told of a change this lately: its files' change was told of
-_WAKES: Dict[Tuple[str, str], float] = {}           # (gatherer, channel) -> when to ring it
-_RUNNING: Dict[Tuple[str, str], tuple] = {}         # (gatherer, channel) -> its process seen running: (pid, started)
+HEARD_SECONDS = 2 * FALLBACK_SECONDS   # a group ag told of a change this lately: its files' change was told of
+_WAKES: Dict[Tuple[str, str], float] = {}           # (group, channel) -> when to ring it
+_RUNNING: Dict[Tuple[str, str], tuple] = {}         # (group, channel) -> its process seen running: (pid, started)
 _RECORDS_LOCK = threading.Lock()
 LISTENERS = "listeners"         # the folder in the home ag sends to
 
 
-def gatherer_key(gatherer: Optional[str]) -> str:
+def group_key(group: Optional[str]) -> str:
     """The gatherer's directory name, as ag names it (a message names the gatherer as ag was given it)."""
-    return os.path.basename(home.gatherer_dir(gatherer or ""))
+    return os.path.basename(home.group_dir(group or ""))
 
 
 class Watch:
     """One open stream: what it shows -- the home, the actor picked (`gatherer`, `channel`), and the page's
-    other actors (`also`: [(gatherer, channel)], its other panes) -- and what has changed since it last looked."""
+    other actors (`also`: [(group, channel)], its other panes) -- and what has changed since it last looked."""
 
-    def __init__(self, gatherer: Optional[str], channel: Optional[str], also=()):
-        self.gatherer = gatherer_key(gatherer) if gatherer else None
+    def __init__(self, group: Optional[str], channel: Optional[str], also=()):
+        self.group = group_key(group) if group else None
         self.channel = channel
-        self.also = [(gatherer_key(g), c) for g, c in also]
+        self.also = [(group_key(g), c) for g, c in also]
         self.wake = threading.Event()
         self.home = self.agent = True               # a new stream sends them all at once
         self.others = set(range(len(self.also)))
@@ -75,17 +75,17 @@ class Hub:
         self.lock = threading.Lock()
         self.watches = set()
         self.on_llm: Optional[Callable[[], None]] = None     # the call log changed (the server's cache)
-        self.on_change: Optional[Callable[..., None]] = None   # an actor's data: (gatherer, channel, what, row)
+        self.on_change: Optional[Callable[..., None]] = None   # an actor's data: (group, channel, what, row)
         self.version = 0                                     # the home's changes rung: one more each
-        self.heard: Dict[str, float] = {}                    # gatherer -> when ag last told of a change of it
-        self.listeners: list = []                            # each told the gatherer of every change (`listen`)
+        self.heard: Dict[str, float] = {}                    # group -> when ag last told of a change of it
+        self.listeners: list = []                            # each told the group of every change (`listen`)
 
     def listen(self, fn: Callable[[Optional[str]], None]) -> None:
         """`fn(gatherer)` on every change rung (None: any gatherer): the apps' host follows its instances' events so."""
         self.listeners.append(fn)
 
-    def watch(self, gatherer: Optional[str], channel: Optional[str], also=()) -> Watch:
-        w = Watch(gatherer, channel, also)
+    def watch(self, group: Optional[str], channel: Optional[str], also=()) -> Watch:
+        w = Watch(group, channel, also)
         with self.lock:
             self.watches.add(w)
         return w
@@ -98,19 +98,20 @@ class Hub:
         """The actors the open streams show: {(gatherer, channel)}, the gatherer as ag names its directory."""
         with self.lock:
             watches = list(self.watches)
-        return {(w.gatherer, w.channel) for w in watches if w.gatherer and w.channel} | {a for w in watches for a in w.also}
+        return {(w.group, w.channel) for w in watches if w.group and w.channel} | {a for w in watches for a in w.also}
 
-    def ring(self, gatherer: Optional[str], channel: Optional[str] = None, what: str = "", row: Optional[int] = None) -> None:
-        """Something of `gatherer` changed (None: unknown, every gatherer), for `channel` (None:
+    def ring(self, group: Optional[str], channel: Optional[str] = None, what: str = "",
+             row: Optional[int] = None) -> None:
+        """Something of `gatherer` changed (None: unknown, every group), for `channel` (None:
         unknown, every channel): every stream's home, and the streams watching it. `what` "llm": the
         call log, which the home does not show; "list": a change no actor need be read again for -- what
         the home shows besides its actors' data (sessions started here, what the reader hid or saved);
-        "file": the gatherer's files changed (the Fallback's) -- told of already, if ag told of a change of
+        "file": the group's files changed (the Fallback's) -- told of already, if ag told of a change of
         it lately, with the channel; else what ag wrote (ag/ag_tools/notify.py's, with its `row`), or "" (the
         platform's)."""
         if what == "llm" and self.on_llm:
             self.on_llm()
-        g = gatherer_key(gatherer) if gatherer else None
+        g = group_key(group) if group else None
         concerns = lambda wg, wc: (g is None or g == wg) and (channel is None or channel == wc)   # noqa: E731
         now = time.time()
         if g and what not in ("", "file", "llm", "list"):
@@ -127,7 +128,7 @@ class Hub:
                 self.version += 1
         for w in watches:
             w.home = True
-            if w.gatherer is not None and concerns(w.gatherer, w.channel):
+            if w.group is not None and concerns(w.group, w.channel):
                 w.agent = True
             w.others.update(i for i, (wg, wc) in enumerate(w.also) if concerns(wg, wc))
             w.wake.set()
@@ -135,7 +136,7 @@ class Hub:
 
 class LogFollower:
     """The log service's feed (module doc), rung on `hub` from a thread of its own until `close()`; each time it follows
-    again (the service restarted), every gatherer rung once: what was written meanwhile is read. `ok`: whether the
+    again (the service restarted), every group rung once: what was written meanwhile is read. `ok`: whether the
     home names a log service to follow (GALAXIA_LOG_SOCKET)."""
 
     def __init__(self, hub: Hub, path: Optional[str] = None):
@@ -151,14 +152,14 @@ class LogFollower:
             self.lost = False
             self.hub.ring(None)                          # followed again: whatever was written meanwhile
         tag = c.get("tag") if isinstance(c.get("tag"), dict) else {}
-        gatherer = tag.get("gatherer") if isinstance(tag.get("gatherer"), str) else None
+        group = tag.get("gatherer") if isinstance(tag.get("gatherer"), str) else None
         props = c.get("properties") if isinstance(c.get("properties"), dict) else {}
         channel = props.get("channel") if isinstance(props.get("channel"), str) else None
         kind = c.get("kind")
         if kind in ("rows", "revived", "withdrawn"):
-            self.hub.ring(gatherer, channel, "events", c.get("row") if isinstance(c.get("row"), int) else None)
+            self.hub.ring(group, channel, "events", c.get("row") if isinstance(c.get("row"), int) else None)
         elif kind == "counts":
-            self.hub.ring(gatherer, channel, "counts")
+            self.hub.ring(group, channel, "counts")
 
     def _lost(self, why: str) -> None:
         self.lost = True
@@ -229,7 +230,7 @@ def _stat(path: str):
 
 
 def wake_at(found: Dict[Tuple[str, str], float]) -> None:
-    """The actors to ring at a time of their own, from now on in place of those before: {(gatherer, channel): when}
+    """The actors to ring at a time of their own, from now on in place of those before: {(group, channel): when}
     -- whose status changes then with nothing written (the reducer's `due`: a failed call given up, a turn gone
     stale)."""
     with _RECORDS_LOCK:
@@ -238,7 +239,7 @@ def wake_at(found: Dict[Tuple[str, str], float]) -> None:
 
 
 def watch_processes(found: Dict[Tuple[str, str], tuple]) -> None:
-    """The actors whose process the home saw running, from now on in place of those before: {(gatherer, channel): (pid,
+    """The actors whose process the home saw running, from now on in place of those before: {(group, channel): (pid,
     started)} -- rung once it has ended (galaxia/utils/processes/recorded.py's `alive` False), which nothing writes of."""
     with _RECORDS_LOCK:
         _RUNNING.clear()
@@ -248,7 +249,7 @@ def watch_processes(found: Dict[Tuple[str, str], tuple]) -> None:
 def files() -> dict:
     """What the fallback compares: {gatherer: (context.db's, its -wal's)}, and the call log's folder."""
     seen = {}
-    root = home.gatherers_dir()
+    root = home.groups_dir()
     for name in sorted(os.listdir(root)) if os.path.isdir(root) else []:
         db = os.path.join(root, name, "context.db")
         seen[name] = (_stat(db), _stat(db + "-wal"))
@@ -281,8 +282,8 @@ class Fallback:
             due = [k for k, when in _WAKES.items() if when <= time.time()]
             for k in due:
                 del _WAKES[k]
-        for gatherer, channel in due:
-            self.hub.ring(gatherer, channel)
+        for group, channel in due:
+            self.hub.ring(group, channel)
 
     def check_processes(self) -> None:
         with _RECORDS_LOCK:
@@ -291,8 +292,8 @@ class Fallback:
         with _RECORDS_LOCK:
             for k in ended:
                 _RUNNING.pop(k, None)
-        for gatherer, channel in ended:
-            self.hub.ring(gatherer, channel)
+        for group, channel in ended:
+            self.hub.ring(group, channel)
 
     def _records(self) -> None:
         asked = 0.0

@@ -13,14 +13,14 @@ What it decides, by Antigravity's rules (galaxia/agents/harnesses/agy/facts.py):
                        conversation's name (by "antigravity") -- for the conversation whose own turn the same run
                        (`request.run`, the /r/<run>/ the launcher puts in the URL) sent last; with no run, or no
                        turn yet, not kept
-    gatherer       the request's label (/h/<label>/ in the URL agy was pointed at), each conversation a channel
+    group          the request's label (/h/<label>/ in the URL agy was pointed at), each conversation a channel
                    in it; without one, the conversation id, and the channel the conversation id too
     cwd            its system instruction's `Command Working Directory:`; agy states it only when it has a
                    workspace (none in a folder it does not trust yet), else the directory the run was
                    started in, as its launch kept it (launch.py's `keep`), else the `cwd` option
 
 Then one model call through routing (ag/integrations/tools/ag_orchestrator/call_ag.py) with Antigravity's adaptor
-(adaptor/adaptor.py, or the one named by the `adaptor` option), each gatherer with a context manager server of its
+(adaptor/adaptor.py, or the one named by the `adaptor` option), each group with a context manager server of its
 own (ag_orchestrator/ag_clients.py). None when the context manager could not answer, or its context is agy's contents as they
 were. Options (the hook server's --option): `adaptor`, `cwd`, and `files` ("on" or "off"), as codex's hook takes
 them.
@@ -30,7 +30,7 @@ Besides its turns:
     a subagent     its calls as they are, recorded on the session it works for (its caller's), the subagent a
                    background task of it (`task_started` by its caller's call's result, `task_ended` once its own
                    answer calls no tool, `task_started` "resumed" when it is called again)
-    a compaction   as codex's: the gatherer builds in its place (the server's `compaction`), and the call gets that
+    a compaction   as codex's: the group builds in its place (the server's `compaction`), and the call gets that
                    context read only, agy's request for a summary after it
     what it asks   and its background tasks, from the answers and the calls' new pieces (harness_kit's `derived`)
     its record     followed (session_files.py): a turn given up on an error, its name
@@ -242,14 +242,14 @@ class Told:
 
 
 ANSWERED = "antigravity_answered"   # the hook's key in the hook server's `request.state`: where a call's answer is kept
-FILES = "antigravity_files"         # the same, for what the answer's calls do to files: (gatherer, session, cwd, since)
+FILES = "antigravity_files"         # the same, for what the answer's calls do to files: (group, session, cwd, since)
 TITLE = "antigravity_title"         # the same, for a title call: (label, run, the call), its conversation known by its answer
-SUBAGENT_OF = "antigravity_subagent"   # the same, for a subagent's call: (gatherer, channel, the subagent)
+SUBAGENT_OF = "antigravity_subagent"   # the same, for a subagent's call: (group, channel, the subagent)
 NAME_CHARS = 120                    # the longest name kept
 
 
-def _print(gatherer: str, line: str) -> None:
-    print(f"[{gatherer}] {line}", flush=True)
+def _print(group: str, line: str) -> None:
+    print(f"[{group}] {line}", flush=True)
 
 
 class AntigravityContextManager(ProxyHook):
@@ -257,13 +257,13 @@ class AntigravityContextManager(ProxyHook):
 
     Args:
         cwd: the working directory when a request does not state one.
-        ag_clients: the server client per gatherer (`AgClients` of `ag_client.AgClient` by default).
+        ag_clients: the server client per group (`AgClients` of `ag_client.AgClient` by default).
         adaptor: the adaptor, or its class as "module:Class"; Antigravity's own by default.
         files: "on" (what each tool call did to files, found on disk) or "off".
         count: "on" (Gemini's counts of what each call holds, its Counter), "check" (only the count before
             sending, near the budget) or "off".
-        log: (gatherer, line) -> None, for what each model call came to.
-        factory, path: handed to each gatherer's server (`--factory`, `--path`), as the hook server's options say.
+        log: (group, line) -> None, for what each model call came to.
+        factory, path: handed to each group's server (`--factory`, `--path`), as the hook server's options say.
     """
     harness = Antigravity()
     ANSWERED, FILES = ANSWERED, FILES
@@ -274,7 +274,7 @@ class AntigravityContextManager(ProxyHook):
                  path: Optional[str] = None):
         args = (["--factory", factory] if factory else []) + \
             [x for p in (path.split(os.pathsep) if path else []) for x in ("--path", p)]
-        ag_clients = ag_clients or AgClients(lambda gatherer: AgClient("antigravity", args=args))
+        ag_clients = ag_clients or AgClients(lambda group: AgClient("antigravity", args=args))
         if files not in ("on", "off"):
             raise ValueError(f"files: {files!r}, not on or off")
         super().__init__(ag_clients, log)
@@ -284,7 +284,7 @@ class AntigravityContextManager(ProxyHook):
             raise ValueError(f"count: {count!r}, not on, check or off")
         self.counter = Counter(self.adaptor, enabled=count != "off", log=log)
         self.count_events = count == "on"
-        self.runs = {}                    # (label, run) -> (gatherer, session): the one whose own turn it sent last
+        self.runs = {}                    # (label, run) -> (group, session): the one whose own turn it sent last
         self.told = Told(home or os.environ.get("AG_HOME"))     # each run's instructions (launch.py's `keep`)
         self.callers: Dict[str, str] = {}                       # a subagent's conversation -> its caller's
         self.ended: Set[Tuple[str, str]] = set()                # (channel, subagent) whose turn ended: idle
@@ -305,33 +305,33 @@ class AntigravityContextManager(ProxyHook):
             return None
         session = call.session
         channel = self.channel_of(request, session)            # the platform's id for its own conversation (/a/)
-        gatherer = request.label if request.label else session
+        group = request.label if request.label else session
         if run:
-            self.runs[(request.label, run)] = (gatherer, channel)
+            self.runs[(request.label, run)] = (group, channel)
         told = self.told.of(run)
         if told:
             body = with_instructions(body, told)
         cwd = call.cwd or self.told.cwd(run) or self.cwd      # agy, given no workspace, names none (launch.py's `keep`)
         if call.kind == CallKind.COMPACTION:
-            self.following(request, gatherer, channel, call)
-            self.called(gatherer, channel, call)
-            return await self.compaction(request, gatherer, channel, body, cwd, call.history, call.own, told)
+            self.following(request, group, channel, call)
+            self.called(group, channel, call)
+            return await self.compaction(request, group, channel, body, cwd, call.history, call.own, told)
         items = self.harness.items(body["contents"])
         preamble = preamble_of({"systemInstruction": body.get("systemInstruction"), "tools": body.get("tools")})
-        messages, out = await self.turn(request, call, gatherer, channel, cwd, items, "contents", body, preamble, since,
+        messages, out = await self.turn(request, call, group, channel, cwd, items, "contents", body, preamble, since,
                                         run=run)
         if messages is None or messages == items:
             return body if told else None                 # nothing to change: agy's own bytes go through
         return dict(body, contents=messages)
 
-    def arrived(self, gatherer: str, channel: str, items: list) -> None:
+    def arrived(self, group: str, channel: str, items: list) -> None:
         # its last answer and what came after -- its calls' results, tasks' notices: what they say of its asks and tasks
-        self.derive(gatherer, channel, self.harness.read(items[answer_start(items):]), items, asks=False)
+        self.derive(group, channel, self.harness.read(items[answer_start(items):]), items, asks=False)
 
-    def kept(self, request, gatherer: str, channel: str, call, out: dict, stored) -> None:
+    def kept(self, request, group: str, channel: str, call, out: dict, stored) -> None:
         # its record followed (session_files.py) once the call is stored: agy makes it before its first call, so it is
-        # found at once -- and a new gatherer's database is made by that first call's insert, which another would race
-        self.following(request, gatherer, channel, call)
+        # found at once -- and a new group's database is made by that first call's insert, which another would race
+        self.following(request, group, channel, call)
 
     def subagent(self, request, call) -> None:
         """A subagent's call: as it is -- ag takes no part in its conversation, as in a Claude Code subagent's -- recorded
@@ -345,36 +345,36 @@ class AntigravityContextManager(ProxyHook):
         while root in self.callers and root not in seen:
             seen.add(root)
             root = self.callers[root]
-        gatherer, channel = (request.label if request.label else root), self.channel_of(request, root)
-        self.called(gatherer, channel, call)
+        group, channel = (request.label if request.label else root), self.channel_of(request, root)
+        self.called(group, channel, call)
         if agent and (channel, agent) in self.ended:
             self.ended.discard((channel, agent))
-            self.facts(gatherer, channel, [Fact(Facts.TASK_STARTED, f"{agent}.{time.time():.3f}", time.time(),
+            self.facts(group, channel, [Fact(Facts.TASK_STARTED, f"{agent}.{time.time():.3f}", time.time(),
                                                 {"task": agent, "kind": "agent", "how": "resumed", "label": None,
                                                  "output": None})])
         if agent and isinstance(getattr(request, "state", None), dict):
-            request.state[SUBAGENT_OF] = (gatherer, channel, agent)
+            request.state[SUBAGENT_OF] = (group, channel, agent)
         return None
 
-    async def compaction(self, request, gatherer: str, channel: str, body: dict, cwd: Optional[str], history: list,
+    async def compaction(self, request, group: str, channel: str, body: dict, cwd: Optional[str], history: list,
                          own: list, told: Optional[str]) -> Optional[dict]:
-        """A compaction call's body, as codex's: the gatherer built in agy's place (the server's `compaction`), its
+        """A compaction call's body, as codex's: the group built in agy's place (the server's `compaction`), its
         context read only, agy's request for a summary after it -- the summary agy goes on from, which ag does not
         store, holding the history itself (adaptor.py's `to_events`); agy's own call where there is none."""
-        new, note = await call_ag(self.ag_clients.client(gatherer), gatherer, {CHANNEL: channel}, cwd,
+        new, note = await call_ag(self.ag_clients.client(group), group, {CHANNEL: channel}, cwd,
                                   self.harness.items(history), self.adaptor, limit=getattr(request, "limit", None),
                                   op="compaction", process=getattr(request, "process", None),
                                   run=getattr(request, "run", None),
                                   preamble=preamble_of({"systemInstruction": body.get("systemInstruction"),
                                                         "tools": body.get("tools")}))
-        self.log(gatherer, f"[{channel}] compaction: {note}")
+        self.log(group, f"[{channel}] compaction: {note}")
         if new is None:
             return body if told else None
         return dict(body, contents=new + [dict(o) for o in own])
 
-    def facts(self, gatherer: str, channel: str, facts: list) -> None:
+    def facts(self, group: str, channel: str, facts: list) -> None:
         """Facts the hook knows itself, recorded in the background, beside the session's reads."""
-        self.keep(self.outbox.record(gatherer, channel, [derived(f) for f in facts], beside=True))
+        self.keep(self.outbox.record(group, channel, [derived(f) for f in facts], beside=True))
 
     async def side_answered(self, request, status: int, answer) -> bool:
         """A subagent's answer (`subagent`): one that calls no tool ends its turn -- its task ended until it is called
@@ -382,12 +382,12 @@ class AntigravityContextManager(ProxyHook):
         state = getattr(request, "state", None) or {}
         sub = state.get(SUBAGENT_OF)
         if sub is not None:
-            gatherer, channel, agent = sub
+            group, channel, agent = sub
             ok = status == 200 and isinstance(answer, dict) and not answer.get("error")
             reply = self.harness.read(self.harness.items(answer.get("output_items") or [])) if ok else []
             if ok and not any(p.kind == Kind.TOOL_CALL for p in reply):
                 self.ended.add((channel, agent))
-                self.facts(gatherer, channel, [Fact(Facts.TASK_ENDED, f"{agent}.{answer.get('response_id')}",
+                self.facts(group, channel, [Fact(Facts.TASK_ENDED, f"{agent}.{answer.get('response_id')}",
                                                     time.time(), {"task": agent, "kind": "agent", "status": "completed"})])
             return True
         return await self.titled(request, status, answer)

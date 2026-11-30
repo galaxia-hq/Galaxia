@@ -36,11 +36,10 @@ from typing import Optional
 from ag.integrations.tools.ag_orchestrator.adaptor import CHANNEL, AG, CWD, HarnessAdaptor
 
 
-USER_MESSAGE, AGENT_MESSAGE, TOOL_CALL, TOOL_OUTPUT, CONTEXT = (
-    "user_message", "agent_message", "tool_call", "tool_output", "context")
-AGENT_REASONING = "agent_reasoning"
-#: Every event type to_events makes, and nothing else.
-OUTPUTS = (USER_MESSAGE, AGENT_MESSAGE, TOOL_CALL, TOOL_OUTPUT, CONTEXT, AGENT_REASONING)
+from galaxia.agents.model.event_types import (AGENT_MESSAGE, AGENT_REASONING, CONTEXT,  # noqa: E402
+                                              CONVERSATION, TOOL_CALL, TOOL_OUTPUT, USER_MESSAGE)
+#: Every event type to_events makes, and nothing else: the conversation's (the agent layer's catalog).
+OUTPUTS = CONVERSATION
 #: Which event type each Kind of a piece becomes (the adaptor's `event_types`), as codex's: any other Kind -- agy's
 #: own system messages -- CONTEXT.
 EVENT_TYPES = {Kind.USER: USER_MESSAGE, Kind.USER_COMMAND: USER_MESSAGE, Kind.MID_TURN: USER_MESSAGE,
@@ -65,7 +64,7 @@ def item_id(item) -> str:
 def to_events(contents: list, event_types: Dict[str, str] = EVENT_TYPES) -> List[dict]:
     """The events agy's contents are, one per part, in order. `event_types`: which event type each Kind becomes
     (HarnessAdaptor's). The summary a compacted history opens with is left out, as codex's: it summarises the
-    context the gatherer gave agy for its compaction, and the gatherer holds that history itself."""
+    context the group gave agy for its compaction, and the group holds that history itself."""
     items = HARNESS.items(contents)
     out = []
     for item, part in zip(items, HARNESS.read(items)):

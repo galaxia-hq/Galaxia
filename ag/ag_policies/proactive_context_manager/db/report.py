@@ -1,4 +1,4 @@
-"""Looking at a gatherer from outside: what a bulk load built, what a read
+"""Looking at a group from outside: what a bulk load built, what a read
 adopted, what each read returned. Read-only; for drivers and measurements,
 not for a policy."""
 
@@ -16,7 +16,7 @@ def describe(conn, channel_id: Optional[str], groups: Optional[Groups] = None) -
     tokens (of the given groups; default the standard ones), tasks, the
     build's status and timing, the sections the channel's last read adopted
     (name, tokens), and the size of the context a read gets from them.
-    `conn` is the gatherer's store (ag.ag_interface.GathererStore), opened by the caller."""
+    `conn` is the group's store (ag.ag_interface.GathererStore), opened by the caller."""
     groups = groups or Groups()
     types = TypeIds.load(conn)
     rows = history.rows(conn, types, groups, channel_id)
@@ -50,7 +50,7 @@ def describe(conn, channel_id: Optional[str], groups: Optional[Groups] = None) -
 def reads(conn, channel_id: Optional[str]) -> list:
     """Every read the channel made, oldest first: when, the event it
     responded to (`row_id`), its basis (build), how many items and tokens it
-    returned, and how many of those were made. `conn`: the gatherer's store."""
+    returned, and how many of those were made. `conn`: the group's store."""
     out = []
     for read_id, read_at, row_id, basis in conn.execute(
             f"SELECT read_id, read_at, row_id, basis FROM _reads WHERE ifnull({property_column(channel.CHANNEL)}, '') = ? "

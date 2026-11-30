@@ -75,7 +75,7 @@ def _split(conn: sqlite3.Connection) -> None:
         conn.executemany("UPDATE sessions SET app = ?, app_instance = ?, role = NULL WHERE session_id = ?", moved)
 
 
-def _stays(conn: sqlite3.Connection, gatherer: str, to: str, actors: Sequence[str]) -> None:
+def _stays(conn: sqlite3.Connection, group: str, to: str, actors: Sequence[str]) -> None:
     """An agent moved to another group: its row as it was -- the move is the log's record (module doc)."""
 
 

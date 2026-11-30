@@ -2,7 +2,7 @@
 
 ag's settings are its config.toml, ag's file, read and written by the agent layer (galaxia/agents/runtime/config.py):
 read (`read`), its model set by `ag model`, run as the agent layer runs ag for its agents (`set_model`), a new
-gatherer's defaults set and the file saved as the reader edited it (`set_defaults`, `save_text`).
+group's defaults set and the file saved as the reader edited it (`set_defaults`, `save_text`).
 """
 
 import contextlib
@@ -33,7 +33,7 @@ class SettingsCalls:
 
     def config(self) -> Dict[str, Any]:
         """config.toml as the page shows it (config.py's `read`): its text and `version`, and what it says -- the
-        model ag's policies call, the policies and pollers there are and those a new gatherer gets, ag's [cli] -- with
+        model ag's policies call, the policies and pollers there are and those a new group gets, ag's [cli] -- with
         `error`, why it does not parse; `exists` False before ag first ran here."""
         return ag_config.read()
 
@@ -50,9 +50,9 @@ class SettingsCalls:
 
     def set_defaults(self, version: str, *, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
                      gatherer: Optional[str] = None) -> Dict[str, Any]:
-        """What a new gatherer gets -- [policies] default, [pollers] default -- and [cli] gatherer, each given set in
+        """(`gatherer`: AgentAPI's name for the group, its wire's until a protocol renames it.) What a new group gets -- [policies] default, [pollers] default -- and [cli] group, each given set in
         config.toml as it was read (`version`), the rest of the file kept: config.toml as `config` answers it. Invalid:
-        a policy or poller it does not have, a gatherer's name ag would not take. Refused: there is no config.toml yet,
+        a policy or poller it does not have, a group's name ag would not take. Refused: there is no config.toml yet,
         or it changed since it was read."""
         with _config_errors():
             return ag_config.set_defaults(version, policy, pollers, gatherer)

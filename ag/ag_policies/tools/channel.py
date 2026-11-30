@@ -1,4 +1,4 @@
-"""The policies' CHANNEL: one line of work in a gatherer -- a harness's thread,
+"""The policies' CHANNEL: one line of work in a group -- a harness's thread,
 session or conversation -- as an event property (ag.ag_interface.Property).
 
 The harness stores it and filters by it, but what it means is here: a
@@ -15,8 +15,8 @@ declare it, optional, so an event without it is one every channel sees.
 from typing import Any, Dict, Optional
 
 from ag.ag_interface import Property
+from ag.ag_interface.event_types import CHANNEL
 
-CHANNEL = "channel"
 CHANNEL_PROPERTY = Property(CHANNEL, identifies=True)      # the same id in two channels: two events
 
 

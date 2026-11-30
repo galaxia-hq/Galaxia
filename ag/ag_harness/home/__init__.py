@@ -1,11 +1,11 @@
 """The context manager's home, `~/.ag` (AG_HOME moves it): every policy and
-poller it knows, and each gatherer's choice of them.
+poller it knows, and each group's choice of them.
 
     ~/.ag/config.toml               this home's settings: [policies] and [pollers] (read
                                     here: the catalog, the default policy, the LLM the
                                     policies call) and [cli] (ag's; ignored here)
     ~/.ag/plugins/                  your Python files, with your policies and pollers
-    ~/.ag/gatherers/<name>/             one directory per gatherer:
+    ~/.ag/gatherers/<name>/             one directory per group:
         gatherer.toml                       its policy, that policy's options, its pollers
         context.db                      its database
     ~/.ag/logs/                     every log: gatherers/<name>/server.log (what each request
@@ -16,7 +16,7 @@ The CATALOG (`config.toml`, made on first use with the policies and pollers
 this clone ships) names each policy and poller available:
 
     [policies]
-    default = "proactive_context_manager"   the policy a new gatherer gets
+    default = "proactive_context_manager"   the policy a new group gets
     [policies.llm]                      the LLM the policies call: model ("provider/model"
                                         through LiteLLM, or claude-code/<model>, codex/<model>
                                         on that CLI's login), api_base, key_env, class;
@@ -32,7 +32,7 @@ this clone ships) names each policy and poller available:
     class = "MyPolicy"                  it takes -- the harness knows no policy but by the catalog
 
     [pollers]
-    default = ["file_changes"]          the pollers a new gatherer gets -- names alone since step 20: a gatherer
+    default = ["file_changes"]          the pollers a new group gets -- names alone since step 20: a group
                                         that lists any has the context sources on by default (the file activity
                                         app's files_changed, which took the file poller's place); none, none
                                         (galaxia/agents/context/sources/found.py). Nothing is built of them; step 21
@@ -40,17 +40,17 @@ this clone ships) names each policy and poller available:
 
     [pollers.available.file_changes]    a name the catalog knows (its class, kept as it was written, never loaded)
 
-A GATHERER's `gatherer.toml` is made the first time the gatherer is seen,
+A GATHERER's `gatherer.toml` is made the first time the group is seen,
 from `[policies] default` and `[pollers] default`, and read from then on:
 
     policy = "proactive_context_manager"
     pollers = ["file_changes"]
-    [options]                           this gatherer's overrides of the policy's options
+    [options]                           this group's overrides of the policy's options
 
 Its pollers may be changed at any time (the file is re-read when it
-changes). Its policy may not change, once the gatherer has been read with another:
+changes). Its policy may not change, once the group has been read with another:
 a different policy is a different contract and different tables in the
-same database, so that is refused -- start a new gatherer.
+same database, so that is refused -- start a new group.
 """
 
 import importlib
@@ -151,7 +151,7 @@ default = ["file_changes"]              # the pollers a new gatherer gets, whate
 
 
 class ConfigError(ValueError):
-    """A policy or poller that cannot be resolved or built, or a gatherer
+    """A policy or poller that cannot be resolved or built, or a group
     config that asks for something not allowed."""
 
 
@@ -182,7 +182,7 @@ class PollerSpec:
 
 
 @dataclass
-class GathererConfig:
+class GroupConfig:
     name: str
     policy: str
     pollers: List[str]
@@ -206,7 +206,7 @@ def _value(v) -> str:
     raise ConfigError(f"cannot write {v!r} to TOML")
 
 
-def gatherer_toml(cfg: GathererConfig) -> str:
+def group_toml(cfg: GroupConfig) -> str:
     lines = [f"# The gatherer {cfg.name}: its policy (fixed once it has been read), and its",
              "# pollers (change them any time). Made from ~/.ag/config.toml.",
              f"policy = {_value(cfg.policy)}", f"pollers = {_value(cfg.pollers)}", "", "[options]",
@@ -393,7 +393,7 @@ class Home:
 
     def pollers(self) -> Dict[str, PollerSpec]:
         """Every poller the catalog names ([pollers.available]): names alone since step 20 (module doc) -- what a
-        gatherer's `pollers` may list; nothing of them is loaded or built."""
+        group's `pollers` may list; nothing of them is loaded or built."""
         found = {}
         for name, entry in self._available("pollers").items():
             if not isinstance(entry, dict):
@@ -506,7 +506,7 @@ class Home:
         return os.environ.get("AG_LLM_MODEL") or str(self._llm_config().get("model") or "")
 
     def llm_problem(self) -> str:
-        """Why the Gatherer's LLM cannot run in this Python, or "": a codex/ model
+        """Why the context model's LLM cannot run in this Python, or "": a codex/ model
         needs OpenAI's Codex SDK (openai_codex) importable here."""
         model = self.model()
         if self._llm_config().get("class") or model.partition("/")[0] != "codex":
@@ -522,7 +522,7 @@ class Home:
         `key_env` that is given (None: left as it is; "": removed). Only those
         lines change -- the rest of the file, comments included, stays. An
         older config's `url` becomes `api_base` (unless one is given) and goes.
-        Every gatherer reads it on its next call. Returns the section as written.
+        Every group reads it on its next call. Returns the section as written.
 
         Raises:
             ConfigError: the file would not parse after the change.
@@ -559,7 +559,7 @@ class Home:
     def build_policy(self, spec: PolicySpec, options: Dict[str, Any]):
         """The policy, given whichever of these its constructor takes: the
         format of the context manager's own messages, the LLM (its default
-        model on it), its options (the catalog's, then the gatherer's), the
+        model on it), its options (the catalog's, then the group's), the
         tokenizer, and Jobs, to start background work (a worker that gets the
         same policy from this home). It imports nothing of the harness."""
         from ag.ag_interface import FORMAT as format
@@ -582,39 +582,39 @@ class Home:
 
     # ---- gatherers
 
-    def gatherer_path(self, gatherer: str) -> str:
-        return os.path.join(paths.gatherer_dir(gatherer), "gatherer.toml")
+    def group_path(self, group: str) -> str:
+        return os.path.join(paths.group_dir(group), "gatherer.toml")
 
-    def gatherer(self, gatherer: str, create: bool = True) -> GathererConfig:
-        """The gatherer's config: gatherer.toml, made from the defaults the
+    def group(self, group: str, create: bool = True) -> GroupConfig:
+        """The group's config: gatherer.toml, made from the defaults the
         first time."""
-        path = self.gatherer_path(gatherer)
+        path = self.group_path(group)
         if not os.path.exists(path):
             if not create:
-                raise ConfigError(f"gatherer {gatherer}: no {path}")
+                raise ConfigError(f"gatherer {group}: no {path}")
             policy = self.default_policy()
             spec = self.policies().get(policy)
             if spec is None:
                 raise ConfigError(f"[policies] default = {policy!r} is not a known policy")
-            self.write_gatherer(GathererConfig(gatherer, policy, self.default_pollers(), {}, path))
+            self.write_group(GroupConfig(group, policy, self.default_pollers(), {}, path))
         with open(path, "rb") as fh:
             try:
                 data = tomllib.load(fh)
             except tomllib.TOMLDecodeError as exc:
                 raise ConfigError(f"{path}: {exc}") from exc
-        return GathererConfig(gatherer, str(data.get("policy") or self.default_policy()),
+        return GroupConfig(group, str(data.get("policy") or self.default_policy()),
                              list(data.get("pollers") or []), dict(data.get("options") or {}), path)
 
-    def write_gatherer(self, cfg: GathererConfig) -> None:
+    def write_group(self, cfg: GroupConfig) -> None:
         os.makedirs(os.path.dirname(cfg.path), exist_ok=True)
-        write_whole(cfg.path, gatherer_toml(cfg))
+        write_whole(cfg.path, group_toml(cfg))
 
-    def new_gatherer(self, gatherer: str, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
+    def new_group(self, group: str, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
                      force: bool = False, none: bool = False) -> str:
-        """A gatherer's config made ahead of use (`ag home new`): with `policy`, else the default, and `pollers`, else
+        """A group's config made ahead of use (`ag home new`): with `policy`, else the default, and `pollers`, else
         [pollers] default (`none`: no pollers) -> its path. ConfigError: it exists (unless `force`), or names a policy
         or a poller the home does not know."""
-        path = self.gatherer_path(gatherer)
+        path = self.group_path(group)
         if os.path.exists(path) and not force:
             raise ConfigError(f"{path} exists (--force to replace it)")
         policy = policy or self.default_policy()
@@ -624,13 +624,13 @@ class Home:
         unknown = [p for p in chosen if p not in self.pollers()]
         if unknown:
             raise ConfigError(f"no poller {', '.join(unknown)}; `list` shows them")
-        self.write_gatherer(GathererConfig(gatherer, policy, chosen, {}, path))
+        self.write_group(GroupConfig(group, policy, chosen, {}, path))
         return path
 
-    def locked_policy(self, gatherer: str) -> Optional[str]:
+    def locked_policy(self, group: str) -> Optional[str]:
         """The policy the gatherer's reads were made by, if any."""
         import sqlite3
-        db = paths.db_path(gatherer)
+        db = paths.db_path(group)
         if not os.path.exists(db):
             return None
         conn = sqlite3.connect(db)
@@ -643,18 +643,18 @@ class Home:
             conn.close()
         return row[0] if row else None
 
-    def manager(self, gatherer: str):
-        """A new manager for the gatherer: its policy, with its options.
-        Refused if the gatherer was read with another policy."""
+    def manager(self, group: str):
+        """A new manager for the group: its policy, with its options.
+        Refused if the group was read with another policy."""
         from ..manager import Manager
-        cfg = self.gatherer(gatherer)
+        cfg = self.group(group)
         spec = self.policies().get(cfg.policy)
         if spec is None:
-            raise ConfigError(f"gatherer {gatherer}: policy {cfg.policy!r} is not known ({cfg.path})")
+            raise ConfigError(f"gatherer {group}: policy {cfg.policy!r} is not known ({cfg.path})")
         policy = self.build_policy(spec, cfg.options)
-        locked = self.locked_policy(gatherer)
+        locked = self.locked_policy(group)
         if locked and locked != policy.name:
-            raise ConfigError(f"gatherer {gatherer} was read with policy {locked!r}; {cfg.path} asks for "
+            raise ConfigError(f"gatherer {group} was read with policy {locked!r}; {cfg.path} asks for "
                               f"{cfg.policy!r} ({policy.name}). A gatherer keeps its policy: start a new one.")
         return Manager(policy)
 
@@ -696,8 +696,8 @@ def home(root: Optional[str] = None) -> Home:
         return _HOMES[root]
 
 
-def manager(gatherer: str):
+def manager(group: str):
     """A new manager for `gatherer`, as its config says: the server's
     factory, and the background worker's."""
-    return home().manager(gatherer)
+    return home().manager(group)
 

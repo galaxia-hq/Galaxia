@@ -52,6 +52,7 @@ from galaxia.agents.store import log as agent_log
 from galaxia.agents.view import agents as view_agents
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 from galaxia.utils.processes import recorded
+from galaxia.agents.model import event_types
 
 STATE, CHANNELS = "home_index", "home_index_channels"
 store.table(STATE, "CREATE TABLE IF NOT EXISTS home_index (file TEXT PRIMARY KEY, kept TEXT NOT NULL, kept_at REAL NOT NULL)")
@@ -69,8 +70,8 @@ KEEP = False
 #: (the test suite's check that the two agree).
 CHECK = os.environ.get("GALAXIA_HOME_INDEX_CHECK") == "1"
 
-ANSWERED = ("reply_part", "reply_end")
-HARNESS = ("model_call", "harness")
+ANSWERED = (event_types.REPLY_PART, event_types.REPLY_END)
+HARNESS = (event_types.MODEL_CALL, event_types.HARNESS)
 HAND_BACK = "[subagent hand-back]"   # a background agent's report, which comes as a user message (LIKE: any case)
 
 _lock = threading.Lock()

@@ -10,7 +10,7 @@ shown during a task.
                   and agent_reasoning
 
     core/         the context management itself
-      assembly.py           one read: which build it uses, the items in order, the gatherer's messages at
+      assembly.py           one read: which build it uses, the items in order, the group's messages at
                             their rows, and over the limit, the word-for-word part's start and left-out notes
       summaries.py          what gets summarized, and when: a build (tasks, their summaries, a ranking of
                             earlier ones) and the new-task check, and what starts each
@@ -23,8 +23,8 @@ shown during a task.
       tokens.py             counting tokens as the provider does, and the harness's own limit
       jobs.py               running builds and checks in the background
     db/           what it keeps
-      tables.py             its tables and their operations, and making a gatherer message
-      report.py             a gatherer from outside, read-only: what a build went through, what reads adopted
+      tables.py             its tables and their operations, and making a group message
+      report.py             a group from outside, read-only: what a build went through, what reads adopted
 
 Composed from the policies' toolkit (ag_policies/tools), for any poller.
 """

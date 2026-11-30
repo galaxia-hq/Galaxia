@@ -530,14 +530,14 @@ def build(live_updates: bool, contributions=None, application=None):
     known = view_home.Kept() if live_updates else None                # told what changes in place
     hub.on_change = known.changed if known else None                  # by ag's notifications
     application = application if application is not None else NoApplication()
-    started = sessions.Sessions(on_change=hub.ring,                   # a session's state: its gatherer's streams
+    started = sessions.Sessions(on_change=hub.ring,                   # a session's state: its group's streams
                                 contributions=contributions,
                                 on_discarded=application.agent_discarded,   # the application's own rows of it
                                 instructions=scopes.instructions)            # what a coordinator agent is told
     parts = AgentParts(sessions=started, hub=hub, known=known, calls=calls, live_updates=live_updates,
                        application=application)
     records = view_actors.Records(lambda: view_home.Given(follower=parts.follower, titles=application.group_titles))
-    parts.crew = coordination.Coordination(started, hub.ring, watch=live_updates, application=application,
+    parts.coordination = coordination.Coordination(started, hub.ring, watch=live_updates, application=application,
                                            records=records)
     return LocalAgentAPI(parts)
 
@@ -546,7 +546,7 @@ def start_watching(parts) -> None:
     """The agent side `parts` (api/local/parts.py's AgentParts, `build`'s) following ag, where it is live: the
     reader's actions and the runtime's facts kept in the gatherers (actions.py's `keep`), the home's index kept in
     agent.db (home_index.py's `keep`), the runtime's facts of its start and of every session from before facts were
-    kept, an older gatherer's tables made new (migrating.py), the log service's feed of events (feed.py's
+    kept, an older group's tables made new (migrating.py), the log service's feed of events (feed.py's
     LogFollower), ag's doorbell for what is not the events' (Listener), the fallback check (Fallback), the state
     follower each read of the home takes its agents' states from (state/follow.py's Follower: should it not start,
     each read works them out itself) -- and the home's agents read once, now, so a page's first read waits less."""
@@ -580,7 +580,7 @@ def shutdown(parts) -> None:
     """Everything `start_watching` started stopped, the switches it turned put back, the registry closed."""
     from galaxia.agents.runtime import actions
     from galaxia.agents.view import home_index
-    for part in (parts.log_follower, parts.listener, parts.fallback, parts.crew, parts.follower):
+    for part in (parts.log_follower, parts.listener, parts.fallback, parts.coordination, parts.follower):
         if part is not None:
             part.close()
     parts.follower = None

@@ -1,4 +1,4 @@
-"""A gatherer's database read in place, its writes kept apart: what a read that must change nothing reads through
+"""A group's database read in place, its writes kept apart: what a read that must change nothing reads through
 (the manager's `context_only`, for a harness's side call).
 
     Overlay(path)       a connection to the file, read only (`mode=ro`), as the sqlite3 connection a policy is given:

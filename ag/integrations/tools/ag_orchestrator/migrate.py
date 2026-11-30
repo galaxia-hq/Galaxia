@@ -1,11 +1,11 @@
-"""What a gatherer kept of a harness's sessions before ag's hooks recorded it as events (galaxia/agents/harnesses/DESIGN.md, steps
-3-5), copied into records once (step 6), so that a reader of the gatherer (the platform) reads records alone. Run
-as a program -- a platform runs it for a gatherer that still has the old tables:
+"""What a group kept of a harness's sessions before ag's hooks recorded it as events (galaxia/agents/harnesses/DESIGN.md, steps
+3-5), copied into records once (step 6), so that a reader of the group (the platform) reads records alone. Run
+as a program -- a platform runs it for a group that still has the old tables:
 
-    python -m ag.integrations.tools.ag_orchestrator.migrate [<gatherer> ...]     every gatherer's, or these
+    python -m ag.integrations.tools.ag_orchestrator.migrate [<group> ...]     every group's, or these
 
 It asks ag's server for what the old tables kept (its `old_tables`) and inserts the records they stand for (its
-`insert`, each at the time the table kept), then says it is done (its `migrated`), so a gatherer is copied once:
+`insert`, each at the time the table kept), then says it is done (its `migrated`), so a group is copied once:
 
     _recaps        recap          {text}                   a channel's, unless it has a `recap` record
     _names         name           {text, by}               a channel's, unless it has a `name` record
@@ -18,7 +18,7 @@ It asks ag's server for what the old tables kept (its `old_tables`) and inserts 
                    harness        {harness}                the harness its first pieces' shapes tell (`shape_of`:
                                                            pi's and opencode's too), where they tell one
 
-Each in the channel the table named; the tables stay as they were. One line of JSON per gatherer on stdout,
+Each in the channel the table named; the tables stay as they were. One line of JSON per group on stdout,
 {"gatherer", "copied": {record type: how many}} -- `null` when it was copied before -- or {"gatherer", "error"}; exit
 1 when any failed.
 """
@@ -37,7 +37,7 @@ from .adaptor import CHANNEL
 from galaxia.utils.files.touches import record as touched
 from .records import HARNESS, MODEL_CALL, NAME, RECAP, RECORDS, REPLY_PART, call_failed, reply_end, reply_parts
 
-DONE = "records"            # the copy's name in the gatherer (the server's `migrated`)
+DONE = "records"            # the copy's name in the group (the server's `migrated`)
 SHAPE_READ = 60             # the first pieces of a channel looked at for its harness's shape
 BATCH = 500                 # the most events sent in one `insert`
 PART_PROPERTIES = ("kind", "words", "action", "call_id")   # a pending event's own properties, kept on its part
@@ -45,7 +45,7 @@ PART_PROPERTIES = ("kind", "words", "action", "call_id")   # a pending event's o
 
 def records(old: dict) -> List[Tuple[str, dict, Optional[str]]]:
     """(channel, the record, when) for each thing the old tables kept (`old`: the server's `old_tables`, by CHANNEL: its
-    `groups` each channel, with the types among RECORDS it has) that the gatherer has no record of (module doc)."""
+    `groups` each channel, with the types among RECORDS it has) that the group has no record of (module doc)."""
     has = {g["value"]: set(g.get("types") or ()) for g in old.get("groups") or []}
     out: List[Tuple[str, dict, Optional[str]]] = []
     for r in old.get("recaps") or []:
@@ -112,10 +112,10 @@ def shape_of(payloads: Iterable) -> Optional[str]:
     return None
 
 
-async def migrate(client, gatherer: str) -> Optional[Dict[str, int]]:
-    """The gatherer's old tables copied into records through ag's server (`client`, an AgClient): {record type: how
+async def migrate(client, group: str) -> Optional[Dict[str, int]]:
+    """The group's old tables copied into records through ag's server (`client`, an AgClient): {record type: how
     many}; None when they were copied before. Raises RuntimeError with the server's word when it refuses."""
-    old = await client.request("old_tables", {"gatherer": gatherer, "by": CHANNEL, "types": [*RECORDS, HARNESS],
+    old = await client.request("old_tables", {"gatherer": group, "by": CHANNEL, "types": [*RECORDS, HARNESS],
                                               "first": SHAPE_READ})
     if not isinstance(old, dict) or old.get("error"):
         raise RuntimeError(f"old_tables: {old.get('error') if isinstance(old, dict) else old!r}")
@@ -128,19 +128,19 @@ async def migrate(client, gatherer: str) -> Optional[Dict[str, int]]:
         counts[event["type"]] += 1
     for channel, events in by_channel.items():
         for i in range(0, len(events), BATCH):
-            got = await client.request("insert", {"gatherer": gatherer, "properties": {CHANNEL: channel},
+            got = await client.request("insert", {"gatherer": group, "properties": {CHANNEL: channel},
                                                   "events": events[i:i + BATCH]})
             if not isinstance(got, dict) or got.get("error"):
                 raise RuntimeError(f"insert: {got.get('error') if isinstance(got, dict) else got!r}")
-    got = await client.request("migrated", {"gatherer": gatherer, "name": DONE})
+    got = await client.request("migrated", {"gatherer": group, "name": DONE})
     if not isinstance(got, dict) or got.get("error"):
         raise RuntimeError(f"migrated: {got.get('error') if isinstance(got, dict) else got!r}")
     return dict(counts)
 
 
-def gatherers() -> List[str]:
-    """Every gatherer of the home with a database -- in the home's one database (`ag home merge`'s), one name for it:
-    every gatherer's is that one."""
+def groups() -> List[str]:
+    """Every group of the home with a database -- in the home's one database (`ag home merge`'s), one name for it:
+    every group's is that one."""
     root = os.path.join(home(), "gatherers")
     if os.path.isfile(os.path.join(home(), "context.db")):
         listed = sorted(os.listdir(root)) if os.path.isdir(root) else []
@@ -152,14 +152,14 @@ def gatherers() -> List[str]:
 async def main(names: List[str]) -> int:
     client, failed = AgClient("migrate"), 0
     try:
-        for name in names or gatherers():
-            if name not in gatherers():                  # asked of the server, a name would make a gatherer
+        for name in names or groups():
+            if name not in groups():                  # asked of the server, a name would make a group
                 print(json.dumps({"gatherer": name, "error": f"no database for gatherer {name}"}), flush=True)
                 failed += 1
                 continue
             try:
                 print(json.dumps({"gatherer": name, "copied": await migrate(client, name)}), flush=True)
-            except Exception as exc:  # noqa: BLE001 - one gatherer's failure is said, the others go on
+            except Exception as exc:  # noqa: BLE001 - one group's failure is said, the others go on
                 print(json.dumps({"gatherer": name, "error": str(exc)}), flush=True)
                 failed += 1
     finally:

@@ -34,7 +34,7 @@ class LayoutTest(HomeTest):
     def test_ag_s_home_is_its_ag_and_everything_galaxia_keeps_is_at_its_top(self):
         h = self.home
         self.assertEqual((where.home(), where.ag_home(), home.GALAXIA, home.HOME), (h, f"{h}/ag", h, f"{h}/ag"))
-        self.assertEqual(home.gatherer_dir("g"), f"{h}/ag/gatherers/g")                        # ag's, in its ag/
+        self.assertEqual(home.group_dir("g"), f"{h}/ag/gatherers/g")                        # ag's, in its ag/
         self.assertEqual((galaxia_home.home(), store.path(), galaxia_home.settings_file(), galaxia_home.address_file(),
                           galaxia_home.token_file(), galaxia_home.logs_folder()),
                          (h, f"{h}/galaxia.db", f"{h}/app_settings.json", f"{h}/address.json", f"{h}/desktop-token",

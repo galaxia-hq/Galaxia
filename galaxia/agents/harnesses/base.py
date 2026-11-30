@@ -1,6 +1,6 @@
 """What a harness is: the facts about an agent harness that hold whatever reads them -- how it shapes its
 model calls, which of the text it sends is its own, what each of its tools does. Standard library only:
-nothing here knows of ag, of its gatherer or its policies.
+nothing here knows of ag, of its group or its policies.
 
 A harness module reads what the harness sends at three levels:
 
@@ -33,6 +33,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
+
+from galaxia.agents.model import event_types
 
 
 class Kind:
@@ -86,7 +88,7 @@ class CallKind:
 class Action:
     """What a tool call does."""
     READ = "read"                        # reads a file
-    EDIT = "edit"                        # changes or writes files
+    EDIT = event_types.ACTION_EDIT       # changes or writes files (the ACTION property's value a policy keys on)
     SHELL = "shell"                      # runs a shell command
     SEARCH = "search"                    # searches files, or lists them
     WEB = "web"                          # searches or fetches the web
@@ -844,7 +846,7 @@ class Named(Harness):
 
 class Facts:
     """What a harness's record says happened, besides what its model calls carry -- and what its calls and answers say
-    of it besides the conversation (`Harness.derived`): each fact's type, the event it becomes in the gatherer. Each
+    of it besides the conversation (`Harness.derived`): each fact's type, the event it becomes in the group. Each
     fact's data:
 
         message_queued     queued (its key), text (as the harness keeps it), words (as the user typed it), joins_after
@@ -875,18 +877,17 @@ class Facts:
         name               text, by (the harness's name): the harness's own name for the session, as it made it --
                            the same event a proxy hook records of a title the harness asked for (records.py's `name`)
     """
-    MESSAGE_QUEUED = "message_queued"
-    MESSAGE_SENT = "message_sent"
-    MESSAGE_WITHDRAWN = "message_withdrawn"
-    ASKED = "asked"
-    ASK_SETTLED = "ask_settled"
-    TURN_STOPPED = "turn_stopped"
-    TASK_STARTED = "task_started"
-    TASK_ENDED = "task_ended"
-    TASK_ACTIVITY = "task_activity"
-    NAMED = "name"
-    ALL = (MESSAGE_QUEUED, MESSAGE_SENT, MESSAGE_WITHDRAWN, ASKED, ASK_SETTLED, TURN_STOPPED, TASK_STARTED, TASK_ENDED,
-           TASK_ACTIVITY, NAMED)
+    MESSAGE_QUEUED = event_types.MESSAGE_QUEUED          # each the agent layer's event type (its catalog)
+    MESSAGE_SENT = event_types.MESSAGE_SENT
+    MESSAGE_WITHDRAWN = event_types.MESSAGE_WITHDRAWN
+    ASKED = event_types.ASKED
+    ASK_SETTLED = event_types.ASK_SETTLED
+    TURN_STOPPED = event_types.TURN_STOPPED
+    TASK_STARTED = event_types.TASK_STARTED
+    TASK_ENDED = event_types.TASK_ENDED
+    TASK_ACTIVITY = event_types.TASK_ACTIVITY
+    NAMED = event_types.NAME
+    ALL = event_types.HARNESS_FACTS
 
 
 @dataclass

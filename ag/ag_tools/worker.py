@@ -9,7 +9,7 @@ A read must return quickly, but analysing a long history takes minutes of
 model calls, so a policy starts this process (`spawn`) and goes on. The
 factory is how the worker gets the SAME policy the caller runs -- its format,
 model client, config and tokenizer -- which the package cannot know. It is
-imported (with each --path on sys.path) and called with the gatherer if it
+imported (with each --path on sys.path) and called with the group if it
 takes an argument, else with none; it
 returns a context manager (possibly wrapped, with `.inner` leading to the
 `Manager`, whose `.policy` is the policy).
@@ -58,7 +58,7 @@ def command(gatherer_id: str, properties: Optional[Dict[str, Any]], job: str, jo
 def spawn(gatherer_id: str, properties: Optional[Dict[str, Any]], job: str, job_id: int, *, factory: str, paths=(),
           log: Union[str, Callable[[str], str]] = "") -> None:
     """Start the worker, detached from the caller, which does not wait. Its
-    output goes to `log` -- a path, or (gatherer) -> a path; none: nowhere.
+    output goes to `log` -- a path, or (group) -> a path; none: nowhere.
     Raises OSError if it cannot be started."""
     log = (log(gatherer_id) if callable(log) else log) or os.devnull
     os.makedirs(os.path.dirname(log) or ".", exist_ok=True)
@@ -71,8 +71,8 @@ class WorkerJobs(Jobs):
     """`ag.ag_interface.Jobs`, as the harness gives a policy: each job is this
     worker, detached, which gets the same policy from `factory` (the home's
     `manager`, with `paths` on sys.path) and calls its method of the job's name.
-    `log`: where each job's output goes, a path or (gatherer) -> a path (the
-    harness gives its logs/gatherers/<gatherer>/worker.log)."""
+    `log`: where each job's output goes, a path or (group) -> a path (the
+    harness gives its logs/gatherers/<group>/worker.log)."""
 
     def __init__(self, factory: str, paths=(), log: Union[str, Callable[[str], str]] = ""):
         self.factory, self.paths, self.log = factory, list(paths), log
@@ -105,7 +105,7 @@ def main(argv=None) -> int:
     os.environ[JOB_ENV] = json.dumps({"gatherer": args.gatherer, "job": args.job, "id": args.id,
                                       "properties": args.properties})    # named on its model calls (CallLog)
     try:
-        policy = unwrap(call(load_factory(args.factory, args.path), args.gatherer))      # a factory may take the gatherer
+        policy = unwrap(call(load_factory(args.factory, args.path), args.gatherer))      # a factory may take the group
         if getattr(policy, "gatherers", None) is None:
             raise RuntimeError(f"{args.factory} gave a policy with no `gatherers` to open the gatherer with: "
                                f"return a manager (ag.ag_harness.Manager), which gives it one")

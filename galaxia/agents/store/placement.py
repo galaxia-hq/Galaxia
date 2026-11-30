@@ -8,7 +8,7 @@ of them, and kept, so every part of the platform that asks reads the same answer
     changed   {group: when what it holds last changed}: the latest `group` record naming it, as where something went
               or where it left (`was`) -- the application adds when what its list keeps of it changed (its folders)
 
-Before the home's one database (a database per gatherer), nothing: each gatherer's is its own, and holds all of it.
+Before the home's one database (a database per group), nothing: each group's is its own, and holds all of it.
 
 `now()` reads the home's; `of(conn)` reads the database `conn` is on; `members(conn, group)` a group's channels there
 (None -- every one -- with a database per group), `groups_now()`, `alone_names()` and `changed()` the home's. Each is read again only once a record of these
@@ -24,9 +24,10 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from galaxia.agents.store import groups as group_records, home
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
+from galaxia.agents.model import event_types
 
-GROUP = "group"
-OPENED, REGROUPED = "app_opened", "app_regrouped"
+GROUP = event_types.GROUP
+OPENED, REGROUPED = event_types.APP_OPENED, event_types.APP_REGROUPED
 TYPES = (GROUP, OPENED, REGROUPED)
 ALONE = "self:"                 # an actor on its own: its group of one, `self:<its channel>` (groups.py)
 
@@ -157,12 +158,12 @@ def _read(conn: sqlite3.Connection) -> Placement:
     return p
 
 
-def members(conn, gatherer: str) -> Optional[set]:
-    """The channels of `gatherer` in its database: None -- every one -- while each gatherer has a database of its own;
+def members(conn, group: str) -> Optional[set]:
+    """The channels of `gatherer` in its database: None -- every one -- while each group has a database of its own;
     in the home's one database (ag's `paths.merged`), those whose latest `group` record names it (placement.py)."""
     if not home.merged():
         return None
-    return of(conn).members(gatherer)
+    return of(conn).members(group)
 
 
 ALONE = ALONE          # an actor on its own: its group of one (groups.py's `alone`)

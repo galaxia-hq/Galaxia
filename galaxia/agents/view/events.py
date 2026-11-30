@@ -50,6 +50,7 @@ from galaxia.agents.view import parts as view_parts, reads as view_reads
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 from . import calls as readings
+from galaxia.agents.model import event_types
 
 #: The most of a body sent (characters), unless asked otherwise: as much of a command's output as Chat shows.
 PREVIEW = 4000
@@ -63,7 +64,7 @@ NEAR = 5000
 #: named `<app>.<what>`).
 RECORDS = frozenset(agent_log.RECORDS + agent_log.APP_RECORDS)
 #: The types whose readable text is the user's or the model's own words: never cut.
-WORDS = frozenset({"user_message", "agent_message", "agent_reasoning"})
+WORDS = frozenset({event_types.USER_MESSAGE, event_types.AGENT_MESSAGE, event_types.AGENT_REASONING})
 #: The kinds of a user message that open a turn (`openings`): the user's words, a command they typed.
 OPENS = frozenset({Kind.USER, Kind.USER_COMMAND})
 
@@ -272,7 +273,7 @@ def _rows(conn, cols: _Columns, channel: str, first: int, upper: int, ids: Optio
 
 
 def _touches(conn, cols: _Columns, channel: str, calls: Sequence[str], top: int) -> list:
-    """The channel's file touches of the calls `calls`, oldest first, wherever they were stored (an older gatherer's,
+    """The channel's file touches of the calls `calls`, oldest first, wherever they were stored (an older group's,
     copied in after the rest): by the touches' ids, ag's hook's -- "file_touched:<call>:<how>:<path>" -- from the
     index of ids alone."""
     out = []
@@ -472,7 +473,7 @@ def events(group: str, agent: str, after: int = 0, before: Optional[int] = None,
            calls: Optional[Sequence[str]] = None) -> EventPage:
     """`page` of the group's database (store.py's: in the home's one database, every group's); a group with no
     database yet, an empty page."""
-    conn = store.gatherer(group)
+    conn = store.group_db(group)
     if conn is None:
         return EventPage.from_dict(empty(after, reads_after))
     try:
@@ -485,7 +486,7 @@ def events(group: str, agent: str, after: int = 0, before: Optional[int] = None,
 
 def event_body(group: str, agent: str, row: int, path: Sequence[Any]) -> Any:
     """`body`: NotFound as it says."""
-    conn = store.gatherer(group)
+    conn = store.group_db(group)
     if conn is None:
         raise NotFound(f"no database for {group}")
     try:
@@ -510,7 +511,7 @@ def app_events(group: str, types: Sequence[str], after: int = 0, agent: Optional
         raise Invalid(f"not a property's name: {', '.join(sorted(str(n) for n in wanted))}")
     if not types or (agents is not None and not agents):
         return []
-    conn = store.gatherer(group)
+    conn = store.group_db(group)
     if conn is None:
         return []
     try:
@@ -585,15 +586,15 @@ def read_by_kind(group: str, read_id: int) -> Dict[str, Any]:
 TRANSCRIPT_ITEMS = 400      # the most events `transcript` returns at once
 
 
-def transcript(gatherer: str, channel: str, after: Optional[int] = None, before: Optional[int] = None) -> dict:
+def transcript(group: str, channel: str, after: Optional[int] = None, before: Optional[int] = None) -> dict:
     """The channel's conversation as the transcript shows it: each event's row, type, time and
     `parts` (`parts`), oldest first, at most TRANSCRIPT_ITEMS of them -- those after row `after`,
     else the newest before row `before` (None: the newest of all). `earlier` says whether the
     channel has events before the first; reaching its newest, the items end with its pending
     events (row None): what the model answered that no call has stored yet."""
-    conn = store.gatherer(gatherer)
+    conn = store.group_db(group)
     if conn is None:
-        return {"error": f"no database for gatherer {gatherer!r}"}
+        return {"error": f"no database for gatherer {group!r}"}
     try:
         if not agent_log.channels_kept(conn):
             return dict(agent_log.NOTHING_YET)

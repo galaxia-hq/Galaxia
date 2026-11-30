@@ -3,7 +3,7 @@
 watch:
 
     id            its number, by which it is dropped
-    gatherer      the gatherer of both actors
+    gatherer      the group of both actors
     watcher       the channel to tell
     target        the channel watched
     note          what the watcher asked to be reminded of when told ("" none)
@@ -30,7 +30,7 @@ import sqlite3
 import time
 from typing import Dict, List, Optional
 
-from galaxia.agents.coordination import messages as crew_messages, reach as crew_reach, scopes
+from galaxia.agents.coordination import messages as messaging, reach as reaching, scopes
 from galaxia.agents.coordination.scopes import Scopes
 from galaxia.agents.model import status as status_words
 from galaxia.agents.model.records import Watch
@@ -63,7 +63,7 @@ class Watches:
         sc = self.reacher.reach(actor)
         to = self.reacher.target(sc, ref)
         if to["channel"] == sc.me["channel"]:
-            raise crew_reach.CoordinationError("that is you: your turn is over when you end it")
+            raise reaching.CoordinationError("that is you: your turn is over when you end it")
         note = (note or "").strip()[:NOTE_CHARS]
         n = kept_watches.add(to.get("group") or sc.g, sc.me["channel"], to["channel"], note,
                         seen_running=to.get("status") in BUSY)
@@ -81,9 +81,9 @@ class Watches:
         try:
             n = int(n)
         except (TypeError, ValueError):
-            raise crew_reach.CoordinationError("which watch? Its number, as `ag actors watches` lists it") from None
+            raise reaching.CoordinationError("which watch? Its number, as `ag actors watches` lists it") from None
         if not kept_watches.drop(n, me["channel"]):
-            raise crew_reach.CoordinationError(f"you have no watch {n} waiting")
+            raise reaching.CoordinationError(f"you have no watch {n} waiting")
         return {"dropped": n}
 
     def check(self, now: Optional[float] = None) -> List[int]:
@@ -94,16 +94,16 @@ class Watches:
             return []
         started = self.reacher.started.list()
         now_as = {r["started_as"]: r["session_id"] for r in started if r.get("started_as")}   # a codex session: its thread's
-        by_gatherer: Dict[str, Dict[str, dict]] = {}
+        by_group: Dict[str, Dict[str, dict]] = {}
         for g in {w.group for w in waiting}:
             channels = {now_as.get(w.target, w.target) for w in waiting if w.group == g}
             try:
-                by_gatherer[g] = {a["channel"]: a for a in self.reacher.records.of(g, channels, started)}
+                by_group[g] = {a["channel"]: a for a in self.reacher.records.of(g, channels, started)}
             except sqlite3.Error:                # not read: left as it is, till the next look
                 continue
         told = []
         now_in = placement.groups_now()           # the home's one database: where each actor is now (a move between groups)
-        watching = {r["session_id"]: r for r in started if r.get("role") == crew_reach.COORDINATOR}
+        watching = {r["session_id"]: r for r in started if r.get("role") == reaching.COORDINATOR}
         sc = self.reacher.scopes(started) if any(w.watcher in watching for w in waiting) else None
         for w in waiting:
             target = now_as.get(w.target, w.target)
@@ -114,9 +114,9 @@ class Watches:
             elif self._regrouped(w, now_in.get(target), now_in.get(w.watcher), now):
                 told.append(w.id)
                 continue
-            if w.group not in by_gatherer:
+            if w.group not in by_group:
                 continue
-            a = by_gatherer[w.group].get(now_as.get(w.target, w.target))
+            a = by_group[w.group].get(now_as.get(w.target, w.target))
             due = _due(w)                    # over before, its watcher's box busy then: told now, as it was then
             busy = a is not None and a.get("status") in BUSY
             if busy and not w.seen_running and not due:
@@ -151,7 +151,8 @@ class Watches:
             "you left its group, so this watch has ended"
         self._mark(w.id, fired=now, outcome="moved")
         try:
-            self.deliver(watcher_in, self._watcher(w, watcher_in), crew_messages.update(w.id, w.target, None, how, ""))
+            self.deliver(watcher_in, self._watcher(w, watcher_in), messaging.update(w.id, w.target, None,
+                                                                                                how, ""))
         except Exception as exc:  # noqa: BLE001 - one watcher's trouble is not the others'
             self._mark(w.id, outcome=f"moved, not told: {exc}"[:300])
         return True
@@ -169,7 +170,8 @@ class Watches:
         self._mark(w.id, fired=now, outcome="moved")
         try:
             self.deliver(row["gatherer"], self._watcher(w, row["gatherer"]),
-                          crew_messages.update(w.id, w.target, None, "it left your scope, so this watch has ended", ""))
+                          messaging.update(w.id, w.target, None,
+                                                       "it left your scope, so this watch has ended", ""))
         except Exception as exc:  # noqa: BLE001 - one watcher's trouble is not the others'
             self._mark(w.id, outcome=f"moved, not told: {exc}"[:300])
         return True
@@ -181,7 +183,7 @@ class Watches:
         if watcher is None:
             row = next((r for r in rows if w.watcher in (r["session_id"], r.get("started_as"))), None)
             if row is None:
-                raise crew_reach.CoordinationError(f"no actor {w.watcher} to tell")
+                raise reaching.CoordinationError(f"no actor {w.watcher} to tell")
             watcher = {"channel": row["session_id"], "session": row, "harness": row["harness"]}
         return watcher
 
@@ -189,7 +191,8 @@ class Watches:
         g = w.group
         status = status or (a or {}).get("status") or status_words.CLOSED
         how = {status_words.IDLE: "its turn is over", status_words.CLOSED: "it is closed", status_words.ERROR: "its turn stopped on an error"}.get(status, status)
-        name = (crew_reach.name_of(a) or (scopes.COORDINATOR_NAME if self.reacher.is_coordinator(a) else None)) if a else None
+        name = (reaching.name_of(a) or (scopes.COORDINATOR_NAME if self.reacher.is_coordinator(a) else None)) \
+            if a else None
         target = (a or {}).get("channel") or w.target
         lines = []
         try:
@@ -197,12 +200,12 @@ class Watches:
         except Exception:  # noqa: BLE001 - told all the same, without it
             got = {}
         if got.get("asked"):
-            lines.append(f"It was asked: {crew_reach.clip(crew_reach.unwrapped(got['asked']), crew_reach.SAID_CHARS)}")
+            lines.append(f"It was asked: {reaching.clip(reaching.unwrapped(got['asked']), reaching.SAID_CHARS)}")
         if got.get("said"):
-            lines.append(f"It said last: {crew_reach.clip(got['said'], crew_reach.SAID_CHARS)}")
+            lines.append(f"It said last: {reaching.clip(got['said'], reaching.SAID_CHARS)}")
         if w.note:
             lines.append(f"Your note: {w.note}")
-        self.deliver(g, self._watcher(w, g), crew_messages.update(w.id, target, name, how, "\n\n".join(lines)))
+        self.deliver(g, self._watcher(w, g), messaging.update(w.id, target, name, how, "\n\n".join(lines)))
 
     def _mark(self, n: int, **values) -> None:
         kept_watches.mark(n, **values)

@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from ag.ag_harness import FORMAT, Manager  # noqa: E402
 from ag.ag_harness import home as ag_home  # noqa: E402
 import codex_items as codex  # noqa: E402
-from ag.ag_harness.home import ConfigError, Home, gatherer_toml  # noqa: E402
+from ag.ag_harness.home import ConfigError, Home, group_toml  # noqa: E402
 from ag.ag_harness.home.__main__ import main as cli  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 
@@ -151,7 +151,7 @@ class RegistryTest(HomeBase):
             class = "ag.ag_pollers.file_changes:FileChangePoller"
             args = { root = "{cwd}" }
         ''', replace=True)
-        cfg = self.h.gatherer("fresh")
+        cfg = self.h.group("fresh")
         self.assertEqual((cfg.policy, cfg.pollers), ("proactive_context_manager", ["file_changes"]))   # not filtered by the policy
 
     def test_bad_options_are_refused(self):
@@ -167,18 +167,18 @@ class RegistryTest(HomeBase):
 
 class GathererTest(HomeBase):
     def test_a_gatherer_config_is_made_from_the_defaults_the_first_time(self):
-        cfg = self.h.gatherer("demo")
+        cfg = self.h.group("demo")
         self.assertEqual(cfg.path, os.path.join(self.root, "gatherers", "demo", "gatherer.toml"))
         self.assertEqual((cfg.policy, cfg.pollers, cfg.options), ("proactive_context_manager", ["file_changes"], {}))
         with open(cfg.path, "a") as fh:
             fh.write("min_context_tokens = 7\n")                          # under [options]
-        self.assertEqual(self.h.gatherer("demo").options, {"min_context_tokens": 7})
+        self.assertEqual(self.h.group("demo").options, {"min_context_tokens": 7})
         manager = self.h.manager("demo")
         self.assertIsInstance(manager, Manager)
         self.assertEqual(manager.policy.config.min_context_tokens, 7)
         self.assertIs(manager.policy.format, FORMAT)                         # ag messages, whatever the harness
         with self.assertRaises(ConfigError):
-            self.h.gatherer("never", create=False)
+            self.h.group("never", create=False)
 
     def test_a_gatherer_keeps_its_policy(self):
         manager = codex.CodexItems(self.h.manager("demo"))
@@ -192,14 +192,14 @@ class GathererTest(HomeBase):
             file = "mine.py"
             class = "Everything"
         ''')
-        cfg = self.h.gatherer("demo")
+        cfg = self.h.group("demo")
         cfg.policy = "other"
-        self.h.write_gatherer(cfg)
+        self.h.write_group(cfg)
         with self.assertRaises(ConfigError) as caught:
             self.h.manager("demo")
         self.assertIn("keeps its policy", str(caught.exception))
         cfg.policy = "proactive_context_manager"                             # back: fine
-        self.h.write_gatherer(cfg)
+        self.h.write_group(cfg)
         self.h.manager("demo")
 
     def test_the_module_functions(self):

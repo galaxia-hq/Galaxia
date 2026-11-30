@@ -5,13 +5,13 @@
     events      row_of, insert, insert_many, locate; Row, rows, read; high_water
     made items  make_item (each item once: made_sha), made_items
     read log    Ref, record_read, read_items, last_read, latest_read, basis_opened
-    raw part    raw_texts (the gatherer's), own_properties, own_raw_texts (one conversation's)
+    raw part    raw_texts (the group's), own_properties, own_raw_texts (one conversation's)
     counts      counted_rows, uncounted, record_counts
     polls       polled_at, mark_polled
     old tables  old_tables, mark_migrated
 
 What the harness's hooks recorded besides the conversation before they recorded it as events (`_pending`,
-`_recaps`, `_names`, `_touches`, `_reads.error`) is no longer kept: an older gatherer's is copied into records once
+`_recaps`, `_names`, `_touches`, `_reads.error`) is no longer kept: an older group's is copied into records once
 (`old_tables`, `mark_migrated`; the harness side's ag/integrations/tools/ag_orchestrator/migrate.py).
 
 The events side's writes -- types declared, events inserted, revived, withdrawn and counted -- are the log's
@@ -53,7 +53,7 @@ def _type(event_type: EventType) -> dict:
 
 
 def register_type(conn: sqlite3.Connection, event_type: EventType) -> int:
-    """Define `event_type` for the gatherer and return its id. A name already
+    """Define `event_type` for the group and return its id. A name already
     defined keeps its id, and gains any property it did not declare yet. Each property declared gets its columns
     in each of the tables that carry them, the identity's index made again -- in one transaction, the log service's
     where this process writes through one (then the read log's index here, after: `schema.reads_index`).
@@ -118,7 +118,7 @@ def _declared(conn: sqlite3.Connection) -> Dict[int, Tuple[Property, ...]]:
 
 
 def event_types(conn: sqlite3.Connection) -> List[EventType]:
-    """Every type the gatherer has, in the order defined, each with its id and
+    """Every type the group has, in the order defined, each with its id and
     its properties."""
     declared = _declared(conn)
     return [EventType(n, declared.get(i, ()), id=i) for i, n in conn.execute(
@@ -155,8 +155,8 @@ _value = events._value
 
 
 def _given(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], what: str) -> tuple:
-    """(the gatherer's property names, `properties`' values in their order), for
-    a made item or a read. A property the gatherer has no column for may only be
+    """(the group's property names, `properties`' values in their order), for
+    a made item or a read. A property the group has no column for may only be
     None."""
     names, given = property_names(conn), properties or {}
     for name, value in given.items():
@@ -182,7 +182,7 @@ def _unset_is_empty(values) -> list:
 def _filter(names: List[str], alias: str, match: Optional[Dict[str, Any]], differ: Optional[Dict[str, Any]],
             unset_matches: bool) -> tuple:
     """(SQL conditions, each ending in AND, params) for `match` and `differ`
-    (the interface's GathererStore.rows). A property the gatherer has no column for
+    (the interface's GathererStore.rows). A property the group has no column for
     is unset on every event."""
     parts, params = [], []
     for name, value in (match or {}).items():
@@ -239,7 +239,7 @@ def row_of(event: Event, values: tuple, tokenizer: Tokenizer, at: Optional[str] 
 
 def unknown_type(conn: sqlite3.Connection, exc: sqlite3.IntegrityError, event: Event) -> Exception:
     """The error to raise for a failed INSERT: a LookupError if the event's
-    type is not one of the gatherer's, else `exc` itself."""
+    type is not one of the group's, else `exc` itself."""
     if "FOREIGN KEY" in str(exc) and not has_type(conn, event.type_id):
         return LookupError(f"no event type with id {event.type_id!r} in this gatherer; "
                            f"define it with init or add_event_type first")
@@ -352,7 +352,7 @@ def insert(conn: sqlite3.Connection, event: Event, tokenizer: Tokenizer, spec_: 
     Raises:
         TypeError: `event` is not an Event with an int `type_id`, or its
             payload is not JSON-serializable. Nothing is stored.
-        LookupError: the gatherer has no event type with that id. Nothing is
+        LookupError: the group has no event type with that id. Nothing is
             stored.
         ValueError: its properties are not what its type declares. Nothing
             is stored.
@@ -476,7 +476,7 @@ def _by_identity(conn: sqlite3.Connection, match: Optional[Dict[str, Any]], unse
     """Whether `rows` with this `match` finds its events through the unique index (`events_id`): the index's
     first property -- the first identifying one -- is matched, with a value, in the index's own terms
     (`_filter`). Then a conversation's rows are read, and no more; by `events_type` instead, SQLite reads every
-    event of those types the gatherer has, every other conversation's tool outputs with this one's."""
+    event of those types the group has, every other conversation's tool outputs with this one's."""
     identity = identifying_names(conn)
     return bool(identity) and unset_matches and (match or {}).get(identity[0]) is not None
 
@@ -495,14 +495,14 @@ def rows(conn: sqlite3.Connection, after_row: int = 0, type_ids: Optional[Iterab
     not repeated: it is a re-send of something already seen. An event the
     harness took back (`withdraw`) is not one.
 
-    What it reads is what it returns, near enough, never the whole gatherer: with a conversation's property
+    What it reads is what it returns, near enough, never the whole group: with a conversation's property
     matched, the conversation's rows by the unique index (`_by_identity`), each event's earlier rows looked
     up there by its id; without one, the rows of `type_ids` by their index, an event's earlier rows among
     those -- an id is one event of one type.
     """
     type_ids = None if type_ids is None else sorted(set(type_ids))
     if type_ids == []:
-        return []                                    # of no type (one the gatherer does not have): none
+        return []                                    # of no type (one the group does not have): none
     names = property_names(conn)
     by_identity = _by_identity(conn, match, unset_matches)
     clause, params = _types_clause(type_ids, "e.", indexed=not by_identity)
@@ -543,7 +543,7 @@ def make_item(conn: sqlite3.Connection, item: Any, tokenizer: Tokenizer, *,
     or any other, is the one stored, as it was first stored.
 
     Raises:
-        ValueError: a property the gatherer has no column for.
+        ValueError: a property the group has no column for.
     """
     names, values = _given(conn, properties, "a made item")
     raw = json.dumps(item, ensure_ascii=False)
@@ -782,7 +782,7 @@ def preamble_tokens(conn: sqlite3.Connection, parts) -> int:
 
 
 def raw_texts(conn: sqlite3.Connection, skip_types: Iterable[str] = ("environment_update", "context_stream")) -> List[str]:
-    """The texts of the WHOLE gatherer's raw part: the events each set of properties' latest read sent
+    """The texts of the WHOLE group's raw part: the events each set of properties' latest read sent
     verbatim (its stored rows), and every event since the earliest of those reads -- all of them,
     before any read -- the events of `skip_types` (the pollers') left out, and those with no text:
     an opaque blob (a model's encrypted reasoning), whose payload names nothing a reader could.
@@ -805,7 +805,7 @@ def raw_texts(conn: sqlite3.Connection, skip_types: Iterable[str] = ("environmen
 
 
 def own_properties(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-    """Those of a read's `properties` that tell one conversation from another: the ones the gatherer has a column
+    """Those of a read's `properties` that tell one conversation from another: the ones the group has a column
     for, set. {} when none is: a read of no conversation in particular."""
     names = property_names(conn)
     return {n: v for n, v in (properties or {}).items() if n in names and v is not None}
@@ -825,7 +825,7 @@ def own_raw_texts(conn: sqlite3.Connection, properties: Dict[str, Any],
     """The texts of ONE conversation's raw part, the reads with `properties` (`own_properties`): the events its
     newest read (`latest`, else looked up) sent verbatim, and the events since that its reads see (its own, and
     those with its properties unset); all it sees, before any read. Left out, as by `raw_texts`: the events of
-    `skip_types` and those with no text. What one call's conversation names, however much else the gatherer holds.
+    `skip_types` and those with no text. What one call's conversation names, however much else the group holds.
     Of its rows after `after_row` alone, to `upto` (None: all): what a context source is given of what is new since
     it last asked (galaxia/agents/context/sources/). `sent`: the newest read's rows, if read already (`raw_sent`);
     `rows`: [(row, text)] in place of the texts."""
@@ -874,7 +874,7 @@ def high_water(conn: sqlite3.Connection) -> int:
 # ---------------------------------------------------------------- polls
 
 def polled_at(conn: sqlite3.Connection, name: str) -> Optional[float]:
-    """When the poller `name` was last asked for this gatherer (seconds since
+    """When the poller `name` was last asked for this group (seconds since
     the epoch), or None if never."""
     row = conn.execute("SELECT polled_at FROM _polls WHERE name = ?", (name,)).fetchone()
     return row[0] if row else None
@@ -888,7 +888,7 @@ def mark_polled(conn: sqlite3.Connection, name: str, at: float) -> None:
 
 
 def last_inserted_at(conn: sqlite3.Connection) -> Optional[str]:
-    """When the gatherer's most recent event was first stored (UTC, ISO
+    """When the group's most recent event was first stored (UTC, ISO
     format, whatever its properties), or None when it has none."""
     row = conn.execute("SELECT max(inserted_at) FROM events").fetchone()
     return row[0] if row else None

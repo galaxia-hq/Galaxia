@@ -8,12 +8,12 @@ conversation is still unanswered is not asked again: that answer is stored when 
 the group's log), and never fails a call; its mark stays, so the next ask covers what this one would have. Each
 answer's time from ask to answer is logged.
 
-An answer's events are stored as a poller's were: only of the types the source declares (`outputs`) and the gatherer
+An answer's events are stored as a poller's were: only of the types the source declares (`outputs`) and the group
 has, with the properties their types declare (the source's name as `poller` where the type has it and the event names
 none), belonging to no conversation unless they name one; the same event twice is stored once (its id).
 
     Asker(home, log)           one per worker process
-    .ask(manager, gatherer, properties, cwd)   -> how many events were stored before the call"""
+    .ask(manager, group, properties, cwd)   -> how many events were stored before the call"""
 
 import json
 import os
@@ -163,14 +163,14 @@ class Asker:
         self.sources = found.runnable(self.home) if records else {}
         self.configs = {}
 
-    def on_in(self, gatherer: str) -> List[Tuple[found.Source, dict]]:
+    def on_in(self, group: str) -> List[Tuple[found.Source, dict]]:
         with self.lock:
             self._look()
             if not self.records:
                 return []
-            if gatherer not in self.configs:
-                self.configs[gatherer] = found.group_config(gatherer)
-            names = found.on_in(self.configs[gatherer], self.sources)
+            if group not in self.configs:
+                self.configs[group] = found.group_config(group)
+            names = found.on_in(self.configs[group], self.sources)
             return [(self.sources[n], self.records[n]) for n in names
                     if n in self.records and self.sources[n].before_call]
 
@@ -183,11 +183,11 @@ class Asker:
 
     # -- asking
 
-    def ask(self, manager, gatherer: str, properties: Optional[dict], cwd: Optional[str]) -> int:
-        on = self.on_in(gatherer)
+    def ask(self, manager, group: str, properties: Optional[dict], cwd: Optional[str]) -> int:
+        on = self.on_in(group)
         if not on:
             return 0
-        conn = manager._conn(gatherer)
+        conn = manager._conn(group)
         own = marks.store.own_properties(conn, properties)
         if not own:
             return 0                                     # a read of no conversation: no source is asked
@@ -202,7 +202,7 @@ class Asker:
                 waited = not self.late.get(source.name)
             kept = marks.get(conn, mark)
             since = kept.at if kept is not None else marks.pollers_mark(conn, own)
-            call = {"group": gatherer, "agent": str(own.get("channel") or ""), "conversation": own,
+            call = {"group": group, "agent": str(own.get("channel") or ""), "conversation": own,
                     "cwd": os.path.abspath(cwd) if cwd else "", "since": since, "mark": mark}
             start = last = count = None
             if source.texts:
@@ -210,7 +210,7 @@ class Asker:
                 texts, reset, count = marks.told(conn, raw, kept, high, source.outputs)
                 call.update(texts=texts, reset=reset or kept is None)
                 start, last = raw.start, high
-            a = _Asked(source, gatherer, manager, mark, time.time(), start, last, count, waited)
+            a = _Asked(source, group, manager, mark, time.time(), start, last, count, waited)
             a.since = since
             call["asked"] = a.at
             with self.lock:
@@ -221,7 +221,7 @@ class Asker:
             except (OSError, ValueError, ConnectionError) as exc:
                 with self.lock:
                     self.under_way.pop(mark, None)
-                self.log(gatherer, f"source {source.name}: not asked ({exc!r})")
+                self.log(group, f"source {source.name}: not asked ({exc!r})")
                 continue
             asked.append(a)
         end = time.time() + DEADLINE
@@ -242,7 +242,7 @@ class Asker:
             if mine:
                 stored += self._store(a)
             else:
-                self.log(gatherer, f"source {a.source.name}: late (no answer in {DEADLINE * 1000:.0f} ms): its "
+                self.log(group, f"source {a.source.name}: late (no answer in {DEADLINE * 1000:.0f} ms): its "
                                    f"answer is stored when it comes, for the next call; asked without waiting until "
                                    f"it answers in time again")
         return stored
@@ -291,7 +291,7 @@ class Asker:
         return stored
 
 
-def insert(manager, conn, gatherer: str, source: found.Source, events: List[dict],
+def insert(manager, conn, group: str, source: found.Source, events: List[dict],
            log: Callable[[str, str], None]) -> int:
     """A source's events stored in the gatherer (module doc): how many were newly stored."""
     from ag.ag_interface import Event
@@ -302,7 +302,7 @@ def insert(manager, conn, gatherer: str, source: found.Source, events: List[dict
     for e in events:
         t = types.get(str(e.get("type") or ""))
         if t is None or t.name not in source.outputs:
-            log(gatherer, f"source {source.name}: an event of type {e.get('type')!r}, which "
+            log(group, f"source {source.name}: an event of type {e.get('type')!r}, which "
                           + ("it does not declare" if t is not None else "the group does not have") + "; dropped")
             continue
         declared = {p.name for p in t.properties}
@@ -311,18 +311,18 @@ def insert(manager, conn, gatherer: str, source: found.Source, events: List[dict
             props["poller"] = source.name
         undeclared = sorted(k for k in props if k not in declared)
         if undeclared:
-            log(gatherer, f"source {source.name}: an event with the properties {', '.join(undeclared)}, which its "
+            log(group, f"source {source.name}: an event with the properties {', '.join(undeclared)}, which its "
                           f"type does not declare; dropped")
             continue
         try:
             row = store.insert_events(conn, [Event(t.id, e.get("payload"), id=str(e.get("id") or ""),
                                                    properties=props, text=e.get("text"))], manager.tokenizer,
-                                      tag={"gatherer": gatherer})[0][0]
+                                      tag={"gatherer": group})[0][0]
         except (TypeError, LookupError, ValueError, RuntimeError) as exc:     # (RuntimeError: the log service's)
-            log(gatherer, f"source {source.name}: event refused: {exc}")
+            log(group, f"source {source.name}: event refused: {exc}")
             continue
         if row is not None:
             stored, last = stored + 1, row
     if last is not None and not manager.remote:
-        notify(gatherer, "events", None, last)
+        notify(group, "events", None, last)
     return stored

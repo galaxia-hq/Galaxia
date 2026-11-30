@@ -10,7 +10,7 @@ record is kept and nothing moves (`of` answers {}).
                     record was added since (the last of their row ids, how many, and their sum)
     now()           the home's one database's; {} before there is one
     members(conn, group), alone(groups)    the channels of a group; the groups of one of the agents on their own
-    gatherer_names(every)   the home's groups, by name: each a directory of ag's holding a database or a config -- but
+    group_names(every)   the home's groups, by name: each a directory of ag's holding a database or a config -- but
                     those merged into another (merged.py), unless `every`
     is_alone(group), runs_under(group), launch_group(channel, group)
                     whether a group is an agent's on its own (`self:<channel>`); the group ag runs a write of
@@ -33,8 +33,9 @@ from galaxia.agents.store import home as paths, merged as merges
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 from . import home
+from galaxia.agents.model import event_types
 
-GROUP = "group"                 # the record's event type
+GROUP = event_types.GROUP                 # the record's event type
 ALONE = "self:"                 # an agent on its own: its group of one, `self:<its channel>`
 
 _kept: Dict[tuple, Tuple[tuple, Dict[str, Optional[str]]]] = {}   # (database file) -> (its records' mark, their groups)
@@ -144,10 +145,10 @@ def group_of(groups: Mapping[str, Optional[str]], *channels: Optional[str]) -> O
     return None
 
 
-def gatherer_names(every: bool = False) -> List[str]:
+def group_names(every: bool = False) -> List[str]:
     """The home's groups, by name: each a directory of ag's holding a database or a config -- but those merged into
     another (merges.py), unless `every`."""
-    root = paths.gatherers_dir()
+    root = paths.groups_dir()
     if not os.path.isdir(root):
         return []
     gone = set() if every else set(merges.stored())
@@ -211,5 +212,5 @@ def launch_group(channel: str, group: str) -> str:
                 seen.add(was)
                 was = gone[was]
             return str(was)
-    names = gatherer_names()
+    names = group_names()
     return names[0] if names else group

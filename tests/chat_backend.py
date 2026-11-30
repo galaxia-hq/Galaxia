@@ -234,7 +234,7 @@ def view(conn, channel: str, session: Optional[dict] = None, now: Optional[float
 def of(gatherer: str, channel: str, session: Optional[dict] = None, now: Optional[float] = None,
        turns_from: Optional[int] = None, turns_to: Optional[int] = None) -> dict:
     """`view` of the group's database (store.py's, as the platform reads it); a group with none yet, its sends alone."""
-    conn = store.gatherer(gatherer)
+    conn = store.group_db(gatherer)
     try:
         return view(conn, channel, session, now, turns_from, turns_to)
     finally:
@@ -246,7 +246,7 @@ def files(gatherer: str, channel: str, turn: Optional[int] = None, cwd: str = ""
     """A turn's files and commands as Chat's backend makes them (None: the latest), with its view's latest turns --
     {turns, turns_from, turns_count, turn, files, commands, home}, as /api/files answers -- of the group's database,
     read fresh."""
-    conn = store.gatherer(gatherer)
+    conn = store.group_db(gatherer)
     if conn is None:
         return {"turns": [], "turn": None, "files": [], "commands": [], "home": os.path.expanduser("~"),
                 "turns_from": 0, "turns_count": 0}
@@ -261,7 +261,7 @@ def files(gatherer: str, channel: str, turn: Optional[int] = None, cwd: str = ""
 def changes(gatherer: str, channel: str, path: str, since: float, cwd: str = "") -> dict:
     """What the agent did to the file `path` since `since`, as Chat's backend makes it (docs.changes'): {path, changes,
     home} -- of the group's database, read fresh."""
-    conn = store.gatherer(gatherer)
+    conn = store.group_db(gatherer)
     if conn is None:
         return {"error": f"no database for gatherer {gatherer!r}"}
     try:

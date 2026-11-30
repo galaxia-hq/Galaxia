@@ -32,6 +32,7 @@ from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Kind
 from galaxia.agents.store import db as store, home as paths, log as agent_log
 from galaxia.core.log import query
+from galaxia.agents.model import event_types
 
 
 #: A call the harness hung up on before its answer was through, as ag's hook server reports it (its HUNG_UP: nginx's
@@ -46,12 +47,13 @@ OVER = {"end_turn", "stop_sequence", "max_tokens", "refusal"}
 #: What the harness's own record of a session says (its file: Claude Code's under its projects folder, codex's
 #: rollout), as the hook records it while it follows the record (ag's session_files.py; harness_kit's Facts): the
 #: record followed (`session_file`), then a fact per thing the record says that no model call carries.
-FACTS = ("session_file", "message_queued", "message_sent", "message_withdrawn", "asked", "ask_settled", "turn_stopped",
-         "task_started", "task_ended", "task_activity")
+FACTS = (event_types.SESSION_FILE, event_types.MESSAGE_QUEUED, event_types.MESSAGE_SENT, event_types.MESSAGE_WITHDRAWN,
+         event_types.ASKED, event_types.ASK_SETTLED, event_types.TURN_STOPPED,
+         event_types.TASK_STARTED, event_types.TASK_ENDED, event_types.TASK_ACTIVITY)
 FACTS_READ = 400               # the newest of an actor's facts read for its status
 #: A background task's signs of life, recorded every few seconds while its output grows: read apart from its other facts
 #: (the newest ACTIVITY_READ), so that a task left running never pushes its own start, or what is asked, out of FACTS_READ.
-ACTIVITY, ACTIVITY_READ = "task_activity", 200
+ACTIVITY, ACTIVITY_READ = event_types.TASK_ACTIVITY, 200
 MESSAGES_READ = 200            # the newest of its messages' facts read for what the user wrote as it worked
 SENT_SECONDS = 30.0            # a message sent from the queue: shown as written until ag stores it, at most this long
 PROMPT_SECONDS = 120.0         # one sent between turns: the same
@@ -193,7 +195,7 @@ def interrupts(rec: "Record") -> List[float]:
 
 
 #: The facts of the harness's record `on_esc` reads, besides its interrupts.
-ESC_FACTS = ("message_sent", "message_queued", "message_withdrawn")
+ESC_FACTS = (event_types.MESSAGE_SENT, event_types.MESSAGE_QUEUED, event_types.MESSAGE_WITHDRAWN)
 
 
 def on_esc(facts: List[tuple], stops: List[float], said: str, failed_at: float, after: Optional[float],
@@ -544,16 +546,16 @@ def answer_of(conn, channel: str) -> Optional[dict]:
 _ANSWERS_READ: Dict[Tuple[str, str], Optional[dict]] = {}   # (database, channel) -> its stored answer, read once
 
 
-def answer_given(gatherer: str, channel: str) -> Optional[dict]:
+def answer_given(group: str, channel: str) -> Optional[dict]:
     """The session's newest stored answer (`answer_of`), read once for each: only this platform stores one, and it
     keeps the answers it gives since it started (sessions.py's `answered`, the session row's `answer`, which the
     caller takes first) -- so the stored one is only what came before, and it does not change. The home reads
     every session started here on each change, closed ones included: one connection and query each, read again,
     was most of a read of the home."""
-    key = (paths.db_path(gatherer), channel)
+    key = (paths.db_path(group), channel)
     if key in _ANSWERS_READ:
         return _ANSWERS_READ[key]
-    conn = store.gatherer(gatherer)
+    conn = store.group_db(group)
     if conn is None:
         return None                                  # no database yet: read once there is one
     try:
@@ -604,9 +606,9 @@ def answers_given(conn) -> Dict[str, dict]:
     return got
 
 
-def typed_at(gatherer: str, channel: str) -> Optional[float]:
+def typed_at(group: str, channel: str) -> Optional[float]:
     """When keys were last typed into the session's terminal from a page, as the platform kept it (`terminal_input`)."""
-    conn = store.gatherer(gatherer)
+    conn = store.group_db(group)
     if conn is None:
         return None
     try:
@@ -618,9 +620,9 @@ def typed_at(gatherer: str, channel: str) -> Optional[float]:
         conn.close()
 
 
-def result_of(gatherer: str, channel: str, call: Optional[str]) -> Optional[str]:
+def result_of(group: str, channel: str, call: Optional[str]) -> Optional[str]:
     """The words of the tool's result for `call` once a call has carried it, None before."""
-    conn = store.gatherer(gatherer) if call else None
+    conn = store.group_db(group) if call else None
     if conn is None:
         return None
     try:
@@ -652,14 +654,14 @@ def result_in(conn, channel: str, call: str, after: Optional[int] = None) -> Opt
 
 def harness_in(conn, channel: str) -> Optional[str]:
     """The harness the channel runs on: as its hook recorded it with its newest model call (`model_call`), or for a
-    session from before, as its gatherer's old tables were copied into records (`harness`); None: neither says."""
+    session from before, as its group's old tables were copied into records (`harness`); None: neither says."""
     said = newest_facts(conn, channel, ["model_call", "harness"], 1)     # (kept: read on from the newest row)
     return (agent_log.parsed(said[0][2]) or {}).get("harness") if said else None
 
 
-def harness_of(gatherer: str, channel: str) -> Optional[str]:
+def harness_of(group: str, channel: str) -> Optional[str]:
     """The harness a channel of the gatherer runs on (`_harness`), its database opened for it; None: not known."""
-    conn = store.gatherer(gatherer)
+    conn = store.group_db(group)
     if conn is None:
         return None
     try:

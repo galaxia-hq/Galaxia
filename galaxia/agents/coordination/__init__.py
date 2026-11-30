@@ -14,5 +14,5 @@ an agent's shell, and the groups. What only reads -- `ag actors list | coordinat
 
 What it reads of agents -- the home's records of a group's agents, an agent's latest turn -- it is given (reach.py's
 `records`, the view's Records), where the agent layer is wired; it imports nothing of the view. What a coordinator agent
-is told: gatherer_agent.md, beside scopes.py (or the home's own copy of it).
+is told: coordinator.md, beside scopes.py (or the home's own copy of it).
 """

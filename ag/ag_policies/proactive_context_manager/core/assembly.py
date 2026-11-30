@@ -1,9 +1,9 @@
 """One read: the context the agent's next model call gets (`assemble_context`), in this order -- the harness's own
-set-up, the gatherer guide, the history sections of the build in use (`choose_build`; a ready one is laid out as
+set-up, the group guide, the history sections of the build in use (`choose_build`; a ready one is laid out as
 sections at its adoption, `adopt_build`) or, with none, the requests made before the session began, the pinned rows,
-and the running task word for word, with the gatherer's messages among it.
+and the running task word for word, with the group's messages among it.
 
-The gatherer's messages: what ag adds to an agent's context besides the conversation's own rows -- the gatherer
+The group's messages: what ag adds to an agent's context besides the conversation's own rows -- the group
 guide, the history sections, the requests made in parallel, file-change notices, messages from a stream, notes of a
 change of groups and left-out notes. Each is a made item, named by its kind (the names below) and stored so the read
 log shows what was sent (`tables.make_message`); its words come from prompts.py. A read makes every one again but the history
@@ -11,7 +11,7 @@ sections, which are laid out once per build and reused (`REMADE_EVERY_READ`), an
 conversation's (`interleave_messages`).
 
 All the model gets with a call -- the sections, the pinned rows, the running
-task with the gatherer's messages among it, the history's preamble, the sections'
+task with the group's messages among it, the history's preamble, the sections'
 overview, and what the harness sends besides the context (its system prompt
 and tools, `Read.fixed_tokens`) -- is kept at or under max_context_tokens,
 and is what min_context_tokens is checked against. Above it, on any read
@@ -76,7 +76,7 @@ class Assembly(Summaries, ExternalEvents):
     def assemble_context(self, conn, rows, build: Optional[dict], section_ids: List[int], types: TypeIds,
                  read: Read, stub: bool = False) -> Tuple[list, list, int, int]:
         """(items, refs, tokens, own): the sectioned context -- preamble, the
-        gatherer guide (`make_guide_message`), the section items, the pinned rows of the condensed span (the newest that
+        group guide (`make_guide_message`), the section items, the pinned rows of the condensed span (the newest that
         fit keep_pinned_tokens), the running task verbatim (or the whole
         history before a build; after a build that cut the running task,
         only what came after it) -- with every stream message of the
@@ -119,10 +119,10 @@ class Assembly(Summaries, ExternalEvents):
         overview_tokens = self.tokenizer.count(sections.overview(config, tables.is_join(build))) if section_ids else 0
         tokens = (sum(row.tokens for row in pinned) + sum(made_items[made_id][2] for made_id in section_ids) - overview_tokens
                   + sum(block_item[2] for block_item in earlier_block))
-        gatherer_messages = (self.make_stream_messages(conn, types, channel_of(read), verbatim_start)
+        group_messages = (self.make_stream_messages(conn, types, channel_of(read), verbatim_start)
                      + self.make_file_change_notices(conn, types, channel_of(read), verbatim_start, preamble + pinned + verbatim_rows, read.properties)
                      + self.make_group_change_notes(conn, types, channel_of(read), verbatim_start))
-        verbatim_entries = list(self.interleave_messages(verbatim_rows, gatherer_messages, types))
+        verbatim_entries = list(self.interleave_messages(verbatim_rows, group_messages, types))
         parallel_requests = self.make_parallel_requests(conn, types, channel_of(read), build["parallel_mark"] if build else requests_after_row)
         tokens += sum(cost[1] if kind == "made" else cost for kind, _, _, cost in verbatim_entries) + sum(request_tokens for _, _, request_tokens, _ in parallel_requests)
         outside_tokens = (sum(row.tokens for row in preamble) + sum(guide_item[2] for guide_item in guide) + overview_tokens
@@ -142,7 +142,7 @@ class Assembly(Summaries, ExternalEvents):
         return items, refs, tokens, tokens - outside_tokens
 
     def make_guide_message(self, conn, channel_id, types: Optional[TypeIds] = None) -> List[tuple]:
-        """[(made_id, item, tokens)] of the gatherer guide for the channel's reads, or [] with none
+        """[(made_id, item, tokens)] of the group guide for the channel's reads, or [] with none
         configured. One made item while its text stays the same: the last one made for the channel,
         if it is that text, else a new one. A database whose channels have groups (`group` records:
         the home's one) has its hint say how to keep to the channel's own."""
@@ -266,9 +266,9 @@ class Assembly(Summaries, ExternalEvents):
             return f"sections ({size} tokens) not smaller than the history they replace ({replaced})"
         return None
 
-    # ---- the gatherer's messages at their rows
+    # ---- the group's messages at their rows
 
-    def interleave_messages(self, verbatim_rows, gatherer_messages: List[tuple], types: TypeIds) -> List[tuple]:
+    def interleave_messages(self, verbatim_rows, group_messages: List[tuple], types: TypeIds) -> List[tuple]:
         """The tail's rows, as ("row", row_id, payload, tokens), and the
         messages and notices made for outside events, together in row
         order: each where its event was stored, which -- the pollers being
@@ -281,7 +281,8 @@ class Assembly(Summaries, ExternalEvents):
         note of its own inside it): stored again as a new row, after what came
         in meanwhile. The API refuses a tool call with anything but its
         result right after it."""
-        verbatim_entries = [("row", row.row_id, row.payload, row.tokens) for row in verbatim_rows] + list(gatherer_messages)
+        verbatim_entries = [("row", row.row_id, row.payload,
+                             row.tokens) for row in verbatim_rows] + list(group_messages)
         spans = self.get_call_output_pairs(verbatim_rows, types)
 
         def place(entry) -> tuple:

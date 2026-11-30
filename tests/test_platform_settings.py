@@ -73,15 +73,15 @@ class SettingsTest(SettingsBase):
         got = config.read()
         self.assertEqual((got["exists"], got["llm"]["model"]), (False, ""))
         with self.assertRaises(config.ConfigError):
-            config.set_defaults(got["version"], gatherer="g")
+            config.set_defaults(got["version"], group="g")
 
     def test_defaults_are_written_and_the_rest_kept(self):
         before = self.model_set("claude-code/haiku")
-        got = config.set_defaults(before["version"], pollers=[], gatherer=".")
+        got = config.set_defaults(before["version"], pollers=[], group=".")
         self.assertEqual((got["pollers"]["default"], got["cli"]["gatherer"]), ([], "."))
         self.assertEqual(len(got["text"].splitlines()), len(before["text"].splitlines()) + 3)  # [cli] and its key added
         self.assertIn("# the pollers a new gatherer gets", got["text"])
-        for bad in ({"policy": "nope"}, {"pollers": ["nope"]}, {"gatherer": "a b"}):
+        for bad in ({"policy": "nope"}, {"pollers": ["nope"]}, {"group": "a b"}):
             with self.assertRaises(config.BadSetting):                  # not one ag takes
                 config.set_defaults(got["version"], **bad)
 

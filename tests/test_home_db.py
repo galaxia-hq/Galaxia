@@ -133,7 +133,7 @@ class MergedHomeTest(unittest.TestCase):
         self.assertIn("c3 later", g["agents"][0]["last_user_message"])
 
     def test_one_gatherer_read_alone(self):
-        self.assertEqual(sorted(a["channel"] for a in view_home.gatherer_actors("b", [])), ["c2"])
+        self.assertEqual(sorted(a["channel"] for a in view_home.group_agents("b", [])), ["c2"])
 
     def test_an_actor_whose_group_changed_is_listed_under_its_new_one(self):
         insert(self.m, "a", ch("c3"), [{"type": "group", "id": "group:c3:2", "payload": {"group": "b", "was": "a"}}])
@@ -322,7 +322,7 @@ class MigrationsTest(unittest.TestCase):
     def test_the_hooks_migration_names_it_once(self):
         from ag.integrations.tools.ag_orchestrator import migrate
         with unittest.mock.patch.object(migrate, "home", return_value=self.tmp.name):
-            self.assertEqual(migrate.gatherers(), ["a"])
+            self.assertEqual(migrate.groups(), ["a"])
 
 if __name__ == "__main__":
     unittest.main()

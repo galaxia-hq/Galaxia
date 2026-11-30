@@ -23,6 +23,7 @@ from ag.ag_policies.proactive_context_manager.core.prompts import REMEMBER_MANY,
 from ag.ag_harness.store import operations as store  # noqa: E402
 from test_core import PREAMBLE, Base, ScriptedLLM, agent, call, conversation, output, user  # noqa: E402
 from channels import ch, on  # noqa: E402
+from ag.ag_interface.event_types import ACTION, ACTION_EDIT  # noqa: E402
 
 
 def opened(names, n):
@@ -377,10 +378,14 @@ class NoticeTest(OutsideBase):
                 self.setUp()
                 self.put(PREAMBLE + [user("fix /w/proj/a.py", 1)] + opened("/w/proj/a.py", 1))
                 self.read()
-                if edit:
-                    self.put([{"type": "function_call", "id": "fe", "call_id": "ce", "name": "Edit",
-                               "arguments": json.dumps({"file_path": "/w/proj/a.py", "old_string": "a", "new_string": "b"})},
-                              {"type": "function_call_output", "id": "feo", "call_id": "ce", "output": "ok"}])
+                if edit:                                 # Claude Code's Edit, as its adaptor marks it (`action`)
+                    made = self.wrapped.event("w", {"type": "function_call", "id": "fe", "call_id": "ce", "name": "Edit",
+                                                    "arguments": json.dumps({"file_path": "/w/proj/a.py",
+                                                                             "old_string": "a", "new_string": "b"})})
+                    declared = next(t for t in self.m.event_types("w") if t.id == made.type_id)
+                    self.m.add_event_type("w", EventType(declared.name, declared.properties + (Property(ACTION),)))
+                    self.m.insert("w", replace(on(made, "c1"), properties={**ch("c1"), ACTION: ACTION_EDIT}))
+                    self.put([{"type": "function_call_output", "id": "feo", "call_id": "ce", "output": "ok"}])
                 when = time.time()                                       # the file changes here
                 time.sleep(0.01)
                 self.read()

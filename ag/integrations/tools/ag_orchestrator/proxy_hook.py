@@ -15,7 +15,7 @@ on while it waits; recorded `ask_settled` (`moved_on`). A "No" that interrupts t
 
 A subclass gives:
     harness           the harness's rules (harness_kit.Harness)
-    ANSWERED          its key in the hook server's `request.state`: where a call's (gatherer, channel, cwd) is kept
+    ANSWERED          its key in the hook server's `request.state`: where a call's (group, channel, cwd) is kept
                       for its answer
     answer_items      the harness's messages an answer's output items are (Claude Code's: one assistant message)
 and may override `overtaken` (an answer a later call has carried back already) and `side_answered`.
@@ -87,7 +87,7 @@ class ProxyHook:
         self.sessions = SessionFiles(ag_clients, log, outbox=self.outbox) if sessions is ... else sessions
         self.adaptor = getattr(self, "adaptor", None)
         self.under_way: Set[asyncio.Future] = set()
-        #: (gatherer, channel) -> {an open permission's key: the subagent that asked, None the session itself}
+        #: (group, channel) -> {an open permission's key: the subagent that asked, None the session itself}
         self.permissions: Dict[Tuple[str, str], Dict[str, Optional[str]]] = {}
         #: (label, run, actor) -> the harness's own session the run opened, kept in the actor's channel (`channel_of`)
         self.mains: Dict[Tuple[Optional[str], Optional[str], str], str] = {}
@@ -116,32 +116,32 @@ class ProxyHook:
         self.under_way.add(task)
         task.add_done_callback(self.under_way.discard)
 
-    async def recorded(self, gatherer: str, channel: str, events: list) -> Optional[dict]:
+    async def recorded(self, group: str, channel: str, events: list) -> Optional[dict]:
         """`events` recorded in the channel, after those before them (records.py's `Outbox`: never raises, never
         lost to a locked database) -- the server's answer, None when not stored now."""
-        return await self.outbox.record(gatherer, channel, events) if events else None
+        return await self.outbox.record(group, channel, events) if events else None
 
-    def called(self, gatherer: str, channel: str, call: Call, read_id: Optional[int] = None, **detail) -> None:
+    def called(self, group: str, channel: str, call: Call, read_id: Optional[int] = None, **detail) -> None:
         """A model call the hook saw, recorded (`model_call`), in the background: its kind, the harness and its version
         -- and `derives`, that this hook records what its answers ask and its tasks (`derive`), so a reader may take
         their absence as none."""
-        self.keep(self.recorded(gatherer, channel, [model_call(call.kind, self.harness.name, call.version, read_id,
+        self.keep(self.recorded(group, channel, [model_call(call.kind, self.harness.name, call.version, read_id,
                                                                {"derives": True, **detail})]))
 
-    async def calling(self, request, gatherer: str, channel: str, call: Call) -> None:
+    async def calling(self, request, group: str, channel: str, call: Call) -> None:
         """A turn's call recorded as it comes in (`model_call`), before ag reads for it -- which can take seconds, as it
         waits for a build -- with the run it came from (`request.run`, the URL's /r/: the process a platform's terminal
         started), where known: what tells a reader the harness has begun its turn (a key that stops it now stops it),
         and which session a new process works in (a codex thread, an agy conversation) -- `session`, the harness's own
         id for it, where that is not the channel (`channel_of`: the platform's, `request.actor`). Awaited, in the session's own
-        lane at ag's server: so it is stored before the read begins, and a new gatherer's database is made by one lane,
+        lane at ag's server: so it is stored before the read begins, and a new group's database is made by one lane,
         not two at once."""
-        await self.recorded(gatherer, channel, [model_call(call.kind, self.harness.name, call.version, None,
+        await self.recorded(group, channel, [model_call(call.kind, self.harness.name, call.version, None,
                                                            {"derives": True, "run": getattr(request, "run", None),
                                                             **({"session": call.session} if call.session and
                                                                call.session != channel else {})})])
 
-    def derive(self, gatherer: str, channel: str, parts: List[Part], history: Optional[list] = None,
+    def derive(self, group: str, channel: str, parts: List[Part], history: Optional[list] = None,
                asks: bool = True) -> None:
         """What `parts` -- an answer's, or a call's new pieces -- say besides the conversation (harness_kit's `derived`:
         an ask, an asking call's result, a background task started, stopped or noticed), recorded in the background,
@@ -151,34 +151,35 @@ class ProxyHook:
             facts = [f for f in self.harness.derived(parts, time.time(), history)
                      if not (f.type == Facts.ASKED and (self.harness.asks_recorded or not asks))]
         except Exception as exc:  # noqa: BLE001 - a lost record never breaks the call
-            self.log(gatherer, f"[{channel}] nothing derived: {exc!r}")
+            self.log(group, f"[{channel}] nothing derived: {exc!r}")
             return
         if not facts:
             return
         if self.sessions is not None:
             for f in facts:
                 if f.type in (Facts.TASK_STARTED, Facts.TASK_ENDED):
-                    self.sessions.task(gatherer, channel, f.data["task"], f.data.get("output") if f.type == Facts.TASK_STARTED else None)
-        self.keep(self.outbox.record(gatherer, channel, [derived(f) for f in facts], beside=True))
+                    self.sessions.task(group, channel, f.data["task"],
+                                       f.data.get("output") if f.type == Facts.TASK_STARTED else None)
+        self.keep(self.outbox.record(group, channel, [derived(f) for f in facts], beside=True))
 
-    def following(self, request, gatherer: str, channel: str, call: Call) -> None:
+    def following(self, request, group: str, channel: str, call: Call) -> None:
         """The session's own record followed (session_files.py), from this call of it on: where it runs, and the
         harness's own folder for it as its launcher named it (`request.config`, the URL's /c/). The call's session kept
         on the request, for a hang-up while ag reads for it (`hung_up`)."""
         if isinstance(getattr(request, "state", None), dict):
-            request.state[self.SESSION] = (gatherer, channel)
+            request.state[self.SESSION] = (group, channel)
         if self.sessions is not None and call is not None and call.session:
-            self.sessions.follow(gatherer, channel, self.harness, call.session, call.cwd, getattr(request, "config", None))
+            self.sessions.follow(group, channel, self.harness, call.session, call.cwd, getattr(request, "config", None))
 
-    async def recapped(self, gatherer: str, channel: str, text: Optional[str]) -> None:
+    async def recapped(self, group: str, channel: str, text: Optional[str]) -> None:
         """A recap the harness made of the session, recorded."""
-        if text and await self.recorded(gatherer, channel, [recap(text)]) is not None:
-            self.log(gatherer, f"[{channel}] recap: kept")
+        if text and await self.recorded(group, channel, [recap(text)]) is not None:
+            self.log(group, f"[{channel}] recap: kept")
 
-    async def named(self, gatherer: str, channel: str, text: Optional[str], by: str) -> None:
+    async def named(self, group: str, channel: str, text: Optional[str], by: str) -> None:
         """A name for the session, recorded as `by` gave it."""
-        if text and await self.recorded(gatherer, channel, [name(text, by)]) is not None:
-            self.log(gatherer, f"[{channel}] name: kept")
+        if text and await self.recorded(group, channel, [name(text, by)]) is not None:
+            self.log(group, f"[{channel}] name: kept")
 
     # ---- the harness's own hooks' reports
 
@@ -187,46 +188,46 @@ class ProxyHook:
         """Whether the request is one of the harness's own hooks' reports (a POST to HOOK_PATH), not a model call."""
         return getattr(request, "method", None) == "POST" and getattr(request, "path", None) == HOOK_PATH
 
-    def reported(self, request, gatherer: Optional[str], channel: Optional[str]) -> None:
+    def reported(self, request, group: Optional[str], channel: Optional[str]) -> None:
         """A hook's report (`reporting`) of the session `channel`: what it says (harness_kit's `hooked`: a permission
         asked) recorded in the background, beside the session's reads -- the hook is answered at once. A permission is
         kept open until its thread calls its model again, or asks again (`moved_on`)."""
         body = getattr(request, "body", None)
-        if not gatherer or not channel or not isinstance(body, dict):
+        if not group or not channel or not isinstance(body, dict):
             return
         try:
             facts = self.harness.hooked(body, time.time())
         except Exception as exc:  # noqa: BLE001 - a lost record never holds the harness up
-            self.log(gatherer, f"[{channel}] hook report not read: {exc!r}")
+            self.log(group, f"[{channel}] hook report not read: {exc!r}")
             return
         events = []
         for f in facts:
             if f.type == Facts.ASKED and f.data.get("kind") == "permission":
-                events += self._settled(gatherer, channel, f.data.get("agent"))    # its dialogs come one at a time
-                self.permissions.setdefault((gatherer, channel), {})[f.data["call"]] = f.data.get("agent")
-                self.log(gatherer, f"[{channel}] asks permission: {f.data.get('tool')}, {f.data.get('said')}"
+                events += self._settled(group, channel, f.data.get("agent"))    # its dialogs come one at a time
+                self.permissions.setdefault((group, channel), {})[f.data["call"]] = f.data.get("agent")
+                self.log(group, f"[{channel}] asks permission: {f.data.get('tool')}, {f.data.get('said')}"
                                    + (f" (subagent {f.data['agent']})" if f.data.get("agent") else ""))
             events.append(derived(f))
         if events:
-            self.keep(self.outbox.record(gatherer, channel, events, beside=True))
+            self.keep(self.outbox.record(group, channel, events, beside=True))
 
-    def moved_on(self, gatherer: str, channel: str, agent: Optional[str] = None) -> None:
+    def moved_on(self, group: str, channel: str, agent: Optional[str] = None) -> None:
         """The session's turn (`agent` None), or its subagent `agent`, calls its model: the permission it asked is
         answered -- it does not call again while its dialog waits. Recorded `ask_settled`, in the background."""
-        events = self._settled(gatherer, channel, agent)
+        events = self._settled(group, channel, agent)
         if events:
-            self.keep(self.outbox.record(gatherer, channel, events, beside=True))
+            self.keep(self.outbox.record(group, channel, events, beside=True))
 
-    def _settled(self, gatherer: str, channel: str, agent: Optional[str]) -> List[dict]:
+    def _settled(self, group: str, channel: str, agent: Optional[str]) -> List[dict]:
         """The permissions `agent` (None: the session itself) asked that are open, closed: their `ask_settled` events --
         answered, as it calls its model again or asks again (it draws one dialog at a time, the next once the last is
         answered)."""
-        open_ = self.permissions.get((gatherer, channel))
+        open_ = self.permissions.get((group, channel))
         done = [k for k, by in (open_ or {}).items() if by == agent]
         for k in done:
             del open_[k]
         if open_ is not None and not open_:
-            self.permissions.pop((gatherer, channel), None)
+            self.permissions.pop((group, channel), None)
         now = time.time()
         return [derived(Fact(Facts.ASK_SETTLED, k, now, {"call": k, "how": "answered", "result": None})) for k in done]
 
@@ -236,7 +237,7 @@ class ProxyHook:
     #: if it is over (`turn`).
     COUNT_FROM = 0.5
 
-    async def turn(self, request, call: Call, gatherer: str, channel: str, cwd: Optional[str], items: list, field: str,
+    async def turn(self, request, call: Call, group: str, channel: str, cwd: Optional[str], items: list, field: str,
                    body: dict, preamble: list, since: float, adaptor=None, run: Optional[str] = None,
                    first: Optional[Callable[[dict], None]] = None) -> Tuple[Optional[list], dict]:
         """A turn's call of the session, read for by ag, the same for every harness: recorded before ag reads for it
@@ -245,18 +246,18 @@ class ProxyHook:
         `items` is the harness's history, sent as `body[field]`; `adaptor`, this call's (else the hook's); `first`, what
         the call does with its first read's `out`, before it is counted. -> (the history to send, or None: the harness's
         own; the read's `out`)."""
-        await self.calling(request, gatherer, channel, call)
+        await self.calling(request, group, channel, call)
         if isinstance(getattr(request, "state", None), dict):
-            request.state[self.ANSWERED] = (gatherer, channel, cwd)
-        self.arrived(gatherer, channel, items)
-        client = self.ag_clients.client(gatherer)
+            request.state[self.ANSWERED] = (group, channel, cwd)
+        self.arrived(group, channel, items)
+        client = self.ag_clients.client(group)
 
         async def read():
             out = {}
-            new, note = await call_ag(client, gatherer, {CHANNEL: channel}, cwd, items, adaptor or self.adaptor, out=out,
+            new, note = await call_ag(client, group, {CHANNEL: channel}, cwd, items, adaptor or self.adaptor, out=out,
                                       limit=getattr(request, "limit", None), preamble=preamble,
                                       process=getattr(request, "process", None), run=run)
-            self.log(gatherer, f"[{channel}] {note}")
+            self.log(group, f"[{channel}] {note}")
             return new, out
 
         new, out = await read()
@@ -265,30 +266,30 @@ class ProxyHook:
         stored = list(out.get("inserted") or [])           # what this call stored, over both reads
         size, budget = out.get("sent_tokens"), out.get("budget")      # all of it, as the provider counts
         if "read_id" in out and budget and size is not None and size >= self.COUNT_FROM * budget:
-            counted = await self.count(request, gatherer, channel, dict(body, **{field: items if new is None else new}))
+            counted = await self.count(request, group, channel, dict(body, **{field: items if new is None else new}))
             if counted is not None and counted > budget:
-                self.log(gatherer, f"[{channel}] counted {counted} tokens before sending (ag's count {size}), "
+                self.log(group, f"[{channel}] counted {counted} tokens before sending (ag's count {size}), "
                                    f"over the budget {budget}: read again")
-                await client.request("measured", {"gatherer": gatherer, "read_id": out["read_id"], "tokens": counted})
+                await client.request("measured", {"gatherer": group, "read_id": out["read_id"], "tokens": counted})
                 again, out_again = await read()
                 stored += out_again.get("inserted") or []
                 if "read_id" in out_again:
                     new, out = again, out_again
-        keep_read(request, gatherer, out)                 # what was sent is the read's context either way
-        self.kept(request, gatherer, channel, call, out, stored)
+        keep_read(request, group, out)                 # what was sent is the read's context either way
+        self.kept(request, group, channel, call, out, stored)
         new = self.sending(new, out)
         if self.count_events and "read_id" in out:
-            self.counting(request, client, gatherer, channel, body, items, items if new is None else new, out, preamble)
+            self.counting(request, client, group, channel, body, items, items if new is None else new, out, preamble)
         return new, out
 
-    def arrived(self, gatherer: str, channel: str, items: list) -> None:
+    def arrived(self, group: str, channel: str, items: list) -> None:
         """A turn's history come in, before ag reads for it: what the subclass reads of it (`derive`). Nothing here."""
 
-    async def count(self, request, gatherer: str, channel: str, body: dict) -> Optional[int]:
+    async def count(self, request, group: str, channel: str, body: dict) -> Optional[int]:
         """The tokens `body` holds, as the provider counts them; None when it cannot be told (the shared counter's)."""
-        return await self.counter.exact(gatherer, channel, request, body)
+        return await self.counter.exact(group, channel, request, body)
 
-    def kept(self, request, gatherer: str, channel: str, call: Call, out: dict, stored: List[int]) -> None:
+    def kept(self, request, group: str, channel: str, call: Call, out: dict, stored: List[int]) -> None:
         """A turn's read kept for its answer: what the subclass keeps beside it (`stored`, the rows its reads stored).
         Nothing here."""
 
@@ -296,11 +297,11 @@ class ProxyHook:
         """The history to send, as the subclass changes it last. As it is here."""
         return new
 
-    def counting(self, request, client, gatherer: str, channel: str, body: dict, items: list, sent: list, out: dict,
+    def counting(self, request, client, group: str, channel: str, body: dict, items: list, sent: list, out: dict,
                  preamble: list) -> None:
         """What was sent, to the counter (the shared one's, counting.py): kept, and counted as the call goes."""
-        self.counter.sent(gatherer, channel, out, sent, preamble)
-        self.counter.start(request, client, gatherer, {CHANNEL: channel}, body, items, sent, out)
+        self.counter.sent(group, channel, out, sent, preamble)
+        self.counter.start(request, client, group, {CHANNEL: channel}, body, items, sent, out)
 
     # ---- the hook server's reports
 
@@ -312,21 +313,21 @@ class ProxyHook:
         kept = state.get(self.ANSWERED) or state.get(self.SESSION)
         if kept is None:
             return
-        gatherer, channel = kept[0], kept[1]
+        group, channel = kept[0], kept[1]
         try:
-            got = await asyncio.wait_for(self.ag_clients.client(gatherer).request(
-                "hung_up", {"gatherer": gatherer, "properties": {CHANNEL: channel}}), self.HUNG_UP_SECONDS)
+            got = await asyncio.wait_for(self.ag_clients.client(group).request(
+                "hung_up", {"gatherer": group, "properties": {CHANNEL: channel}}), self.HUNG_UP_SECONDS)
         except asyncio.TimeoutError:
             return
         if isinstance(got, dict) and got.get("stopped") and not state.get("ag_stopped"):
             state["ag_stopped"] = True
-            self.log(gatherer, f"[{channel}] the harness hung up as ag read for the call: told to stop waiting")
+            self.log(group, f"[{channel}] the harness hung up as ag read for the call: told to stop waiting")
 
     def answer_items(self, output_items: list) -> list:
         """The harness's messages an answer's output items are, as its adaptor takes them."""
         return output_items
 
-    def overtaken(self, request, gatherer: str, channel: str) -> bool:
+    def overtaken(self, request, group: str, channel: str) -> bool:
         """Whether a later call of the channel has carried this answer back already: then it is not recorded."""
         return False
 
@@ -341,8 +342,8 @@ class ProxyHook:
         kept = (getattr(request, "state", None) or {}).get(self.ANSWERED)
         if kept is None or not isinstance(answer, dict) or not answer.get("output_items"):
             return None
-        gatherer, channel, _cwd = kept
-        if self.overtaken(request, gatherer, channel):
+        group, channel, _cwd = kept
+        if self.overtaken(request, group, channel):
             return None
         try:
             events = self.adaptor.to_events(self.answer_items(answer["output_items"]))
@@ -353,17 +354,18 @@ class ProxyHook:
         if ended:
             out.append(reply_end(answer_id, answer.get("status"), read_of(request),
                                  getattr(request, "answer_started", None)))
-        await self.recorded(gatherer, channel, out)
+        await self.recorded(group, channel, out)
         if ended:                                         # what it asks the user, once the answer is whole
             body = getattr(request, "body", None)
             history = body.get("messages") or body.get("input") or body.get("contents") if isinstance(body, dict) else None
-            self.derive(gatherer, channel, self.harness.read(self.harness.items(self.answer_items(answer["output_items"]))),
+            self.derive(group, channel,
+                        self.harness.read(self.harness.items(self.answer_items(answer["output_items"]))),
                         self.harness.items(history) if isinstance(history, list) else None)
         return f"{len(events)} parts" + (f", ended ({answer.get('status')})" if ended else "")
 
     async def streamed(self, request, answer: dict) -> None:
         """The hook server's report, while the answer to one of the session's own calls streams, that a part of it is
-        complete: the parts complete so far recorded (`reply_part`, each once) -- so a reader of the gatherer sees what
+        complete: the parts complete so far recorded (`reply_part`, each once) -- so a reader of the group sees what
         the agent wrote before a tool call as the harness shows it, not once the call's input has streamed too."""
         if not isinstance(answer, dict) or not answer.get("response_id"):
             return
@@ -374,7 +376,7 @@ class ProxyHook:
 
     async def answered(self, request, status: int, answer: dict) -> None:
         """The hook server's report, once the harness has the whole answer to one of the session's own calls: its parts
-        and its end recorded (`reply_part`, `reply_end`) -- so a reader of the gatherer sees the reply that ends a
+        and its end recorded (`reply_part`, `reply_end`) -- so a reader of the group sees the reply that ends a
         turn, which no call carries until the user writes again, and a tool call while it runs. A failed answer, or one
         with no content, is not; a side call's is the subclass's (`side_answered`)."""
         if await self.side_answered(request, status, answer):
@@ -398,8 +400,8 @@ class ProxyHook:
             self.log(read[0], f"[{answered[1] if answered else '-'}] the call's count not recorded after "
                               f"{time.monotonic() - begun:.1f} s: {error}")
         if reported and getattr(self, "count_events", False) and read and answered and isinstance(tokens, int):
-            gatherer, read_id = read
-            reported(request, self.ag_clients.client(gatherer), gatherer, answered[1], read_id, tokens,
+            group, read_id = read
+            reported(request, self.ag_clients.client(group), group, answered[1], read_id, tokens,
                      request.body if isinstance(request.body, dict) else {})
 
     async def failed(self, request, status: Optional[int], error: str, withdrawn: Optional[bool] = None) -> None:
@@ -410,10 +412,10 @@ class ProxyHook:
         kept = (getattr(request, "state", None) or {}).get(self.ANSWERED)
         if kept is None:
             return
-        gatherer, channel, _cwd = kept
+        group, channel, _cwd = kept
         reached = getattr(request, "answer_reached", None) if status == HUNG_UP else None   # Esc: before its words, or after
         withdrawn = bool(withdrawn) if status == HUNG_UP else None
-        await self.recorded(gatherer, channel, [call_failed(read_of(request), status, error, reached, withdrawn)])
+        await self.recorded(group, channel, [call_failed(read_of(request), status, error, reached, withdrawn)])
 
     @staticmethod
     async def harness_ended(request) -> bool:

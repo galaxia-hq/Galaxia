@@ -1,9 +1,9 @@
-"""The trace database: the tables every policy shares, and how a gatherer's
+"""The trace database: the tables every policy shares, and how a group's
 file is opened.
 
-One SQLite file per gatherer (paths.py):
+One SQLite file per group (paths.py):
 
-    event_types          every event type the gatherer has: defined at init or added
+    event_types          every event type the group has: defined at init or added
                          later; its name
     event_type_properties  the properties each type declares, required or not,
                          identifying or not
@@ -26,7 +26,7 @@ One SQLite file per gatherer (paths.py):
     _withdrawn           the events the harness took back (internal)
     _open                which process has each session open (internal)
     _migrated            which one-time copies were made in the file (internal): "records", an older
-                         gatherer's `_pending`, `_recaps`, `_names`, `_touches` and `_reads.error` copied
+                         group's `_pending`, `_recaps`, `_names`, `_touches` and `_reads.error` copied
                          into events (ag/integrations/tools/ag_orchestrator/migrate.py); those tables
                          are no longer made, and stay in an older file as they were. "stays", the
                          file's read log moved into stays and an older ag's copies of one made item
@@ -289,7 +289,7 @@ def writing(conn: sqlite3.Connection):
         yield conn
 
 
-property_names = events_schema.property_names         # the properties the gatherer has columns for, in order added
+property_names = events_schema.property_names         # the properties the group has columns for, in order added
 identifying_names = events_schema.identifying_names   # those some type declares `identifies`: an event's identity
 
 
@@ -425,7 +425,7 @@ def switch(conn: sqlite3.Connection) -> None:
 
 
 def add_properties(conn: sqlite3.Connection, names) -> None:
-    """A column in each of PROPERTY_TABLES for every one of `names` the gatherer has none for yet, and the indexes over
+    """A column in each of PROPERTY_TABLES for every one of `names` the group has none for yet, and the indexes over
     them all: in one transaction, by the log service where this process writes through one (store/log.py: then the read
     log's index and triggers here, after), else here -- its own, which looks at the columns again once it holds the
     write lock (`writing`): another connection may have just added them."""
@@ -447,7 +447,7 @@ def add_properties(conn: sqlite3.Connection, names) -> None:
 
 
 def connect(gatherer_id: str) -> sqlite3.Connection:
-    """Open the gatherer's database, creating the file, its directory and its
+    """Open the group's database, creating the file, its directory and its
     schema if absent."""
     path = db_path(gatherer_id)
     os.makedirs(os.path.dirname(path), exist_ok=True)

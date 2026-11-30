@@ -64,8 +64,8 @@ class SessionFiles:
     """The hook's: `follow` on each call of a session.
 
     Args:
-        ag_clients: the server client per gatherer (the hook's own).
-        log: (gatherer, line) -> None.
+        ag_clients: the server client per group (the hook's own).
+        log: (group, line) -> None.
         poll, quiet, find: POLL_SECONDS, QUIET_SECONDS and FIND_SECONDS, for a test.
         outbox: where its events are sent (the hook's, shared: one order per channel); None: its own.
     """
@@ -77,60 +77,60 @@ class SessionFiles:
         self.own_outbox = outbox is None
         self.followed: Dict[Tuple[str, str], _Followed] = {}
 
-    def follow(self, gatherer: str, channel: str, harness: Harness, session: Optional[str], cwd: Optional[str] = None,
+    def follow(self, group: str, channel: str, harness: Harness, session: Optional[str], cwd: Optional[str] = None,
                config: Optional[str] = None) -> None:
         """A call of `session` (the channel's) has come in: its record followed, if it is not already."""
         if not session:
             return
         try:
-            f = self.followed.get((gatherer, channel))
+            f = self.followed.get((group, channel))
             if f is None or f.harness.name != harness.name:
-                f = self.followed[(gatherer, channel)] = _Followed(harness, session, cwd, config)
+                f = self.followed[(group, channel)] = _Followed(harness, session, cwd, config)
             f.called = time.time()
             f.cwd, f.config = cwd or f.cwd, config or f.config
             if f.task is None or f.task.done():
-                f.task = asyncio.ensure_future(self._follow(gatherer, channel, f))
+                f.task = asyncio.ensure_future(self._follow(group, channel, f))
         except Exception as exc:  # noqa: BLE001 - never in the way of the call
-            self.log(gatherer, f"[{channel}] session file: not followed: {exc!r}")
+            self.log(group, f"[{channel}] session file: not followed: {exc!r}")
 
-    async def _follow(self, gatherer: str, channel: str, f: _Followed) -> None:
+    async def _follow(self, group: str, channel: str, f: _Followed) -> None:
         try:
-            if f.path is None and not await self._looked_for(gatherer, channel, f):
+            if f.path is None and not await self._looked_for(group, channel, f):
                 return
             while True:
-                await self._read(gatherer, channel, f)
+                await self._read(group, channel, f)
                 if time.time() - max(f.called, f.seen[2] / 1e9 if f.seen else 0) > self.quiet:
                     return                                    # quiet: the next call follows it again
                 await asyncio.sleep(self.poll)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - a lost record never breaks the hook
-            self.log(gatherer, f"[{channel}] session file: stopped following {f.path}: {exc!r}")
+            self.log(group, f"[{channel}] session file: stopped following {f.path}: {exc!r}")
 
-    async def _looked_for(self, gatherer: str, channel: str, f: _Followed) -> bool:
+    async def _looked_for(self, group: str, channel: str, f: _Followed) -> bool:
         """Whether the session's record is there, or comes within `find` seconds (module doc)."""
         end = time.time() + self.find
-        while not await self._found(gatherer, channel, f):
+        while not await self._found(group, channel, f):
             if time.time() >= end:
                 return False                                  # the next call looks again
             await asyncio.sleep(min(FIND_EVERY, self.find))
         return True
 
-    async def _found(self, gatherer: str, channel: str, f: _Followed) -> bool:
+    async def _found(self, group: str, channel: str, f: _Followed) -> bool:
         """Whether the session's record is there: then recorded as followed."""
         path = await asyncio.to_thread(f.harness.record_path, f.session, f.cwd, f.config)
         follower = f.harness.follower(path) if path else None
         if follower is None:
             return False
         f.path, f.follower = path, follower
-        await self._insert(gatherer, channel, [session_file(f.harness.name, f.path)])
-        self.log(gatherer, f"[{channel}] session file: following {f.path}")
+        await self._insert(group, channel, [session_file(f.harness.name, f.path)])
+        self.log(group, f"[{channel}] session file: following {f.path}")
         return True
 
-    def task(self, gatherer: str, channel: str, task: str, output: Optional[str]) -> None:
+    def task(self, group: str, channel: str, task: str, output: Optional[str]) -> None:
         """A background task of the session started, writing to `output`, which is looked at from now on (module
         doc); `output` None: it ended, and is looked at no more."""
-        f = self.followed.get((gatherer, channel))
+        f = self.followed.get((group, channel))
         if f is None or not task:
             return
         if output:
@@ -149,7 +149,7 @@ class SessionFiles:
                 out.append(Fact(Facts.TASK_ACTIVITY, f"{task}.output.{int(at * 1000)}", at, {"task": task, "event": None}))
         return out
 
-    async def _read(self, gatherer: str, channel: str, f: _Followed) -> None:
+    async def _read(self, group: str, channel: str, f: _Followed) -> None:
         """What the record says since it was last read, and what has come due, recorded."""
         now = f.follower.stamp(f.path)                        # (inode, size, mtime), as harness_kit's Follower has it
         facts = []
@@ -166,11 +166,11 @@ class SessionFiles:
             f.looked = time.time()
             facts += await asyncio.to_thread(self._activity, f)
         if facts:
-            await self._insert(gatherer, channel, [fact(x, f.path) for x in facts])
+            await self._insert(group, channel, [fact(x, f.path) for x in facts])
 
-    async def _insert(self, gatherer: str, channel: str, events: list) -> None:
+    async def _insert(self, group: str, channel: str, events: list) -> None:
         for i in range(0, len(events), BATCH):
-            await self.outbox.record(gatherer, channel, events[i:i + BATCH], beside=True)
+            await self.outbox.record(group, channel, events[i:i + BATCH], beside=True)
 
     async def close(self) -> None:
         """Every record followed no more."""

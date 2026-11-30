@@ -129,8 +129,8 @@ def runnable(home: str) -> Dict[str, Source]:
 def group_config(group: str) -> Optional[dict]:
     """The group's gatherer.toml as data, where ag's home keeps it; None when it has none yet ({} where it can't be
     read)."""
-    from ag.ag_harness.store.paths import gatherer_dir
-    path = os.path.join(gatherer_dir(group), "gatherer.toml")
+    from ag.ag_harness.store.paths import group_dir
+    path = os.path.join(group_dir(group), "gatherer.toml")
     try:
         with open(path, "rb") as fh:
             return tomllib.load(fh)

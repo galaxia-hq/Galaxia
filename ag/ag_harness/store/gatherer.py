@@ -1,11 +1,11 @@
-"""The harness's side of `ag.ag_interface.GathererStore`: one gatherer's open
+"""The harness's side of `ag.ag_interface.GathererStore`: one group's open
 database, as a policy is given it -- the shared tables' operations
-(operations.py), bound to the gatherer, and the sqlite3 connection's own
+(operations.py), bound to the group, and the sqlite3 connection's own
 methods for the tables the policy keeps itself.
 
-    Store(conn, gatherer, path)         over an open connection (the manager's)
+    Store(conn, group, path)         over an open connection (the manager's)
     Store(..., quiet=True)              over a database read only (overlay.py): its writes are told to no one
-    StoreGatherers().open(gatherer)         a new connection, for a background job; closed after
+    StoreGroups().open(group)         a new connection, for a background job; closed after
 """
 
 import sqlite3
@@ -20,9 +20,9 @@ from .paths import db_path
 
 
 class Store(GathererStore):
-    def __init__(self, conn: sqlite3.Connection, gatherer: str, path: str = "", owned: bool = False,
+    def __init__(self, conn: sqlite3.Connection, group: str, path: str = "", owned: bool = False,
                  quiet: bool = False):
-        self.conn, self.gatherer, self.path = conn, gatherer, path or db_path(gatherer)
+        self.conn, self.gatherer, self.path = conn, group, path or db_path(group)
         self.owned = owned                                  # close() closes the connection
         self.quiet = quiet                                  # changed() tells no one
 
@@ -69,6 +69,6 @@ class Store(GathererStore):
             self.conn.close()
 
 
-class StoreGatherers(Gatherers):
+class StoreGroups(Gatherers):
     def open(self, gatherer_id: str) -> Store:
         return Store(schema.connect(gatherer_id), gatherer_id, owned=True)

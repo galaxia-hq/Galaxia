@@ -203,11 +203,13 @@ class Harnesses(WithPlugins):
         self.assertEqual(code, 0, err)
         self.assertEqual(self.run_ag("--dry-run", "--gatherer", "y", "--no-pollers", "--poller", "file_changes",
                                      "echo")[0], 1)
-        main.prepare_gatherer("z", "proactive_context_manager", [], none=True)                           # what a real run does first
+        main.prepare_group("z", "proactive_context_manager", [],
+                           none=True)                           # what a real run does first
         self.assertIn("pollers = []", open(os.path.join(self.home, "gatherers", "z", "gatherer.toml")).read())
-        main.prepare_gatherer("z", "proactive_context_manager", [], none=True)                           # the same again: fine
+        main.prepare_group("z", "proactive_context_manager", [],
+                           none=True)                           # the same again: fine
         with self.assertRaisesRegex(main.AgError, "exists with pollers -"):
-            main.prepare_gatherer("z", None, ["file_changes"])
+            main.prepare_group("z", None, ["file_changes"])
 
     def test_a_harness_may_not_take_one_of_ag_s_own_names(self):
         for name in ("stop", "gatherers", "home"):
@@ -399,14 +401,14 @@ class GathererFromTheShell(Home):
 class Gatherers(Home):
     def test_a_named_gatherer_made_with_its_policy_then_checked(self):
         add_narrow(self.home)
-        main.prepare_gatherer("mine", "narrow", [], none=True)
+        main.prepare_group("mine", "narrow", [], none=True)
         shown = main.home_cli(["show", "mine"], capture=True).stdout
         self.assertIn("policy:  narrow", shown)
-        main.prepare_gatherer("mine", "narrow", [], none=True)                               # the same: fine
+        main.prepare_group("mine", "narrow", [], none=True)                               # the same: fine
         with self.assertRaisesRegex(main.AgError, "exists with policy narrow"):
-            main.prepare_gatherer("mine", "proactive_context_manager", [])
+            main.prepare_group("mine", "proactive_context_manager", [])
         with self.assertRaisesRegex(main.AgError, "no policy"):
-            main.prepare_gatherer("other", "nonesuch", [])
+            main.prepare_group("other", "nonesuch", [])
 
 
 class Config(Home):

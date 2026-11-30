@@ -146,23 +146,23 @@ class Plan:
         builtin = BUILTINS.get(self.provider)
         return builtin.setting if builtin else f"model_providers.{self.provider}.base_url"
 
-    def base_url(self, server_url: str, gatherer: Optional[str]) -> str:
-        return (server_url + (f"/h/{gatherer}" if gatherer else "") + (f"/r/{self.run}" if self.run else "")
+    def base_url(self, server_url: str, group: Optional[str]) -> str:
+        return (server_url + (f"/h/{group}" if group else "") + (f"/r/{self.run}" if self.run else "")
                 + (f"/a/{self.actor}" if self.actor else "")
                 + (config_part(self.codex_home) if self.home_set else "") + (f"/l/{self.limit}" if self.limit else "")
                 + self.path)
 
-    def argv(self, command: List[str], server_url: str, gatherer: Optional[str]) -> List[str]:
+    def argv(self, command: List[str], server_url: str, group: Optional[str]) -> List[str]:
         added = [NO_DAEMON] if self.daemonless and NO_DAEMON not in self.args else []   # before any subcommand
         added += ["-c", f"{COMPACT_LIMIT}={NO_COMPACTION}"] if self.compaction_off else []
         if not self.setting.startswith("$"):
-            added += ["-c", f'{self.setting}="{self.base_url(server_url, gatherer)}"']
+            added += ["-c", f'{self.setting}="{self.base_url(server_url, group)}"']
         return [*command, *added, *self.args]
 
-    def env(self, env: Dict[str, str], server_url: str, gatherer: Optional[str]) -> Dict[str, str]:
+    def env(self, env: Dict[str, str], server_url: str, group: Optional[str]) -> Dict[str, str]:
         if not self.setting.startswith("$"):
             return env
-        return {**env, self.setting[1:]: self.base_url(server_url, gatherer)}
+        return {**env, self.setting[1:]: self.base_url(server_url, group)}
 
 
 def _value(raw: str) -> Any:
@@ -390,11 +390,11 @@ def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
         f"started ({p.upstream}); run codex through ag with its own provider", log_dir, options)
     if run.dry_run:
         notes.append(f"hook server: {server_url}{'' if runs else ' (not started: dry run)'} -> {p.upstream}")
-    notes.append(f"codex provider {p.provider}: {p.base_url(server_url, run.gatherer)} -> {p.upstream}{p.path}")
+    notes.append(f"codex provider {p.provider}: {p.base_url(server_url, run.group)} -> {p.upstream}{p.path}")
     if p.compaction_off:
         notes.append(f"codex's own automatic compaction: off for the run ({COMPACT_LIMIT}={NO_COMPACTION})")
     notes.append(f"codex's own limit: {p.limit} tokens, {how}; the context manager keeps under it")
-    return Launch(p.argv(run.command, server_url, run.gatherer), p.env(run.env, server_url, run.gatherer), notes,
+    return Launch(p.argv(run.command, server_url, run.group), p.env(run.env, server_url, run.group), notes,
                   p.session)
 
 

@@ -29,15 +29,15 @@
 
 import { contentId, type Event, isObject } from "../../../../ag/integrations/tools/ag_connection/protocol.ts";
 
-// The event types the policies expect: the standard five, and the model's own reasoning.
-export const USER_MESSAGE = "user_message";
-export const AGENT_MESSAGE = "agent_message";
-export const TOOL_CALL = "tool_call";
-export const TOOL_OUTPUT = "tool_output";
-export const CONTEXT = "context";
-export const AGENT_REASONING = "agent_reasoning";
+// The event types the policies expect -- the conversation's, the agent layer's (its catalog's generated copy) -- and
+// the property a call of a tool that changes files carries (ACTION: ACTION_EDIT), as the harnesses' Python adaptors
+// set it: what a policy tells an agent's own changes by.
+import { ACTION, ACTION_EDIT, AGENT_MESSAGE, AGENT_REASONING, CONTEXT, TOOL_CALL, TOOL_OUTPUT, USER_MESSAGE } from "../event_types.gen.ts";
+export { AGENT_MESSAGE, AGENT_REASONING, CONTEXT, TOOL_CALL, TOOL_OUTPUT, USER_MESSAGE };
 
 export type Message = { info: Record<string, any>; parts: Record<string, any>[] };
+/** opencode's tools that change files (its harness class's `edit_tools`, facts.py). */
+export const EDIT_TOOLS: ReadonlySet<string> = new Set(["edit", "write", "multiedit"]);
 export type Item = Record<string, any>;
 
 /** An assistant part's type -> its event type; a tool part is two events. A type not listed is structure. */
@@ -155,6 +155,9 @@ export function toEvents(messages: Message[]): Event[] {
 		const text = textOf(item);
 		if (text !== undefined) event.text = text;
 		if (type === AGENT_REASONING) event.tokens = 0;
+		if (type === TOOL_CALL && EDIT_TOOLS.has(String((item as Record<string, any>).part?.tool))) {
+			event.properties = { [ACTION]: ACTION_EDIT };
+		}
 		return event;
 	});
 }

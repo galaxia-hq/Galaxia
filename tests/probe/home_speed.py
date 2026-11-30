@@ -71,14 +71,14 @@ def reads(home: str, group: str = "", write: bool = False) -> dict:
     out["follow_from_start_s"], _ = _timed(follower.catch_up)
     follow._started = follower                         # as the daemon's: the home's reads take their states from it
     from galaxia.agents.store import db as store
-    conn = store.gatherer(group or "x")
+    conn = store.group_db(group or "x")
     group = group or _biggest(conn)
     members = placement.members(conn, group)
     order = _longest(conn, members or set())
     conn.close()
     out["group"], out["actors"] = group, len(members or ())
-    out["group_read_whole_s"], got = _timed(view_home.gatherer_actors, group, [])
-    out["group_read_whole_again_s"], got = _timed(view_home.gatherer_actors, group, [])
+    out["group_read_whole_s"], got = _timed(view_home.group_agents, group, [])
+    out["group_read_whole_again_s"], got = _timed(view_home.group_agents, group, [])
     kept = view_home.Kept()
     out["home_first_s"], h = _timed(view_home.home, [], kept)
     out["home_bytes"] = len(json.dumps(h))
@@ -192,7 +192,7 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
         conn = sqlite3.connect(os.path.join(home, "ag", "context.db"))
         from galaxia.agents.store import placement
         from galaxia.agents.store import db as store
-        g = store.gatherer("x")
+        g = store.group_db("x")
         group = group or _biggest(g)
         longest = _longest(g, placement.members(g, group))[0]
         g.close()

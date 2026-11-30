@@ -20,6 +20,7 @@ and config.py (what can be tuned) and events.py (the event types it expects).
 from typing import Dict, Optional
 
 from ag.ag_interface import LLM, Format, Tokenizer
+from ag.ag_interface.event_types import GROUP, ROLE
 from ag.ag_interface.policy import Context, Policy, Read, TypeIds
 from ag.ag_policies.tools import channel, history
 from ag.ag_policies.tools.channel import channel_of
@@ -36,6 +37,7 @@ class ProactiveContextManager(Assembly, Policy):
 
     name = "proactive_context_manager"
     event_types = EVENT_TYPES           # events.py
+    reads = (GROUP, ROLE)               # the agent layer's records of each agent's group and role (parallel_sessions.py)
 
     def __init__(self, format: Format, llm: LLM, config: Optional[ProactiveContextManagerConfig] = None,
                  tokenizer: Optional[Tokenizer] = None, gatherers=None, jobs=None, log=None,
@@ -47,7 +49,7 @@ class ProactiveContextManager(Assembly, Policy):
         self.format = format
         self.llm = llm
         self.config = config or config_from(ProactiveContextManagerConfig, options, llm)
-        # a max_context_tokens of the gatherer's own (or a whole config) wins over a harness's limit
+        # a max_context_tokens of the group's own (or a whole config) wins over a harness's limit
         self.max_given = config is not None or "max_context_tokens" in (options or {})
         self._limited: Dict[int, ProactiveContextManagerConfig] = {}
         self.drift = 1.0                            # get_provider_count's, set for each read and each build

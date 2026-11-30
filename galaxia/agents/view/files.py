@@ -2,7 +2,7 @@
 phase 3: a turn's files and commands are Chat's backend's to make, of the events and the calls' readings --
 readings.py):
 
-    image(gatherer, row, call)     the image a call's result holds, as stored in its event
+    image(group, row, call)     the image a call's result holds, as stored in its event
     writers(directories, since)    across the groups, who changed which files lately: what the Files app lists beside
                                    each file (AgentAPI's `writers`), and `ag actors who` (actors.py's `who`)
 """
@@ -22,11 +22,11 @@ from galaxia.utils.files import who  # who changed which files lately, of the re
 
 IMAGE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
 
-def image(gatherer: str, row_id: int, call_id: str) -> Optional[tuple]:
+def image(group: str, row_id: int, call_id: str) -> Optional[tuple]:
     """The image a call's result holds, as stored in event `row_id`: (media type, bytes), or None.
     Claude Code's {"type": "image", "source": {"media_type", "data"}}, or codex's input_image with a
     data URL."""
-    conn = store.gatherer(gatherer)
+    conn = store.group_db(group)
     if conn is None:
         return None
     try:
@@ -77,16 +77,16 @@ GUESS_SPAN = who.GUESS_SPAN     # how far back before `since` the records are re
 def writers(directories: List[str], since: float) -> Dict[str, List[dict]]:
     """The actors that changed a file under any of `directories` since `since` (seconds), by the file's path from
     its directory: [{gatherer, channel, at, how}], each actor's latest change, the latest first -- what each tool call
-    did on disk, as the file activity app records it (`file_touched`: before step 20, ag's hook's; an older gatherer's
+    did on disk, as the file activity app records it (`file_touched`: before step 20, ag's hook's; an older group's
     `_touches`, copied there once). Read newest first, by the events' type, and only back to GUESS_SPAN before
     `since`: the events are in the order they came (copied ones, in theirs, before any that came after). Who of them
     is listed is the library's rule (galaxia/utils/files/who.py): a change no call of the actor's names, left out when
     another actor's call that names the file made it."""
     prefixes = [d.rstrip("/") + "/" for d in set(directories)]
     found: Dict[str, List[dict]] = {}               # by path: its changes
-    names = store_groups.gatherer_names()
-    for gatherer in names[:1] if paths.merged() else names:        # the home's one database: read once
-        conn = store.gatherer(gatherer)
+    names = store_groups.group_names()
+    for group in names[:1] if paths.merged() else names:        # the home's one database: read once
+        conn = store.group_db(group)
         if conn is None:
             continue
         try:
@@ -103,7 +103,7 @@ def writers(directories: List[str], since: float) -> Dict[str, List[dict]]:
                 path = t.get("path")
                 if t.get("how") not in ("created", "modified", "deleted") or not isinstance(path, str):
                     continue
-                mine = gatherer if owner is None else owner.get(r["session"])    # its group's, in the one database
+                mine = group if owner is None else owner.get(r["session"])    # its group's, in the one database
                 if mine is not None and any(path.startswith(prefix) for prefix in prefixes):
                     found.setdefault(path, []).append({"gatherer": mine, "channel": r["session"], "at": at,
                                                        "how": t["how"], "named": t.get("named"),

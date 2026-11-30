@@ -1,18 +1,18 @@
 """What an agent asks of the others that only reads (the view, DESIGN.md "Step 19b"): `ag actors list | coordinators |
 show | who`, and, for the application's own answers to `ag actors` (the list's folders), whom an asker reaches and the
-agent a name names for it -- each a function of the agent layer's coordination (`crew`: actors.py's Coordination), whose
+agent a name names for it -- each a function of the agent layer's coordination (`coordination`: actors.py's Coordination), whose
 Reacher says who reaches whom (coordination/reach.py).
 
-    listed(crew, actor, every)     the actors of its group, those not closed (`every`: all), each one's id, name,
+    listed(coordination, actor, every)     the actors of its group, those not closed (`every`: all), each one's id, name,
                                    status, harness, directory, what it was last asked and its recap -- and the
                                    coordinator agents over it, the nearest first; a coordinator agent's: those its
                                    scope covers
-    coordinators_of(crew, actor)   the coordinator agents over the asker, the nearest first -- and, a coordinator
+    coordinators_of(coordination, actor)   the coordinator agents over the asker, the nearest first -- and, a coordinator
                                    agent's, those under it
-    show(crew, actor, ref)         one actor: that, what it said last, and the files its latest turn changed (`latest`)
-    who(crew, actor, path)         the actors that changed a file lately, the latest first (files.py's `writers`):
+    show(coordination, actor, ref)         one actor: that, what it said last, and the files its latest turn changed (`latest`)
+    who(coordination, actor, path)         the actors that changed a file lately, the latest first (files.py's `writers`):
                                    those the asker reaches in full, any other by its id and group alone
-    reach_of(crew, actor), find(crew, actor, ref, ownable)
+    reach_of(coordination, actor), find(coordination, actor, ref, ownable)
                                    what the asker can name, and the agent `ref` names for it, for the application
     latest(group, channel, cwd)    of an agent's latest turn: what it was asked, what it said, what it is doing, the
                                    files it changed
@@ -25,23 +25,24 @@ import os
 import time
 from typing import Callable, Dict, List, Optional
 
-from galaxia.agents.coordination import reach as crew_reach
+from galaxia.agents.coordination import reach as reaching
 from galaxia.agents.coordination.reach import Reach
 from galaxia.agents.model import status as status_words
 from galaxia.agents.store import db as store
 from galaxia.agents.view import calls as readings, events, files, home as view_home
+from galaxia.agents.model import event_types
 
 
 WHO_SECONDS = 24 * 3600         # how far back `who` looks
 
 
-def latest(gatherer: str, channel: str, cwd: Optional[str]) -> dict:
+def latest(group: str, channel: str, cwd: Optional[str]) -> dict:
     """Of the actor's latest turn, read from its events (events.py: the agent layer knows no turn -- its latest message
     that opens one, and what came after it): {turns (how many of its messages opened one), asked (that message's
     words), said (the last it said since), now (what it is doing: {kind: "call", id, text} for its latest call with no
     result yet, {kind: "thinking"}; None: neither), changed (the files its calls since changed, as ag's hook found them
     or, a call it did not check, as the call says: not in a temporary folder)}; {turns: 0} before its first."""
-    conn = store.gatherer(gatherer)
+    conn = store.group_db(group)
     if conn is None:
         return {"turns": 0}
     try:
@@ -85,102 +86,105 @@ def latest(gatherer: str, channel: str, cwd: Optional[str]) -> dict:
 
 
 #: What `_latest` reads none of: the model calls, the tasks' activity, an answer's pieces as they came.
-LATEST_SKIP = ("model_call", "task_activity", "reply_part", "reply_end")
+LATEST_SKIP = (event_types.MODEL_CALL, event_types.TASK_ACTIVITY, event_types.REPLY_PART, event_types.REPLY_END)
 
 
-def listed(crew, actor: str, every: bool = False) -> dict:
-    sc = crew.reacher.reach(actor)
+def listed(coordination, actor: str, every: bool = False) -> dict:
+    sc = coordination.reacher.reach(actor)
     me, over = sc.me, [a["channel"] for a in sc.over]
     shown = [a for a in sc.agents if every or a.get("status") != status_words.CLOSED or a["channel"] == me["channel"]
-             or crew.reacher.is_coordinator(a)]
+             or coordination.reacher.is_coordinator(a)]
     shown.sort(key=lambda a: (a["channel"] not in over, over.index(a["channel"]) if a["channel"] in over else 0,
                               -(a.get("last") or 0)))
-    saved = {g: crew.reacher.saved(g) for g in {a.get("group") or sc.g for a in shown}}
+    saved = {g: coordination.reacher.saved(g) for g in {a.get("group") or sc.g for a in shown}}
     return {"gatherer": sc.g, "you": me["channel"], "node": sc.label,
-            "actors": [crew.reacher.shown(a, me, saved[a.get("group") or sc.g]) for a in shown],
-            "over": [crew.reacher.shown(a, me) for a in sc.over], "closed": len(sc.agents) - len(shown)}
+            "actors": [coordination.reacher.shown(a, me, saved[a.get("group") or sc.g]) for a in shown],
+            "over": [coordination.reacher.shown(a, me) for a in sc.over], "closed": len(sc.agents) - len(shown)}
 
 
-def coordinators_of(crew, actor: str) -> dict:
+def coordinators_of(coordination, actor: str) -> dict:
     """The coordinator agents over the asker, the nearest first, and -- a coordinator agent's -- those under it."""
-    sc = crew.reacher.reach(actor)
+    sc = coordination.reacher.reach(actor)
     return {"you": sc.me["channel"], "node": sc.label,
-            "over": [crew.reacher.shown(a, sc.me) for a in sc.over], "under": [crew.reacher.shown(a, sc.me) for a in sc.inside]}
+            "over": [coordination.reacher.shown(a, sc.me) for a in sc.over],
+            "under": [coordination.reacher.shown(a, sc.me) for a in sc.inside]}
 
 
-def show(crew, actor: str, ref: str) -> dict:
-    sc = crew.reacher.reach(actor)
-    a = crew.reacher.target(sc, ref)
+def show(coordination, actor: str, ref: str) -> dict:
+    sc = coordination.reacher.reach(actor)
+    a = coordination.reacher.target(sc, ref)
     g = a.get("group") or sc.g
     got = latest(g, a["channel"], a.get("cwd"))
-    return {**crew.reacher.shown(a, sc.me, crew.reacher.saved(g)), "said": crew_reach.clip(got.get("said"), crew_reach.SAID_CHARS),
-            "asked": crew_reach.clip(crew_reach.unwrapped(got.get("asked")), crew_reach.SAID_CHARS) or crew.reacher.shown(a, sc.me)["asked"],
+    return {**coordination.reacher.shown(a, sc.me, coordination.reacher.saved(g)),
+            "said": reaching.clip(got.get("said"), reaching.SAID_CHARS),
+            "asked": reaching.clip(reaching.unwrapped(got.get("asked")), reaching.SAID_CHARS)
+            or coordination.reacher.shown(a, sc.me)["asked"],
             "turns": got.get("turns", 0), "now": got.get("now"), "changed": got.get("changed") or []}
 
 
-def who(crew, actor: str, path: str) -> dict:
+def who(coordination, actor: str, path: str) -> dict:
     """The actors that changed the file lately: those the asker reaches, in full; any other, by its id and its group
     alone (`other`), nothing of its work -- so an actor in a conflict across groups can name it."""
-    sc = crew.reacher.reach(actor)
+    sc = coordination.reacher.reach(actor)
     path = (path or "").strip()
     if not path:
-        raise crew_reach.CoordinationError("which file?")
+        raise reaching.CoordinationError("which file?")
     full = os.path.normpath(os.path.join(sc.me.get("cwd") or os.getcwd(), os.path.expanduser(path)))
     found = files.writers([os.path.dirname(full)], time.time() - WHO_SECONDS).get(os.path.basename(full), [])
     by = {a["channel"]: a for a in sc.agents}
     out = []
     for w in found:
         if w["channel"] in by:
-            out.append({**crew.reacher.shown(by[w["channel"]], sc.me), "how": w["how"], "at": w["at"]})
-        elif not str(w.get("gatherer") or "").startswith(crew_reach.ALONE):
+            out.append({**coordination.reacher.shown(by[w["channel"]], sc.me), "how": w["how"], "at": w["at"]})
+        elif not str(w.get("gatherer") or "").startswith(reaching.ALONE):
             out.append({"id": w["channel"], "channel": w["channel"], "group": w.get("gatherer"), "other": True,
                         "how": w["how"], "at": w["at"]})
     return {"path": full, "actors": out}
 
 
-def reach_of(crew, actor: str) -> dict:
+def reach_of(coordination, actor: str) -> dict:
     """What the asker can name, for the application: {gatherer, you, coordinator, label, agents: [each as `ag
     actors` shows it, with `started_as`, `group`, `coordinator` and `status`], over: [ids, the nearest first]}."""
-    sc = crew.reacher.reach(actor)
+    sc = coordination.reacher.reach(actor)
     return {"gatherer": sc.g, "you": sc.me["channel"], "coordinator": sc.coordinator is not None, "label": sc.label,
-            "agents": [_plainly(crew, a, sc) for a in sc.agents], "over": [a["channel"] for a in sc.over]}
+            "agents": [_plainly(coordination, a, sc) for a in sc.agents], "over": [a["channel"] for a in sc.over]}
 
 
-def find(crew, actor: str, ref: str, ownable: bool = False) -> dict:
+def find(coordination, actor: str, ref: str, ownable: bool = False) -> dict:
     """The agent `ref` names for the asker (`_target`: `coordinator` the nearest over it), as `reach` lists one;
     `ownable`: never a coordinator agent, as saving and filing refuse one. CoordinationError for none."""
-    sc = crew.reacher.reach(actor)
-    a = _ownable(crew, sc, ref) if ownable else crew.reacher.target(sc, ref)
-    return _plainly(crew, a, sc)
+    sc = coordination.reacher.reach(actor)
+    a = _ownable(coordination, sc, ref) if ownable else coordination.reacher.target(sc, ref)
+    return _plainly(coordination, a, sc)
 
 
-def _plainly(crew, a: dict, sc: Reach) -> dict:
+def _plainly(coordination, a: dict, sc: Reach) -> dict:
     s = a.get("session") or {}
-    return {**crew.reacher.shown(a, sc.me), "started_as": s.get("started_as"), "group": a.get("group") or sc.g,
-            "coordinator": crew.reacher.is_coordinator(a), "status": a.get("status"), "last": a.get("last")}
+    return {**coordination.reacher.shown(a, sc.me), "started_as": s.get("started_as"), "group": a.get("group") or sc.g,
+            "coordinator": coordination.reacher.is_coordinator(a), "status": a.get("status"), "last": a.get("last")}
 
 
-def _ownable(crew, sc: Reach, ref: str) -> dict:
-    a = crew.reacher.target(sc, ref)
-    if crew.reacher.is_coordinator(a):
-        raise crew_reach.CoordinationError("a coordinator agent is not saved or put in a folder: it stays over its scope")
+def _ownable(coordination, sc: Reach, ref: str) -> dict:
+    a = coordination.reacher.target(sc, ref)
+    if coordination.reacher.is_coordinator(a):
+        raise reaching.CoordinationError("a coordinator agent is not saved or put in a folder: it stays over its scope")
     return a
 
 
 class Records:
     """What coordination reads of agents, from the view (reach.py's `records`): the home's records of a group's agents
-    (home.py's `gatherer_actors`), of some of them (home.py's `actors`), an agent's latest turn (`latest`) -- each read
+    (home.py's `group_agents`), of some of them (home.py's `actors`), an agent's latest turn (`latest`) -- each read
     with what `given()` says of the agent layer's other parts now (home.py's Given: the state follower, once it runs;
     the application's titles of groups). Made, and handed to coordination, where the agent layer is wired."""
 
     def __init__(self, given: Callable[[], "view_home.Given"] = lambda: view_home.NOTHING):
         self.given = given
 
-    def group(self, gatherer: str, rows: List[dict]) -> List[dict]:
-        return view_home.gatherer_actors(gatherer, rows, self.given())
+    def group(self, group: str, rows: List[dict]) -> List[dict]:
+        return view_home.group_agents(group, rows, self.given())
 
-    def of(self, gatherer: str, channels, rows: List[dict]) -> List[dict]:
-        return view_home.actors(gatherer, set(channels), rows, self.given())
+    def of(self, group: str, channels, rows: List[dict]) -> List[dict]:
+        return view_home.actors(group, set(channels), rows, self.given())
 
-    def latest(self, gatherer: str, channel: str, cwd: Optional[str]) -> dict:
-        return latest(gatherer, channel, cwd)
+    def latest(self, group: str, channel: str, cwd: Optional[str]) -> dict:
+        return latest(group, channel, cwd)

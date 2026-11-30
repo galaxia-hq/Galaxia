@@ -11,7 +11,7 @@ An event, as the harness side sends it:
     {"type": <type name>, "id": <stable id, or null>, "payload": <any JSON>, "tokens": <int, optional>,
      "text": <string, optional>, "properties": <{name: value}, optional>}
 
-`type` names one of the gatherer's event types -- those its policy declares
+`type` names one of the group's event types -- those its policy declares
 (e.g. `user_message`, `tool_call`) -- or any other, added the first time it is
 seen (declaring, as optional, the properties the request gives), which no
 policy uses. `id` makes a re-sent event a duplicate. `payload` is stored and returned
@@ -34,8 +34,8 @@ a notice, a stream message; ag/ag_interface/format.py): the harness side decides
 how to show it to its model.
 
 One JSON request per line on stdin, one answer per line on stdout, with the
-request's `id`. Every request is stateless: the gatherer's manager is made
-for it from the gatherer's directory (its gatherer.toml and its database) and
+request's `id`. Every request is stateless: the group's manager is made
+for it from the group's directory (its gatherer.toml and its database) and
 dropped after. `properties` are the request's: every event it inserts
 carries them, and its read is made with them -- {name: value}, the names the
 policy's event types declare (e.g. {"channel": <the harness's thread>});
@@ -192,9 +192,9 @@ because the home's log service is down (ag's store/log.py: what writes events un
 nothing is built from a history short of the call's newest messages.
 Nothing but answers is written to stdout: whatever else would go there (a
 print in a policy or a plugin) goes to stderr. What each request came to goes
-to the gatherer's `server.log` (`logs/gatherers/<gatherer>/`).
+to the group's `server.log` (`logs/gatherers/<gatherer>/`).
 
-Requests run in LANES, one per gatherer and values of its identifying
+Requests run in LANES, one per group and values of its identifying
 properties -- those its types declare `identifies`: the harness's session, its
 `channel` -- as the request's `properties` give them. A lane's requests are
 answered one at a time, in the order they arrive; different lanes run side by
@@ -203,10 +203,10 @@ side, so a read that waits for its build holds up only its own session. An
 depends on (the harness's own record of the session as it is written) -- runs in a lane of its
 own beside its session's, in order with the others there, not behind a read that waits. A
 request that gives none (`measured`, `claim`, `init`, ...)
-runs in its gatherer's lane for none, in order with the others there but not
+runs in its group's lane for none, in order with the others there but not
 with any session's: no read waits on one of them that its sender has not
 waited for itself (a `measured` is answered before the harness sees the call's
-end, a `claim` before the call is made). A gatherer with no identifying
+end, a `claim` before the call is made). A group with no identifying
 property, or none known yet (no database), has one lane. Answers come out as
 they are ready, each one whole line: a client matches them to its requests by id.
 A `hung_up` runs in no lane: it is answered as it is read, so a read it stops
@@ -226,6 +226,7 @@ from typing import Any, Callable, Dict, List, Optional
 from urllib.request import pathname2url
 
 from ag.ag_interface import Event, EventType, Property
+from ag.ag_interface.event_types import GROUP
 from ..store import paths, schema
 
 #: How long a lane's thread waits for its next request before it ends (seconds): a
@@ -241,14 +242,14 @@ SUBMITTED = "_submitted"    # a request's key, while it waits in its lane: when 
 #: The requests that read for a harness's call -- and may wait for the policy's work in the background, until the
 #: harness hangs up on it (`hung_up`).
 READS = ("read", "rewrite", "compaction")
-GROUP = "group"         # a conversation's group in the home's one database: its record (`Server.grouped`)
+# GROUP: a conversation's group in the home's one database: its record (`Server.grouped`; the catalog's)
 
 
-def log_line(gatherer: str, line: str) -> None:
+def log_line(group: str, line: str) -> None:
     """A line on stderr, and in the gatherer's server.log. Each written whole: lanes log at once."""
-    sys.stderr.write(f"[{gatherer}] {line}\n")
+    sys.stderr.write(f"[{group}] {line}\n")
     sys.stderr.flush()
-    path = paths.server_log(gatherer)
+    path = paths.server_log(group)
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "a", encoding="utf-8") as fh:
@@ -377,31 +378,31 @@ class Server:
     """The manager functions, over generic events.
 
     Args:
-        factory: (gatherer) -> a new manager (a `Manager`).
-        log: (gatherer, line) -> None.
-        describe: (gatherer) -> what `open` answers besides the gatherer.
-        sources: what asks the group's context sources before a read with a conversation (`ask(manager, gatherer,
+        factory: (group) -> a new manager (a `Manager`).
+        log: (group, line) -> None.
+        describe: (group) -> what `open` answers besides the group.
+        sources: what asks the group's context sources before a read with a conversation (`ask(manager, group,
             properties, cwd)`: galaxia/agents/context/sources/asking.py's Asker), or None.
     """
 
-    def __init__(self, factory: Callable, log: Callable[[str, str], None] = lambda gatherer, line: None,
-                 describe: Callable = lambda gatherer: {}, sources=None):
+    def __init__(self, factory: Callable, log: Callable[[str, str], None] = lambda group, line: None,
+                 describe: Callable = lambda group: {}, sources=None):
         self.factory, self.log, self.describe = factory, log, describe
         self.sources = sources              # the context sources' Asker (galaxia/agents/context/sources/), or None
-        self.grouped_seen: set = set()      # (gatherer, its identifying values) known to have a `group` record (`grouped`)
+        self.grouped_seen: set = set()      # (group, its identifying values) known to have a `group` record (`grouped`)
 
-    def manager(self, gatherer: str):
-        """A manager for one request, made from the gatherer's directory
+    def manager(self, group: str):
+        """A manager for one request, made from the group's directory
         (`factory`, then `init`). None is kept."""
-        created = not os.path.exists(paths.db_path(gatherer))
-        manager = self.factory(gatherer)
-        manager.init(gatherer)
+        created = not os.path.exists(paths.db_path(group))
+        manager = self.factory(group)
+        manager.init(group)
         if created:
-            self.log(gatherer, f"gatherer {gatherer} created ({manager.name})")
+            self.log(group, f"gatherer {group} created ({manager.name})")
         return manager
 
-    def identifying(self, gatherer: Optional[str]) -> Optional[tuple]:
-        """The names of the gatherer's identifying properties -- those its types declare `identifies`
+    def identifying(self, group: Optional[str]) -> Optional[tuple]:
+        """The names of the group's identifying properties -- those its types declare `identifies`
         (`schema.identifying_names`): the harness's session -- as its database has them: through this
         thread's connection to it, if one is open, else a look at the file, read only. None when it
         has no database yet. A request's lane is its values of them (`serve`).
@@ -409,12 +410,12 @@ class Server:
         Raises:
             sqlite3.Error: the file cannot be read.
         """
-        if not gatherer:
+        if not group:
             return None
-        conn = schema.opened(gatherer)
+        conn = schema.opened(group)
         if conn is not None:
             return tuple(schema.identifying_names(conn))
-        path = paths.db_path(gatherer)
+        path = paths.db_path(group)
         if not os.path.exists(path):
             return None
         conn = sqlite3.connect(f"file:{pathname2url(path)}?mode=ro", uri=True, timeout=8)
@@ -423,18 +424,18 @@ class Server:
         finally:
             conn.close()
 
-    def with_sources(self, manager, gatherer: str, cwd: Optional[str]):
+    def with_sources(self, manager, group: str, cwd: Optional[str]):
         """The manager, with the context sources to ask before its read, and the call's folder they are told."""
         manager.sources, manager.cwd = self.sources, cwd
         return manager
 
     @staticmethod
-    def events_of(manager, gatherer: str, events: list, properties: Dict[str, Any]) -> List[Event]:
+    def events_of(manager, group: str, events: list, properties: Dict[str, Any]) -> List[Event]:
         """The Events `events` are, their types named, each with `properties` -- and with the properties it carries of
-        its own (its `properties`; the request's win): a name the gatherer does not have is added, declaring each of
+        its own (its `properties`; the request's win): a name the group does not have is added, declaring each of
         `properties` as optional; a property an event carries that its type does not declare is declared on it, as
         optional (what a harness's rules read of each event: its kind, the user's words, ...)."""
-        types: Dict[str, EventType] = {t.name: t for t in manager.event_types(gatherer)}
+        types: Dict[str, EventType] = {t.name: t for t in manager.event_types(group)}
         out = []
         for e in events:
             if not isinstance(e, dict) or not isinstance(e.get("type"), str) or not e["type"] or "payload" not in e:
@@ -444,11 +445,11 @@ class Server:
             own = {k: v for k, v in own.items() if isinstance(k, str) and k not in properties and v is not None}
             if name not in types:
                 types[name] = EventType(name, tuple(Property(p) for p in (*properties, *own)))
-                types[name] = EventType(name, types[name].properties, id=manager.add_event_type(gatherer, types[name]))
+                types[name] = EventType(name, types[name].properties, id=manager.add_event_type(group, types[name]))
             missing = [k for k in own if k not in {p.name for p in types[name].properties}]
             if missing:
                 more = EventType(name, types[name].properties + tuple(Property(k) for k in missing))
-                manager.add_event_type(gatherer, more)
+                manager.add_event_type(group, more)
                 types[name] = EventType(name, more.properties, id=types[name].id)
             tokens, text = e.get("tokens"), e.get("text")
             out.append(Event(types[name].id, e["payload"], id=e.get("id") or None,
@@ -458,95 +459,95 @@ class Server:
 
     # ---- the manager functions
 
-    def insert(self, gatherer: str, properties: Dict[str, Any], events: list, manager=None) -> dict:
+    def insert(self, group: str, properties: Dict[str, Any], events: list, manager=None) -> dict:
         """The events stored: each one's row (None: stored already), the one to respond to (`last`), and the rows of
         those the harness had taken back and sends again (`kept`), in reads again. Events given their time (`at`):
         each stored at it, in one transaction, no rows said."""
-        manager = manager or self.manager(gatherer)
+        manager = manager or self.manager(group)
         if not any(isinstance(e, dict) and e.get("type") == GROUP for e in events):   # one it is given: its first, if
-            self.grouped(manager, gatherer, properties)                             # it has none (an actor started
-        stored = self.events_of(manager, gatherer, events, properties)              # on its own: the platform's)
+            self.grouped(manager, group, properties)                             # it has none (an actor started
+        stored = self.events_of(manager, group, events, properties)              # on its own: the platform's)
         times = [e.get("at") if isinstance(e, dict) and isinstance(e.get("at"), str) else None for e in events]
         if any(times):
-            manager.insert_at(gatherer, stored, times)
+            manager.insert_at(group, stored, times)
             return {"rows": [], "last": None, "kept": []}
-        rows, kept = manager.insert_events(gatherer, stored) if hasattr(manager, "insert_events") else \
-            self._one_by_one(manager, gatherer, stored)              # (in one request: the log service's)
+        rows, kept = manager.insert_events(group, stored) if hasattr(manager, "insert_events") else \
+            self._one_by_one(manager, group, stored)              # (in one request: the log service's)
         last = rows[-1] if rows else None
         if stored and last is None and stored[-1].id:          # the last one was already stored
-            last = manager.locate(gatherer, stored[-1].id, properties=properties)
+            last = manager.locate(group, stored[-1].id, properties=properties)
         return {"rows": rows, "last": last, "kept": kept}
 
     @staticmethod
-    def _one_by_one(manager, gatherer: str, events: List[Event]) -> tuple:
+    def _one_by_one(manager, group: str, events: List[Event]) -> tuple:
         """A manager with no `insert_events` (a test's): each event inserted alone."""
         kept: List[int] = []
-        return [manager.insert_kept(gatherer, e, kept) for e in events], kept
+        return [manager.insert_kept(group, e, kept) for e in events], kept
 
-    def grouped(self, manager, gatherer: str, properties: Dict[str, Any]) -> None:
+    def grouped(self, manager, group: str, properties: Dict[str, Any]) -> None:
         """In the home's one database (`paths.merged`), before a conversation's first event: a `group` record in it --
-        {group: the gatherer its request names, the one it was started under} -- so that every conversation there is
+        {group: the group its request names, the one it was started under} -- so that every conversation there is
         in a group, none by default. Never over a record it has (the platform's, moving it); once per process for
-        each conversation (its values of the gatherer's identifying properties)."""
+        each conversation (its values of the group's identifying properties)."""
         if not paths.merged():
             return
-        names = self.identifying(gatherer) or ()
+        names = self.identifying(group) or ()
         values = tuple(properties.get(n) for n in names)
-        if not names or any(v is None for v in values) or (gatherer, values) in self.grouped_seen:
+        if not names or any(v is None for v in values) or (group, values) in self.grouped_seen:
             return
         own = dict(zip(names, values))
-        if not manager.latest(gatherer, own, 1, types=[GROUP]):
+        if not manager.latest(group, own, 1, types=[GROUP]):
             # its id names the conversation: a read returns an id once, where it was first stored, whatever its channel
             first = f"{GROUP}:{':'.join(str(v) for v in values)}:first"
-            for e in self.events_of(manager, gatherer, [{"type": GROUP, "id": first, "payload": {"group": gatherer}}], own):
-                manager.insert(gatherer, e)
-        self.grouped_seen.add((gatherer, values))
+            for e in self.events_of(manager, group, [{"type": GROUP, "id": first, "payload": {"group": group}}], own):
+                manager.insert(group, e)
+        self.grouped_seen.add((group, values))
 
-    def read(self, gatherer: str, properties: Dict[str, Any], cwd: Optional[str], row: int, manager=None,
+    def read(self, group: str, properties: Dict[str, Any], cwd: Optional[str], row: int, manager=None,
              limit: Optional[int] = None, preamble: Optional[List[dict]] = None,
              process: Optional[dict] = None, run: Optional[str] = None,
              stopped: Optional[Callable[[], bool]] = None) -> dict:
-        manager = self.with_sources(manager or self.manager(gatherer), gatherer, cwd)
+        manager = self.with_sources(manager or self.manager(group), group, cwd)
         more = {"stopped": stopped} if stopped is not None else {}
-        context, read_id, sizes = manager.read_logged(gatherer, row, properties=properties, limit=limit,
+        context, read_id, sizes = manager.read_logged(group, row, properties=properties, limit=limit,
                                                       preamble=preamble, process=process, run=run, **more)
         return {"context": context, "read_id": read_id, **sizes}
 
-    def measured(self, gatherer: str, read_id: int, tokens: int) -> dict:
+    def measured(self, group: str, read_id: int, tokens: int) -> dict:
         """Record the provider's count of the context read `read_id` returned."""
-        return {"recorded": self.manager(gatherer).record_real_tokens(gatherer, read_id, tokens)}
+        return {"recorded": self.manager(group).record_real_tokens(group, read_id, tokens)}
 
-    def withdraw(self, gatherer: str, properties: Dict[str, Any], rows: list, read_id: Optional[int] = None) -> dict:
+    def withdraw(self, group: str, properties: Dict[str, Any], rows: list, read_id: Optional[int] = None) -> dict:
         """Withdraw the events of `rows`: the harness took them back (`Manager.withdraw`)."""
-        n = self.manager(gatherer).withdraw(gatherer, properties, rows, read_id)
+        n = self.manager(group).withdraw(group, properties, rows, read_id)
         if n:
-            self.log(gatherer, tag(properties) + f"{n} events withdrawn: the harness took them back"
+            self.log(group, tag(properties) + f"{n} events withdrawn: the harness took them back"
                      + (f" (read {read_id})" if read_id is not None else ""))
         return {"withdrawn": n}
 
-    def counted(self, gatherer: str, properties: Dict[str, Any], events: dict, made: dict, preamble: list,
+    def counted(self, group: str, properties: Dict[str, Any], events: dict, made: dict, preamble: list,
                 left_out: Optional[dict] = None) -> dict:
         """Record sizes the model's provider counted after the fact, in place of the tokenizer's."""
-        return self.manager(gatherer).record_counts(gatherer, properties, events, made, preamble, left_out)
+        return self.manager(group).record_counts(group, properties, events, made, preamble, left_out)
 
-    def locate(self, gatherer: str, properties: Dict[str, Any], event_id: str) -> dict:
-        return {"row": self.manager(gatherer).locate(gatherer, event_id, properties=properties)}
+    def locate(self, group: str, properties: Dict[str, Any], event_id: str) -> dict:
+        return {"row": self.manager(group).locate(group, event_id, properties=properties)}
 
-    def init(self, gatherer: str, event_types=()) -> dict:
-        manager = self.manager(gatherer)
+    def init(self, group: str, event_types=()) -> dict:
+        manager = self.manager(group)
         for t in event_types or ():
-            manager.add_event_type(gatherer, type_of(t))
-        return {"event_types": [_type(t) for t in manager.event_types(gatherer)]}
+            manager.add_event_type(group, type_of(t))
+        return {"event_types": [_type(t) for t in manager.event_types(group)]}
 
-    def event_types(self, gatherer: str) -> dict:
-        return {"event_types": [_type(t) for t in self.manager(gatherer).event_types(gatherer)]}
+    def event_types(self, group: str) -> dict:
+        return {"event_types": [_type(t) for t in self.manager(group).event_types(group)]}
 
-    def add_event_type(self, gatherer: str, event_type: EventType) -> dict:
-        return {"type_id": self.manager(gatherer).add_event_type(gatherer, event_type)}
+    def add_event_type(self, group: str, event_type: EventType) -> dict:
+        return {"type_id": self.manager(group).add_event_type(group, event_type)}
 
     # ---- one model call
 
-    def rewrite(self, gatherer: str, properties: Dict[str, Any], cwd: Optional[str], events: list,
+    def rewrite(self, group: str, properties: Dict[str, Any], cwd: Optional[str], events: list,
                 measured: Optional[dict] = None, limit: Optional[int] = None,
                 preamble: Optional[List[dict]] = None, read_only: bool = False, compacted: bool = False,
                 process: Optional[dict] = None, run: Optional[str] = None,
@@ -554,7 +555,7 @@ class Server:
         """Insert `events`, then read in response to the last. `measured`,
         {"read_id", "tokens"}, is the provider's count of an earlier read's
         context, recorded first, so this read sees it. With `read_only`, the
-        context only (`Manager.context_only`): nothing else of the gatherer's
+        context only (`Manager.context_only`): nothing else of the group's
         state changes, and there is no read_id. With `compacted` (read only
         too), the harness compacted its history: the policy builds first, and
         waits for it (`Manager.compacted`). `stopped`: whether the harness has
@@ -566,44 +567,44 @@ class Server:
         prefix = tag(properties)
         if measured is not None:
             try:
-                self.manager(gatherer).record_real_tokens(gatherer, measured["read_id"], measured["tokens"])
+                self.manager(group).record_real_tokens(group, measured["read_id"], measured["tokens"])
             except Exception as exc:  # noqa: BLE001 - a lost count never blocks the call
-                self.log(gatherer, prefix + f"could not record the measured size: {exc!r}")
+                self.log(group, prefix + f"could not record the measured size: {exc!r}")
         try:
-            manager = self.manager(gatherer)
-            inserted = self.insert(gatherer, properties, events, manager)
+            manager = self.manager(group)
+            inserted = self.insert(group, properties, events, manager)
             last = inserted["last"]
             carried = None
             if last is None and not events and latest_types and not compacted:
-                last = carried = manager.latest_row(gatherer, properties, latest_types)
+                last = carried = manager.latest_row(group, properties, latest_types)
         except Exception as exc:  # noqa: BLE001 - never block the model call
             note = f"insert failed: {exc!r}; messages unchanged"
-            self.log(gatherer, prefix + note)
+            self.log(group, prefix + note)
             from ..store import log as events_log
             if isinstance(exc, events_log.LogDown):          # the log service down: nothing built, said as an error
                 return {"error": f"the log service is down: {exc}", "context": None, "note": note}
             return {"context": None, "note": note}
         if last is None:
             note = f"{len(events)} events in, no event to respond to; messages unchanged"
-            self.log(gatherer, prefix + note)
+            self.log(group, prefix + note)
             return {"context": None, "note": note}
         built = ""
         if compacted:
             try:
-                built = manager.compacted(gatherer, last, properties=properties, limit=limit, preamble=preamble,
+                built = manager.compacted(group, last, properties=properties, limit=limit, preamble=preamble,
                                           **({"stopped": stopped} if stopped is not None else {}))
             except Exception as exc:  # noqa: BLE001 - a failed build never blocks the call
                 built = f"failed: {exc!r}"
         try:
             if read_only:
-                context, sizes = manager.context_only(gatherer, last, properties=properties, limit=limit,
+                context, sizes = manager.context_only(group, last, properties=properties, limit=limit,
                                                       preamble=preamble)
                 answer = {"context": context, "read_id": None, **sizes}
             else:
-                answer = self.read(gatherer, properties, cwd, last, manager, limit, preamble, process, run, stopped)
+                answer = self.read(group, properties, cwd, last, manager, limit, preamble, process, run, stopped)
         except Exception as exc:  # noqa: BLE001
             note = f"read failed: {exc!r}; messages unchanged"
-            self.log(gatherer, prefix + note)
+            self.log(group, prefix + note)
             return {"context": None, "note": note}
         context = answer["context"]
         ags = sum(1 for e in context if e.get("type") == "ag")
@@ -611,19 +612,19 @@ class Server:
                 f"{len(events)} events in (event {last})") + f", {len(context)} out ({ags} ag)" \
             + (" read only" if read_only else "") \
             + (f", compaction build: {built or 'none'}" if compacted else "")
-        self.log(gatherer, prefix + note)
+        self.log(group, prefix + note)
         try:
-            uncounted = manager.uncounted(gatherer, properties, [e.get("id") for e in events if isinstance(e, dict)])
+            uncounted = manager.uncounted(group, properties, [e.get("id") for e in events if isinstance(e, dict)])
         except Exception as exc:  # noqa: BLE001 - a harness that does not know counts them again
-            self.log(gatherer, prefix + f"could not tell which events are counted: {exc!r}")
+            self.log(group, prefix + f"could not tell which events are counted: {exc!r}")
             uncounted = None
         return {"context": context, "note": note, "read_id": answer["read_id"], "uncounted": uncounted,
                 "inserted": [r for r in inserted["rows"] if r is not None] + inserted["kept"],
                 **{k: answer.get(k) for k in ("tokens", "budget", "sent_tokens", "basis")}}
 
-    def open(self, gatherer: str, properties: Dict[str, Any]) -> dict:
-        self.manager(gatherer)
-        return dict({"gatherer": gatherer, "properties": properties}, **self.describe(gatherer))
+    def open(self, group: str, properties: Dict[str, Any]) -> dict:
+        self.manager(group)
+        return dict({"gatherer": group, "properties": properties}, **self.describe(group))
 
     # ---- requests
 
@@ -633,100 +634,101 @@ class Server:
         op = request.get("op")
         if op == "ping":
             return {"pong": True}
-        gatherer = request.get("gatherer")
-        if not isinstance(gatherer, str) or not gatherer:
+        group = request.get("gatherer")
+        if not isinstance(group, str) or not group:
             return {"error": "no gatherer"}
         properties, cwd, events = properties_of(request), request.get("cwd"), request.get("events")
         if op == "rewrite":
             if not isinstance(events, list):
                 return {"context": None, "note": "no events; messages unchanged"}
-            return self.rewrite(gatherer, properties, cwd, events, measured_of(request.get("measured")),
+            return self.rewrite(group, properties, cwd, events, measured_of(request.get("measured")),
                                 limit_of(request.get("limit")), preamble_of(request.get("preamble")),
                                 process=process_of(request.get("process")), run=run_of(request.get("run")),
                                 stopped=stopped, latest_types=types_of(request.get("latest_types")))
         if op in ("context", "compaction"):
             if not isinstance(events, list):
                 return {"context": None, "note": "no events; messages unchanged"}
-            return self.rewrite(gatherer, properties, cwd, events, None, limit_of(request.get("limit")),
+            return self.rewrite(group, properties, cwd, events, None, limit_of(request.get("limit")),
                                 preamble_of(request.get("preamble")), read_only=True, compacted=op == "compaction",
                                 stopped=stopped, latest_types=types_of(request.get("latest_types")))
         if op == "measured":
             measured = measured_of(request)
             if measured is None:
                 return {"error": "no read_id and tokens"}
-            return self.measured(gatherer, measured["read_id"], measured["tokens"])
+            return self.measured(group, measured["read_id"], measured["tokens"])
         if op == "withdraw":
             rows, read_id = request.get("rows"), request.get("read_id")
             if not isinstance(rows, list) or not all(isinstance(r, int) and not isinstance(r, bool) for r in rows):
                 return {"error": "no rows"}
-            return self.withdraw(gatherer, properties, rows,
+            return self.withdraw(group, properties, rows,
                                  read_id if isinstance(read_id, int) and not isinstance(read_id, bool) else None)
         if op == "counted":
             sizes = counted_of(request)
             if sizes is None:
                 return {"error": "no counts"}
-            return self.counted(gatherer, properties, *sizes)
+            return self.counted(group, properties, *sizes)
         if op == "insert":
             if not isinstance(events, list):
                 return {"error": "no events"}
-            return self.insert(gatherer, properties, events)
+            return self.insert(group, properties, events)
         if op == "old_tables":
             by, types, first = request.get("by"), request.get("types"), request.get("first")
-            return self.factory(gatherer).old_tables(
-                gatherer, by if isinstance(by, str) and by else None,
+            return self.factory(group).old_tables(
+                group, by if isinstance(by, str) and by else None,
                 [t for t in types if isinstance(t, str)] if isinstance(types, list) else [],
                 first if isinstance(first, int) and not isinstance(first, bool) and first > 0 else 0)
         if op == "migrated":
             if not isinstance(request.get("name"), str) or not request["name"]:
                 return {"error": "no name"}
-            self.manager(gatherer).mark_migrated(gatherer, request["name"])
-            self.log(gatherer, f"{request['name']}: copied once")
+            self.manager(group).mark_migrated(group, request["name"])
+            self.log(group, f"{request['name']}: copied once")
             return {}
         if op == "read":
             if not isinstance(request.get("row"), int):
                 return {"error": "no row"}
-            return self.read(gatherer, properties, cwd, request["row"], limit=limit_of(request.get("limit")),
+            return self.read(group, properties, cwd, request["row"], limit=limit_of(request.get("limit")),
                              process=process_of(request.get("process")), run=run_of(request.get("run")),
                              stopped=stopped)
         if op == "claim":
             process, session = process_of(request.get("process")), request.get("session")
             if process is None or not isinstance(session, str) or not session:
                 return {"error": "no session and process"}
-            return self.manager(gatherer).claim(gatherer, session, process, str(request.get("by") or "call")[:40])
+            return self.manager(group).claim(group, session, process, str(request.get("by") or "call")[:40])
         if op == "locate":
             if not isinstance(request.get("event_id"), str):
                 return {"error": "no event_id"}
-            return self.locate(gatherer, properties, request["event_id"])
+            return self.locate(group, properties, request["event_id"])
         if op == "latest":
             n = request.get("n")
             if not isinstance(n, int) or isinstance(n, bool) or n < 0:
                 return {"error": "no n"}
             types, counted = ([t for t in v if isinstance(t, str)] if isinstance(v, list) else None
                               for v in (request.get("types"), request.get("counted")))
-            manager = self.factory(gatherer)        # read only, and on every model call: no `init`
-            return {"events": [{"id": i, "payload": p} for i, p in manager.latest(gatherer, properties, n, types, counted)]}
+            manager = self.factory(group)        # read only, and on every model call: no `init`
+            return {"events": [{"id": i, "payload": p} for i, p in manager.latest(group, properties, n, types,
+                                                                                  counted)]}
         if op == "init":
-            return self.init(gatherer, request.get("event_types"))
+            return self.init(group, request.get("event_types"))
         if op == "event_types":
-            return self.event_types(gatherer)
+            return self.event_types(group)
         if op == "add_event_type":
             if not isinstance(request.get("name"), str) or not request["name"]:
                 return {"error": "no name"}
-            return self.add_event_type(gatherer, type_of(request))
+            return self.add_event_type(group, type_of(request))
         if op == "open":
-            return self.open(gatherer, properties)
+            return self.open(group, properties)
         if op in ("build", "gap"):
-            if not os.path.exists(paths.db_path(gatherer)):
-                return {"error": f"no database for gatherer {gatherer}"}
-            manager = self.manager(gatherer)
+            if not os.path.exists(paths.db_path(group)):
+                return {"error": f"no database for gatherer {group}"}
+            manager = self.manager(group)
             if op == "build":
-                return manager.requested(gatherer, properties=properties,
+                return manager.requested(group, properties=properties,
                                          min_messages=request.get("min_messages") if isinstance(
                                              request.get("min_messages"), int) else 0)
-            read_id = manager.record_gap(gatherer, properties, at=request.get("at") if isinstance(
+            read_id = manager.record_gap(group, properties, at=request.get("at") if isinstance(
                 request.get("at"), str) else None, process=process_of(request.get("process")),
                 run=run_of(request.get("run")))
-            self.log(gatherer, f"{tag(properties)}a read cut off ({request.get('lost') or 'read'}): the harness's own "
+            self.log(group, f"{tag(properties)}a read cut off ({request.get('lost') or 'read'}): the harness's own "
                                f"messages sent; logged as read {read_id}")
             return {"read_id": read_id}
         return {"error": f"no op {op!r}"}
@@ -740,18 +742,18 @@ class Server:
         return dict(result, id=request.get("id"))
 
 
-def gatherer_of(request: dict) -> Optional[str]:
-    gatherer = request.get("gatherer")
-    return gatherer if isinstance(gatherer, str) else None
+def group_of(request: dict) -> Optional[str]:
+    group = request.get("gatherer")
+    return group if isinstance(group, str) else None
 
 
 def lane_of(request: dict, names: tuple) -> tuple:
     """The lane `request` runs in when its gatherer's identifying properties are `names`
-    (`Server.identifying`): its gatherer, and its values of them (None: not given) -- and, for an
+    (`Server.identifying`): its group, and its values of them (None: not given) -- and, for an
     `insert` of records (RECORDS_LANE), a lane of their own beside those."""
     props = request.get("properties")
     props = props if isinstance(props, dict) else {}
-    key = gatherer_of(request), tuple((n, _hashable(props.get(n))) for n in names)
+    key = group_of(request), tuple((n, _hashable(props.get(n))) for n in names)
     if request.get("op") == "insert" and request.get("lane") == RECORDS_LANE:    # beside its session's (module doc)
         return key + (RECORDS_LANE,)
     return key
@@ -768,9 +770,9 @@ class Lanes:
     has requests, and `linger` seconds after, answering them one at a time in the order they came;
     lanes side by side. Each answer is written to `out` whole, as it is ready.
 
-    A request is placed by its gatherer's identifying properties as last found (`Server.identifying`:
-    when the gatherer is first seen, and after each answer). When they change -- a new gatherer's,
-    once its database has its types -- the gatherer's requests after the change are held until those
+    A request is placed by its group's identifying properties as last found (`Server.identifying`:
+    when the group is first seen, and after each answer). When they change -- a new group's,
+    once its database has its types -- the group's requests after the change are held until those
     placed before it are answered: a lane by the new ones never runs ahead of one by the old.
 
     A read (READS) running in a lane can be stopped from outside it (`hung_up`): the harness hung up on its call."""
@@ -781,10 +783,10 @@ class Lanes:
         self.queues: Dict[tuple, deque] = {}        # lane -> its requests not begun; there while its thread runs
         self.running = 0                            # lane threads not yet ended
         self.ended = False                          # no request comes after these
-        self.found: Dict[Any, tuple] = {}           # gatherer -> its identifying properties, as last found
-        self.placed: Dict[Any, tuple] = {}          # gatherer -> those its requests not yet answered were placed by
-        self.busy: Dict[Any, int] = {}              # gatherer -> its requests placed and not yet answered
-        self.held: Dict[Any, deque] = {}            # gatherer -> its requests waiting for those to be answered
+        self.found: Dict[Any, tuple] = {}           # group -> its identifying properties, as last found
+        self.placed: Dict[Any, tuple] = {}          # group -> those its requests not yet answered were placed by
+        self.busy: Dict[Any, int] = {}              # group -> its requests placed and not yet answered
+        self.held: Dict[Any, deque] = {}            # group -> its requests waiting for those to be answered
         self.writing = threading.Lock()
         self.broken: Optional[Exception] = None     # what writing an answer raised: no one reads them
         self.reading: Dict[tuple, threading.Event] = {}    # lane -> the read running there: set once its harness hangs up
@@ -804,37 +806,37 @@ class Lanes:
 
     def submit(self, request: dict) -> None:
         request[SUBMITTED] = time.monotonic()
-        gatherer = gatherer_of(request)
-        names = None if gatherer in self.found else self.identifying(gatherer)     # a gatherer not seen yet
+        group = group_of(request)
+        names = None if group in self.found else self.identifying(group)     # a group not seen yet
         stopped = None
         with self.lock:
             if names is not None:
-                self.found.setdefault(gatherer, names)
+                self.found.setdefault(group, names)
             if request.get("op") == "hung_up":
-                stopped = self.hung_up(gatherer, request)
-            elif gatherer in self.held:
-                self.held[gatherer].append(request)
+                stopped = self.hung_up(group, request)
+            elif group in self.held:
+                self.held[group].append(request)
             else:
-                self.place(gatherer, request)
+                self.place(group, request)
         if stopped is not None:
             self.write({"stopped": stopped, "id": request.get("id")})
 
-    def hung_up(self, gatherer, request: dict) -> bool:
+    def hung_up(self, group, request: dict) -> bool:
         """The read running in the lane `request` names (under the lock) told that its harness hung up on its call:
         whether one runs there. One queued behind it is not: the harness says it again while it waits."""
-        stop = self.reading.get(lane_of(request, self.found.get(gatherer, ())))
+        stop = self.reading.get(lane_of(request, self.found.get(group, ())))
         if stop is not None:
             stop.set()
         return stop is not None
 
-    def place(self, gatherer, request: dict) -> None:
-        """Put `request` in its lane (under the lock) -- or hold it, while requests of its gatherer
+    def place(self, group, request: dict) -> None:
+        """Put `request` in its lane (under the lock) -- or hold it, while requests of its group
         placed by other identifying properties are not all answered."""
-        names = self.found.get(gatherer, ())
-        if self.busy.get(gatherer) and self.placed[gatherer] != names:
-            self.held.setdefault(gatherer, deque()).append(request)
+        names = self.found.get(group, ())
+        if self.busy.get(group) and self.placed[group] != names:
+            self.held.setdefault(group, deque()).append(request)
             return
-        self.placed[gatherer], self.busy[gatherer] = names, self.busy.get(gatherer, 0) + 1
+        self.placed[group], self.busy[group] = names, self.busy.get(group, 0) + 1
         key = lane_of(request, names)
         queue = self.queues.get(key)
         if queue is not None:
@@ -850,31 +852,31 @@ class Lanes:
             del self.queues[key]
             self.running -= 1
             self.write({"id": request.get("id"), "error": f"no thread to answer it: {exc}"})
-            self.answered(gatherer, None)
+            self.answered(group, None)
 
-    def answered(self, gatherer, names: Optional[tuple]) -> None:
-        """One of the gatherer's requests is answered (under the lock), and its identifying
+    def answered(self, group, names: Optional[tuple]) -> None:
+        """One of the group's requests is answered (under the lock), and its identifying
         properties found to be `names` (None: not known); those held, once none placed is left."""
         if names is not None:
-            self.found[gatherer] = names
-        self.busy[gatherer] -= 1
-        if self.busy[gatherer]:
+            self.found[group] = names
+        self.busy[group] -= 1
+        if self.busy[group]:
             return
-        del self.busy[gatherer], self.placed[gatherer]
-        held = self.held.pop(gatherer, deque())
-        while held and gatherer not in self.held:
-            self.place(gatherer, held.popleft())
+        del self.busy[group], self.placed[group]
+        held = self.held.pop(group, deque())
+        while held and group not in self.held:
+            self.place(group, held.popleft())
         if held:
-            self.held[gatherer].extend(held)
+            self.held[group].extend(held)
 
-    def identifying(self, gatherer) -> Optional[tuple]:
+    def identifying(self, group) -> Optional[tuple]:
         try:
-            return self.server.identifying(gatherer)
+            return self.server.identifying(group)
         except Exception:  # noqa: BLE001 - the lanes stay as they were
             return None
 
     def run(self, key: tuple, queue: deque) -> None:
-        gatherer = key[0]
+        group = key[0]
         try:
             while True:
                 with self.lock:
@@ -893,12 +895,12 @@ class Lanes:
                 answer = self.server.answer(request, stop.is_set if stop is not None else None)
                 ran = time.monotonic() - begun
                 self.write(answer)
-                self.settled(gatherer, request, waited, ran)
-                names = self.identifying(gatherer)
+                self.settled(group, request, waited, ran)
+                names = self.identifying(group)
                 with self.lock:
                     if stop is not None and self.reading.get(key) is stop:
                         del self.reading[key]
-                    self.answered(gatherer, names)
+                    self.answered(group, names)
         finally:
             try:
                 schema.release()                    # the thread's database connections
@@ -907,7 +909,7 @@ class Lanes:
                     self.running -= 1
                     self.lock.notify_all()
 
-    def settled(self, gatherer, request: dict, waited: float, ran: float) -> None:
+    def settled(self, group, request: dict, waited: float, ran: float) -> None:
         """After a request is answered, on its lane's thread: a transaction it left open committed -- it would hold the
         database's write lock until this thread's next write, every other writer waiting on it -- and said in the
         log; and a request slow to begin or to run (SLOW_SECONDS) said there too, so a lane held up, or a write lock
@@ -920,7 +922,7 @@ class Lanes:
             except sqlite3.Error:
                 pass
         if left or waited >= SLOW_SECONDS or ran >= SLOW_SECONDS:
-            self.server.log(gatherer or "-", f"{tag(properties_of(request))}{op}: waited {waited:.2f} s in its lane, "
+            self.server.log(group or "-", f"{tag(properties_of(request))}{op}: waited {waited:.2f} s in its lane, "
                                              f"ran {ran:.2f} s" + ("; it left a transaction open (committed)"
                                                                    if left else ""))
 

@@ -42,7 +42,7 @@ HALVES = {".py": ("adaptor.py", "hook.py"),
           ".ts": ("adaptor.ts", "to_events.ts", "to_messages.ts", "context_manager.ts", "setup.ts")}
 #: What the harnesses share, beside their folders.
 SHARED = ("__init__.py", "base.py", "launching.py", "hook_servers.py",
-          "DESIGN.md", "stub")
+          "DESIGN.md", "stub", "event_types.gen.ts")   # (the agent layer's event types, pi's and opencode's copy)
 TS_IMPORT = re.compile(r"""(?:^|\n)\s*import\s([^;]*?)\sfrom\s+["']([^"']+)["']""")
 # The event types the policies expect: named in a harness's adaptor, never in its routing. ("context" is
 # left out: it is also pi's event's name.)
@@ -50,6 +50,7 @@ TYPE_NAMES = ("user_message", "agent_message", "tool_call", "tool_output")
 EXT = {"codex": ".py", "pi": ".ts", "opencode": ".ts", "claude": ".py", "antigravity": ".py"}
 TOOLS_CONNECTION = os.path.join(REPO, T_DIR, "ag_connection") + os.sep
 TOOLS_ORCHESTRATOR = os.path.join(REPO, T_DIR, "ag_orchestrator") + os.sep
+CATALOG_COPY = os.path.join(REPO, H_DIR, "event_types.gen.ts")    # the agent layer's event types, generated
 
 
 #: Every package lives under ag/: `ag.ag_harness` in ag/ag_harness/, `ag.integrations` in ag/integrations/.
@@ -330,7 +331,8 @@ class RoutingTest(unittest.TestCase):
                     if target in adaptor and name == "setup.ts":
                         self.assertTrue(names.startswith("type "), f"{rel(path)} imports {names} from the adaptor")
                     if name != "setup.ts":             # the protocol and the adaptor interface, of the tools
-                        self.assertTrue(target in adaptor or target in (TOOLS_CONNECTION + "protocol.ts", interface),
+                        self.assertTrue(target in adaptor or target in (TOOLS_CONNECTION + "protocol.ts", interface,
+                                                                        CATALOG_COPY),
                                         f"{rel(path)} imports {target}")
         for name in ("launch.py", "__init__.py", "facts.py"):
             tree = ast.parse(open(part("codex", name), encoding="utf-8").read())

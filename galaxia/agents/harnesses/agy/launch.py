@@ -7,7 +7,7 @@ agy on its Gemini API route, that API pointed at a hook server that runs its hoo
 The hook server relays to where agy would have gone: GOOGLE_GEMINI_BASE_URL as the environment has it, else
 https://generativelanguage.googleapis.com. The key (GEMINI_API_KEY), the model and everything else stay as they were;
 nothing is written to agy's settings.json (`--settings` is for the session only -- settings given with it are kept,
-`modelProvider` set over them). Each agy conversation is a channel in the run's gatherer.
+`modelProvider` set over them). Each agy conversation is a channel in the run's group.
 
 <limit> is where agy compacts by itself, 256,000 tokens (its class's OWN_LIMIT), for the context manager to keep under
 (its `harness_limit_fraction` of it).
@@ -151,7 +151,7 @@ def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
                                               f"{BASE_URL} already points at a hook server ag started ({origin})", "",
                                               options)
     named = None if run.dry_run or not run.pid else str(run.pid)              # the process agy runs as
-    server_url += (f"/h/{run.gatherer}" if run.gatherer else "") + (f"/r/{named}" if named else "") \
+    server_url += (f"/h/{run.group}" if run.group else "") + (f"/r/{named}" if named else "") \
         + (f"/a/{run.channel}" if run.channel else "") \
         + f"/l/{h.OWN_LIMIT}"                       # where it compacts by itself: the context manager keeps under it
     if named:

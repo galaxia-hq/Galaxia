@@ -6,7 +6,7 @@ Code, its Anthropic API pointed at a hook server that runs its hook (hook.py), f
 The hook server relays to where Claude Code would have gone: the `upstream` setting, else
 ANTHROPIC_BASE_URL as the environment has it, else https://api.anthropic.com. Its key or login, its
 headers, the model and everything else stay as they were; nothing is written to Claude Code's settings.
-Each Claude Code session is a channel in the run's gatherer.
+Each Claude Code session is a channel in the run's group.
 
 When the upstream is Anthropic's own API, ag also sets ENABLE_TOOL_SEARCH=true (unless the environment
 sets it): Claude Code turns tool search off for a base URL that is not a first-party host, and then
@@ -78,11 +78,11 @@ def upstream_of(settings: Dict[str, Any], env: Dict[str, str]):
     return f"{parts.scheme}://{parts.netloc}", parts.path.rstrip("/")
 
 
-def base_url(server_url: str, gatherer: Optional[str], path: str, limit: Optional[int] = None,
+def base_url(server_url: str, group: Optional[str], path: str, limit: Optional[int] = None,
              config: Optional[str] = None, run: Optional[str] = None) -> str:
-    """The hook server's URL for Claude Code: its gatherer, its run (the process it runs in: ag execs it), its config
+    """The hook server's URL for Claude Code: its group, its run (the process it runs in: ag execs it), its config
     folder when one is set (where the hook finds its record of each session), its limit."""
-    return (server_url + (f"/h/{gatherer}" if gatherer else "") + (f"/r/{run}" if run else "")
+    return (server_url + (f"/h/{group}" if group else "") + (f"/r/{run}" if run else "")
             + (config_part(config) if config else "") + (f"/l/{limit}" if limit else "") + path)
 
 
@@ -373,10 +373,10 @@ def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
     folder = os.path.abspath(os.path.expanduser(config)) if config else None
     # its run, the process it runs as (`run.pid`): a call it drops is the hook's to tell an Esc from its process ending
     # (its terminal closed), which keeps the message (the hook's `failed`)
-    url = base_url(server_url, run.gatherer, path, limit, folder, None if run.dry_run or not run.pid else str(run.pid))
+    url = base_url(server_url, run.group, path, limit, folder, None if run.dry_run or not run.pid else str(run.pid))
     notes.append(f"ANTHROPIC_BASE_URL={url} -> {origin}{path}")
     if settings.get("permission_hook", True) not in (False, "off", "false", 0):
-        hook = base_url(server_url, run.gatherer, HOOK_PATH, None, folder)
+        hook = base_url(server_url, run.group, HOOK_PATH, None, folder)
         args, refused = with_settings(args, permission_hook_settings(hook))
         notes.append(refused or f"its permission prompts reported to {hook} (the permission_hook setting)")
     notes.append(f"Claude Code's own limit: {limit} tokens, {how}; the context manager keeps under it")

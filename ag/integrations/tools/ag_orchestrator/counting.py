@@ -115,7 +115,7 @@ def weight_of(adaptor, item) -> int:
 @dataclass
 class Sent:
     """One call's context as it was sent, for counting by the call's own count: its build, its preamble
-    parts ([(name, text)]), and each item's key with what it is in the gatherer -- ("event", its id, or
+    parts ([(name, text)]), and each item's key with what it is in the group -- ("event", its id, or
     None: not this call's) or ("made", made_id) -- and the item."""
     basis: Optional[str]
     preamble: List[Tuple[str, str]]
@@ -152,7 +152,7 @@ class Counter:
     COSTS_HIDDEN = False              # the endpoint counts part of what a call is charged as nothing: the call's own
                                       # count costs it (`hidden_counts`)
 
-    def __init__(self, adaptor, enabled: bool = True, log=lambda gatherer, line: None):
+    def __init__(self, adaptor, enabled: bool = True, log=lambda group, line: None):
         self.adaptor, self.enabled, self.log = adaptor, enabled, log
         types = getattr(adaptor, "event_types", None) or {}      # the adaptor's: which event type each Kind becomes
         self.call_type, self.output_type, self.reasoning_type = (types.get(Kind.TOOL_CALL), types.get(Kind.TOOL_RESULT),
@@ -162,8 +162,8 @@ class Counter:
         self.channels: Dict[tuple, Channel] = {}
         self.tasks: Set[asyncio.Task] = set()
 
-    def channel(self, gatherer: str, channel: str) -> Channel:
-        return self.channels.setdefault((gatherer, channel), Channel())
+    def channel(self, group: str, channel: str) -> Channel:
+        return self.channels.setdefault((group, channel), Channel())
 
     # ------------------------------------------------------------------ the provider's half
 
@@ -302,19 +302,19 @@ class Counter:
         from aiohttp import ClientSession, ClientTimeout
         return ClientSession(timeout=ClientTimeout(total=COUNT_SECONDS))
 
-    async def exact(self, gatherer: str, channel: str, request, body: dict) -> Optional[int]:
+    async def exact(self, group: str, channel: str, request, body: dict) -> Optional[int]:
         """The request counted exactly as it is, what the endpoint counts as nothing at what it was found to
         cost (`hidden_estimate`); None if it cannot be."""
         async with self.session() as session:
             n = await self.ask(session, request, body)
         if not isinstance(n, int):
             return None
-        return n + self.hidden_estimate(self.channel(gatherer, channel), body.get(self.INPUT) or [])
+        return n + self.hidden_estimate(self.channel(group, channel), body.get(self.INPUT) or [])
 
-    def learn(self, gatherer: str, channel: str, context: Optional[list]) -> None:
+    def learn(self, group: str, channel: str, context: Optional[list]) -> None:
         """What a context the server answered says reasoning costs: each counted reasoning event's size
         as stored, for one this process has not costed itself (started since, say)."""
-        known = self.channel(gatherer, channel).reasoning
+        known = self.channel(group, channel).reasoning
         for e in context or ():
             if isinstance(e, dict) and e.get("counted") and isinstance(e.get("id"), str) and e["id"] not in known \
                     and isinstance(e.get("payload"), dict) and self.is_reasoning(e["payload"]):
@@ -322,7 +322,7 @@ class Counter:
 
     # ------------------------------------------------------------------ once it is sent
 
-    def sent(self, gatherer: str, channel: str, out: dict, sent: list, preamble: list) -> None:
+    def sent(self, group: str, channel: str, out: dict, sent: list, preamble: list) -> None:
         """Keep what the read `out` (call_ag's) sent -- its preamble parts, its items, each the event or
         ag item it is -- until the call's own count is back (`reported`)."""
         read_id = out.get("read_id")
@@ -346,44 +346,44 @@ class Counter:
                 iid = key_of(self.adaptor, item)
                 keys.append(iid)
                 parts.append(("event", iid if iid in ids else None, item))
-        ch = self.channel(gatherer, channel)
-        self.learn(gatherer, channel, out.get("context"))
+        ch = self.channel(group, channel)
+        self.learn(group, channel, out.get("context"))
         if ch.last is None and any(isinstance(e, dict) and e.get("counted") for e in out.get("context") or ()):
             ch.last = False                      # counted before this process: not differenced from nothing
         ch.sent[read_id] = Sent(out.get("basis"), [(p["name"], p["text"]) for p in preamble or ()], keys, parts)
         while len(ch.sent) > KEPT_SENT:          # a call whose count never came back
             ch.sent.pop(next(iter(ch.sent)))
 
-    def start(self, request, client, gatherer: str, properties: dict, body: dict, items: list,
+    def start(self, request, client, group: str, properties: dict, body: dict, items: list,
               sent: list, out: dict) -> None:
         """Count what the call holds that is not counted yet, in the background: `items` the harness's own,
         `sent` what the model got, `out` call_ag's (its events, ag's items, its read_id)."""
         if not self.can_count(request, body):
             return
         read_id = out.get("read_id")
-        ch = self.channel(gatherer, properties.get(CHANNEL, ""))
+        ch = self.channel(group, properties.get(CHANNEL, ""))
         if isinstance(read_id, int):
             ch.exact[read_id] = asyncio.get_event_loop().create_future()
-        task = asyncio.ensure_future(self.count_call(request, client, gatherer, properties, body, items, sent, out))
+        task = asyncio.ensure_future(self.count_call(request, client, group, properties, body, items, sent, out))
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
 
-    async def count_call(self, request, client, gatherer, properties, body, items, sent, out) -> None:
-        ch = self.channel(gatherer, properties.get(CHANNEL, ""))
+    async def count_call(self, request, client, group, properties, body, items, sent, out) -> None:
+        ch = self.channel(group, properties.get(CHANNEL, ""))
         exact = ch.exact.get(out.get("read_id"))
         async with ch.lock:
             try:
                 async with self.session() as session:
                     counts = await self.counts(session, request, ch, body, items, sent, out, exact)
             except Exception as exc:  # noqa: BLE001 - a lost count never breaks the hook
-                print(f"[{gatherer}] counting failed: {exc!r}", file=sys.stderr, flush=True)
+                print(f"[{group}] counting failed: {exc!r}", file=sys.stderr, flush=True)
                 counts = None
             finally:
                 if exact is not None and not exact.done():
                     exact.set_result(None)
             if counts and any(counts.values()):
-                await client.request("counted", {"gatherer": gatherer, "properties": properties, **counts})
-                self.log(gatherer, f"counted {len(counts['counts'])} events, {len(counts['made'])} of ag's items, "
+                await client.request("counted", {"gatherer": group, "properties": properties, **counts})
+                self.log(group, f"counted {len(counts['counts'])} events, {len(counts['made'])} of ag's items, "
                                    f"{len(counts['preamble_counts'])} preamble parts")
 
     async def counts(self, session, request, ch: Channel, body: dict, items: list, sent: list, out: dict,
@@ -515,19 +515,19 @@ class Counter:
 
     # ------------------------------------------------------------------ once its own count is back
 
-    def reported(self, request, client, gatherer: str, channel: str, read_id: int, tokens: Optional[int],
+    def reported(self, request, client, group: str, channel: str, read_id: int, tokens: Optional[int],
                  body: dict) -> None:
         """The call's own count of read `read_id` is back: what it tells, counted in the background --
         the reasoning's cost, where the endpoint counted the call; else every new item's, by
         difference with the call before."""
         if not self.enabled or not isinstance(tokens, int) or tokens <= 0:
             return
-        task = asyncio.ensure_future(self.count_reported(request, client, gatherer, channel, read_id, tokens, body))
+        task = asyncio.ensure_future(self.count_reported(request, client, group, channel, read_id, tokens, body))
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
 
-    async def count_reported(self, request, client, gatherer, channel, read_id, tokens, body) -> None:
-        ch = self.channel(gatherer, channel)
+    async def count_reported(self, request, client, group, channel, read_id, tokens, body) -> None:
+        ch = self.channel(group, channel)
         exact = ch.exact.pop(read_id, None)
         try:
             n = await asyncio.wait_for(asyncio.shield(exact), REPORT_SECONDS) if exact is not None else None
@@ -543,15 +543,15 @@ class Counter:
                 else:
                     counts = {}
             except Exception as exc:  # noqa: BLE001 - a lost count never breaks the hook
-                print(f"[{gatherer}] counting by the call's own count failed: {exc!r}", file=sys.stderr, flush=True)
+                print(f"[{group}] counting by the call's own count failed: {exc!r}", file=sys.stderr, flush=True)
                 return
             if sent is not None:
                 ch.last = (sent, tokens)
             if counts.get("counts") or counts.get("made") or counts.get("preamble_counts"):
-                await client.request("counted", {"gatherer": gatherer, "properties": {CHANNEL: channel},
+                await client.request("counted", {"gatherer": group, "properties": {CHANNEL: channel},
                                                  "counts": counts.get("counts", {}), "made": counts.get("made", {}),
                                                  "preamble_counts": counts.get("preamble_counts", [])})
-                self.log(gatherer, f"[{channel}] counted {len(counts.get('counts', {}))} events, "
+                self.log(group, f"[{channel}] counted {len(counts.get('counts', {}))} events, "
                                    f"{len(counts.get('made', {}))} of ag's items by the call's own count")
 
     def hidden_counts(self, ch: Channel, sent: Optional[Sent], tokens: int, exact: Optional[int]) -> dict:

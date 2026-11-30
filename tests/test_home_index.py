@@ -56,7 +56,7 @@ class BigHomeTest(unittest.TestCase):
 
     def read(self, only=None):
         """(the index's agents of the big group, the SQL read's, how many events the index folded in)."""
-        conn = store.gatherer(self.made["group"])
+        conn = store.group_db(self.made["group"])
         try:
             only = placement.members(conn, self.made["group"]) if only is None else only
             with unittest.mock.patch.object(home_index.Index, "_event", autospec=True,

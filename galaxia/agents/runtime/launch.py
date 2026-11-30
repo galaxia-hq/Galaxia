@@ -19,7 +19,7 @@ runtime's table (sessions.py).
                                          alone that an agent finds first on its PATH (`ag actors`, until step 21)
     home_command()                       the context code's own command line, for what is not run in this process
                                          until the context server has a socket of its own (step 18): a build, the
-                                         Gatherer's model asked, its model set
+                                         context model asked, its model set
     unsaid(argv, told)                   a command line as its log has it
 """
 
@@ -57,7 +57,7 @@ PARENT_SESSION = tuple(sorted({v for h in harnesses.HARNESSES.values() for v in 
 #: at one, it is the session's the platform runs inside, not its agents'.
 HOOKED = tuple(sorted({v for h in harnesses.HARNESSES.values() for v in h.hooked_env}))
 #: How this Python's own ag is run, after the Python (`ag_folder`): its module, with no working directory put first on
-#: its path (-P) -- an agent's folder may be a checkout of another ag (actor-gatherer's), whose `ag` `python -m` would
+#: its path (-P) -- an agent's folder may be a checkout of another ag (actor-group's), whose `ag` `python -m` would
 #: import first.
 #: What tells the agent service its supervisor (galaxia/core/clients/supervisor.py's OWN): its token is its own, never an
 #: agent's (nor its lifeline: an agent's `galaxia start` is no process of the supervisor's).
@@ -124,7 +124,7 @@ def _own_ag() -> Optional[Dict[str, str]]:
 def home_command() -> List[str]:
     """The context code's own command line, on this Python (HOME): what the runtime runs as a process of its own until
     step 18 gives the context server its socket -- a build of a history, with its LLM calls and the policy's code
-    (`home build`), the Gatherer's model asked (`home complete`), its model set (`home model`)."""
+    (`home build`), the context model asked (`home complete`), its model set (`home model`)."""
     return [sys.executable, *HOME]
 
 

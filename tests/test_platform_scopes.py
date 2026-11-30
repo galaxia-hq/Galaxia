@@ -205,7 +205,7 @@ class ScopesTest(unittest.TestCase):
         self.assertEqual(self.ask("k_c", "list")["node"], "a/c")
         self.assertEqual(self.reach("k_a"), (["c4", "c5", "k_all", "k_c", "k_research"], ["k_research", "k_all"], ["k_c"]))
         self.assertEqual(self.reach("c5")[1], ["k_c", "k_a", "k_research", "k_all"])
-        with unittest.mock.patch.object(sessions, "new_gatherer", side_effect=self.made):
+        with unittest.mock.patch.object(sessions, "new_group", side_effect=self.made):
             split = self.call("groups.split", group="b", folder=self.latex)["split"]   # LaTeX a group: its coordinator's
         self.assertEqual(split["group"], "LaTeX")
         self.assertEqual(self.reach("k_latex"), (["c3", "k_all"], ["k_all"], []))

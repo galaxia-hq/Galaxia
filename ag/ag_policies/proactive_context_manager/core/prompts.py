@@ -1,15 +1,15 @@
-"""Every text the proactive context manager writes for the agent to read, in one place: the gatherer guide that
+"""Every text the proactive context manager writes for the agent to read, in one place: the group guide that
 opens every context, the messages it adds during a task (messages from a stream, file-change notices, requests made in
 parallel, notes of a change of groups, left-out notes), and the history sections' own words (their overview, headings
 and notes, and where the full history is). The config's text fields (config.py) take their defaults from here, so a
-gatherer's options can still change them; the rest is used as it is (sections.py, assembly.py)."""
+group's options can still change them; the rest is used as it is (sections.py, assembly.py)."""
 
 
-# ---------------------------------------------------------------- the gatherer guide (config.gatherer_guide)
+# ---------------------------------------------------------------- the group guide (config.gatherer_guide)
 
-# The gatherer guide: the first item of every context, after the harness's own set-up, on
+# The group guide: the first item of every context, after the harness's own set-up, on
 # every read -- with or without a build -- so the agent knows from its first call what the
-# gatherer adds to its context and where the rest is. `{db_path}` is the context database. With
+# group adds to its context and where the rest is. `{db_path}` is the context database. With
 # db_hint, the database's layout follows it (sections.DB_HINT). "" = no guide.
 GATHERER_GUIDE = ("About this context, from the gatherer.\n\n"
     "This session runs inside a gatherer: it puts your context together on every call, and "
@@ -123,7 +123,7 @@ PARALLEL_MESSAGE = ("The user sent this to another session working in parallel w
 # The developer message shown, at its place in the history, for a change of groups that changes what this
 # session is shown (a `group` record in the verbatim part, parallel_sessions.py's `make_group_change_notes`): its own move
 # (`group_moved`), or a run of other sessions' moves into (`group_joined`) or out of (`group_left`) its group.
-# `{group}` and `{was}` name the groups (the record's `name` and `was_name`, else its ids; the gatherer's own
+# `{group}` and `{was}` name the groups (the record's `name` and `was_name`, else its ids; the group's own
 # group is `group_own`); `{channels}` the sessions moved, by id. Its own move to a group of one -- an actor on its
 # own, `self:<channel>` -- is `group_alone`, and back from one `group_back`.
 GROUP_MOVED = ("Your group changed: from now on you share work with the sessions of {group}, no longer with "
@@ -181,7 +181,7 @@ has been put together as the sections below, oldest and least detailed first. Th
 current task follows them as it happened -- or, if it has run long, its earlier steps are
 in the last section, This task so far, and the rest follows as it happened."""
 
-# A session that joined a gatherer whose other sessions had already built: it starts from their work.
+# A session that joined a group whose other sessions had already built: it starts from their work.
 JOINED_OPENING = """\
 This session is new, but the gatherer's other sessions worked before it or alongside it,
 for the same user on the same material. What they did has been put together as the

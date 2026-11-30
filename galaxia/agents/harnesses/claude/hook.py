@@ -23,7 +23,7 @@ What it decides, Claude Code's own:
                    (`[SUGGESTION MODE: ...`), and after it any tool call the suggestion's model
                    made with Claude Code's refusal of it. Not a turn: the conversation's events are
                    inserted, the context the next call would get is made read only (the server's
-                   `context`: nothing else of the gatherer changes, no read), the suggestion's own
+                   `context`: nothing else of the group changes, no read), the suggestion's own
                    messages are put after it, and that is sent -- nothing of it stored, counted or
                    measured
     a recap        Claude Code's "while you were away" recap: its conversation so far with a user
@@ -33,7 +33,7 @@ What it decides, Claude Code's own:
                    session's recap (the server's `recap`: `_recaps`, never history)
     a compaction   Claude Code compacting its history (/compact, or its own at its limit): its
                    conversation with, at the end of its last user message, the instruction to
-                   summarize it (`CRITICAL: Respond with TEXT ONLY. ...`). The gatherer builds in
+                   summarize it (`CRITICAL: Respond with TEXT ONLY. ...`). The group builds in
                    its place (the server's `compaction`: the conversation's events inserted, a
                    build that closes the running task, waited for and adopted at the next call),
                    and the compaction call gets the context read only, the instruction after it,
@@ -42,7 +42,7 @@ What it decides, Claude Code's own:
     the session    the `X-Claude-Code-Session-Id` header, else the session id in the body's
                    `metadata.user_id` (a JSON object); none: None. `claude --session-id <uuid>`
                    chooses it, and a resumed session keeps it
-    gatherer       the request's label (/h/<label>/ in ANTHROPIC_BASE_URL), each session a channel
+    group          the request's label (/h/<label>/ in ANTHROPIC_BASE_URL), each session a channel
                    in it; without one, the session id, and the channel the session id too
     cwd            the `Primary working directory:` Claude Code states in its environment notes,
                    else the `cwd` option
@@ -293,14 +293,14 @@ class Counter:
     """Claude's own counts of Claude Code's calls, for one hook: `exact` before a call is sent (the
     pre-send check), `start` once it is sent."""
 
-    def __init__(self, enabled: bool = True, log=lambda gatherer, line: None):
+    def __init__(self, enabled: bool = True, log=lambda group, line: None):
         self.enabled, self.log = enabled, log
         self.uncountable: Set[str] = set()
         self.channels: Dict[tuple, Channel] = {}
         self.tasks: Set[asyncio.Task] = set()
 
-    def channel(self, gatherer: str, channel: str) -> Channel:
-        return self.channels.setdefault((gatherer, channel), Channel())
+    def channel(self, group: str, channel: str) -> Channel:
+        return self.channels.setdefault((group, channel), Channel())
 
     # ------------------------------------------------------------------ asking the API
 
@@ -342,7 +342,7 @@ class Counter:
 
     # ------------------------------------------------------------------ after a call is sent
 
-    def start(self, request, client, gatherer: str, properties: dict, body: dict, messages: list,
+    def start(self, request, client, group: str, properties: dict, body: dict, messages: list,
               sent: list, out: dict) -> None:
         """Count what the call holds that is not counted yet, in the background: `messages` Claude
         Code's own, `sent` what the model got, `out` call_ag's (its events, the context answered, the
@@ -350,23 +350,23 @@ class Counter:
         read's context before sending it, and `left_out_events`, by event: `fresh_thinking`'s)."""
         if not self.enabled or not getattr(request, "upstream", None) or request.upstream in self.uncountable:
             return
-        task = asyncio.ensure_future(self.count_call(request, client, gatherer, properties, body, messages, sent, out))
+        task = asyncio.ensure_future(self.count_call(request, client, group, properties, body, messages, sent, out))
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
 
-    async def count_call(self, request, client, gatherer, properties, body, messages, sent, out) -> None:
+    async def count_call(self, request, client, group, properties, body, messages, sent, out) -> None:
         from ag.integrations.tools.ag_orchestrator.adaptor import CHANNEL
-        ch = self.channel(gatherer, properties.get(CHANNEL, ""))
+        ch = self.channel(group, properties.get(CHANNEL, ""))
         async with ch.lock:
             try:
                 async with self.session() as session:
                     counts = await self.counts(session, request, ch, body, messages, sent, out)
             except Exception as exc:  # noqa: BLE001 - a lost count never breaks the hook
-                print(f"[{gatherer}] counting failed: {exc!r}", file=sys.stderr, flush=True)
+                print(f"[{group}] counting failed: {exc!r}", file=sys.stderr, flush=True)
                 return
             if any(counts.values()):
-                await client.request("counted", {"gatherer": gatherer, "properties": properties, **counts})
-                self.log(gatherer, f"counted {len(counts['counts'])} events, {len(counts['made'])} of ag's items, "
+                await client.request("counted", {"gatherer": group, "properties": properties, **counts})
+                self.log(group, f"counted {len(counts['counts'])} events, {len(counts['made'])} of ag's items, "
                                    f"{len(counts['preamble_counts'])} preamble parts")
 
     async def counts(self, session, request, ch: Channel, body: dict, messages: list, sent: list, out: dict) -> dict:
@@ -557,8 +557,8 @@ class Counter:
 
 
 ANSWERED = "claude_answered"   # the hook's key in the hook server's `request.state`: where a call's answer is kept
-RECAPPED = "claude_recap"      # the same, for a recap: (gatherer, session), its answer kept as the session's recap
-FILES = "claude_files"         # the same, for what the answer's calls do to files: (gatherer, session, cwd, since)
+RECAPPED = "claude_recap"      # the same, for a recap: (group, session), its answer kept as the session's recap
+FILES = "claude_files"         # the same, for what the answer's calls do to files: (group, session, cwd, since)
 
 
 def is_gemini(model) -> bool:
@@ -566,8 +566,8 @@ def is_gemini(model) -> bool:
     return isinstance(model, str) and model.lower().rsplit("/", 1)[-1].startswith("gemini")
 
 
-def _print(gatherer: str, line: str) -> None:
-    print(f"[{gatherer}] {line}", flush=True)
+def _print(group: str, line: str) -> None:
+    print(f"[{group}] {line}", flush=True)
 
 
 class ClaudeContextManager(ProxyHook):
@@ -575,15 +575,15 @@ class ClaudeContextManager(ProxyHook):
 
     Args:
         cwd: the working directory when a request does not state one.
-        factory, path: handed to each gatherer's server (`--factory`, `--path`).
-        ag_clients: the server client per gatherer (`AgClients` of `ag_client.AgClient` by default).
+        factory, path: handed to each group's server (`--factory`, `--path`).
+        ag_clients: the server client per group (`AgClients` of `ag_client.AgClient` by default).
         adaptor: the adaptor, or its class as "module:Class"; Claude Code's own by default.
         system_messages: "auto" (by the request's model: Gemini "user", any other "keep"), "keep" or
             "user" -- the adaptor's setting for a request (see ClaudeAdaptor).
         count: "on" (a context near its budget counted before it is sent, and every call's new
             events after it is), "check" (only the first), or "off".
         files: "on" or "off", taken and not used (what each call did to files: the file activity app's).
-        log: (gatherer, line) -> None, for what each model call came to.
+        log: (group, line) -> None, for what each model call came to.
     """
     harness = ClaudeCode()
     ANSWERED, FILES = ANSWERED, FILES
@@ -594,7 +594,7 @@ class ClaudeContextManager(ProxyHook):
                  files: str = "on"):
         args = (["--factory", factory] if factory else []) + \
             [x for p in (path.split(os.pathsep) if path else []) for x in ("--path", p)]
-        ag_clients = ag_clients or AgClients(lambda gatherer: AgClient("claude", args=args))
+        ag_clients = ag_clients or AgClients(lambda group: AgClient("claude", args=args))
         if files not in ("on", "off"):
             raise ValueError(f"files: {files!r}, not on or off")
         super().__init__(ag_clients, log)
@@ -634,13 +634,13 @@ class ClaudeContextManager(ProxyHook):
         if not session:
             print("a model call with no session id; request unchanged", file=sys.stderr, flush=True)
             return None
-        gatherer, channel = self.where(request, session)
-        client = self.ag_clients.client(gatherer)
-        refused = await self.refused(client, gatherer, channel, getattr(request, "process", None))
+        group, channel = self.where(request, session)
+        client = self.ag_clients.client(group)
+        refused = await self.refused(client, group, channel, getattr(request, "process", None))
         if refused is not None:
             return refused
         if call.kind == CallKind.OTHER:
-            self.called(gatherer, channel, call)
+            self.called(group, channel, call)
             return None                                   # a side call of Claude Code's own: as it is
         messages = body["messages"]
         mode = self.system_messages if self.system_messages != "auto" else \
@@ -648,14 +648,14 @@ class ClaudeContextManager(ProxyHook):
         adaptor = self.adaptors[mode]
         continuity = None
         if isinstance(adaptor, ClaudeAdaptor):                    # its ids carry on from the channel's stored history
-            continuity = await self.continuity(client, gatherer, channel)
+            continuity = await self.continuity(client, group, channel)
             adaptor = adaptor.for_channel(continuity, body.get("tools"))
         if call.kind == CallKind.RECAP and isinstance(getattr(request, "state", None), dict):
-            request.state[RECAPPED] = (gatherer, channel)
+            request.state[RECAPPED] = (group, channel)
         if call.kind in (CallKind.RECAP, CallKind.SUGGESTION, CallKind.COMPACTION):
-            self.called(gatherer, channel, call)
+            self.called(group, channel, call)
             op = "compaction" if call.kind == CallKind.COMPACTION else "context"
-            return await self.side_call(request, client, gatherer, channel, body, call.history, call.own,
+            return await self.side_call(request, client, group, channel, body, call.history, call.own,
                                         adaptor, mode, op, call.kind)
 
         cwd = cwd_of(messages) or self.cwd
@@ -663,25 +663,25 @@ class ClaudeContextManager(ProxyHook):
         def fell_back(out):                                # Claude Code went back: which case ag took it for
             said = continuity.fallback() if continuity is not None else None      # (adaptor.py's `to_events`)
             if said:
-                self.log(gatherer, f"[{channel}] {said}")
-        new, out = await self.turn(request, call, gatherer, channel, cwd, messages, "messages", body,
+                self.log(group, f"[{channel}] {said}")
+        new, out = await self.turn(request, call, group, channel, cwd, messages, "messages", body,
                                    preamble_of({"system": body.get("system"), "tools": body.get("tools")}), since,
                                    adaptor=adaptor, first=fell_back)
         if new is None or new == messages:
             return None                                   # nothing to change: Claude Code's own bytes go through
         return dict(body, messages=new)
 
-    def arrived(self, gatherer: str, channel: str, messages: list) -> None:
+    def arrived(self, group: str, channel: str, messages: list) -> None:
         # its last answer and what came after -- its calls' results, tasks' notices: what they say of its asks and tasks
         last = next((i for i in range(len(messages) - 1, -1, -1) if isinstance(messages[i], dict)
                      and messages[i].get("role") == "assistant"), 0)
-        self.derive(gatherer, channel, self.harness.read(self.harness.items(messages[last:])), asks=False)
+        self.derive(group, channel, self.harness.read(self.harness.items(messages[last:])), asks=False)
 
-    async def count(self, request, gatherer: str, channel: str, body: dict) -> Optional[int]:
+    async def count(self, request, group: str, channel: str, body: dict) -> Optional[int]:
         return await self.counter.exact(request, body)      # its own counter (Counter, here)
 
-    def kept(self, request, gatherer: str, channel: str, call, out: dict, stored) -> None:
-        keep_stored(request, gatherer, {CHANNEL: channel}, stored)   # withdrawn, should Claude Code take it back
+    def kept(self, request, group: str, channel: str, call, out: dict, stored) -> None:
+        keep_stored(request, group, {CHANNEL: channel}, stored)   # withdrawn, should Claude Code take it back
 
     def sending(self, new, out: dict):
         if new is not None and "read_id" in out:          # thinking the model has not had: left out, off the read's count
@@ -689,34 +689,34 @@ class ClaudeContextManager(ProxyHook):
             out["left_out"] = sum(out["left_out_events"].values())
         return new
 
-    def counting(self, request, client, gatherer: str, channel: str, body: dict, items: list, sent: list, out: dict,
+    def counting(self, request, client, group: str, channel: str, body: dict, items: list, sent: list, out: dict,
                  preamble: list) -> None:
-        self.counter.start(request, client, gatherer, {CHANNEL: channel}, body, items, sent, out)
+        self.counter.start(request, client, group, {CHANNEL: channel}, body, items, sent, out)
 
     @staticmethod
     def where(request, session: str) -> Tuple[str, str]:
         """(gatherer, channel) of a call of `session`: the request's label and the session, else the session for both."""
         return (request.label, session) if request.label else (session, session)
 
-    async def continuity(self, client, gatherer: str, channel: str) -> Continuity:
+    async def continuity(self, client, group: str, channel: str) -> Continuity:
         """Where the channel's next request carries on (adaptor.py's `to_events`): its last stored events -- TAIL of them
         counted without Claude Code's own notes (COUNTED), the notes among them too -- read from the
-        gatherer on every call -- nothing of it is kept here, so a hook server started again carries on as
-        this one would. The gatherer not answering: none, and the ids are chained from the request's start."""
+        group on every call -- nothing of it is kept here, so a hook server started again carries on as
+        this one would. The group not answering: none, and the ids are chained from the request's start."""
         try:
-            answer = await client.request("latest", {"gatherer": gatherer, "properties": {CHANNEL: channel}, "n": TAIL,
+            answer = await client.request("latest", {"gatherer": group, "properties": {CHANNEL: channel}, "n": TAIL,
                                                      "types": list(self.adaptor.outputs),
                                                      "counted": [t for t in self.adaptor.outputs if t in COUNTED]})
         except Exception as exc:  # noqa: BLE001 - never block the model call
             answer = {"error": repr(exc)}
         events = answer.get("events") if isinstance(answer, dict) else None
         if not isinstance(events, list):
-            self.log(gatherer, f"[{channel}] the stored history's end not read "
+            self.log(group, f"[{channel}] the stored history's end not read "
                                f"({answer.get('error') if isinstance(answer, dict) else answer!r}): ids chained from the start")
             return Continuity()
         return Continuity((e["payload"], e["id"]) for e in events if isinstance(e, dict) and isinstance(e.get("id"), str))
 
-    async def refused(self, client, gatherer: str, channel: str, process: Optional[dict]):
+    async def refused(self, client, group: str, channel: str, process: Optional[dict]):
         """None when the call may go on: its process opens the session (the server's `claim`), or it
         cannot be told. Else the hook server's Answer refusing it: another process that still runs
         has the session open -- after a /resume to it, say -- and two must never write one session."""
@@ -724,31 +724,31 @@ class ClaudeContextManager(ProxyHook):
             return None
         begun = time.monotonic()
         try:
-            answer = await client.request("claim", {"gatherer": gatherer, "session": channel, "process": process})
+            answer = await client.request("claim", {"gatherer": group, "session": channel, "process": process})
         except Exception as exc:  # noqa: BLE001 - a claim that cannot be made never blocks the call
-            self.log(gatherer, f"[{channel}] could not claim the session: {exc!r}")
+            self.log(group, f"[{channel}] could not claim the session: {exc!r}")
             return None
         if isinstance(answer, dict) and answer.get("error"):          # the call went on regardless: said
-            self.log(gatherer, f"[{channel}] could not claim the session after {time.monotonic() - begun:.1f} s: "
+            self.log(group, f"[{channel}] could not claim the session after {time.monotonic() - begun:.1f} s: "
                                f"{answer['error']}")
         if not isinstance(answer, dict) or answer.get("claimed") is not False:
             return None
         held = answer.get("holder") or {}
         why = (f"ag: session {channel} is open in another process ({held.get('pid')}, since "
                f"{held.get('opened_at')}): close it there first, or resume another session")
-        self.log(gatherer, f"[{channel}] refused: {why}")
+        self.log(group, f"[{channel}] refused: {why}")
         return Answer(400, {"type": "error", "error": {"type": "invalid_request_error", "message": why}})
 
-    async def side_call(self, request, client, gatherer: str, channel: str, body: dict, history: list,
+    async def side_call(self, request, client, group: str, channel: str, body: dict, history: list,
                         prompt: list, adaptor, mode: str, op: str, what: str) -> Optional[dict]:
         """A side call's body (a prompt suggestion, a compaction): the context the session's next call
         would get, read only (`op`: the server's `context`, or `compaction`, which builds first), with
         the call's own message after it; None (Claude Code's own) when there is none."""
         out = {}
-        new, note = await call_ag(client, gatherer, {CHANNEL: channel}, cwd_of(history) or self.cwd, history,
+        new, note = await call_ag(client, group, {CHANNEL: channel}, cwd_of(history) or self.cwd, history,
                                   adaptor, out=out, limit=getattr(request, "limit", None), op=op,
                                   preamble=preamble_of({"system": body.get("system"), "tools": body.get("tools")}))
-        self.log(gatherer, f"[{channel}] {what}: {note}")
+        self.log(group, f"[{channel}] {what}: {note}")
         if new is None:
             return None
         new, _ = fresh_thinking(out.get("context"), new)

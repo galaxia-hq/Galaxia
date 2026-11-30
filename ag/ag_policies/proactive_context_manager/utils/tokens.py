@@ -27,14 +27,14 @@ class Tokens:
     policy, and read what the policy holds -- `config` (the one in force: the read's or the build's), `format`,
     `tokenizer`, `llm`, `jobs` (None: no background work), `gatherers` and `groups` (the config's)."""
 
-    max_given: bool                                   # the gatherer set max_context_tokens: no harness's limit wins
+    max_given: bool                                   # the group set max_context_tokens: no harness's limit wins
     _limited: Dict[int, ProactiveContextManagerConfig]
     drift: float
 
     @contextmanager
     def use_limit(self, limit: Optional[int]):
         """`self.config` as a harness's own limit makes it (`config.within_limit`), while in
-        the block: one read, or one build. Not when the gatherer sets max_context_tokens, or
+        the block: one read, or one build. Not when the group sets max_context_tokens, or
         none is stated. (A policy is made for each request the server answers, and each job the
         worker runs: no other thread reads its config meanwhile.)"""
         saved = self.config

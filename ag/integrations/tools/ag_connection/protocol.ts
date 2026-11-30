@@ -16,7 +16,7 @@ import { createHash } from "node:crypto";
 export const AG = "ag";
 
 /** An event: `text` is its readable text (words, a call's name and arguments, an output), what the policies show and count. */
-export type Event = { type: string; id: string | null; payload: unknown; tokens?: number; text?: string };
+export type Event = { type: string; id: string | null; payload: unknown; tokens?: number; text?: string; properties?: Record<string, unknown> };
 export type AgMessage = { type: "ag"; name: string | null; text: string };
 export type ContextEntry = { type: string; id?: string | null; payload?: unknown; name?: string | null; text?: string };
 

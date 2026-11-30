@@ -9,6 +9,56 @@ From stage 8 (step 14) ag and `harness_kit` were a dependency, a repository of t
 in this repository, with that history (`ag/`, `harness_kit/`, their tests `ag_tests/`), until steps 17-19 move them
 into the agent layer and core ("Steps 16-21: one repo, the plan").
 
+## Glossary
+
+One name for each concept of the agent layer (step 20c: the inventory's glossary, the user's decisions of 2026-11-30).
+Code, internal docs and AgentAPI use these words; what the user and agents see keeps its own ("actor" in the Sidebar,
+Chat and `galaxia actors`; "gatherer" in the settings, folders, columns, variables and flags step 21's home move
+renames).
+
+| Term | What it is | Not called |
+|---|---|---|
+| **agent** | A harness session the agent layer runs, or has seen in the log. | actor (but in what users see), session (as an agent), channel (as an agent), crew |
+| **agent id** (`AgentId`) | The id an agent is kept under in the log: its `channel` property. | session_id, channel_key (outside the store's columns) |
+| **harness session** | The harness's own id for the session (Claude Code's session, codex's thread, agy's conversation). | harness_id, started_as (outside the store) |
+| **group** | The agents that share context. An agent alone is a group of one, `self:<its id>`. | gatherer (but in the policy interface's public names: `gatherer_id`, `GathererStore`, `Gatherers`) |
+| **group title** | The user's words for a group: the platform's. | title (alone) |
+| **coordinator** | An agent with the coordinator role. | gatherer agent, crew, manager |
+| **role** | What an agent is for besides its messages: coordinator, or none. | (an attachment in `role`) |
+| **scope** | Whom a coordinator coordinates: all, groups, agents, and the platform's label for it. | over, node (the platform's) |
+| **attachment** | The app instance an agent works with. | role JSON, app/key |
+| **watch** | An agent's request to be told when another stops working (`galaxia actors when`). | when |
+| **event** | One row of the log, read: its row, type, time, agent, payload, text, properties. | row, entry, item (as rows) |
+| **record** | An event that is not the conversation: a hook's, a harness's record's, the runtime's, coordination's, the platform's. | fact (but a harness's record's: `Facts`) |
+| **event type** / **property** | A declared kind of event (the agent layer's catalog, `model/event_types.py`), and a value it carries (`p_<name>`). | type_id (outside the store and the policy interface) |
+| **log** | The events and their types: core's. | ag's log, context.db, the gatherer's database |
+| **model call** | One request a harness makes to its model (`model_call`), with its answer or failure. | read (as a call), call |
+| **context read** | What the context manager built for one model call (`_reads`); `read_id` is its id. | read (alone) |
+| **part** | A piece of an event, read by its harness's transcript rules (`Part`, of a `Kind`). | piece, item |
+| **build** | The policy's rebuild of an agent's history. | analysis |
+| **history task** | A span of an agent's history the policy names (the policy's `tasks`). | task (the policy's) |
+| **context job** / **model job** | The worker's background work / a `complete` call to the group's context model. | job (alone) |
+| **task** | The platform's: agents and app instances worked on together. | — |
+| **background task** | Work a harness started and went on without. | Task (AgentAPI's `types.Task`), Background |
+| **harness** | A kind of agent program Galaxia runs (Claude Code, Codex, Antigravity, pi, opencode): one plugin, its info and its parts (step 20c). | harness_kit, rules, kinds, facts |
+| **hook** | A harness's proxy hook in a hook server. | context manager (as a hook: its class names stay until step 21, which hook servers are started by) |
+| **policy** | A context-management plugin (`ag_interface`, `context/interface/` from step 21). | context manager (as a policy) |
+| **context manager** | The service that runs a group's policy: the manager and its worker. | the Gatherer (as a service) |
+| **context model** | The model a policy calls (`[policies.llm]` until step 21). | the Gatherer |
+| **context source** | An app's part asked before each model call (step 20). | poller |
+| **settings** | `config.toml` and a group's `gatherer.toml` (`groups/<g>.toml` from step 21), parsed by `settings/` alone (step 20c's phase 6). | config, entry, section |
+| **home** | Galaxia's home folder: core's. | AG_HOME, ag home (outside step 21's move) |
+| **status** | What the reducer says an agent is doing (`StatusCode`). | code, the runtime's status |
+| **run phase** | The runtime's phase of an agent's process: starting, running, idle, terminal, stopped, failed. | status (the runtime's) |
+| **ask** | What an agent waits on the user for: a question, a plan, a permission, a menu. | asking, dialog, shown |
+| **agent state** | The reducer's state of one agent. | Tracked, memory |
+| **terminal** | The pty an agent runs in, and its screen. | — |
+| **runtime queue** / **harness queue** / **sent message** | Sends kept for the turn's end (the runtime's) / the harness's own queue (`message_queued`) / a message sent from Chat (`chat_sent`). | queue, queued (alone) |
+| **app** / **app instance** | An installed app / one opened copy of it. | — |
+| **launch contributions** | What the platform gives an agent at launch: its tools, its edit guard, its instructions. | contributions (alone: the apps' commands, menus, badges and status are the platform's) |
+| **name** / **title** / **label** | An agent's display name / a group's (the user's) / a kind's display name (a harness's, an app's). | — |
+| **feed** | The agent layer's change notifications. | ring, doorbell, notify, rings |
+
 ## Two layers
 
 ```

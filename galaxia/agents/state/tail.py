@@ -2,7 +2,7 @@
 reads ag's tables, each database opened read-only.
 
     sources()                  the databases the home's events are in: [source] -- "" for the home's one database
-                               (ag's `merged`), else each group's own, by its name (groups.py's `gatherer_names`)
+                               (ag's `merged`), else each group's own, by its name (groups.py's `group_names`)
     opened(source)             one of them, read-only; None while it has no database
     newest_row(conn)           the newest row it holds (0: none)
     events_after(conn, after, limit, channels)
@@ -25,25 +25,29 @@ from galaxia.agents.store import db as store
 from galaxia.agents.store import groups as store_groups
 from galaxia.agents.store import log as agent_log
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
+from galaxia.agents.model import event_types
 
 HOME_SOURCE = ""
 #: The types whose payload `step` reads whole: the records of the hook and of the harness's record, the platform's
 #: actions and the runtime's facts.
-PAYLOADS = ("reply_end", "call_failed", "recap", "session_file", "message_queued", "message_sent", "message_withdrawn",
-            "asked", "ask_settled", "turn_stopped", "task_started", "task_ended", "task_activity", "chat_sent",
-            "answer_given", "terminal_input", "session_made", "session_state", "session_discarded")
+PAYLOADS = (event_types.REPLY_END, event_types.CALL_FAILED, event_types.RECAP, event_types.SESSION_FILE,
+            event_types.MESSAGE_QUEUED, event_types.MESSAGE_SENT, event_types.MESSAGE_WITHDRAWN,
+            event_types.ASKED, event_types.ASK_SETTLED, event_types.TURN_STOPPED, event_types.TASK_STARTED,
+            event_types.TASK_ENDED, event_types.TASK_ACTIVITY, event_types.CHAT_SENT,
+            event_types.ANSWER_GIVEN, event_types.TERMINAL_INPUT, event_types.SESSION_MADE, event_types.SESSION_STATE,
+            event_types.SESSION_DISCARDED)
 WORDS_CHARS = 600
 HAND_BACK = "%[Subagent hand-back]%"     # a background agent's report, which comes as a user message (home_index.py's)
 
 
 def sources() -> List[str]:
     """The databases the home's events are in (module doc)."""
-    return [HOME_SOURCE] if paths.merged() else store_groups.gatherer_names()
+    return [HOME_SOURCE] if paths.merged() else store_groups.group_names()
 
 
 def opened(source: str) -> Optional[sqlite3.Connection]:
     """The source's database, read-only; None while there is none."""
-    return store.gatherer(source or "home")
+    return store.group_db(source or "home")
 
 
 def newest_row(conn: sqlite3.Connection) -> int:

@@ -4,11 +4,11 @@ history sections are laid out from that (sections.py). The new-task check asks t
 starts a new task. Both run in the worker (utils/jobs.py); what starts each is here (`start_due_work`,
 `rebuild_for_new_group`).
 
-A channel with no build of its own, in a gatherer where another channel has a ready one
+A channel with no build of its own, in a group where another channel has a ready one
 (`tables.joinable`), JOINS at its first user message: a `join` build ranks the other
 channels' tasks against its request and marks their requests as seen, and the read waits
 for it. Its sections are the other channels' requests and related tasks, its own history
-all the running task, verbatim -- so a new session starts from what the gatherer's others
+all the running task, verbatim -- so a new session starts from what the group's others
 did, and their requests before the mark are an index within its budget, not a message each.
 
 A user message the boundary check finds starts a new task gets its build: the read waits

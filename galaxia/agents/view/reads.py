@@ -1,7 +1,7 @@
 """An agent's model calls, as the read log keeps them (the view, DESIGN.md "Step 19b": events.py's "its model calls"):
 each read's size -- ag's own count of what it sent (`sent_tokens`), the harness's preamble, ag's count at the call
 (`recorded_tokens`), the policy's (`est_tokens`), the provider's (`real_tokens`) -- its rebuilds, the agent's tasks and
-builds, the Gatherer's model calls made for it, every token it was sent by kind; what one read put in its context; the
+builds, the context model calls made for it, every token it was sent by kind; what one read put in its context; the
 agent's own events from row to row, as items.
 
     agent(group, channel, llm)      one agent over time (AgentAPI's `detail`): its reads, what is pending, what the
@@ -12,7 +12,7 @@ agent's own events from row to row, as items.
     context(group, read_id)         every item of it, in order, with its text (AgentAPI's `read`)
     history(group, channel, a, b)   the agent's own events from row a to b, as items: a task's messages
     sent_by_read(conn, channel, tables)   {read: ag's count of all it returned}, by the sizes stored now
-    llm_calls()                     the Gatherer's model calls, as its call log keeps them
+    llm_calls()                     the context model calls, as its call log keeps them
 
 A REBUILD is a read whose context comes from another build than the agent's read before it: the condensed history was
 replaced. A database written before a column existed reads as None there. Nothing here writes anything.
@@ -120,21 +120,21 @@ def _usage(conn, channel: str, tables: set) -> dict:
 
 # ---------------------------------------------------------------- one agent over time
 
-def agent(gatherer: str, channel: str, llm: Optional[List[dict]] = None) -> dict:
-    """One agent over time, as the module says. `llm` is the Gatherer's model calls
+def agent(group: str, channel: str, llm: Optional[List[dict]] = None) -> dict:
+    """One agent over time, as the module says. `llm` is the context model calls
     (`llm_calls()`), when the caller has them already."""
-    conn = store.gatherer(gatherer)
+    conn = store.group_db(group)
     if conn is None:
-        return {"error": f"no database for gatherer {gatherer!r}"}
+        return {"error": f"no database for gatherer {group!r}"}
     try:
         if not agent_log.channels_kept(conn):
             return dict(agent_log.NOTHING_YET)
-        return _agent(conn, gatherer, channel, llm if llm is not None else llm_calls())
+        return _agent(conn, group, channel, llm if llm is not None else llm_calls())
     finally:
         conn.close()
 
 
-def _agent(conn, gatherer: str, channel: str, llm: List[dict]) -> dict:
+def _agent(conn, group: str, channel: str, llm: List[dict]) -> dict:
     tables, read_cols = agent_log.tables(conn), agent_log.columns(conn, "_reads")
     sizes = [c for c in ("est_tokens", "real_tokens", "limit_tokens") if c in read_cols]
     recorded = "sent_tokens" if "sent_tokens" in read_cols else "NULL"
@@ -180,12 +180,12 @@ def _agent(conn, gatherer: str, channel: str, llm: List[dict]) -> dict:
                               "WHERE channel_key = ? ORDER BY row_id", (channel,)):
             checks.append({"row_id": r["row_id"], "asked": agent_log.seconds(r["asked_at"]), "decided": agent_log.seconds(r["decided_at"]),
                            "new_task": bool(r["new_task"]) if r["new_task"] is not None else None, "why": r["why"]})
-    mine = [c for c in llm if _belongs(c, gatherer, channel, builds, checks)]
+    mine = [c for c in llm if _belongs(c, group, channel, builds, checks)]
     usage = _usage(conn, channel, tables)
     usage.update(calls=len(reads), real_tokens=sum(r["real_tokens"] or 0 for r in reads),
                  real_calls=sum(1 for r in reads if r["real_tokens"]))
     harness = agent_records.harness_in(conn, channel)
-    return {"gatherer": gatherer, "channel": channel, "harness": harness, "reads": reads,
+    return {"gatherer": group, "channel": channel, "harness": harness, "reads": reads,
             "pending": _pending(conn, channel, tables),
             "typed": unstored(conn, channel, agent_records.typed(conn, channel)),
             "after_read": _after_read(conn, channel, tables, reads[-1]["row_id"] if reads else None),
@@ -339,14 +339,14 @@ def _items(conn, read_id: int):
     return meta, cut, items
 
 
-def read(gatherer: str, read_id: int) -> dict:
+def read(group: str, read_id: int) -> dict:
     """What read `read_id` put in the context: each item's kind and size (the manager's own
     count; all of them add up to its `sent_tokens`), grouped as the agent's own events,
     verbatim, by event type -- RECENT (since the cut of the read's build) and KEPT (before
     it) -- and ag's own messages, by name."""
-    conn = store.gatherer(gatherer)
+    conn = store.group_db(group)
     if conn is None:
-        return {"error": f"no database for gatherer {gatherer!r}"}
+        return {"error": f"no database for gatherer {group!r}"}
     try:
         meta, cut, items = _items(conn, read_id)
         groups: Dict[str, dict] = {}
@@ -368,15 +368,15 @@ def read(gatherer: str, read_id: int) -> dict:
 HISTORY_ITEMS = 3000        # the most events `history` returns at once
 
 
-def history(gatherer: str, channel: str, first_row: int, last_row: Optional[int] = None) -> dict:
+def history(group: str, channel: str, first_row: int, last_row: Optional[int] = None) -> dict:
     """The channel's own events from row `first_row` to `last_row` (None: to its newest), in
     order, as `context` lists items: each one's type, size, time and text (at most
     TEXT_CHARS; `clipped` says how much more), at most HISTORY_ITEMS of them (`more` counts
     the rest) -- a task's messages, or those since the last task. To its newest, they end with
     the channel's pending events (`_pending`): what the model answered that no call has stored yet."""
-    conn = store.gatherer(gatherer)
+    conn = store.group_db(group)
     if conn is None:
-        return {"error": f"no database for gatherer {gatherer!r}"}
+        return {"error": f"no database for gatherer {group!r}"}
     try:
         if not agent_log.channels_kept(conn):
             return dict(agent_log.NOTHING_YET)
@@ -399,12 +399,12 @@ def history(gatherer: str, channel: str, first_row: int, last_row: Optional[int]
         conn.close()
 
 
-def context(gatherer: str, read_id: int) -> dict:
+def context(group: str, read_id: int) -> dict:
     """Every item read `read_id` put in the context, in the order the model got them: its
     group, name, size and text (at most TEXT_CHARS of it; `clipped` says how much more)."""
-    conn = store.gatherer(gatherer)
+    conn = store.group_db(group)
     if conn is None:
-        return {"error": f"no database for gatherer {gatherer!r}"}
+        return {"error": f"no database for gatherer {group!r}"}
     try:
         meta, cut, items = _items(conn, read_id)
         ids = _preamble_ids(meta["preamble_json"]) if meta is not None and "preamble_json" in meta.keys() else []
@@ -424,13 +424,13 @@ def context(gatherer: str, read_id: int) -> dict:
         conn.close()
 
 
-# ---------------------------------------------------------------- the Gatherer's own model calls
+# ---------------------------------------------------------------- the context model's own model calls
 
-LLM_SECONDS = 10.0          # how long the Gatherer's call log is reused before it is read again (`CallLog`)
+LLM_SECONDS = 10.0          # how long the context model's call log is reused before it is read again (`CallLog`)
 
 
 class CallLog:
-    """The Gatherer's call log (`llm_calls`), read at most every LLM_SECONDS: polling reads it often. `changed`: a call
+    """The context model's call log (`llm_calls`), read at most every LLM_SECONDS: polling reads it often. `changed`: a call
     was logged (ag's notification), read again next time. One kept by the agent side (service.py's `build`)."""
 
     def __init__(self):
@@ -448,9 +448,9 @@ class CallLog:
 
 
 def llm_calls() -> List[dict]:
-    """The Gatherer's model calls, as its call log keeps them (<home>/logs/llm): each one's
+    """The context model calls, as its call log keeps them (<home>/logs/llm): each one's
     purpose, model, start, seconds, tokens in and out, error, and the job it ran for when
-    the worker named it (`job`: gatherer, job, id, properties)."""
+    the worker named it (`job`: group, job, id, properties)."""
     out = []
     for path in sorted(glob.glob(os.path.join(paths.llm_log_dir(), "*.json"))):
         try:
@@ -468,12 +468,12 @@ def llm_calls() -> List[dict]:
     return out
 
 
-def _belongs(call: dict, gatherer: str, channel: str, builds: List[dict], checks: List[dict]) -> bool:
+def _belongs(call: dict, group: str, channel: str, builds: List[dict], checks: List[dict]) -> bool:
     """Whether a model call was made for this agent: as its job says, else (a log from before
     jobs were named) by time -- within one of its builds, or one of its new-task checks."""
     job = call.get("job")
     if job:
-        return job.get("gatherer") == gatherer and (job.get("properties") or {}).get("channel") in (channel, None)
+        return job.get("gatherer") == group and (job.get("properties") or {}).get("channel") in (channel, None)
     t = call.get("started")
     if t is None:
         return False

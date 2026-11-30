@@ -134,3 +134,10 @@ test("each event's text is what the model reads, without opencode's bookkeeping"
 	for (const bookkeeping of ["prt_", "msg_", "ses_1", "call_prt", "tokens", "metadata"]) assert.ok(!json.includes(bookkeeping), bookkeeping);
 	assert.equal(textOf({ info: { role: "user" }, parts: [{ type: "file", filename: "a.png" }] }), "[file a.png]");
 });
+
+test("a call of a tool that changes files says so (ACTION: edit), as the Python adaptors' do; its result does not", () => {
+	const edit = tool("prt_e1_t", "edit", { filePath: "a.py", oldString: "a", newString: "b" }, "ok");
+	const events = toEvents([assistant("msg_e1", edit, READ)]);
+	assert.deepEqual(events.map((e) => [e.type, e.properties ?? null]),
+		[["tool_call", { action: "edit" }], ["tool_output", null], ["tool_call", null], ["tool_output", null]]);
+});

@@ -7,7 +7,7 @@ message by its envelope (the same patterns).
                                another actor (its id, its name)
     update(n, target, name, how, text)   a watch's news: which watch, what became of the actor watched, then `text`
     opened(text)               either read back; None for a message in neither (also those from before coordinator
-                               agents had scopes: "the gatherer agent", "the coordinator agent", answered to
+                               agents had scopes: "the coordinator agent", "the coordinator agent", answered to
                                `coordinator`)
 """
 
@@ -22,7 +22,7 @@ ALIASES = ("gatherer", "gatherer-agent", "coordinator")   # what `send`, `show` 
 # message: from a coordinator agent (the node it is over, `everything` or its label as JSON, and its id to answer to),
 # or from another actor (its id, and its name as JSON). ENVELOPE reads it back (as the page's `envelope` does, the same
 # pattern) -- also with its lines made one, as data.py's `last_user_message` has a message, and as those from before
-# coordinator agents had nodes said it ("the gatherer agent", "the coordinator agent", answered to `coordinator`). A
+# coordinator agents had nodes said it ("the coordinator agent", "the coordinator agent", answered to `coordinator`). A
 # watch's news (`update`) is no one's message: its first line says which watch and what became of the actor watched,
 # then what it was asked and said last, and the watcher's note (UPDATE reads it back).
 FROM_COORDINATOR = 'Message from the coordinator agent{over} (answer it with: ag actors send {id} "..."):'

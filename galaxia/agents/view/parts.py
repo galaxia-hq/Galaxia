@@ -15,10 +15,11 @@ from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Kind, USERS
 from galaxia.agents.harnesses.base import output_of as _output
 from galaxia.agents.store import db as store, log as agent_log
+from galaxia.agents.model import event_types
 
 
 def event_parts(group: str, row: int) -> Dict[str, Any]:
-    conn = store.gatherer(group)
+    conn = store.group_db(group)
     if conn is None:
         return {"error": f"no database for gatherer {group!r}"}
     try:
@@ -35,8 +36,9 @@ def event_parts(group: str, row: int) -> Dict[str, Any]:
 
 TEXT_CHARS = 20000          # the most of one item's text `context` returns; the rest is counted, not sent
 #: Which role an event's text has, by its type: what the transcript shows it as.
-ROLES = {"user_message": "user", "agent_message": "assistant", "agent_reasoning": "thinking",
-         "tool_call": "assistant", "tool_output": "user"}
+ROLES = {event_types.USER_MESSAGE: "user", event_types.AGENT_MESSAGE: "assistant",
+         event_types.AGENT_REASONING: "thinking",
+         event_types.TOOL_CALL: "assistant", event_types.TOOL_OUTPUT: "user"}
 
 
 def clip(value, chars: int = TEXT_CHARS):

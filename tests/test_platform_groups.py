@@ -101,7 +101,7 @@ class GroupsTest(unittest.TestCase):
         self.addCleanup(self.registry.close)
         side = application_side.ApplicationSide()                         # the application's side, as the server's
         self.agents = LocalAgentAPI(AgentParts(sessions=self.registry, hub=None, application=side,
-                                               crew=coordination.Coordination(self.registry, watch=False,
+                                               coordination=coordination.Coordination(self.registry, watch=False,
                                                                               application=side, records=view_actors.Records())))
         self.groups = ListGroups(self.agents)
 
@@ -115,7 +115,7 @@ class GroupsTest(unittest.TestCase):
         return [e for _, events in self.recorded for e in events if e["type"] == kind]
 
     def members(self, group):
-        conn = store.gatherer(group)
+        conn = store.group_db(group)
         try:
             return sorted(placement.members(conn, group))
         finally:
@@ -236,7 +236,7 @@ class GroupsTest(unittest.TestCase):
         work = folders.make("a", "Work")
         folders.file("a", ["c1"], work)
         self.crew("k1", "a", f"folder:{work}")
-        with unittest.mock.patch.object(groups.sessions, "new_gatherer", side_effect=self.made):
+        with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made):
             got = self.groups.split("a", work)
         self.assertEqual(self.over("k1"), (got["group"], None))
         self.assertIn("k1", self.members(got["group"]))
@@ -345,7 +345,7 @@ class GroupsTest(unittest.TestCase):
         inner = folders.make("a", "Inner", work)
         folders.file("a", ["c1"], work)
         folders.file("a", ["c3"], inner)
-        with unittest.mock.patch.object(groups.sessions, "new_gatherer", side_effect=self.made):
+        with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made):
             got = self.groups.split("a", work)
         self.assertEqual(got, {"group": "Work_notes", "actors": ["c1", "c3"], "apps": [], "from": "a"})
         self.assertEqual(titles.stored()["Work_notes"], "Work: notes")          # named as the folder was
@@ -364,7 +364,7 @@ class GroupsTest(unittest.TestCase):
     def test_an_app_moves_only_where_its_host_runs(self):
         work = folders.make("a", "Work")
         folders.file("a", ["c1", "app:x1"], work)
-        with unittest.mock.patch.object(groups.sessions, "new_gatherer", side_effect=self.made) as made:
+        with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made) as made:
             with self.assertRaises(REFUSED):
                 self.groups.split("a", work)
             with self.assertRaises(REFUSED):
@@ -581,7 +581,7 @@ class GroupsTest(unittest.TestCase):
 
     def test_a_folder_made_outside_every_group_is_a_group_named_as_typed(self):
         shelf = gatherer_folders.make("Shelf")
-        with unittest.mock.patch.object(groups.sessions, "new_gatherer", side_effect=self.made):
+        with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made):
             self.assertEqual(self.groups.make("  Paper   figures "), {"group": "Paper_figures", "title": "Paper figures"})
             self.assertEqual(self.groups.make("b", shelf), {"group": "b_2", "title": "b"})    # in a folder of groups
             for bad, under in (("a/b", None), ("", None), ("x", 999)):
@@ -589,7 +589,7 @@ class GroupsTest(unittest.TestCase):
                     self.groups.make(bad, under)
         self.assertEqual(titles.stored(), {"Paper_figures": "Paper figures", "b_2": "b"})
         self.assertEqual(gatherer_folders.stored()["filed"], {"b_2": shelf})
-        self.assertEqual(store_groups.gatherer_names(), ["Paper_figures", "a", "b", "b_2"])
+        self.assertEqual(store_groups.group_names(), ["Paper_figures", "a", "b", "b_2"])
 
     def test_a_group_dropped_into_another_is_a_folder_of_it_with_everything_in_it(self):
         work = folders.make("a", "Work")
@@ -615,8 +615,8 @@ class GroupsTest(unittest.TestCase):
         self.assertEqual((said["c1"]["group"], said["c1"]["was_name"]), ("b", "Group A"))
         self.assertIsNone(said["k2"].get("folder"))                # a coordinator agent is in no folder
         self.assertEqual(merges.stored(), {"a": "b"})
-        self.assertEqual(store_groups.gatherer_names(), ["b"])             # gone from the list, its directory kept
-        self.assertEqual(store_groups.gatherer_names(every=True), ["a", "b"])
+        self.assertEqual(store_groups.group_names(), ["b"])             # gone from the list, its directory kept
+        self.assertEqual(store_groups.group_names(every=True), ["a", "b"])
         self.assertEqual(folders.of("a"), {"folders": [], "filed": {}})
 
     def test_a_merge_plan_changes_nothing_and_its_folder_takes_a_name_free_there(self):
@@ -661,7 +661,7 @@ class GroupsTest(unittest.TestCase):
             with self.assertRaises(REFUSED):
                 self.groups.merge("a", "b")
         self.assertEqual((self.members("a"), self.rows("saved"), merges.stored()), (["c1"], [("a", "c1")], {}))
-        self.assertEqual(store_groups.gatherer_names(), ["a", "b"])
+        self.assertEqual(store_groups.group_names(), ["a", "b"])
 
 
     # ---- groups inside another group's folder (groups.py's `place`, `own`, `above`): the Notes design "Groups:
@@ -697,7 +697,7 @@ class GroupsTest(unittest.TestCase):
         folders.file("a", ["c3"], figures)
         with open(os.path.join(paths.TRACE_DIR, "a", "gatherer.toml"), "w") as fh:
             fh.write('# The gatherer a: its policy\npolicy = "proactive_context_manager"\npollers = []\n')
-        with unittest.mock.patch.object(groups.sessions, "new_gatherer", side_effect=self.made):
+        with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made):
             got = self.groups.own("a", figures)
         self.assertEqual((got["group"], got["actors"], got["in"], got["folder"]), ("Figures", ["c3"], "a", work))
         self.assertEqual((self.members("a"), self.members("Figures")), (["c1"], ["c3"]))
@@ -730,17 +730,17 @@ class GroupsTest(unittest.TestCase):
         work = folders.make("a", "Work")
         list_groups.place(self.agents, "b", "a", work)
         self.groups.alone("a", "c3")
-        tree = coordinators.Tree(store_groups.gatherer_names())
+        tree = coordinators.Tree(store_groups.group_names())
         self.assertEqual(tree.place("b", "c2"), ["all", "group:a", f"folder:{work}", "group:b"])
         self.assertEqual(coordinators.common([tree.place("a", "c1"), tree.place("b", "c2")]), ["all", "group:a"])
         self.assertEqual(tree.place("self:c3", "c3"), [])                     # on its own: under no coordinator agent
         actions.insert("a", [list_groups._placed("a", "b", None)])            # a ring (`place` refuses one): each at its own place
-        self.assertEqual(coordinators.Tree(store_groups.gatherer_names()).place("b", "c2")[-1], "group:b")
+        self.assertEqual(coordinators.Tree(store_groups.group_names()).place("b", "c2")[-1], "group:b")
 
     def test_a_group_placed_in_a_folder_goes_where_the_folder_goes(self):
         work = folders.make("a", "Work")
         inner = folders.make("a", "Inner", work)
-        with unittest.mock.patch.object(groups.sessions, "new_gatherer", side_effect=self.made):
+        with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made):
             self.made("x")
             list_groups.place(self.agents, "x", "a", inner)
             self.groups.move("a", "b", folder=work)                                               # its folder to `b`
@@ -784,7 +784,7 @@ class GroupAdminTest(unittest.TestCase):
         self.assertEqual(got["said"][1], "Its actor stops sharing context with the 1 other actor of a; it rebuilds its "
                                          "context at its next call.")
         self.assertEqual(self.members("a"), ["c1", "c3"])                         # nothing done
-        with unittest.mock.patch.object(groups.sessions, "new_gatherer", side_effect=self.made):
+        with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made):
             got = self.ask(op="folder", path="a/Work", to="own")
         self.assertTrue(got["done"])
         self.assertEqual((self.members("Work"), list_groups.places(self.agents)), (["c3"], {"Work": {"in": "a", "folder": None}}))
@@ -1136,7 +1136,7 @@ class GroupAppsTest(GroupsTest):
 
         def listed(group):
             self.host.flush()
-            conn = store.gatherer(group)
+            conn = store.group_db(group)
             try:
                 return list(views_home.open_notices(view_agents.app_records(conn, group, views_home.NOTICE_RECORDS)))
             finally:

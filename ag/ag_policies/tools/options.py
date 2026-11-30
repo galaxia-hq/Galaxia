@@ -1,5 +1,5 @@
 """A policy's config from the options the harness gives it (the catalog's,
-then the gatherer's): its config class's fields, with the per-task models
+then the group's): its config class's fields, with the per-task models
 defaulting to the LLM's own (`llm.model`)."""
 
 from dataclasses import fields

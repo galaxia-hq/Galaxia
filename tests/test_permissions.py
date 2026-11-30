@@ -339,7 +339,7 @@ class ViewTest(GathererBase):
     def test_chat_waits_on_it_where_nothing_was_recorded(self):
         self.add([("model_call", {"kind": "turn", "harness": "claude", "derives": True}, None)])
         self.pend([call("toolu_b", "Bash", {"command": "rm x"})])
-        conn = store.gatherer("g")
+        conn = store.group_db("g")
         self.addCleanup(conn.close)
         session = {"shown": {**dialog(), "since": time.time() - 5}, "harness": "claude"}
         got = chat_backend.view(conn, "s1", session)["current"]          # (Chat's backend's view)

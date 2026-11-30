@@ -2,11 +2,11 @@
 Galaxia's own home (GALAXIA: GALAXIA_HOME, else ~/.galaxia, or the one `point_at` was given) -- never AG_HOME's nor
 ~/.ag, which are the user's own ag's. Every agent Galaxia starts runs ag with it as its AG_HOME:
 
-    gatherers/<gatherer>/context.db      the gatherer's database (read-only)
-    gatherers/<gatherer>/gatherer.toml   its config: the policy
-    context.db                           the home's one database, once `ag home merge` made it: every gatherer's
+    gatherers/<group>/context.db      the group's database (read-only)
+    gatherers/<group>/gatherer.toml   its config: the policy
+    context.db                           the home's one database, once `ag home merge` made it: every group's
                                          (`merged`), a gatherer then the group of its channels (placement.py's `members`)
-    logs/llm/*.json                      the Gatherer's model calls, one file each
+    logs/llm/*.json                      the context model calls, one file each
     hook_server/<port>.json              each hook server ag started: pid, port, upstream
 
 (what Galaxia keeps itself is beside ag's home, in Galaxia's: application_layer/server/galaxia_home.py) and, of each
@@ -46,14 +46,14 @@ def galaxia() -> str:
     return os.path.dirname(HOME)
 
 
-def gatherers_dir() -> str:
+def groups_dir() -> str:
     return os.path.join(HOME, "gatherers")
 
 
-def gatherer_dir(gatherer: str) -> str:
+def group_dir(group: str) -> str:
     """The gatherer's directory: unsafe characters in its name become `_`, as ag names it."""
-    key = _UNSAFE.sub("_", (gatherer or "").strip())
-    return os.path.join(gatherers_dir(), "unknown" if key in ("", ".", "..") else key)
+    key = _UNSAFE.sub("_", (group or "").strip())
+    return os.path.join(groups_dir(), "unknown" if key in ("", ".", "..") else key)
 
 
 def home_db() -> str:
@@ -66,8 +66,8 @@ def merged() -> bool:
     return os.path.isfile(home_db())
 
 
-def db_path(gatherer: str) -> str:
-    return home_db() if merged() else os.path.join(gatherer_dir(gatherer), "context.db")
+def db_path(group: str) -> str:
+    return home_db() if merged() else os.path.join(group_dir(group), "context.db")
 
 
 def llm_log_dir() -> str:
