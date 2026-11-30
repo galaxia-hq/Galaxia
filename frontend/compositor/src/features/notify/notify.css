@@ -1,23 +1,8 @@
-/* NOTIFICATIONS (features/notify/page.ts): an app with a notification the reader has not seen -- its dot (rose, ringed as one
-   that wants the reader), its count on gatherer, folder and rail lines -- the notifications listed in its card, and the
-   settings' choices. (The pop-ups are Notifications', apps/notifications: in the screen's corner.) */
+/* NOTIFICATIONS (features/notify/page.ts): the top bar's count of apps with a notification the reader has not seen, and
+   the settings' choices. (An app's dot, its counts on group, folder and rail lines and its card's list are the
+   Sidebar's, apps/sidebar's list.css; the pop-ups Notifications', apps/notifications: in the screen's corner.) */
 :root { --notice: var(--s5); }
-.agent .dot.notified, .status.notified i { background: var(--notice); box-shadow: 0 0 0 2px color-mix(in srgb, var(--notice) 30%, transparent); }
-:is(.gatherer-row, .folder-line) .count.notified i, :is(.rail .r-counts, .top-totals) .count.notified i { background: var(--notice); }
-.rail .r-actor .rd.notified { background: var(--notice); }
-.rail .r-app .r-pic { position: relative; }
-
-/* a card's notifications: the newest first, those not yet seen in the ink, the others dimmed; each opening the app */
-.actor-card .c-notices { display: grid; gap: 1px; padding-top: 4px; border-top: 1px solid var(--grid); }
-.actor-card .c-nhead { font-size: var(--fs-label); color: var(--muted); padding: 2px 0; }
-.actor-card .c-notice { display: flex; align-items: flex-start; gap: 2px; }
-.actor-card .c-notice .c-row { flex: 1 1 auto; min-width: 0; align-items: flex-start; }
-.actor-card .c-notice .status { margin-top: 4px; }
-.actor-card .c-notice .nm { display: grid; white-space: normal; }
-.actor-card .c-notice .nm b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.actor-card .c-notice .nm .nt { color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.actor-card .c-notice:not(.new) .nm, .actor-card .c-notice:not(.new) .status { opacity: .62; }
-.actor-card .c-notice:not(.new) .status.notified i { box-shadow: none; }
+.top-totals .count.notified i { background: var(--notice); }
 
 #notify-system { margin-top: 6px; }
 #notify-leave:empty { display: none; }

@@ -6,7 +6,7 @@
 // then the size back: what is in sight moved up, the end out of sight. Read to its end: at its end. Further up: the
 // same turn where it was.
 import type { Page } from "@playwright/test";
-import { chat, chatAs, expect, test } from "./test";
+import { chat, chatAs, expect, heldStill, test } from "./test";
 import { CLAUDE, openActor } from "./home";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
@@ -58,6 +58,7 @@ test.beforeEach(async ({ page }) => {
   await openActor(page, CLAUDE);
   await expect(talk(page).locator("#fl-turn-14")).toBeVisible();
   await expect.poll(async () => (await placeOf(page)).end).toBe(true); // (brought to its end as it is opened)
+  await heldStill(talk(page)); // (laid out: a scroll made before is undone, the end it was taken from gone)
 });
 
 for (const [where, up] of [

@@ -24,7 +24,9 @@ import {
   sidebarHeld,
   SIDE,
 } from "./sidebar";
-import { appOrigin, chat, closePanel, expect, homeAs, panelMenu, PASS, Refusal, test } from "./test";
+import { appOrigin, chat, closePanel, expect, homeAs, oneProcess, panelMenu, PASS, Refusal, test } from "./test";
+
+oneProcess(); // (Esc in a popup of the Sidebar's, which closes it: e2e/test.ts)
 
 type Home = Record<string, unknown>;
 type Actor = Record<string, unknown> & { channel: string; harness?: string };

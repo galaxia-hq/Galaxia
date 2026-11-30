@@ -13,6 +13,7 @@ import {
   fixmeIn,
   galaxiaAs,
   galaxiaRouted,
+  heldStill,
   homeAs,
   oneProcess,
   test,
@@ -134,8 +135,9 @@ test("a conversation of thousands of turns: part of it on the page, the end foll
   // earlier turns pulled in: what the reader looks at kept in place (the conversation longer than its box)
   await page.setViewportSize({ width: 1300, height: 440 });
   await expect.poll(() => talk(page).evaluate((n) => n.scrollTop)).toBeGreaterThan(0);
+  await heldStill(talk(page)); // (laid out at its new size: a scroll made before is put back at the end)
   await talk(page).evaluate((n) => (n.scrollTop = 0));
-  await page.waitForTimeout(100);
+  await heldStill(talk(page));
   const kept = chat(page).locator(`#main #fl-turn-${TURNS - 5}`); // the first drawn
   const y = (await kept.boundingBox())!.y;
   await pull(page);

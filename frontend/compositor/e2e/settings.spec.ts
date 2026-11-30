@@ -3,7 +3,7 @@
 import { chat, expect, test } from "./test";
 import { CODEX, masks, open } from "./home";
 import { openSettings, settings, settingsPane } from "./settings-app";
-import { side } from "./sidebar";
+import { pointerOffList, popupPage, side } from "./sidebar";
 
 test("opens from the logo, showing the model the home has set", async ({ page }) => {
   await open(page);
@@ -58,7 +58,8 @@ test("switches to the light theme", async ({ page }) => {
   await expect(settingsPane(page)).toBeHidden();
   await side(page).locator("#agents .agent", { hasText: CODEX }).click(); // the page as it opened on it, light
   await expect(chat(page).locator("#pane-here .chat-frame")).toHaveCount(1); // (Chat, in its panel)
-  await page.mouse.move(700, 880);
+  await pointerOffList(page, 700, 880); // (no hover on the list: the actor's card not drawn over the page)
+  await expect(popupPage(page).locator("#actor-card")).toBeHidden();
   await expect(page).toHaveScreenshot("light.png", { mask: masks(page) });
 });
 
