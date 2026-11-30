@@ -142,18 +142,21 @@ class Reacher:
         return Scopes(rows, kept_scopes.every(), group_of)
 
     def asker(self, actor: str) -> Tuple[str, dict, List[dict]]:
-        """(its group, the asker as an agent, the group's agents) for the actor whose id is `actor`."""
+        """(its group, the asker as an agent, the group's agents) for the actor whose id is `actor`: a whole id (or the
+        one it was started under) among the sessions, then a whole id among the groups' agents (one not run here: in
+        its group), and only then an id's start (`ag actors --as <start>`) -- as `find` and `locate` take them."""
         actor = (actor or "").strip()
         if not actor:
             raise CoordinationError("which actor asks? Run `ag actors` from an actor's shell: its harness says which "
                                     f"session it is (or set {sessions.ACTOR_VAR})")
         rows = self.started.list()
         row = next((r for r in rows if actor in (r["session_id"], r.get("started_as"))), None)
-        if row is None:                          # its id's start (`ag actors --as`), where it names one session alone
+        now_in = placement.groups_now()          # an agent's whole id first (one not run here: in its group), then
+        if row is None and actor not in now_in:  # its id's start (`ag actors --as`), where it names one session alone
             some = [r for r in rows if r["session_id"].startswith(actor) or (r.get("started_as") or "").startswith(actor)]
             row = some[0] if len(some) == 1 else None
         channel = row["session_id"] if row else actor
-        for g in [row["gatherer"]] if row else store_groups.group_names():
+        for g in [row["gatherer"]] if row else [now_in[actor]] if actor in now_in else store_groups.group_names():
             try:
                 agents = self.records.group(g, rows)
             except sqlite3.Error:

@@ -29,6 +29,9 @@ from . import kept
 from .tree import ALONE, Tree, above_groups, group_node, kind, node_of
 
 _starting = threading.RLock()
+_following = threading.RLock()  # one `follow` at a time: the tree read and the scopes set from it together, so the
+#                                 last tree read is the one whose scopes stay (a folder change's, a start's, the start of
+#                                 the platform's) -- never an older read's set after a newer one's (`_known` keeps it)
 _closed: set = set()            # the coordinator agents closed for a node gone, by this platform's run
 _known: Dict[tuple, tuple] = {}  # (id(agents), its home's agent database) -> (agents, {coordinator: its scope as the
 #                                  agent layer has it}): read once (AgentAPI's `scopes`), then kept as this platform
@@ -101,7 +104,13 @@ def start(agents, node: str, cwd: Optional[str] = None, harness: Optional[str] =
 
 def follow(agents) -> Dict[str, Scope]:
     """Every coordinator agent's scope worked out from the tree now (tree.py's `scope`), and set where it differs from
-    the agent layer's -> {agent: its scope}. One over a node no longer there is closed, once (module doc)."""
+    the agent layer's -> {agent: its scope}. One over a node no longer there is closed, once (module doc). One at a
+    time (`_following`)."""
+    with _following:
+        return _follow(agents)
+
+
+def _follow(agents) -> Dict[str, Scope]:
     rows = agents.sessions()
     mine = crews(rows)
     if not mine:

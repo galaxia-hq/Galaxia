@@ -213,3 +213,56 @@ class FoldersTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FollowTest(unittest.TestCase):
+    """Two `follow`s at once (a folder change's and the platform start's): the scopes of the later tree read stay --
+    never an older read's set after a newer one's, which `_known` would keep until the scope changed again."""
+
+    def test_the_later_tree_s_scope_is_the_one_left_set(self):
+        import threading
+        from unittest import mock
+        from application_layer.server.folders import coordinators
+        from galaxia.agents.api import COORDINATOR, Scope
+
+        inside, done = threading.Event(), threading.Event()
+        set_ = []
+
+        class Agents:
+            def sessions(self):
+                return [{"session_id": "k", "role": COORDINATOR, "gatherer": "a", "created_at": "1"}]
+
+            def scopes(self):
+                return {}
+
+            def set_scope(self, c, scope):
+                if scope.label == "older":                   # the first read's: held until the second has set its own
+                    inside.set()
+                    done.wait(1.0)
+                set_.append(scope.label)
+                if scope.label == "newer":
+                    done.set()
+
+        class Read:
+            def __init__(self, label):
+                self.label = label
+
+            def scope(self, node, nodes, member, mine=None):
+                return Scope(groups=["a"], label=self.label)
+
+            def path(self, node):
+                return [node]
+
+        reads = iter([Read("older"), Read("newer")])
+        agents = Agents()
+        with mock.patch.object(coordinators, "tree", lambda a: next(reads)), \
+                mock.patch.object(coordinators.kept, "overs", lambda: {}), \
+                mock.patch.object(coordinators.kept, "agents_database", lambda: "/no/such/agent.db"):
+            first = threading.Thread(target=coordinators.follow, args=(agents,))
+            first.start()
+            self.assertTrue(inside.wait(5.0))
+            second = threading.Thread(target=coordinators.follow, args=(agents,))
+            second.start()
+            first.join(10.0)
+            second.join(10.0)
+        self.assertEqual(set_, ["older", "newer"])            # one after the other: the newer read's left set

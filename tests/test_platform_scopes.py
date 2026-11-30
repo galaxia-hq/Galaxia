@@ -15,10 +15,12 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 import unittest.mock
 import urllib.error
 import urllib.request
+import uuid
 from contextlib import redirect_stderr, redirect_stdout
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -32,7 +34,7 @@ from ag.cli import actors as cli  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from application_layer.server.apps import organize  # noqa: E402
 from galaxia.agents.api import AgentAPIError, Scope  # noqa: E402
-from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.runtime import registry, sessions  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 import codex_items  # noqa: E402
 import socket_mode  # noqa: E402
@@ -234,7 +236,8 @@ class ScopesTest(unittest.TestCase):
         self.assertEqual(sorted(got["left"], key=lambda x: x["channel"]),
                          [{"channel": "c1", "why": "the platform isn't running it"},
                           {"channel": "c3", "why": "the platform isn't running it"}])
-        self.assertFalse(self.agents.session(started).get("pid"))           # ended
+        self.until(lambda: not self.agents.session(started).get("pid"))     # ended (a headless agent whose turn is
+                                                                             # over: its pid clears as its process exits)
         listed = [s["session_id"] for s in self.agents.sessions()]
         self.assertNotIn(never, listed)                                      # never started: forgotten
         for crew in ("k_latex", "k_editor"):                                  # its coordinator agents, never run: too
@@ -242,6 +245,17 @@ class ScopesTest(unittest.TestCase):
         self.assertIn(self.ids["k_a"], listed)                               # the group's: not in it
         self.assertEqual({f["id"]: bool(f["closed"]) for f in got["folders"]["a"]["folders"]},
                          {self.editor: True, self.latex: True})
+
+    def test_an_asker_s_whole_id_comes_before_a_session_s_id_starting_with_it(self):
+        """An agent of the log alone (c5: never run here) asks as itself, though a session's id starts with its id (a
+        uuid of hex: c5... about once in 250 coordinator agents) -- a whole id first, then the groups' agents' whole
+        ids, and an id's start (`ag actors --as <start>`) only then."""
+        made = uuid.UUID("c5" + "0" * 30)
+        with unittest.mock.patch.object(registry, "uuid", types.SimpleNamespace(uuid4=lambda: made)):
+            sid = self.call("agents.coordinator", over="group:b", cwd=self.work)["session_id"]
+        self.assertTrue(sid.startswith("c5"), sid)
+        self.assertEqual(self.reach("c5"), (["k_all", "k_c"], ["k_c", "k_all"], []))
+        self.assertEqual(self.ask(sid[:6], "list")["you"], sid)               # a start names the session alone: it
 
     def test_a_coordinator_over_a_node_has_one_scope_set_again_whole(self):
         self.assertEqual(self.call("agents.coordinator", over=f"folder:{self.editor}")["session_id"], self.ids["k_editor"])
