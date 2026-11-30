@@ -713,7 +713,8 @@ fails).
 | 19 | The log service, on the existing database: every event write through it (insert, insert_at, withdraw / revive, record_counts, declaring), group commit, `follow` for the doorbell, the platform's insert path, the read schema declared, the 14 files' SQL in its raw queries or the query library; AgentAPI keeps `events` (as built: "As built (step 19, the log service)", under "Steps 16-21") | one writer of events |
 | 19b | The agent layer restructured, and folders out of it (decided 2026-11-29; the plan: "Step 19b: the agent layer restructured, the plan" below): typed records (`model`), its tables' owners (`store`), `runtime`, `state`, `coordination`, `context`, and a VIEW, the one place information about agents leaves the layer, with AgentAPI over the view and the operations; no cycles between its parts; groups and coordinators' scopes, the list's folders the platform's; the History view's layout to Chat | the agent layer modular, and nothing in it designed for apps |
 | 20 | `galaxia/utils/`, the plain libraries of no layer, first (decided 2026-11-29; the plan: "Utilities: `galaxia/utils/`, the plan" below); `context_source` (protocol 1.5) and pollers removed; FILE ACTIVITY an app: `apps/file_activity/` (no panel, hosted by the supervisor) records `file_touched` from agents' calls and folders and is the `files_changed` context source, its records read through the agents' view; `galaxia/utils/files/` a library (a tool call's files, `rules.json`) | pollers an app kind; nothing of files in the agent layer |
-| 21 | Commands, environment and the home move, as one release: `galaxia` only (`ag` gone), `GALAXIA_*`, settings as in the plan's 3.11, the split into `log.db` and `agents/context.db` with the attach, the overlay's change, the context side's feed, the one-time move (a script outside the repo), szeighami/ag archived | one repo, one command |
+| 20b | `state/` the reducer alone (decided 2026-11-30; the plan: "Step 20b: `state/` the reducer alone, the plan" below): `state/records.py` to `store/`, `state/live.py`'s hub to `view/feed.py`, `view/replay.py` to `state/`; moves, nothing rewritten | `state/` works out what each agent is doing, `view/` publishes it |
+| 21 | Commands, environment and the home move, as one release: `galaxia` only (`ag` gone), `GALAXIA_*`, settings as in the plan's 3.11, the split into `log.db` and `agents/context.db` with the attach, the overlay's change, the context side's feed, AG'S CODE INTO `galaxia/agents/context/` and `ag/` gone (decided 2026-11-30; the plan: "Step 21: ag's code into the agent layer, the plan" below), the one-time move (a script outside the repo), szeighami/ag archived | one repo, one command, no `ag/` |
 
 Steps 16-21 (the one-repo plan, approved by the user on 2026-11-28) run in order, each its own restart but 16 and 17 together. Step 12 continues beside them; step 15 comes after both, and ports only the application layer (core and the agent layer stay Python). The plan's choices (its section 7) are the user's: each is asked before the step that needs it -- 6 (who holds agents' terminals) before 18; 1, 5 and 7 before 21.
 
@@ -2884,14 +2885,14 @@ disarmed and the copied-home switch on.
 
 ##### 7. Choices for the user
 
-1. Rename the home's files as in 3.8.
+1. Rename the home's files as in 3.8: **decided 2026-11-30, rename** (in step 21's home move).
 2. Leave out `~/.claude` and `~/.codex` unless a call names the file: **decided 2026-11-30, yes**. A harness's own transcript and memory writes are no longer credited to whatever call was running; a call that names a file there (writing a memory) is still recorded.
 3. The `context_source` deadline: **decided 2026-11-30, 200 ms, adaptive**. A model call waits at most 200 ms for its sources together; a source that missed the deadline on the previous call is asked without waiting, its answer stored for the next call, until it answers in time again. Each source's time from ask to answer is logged.
 4. The detach key.
-5. Delete the leftover per-group databases (1.8 GB) and `chat_kept` (269 MB).
+5. Delete the leftover per-group databases (1.8 GB) and `chat_kept` (269 MB): **decided 2026-11-30, delete** (in step 21's home move).
 6. Who holds agents' terminals: **decided 2026-11-28, the supervisor** (its rings, input, size, signals, exit status; the screen and every input stay in the agent service), so the agent service restarts without ending agents.
 7. Harness secrets: keep them in `config.toml`'s `env` as now, or move them to the Keychain or a private file, referred
-   to by name.
+   to by name: **decided 2026-11-30, kept in `config.toml`'s `env` for now** (the home move carries them as they are).
 
 ##### 8. To check while building
 
@@ -3272,6 +3273,107 @@ core's home.py `log_db`) until step 21 makes them one log.db.
 - *ag changed* where this needed it: store/schema.py and operations.py (the events side core's, through the service
   where one is named), store/log.py (new), the manager (`insert_events`, no doorbell for events under the service),
   ag's server (a request's events in one insert; `{"error"}` while the log service is down).
+
+#### Step 20b: `state/` the reducer alone, the plan
+
+Decided by the user on 2026-11-30, after step 20 lands (it changes `view/`) and before step 21. `state/` and `view/`
+have different jobs: `state/` works out what each agent is doing (the reducer, `step(state, event) -> state`, a pure
+function replayed against recorded sessions, and its follower keeping every agent's state current); `view/` is how the
+outside reads about agents, `status.py` handing out the states the follower keeps. The doing side needs the states too
+(watches fire when an agent stops working), given them by `service.py`, as it may not import the view. But most of
+`state/` today is not state, so it reads like the view. After this step `state/` is the reducer, its follower and
+`tail.py` (the log's events after a row, the follower's input), nothing else:
+
+| Today | Goes to | Why |
+|---|---|---|
+| `state/records.py` (what was typed, what Esc took back, an agent's newest model calls, its harness; the runtime reads it too) | `store/`, beside the log's record types (`store/log.py`) | reads of the log, not state |
+| `state/live.py`'s hub (the home changed, told to the platform's streams) | `view/feed.py` | the view's feed of changes; its doorbell listener and fallback go in step 21 anyway |
+| `view/replay.py` (the reducer run over a whole home, a developer's tool) | `state/` | it is the reducer's |
+
+Moves only, nothing rewritten (about 1,000 lines), importers updated; `tests/test_layers.py` gains "`state/` imports
+only `model` and `store`". Checked by the Python suite and the old-vs-new comparisons on a read-only copy of the home
+(every agent's status, reach and the home read identical); applied with `galaxia restart --agents --context --hooks
+--web`, agents kept running, forwarders left where a running process imports a moved module lazily.
+
+#### Step 21: ag's code into the agent layer, the plan
+
+Decided by the user on 2026-11-30, part of step 21's release. The agreed layout (19b) has the context server, the
+manager, the policies, the LLM calls and tokenizers and the hook server in `galaxia/agents/context/`; until now no step
+moved them, as `ag` was kept largely as it is. They move here, as renames: the code unchanged, `ag/` gone.
+
+**Where each part goes:**
+
+| Today | Goes to |
+|---|---|
+| `ag/ag_interface/` (what a policy implements: policy, store, event, LLM, tokenizer) | `context/interface/` |
+| `ag/ag_harness/manager.py` (insert, read, build for a group) | `context/manager.py` |
+| `ag/ag_harness/server/` (the per-group process the router starts) | `context/worker/` (the router stays `context/server.py`) |
+| `ag/ag_harness/store/` (the context side's tables, the overlay, merges, migrations) | `context/store/` (the side that becomes `agents/context.db`) |
+| `ag/ag_harness/home/` (group settings; `claim`, `hold`, `insert`, `build`, `complete`) | `context/settings/`, as the one-repo plan's 3.11 shapes it |
+| `ag/ag_policies/` | `context/policies/` |
+| `ag/ag_tools/llm/`, `tokenizers/`, `worker.py` | `context/llm/`, `context/tokenizers/`, `context/worker/` |
+| `ag/integrations/tools/hook_server/` | `context/hook_server/` |
+| `ag/integrations/tools/ag_connection/` (a hook's client of the context server, Python and TypeScript) | `context/client/`, merged with today's `context/client.py` |
+| `ag/integrations/tools/ag_orchestrator/` (a model call's routing: adaptor, `call_ag`, counting, the proxy hook) | `context/calls/` |
+
+**Not context management, so elsewhere:**
+- `ag_orchestrator/session_files.py` and `records.py` (each harness's own session file followed: a message typed
+  mid-turn, Esc, a question answered) -> `harnesses/` (reading each harness's format) and `runtime/` (recording it):
+  input to an agent's state.
+- `ag/ag_harness/platform.py` (the file by which `ag actors` finds the platform) -> core's home paths, what is left
+  of it with one command.
+- Deleted: both doorbells (`ag/ag_tools/notify.py`, `ag/ag_harness/store/notify.py`; step 21 replaces them with the
+  log service's feed), `ag_orchestrator/migrate.py` (a one-time copy of old tables; the home move makes it needless),
+  `ag/ag_pollers/` (step 20).
+- `ag/cli/` -> `galaxia/cli/`, the `galaxia` command: `galaxia actors`, `groups`, `apps` and the rest. `agapps`, agents'
+  Python library for apps, keeps its import name and moves with it.
+
+**How:**
+1. One commit of renames only (`git mv`, so `git log --follow` keeps each file's history), the imports rewritten by
+   a script from a mapping table (about 130 files: ag's own, the agent layer's few, the tests'). The platform imports
+   nothing of ag; it only runs `python -m ag.cli`, which becomes the `galaxia` command's own.
+2. In the same commit, module paths written as text: the launch commands of the context worker
+   (`-m ag.ag_harness.server`), the hook servers (`-m ag.integrations.tools.hook_server.hook_server`) and `ag.cli`, and
+   the TypeScript imports in pi's and opencode's plugins.
+3. A second commit for the parts that go elsewhere and the deletions, apart from the renames.
+4. `tests/test_layers.py`: `context/` under the agent layer's rules (it imports `model` and `store`; none of
+   `runtime`, `coordination`, `view`), and its last exceptions for ag gone.
+5. `ag_tests/` moves under `tests/`: one suite.
+
+**Outside the code:**
+- `config.toml` names the policy by module path (`class = "ag.ag_policies.proactive_context_manager:..."`): the home
+  move's one-time script rewrites it, with the other settings it moves.
+- The `ag` command goes (as step 21 had it). Agents' instructions come from the new code: from their first call after
+  the update they say `galaxia actors`. The user's own terminals' `ag` (actor-gatherer's) is not touched.
+
+**Policies stay pluggable, as in ag** (the user's requirement): a new context management policy is plugged in
+without changing Galaxia's code.
+- *The contract* is `context/interface/` (ag's `ag_interface`, its classes unchanged: `Policy`, `Read`, `Context`,
+  the store, `Event`, `LLM`, `Tokenizer`, `Jobs`): the one public, documented interface a policy builds on, kept
+  stable; a change to it is a versioned change, said in its module doc. The tables a policy reads stay as they are:
+  the context server attaches `log.db`, so its SQL runs unchanged after the split.
+- *Named in settings, never in code:* a group picks its policy by name (`policy = "..."`); a policy is a class
+  named `module:Class` (any importable package) or a file in the home's `plugins/` folder (`file = "mine.py"`,
+  `class = "MyPolicy"`), with its `options`, built with whichever of `format=`, `llm=`, `options=`, `tokenizer=`,
+  `jobs=` it takes, the same keys as ag's `config.toml`. Variants are the same class with other options. The model a
+  policy calls is chosen the same way (`[policies.llm]`: provider/model, endpoint).
+- *The built-in policy is one plugin among others:* `context/policies/proactive_context_manager/` imports only
+  `context/interface/`, its policies' shared tools (`context/policies/tools/`) and its declared packages; nothing in
+  `context/` (the manager, the worker, the router) imports a policy by name, it loads the one settings name.
+  `tests/test_layers.py` enforces both.
+- *Proved by a test:* a policy that is not in the `galaxia` package, once as a file in a scratch home's `plugins/`
+  and once as a separately installed package, chosen only through settings, builds a model call's context end to end.
+- *Changed while agents run:* a policy or its options changed applies with `galaxia restart --context`, as now.
+- A policy written against `ag.ag_interface` changes one import line; none exists outside the repo.
+- Pollers are no longer classes named in settings: they are `context_source` apps (step 20, as planned), pluggable
+  without a code change, in any language.
+
+**Why in step 21's release:** it already takes a full restart (the home move, and the supervisor's new code), so no
+process from before keeps running, and no forwarder is needed at the old paths. At any other restart one would be:
+running agents start these modules by path.
+
+**Checked by:** the Python suite (with ag's tests), the TypeScript tests, AgentAPI conformance, Chat's replay tests;
+the home move rehearsed on a copy of the home before it is run on the user's.
 
 #### Utilities: `galaxia/utils/`, the plan (step 20, its first part)
 
