@@ -3621,6 +3621,59 @@ As built (step 20c, phase 2: model/ the domain, one source each):
   agent started and resized; the sessions, the ten agents' reach and the Sidebar's home the same; a page's stream told
   of a new agent in 0.04-0.07 s before, in the window and after; the edit guard by its old path refusing as asked.
 
+As built (step 20c, phase 3: the harness one plugin):
+
+- *The contract*, `harnesses/contract.py` (VERSION "1"): HarnessPlugin, its `info` (`model/harness.py`'s HarnessInfo,
+  data alone) and six parts, each a Protocol of what its readers use of it. Each part has a base in base.py (InfoBase,
+  LauncherBase, TerminalBase, TranscriptBase, RecordBase, CallsBase, FilesBase) and `Harness` is them together.
+  Deleted: `checked_with` and `permission_hooks`; `tool_output` and `menu_up/down/enter` are private.
+- *Each harness's folder split by part*, moved by a tool, not rewritten: each member of its facts.py's class to its
+  part's module, each other definition with the code that uses it (the first part whose members reach it; imports run
+  one way: info, files, transcript, record, terminal, launcher, calls). Claude's 1,745 lines are info.py 32, files.py
+  55, transcript.py 1,043, record.py 431, terminal.py 219; codex's 1,116 and agy's 745 the same way; launch.py's body
+  and the class's settings (defaults, their notes, its environment) launcher.py; its adaptor and hook by name calls.py.
+  Each class is its parts' classes together (`class Claude(ClaudeLauncher, ClaudeTerminal, ClaudeRecord,
+  ClaudeTranscript, ClaudeFiles, ClaudeCalls, ClaudeInfo, Harness)`; ClaudeCode, Antigravity, OpenCode its old names).
+  pi and opencode have no `calls` (their context manager runs inside them: calls.py names their TypeScript adaptor,
+  which a launch checks a policy against), and no terminal.py, transcript.py or record.py: the bases' are theirs.
+- *launch.py stays as it was* until step 21. An agent service started before the update imports it at its first
+  launch of a harness in the window before its restart, with the old base.py and facts.py it has loaded -- beside
+  which launcher.py cannot load. Shown by an old process with the tree replaced under it, each harness launched: with
+  launch.py a forwarder to launcher.py all five failed (ImportError: no LauncherBase); with it as it was, all launched
+  (agy refusing, as it does, without a Gemini key). Nothing else imports it.
+- *Recordings beside each harness*: `<h>/tests/chat_runs/`, `esc_runs/`, `menus/` (claude's, codex's; agy's menus).
+  tests/test_harness_conformance.py: each harness a plugin of the contract, a part present as its info says; one
+  plugin a harness a process (the adaptor's and the hook's the registry's instance); a harness of the user's own named
+  by its settings; each part's base; every run replayed through the reducer and Chat's view, moment by moment,
+  passing Chat's checks; every screen a terminal drew as it started read as a menu.
+- *The registry*, `harnesses/registry.py`: one plugin a harness a process -- the built-ins by name, the user's own by
+  its settings (`class = "module:Class"` or "file.py:Class", or `file` and `class`). `register()` is gone (the toy
+  harness of tests/test_harness_untouched.py is now named in its home's settings, and still listed, started headless
+  and drawn) and so is `launching.harness_of` (`registry.instance`). The hooks and adaptors take the registry's
+  instance -- one a harness, where each made its own -- and the view's description of each harness is its plugin's
+  info; the tables made as modules load (the harnesses' own folders, memory folders, session variables) read the
+  registry, so a harness of the user's own is in them too. The stub is a swapped launcher (`StubLauncher`).
+- *The reducer names no harness*: it is handed each harness's info by a lookup (step.py's `Lookup`) -- the follower's,
+  which service.py gives it (`registry.info`), and the view's reads -- so tests/test_layers.py's list of what `state/`
+  imports besides the model, the store and core is empty. The name clash: the store's `agent_harness` (an agent's, by
+  its records) and the view's `harnesses_of`.
+- *Not here*: AgentAPI's `Harness` and Chat's TypeScript description become the info's wire type in phase 5; an agent's
+  harness as one stored field is phase 2's question for the user.
+- *The same as before*, old (origin/main 9fe45b4a) against new, on a new read-only copy of the live home (539 agents):
+  every agent's status, its reach and coordinators, GET /api/home but its path, what changed after a write, Chat's
+  view of the 40 sessions and their first pages: identical. The Python suite 1,962 (seven new) as on origin/main, but
+  for WatchTest (FSEvents in the tool's sandbox) and, once under the suite's load, a coordination test that passed
+  alone five times on each tree; ag_tests 1,285 OK, the TypeScript plugins' 52 OK.
+- *Measured*, old then new, alternating: Chat's view of the 40 sessions 20.7 -> 17.3 s; an agent's start to a usable
+  pane, median of ten a run, 15.0 / 15.0 / 18.7 -> 15.4 / 17.5 / 16.9 ms; the home read, warm, 4.5 / 9.8 -> 9.2 /
+  5.5 s -- its time sqlite's reads of each tree's own clone of the 3.7 GB log (13,041 statements a read in both, the
+  Python of it under a second), so as quick.
+- *Live update*: as phases 1 and 2, `galaxia restart --agents --context --hooks --web`, no page reload (AgentAPI 6).
+  Rehearsed the same way: in the window the old service started an agent and a coordinator agent, their terminals
+  echoing; the restart (1.02 s) kept the supervisor and the agent's process; the rest the same as before, a page's
+  stream told of a new agent in 0.04-0.05 s. (The rehearsal's agents run on the stub, whose launch the old service
+  has loaded; the window's real launches are the simulation's above.)
+
 #### Step 21: ag's code into the agent layer, the plan
 
 Decided by the user on 2026-11-30, part of step 21's release. The agreed layout (19b) has the context server, the

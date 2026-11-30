@@ -15,8 +15,7 @@ A harness module reads what the harness sends at three levels:
                           `ToolResult` (its call, its words, the background task it started or ended)
 
 A subclass mostly lists its rules (its tables of openings, whole texts and tools); the functions that
-apply them are its own where its format needs them. `checked_with` is the harness's version the rules
-were read from: a newer one may word things differently.
+apply them are its own where its format needs them.
 
 Besides what it sends, a harness writes its own record of each session, a line per thing as it happens --
 much of it what no model call ever carries: a message typed while the agent works, a question answered or
@@ -179,7 +178,7 @@ class ToolResult:
     it says a background task started, resumed or was stopped -- that task (`task`: {id, kind (command,
     agent, monitor, workflow), how: "started" or "stopped", output: the file it writes to, label: what it
     is for, when the result says}). Where the harness wraps a call's output in lines of its own about the run
-    (`Harness.tool_output`): `shown`, the output without them; `exit`, the exit code they give; `took`, how long
+    (`Harness._tool_output`): `shown`, the output without them; `exit`, the exit code they give; `took`, how long
     they say it ran."""
     call_id: Optional[str]
     error: bool = False
@@ -381,18 +380,12 @@ def typed_in(screen, first: int, last: int, start: int = 0) -> str:
 MARK = "mark.svg"                   # a harness's mark: its folder's (galaxia/agents/harnesses/<folder>/mark.svg)
 
 
-class Harness(ABC):
-    """One harness's rules. Subclasses implement `items` and `read`; `call` says what a request
-    is (None by default: the harness's calls not known). `name` is how ag and the platform name it,
-    `label` how a person does, `checked_with` the harness's version the rules were read from."""
+class InfoBase:
+    """The base of a harness's info part -- what a harness is and can do (its plugin's `info`): what every harness has
+    unless it says otherwise."""
+
     name: str = ""
     label: str = ""
-    checked_with: str = ""
-
-    #: Its own file-editing tools, each one's name and the input key that names the one file it writes: what a reader
-    #: of tool calls knows was written, and where, without guessing from a command's words.
-    edit_tools: Dict[str, str] = {}
-
     # ---- how a person tells it apart, and how its terminal behaves: what a reader of its sessions shows of it
 
     def mark(self) -> Optional[str]:
@@ -410,49 +403,35 @@ class Harness(ABC):
             except OSError:
                 continue
         return None
-
     #: The screen it runs in, in a terminal a reader's page draws: its full screen (True), redrawn by it as the page
     #: scrolls; or its classic one (False), what it prints going into the terminal's own scrollback.
     fullscreen = True
-
-    def screen_env(self, fullscreen: bool) -> Dict[str, Optional[str]]:
-        """The environment that runs it in its full screen or its classic one, where its environment chooses that (its
-        `command` may too): each variable set, or None to unset one. {} by default."""
-        return {}
-
     #: Whether it picks its session's id itself (codex's thread, agy's conversation): a session it starts takes an id
     #: of the starter's until its first call names its own, and is renamed to that.
     picks_session_id = False
-
     #: Whether, stopped (Esc) before any of its answer came, it puts the user's message back into its message box, to
     #: be sent again or changed: a message typed in after it then has that to clear first.
     esc_takes_back = False
-
     #: Whether the messages it queues while it works (its record's `message_queued`) live in its process: once that
     #: has ended, none it queued before is sent -- a process resumed after starts with an empty queue.
     queue_ends_with_process = False
-
     #: How its terminal says, under a turn, that the turn stopped short: `lead`, the mark before the words;
     #: `interrupted`, its words for Esc; `error`, for an error that came with no words of its own (`error_status`:
     #: one with an HTTP status, "{status}" in it standing for that); `reasons`, its words for each other reason it
     #: gives for stopping a turn.
     stopped_says: Dict[str, Any] = {"lead": "⎿", "interrupted": "Interrupted", "error": "Error"}
-
     # ---- what it asks the user in its terminal, and when its turn is over: what a reader of its sessions goes by
 
     #: Whether its record says when a turn is over where no model call ag saw ends it (codex's rollout: a turn's
     #: `task_complete`): a turn its record ends is over. Else its record's "over" says nothing ag's calls don't.
     record_ends_turns = False
-
     #: Whether a terminal opened after it asked something still asks it (its dialog drawn again when the session is
     #: resumed): else it is answered in a message, not with its dialog's keys.
     asks_shown_again = True
-
     #: Whether a message typed into its terminal while it asks would answer what it asks -- its keys picking an option,
     #: its Enter taking the plan it offers -- rather than wait in its message box: a message to it then answers its plan
     #: (the reader's own words for it), or waits for its question to be answered first.
     messages_answer_asks = False
-
     #: How a reader answers what it asks (`answer_keys` types it into its dialog): `plan_verb`, what they do with a plan
     #: it proposes; `plan_choices`, the ways to take one, each a button ({id: the `plan` answer_keys takes, label, title:
     #: its own words for it, primary}); `plan_change` ({label, title}): their own words instead; `own_answer`, the words
@@ -460,11 +439,229 @@ class Harness(ABC):
     ask_says: Dict[str, Any] = {"plan_verb": "approve", "plan_choices": [],
                                 "plan_change": {"label": "Or say what to change", "title": None},
                                 "own_answer": "Or type your own answer"}
-
     #: A block its model writes in a reply that its own terminal draws apart: {open, close (each on a line of its own;
     #: the closing one perhaps not streamed yet), title (the card's head)} -- codex's proposed plan. None: none.
     reply_block: Optional[Dict[str, str]] = None
+    @property
+    def runs_in_terminal(self) -> bool:
+        """Whether it can be started in a terminal from here: it says how (`command`)."""
+        return type(self).command is not Harness.command
+    #: Where it keeps its memory of a directory, as a pattern the folder's path matches (a regular expression Python and
+    #: JavaScript both read, not anchored at its end), its one group the part named after the directory (shortened
+    #: where it is shown); None: it keeps none.
+    memory_folder: Optional[str] = None
+    #: What a reader can save where it reads it (History's records), by kind -- "agents" (instructions every session in a
+    #: directory reads at its start), "skill", "memory" --: each {where: who reads it, in a line ("there": the directory
+    #: it is saved in), user: True where it can be saved for every directory of the user's at once, else why not}. A
+    #: kind not listed it has no place for.
+    saves: Dict[str, dict] = {}
+    # ---- run headless: no terminal, its messages on its stdin, its events on its stdout
 
+    #: How it runs headless, where it can: "session" (one process for the session, each message a line on its stdin,
+    #: each turn's end an event on its stdout: Claude Code's stream-json), "turn" (a process per turn, the message its
+    #: stdin, then closed: `codex exec`); None, no headless mode -- a session of it is run in a terminal.
+    headless: Optional[str] = None
+    # ---- what its calls and answers say happened, besides the conversation
+
+    #: Whether what it asks in its terminal is in its own record of each session (its follower's `asked`): then its
+    #: answers' asking calls are not read for it again.
+    asks_recorded = False
+
+
+class FilesBase:
+    """The base of a harness's files part -- its tools that edit files, its own folders, the edit guard's paths (its
+    plugin's `files`): what every harness has unless it says otherwise."""
+
+    #: Its own file-editing tools, each one's name and the input key that names the one file it writes: what a reader
+    #: of tool calls knows was written, and where, without guessing from a command's words.
+    edit_tools: Dict[str, str] = {}
+    # ---- its own files: what it keeps for itself, and where a reader saves what it reads
+
+    def own_folders(self, env: Optional[Dict[str, str]] = None) -> List[str]:
+        """The folders and files it keeps for itself (its sessions' records, settings, memory), absolute, as `env` (else
+        this process's environment) has them: what changes there is not a session's work. None by default."""
+        return []
+    def guard_path(self, given) -> Optional[str]:
+        """The file an edit is of, from what its hook gives the guard it runs before the edit (`given`, read from its
+        stdin); None: none said."""
+        return None
+    def guard_refusal(self, why: str) -> str:
+        """What its guard prints to refuse the edit, `why` its reason for the model."""
+        return ""
+
+
+class TranscriptBase:
+    """The base of a harness's transcript part -- its model-call format (its plugin's `transcript`): its calls, its
+    conversation read, titles, recaps: what every harness has unless it says otherwise."""
+
+    # ---- level 1: one model call
+
+    def call(self, method: str, path: str, headers, body) -> Optional[Call]:
+        """What the request is, or None: not a model call this harness's rules know."""
+        return None
+    def title(self, reply: List[Part]) -> Optional[str]:
+        """A title call's answer, as the title it gives: the reply's words, by default."""
+        return _said(reply)
+    def recap(self, reply: List[Part]) -> Optional[str]:
+        """A recap call's answer, as the recap it gives: the reply's words, by default."""
+        return _said(reply)
+    # ---- levels 2 and 3: its pieces, and the tool calls among them
+
+    @abstractmethod
+    def items(self, history: list) -> list:
+        """The conversation as pieces, in order: each one thing said, as the harness sent it."""
+    @abstractmethod
+    def read(self, items: list) -> List[Part]:
+        """Each piece read, one Part per piece, in order. The whole list, because what a piece is may
+        depend on its neighbours."""
+    def read_one(self, payload, kind: Optional[str] = None) -> List[Part]:
+        """A stored piece read on its own (its neighbours not known): one Part per piece it splits into. `kind`, the Kind
+        it was read as when it was stored, with its neighbours: what a harness whose pieces its neighbours decide (a
+        skill's bare instructions, after the call that loaded it) reads it as again. By default, not needed."""
+        return self.read(self.items([payload]))
+    def words(self, text: str) -> tuple:
+        """(the Kind, the user's words as they typed them) of the text of a message in the user's name -- the harness's
+        wrappers around them taken off. By default, the text as it is."""
+        return Kind.USER, text
+    # ---- its tools' calls and results, as a reader shows them
+
+    def _tool_output(self, text: str) -> Tuple[str, Optional[str], Optional[str]]:
+        """(a tool's output without the harness's own lines about the run, the exit code they give, how long they say
+        it ran): its header or note around a command's output. By default the output as it is."""
+        return text, None, None
+    def spawned(self, call: ToolCall, output: str) -> Optional[dict]:
+        """The subagent a call started, as its result (`output`) says: {id (what its report is handed back by), name
+        (what it was started for, to show it by), later (its report comes with a later call, not this one's
+        result)}; None for a call that started none."""
+        return None
+    def script_results(self, call: ToolCall, result: Optional[Tuple[str, bool]]) -> Tuple[List[tuple], str]:
+        """A call that runs a script calling other tools (`call.calls`), as those calls, each a call of its own: ([(id,
+        name, input, its own result (text, failed) or None)], what the script printed); ([], "") for any other."""
+        return [], ""
+    def derived(self, parts: List["Part"], at: float, history: Optional[list] = None) -> List["Fact"]:
+        """The facts pieces of a call or an answer say (`parts`, read; `history`, the conversation they came with, its
+        pieces as the harness sent them) -- what it asks the user, a background task its tool's result says started,
+        resumed or was stopped, a task's notice -- each keyed by the harness's own ids, so the same piece read again
+        is the same fact; `at`, when they were seen. None by default."""
+        return []
+
+
+class RecordBase:
+    """The base of a harness's record part -- its own files of a session (its plugin's `record`): its record followed,
+    its hooks' reports, renaming: what every harness has unless it says otherwise."""
+
+    def rename(self, session: str, name: str, record: Optional[str] = None, env: Optional[Dict[str, str]] = None,
+               cwd: Optional[str] = None) -> str:
+        """The session given `name` in the harness's own store, where its list of sessions to resume, and its next
+        run, read it: `record`, the session's own file, for a harness that keeps the name there (None: found from
+        `cwd`, where the session runs, as `record_path` finds it); `env`, the environment the harness runs in. What
+        was done, in a few words. Raises RenameError where it cannot."""
+        raise RenameError(f"{self.label or self.name or 'this harness'} keeps no name ag can set")
+    def save_files(self, kind: str, directory: Optional[str], made: dict) -> dict:
+        """What saving `made` -- a record of `kind`: {output: the model's answer, memories: [{name, title, description,
+        type, body}], name: a skill's} -- where it reads it writes, as it would be written now: {files: [{path, action
+        ("create", "append", "replace"), text: all the file gets, or what is added at its end}], where (who reads it),
+        note (what may keep it from being read, or ""), home (its own folder, for one saved for every directory)}.
+        `directory`: the directory whose sessions read it (real, existing); None, every directory of the user's.
+        Raises SaveError where it cannot."""
+        raise SaveError(f"{self.label or self.name or 'this harness'} has no place for a {kind} here")
+    # ---- its own record of a session
+
+    def record_path(self, session: str, cwd: Optional[str] = None, config: Optional[str] = None) -> Optional[str]:
+        """The file the harness keeps its record of `session` in, if there is one now: `cwd`, where the session runs;
+        `config`, the harness's own folder for this session (None: as the environment, or the harness, has it).
+        None by default: no record known."""
+        return None
+    def follower(self, path: str) -> Optional["Follower"]:
+        """A reader of the record at `path`, from its start (None by default: no record known)."""
+        return None
+    # ---- the permission it asks in its terminal before a tool runs, as a hook of its own reports it (to HOOK_PATH)
+
+    def hooked(self, report: dict, at: float) -> List["Fact"]:
+        """The facts one of its hooks' reports says (`report`, as the hook posted it; `at`, when it came): a permission
+        asked -- an `asked` fact of kind "permission" (Facts). None by default."""
+        return []
+
+
+class TerminalBase:
+    """The base of a harness's terminal part -- its screen and keys (its plugin's `terminal`): its box, menus,
+    permission prompts, answers, headless: what every harness has unless it says otherwise."""
+
+    # ---- a session's name, as the harness keeps it
+
+    def rename_command(self, name: str) -> Optional[str]:
+        """What to submit in the harness's terminal, while the session runs there and its turn is over, to give it
+        `name` -- so the running harness holds it too, and keeps it in its own records (Claude Code's and codex's
+        `/rename`); None: it has no command that takes the name as typed (`rename` alone, then)."""
+        return None
+    def headless_message(self, text: str) -> str:
+        """What goes on its stdin for a message, headless: by default the text as it is."""
+        return text
+    def headless_event(self, event: dict) -> Optional[dict]:
+        """What one event it writes on its stdout, headless (a JSON line), says: {"ended": True, "error": its words, or
+        None} for a turn's end; {"error": ...} for a turn that failed; {"session": its own id for the session}; None
+        for anything else."""
+        return None
+    def answer_keys(self, ask: dict, choice: dict) -> List[str]:
+        """The keys that answer `ask` -- what it asks in its terminal ({kind: "question", questions} or {kind:
+        "plan"}, as an `asked` event has it) -- with `choice` (`picked`'s; a plan's {"plan": how, "text"}), each typed
+        on its own into the dialog as it first shows. Raises AnswerError where the choice does not fit."""
+        raise AnswerError(f"{self.label or self.name or 'this harness'} can't be answered from here")
+    def answer_expected(self, ask: dict, choice: dict) -> List[str]:
+        """What the harness records as the answer once it has `choice`: each of these strings, somewhere in it."""
+        return []
+    def box(self, screen) -> Optional[str]:
+        """Where a message typed into its terminal now would go, as `screen` -- galaxia.utils.terminal.screen's Screen, fed what
+        the terminal printed -- shows it: a Box. None by default: the harness does not say (typed in, as it is)."""
+        return None
+    def answer_summary(self, ask: dict, choice: dict) -> str:
+        """The answer in a line: "Which color? → Blue · Which pets? → Cat, Fish"."""
+        return " · ".join(f"{p['question']} → {p['text'].strip() if p['text'] is not None else ', '.join(p['labels'])}"
+                          for p in picked(ask, choice))
+    def permission_keys(self, choice: dict, shown: Optional[dict] = None) -> List[str]:
+        """The keys that answer a permission it asks in its terminal (`hooked`'s) with `choice` -- {"allow": bool,
+        "text": why not, on one line, or None} -- each typed on its own into its dialog as its screen shows it now
+        (`shown`: `permission_shown`'s; None: as it first shows). AT_DENY among them: before going on, the dialog's
+        cursor must be on its option that denies. Raises AnswerError where it can't be answered so."""
+        raise AnswerError(f"{self.label or self.name or 'this harness'}'s permissions can't be answered from here")
+    def permission_shown(self, screen) -> Optional[dict]:
+        """The permission dialog its terminal's screen (galaxia.utils.terminal.screen's) shows now: {title (its head: "Bash
+        command"), question ("Do you want to proceed?"), lines (what it shows between them), options (their labels, in
+        order), cursor (the place of the option the cursor is on), deny (the place of the option that denies)}; None
+        where it shows none -- or the harness has no rule for it. What a reader goes by where no hook reported it."""
+        return None
+    # ---- what it asks in its terminal as it starts, before its message box first has the keys
+
+    def menu_shown(self, screen) -> Optional[dict]:
+        """A menu its terminal's screen shows as it starts -- an update it offers, a folder to trust, a project's MCP
+        server to use, a way to sign in -- with the keys, its cursor hidden: {title (its head), question (the row it
+        asks in, or ""), lines (what it shows besides), options (their labels, in order), cursor (the place of the
+        option it would pick now), restarts (the places of options after which it ends, to update itself: started
+        again then, with the message it was started with)}; None where it shows none, or the harness has no rule for
+        one. Read only until its message box first has the keys: a menu after that is one the reader opened in it."""
+        return None
+    #: The keys that move a menu's cursor one option up and down, and pick the one it is on.
+    _menu_up, _menu_down, _menu_enter = "\x1b[A", "\x1b[B", "\r"
+    def pick_keys(self, shown: dict, place: int) -> List[str]:
+        """The keys that pick option `place` of a menu or dialog its screen shows (`menu_shown`'s, or
+        `permission_shown`'s), each typed on its own: its cursor moved from where it is to that option, `at_option`
+        (the cursor there, as its screen shows, before going on), then Enter. Raises AnswerError for no such option."""
+        options = shown.get("options") or []
+        if not isinstance(place, int) or isinstance(place, bool) or not 0 <= place < len(options):
+            raise AnswerError("pick one of its options")
+        gap = place - int(shown.get("cursor") or 0)
+        return [*([self._menu_down] * gap if gap > 0 else [self._menu_up] * -gap), at_option(place), self._menu_enter]
+
+
+
+class LauncherBase:
+    """The base of a harness's launcher part -- how it is started (its plugin's `launcher`): its arguments, its
+    environment, its models, settings: what every harness has unless it says otherwise."""
+
+    def screen_env(self, fullscreen: bool) -> Dict[str, Optional[str]]:
+        """The environment that runs it in its full screen or its classic one, where its environment chooses that (its
+        `command` may too): each variable set, or None to unset one. {} by default."""
+        return {}
     # ---- how it is started: its settings, its adaptor and hook, its launch (launching.py: the one launch path)
 
     #: Its settings, as [cli.harnesses.<name>] in config.toml sets them over these (launching.py's `settings`): its
@@ -474,125 +671,18 @@ class Harness(ABC):
     setting_notes: Dict[str, str] = {}
     #: The environment variables its side of the context manager reads: (name, default, what it does).
     environment: Tuple[Tuple[str, str, str], ...] = ()
-    #: Its adaptor: Python "module:Class", or TypeScript "path.ts:Export" (relative to the folder that holds galaxia/):
-    #: what its calls become as events, and the context back as its calls; "" for none.
-    adaptor: str = ""
-    #: The hook its hook server runs on each of its model calls ("module:Class"), for a harness whose calls go through
-    #: one (hook_servers.py: one per harness kind and upstream, on its port); None: it has none (pi and opencode run
-    #: the context manager inside themselves).
-    hook: Optional[str] = None
     #: The environment variables its launch points at its hook server (its API's base URL): one a process's own
     #: environment has pointing at a hook server is a session's of it, not passed on to an agent the platform starts.
     hooked_env: Tuple[str, ...] = ()
-
     def launch(self, run, settings: Dict[str, Any], home: str):
         """The command and environment that run it once (launching.py's `Run` -> `Launch`), with what it is told
         to start first (its hook server) started; launching.LaunchError where it cannot be set up. A harness this has
         no launch for cannot be started here."""
         from .launching import LaunchError
         raise LaunchError(f"{self.label or self.name} cannot be started here: it has no launch")
-
     def describe(self, settings: Dict[str, Any], env: Dict[str, str]) -> List[str]:
         """For `ag config`: what its settings resolve to."""
         return []
-
-    def status(self, settings: Dict[str, Any], home: str) -> List[str]:
-        """For `ag status`: what its launch started that still runs (its hook servers), a line each."""
-        if not self.hook:
-            return []
-        from .hook_servers import HookServers
-        return HookServers(home).status(self.hook)
-
-    def stop(self, settings: Dict[str, Any], home: str) -> List[str]:
-        """For `ag stop`: what `status` lists, stopped; a line each."""
-        if not self.hook:
-            return []
-        from .hook_servers import HookServers
-        return HookServers(home).stop_all(self.hook)
-
-    def serving(self, settings: Dict[str, Any], home: str) -> List[str]:
-        """For `ag stop`: the address of each server `stop` would stop that its sessions call their model through
-        ("http://127.0.0.1:<port>"), so `ag stop` can tell when it would cut off the session it runs in."""
-        if not self.hook:
-            return []
-        from .hook_servers import HookServers
-        return [s.url for s in HookServers(home).of(self.hook)]
-
-    @property
-    def runs_in_terminal(self) -> bool:
-        """Whether it can be started in a terminal from here: it says how (`command`)."""
-        return type(self).command is not Harness.command
-
-    # ---- level 1: one model call
-
-    def call(self, method: str, path: str, headers, body) -> Optional[Call]:
-        """What the request is, or None: not a model call this harness's rules know."""
-        return None
-
-    def title(self, reply: List[Part]) -> Optional[str]:
-        """A title call's answer, as the title it gives: the reply's words, by default."""
-        return _said(reply)
-
-    def recap(self, reply: List[Part]) -> Optional[str]:
-        """A recap call's answer, as the recap it gives: the reply's words, by default."""
-        return _said(reply)
-
-    # ---- levels 2 and 3: its pieces, and the tool calls among them
-
-    @abstractmethod
-    def items(self, history: list) -> list:
-        """The conversation as pieces, in order: each one thing said, as the harness sent it."""
-
-    @abstractmethod
-    def read(self, items: list) -> List[Part]:
-        """Each piece read, one Part per piece, in order. The whole list, because what a piece is may
-        depend on its neighbours."""
-
-    def read_one(self, payload, kind: Optional[str] = None) -> List[Part]:
-        """A stored piece read on its own (its neighbours not known): one Part per piece it splits into. `kind`, the Kind
-        it was read as when it was stored, with its neighbours: what a harness whose pieces its neighbours decide (a
-        skill's bare instructions, after the call that loaded it) reads it as again. By default, not needed."""
-        return self.read(self.items([payload]))
-
-    def words(self, text: str) -> tuple:
-        """(the Kind, the user's words as they typed them) of the text of a message in the user's name -- the harness's
-        wrappers around them taken off. By default, the text as it is."""
-        return Kind.USER, text
-
-    # ---- its tools' calls and results, as a reader shows them
-
-    def tool_output(self, text: str) -> Tuple[str, Optional[str], Optional[str]]:
-        """(a tool's output without the harness's own lines about the run, the exit code they give, how long they say
-        it ran): its header or note around a command's output. By default the output as it is."""
-        return text, None, None
-
-    def spawned(self, call: ToolCall, output: str) -> Optional[dict]:
-        """The subagent a call started, as its result (`output`) says: {id (what its report is handed back by), name
-        (what it was started for, to show it by), later (its report comes with a later call, not this one's
-        result)}; None for a call that started none."""
-        return None
-
-    def script_results(self, call: ToolCall, result: Optional[Tuple[str, bool]]) -> Tuple[List[tuple], str]:
-        """A call that runs a script calling other tools (`call.calls`), as those calls, each a call of its own: ([(id,
-        name, input, its own result (text, failed) or None)], what the script printed); ([], "") for any other."""
-        return [], ""
-
-    # ---- a session's name, as the harness keeps it
-
-    def rename_command(self, name: str) -> Optional[str]:
-        """What to submit in the harness's terminal, while the session runs there and its turn is over, to give it
-        `name` -- so the running harness holds it too, and keeps it in its own records (Claude Code's and codex's
-        `/rename`); None: it has no command that takes the name as typed (`rename` alone, then)."""
-        return None
-
-    def rename(self, session: str, name: str, record: Optional[str] = None, env: Optional[Dict[str, str]] = None,
-               cwd: Optional[str] = None) -> str:
-        """The session given `name` in the harness's own store, where its list of sessions to resume, and its next
-        run, read it: `record`, the session's own file, for a harness that keeps the name there (None: found from
-        `cwd`, where the session runs, as `record_path` finds it); `env`, the environment the harness runs in. What
-        was done, in a few words. Raises RenameError where it cannot."""
-        raise RenameError(f"{self.label or self.name or 'this harness'} keeps no name ag can set")
-
     # ---- run in a terminal: started, and what it asks there answered
 
     def command(self, session: str, resume: bool = False, model: Optional[str] = None,
@@ -605,203 +695,84 @@ class Harness(ABC):
         (`instruction_args`); `cwd`, the directory it is started in (and runs in), for a harness that must be told it.
         The message it starts with goes after them, after `--`."""
         raise NotImplementedError(f"{self.label or self.name or 'this harness'} is not run in a terminal here")
-
     def trust(self, cwd: str, env: Optional[Dict[str, str]] = None) -> List[str]:
         """What makes it start in `cwd` without first asking, in its terminal, whether to trust the folder -- a question
         that holds back the message it is started with until someone answers it there. Its arguments for that (put
         before `command`'s), after doing whatever must be done before it starts; `env`, the environment it runs in.
         [] where it does not ask, or `command` already sees to it. Raises TrustError where it could not: it asks."""
         return []
-
-    # ---- its own files: what it keeps for itself, and where a reader saves what it reads
-
-    def own_folders(self, env: Optional[Dict[str, str]] = None) -> List[str]:
-        """The folders and files it keeps for itself (its sessions' records, settings, memory), absolute, as `env` (else
-        this process's environment) has them: what changes there is not a session's work. None by default."""
-        return []
-
-    #: Where it keeps its memory of a directory, as a pattern the folder's path matches (a regular expression Python and
-    #: JavaScript both read, not anchored at its end), its one group the part named after the directory (shortened
-    #: where it is shown); None: it keeps none.
-    memory_folder: Optional[str] = None
-
     #: The environment variables a session of it sets for what it runs, saying a process runs inside that session: not
     #: passed on to another session, nor to anything a process started inside one starts as its own.
     session_env: Tuple[str, ...] = ()
-
-    #: What a reader can save where it reads it (History's records), by kind -- "agents" (instructions every session in a
-    #: directory reads at its start), "skill", "memory" --: each {where: who reads it, in a line ("there": the directory
-    #: it is saved in), user: True where it can be saved for every directory of the user's at once, else why not}. A
-    #: kind not listed it has no place for.
-    saves: Dict[str, dict] = {}
-
-    def save_files(self, kind: str, directory: Optional[str], made: dict) -> dict:
-        """What saving `made` -- a record of `kind`: {output: the model's answer, memories: [{name, title, description,
-        type, body}], name: a skill's} -- where it reads it writes, as it would be written now: {files: [{path, action
-        ("create", "append", "replace"), text: all the file gets, or what is added at its end}], where (who reads it),
-        note (what may keep it from being read, or ""), home (its own folder, for one saved for every directory)}.
-        `directory`: the directory whose sessions read it (real, existing); None, every directory of the user's.
-        Raises SaveError where it cannot."""
-        raise SaveError(f"{self.label or self.name or 'this harness'} has no place for a {kind} here")
-
     # ---- what a run is given: tools, and its edits guarded
 
     def mcp_args(self, name: str, url: str) -> Optional[List[str]]:
         """Its own options that give it, for one run, the tools of an MCP server (`name`, over HTTP at `url`); None: it
         takes none here."""
         return None
-
     def edit_guard_args(self, command: str) -> List[str]:
         """Its own options that run `command` before each call of its own file-editing tools, which may refuse the edit
         (its hook: `guard_path`, `guard_refusal`); [] where it runs none."""
         return []
-
-    def guard_path(self, given) -> Optional[str]:
-        """The file an edit is of, from what its hook gives the guard it runs before the edit (`given`, read from its
-        stdin); None: none said."""
-        return None
-
-    def guard_refusal(self, why: str) -> str:
-        """What its guard prints to refuse the edit, `why` its reason for the model."""
-        return ""
-
-    # ---- run headless: no terminal, its messages on its stdin, its events on its stdout
-
-    #: How it runs headless, where it can: "session" (one process for the session, each message a line on its stdin,
-    #: each turn's end an event on its stdout: Claude Code's stream-json), "turn" (a process per turn, the message its
-    #: stdin, then closed: `codex exec`); None, no headless mode -- a session of it is run in a terminal.
-    headless: Optional[str] = None
-
     def headless_args(self, session: str, resume: bool = False, model: Optional[str] = None,
                       permission_mode: Optional[str] = None, instructions: Optional[str] = None,
                       extra: Tuple[str, ...] = ()) -> List[str]:
         """Its own arguments, after its name on ag's command line, that run `session` headless (`headless`), as `command`
         takes them; `extra`, the starter's own options for this run, where the harness takes options."""
         raise NotImplementedError(f"{self.label or self.name or 'this harness'} has no headless mode here")
-
-    def headless_message(self, text: str) -> str:
-        """What goes on its stdin for a message, headless: by default the text as it is."""
-        return text
-
-    def headless_event(self, event: dict) -> Optional[dict]:
-        """What one event it writes on its stdout, headless (a JSON line), says: {"ended": True, "error": its words, or
-        None} for a turn's end; {"error": ...} for a turn that failed; {"session": its own id for the session}; None
-        for anything else."""
-        return None
-
     def first_prompt(self, text: str) -> List[str]:
         """Its own arguments that start a session in its terminal with `text` as the first message, after `command`'s:
         by default after `--`, so the message is never read as an option."""
         return ["--", text]
-
     def instruction_args(self, text: str) -> List[str]:
         """Its own options that add `text` to the instructions it gives its model, for one run -- given again on each
         run, as the harness keeps none of it with the session. Raises InstructionsError where it takes none."""
         raise InstructionsError(f"{self.label or self.name or 'this harness'} takes no instructions ag can add")
-
     def models(self, env: Optional[Dict[str, str]] = None) -> dict:
         """The models a new session can run on, as the harness lists them: {"models": [{slug, name, description}],
         "default": the one its config names, if any}. None listed by default: it runs its own default."""
         return {"models": [], "default": None}
 
-    def answer_keys(self, ask: dict, choice: dict) -> List[str]:
-        """The keys that answer `ask` -- what it asks in its terminal ({kind: "question", questions} or {kind:
-        "plan"}, as an `asked` event has it) -- with `choice` (`picked`'s; a plan's {"plan": how, "text"}), each typed
-        on its own into the dialog as it first shows. Raises AnswerError where the choice does not fit."""
-        raise AnswerError(f"{self.label or self.name or 'this harness'} can't be answered from here")
 
-    def answer_expected(self, ask: dict, choice: dict) -> List[str]:
-        """What the harness records as the answer once it has `choice`: each of these strings, somewhere in it."""
-        return []
+class CallsBase:
+    """The base of a harness's calls part -- its context-management side (its plugin's `calls`): its adaptor, its
+    hook, its hook servers: what every harness has unless it says otherwise."""
 
-    def box(self, screen) -> Optional[str]:
-        """Where a message typed into its terminal now would go, as `screen` -- galaxia.utils.terminal.screen's Screen, fed what
-        the terminal printed -- shows it: a Box. None by default: the harness does not say (typed in, as it is)."""
-        return None
-
-    def answer_summary(self, ask: dict, choice: dict) -> str:
-        """The answer in a line: "Which color? → Blue · Which pets? → Cat, Fish"."""
-        return " · ".join(f"{p['question']} → {p['text'].strip() if p['text'] is not None else ', '.join(p['labels'])}"
-                          for p in picked(ask, choice))
-
-    # ---- what its calls and answers say happened, besides the conversation
-
-    #: Whether what it asks in its terminal is in its own record of each session (its follower's `asked`): then its
-    #: answers' asking calls are not read for it again.
-    asks_recorded = False
-
-    def derived(self, parts: List["Part"], at: float, history: Optional[list] = None) -> List["Fact"]:
-        """The facts pieces of a call or an answer say (`parts`, read; `history`, the conversation they came with, its
-        pieces as the harness sent them) -- what it asks the user, a background task its tool's result says started,
-        resumed or was stopped, a task's notice -- each keyed by the harness's own ids, so the same piece read again
-        is the same fact; `at`, when they were seen. None by default."""
-        return []
-
-    # ---- its own record of a session
-
-    def record_path(self, session: str, cwd: Optional[str] = None, config: Optional[str] = None) -> Optional[str]:
-        """The file the harness keeps its record of `session` in, if there is one now: `cwd`, where the session runs;
-        `config`, the harness's own folder for this session (None: as the environment, or the harness, has it).
-        None by default: no record known."""
-        return None
-
-    def follower(self, path: str) -> Optional["Follower"]:
-        """A reader of the record at `path`, from its start (None by default: no record known)."""
-        return None
-
-    # ---- the permission it asks in its terminal before a tool runs, as a hook of its own reports it (to HOOK_PATH)
-
-    def permission_hooks(self, url: str) -> Optional[Dict[str, Any]]:
-        """Its own settings, for one run, that have it POST each permission it asks in its terminal -- before running a
-        tool its rules don't let it run unasked -- to `url` (ag's hook server), as it asks it. None by default: it has
-        no such hook."""
-        return None
-
-    def hooked(self, report: dict, at: float) -> List["Fact"]:
-        """The facts one of its hooks' reports says (`report`, as the hook posted it; `at`, when it came): a permission
-        asked -- an `asked` fact of kind "permission" (Facts). None by default."""
-        return []
-
-    def permission_keys(self, choice: dict, shown: Optional[dict] = None) -> List[str]:
-        """The keys that answer a permission it asks in its terminal (`hooked`'s) with `choice` -- {"allow": bool,
-        "text": why not, on one line, or None} -- each typed on its own into its dialog as its screen shows it now
-        (`shown`: `permission_shown`'s; None: as it first shows). AT_DENY among them: before going on, the dialog's
-        cursor must be on its option that denies. Raises AnswerError where it can't be answered so."""
-        raise AnswerError(f"{self.label or self.name or 'this harness'}'s permissions can't be answered from here")
-
-    def permission_shown(self, screen) -> Optional[dict]:
-        """The permission dialog its terminal's screen (galaxia.utils.terminal.screen's) shows now: {title (its head: "Bash
-        command"), question ("Do you want to proceed?"), lines (what it shows between them), options (their labels, in
-        order), cursor (the place of the option the cursor is on), deny (the place of the option that denies)}; None
-        where it shows none -- or the harness has no rule for it. What a reader goes by where no hook reported it."""
-        return None
-
-    # ---- what it asks in its terminal as it starts, before its message box first has the keys
-
-    def menu_shown(self, screen) -> Optional[dict]:
-        """A menu its terminal's screen shows as it starts -- an update it offers, a folder to trust, a project's MCP
-        server to use, a way to sign in -- with the keys, its cursor hidden: {title (its head), question (the row it
-        asks in, or ""), lines (what it shows besides), options (their labels, in order), cursor (the place of the
-        option it would pick now), restarts (the places of options after which it ends, to update itself: started
-        again then, with the message it was started with)}; None where it shows none, or the harness has no rule for
-        one. Read only until its message box first has the keys: a menu after that is one the reader opened in it."""
-        return None
-
-    #: The keys that move a menu's cursor one option up and down, and pick the one it is on.
-    menu_up, menu_down, menu_enter = "\x1b[A", "\x1b[B", "\r"
-
-    def pick_keys(self, shown: dict, place: int) -> List[str]:
-        """The keys that pick option `place` of a menu or dialog its screen shows (`menu_shown`'s, or
-        `permission_shown`'s), each typed on its own: its cursor moved from where it is to that option, `at_option`
-        (the cursor there, as its screen shows, before going on), then Enter. Raises AnswerError for no such option."""
-        options = shown.get("options") or []
-        if not isinstance(place, int) or isinstance(place, bool) or not 0 <= place < len(options):
-            raise AnswerError("pick one of its options")
-        gap = place - int(shown.get("cursor") or 0)
-        return [*([self.menu_down] * gap if gap > 0 else [self.menu_up] * -gap), at_option(place), self.menu_enter]
+    #: Its adaptor: Python "module:Class", or TypeScript "path.ts:Export" (relative to the folder that holds galaxia/):
+    #: what its calls become as events, and the context back as its calls; "" for none.
+    adaptor: str = ""
+    #: The hook its hook server runs on each of its model calls ("module:Class"), for a harness whose calls go through
+    #: one (hook_servers.py: one per harness kind and upstream, on its port); None: it has none (pi and opencode run
+    #: the context manager inside themselves).
+    hook: Optional[str] = None
+    def status(self, settings: Dict[str, Any], home: str) -> List[str]:
+        """For `ag status`: what its launch started that still runs (its hook servers), a line each."""
+        if not self.hook:
+            return []
+        from .hook_servers import HookServers
+        return HookServers(home).status(self.hook)
+    def stop(self, settings: Dict[str, Any], home: str) -> List[str]:
+        """For `ag stop`: what `status` lists, stopped; a line each."""
+        if not self.hook:
+            return []
+        from .hook_servers import HookServers
+        return HookServers(home).stop_all(self.hook)
+    def serving(self, settings: Dict[str, Any], home: str) -> List[str]:
+        """For `ag stop`: the address of each server `stop` would stop that its sessions call their model through
+        ("http://127.0.0.1:<port>"), so `ag stop` can tell when it would cut off the session it runs in."""
+        if not self.hook:
+            return []
+        from .hook_servers import HookServers
+        return [s.url for s in HookServers(home).of(self.hook)]
 
 
-#: Where ag's launchers point a harness's own hooks (`permission_hooks`' url): its hook server's URL for the run, after
+class Harness(LauncherBase, TerminalBase, RecordBase, TranscriptBase, FilesBase, CallsBase, InfoBase, ABC):
+    """One harness's rules. Subclasses implement `items` and `read`; `call` says what a request
+    is (None by default: the harness's calls not known). `name` is how ag and the platform name it,
+    `label` how a person does. It is its parts' bases together (contract.py: a harness's class is its parts')."""
+
+
+#: Where ag's launchers point a harness's own hooks (its record's `permission_hook_settings`' url): its hook server's URL for the run, after
 #: /h/<gatherer>/ (and /c/<folder>/), then this -- a path no model endpoint has (ag's proxy_hook.py's `reported`).
 HOOK_PATH = "/ag/hooked"
 #: Among a permission's keys (`permission_keys`): not a key, but a check -- the dialog's cursor is on its option that

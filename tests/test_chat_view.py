@@ -252,7 +252,7 @@ class OnEscTest(unittest.TestCase):
         self.assertEqual(self.esc(stops=[16.0], said="Other", after=15.0), (True, False))
 
 
-ESC_RUNS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "esc_runs")
+ESC_RUNS = os.path.join(chat_replay.HARNESSES, "claude", "tests", "esc_runs")   # (Claude Code's runs with Esc)
 
 
 def esc_run(name: str) -> dict:

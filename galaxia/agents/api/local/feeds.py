@@ -9,6 +9,7 @@ still to come.
 
 from typing import List, Optional
 
+from galaxia.agents.harnesses import registry
 from galaxia.agents.model.types import ActorState, Change
 from galaxia.agents.state.follow import Follower
 from galaxia.agents.view import status
@@ -29,5 +30,5 @@ class FeedsCalls:
         """The follower: the platform's, else this API's own (the view catches it up)."""
         follower = self.parts.follower
         if follower is None:
-            follower = self.__dict__.setdefault("_own_follower", Follower(keep=False))
+            follower = self.__dict__.setdefault("_own_follower", Follower(keep=False, info=registry.info))
         return follower

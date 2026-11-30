@@ -21,7 +21,7 @@ from ag.ag_harness.store import paths, schema  # noqa: E402
 from galaxia.utils.processes.recorded import identity  # noqa: E402
 from galaxia.agents.harnesses.launching import LaunchError  # noqa: E402
 from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
-from galaxia.agents.harnesses.claude.launch import session_args  # noqa: E402
+from galaxia.agents.harnesses.claude.launcher import session_args  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients  # noqa: E402
 from ag.integrations.tools.hook_server.hook_server import Answer  # noqa: E402
 from galaxia.agents.view import home as view_home

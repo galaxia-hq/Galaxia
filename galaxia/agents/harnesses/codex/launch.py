@@ -1,4 +1,8 @@
-"""How codex is started (its class's `launch`, for the runtime's agents and `ag codex ...` alike): codex, its model
+"""(Kept as it was before step 20c, for an agent service started before it: in the window between the update and
+its restart it imports this module at its first launch of the harness, its facts.py and base.py the old ones
+it has loaded -- launcher.py, the parts, cannot load beside those. Nothing else imports it; deleted at step 21.)
+
+How codex is started (its class's `launch`, for the runtime's agents and `ag codex ...` alike): codex, its model
 provider pointed at a hook server that runs its hook (hook.py), for this run only. ag finds the provider codex would use
 and where it points, and overrides the one setting codex takes that provider's base_url from:
 

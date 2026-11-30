@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.base import follow  # noqa: E402
-from galaxia.agents.harnesses.claude.facts import ClaudeCode  # noqa: E402
+from galaxia.agents.harnesses.claude import ClaudeCode  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.records import fact  # noqa: E402
 from ag.ag_harness.home.__main__ import main as home_main  # noqa: E402
 from application_layer.server import server  # noqa: E402

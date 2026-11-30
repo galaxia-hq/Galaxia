@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.model.types import AskKind, StatusCode  # noqa: E402
 from galaxia.agents.store import agent_records
+from galaxia.agents.harnesses import registry  # noqa: E402 - each harness's info, handed to the reducer as the follower does
 from galaxia.agents.state import step as reducer  # noqa: E402
 
 START = 1_800_000_000.0
@@ -29,12 +30,12 @@ class Channel:
         self.at += after
         event = {"row": self.row, "type": kind, "at": self.at, "agent": self.agent, "payload": payload,
                  "read_id": None, "answer_id": None, "text": None, "hand_back": False, **extra}
-        self.state = reducer.step(self.state, event)
+        self.state = reducer.step(self.state, event, registry.info)
         return self.state
 
     def tick(self, after):
         self.at += after
-        self.state = reducer.step(self.state, {"type": reducer.TICK, "at": self.at})
+        self.state = reducer.step(self.state, {"type": reducer.TICK, "at": self.at}, registry.info)
         return self.state
 
     # the conversation, as ag stores it
@@ -493,7 +494,7 @@ class ReadTest(unittest.TestCase):
         return ch
 
     def read(self, ch, row=None, after=1.0, **outside):
-        return reducer.as_read(ch.state, ch.agent, ch.at + after, row, reducer.Outside(**outside))[0]
+        return reducer.as_read(ch.state, ch.agent, ch.at + after, row, reducer.Outside(**outside), registry.info)[0]
 
     def test_the_runtimes_row_is_given_as_its_facts(self):
         ch = self.over()

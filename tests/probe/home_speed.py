@@ -65,9 +65,10 @@ def reads(home: str, group: str = "", write: bool = False) -> dict:
     sys.path[:0] = PATHS
     from galaxia.agents.view import placement
     from galaxia.agents.view import home as view_home
+    from galaxia.agents.harnesses import registry
     from galaxia.agents.state import follow
     out = {}
-    follower = follow.Follower(keep=False)
+    follower = follow.Follower(keep=False, info=registry.info)
     out["follow_from_start_s"], _ = _timed(follower.catch_up)
     follow._started = follower                         # as the daemon's: the home's reads take their states from it
     from galaxia.agents.store import db as store

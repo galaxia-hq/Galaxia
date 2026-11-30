@@ -1,4 +1,8 @@
-"""How pi is started (its class's `launch`, for `ag pi ...`): pi, with the context manager's extension (setup.ts, beside
+"""(Kept as it was before step 20c, for an agent service started before it: in the window between the update and
+its restart it imports this module at its first launch of the harness, its facts.py and base.py the old ones
+it has loaded -- launcher.py, the parts, cannot load beside those. Nothing else imports it; deleted at step 21.)
+
+How pi is started (its class's `launch`, for `ag pi ...`): pi, with the context manager's extension (setup.ts, beside
 this) loaded for this run by `-e` -- pi's settings, its other extensions and
 packages, stay as they are.
 

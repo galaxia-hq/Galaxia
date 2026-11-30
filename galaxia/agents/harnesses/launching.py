@@ -1,9 +1,9 @@
 """How a harness is started with the context manager set up in it: the ONE launch path, for an agent the runtime starts
 (galaxia/agents/runtime/launch.py) and for `ag <harness>` in a terminal (ag/cli/main.py) alike.
 
-    launch(name, run, home)       the harness `name`'s class (`harness_of`: a built-in one by its name, a harness of
-                                  the user's own by its `class`; the stub in its place where GALAXIA_STUB_HARNESS is
-                                  set), its settings ([cli.harnesses.<name>] over the class's defaults: `settings`),
+    launch(name, run, home)       the harness `name`'s class (the registry's `instance`: a built-in one by its name, a
+                                  harness of the user's own by its `class`; the stub's launcher in its place where
+                                  GALAXIA_STUB_HARNESS is set), its settings ([cli.harnesses.<name>] over the class's defaults: `settings`),
                                   what the group's policy takes checked against what its adaptor and the group's
                                   pollers send it (`contract_problems`), then the class's own launch -- its hook server
                                   started if none is listening, the command and environment for the run -- and the
@@ -147,6 +147,19 @@ def config_problems(home: str) -> List[str]:
     return problems
 
 
+#: The keys of a harness's section that name a class of the user's own (DESIGN.md, "Step 20c"): `class =
+#: "module:Class"` or "file.py:Class" (relative to the home), or `file = "file.py"` with `class = "Class"`.
+OWN_CLASS = ("class", "file")
+
+
+def class_spec(entry: Dict[str, Any]) -> str:
+    """What a section's OWN_CLASS keys name, as "module:Class" or "file.py:Class"; "" for none."""
+    named = str(entry.get("class") or "")
+    if named and entry.get("file"):
+        return f"{entry['file']}:{named}"
+    return named
+
+
 def _load_class(spec: str, home: str):
     """The class `spec` names: "path.py:Class" (relative to the home, ~ expanded) or "module:Class"."""
     target, _, attr = spec.rpartition(":")
@@ -169,33 +182,12 @@ def _load_class(spec: str, home: str):
         raise LaunchError(f"class {spec!r} cannot be loaded: {exc}") from exc
 
 
-def harness_of(name: str, entry: Optional[Dict[str, Any]] = None, home: str = "", stand_in: bool = True) -> Harness:
-    """The class that starts harness `name`: a built-in harness's by its name (galaxia/agents/harnesses/<folder>/), a
-    harness of the user's own by its section's `class` (a Harness subclass, `file.py:Class` relative to the home or
-    `module:Class`; what reads harnesses knows it only once registered: the package's `register`); in its place, where
-    GALAXIA_STUB_HARNESS is set and `stand_in`, the stub standing in for it (stub/: nothing real runs). LaunchError for
-    a name neither is."""
-    from . import HARNESSES, stub
-    entry = entry or {}
-    h = HARNESSES.get(name)
-    if entry.get("class"):
-        cls = _load_class(str(entry["class"]), home)
-        if not (isinstance(cls, type) and issubclass(cls, Harness)):
-            raise LaunchError(f"[cli.harnesses.{name}] class {entry['class']!r} is not a Harness")
-        h = cls()
-        h.name = h.name or name
-    if h is None:
-        raise LaunchError(f"no harness {name!r}: a built-in one ({', '.join(HARNESSES)}), or one of your own named by "
-                          f"[cli.harnesses.{name}] class")
-    return stub.standing_in(h) if stand_in and stub.on() else h
-
-
 def settings(h: Harness, entry: Optional[Dict[str, Any]], name: str = "", path: str = "config.toml") -> Dict[str, Any]:
-    """A harness's settings: its section of config.toml over its class's defaults, without `class` (LaunchError for a
-    key no longer read: `check_entry`)."""
+    """A harness's settings: its section of config.toml over its class's defaults, without what names its class
+    (`class`, `file`: OWN_CLASS; LaunchError for a key no longer read: `check_entry`)."""
     entry = dict(entry or {})
     check_entry(name or h.name, entry, path)
-    out = {**h.defaults, **{k: v for k, v in entry.items() if k != "class"}}
+    out = {**h.defaults, **{k: v for k, v in entry.items() if k not in OWN_CLASS}}
     if isinstance(out.get("command"), str):
         out["command"] = [out["command"]]
     if "env" in out and not isinstance(out["env"], dict):
@@ -419,7 +411,8 @@ def launch(name: str, run: Run, home: str, entry: Optional[Dict[str, Any]] = Non
                           f"nothing is launched meanwhile")
     if entry is None:
         entry = (entries(home) or {}).get(name) or {}
-    h = harness_of(name, entry, home)
+    from .registry import instance
+    h = instance(name, entry, home)
     section = settings(h, entry, name, path)
     notes: List[str] = []
     warnings: List[str] = []
@@ -459,7 +452,8 @@ def launch(name: str, run: Run, home: str, entry: Optional[Dict[str, Any]] = Non
 def describe(name: str, home: str, entry: Optional[Dict[str, Any]] = None) -> List[str]:
     """For `ag config`: a harness's class, settings and what they resolve to, a line each; a problem as its line."""
     try:
-        h = harness_of(name, entry, home, stand_in=False)
+        from .registry import instance
+        h = instance(name, entry, home, stand_in=False)
         section = settings(h, entry, name, config_path(home))
     except LaunchError as exc:
         return [f"problem:  {exc}"]

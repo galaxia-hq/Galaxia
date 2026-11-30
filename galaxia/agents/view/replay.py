@@ -22,6 +22,7 @@ import sys
 import time
 from typing import Any, Dict, Iterator, List, Optional
 
+from galaxia.agents.harnesses import registry
 from galaxia.agents.runtime import sessions
 from galaxia.agents.state import follow, step as reducer, tail
 from galaxia.agents.store import db as store, groups as store_groups
@@ -71,7 +72,7 @@ def now_listed(group: Optional[str] = None) -> Dict[str, Any]:
     states from one follower that read the home once, as a platform's does: {agents, words: {the page's word: how
     many}, codes: {the reducer's StatusCode: how many}, seconds}."""
     began = time.time()
-    follower = follow.Follower(keep=False)
+    follower = follow.Follower(keep=False, info=registry.info)
     follower.catch_up()
     given = view_home.Given(follower=follower)           # the home's reads given it, as the agent service's are
     words: Dict[str, int] = collections.Counter()
@@ -87,13 +88,15 @@ def now_listed(group: Optional[str] = None) -> Dict[str, Any]:
             print(f"replay: {name} not read: {exc}", file=sys.stderr)
             continue
         now = time.time()
-        states = follow.states(tail.HOME_SOURCE if merged else name, {a["channel"] for a in agents}, now, follower)
+        states = follow.states(tail.HOME_SOURCE if merged else name, {a["channel"] for a in agents}, now, follower,
+                               registry.info)
         for a in agents:
             words[a["status"]] += 1
             session = a.get("session")
             got, _ = reducer.as_read(states.get(a["channel"]), a["channel"], now, session,
                                      reducer.Outside(alive=a.get("alive"), since=a.get("since"),
-                                                     queued=bool((session or {}).get("queued"))))
+                                                     queued=bool((session or {}).get("queued"))),
+                                     info=registry.info)
             codes[got.status.value] += 1
     return {"agents": sum(words.values()), "words": dict(words), "codes": dict(codes), "seconds": time.time() - began}
 
@@ -127,8 +130,8 @@ def against_snapshot(group: Optional[str] = None) -> Optional[Dict[str, Any]]:
                 continue
             compared += 1
             at = s.memory.now or 0.0
-            ours = reducer.public(reducer.seen(s, s.memory, at)).to_dict()
-            fresh = reducer.public(reducer.seen(mine, mine.memory, at)).to_dict()
+            ours = reducer.public(reducer.seen(s, s.memory, at, info=registry.info)).to_dict()
+            fresh = reducer.public(reducer.seen(mine, mine.memory, at, info=registry.info)).to_dict()
             ours.pop("v", None), fresh.pop("v", None)
             if ours != fresh:
                 lines.append({"source": source, "agent": agent, "kept": ours["status"], "replayed": fresh["status"],
@@ -145,7 +148,7 @@ def _replayed_to(conn, last_row: int) -> Dict[str, reducer.AgentState]:
         got = tail.events_after(conn, after, follow.BATCH)
         events = [e for e in got if e["row"] <= last_row]
         for agent, theirs in follow._by_agent(events).items():
-            out[agent] = reducer.step_all(out.get(agent), theirs)
+            out[agent] = reducer.step_all(out.get(agent), theirs, registry.info)
         if len(events) < follow.BATCH:
             break
         after = events[-1]["row"]

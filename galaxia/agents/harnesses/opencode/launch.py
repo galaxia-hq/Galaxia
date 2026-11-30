@@ -1,4 +1,8 @@
-"""How opencode is started (its class's `launch`, for `ag opencode ...`): opencode, with the context manager's
+"""(Kept as it was before step 20c, for an agent service started before it: in the window between the update and
+its restart it imports this module at its first launch of the harness, its facts.py and base.py the old ones
+it has loaded -- launcher.py, the parts, cannot load beside those. Nothing else imports it; deleted at step 21.)
+
+How opencode is started (its class's `launch`, for `ag opencode ...`): opencode, with the context manager's
 plugin (setup.ts, beside this) added for this run through
 OPENCODE_CONFIG_CONTENT, a config opencode merges over its own -- its other
 plugins, its configs and their files stay as they are. opencode drops a

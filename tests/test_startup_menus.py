@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses import AnswerError  # noqa: E402
 from galaxia.agents.harnesses.base import at_option, menu_of  # noqa: E402
-from galaxia.agents.harnesses.claude.facts import MENU_FOOT as CLAUDE_FOOT  # noqa: E402
+from galaxia.agents.harnesses.claude.terminal import MENU_FOOT as CLAUDE_FOOT  # noqa: E402
 from galaxia.utils.terminal.screen import Screen  # noqa: E402
 import chat_backend  # noqa: E402
 from galaxia.agents.model import status as status_words
@@ -24,13 +24,14 @@ from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.runtime.drivers import terminal  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 
-FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "menus")
+FIXTURES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "galaxia", "agents", "harnesses")
 UP, DOWN, ENTER = "\x1b[A", "\x1b[B", "\r"
 
 
 def fixture(name):
-    """A recorded startup screen's rows (fixtures/menus/<name>.txt: what the harness drew, 110 x 34)."""
-    with open(os.path.join(FIXTURES, name + ".txt"), encoding="utf-8") as fh:
+    """A recorded startup screen's rows (<harness>/tests/menus/<name>.txt: what the harness drew, 110 x 34)."""
+    harness = {"agy": "agy", "claude": "claude", "codex": "codex"}[name.split("-")[0]]
+    with open(os.path.join(FIXTURES, harness, "tests", "menus", name + ".txt"), encoding="utf-8") as fh:
         return fh.read().rstrip("\n")
 
 

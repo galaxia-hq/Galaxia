@@ -441,7 +441,7 @@ class TerminalTest(SessionsBase):
         self.s.stop(sid)
         self.started(sid)                                    # no record yet: a new session still
         self.s.stop(sid)
-        record = os.path.join(self.claude, "projects", harnesses.claude.facts.project_key(self.work), sid + ".jsonl")
+        record = os.path.join(self.claude, "projects", harnesses.claude.record.project_key(self.work), sid + ".jsonl")
         os.makedirs(os.path.dirname(record))
         with open(record, "w") as fh:
             fh.write(json.dumps({"type": "user", "sessionId": sid}) + "\n")

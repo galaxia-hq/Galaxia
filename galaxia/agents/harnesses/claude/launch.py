@@ -1,4 +1,8 @@
-"""How Claude Code is started (its class's `launch`, for the runtime's agents and `ag claude ...` alike): Claude
+"""(Kept as it was before step 20c, for an agent service started before it: in the window between the update and
+its restart it imports this module at its first launch of the harness, its facts.py and base.py the old ones
+it has loaded -- launcher.py, the parts, cannot load beside those. Nothing else imports it; deleted at step 21.)
+
+How Claude Code is started (its class's `launch`, for the runtime's agents and `ag claude ...` alike): Claude
 Code, its Anthropic API pointed at a hook server that runs its hook (hook.py), for this run only:
 
     ANTHROPIC_BASE_URL = "http://127.0.0.1:<port>[/h/<gatherer>][/l/<limit>]<path>"

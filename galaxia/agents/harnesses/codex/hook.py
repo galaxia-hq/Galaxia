@@ -134,9 +134,11 @@ import json
 import sys
 import time
 from typing import Callable, Optional, Tuple, Union
-from galaxia.agents.harnesses import Codex
-from galaxia.agents.harnesses.codex.facts import (METADATA, TRIGGER, TURN, compaction_split, cwd_of,  # noqa: F401 - codex's rules for
-                               is_model_call, metadata_of, side_call, texts_of, thread_of)  # its calls, as this module had them
+# its calls, as this module had them
+# codex's rules for its calls, as this module had them
+from galaxia.agents.harnesses.codex.transcript import (METADATA, TRIGGER, TURN, compaction_split, cwd_of,  # noqa: F401
+                                                       is_model_call, metadata_of, side_call, texts_of, thread_of)
+from galaxia.agents.harnesses import registry
 from ag.integrations.tools.ag_connection.ag_client import AgClient
 from ag.integrations.tools.ag_orchestrator.adaptor import CHANNEL, Adaptor, load_adaptor
 from ag.integrations.tools.ag_orchestrator.call_ag import call_ag, preamble_of, read_of
@@ -256,7 +258,7 @@ class CodexContextManager(ProxyHook):
         files: "on" (what each tool call did to files, found on disk) or "off".
         log: (group, line) -> None, for what each model call came to.
     """
-    harness = Codex()
+    harness = registry.harness("codex")   # the registry's, one a process (DESIGN.md, "Step 20c")
     ANSWERED, FILES = ANSWERED, FILES
 
     def __init__(self, cwd: Optional[str] = None, factory: Optional[str] = None, path: Optional[str] = None,

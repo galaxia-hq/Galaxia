@@ -8,7 +8,7 @@ harness, with `to_messages` (the way back, below).
 
 An event is `{"type", "id", "payload", "tokens"?, "text"?}` (ag/ag_harness/server): one per part, its payload the
 part as a content of its own (`{"role", "parts": [part]}`, as agy sends them back); what it is, Antigravity's rules
-say (galaxia/agents/harnesses/agy/facts.py: a Part of a Kind), and the event type each Kind becomes, the adaptor
+say (galaxia/agents/harnesses/agy/: a Part of a Kind), and the event type each Kind becomes, the adaptor
 (`HarnessAdaptor.event_types`); its id is the function call's own (a response's: `<id>:result`), else a hash of its
 content; its text what the model reads of it (`text_of`).
 
@@ -30,7 +30,7 @@ import hashlib
 import json
 from typing import Dict, List
 from galaxia.agents.harnesses import Kind
-from galaxia.agents.harnesses.agy.facts import Antigravity, part_of, text_of
+from galaxia.agents.harnesses.agy.transcript import part_of, text_of
 from ag.integrations.tools.ag_orchestrator.adaptor import part_properties
 from typing import Optional
 from ag.integrations.tools.ag_orchestrator.adaptor import CHANNEL, AG, CWD, HarnessAdaptor
@@ -38,6 +38,7 @@ from ag.integrations.tools.ag_orchestrator.adaptor import CHANNEL, AG, CWD, Harn
 
 from galaxia.agents.model.event_types import (AGENT_MESSAGE, AGENT_REASONING, CONTEXT,  # noqa: E402
                                               CONVERSATION, TOOL_CALL, TOOL_OUTPUT, USER_MESSAGE)
+from galaxia.agents.harnesses import registry
 #: Every event type to_events makes, and nothing else: the conversation's (the agent layer's catalog).
 OUTPUTS = CONVERSATION
 #: Which event type each Kind of a piece becomes (the adaptor's `event_types`), as codex's: any other Kind -- agy's
@@ -46,7 +47,7 @@ EVENT_TYPES = {Kind.USER: USER_MESSAGE, Kind.USER_COMMAND: USER_MESSAGE, Kind.MI
                Kind.ASK_REPLY: USER_MESSAGE, Kind.AGENT: AGENT_MESSAGE, Kind.REASONING: AGENT_REASONING,
                Kind.TOOL_CALL: TOOL_CALL, Kind.TOOL_RESULT: TOOL_OUTPUT}
 
-HARNESS = Antigravity()
+HARNESS = registry.harness("antigravity")   # the registry's, one a process (DESIGN.md, "Step 20c")
 
 
 def item_id(item) -> str:

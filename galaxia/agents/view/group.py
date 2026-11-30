@@ -100,10 +100,10 @@ def events(group: str, agent: Optional[str] = None, after: int = 0, limit: int =
         if "p_cwd" in agent_log.columns(conn, "_reads") and CHANNEL in agent_log.columns(conn, "_reads"):
             cwd = dict(conn.execute(f"SELECT {CHANNEL}, p_cwd FROM _reads WHERE read_id IN "
                                     f"(SELECT max(read_id) FROM _reads WHERE p_cwd IS NOT NULL GROUP BY {CHANNEL})"))
-        harness_of = {ch: agent_records.harness_in(conn, ch) for ch in {r["ch"] for r in rows[:limit] if r["type"] == "tool_call"}}
+        harnesses_of = {ch: agent_records.harness_in(conn, ch) for ch in {r["ch"] for r in rows[:limit] if r["type"] == "tool_call"}}
         out = [{"row_id": r["row_id"], "channel": r["ch"], "type": r["type"] or "?", "tokens": r["tokens"] or 0,
                 "at": agent_log.seconds(r["inserted_at"]),
-                "text": (_call_label(r["payload"], r["text"], cwd.get(r["ch"]) or "", harness_of.get(r["ch"]), preview)
+                "text": (_call_label(r["payload"], r["text"], cwd.get(r["ch"]) or "", harnesses_of.get(r["ch"]), preview)
                          if r["type"] == "tool_call" else "")
                 or _preview(harnesses.words(r["text"])[1] if r["type"] == "user_message" and r["text"] else r["text"],
                             r["payload"], preview)}

@@ -37,7 +37,7 @@ export const ROLE_TYPES: Record<string, string> = {
 	branchSummary: CONTEXT,
 };
 export const BLOCK_TYPES: Record<string, string> = { text: AGENT_MESSAGE, thinking: AGENT_REASONING, toolCall: TOOL_CALL };
-/** pi's tools that change files (its harness class's `edit_tools`, facts.py). */
+/** pi's tools that change files (its harness class's `edit_tools`, files.py). */
 export const EDIT_TOOLS: ReadonlySet<string> = new Set(["edit", "write"]);
 
 export type Message = Record<string, any>;

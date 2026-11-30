@@ -30,7 +30,7 @@ import sys
 from collections import defaultdict
 from typing import Dict, Iterable, List, Optional, Tuple
 
-from galaxia.agents.harnesses.codex.facts import SHAPES as CODEX_SHAPES
+from galaxia.agents.harnesses.codex.transcript import SHAPES as CODEX_SHAPES
 
 from ag.integrations.tools.ag_connection.ag_client import AgClient, home
 from .adaptor import CHANNEL

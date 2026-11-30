@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from followed import Followed  # noqa: E402
 from galaxia.agents import harnesses  # noqa: E402
-from galaxia.agents.harnesses.claude.facts import PLAN_APPROVED  # noqa: E402
+from galaxia.agents.harnesses.claude.terminal import PLAN_APPROVED  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from galaxia.agents.model import status as status_words
 from galaxia.agents.store import agent_records

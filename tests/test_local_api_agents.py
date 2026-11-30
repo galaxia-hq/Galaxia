@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents import harnesses  # noqa: E402
-from galaxia.agents.harnesses.claude.facts import ClaudeCode  # noqa: E402
+from galaxia.agents.harnesses.claude import ClaudeCode  # noqa: E402
 from galaxia.agents.api import COORDINATOR, Harness, NotFound, Refused, Renamed, Sent, StartSpec, Started  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402

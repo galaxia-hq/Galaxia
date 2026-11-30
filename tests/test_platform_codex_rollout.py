@@ -33,7 +33,8 @@ from galaxia.agents.state import follow  # noqa: E402
 from galaxia.agents.state import step as reducer  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from followed import Followed, schema as bare_db  # noqa: E402
-from galaxia.agents.harnesses.codex import facts as codex_rules  # noqa: E402
+from galaxia.agents.harnesses.codex import record as codex_rules_record
+from galaxia.agents.harnesses.codex import transcript as codex_rules_transcript
 from test_platform_sessions import SessionsBase  # noqa: E402
 
 THREAD = "01a17625-344f-7ce2-8c1e-dd7931e0e2d3"
@@ -102,7 +103,7 @@ def aborted(turn, at=None):
     return line("event_msg", {"type": "turn_aborted", "turn_id": turn, "reason": "interrupted"}, at)
 
 
-def asked(call, questions, name=codex_rules.ASK, at=None):
+def asked(call, questions, name=codex_rules_transcript.ASK, at=None):
     return line("response_item", {"type": "function_call", "status": "completed", "name": name, "call_id": call,
                                   "arguments": json.dumps({"questions": questions})}, at)
 
@@ -182,8 +183,8 @@ class RolloutBase(unittest.TestCase):
 
 class RecordTest(RolloutBase):
     def test_found_by_the_thread_alone_and_none_for_another(self):
-        self.assertEqual(codex_rules.record_path(THREAD), self.path)
-        self.assertIsNone(codex_rules.record_path("01a17625-0000-0000-0000-000000000000"))
+        self.assertEqual(codex_rules_record.record_path(THREAD), self.path)
+        self.assertIsNone(codex_rules_record.record_path("01a17625-0000-0000-0000-000000000000"))
 
     def test_a_turn_over_interrupted_or_given_up(self):
         t0 = time.time() - 60
@@ -214,18 +215,18 @@ class RecordTest(RolloutBase):
 
     def test_a_question_asked_as_it_works_until_replied_to_or_its_turn_ends(self):
         self.write(started("t1"), asked("a1", [{"title": "Fruit preference", "options": ["Apple", "Pear"]},
-                                               {"title": "Drink preference", "options": ["Tea", "Coffee"]}], codex_rules.ASK_ASYNC),
+                                               {"title": "Drink preference", "options": ["Tea", "Coffee"]}], codex_rules_transcript.ASK_ASYNC),
                    output("a1", '{"accepted":true}'))
         got = self.open_question()
         self.assertEqual((got["call"], len(got["questions"])), ("a1", 2))
         self.assertIsNone(self.rec().result("a1"))                  # accepted is no answer
-        self.write(user(codex_rules.REPLY + '\n[{"answer":"mango please","question":"Fruit preference","questionItemId":'
+        self.write(user(codex_rules_transcript.REPLY + '\n[{"answer":"mango please","question":"Fruit preference","questionItemId":'
                         '"[\\"request_user_input_async\\",\\"a1\\",0]"}]\n</send_user_message_question_reply>'))
         self.assertEqual(self.open_question()["call"], "a1")   # the second, skipped: still open
         self.write(complete("t1"))
         self.assertIsNone(self.open_question())                 # its turn over: no longer answerable
-        self.write(started("t2"), asked("a2", [{"title": "Fruit preference", "options": ["Apple", "Pear"]}], codex_rules.ASK_ASYNC))
-        self.write(user(codex_rules.REPLY + '\n[{"answer":"Pear","question":"Fruit preference","questionItemId":'
+        self.write(started("t2"), asked("a2", [{"title": "Fruit preference", "options": ["Apple", "Pear"]}], codex_rules_transcript.ASK_ASYNC))
+        self.write(user(codex_rules_transcript.REPLY + '\n[{"answer":"Pear","question":"Fruit preference","questionItemId":'
                         '"[\\"request_user_input_async\\",\\"a2\\",0]"}]\n</send_user_message_question_reply>'))
         self.assertIsNone(self.open_question())                 # every question replied to
         self.assertIn('"answer":"Pear"', self.rec().result("a2"))
@@ -358,7 +359,7 @@ class StatusTest(StatusBase):
         self.assertEqual((self.actor()["status"], self.actor()["stopped"]), (status_words.IDLE, None))
 
     def test_a_question_asked_as_it_works_is_shown_while_it_runs(self):
-        self.write(started("t1"), asked("a1", [{"title": "Fruit preference", "options": ["Apple", "Pear"]}], codex_rules.ASK_ASYNC))
+        self.write(started("t1"), asked("a1", [{"title": "Fruit preference", "options": ["Apple", "Pear"]}], codex_rules_transcript.ASK_ASYNC))
         self.pend("tool_call", {"type": "function_call", "name": "sleep", "call_id": "z"})
         a = self.actor()
         self.assertEqual((a["status"], a["asking"]["async"], a["asking"]["questions"][0]["question"]), (status_words.RUNNING, True, "Fruit preference"))
@@ -397,12 +398,12 @@ class TurnsTest(StatusBase):
     def test_its_answers_as_it_works_are_part_of_the_turn_that_asked(self):
         said = lambda role, text: {"type": "message", "role": role, "content": [
             {"type": "input_text" if role == "user" else "output_text", "text": text}]}
-        replies = [codex_rules.REPLY + '\n[{"answer":"' + a + '","question":"' + q + '","questionItemId":'
+        replies = [codex_rules_transcript.REPLY + '\n[{"answer":"' + a + '","question":"' + q + '","questionItemId":'
                    '"[\\"request_user_input_async\\",\\"a1\\",' + str(i) + ']"}]\n</send_user_message_question_reply>'
                    for i, (q, a) in enumerate((("Which fruit?", "mango please"), ("Which drink?", "Coffee")))]
         put(self.conn, THREAD, "agent_message", said("assistant", "Asked; waiting."))
         for r in replies:
-            self.assertTrue(codex_rules.replies(r))
+            self.assertTrue(codex_rules_transcript.replies(r))
             put(self.conn, THREAD, "user_message", said("user", r))
         put(self.conn, THREAD, "agent_message", said("assistant", "Mango and coffee."))
         put(self.conn, THREAD, "user_message", said("user", "thanks"))
@@ -411,7 +412,7 @@ class TurnsTest(StatusBase):
         self.assertEqual([m["text"] for m in got["turns"][0]["more"]],                # as the answers they are
                          ["Which fruit? → mango please", "Which drink? → Coffee"])
         self.assertEqual({m["kind"] for m in got["turns"][0]["more"]}, {"ask_reply"})
-        self.assertFalse(codex_rules.replies("ask me"))
+        self.assertFalse(codex_rules_transcript.replies("ask me"))
 
     def test_each_subagent_s_report_under_the_turn_that_started_it(self):
         """codex hands a subagent's report back as another agent's message (FINAL_ANSWER), with whatever call comes

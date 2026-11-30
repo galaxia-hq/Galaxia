@@ -1,4 +1,8 @@
-"""How Antigravity's CLI (agy) is started (its class's `launch`, for the runtime's agents and `ag antigravity ...` alike):
+"""(Kept as it was before step 20c, for an agent service started before it: in the window between the update and
+its restart it imports this module at its first launch of the harness, its facts.py and base.py the old ones
+it has loaded -- launcher.py, the parts, cannot load beside those. Nothing else imports it; deleted at step 21.)
+
+How Antigravity's CLI (agy) is started (its class's `launch`, for the runtime's agents and `ag antigravity ...` alike):
 agy on its Gemini API route, that API pointed at a hook server that runs its hook (hook.py), for this run only:
 
     --settings '{"modelProvider": "gemini", ...}'     agy calls the Gemini API itself, not Google's Cloud Code API

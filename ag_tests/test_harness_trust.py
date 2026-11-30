@@ -13,7 +13,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents import harnesses  # noqa: E402
-from galaxia.agents.harnesses.claude.facts import trust_folder  # noqa: E402
+from galaxia.agents.harnesses.claude.launcher import trust_folder  # noqa: E402
 
 TRUSTED = {"hasTrustDialogAccepted": True}
 

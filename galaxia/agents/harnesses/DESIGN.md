@@ -5,13 +5,13 @@ The design behind the harnesses' facts and the events ag's hooks record, as buil
 its order of work are built (#138, #144), step 5 (#149), and steps 6–7 (one PR).
 
 **Since Galaxia's step 17 (harness classes)** this package is `galaxia/agents/harnesses/`, one folder and one class per
-harness: what this document calls the harness module, `harness_kit/<h>.py`, is each folder's `facts.py` (still the
-standard library alone); its mark `<folder>/mark.svg`; ag's integration of it -- its adaptor (`adaptor/`) and hook
-(`ag_orchestrator/`), its setup and launcher (`setup/`) -- the folder's `adaptor.py`, `hook.py` and `launch.py` (pi's
-and opencode's TypeScript plugin files beside them); and the class in its `__init__.py` brings them together, its
-settings' defaults (`harnesses.toml` before) and its launch, the one launch path (`launching.py`) the platform's
-agents and `ag <harness>` both take. Galaxia's DESIGN.md, "As built (step 17)", says the rest. Below, the names are as
-they were when each step was built.
+harness: what this document calls the harness module, `harness_kit/<h>.py`, is each folder's `facts.py` (since step 20c
+its parts' modules: info.py, transcript.py, ...; still the standard library alone); its mark `<folder>/mark.svg`; ag's
+integration of it -- its adaptor (`adaptor/`) and hook (`ag_orchestrator/`), its setup and launcher (`setup/`) -- the
+folder's `adaptor.py`, `hook.py` and `launch.py` (pi's and opencode's TypeScript plugin files beside them); and the
+class in its `__init__.py` brings them together, its settings' defaults (`harnesses.toml` before) and its launch, the
+one launch path (`launching.py`) the platform's agents and `ag <harness>` both take. Galaxia's DESIGN.md, "As built
+(step 17)", says the rest. Below, the names are as they were when each step was built.
 
 ## Goal
 
@@ -34,7 +34,7 @@ Code's and Codex's session files itself (`queued.py`, `rollout.py`).
 
 | Layer | Where | Holds | Imports |
 |---|---|---|---|
-| Harness module | `harness_kit/` (top level, beside `ag/`; since step 17 each folder's `facts.py`) | facts true without ag: what each call is, which text is the harness's own, what each tool does, the shell parser | the standard library only (`ag_tests/test_harness_kit.py`) |
+| Harness module | `harness_kit/` (top level, beside `ag/`; since step 17 each folder's `facts.py`, since step 20c its parts' modules) | facts true without ag: what each call is, which text is the harness's own, what each tool does, the shell parser | the standard library only (`ag_tests/test_harness_kit.py`) |
 | ag integration | `ag/integrations/harnesses/<harness>/` (since step 17 each folder's `adaptor.py`, `hook.py`), `ag/integrations/tools/ag_orchestrator/` | event ids, `to_messages`, the hook flow (`ProxyHook`), the records it inserts | `harness_kit`, ag |
 | Policy binding | attributes of the harness's adaptor | which event type each `Kind` becomes (`event_types`, `other`), `outputs`, `accepts`, `properties`, `event_properties` | ag |
 | Platform | a package of its own, outside this repository (actor-group's `ag_dashboard/`; Galaxia's agent layer) | reads events, draws them, sends actions | `harness_kit`; of ag, what its own rules allow |
@@ -347,7 +347,7 @@ The doc planned a PR per step. Steps 1–3 went into one PR: they were built tog
 
 ## Antigravity (agy)
 
-`galaxia/agents/harnesses/agy/facts.py` and `galaxia/agents/harnesses/agy/`, read from agy 1.4.12. ag hooks agy on its
+`galaxia/agents/harnesses/agy/` (its parts' modules), read from agy 1.4.12. ag hooks agy on its
 Gemini API route (`modelProvider: "gemini"`, GEMINI_API_KEY, GOOGLE_GEMINI_BASE_URL: its 1.1.13 changelog), not the
 Cloud Code API it calls when signed in with Google. Its calls are the public Gemini API's
 (`streamGenerateContent?alt=sse`), which trace.py now reads (`gemini_response`). Nothing in its headers names a

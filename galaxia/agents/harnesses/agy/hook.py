@@ -4,7 +4,7 @@ request agy sends; its class's launch sets that up (launch.py), and names this h
 `headers` and `body` -- and returns agy's request body with the context manager's context as its `contents`, or None
 to leave the request as it is.
 
-What it decides, by Antigravity's rules (galaxia/agents/harnesses/agy/facts.py):
+What it decides, by Antigravity's rules (galaxia/agents/harnesses/agy/):
 
     a model call   a POST to .../models/<model>:streamGenerateContent with `contents`; anything else: None
     the session    the conversation its system instruction names (`Conversation ID:`); a call naming none is
@@ -84,8 +84,8 @@ import sys
 import time
 from typing import Callable, Dict, Optional, Set, Tuple, Union
 from ..base import CallKind, Fact, Facts, Kind
-from .facts import Antigravity
-from galaxia.agents.harnesses.agy.facts import answer_start, with_instructions
+from galaxia.agents.harnesses.agy.transcript import answer_start, with_instructions
+from galaxia.agents.harnesses import registry
 from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients
 from ag.integrations.tools.ag_orchestrator.adaptor import load_adaptor
 from ag.integrations.tools.ag_connection.ag_client import AgClient
@@ -265,7 +265,7 @@ class AntigravityContextManager(ProxyHook):
         log: (group, line) -> None, for what each model call came to.
         factory, path: handed to each group's server (`--factory`, `--path`), as the hook server's options say.
     """
-    harness = Antigravity()
+    harness = registry.harness("antigravity")   # the registry's, one a process (DESIGN.md, "Step 20c")
     ANSWERED, FILES = ANSWERED, FILES
 
     def __init__(self, cwd: Optional[str] = None, ag_clients: Optional[AgClients] = None,

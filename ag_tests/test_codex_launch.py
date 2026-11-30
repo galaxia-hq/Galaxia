@@ -8,7 +8,7 @@ import unittest
 from unittest import mock
 
 from galaxia.agents import harnesses
-from galaxia.agents.harnesses.codex import launch as codex
+from galaxia.agents.harnesses.codex import launcher as codex
 from galaxia.agents.harnesses.hook_servers import HookServers, _listening, config_part
 from galaxia.agents.harnesses.launching import LaunchError
 from cli_home import Home

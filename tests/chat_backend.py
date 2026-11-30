@@ -25,6 +25,7 @@ from typing import Any, List, Optional
 import atexit
 import time
 
+from galaxia.agents.harnesses import registry
 from galaxia.agents.model.types import AgentNow, EventPage
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import log as agent_log
@@ -45,7 +46,7 @@ def agent_now(conn, channel: str, session: Optional[dict], at: float, group: str
     """The agent's own now, as AgentAPI's agent_now (status.py's `with_state` of its record) makes it -- of the reducer
     replayed over `conn` (follow.py's `replayed`) and what is seen of its process, the session's row `session`."""
     from galaxia.agents.state import follow
-    state = follow.replayed(conn, [channel]).get(channel) if conn is not None and agent_log.CHANNEL in \
+    state = follow.replayed(conn, [channel], registry.info).get(channel) if conn is not None and agent_log.CHANNEL in \
         agent_log.columns(conn, "events") else None
     if conn is None:
         a = {"channel": channel, "session": session, "harness": (session or {}).get("harness")}

@@ -46,6 +46,7 @@ from galaxia.core import home
 from galaxia.utils.terminal import ptys
 from galaxia.core.home import agent_bin_folder as bin_folder
 from galaxia.agents.model.agent import harness_or_default
+from galaxia.agents.harnesses import registry
 
 #: What tells a command an actor runs which actor runs it, and which platform delivers its messages (coordination's reach.py,
 #: `ag actors`): set in every session the platform starts (`actor_env`), as each harness also says (its own session's
@@ -54,10 +55,10 @@ from galaxia.agents.model.agent import harness_or_default
 PLATFORM: Optional[str] = None                # this platform's address, as its server said it (`serve_at`)
 # What says the platform itself runs inside a harness's session (its class's `session_env`); its agents are sessions
 # of their own.
-PARENT_SESSION = tuple(sorted({v for h in harnesses.HARNESSES.values() for v in h.session_env}))
+PARENT_SESSION = tuple(sorted({v for h in registry.load().values() for v in h.session_env}))
 #: What points a harness at a hook server (its class's `hooked_env`): set in the platform's own environment, pointing
 #: at one, it is the session's the platform runs inside, not its agents'.
-HOOKED = tuple(sorted({v for h in harnesses.HARNESSES.values() for v in h.hooked_env}))
+HOOKED = tuple(sorted({v for h in registry.load().values() for v in h.hooked_env}))
 #: How this Python's own ag is run, after the Python (`ag_folder`): its module, with no working directory put first on
 #: its path (-P) -- an agent's folder may be a checkout of another ag (actor-group's), whose `ag` `python -m` would
 #: import first.

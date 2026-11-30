@@ -18,7 +18,8 @@ from galaxia.agents.store import agent_records
 from galaxia.agents.view import reads as view_reads
 from galaxia.core import home as platform_home  # noqa: E402
 from followed import Followed, insert, schema  # noqa: E402
-from galaxia.agents.harnesses.claude import facts as claude_rules  # noqa: E402
+from galaxia.agents.harnesses.claude import record as claude_rules_record
+from galaxia.agents.harnesses.claude import transcript as claude_rules_transcript
 from galaxia.agents.harnesses.base import Follower, follow  # noqa: E402
 from test_platform_files import asked, call, note, result, said  # noqa: E402
 
@@ -116,9 +117,9 @@ class TypedTest(RecordBase):
         self.assertEqual(self.typed(), [("also do b", False)])            # waiting for the turn's next step
         self.op("remove", "also do b", ago=2, reason="absorbed_mid_turn")
         self.assertEqual(self.typed(), [("also do b", True)])             # sent: ag stores it with that call
-        self.assertEqual(claude_rules.record_path(SESSION), self.record)    # found without its directory, too
-        self.assertEqual(claude_rules.record_path(SESSION, "/work/repo"), self.record)
-        self.assertIsNone(claude_rules.record_path("0e1d2c3b-0000-4000-8000-0000000000ff"))
+        self.assertEqual(claude_rules_record.record_path(SESSION), self.record)    # found without its directory, too
+        self.assertEqual(claude_rules_record.record_path(SESSION, "/work/repo"), self.record)
+        self.assertIsNone(claude_rules_record.record_path("0e1d2c3b-0000-4000-8000-0000000000ff"))
 
     def test_one_that_opens_the_next_turn_and_one_taken_back(self):
         self.op("enqueue", "first", ago=4)
@@ -260,8 +261,8 @@ class TypedTest(RecordBase):
         self.assertEqual(self.typed(), [("this one", True)])
 
     def test_a_message_sent_mid_turn_unwrapped(self):
-        self.assertEqual(claude_rules.mid_turn(wrapped("change g\ntoo")), "change g\ntoo")
-        self.assertIsNone(claude_rules.mid_turn("change g"))
+        self.assertEqual(claude_rules_transcript.mid_turn(wrapped("change g\ntoo")), "change g\ntoo")
+        self.assertIsNone(claude_rules_transcript.mid_turn("change g"))
 
 
 class UnstoredTest(unittest.TestCase):

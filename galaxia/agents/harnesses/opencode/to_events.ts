@@ -36,7 +36,7 @@ import { ACTION, ACTION_EDIT, AGENT_MESSAGE, AGENT_REASONING, CONTEXT, TOOL_CALL
 export { AGENT_MESSAGE, AGENT_REASONING, CONTEXT, TOOL_CALL, TOOL_OUTPUT, USER_MESSAGE };
 
 export type Message = { info: Record<string, any>; parts: Record<string, any>[] };
-/** opencode's tools that change files (its harness class's `edit_tools`, facts.py). */
+/** opencode's tools that change files (its harness class's `edit_tools`, files.py). */
 export const EDIT_TOOLS: ReadonlySet<string> = new Set(["edit", "write", "multiedit"]);
 export type Item = Record<string, any>;
 

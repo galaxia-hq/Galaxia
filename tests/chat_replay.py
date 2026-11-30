@@ -1,4 +1,4 @@
-"""A recorded run of an actor (tests/chat_runs/*.json, made by tests/chat_runs/record.py), replayed: the gatherer as
+"""A recorded run of an actor (galaxia/agents/harnesses/<h>/tests/chat_runs/*.json, made by tests/chat_runs/record.py), replayed: the gatherer as
 it stood at each moment of the run, and the actor's session as the platform had it then -- for Chat's view to be made
 from at each, and the views checked (tests/chat_check.py; application_layer/server/CHAT_VIEW.md).
 
@@ -27,9 +27,21 @@ from datetime import datetime
 from typing import Dict, Iterator, List, Optional
 
 from galaxia.agents.api import where
-from galaxia.agents.harnesses.claude import facts as claude
+from galaxia.agents.harnesses.claude import record as claude_record
 
-RUNS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chat_runs")
+#: The harnesses' folders: each one's recordings beside it, `<harness>/tests/` (DESIGN.md, "Step 20c") -- its runs
+#: (chat_runs/), its runs with Esc (esc_runs/), the screens its terminal drew as it started (menus/).
+HARNESSES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "galaxia", "agents", "harnesses")
+
+
+def recordings(kind: str, ext: str = ".json") -> Dict[str, str]:
+    """{name: path} of every harness's recordings of `kind` ("chat_runs", "esc_runs", "menus")."""
+    out = {}
+    for h in sorted(os.listdir(HARNESSES)):
+        folder = os.path.join(HARNESSES, h, "tests", kind)
+        if os.path.isdir(folder):
+            out.update({f[:-len(ext)]: os.path.join(folder, f) for f in os.listdir(folder) if f.endswith(ext)})
+    return out
 
 #: The events the harness's own record of the session gives (ag's follower of its file): a source of its own.
 RECORD = {"message_sent", "message_queued", "message_withdrawn", "turn_stopped", "asked", "ask_settled", "task_started",
@@ -54,12 +66,12 @@ class Moment:
 
 
 def names() -> List[str]:
-    """The recorded runs, by name."""
-    return sorted(f[:-5] for f in os.listdir(RUNS) if f.endswith(".json"))
+    """The recorded runs, by name (every harness's: `recordings`)."""
+    return sorted(recordings("chat_runs"))
 
 
 def load(name: str) -> dict:
-    with open(os.path.join(RUNS, name + ".json")) as fh:
+    with open(recordings("chat_runs")[name]) as fh:
         return json.load(fh)
 
 
@@ -147,7 +159,7 @@ def moments(run: dict, late: Optional[Dict[str, float]] = None, typed: bool = Fa
             if types.get(row.get("event_type_id")) == "message_queued" and run.get("harness", "claude") == "claude":
                 f = json.loads(row["payload_json"] or "{}")
                 if "joins_after" not in f and isinstance(f.get("at"), (int, float)):   # Claude's record now says it
-                    row = dict(row, payload_json=json.dumps(dict(f, joins_after=f["at"] + claude.BUSY_SECONDS)))
+                    row = dict(row, payload_json=json.dumps(dict(f, joins_after=f["at"] + claude_record.BUSY_SECONDS)))
             if types.get(row.get("event_type_id")) == "call_failed" and row.get("p_read_id") in withdrawn:
                 # the hook now withdraws a call's events before it records the hang-up (Claude's `failed`)
                 row = dict(row, _at=max(row["_at"], withdrawn[row["p_read_id"]] + 0.0005))

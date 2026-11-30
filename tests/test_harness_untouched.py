@@ -139,12 +139,8 @@ class PlatformNamesNoHarnessTest(unittest.TestCase):
             self.assertEqual([line for line, _ in page_names(page)], [3, 4, 5, 7])
 
 
-#: A harness of the test's own, registered before the platform loads -- as one in a package of its own would be --
-#: then listed, started headless (a fake ag stands in for it) and drawn, all by the platform as it is.
-TOY = textwrap.dedent(r'''
-    import json, os, sqlite3, sys, time
-    sys.path.insert(0, sys.argv[1])
-    from galaxia.agents import harnesses
+TOY_HARNESS = textwrap.dedent(r'''
+    import os
     from galaxia.agents.harnesses import Action, Harness, Kind, Part, Shape, ToolCall, ToolResult
 
     class Toy(Harness):
@@ -188,8 +184,24 @@ TOY = textwrap.dedent(r'''
                 else:
                     out.append(Part(Kind.OTHER))
             return out
+''')
 
-    harnesses.register(Toy())
+
+#: A harness of the test's own (TOY_HARNESS), named by the home's settings -- [cli.harnesses.toy] class (DESIGN.md,
+#: "Step 20c": the registry from settings) -- as one in a package of its own would be, then listed, started headless
+#: (a fake ag stands in for it) and drawn, all by the platform as it is.
+TOY = textwrap.dedent(r'''
+    import json, os, sqlite3, sys, time
+    sys.path.insert(0, sys.argv[1])
+    tmp = os.environ["TOY_TMP"]                                   # Galaxia's home (GALAXIA_HOME), its ag/ in it
+    cli = os.path.join(tmp, "toy-cli")
+    with open(cli, "w") as fh:
+        fh.write("#!/bin/sh\n")
+    os.chmod(cli, 0o755)
+    os.makedirs(os.path.join(tmp, "ag"), exist_ok=True)
+    with open(os.path.join(tmp, "ag", "config.toml"), "w") as fh:     # the harness named in the home's settings
+        fh.write(f'[platform]\nchat = "headless"\n\n[cli.harnesses.toy]\nclass = "{tmp}/toy_harness.py:Toy"\n'
+                 f'command = ["{cli}"]\n')
     from galaxia.agents.view import agents as view_agents, parts as view_parts   # only now: as they load with the harness there
     from galaxia.agents.view import calls as readings
     import galaxia
@@ -198,15 +210,6 @@ TOY = textwrap.dedent(r'''
     from galaxia.agents.runtime import sessions
     from galaxia.core import home
 
-    tmp = os.environ["TOY_TMP"]
-    home.HOME = os.path.join(tmp, "ag")
-    cli = os.path.join(tmp, "toy-cli")
-    with open(cli, "w") as fh:
-        fh.write("#!/bin/sh\n")
-    os.chmod(cli, 0o755)
-    os.makedirs(home.HOME, exist_ok=True)
-    with open(os.path.join(home.HOME, "config.toml"), "w") as fh:
-        fh.write(f'[platform]\nchat = "headless"\n\n[cli.harnesses.toy]\ncommand = ["{cli}"]\n')
     out = {"listed": {"runnable": "toy" in sessions.HARNESSES, "available": sessions.available(),
                       "info": {k: view_agents.harness_info()["toy"][k] for k in ("label", "runs")}},
            "own": {"folder": os.path.join(tmp, ".toy") in readings.HARNESS_FOLDERS, "env": "TOY_SESSION" in sessions.PARENT_SESSION,
@@ -266,11 +269,11 @@ class ToyHarnessTest(unittest.TestCase):
     def test_a_harness_from_outside_is_listed_started_and_drawn(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = os.path.realpath(tmp)
-            for name, text in (("toy.py", TOY), ("fake_ag.py", FAKE_AG)):
+            for name, text in (("toy.py", TOY), ("toy_harness.py", TOY_HARNESS), ("fake_ag.py", FAKE_AG)):
                 with open(os.path.join(tmp, name), "w") as fh:
                     fh.write(text)
             env = {k: v for k, v in os.environ.items() if k not in ("AG_ACTOR", "AG_PLATFORM", "ANTHROPIC_BASE_URL")}
-            env.update({"TOY_TMP": tmp, "FAKE_AG_LOG": os.path.join(tmp, "fake.log"),
+            env.update({"TOY_TMP": tmp, "GALAXIA_HOME": tmp, "FAKE_AG_LOG": os.path.join(tmp, "fake.log"),
                         "GALAXIA_STUB_HARNESS": f"{sys.executable} {os.path.join(tmp, 'fake_ag.py')}"})
             got = subprocess.run([sys.executable, os.path.join(tmp, "toy.py"), ROOT], capture_output=True, text=True,
                                  env=env, timeout=120, cwd=tmp)

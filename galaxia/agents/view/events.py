@@ -296,7 +296,7 @@ _HARNESSES_LOCK = threading.Lock()
 KEPT_HARNESSES = 1024
 
 
-def harness_of(conn, channel: str, rows: Sequence[Any] = (), cols: Optional[_Columns] = None) -> Optional[str]:
+def agent_harness(conn, channel: str, rows: Sequence[Any] = (), cols: Optional[_Columns] = None) -> Optional[str]:
     """The harness the channel runs on, as its hook recorded it with its newest model call (agent_records.py's `harness_in`): of
     the newest such record among `rows` (a page's, `_Columns.select`'s), else as last found for the channel (kept, by
     the database's file), else agent_records.py's read of it -- by the channel's index, every one of its rows: a long session's
@@ -346,7 +346,7 @@ def openings(conn, channel: str) -> List[int]:
     for row, stored, text in conn.execute(f"SELECT e.row_id, {kind}, e.text FROM events e WHERE {where} "
                                           f"ORDER BY e.row_id", args):
         if not stored:
-            harness = harness or harness_of(conn, channel) or ""
+            harness = harness or agent_harness(conn, channel) or ""
         if (stored or harnesses.words(text or "", harness or None)[0]) in OPENS:
             out.append(row)
     return out
@@ -414,14 +414,14 @@ def page(conn, channel: str, after: int = 0, before: Optional[int] = None, types
     skipped = [cols.ids[t] for t in skip or () if t in cols.ids]
     if calls is not None:
         rows = _touches(conn, cols, channel, calls, top)
-        harness = harness_of(conn, channel)
+        harness = agent_harness(conn, channel)
         out.update(events=[_event(r, cols, channel, harness, preview, stored, _Calls(conn, channel, harness, cols), cwd)
                            for r in rows], first=first, withdrawn=withdrawn(conn, channel))
         return out
     rows = _rows(conn, cols, channel, first, upper, ids, skipped, limit + 1)
     more = len(rows) > limit
     rows = rows[:limit]
-    harness = harness_of(conn, channel, rows, cols)
+    harness = agent_harness(conn, channel, rows, cols)
     calls = _Calls(conn, channel, harness, cols)
     out.update(events=[_event(r, cols, channel, harness, preview, stored, calls, cwd) for r in rows], first=first,
                more=more, next=rows[-1][0] if more else max(after, upper), withdrawn=withdrawn(conn, channel))
@@ -443,7 +443,7 @@ def body(conn, channel: str, row: int, path: Sequence[Any]) -> Any:
     r = query.one_of(conn, cols.select, "channel", channel, int(row))
     if r is None:
         raise NoSuch(f"no event {row} of {channel}")
-    harness = harness_of(conn, channel)
+    harness = agent_harness(conn, channel)
     value: Any = _event(r, cols, channel, harness, None, True, _Calls(conn, channel, harness, cols))
     for step in path:
         if isinstance(value, dict) and isinstance(step, str) and step in value:

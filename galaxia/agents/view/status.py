@@ -35,6 +35,7 @@ import zlib
 from typing import Callable, Dict, List, Optional, Tuple
 
 from galaxia.agents import harnesses
+from galaxia.agents.harnesses import registry
 from galaxia.agents.model import status as status_words
 from galaxia.agents.model.errors import NotFound
 from galaxia.agents.model.types import ActorState, AgentId, Change
@@ -76,7 +77,7 @@ def with_states(groups: List[dict], now: float, follower=None) -> None:
             by_source.setdefault(agent_log.HOME_SOURCE if merged else g["name"], []).append((g["name"], a))
     for source, agents in by_source.items():
         try:
-            states = follow.states(source, {a["channel"] for _, a in agents}, now, follower)
+            states = follow.states(source, {a["channel"] for _, a in agents}, now, follower, registry.info)
         except Exception as exc:  # noqa: BLE001 - the home read all the same, its statuses as nothing of them read
             states = {}
             agent_log.say(f"the statuses of {source or 'the home'}'s agents not read: {exc!r}")
@@ -112,7 +113,7 @@ def with_state(a: dict, state, now: float, database: Callable[[], Optional[sqlit
     outside = reducer.Outside(alive=a.get("alive"), since=a.get("since"),
                               dialog=shown_ask(s.get("shown"), s.get("harness"), now) if s else None,
                               queued=bool(s and s.get("queued")))
-    got, why = reducer.as_read(state, a["channel"], now, s, outside)
+    got, why = reducer.as_read(state, a["channel"], now, s, outside, registry.info)
     a["status"] = status_words.WORDS[got.status.value]
     runs_on = harnesses.get(a.get("harness") or "")             # (its harness's, where its calls named one)
     a["state"] = {"code": got.status.value, "cut_off": got.stopped, "cut": why.cut,
@@ -240,7 +241,7 @@ def asking_of(group: str, channel: str, cwd: Optional[str] = None, follower=None
     None if nothing; `cwd`, where the session runs (no longer needed)."""
     from galaxia.agents.state import follow, step as reducer
     source = agent_log.HOME_SOURCE if paths.merged() else group
-    state = follow.states(source, {channel}, follower=follower).get(channel)
+    state = follow.states(source, {channel}, follower=follower, info=registry.info).get(channel)
     if state is None:
         return None
     m = state.memory

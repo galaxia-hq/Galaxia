@@ -1072,7 +1072,7 @@ class GatewayTest(unittest.TestCase):
             claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda gatherer: FakeClient()), system_messages="x")
 
     def test_the_launcher_passes_the_setting_only_when_set(self):
-        from galaxia.agents.harnesses.claude import launch as launch
+        from galaxia.agents.harnesses.claude import launcher as launch
         seen = []
 
         class Servers:
@@ -1137,7 +1137,7 @@ class TraceAnswerTest(unittest.TestCase):
 
 class LauncherTraceTest(unittest.TestCase):
     def test_trace_root_is_handed_to_the_hook_server_with_claude_codes_session_header(self):
-        from galaxia.agents.harnesses.claude import launch as launch
+        from galaxia.agents.harnesses.claude import launcher as launch
         seen = {}
 
         class Servers:
@@ -1160,7 +1160,7 @@ class LauncherTraceTest(unittest.TestCase):
         self.assertIn("model trace: /tmp/tr", out.notes)
 
     def test_claude_code_is_asked_to_say_what_each_call_is(self):
-        from galaxia.agents.harnesses.claude import launch as launch
+        from galaxia.agents.harnesses.claude import launcher as launch
 
         class Servers:
             serving = HookServers.serving                  # the real one, over these

@@ -247,10 +247,10 @@ def takes_back(harness: Optional[str]) -> bool:
 
 
 def _session_harness(group: str, session_id: str) -> str:
-    """The harness a session of the group runs on, as its hook recorded it (agent_records.py's `harness_of`): harness_kit's
+    """The harness a session of the group runs on, as its hook recorded it (agent_records.py's `agent_harness`): harness_kit's
     DEFAULT when none says."""
-    from galaxia.agents.store.agent_records import harness_of  # data imports this module: asked here, once it is loaded
-    got = harness_of(group, session_id)
+    from galaxia.agents.store.agent_records import agent_harness  # data imports this module: asked here, once it is loaded
+    got = agent_harness(group, session_id)
     return got if got in HARNESSES else DEFAULT_HARNESS
 
 

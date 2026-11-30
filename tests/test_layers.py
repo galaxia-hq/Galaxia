@@ -362,12 +362,9 @@ SETS_ELSEWHERE = {
 #: (core: the home's paths and the log's read schema -- step 20c's rule)
 STATE_IMPORTS_ONLY = ("galaxia.agents.model", "galaxia.agents.store", "galaxia.agents.state", "galaxia.utils",
                       "galaxia.core")
-#: What it imports besides, each said why (the list only shrinks).
-STATE_STILL_IMPORTS = {
-    # the reducer asks an agent's harness class what it does (`harnesses.get(...)`: whether its queue ends with its
-    # process, whether its own record ends turns)
-    (os.path.join(AGENTS, "state", "step.py"), "galaxia.agents.harnesses"),
-}
+#: What it imports besides, each said why (the list only shrinks: empty since step 20c, the reducer handed each
+#: harness's info by what runs it, step.py's `Lookup`).
+STATE_STILL_IMPORTS: set = set()
 #: The list's folders are the platform's (phase 4): the agent layer names none of their tables or records -- but these,
 #: each said why (the list only shrinks).
 FOLDER_WORDS = {"folder", "folders", "filed", "gatherer_folders", "gatherers_filed", "folders_in_home"}

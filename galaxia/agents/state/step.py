@@ -51,9 +51,8 @@ import dataclasses
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from galaxia.agents import harnesses
 from galaxia.agents.model.state import (MEMORY_FIELDS, AgentState, Ask, AskKind, BackgroundTask, Failing, Memory,
                                        Option, StatusCode)
 from galaxia.agents.model.types import ActorState
@@ -61,6 +60,7 @@ from galaxia.agents.store.log import APP_RECORDS, RECORDS, TOLD
 from galaxia.agents.store.agent_records import GOES_ON, HUNG_UP, OVER, STREAMING
 from galaxia.agents.model import event_types
 from galaxia.agents.model.agent import harness_or_default
+from galaxia.agents.model.harness import HarnessInfo
 
 STALE_SECONDS = 1800             # an unfinished turn with no process known to run: over, after this long
 UNSEEN_SECONDS = 15.0            # a message from Chat its harness has not had this long: not seen (its terminal may ask
@@ -115,17 +115,29 @@ class Why:
                                      # event_at, written, active})
 
 
+#: What the reducer reads of an agent's harness: its info (the model's HarnessInfo) by the harness's name, handed in by
+#: what runs the reducer -- the follower, given it by the agent service (service.py), and the view's reads -- so state/
+#: names no harness (DESIGN.md, "Step 20c"). None, or None for a name: a harness with neither flag the reducer reads
+#: (`queue_ends_with_process`, `record_ends_turns`).
+Lookup = Callable[[str], Optional[HarnessInfo]]
+
+
+def _info(info: Optional[Lookup], m: Memory) -> Optional[HarnessInfo]:
+    return info(harness_or_default(m.harness)) if info is not None else None
+
+
 def fresh(agent: str) -> AgentState:
     """An agent nothing has been heard of yet."""
     return AgentState(agent=agent, v=0, status=StatusCode.IDLE, memory=Memory())
 
 
-def step(state: Optional[ActorState], event: Dict[str, Any]) -> AgentState:
-    """The state after `event` (module doc): `state` None for an agent not heard of yet."""
+def step(state: Optional[ActorState], event: Dict[str, Any], info: Optional[Lookup] = None) -> AgentState:
+    """The state after `event` (module doc): `state` None for an agent not heard of yet; `info`, its harness's
+    (`Lookup`)."""
     old = state if isinstance(state, AgentState) else _tracked(state, event)
     memory = memory_of(old)
     remember(memory, event)
-    return seen(old, memory, memory.now)
+    return seen(old, memory, memory.now, info=info)
 
 
 def memory_of(state: Optional[ActorState]) -> Memory:
@@ -150,10 +162,10 @@ def remember(memory: Memory, event: Dict[str, Any]) -> None:
         memory.now = max(memory.now, float(at))
 
 
-def worked_out(state: Optional[ActorState], agent: str, memory: Memory) -> AgentState:
+def worked_out(state: Optional[ActorState], agent: str, memory: Memory, info: Optional[Lookup] = None) -> AgentState:
     """The state `memory` makes, at the latest time it was told, keeping `state`'s version (None: a new agent's)."""
     old = state if isinstance(state, AgentState) else _tracked(state, {"agent": agent})
-    return seen(old, memory, memory.now)
+    return seen(old, memory, memory.now, info=info)
 
 
 def _tracked(state: Optional[ActorState], event: Dict[str, Any]) -> AgentState:
@@ -429,10 +441,11 @@ def _runtime(m: Memory, kind: str, p: Dict[str, Any], at: Optional[float]) -> No
 
 # ---- what the state says, at a time
 
-def seen(state: AgentState, memory: Memory, now: float, outside: Optional[Outside] = None) -> AgentState:
+def seen(state: AgentState, memory: Memory, now: float, outside: Optional[Outside] = None,
+         info: Optional[Lookup] = None) -> AgentState:
     """The state that `memory` makes at `now` (module doc), keeping `state`'s agent and version; `outside`: what a read
     sees of it outside the log (None: nothing)."""
-    return _made(state, memory, _status(memory, now, outside))
+    return _made(state, memory, _status(memory, now, outside, info))
 
 
 def _made(state: AgentState, memory: Memory, said: Dict[str, Any]) -> AgentState:
@@ -442,18 +455,18 @@ def _made(state: AgentState, memory: Memory, said: Dict[str, Any]) -> AgentState
                    background=said["background"], recap=m.recap, memory=memory, due=said["due"])
 
 
-def step_all(state: Optional[ActorState], events: List[Dict[str, Any]]) -> AgentState:
+def step_all(state: Optional[ActorState], events: List[Dict[str, Any]], info: Optional[Lookup] = None) -> AgentState:
     """The state after `events`, in order: as `step` on each, the state worked out once, after the last."""
     if not events:
         return state if isinstance(state, AgentState) else _tracked(state, {})
     memory = memory_of(state)
     for event in events:
         remember(memory, event)
-    return worked_out(state, str(events[0].get("agent") or ""), memory)
+    return worked_out(state, str(events[0].get("agent") or ""), memory, info)
 
 
 def as_read(state: Optional[AgentState], agent: str, now: float, row: Optional[dict] = None,
-            outside: Optional[Outside] = None) -> Tuple[AgentState, Why]:
+            outside: Optional[Outside] = None, info: Optional[Lookup] = None) -> Tuple[AgentState, Why]:
     """The agent's state as a read at `now` finds it (module doc): `state` (None: nothing of it read) with the runtime's
     row of its session (`row`) given as the facts it is written as, and what is seen outside the log (`outside`); and
     what its status came of. Nothing given is changed."""
@@ -467,7 +480,7 @@ def as_read(state: Optional[AgentState], agent: str, now: float, row: Optional[d
         memory.session = dict(session, process=process, since=_time(row.get("since")) if process else None,
                                  terminal=bool(row.get("terminal")))   # and whether that is a terminal
     memory.now = max(memory.now, now)
-    said = _status(memory, now, outside)
+    said = _status(memory, now, outside, info)
     return _made(old, memory, said), said["why"]
 
 
@@ -533,12 +546,11 @@ def _held_by(entry, words: str, at: Optional[float]) -> bool:
         and at is not None and at >= entry["at"] - SENT_BEFORE
 
 
-def held(m: Memory) -> List[dict]:
+def held(m: Memory, h: Optional[HarnessInfo] = None) -> List[dict]:
     """The messages its harness holds for its turn's end, and will send then ({words, at}): queued, neither sent nor
     taken out, not stored since -- nor queued before its session's process ended, where its harness's queue lives in
     its process (`queue_ends_with_process`: never sent, by that process or one after it)."""
     queue = [q if isinstance(q, dict) else {"words": str(q), "at": None} for q in m.queue.values()]
-    h = harnesses.get(harness_or_default(m.harness))
     ended = (m.session or {}).get("ended") or 0.0
     if h is not None and h.queue_ends_with_process and ended:
         queue = [q for q in queue if not (q["at"] is not None and q["at"] < ended)]
@@ -613,12 +625,13 @@ def asking(m: Memory, running: bool) -> Optional[dict]:
     return dict(min(plans, key=lambda a: a["first"] or 0), wait=True, kind="plan", offer=True) if plans else None
 
 
-def _status(m: Memory, now: float, outside: Optional[Outside] = None) -> Dict[str, Any]:
+def _status(m: Memory, now: float, outside: Optional[Outside] = None, info: Optional[Lookup] = None) -> Dict[str, Any]:
     seen_now = outside or Outside()
     out: Dict[str, Any] = {"stopped": None, "asking": None, "failing": None, "background": [], "due": None}
     why = Why()
     due: List[float] = []
-    waiting = held(m)
+    h = _info(info, m)
+    waiting = held(m, h)
     turn_over = over(m) and not waiting             # its harness goes on with a message held for the turn's end
     activity = heard(m)
     # 1. the turn
@@ -634,7 +647,6 @@ def _status(m: Memory, now: float, outside: Optional[Outside] = None) -> Dict[st
         status = StatusCode.RUNNING
         due.append(activity + STALE_SECONDS + LATER)
     # 2. how a running turn stopped
-    h = harnesses.get(harness_or_default(m.harness))
     cut = hung_up(m) if status == StatusCode.RUNNING else None
     if cut is not None:
         status, turn_over = StatusCode.IDLE, True

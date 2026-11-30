@@ -2,7 +2,7 @@
 session as it follows the harness's own record of it -- what an answer became, what a subagent reported, the turn
 interrupted (Record) -- what the user wrote to it as it worked (`typed`), the calls Esc hung up on and what they took
 back (`withdrawn_reads`, `taken_back`), the answers the platform gave what it asked, the model's replies no call has
-stored yet (`replies`), and the harness it runs on (`harness_in`, `harness_of`). What it is doing -- working, asking,
+stored yet (`replies`), and the harness it runs on (`harness_in`, `agent_harness`). What it is doing -- working, asking,
 idle -- is the reducer's (state/step.py); these are what its status and its views read in full.
 
 Each reads a channel's newest rows of a few types: kept in memory by the database's file, and read on from the newest
@@ -16,7 +16,7 @@ type by the type's index (`by_type`). `forget_newest` lets go of what was kept (
     withdrawn_reads(...), taken_back(...), on_esc(...), sent_again(...), interrupts(record), newest_reads(...)
     answer_of(conn, channel), answers_given(conn), answer_given(group, channel), result_of(...), result_in(...)
     replies(conn, channel), conversation_since(conn, channel)
-    typed_at(group, channel), harness_in(conn, channel), harness_of(group, channel)
+    typed_at(group, channel), harness_in(conn, channel), agent_harness(group, channel)
 """
 
 
@@ -660,7 +660,7 @@ def harness_in(conn, channel: str) -> Optional[str]:
     return (agent_log.parsed(said[0][2]) or {}).get("harness") if said else None
 
 
-def harness_of(group: str, channel: str) -> Optional[str]:
+def agent_harness(group: str, channel: str) -> Optional[str]:
     """The harness a channel of the gatherer runs on (`_harness`), its database opened for it; None: not known."""
     conn = store.group_db(group)
     if conn is None:

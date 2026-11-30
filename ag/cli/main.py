@@ -8,7 +8,7 @@ import subprocess
 import sys
 from typing import Dict, List, Optional
 
-from galaxia.agents.harnesses import launching
+from galaxia.agents.harnesses import launching, registry
 from galaxia.agents.harnesses.launching import LaunchError, Run
 
 from . import __doc__ as USAGE
@@ -175,7 +175,7 @@ def each_harness(settings):
     """(name, its class, its settings) of each harness config.toml has; a problem said and that one left out."""
     for name, entry in settings["harnesses"].items():
         try:
-            h = launching.harness_of(name, entry, config.home())
+            h = registry.instance(name, entry, config.home())
             yield name, h, launching.settings(h, entry, name, config.path())
         except LaunchError as exc:
             say(f"{name}: {exc}")

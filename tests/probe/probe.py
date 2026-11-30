@@ -45,7 +45,7 @@ sys.path[:0] = [HERE, os.path.join(AG_TESTS, "probe"), ROOT]
 
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses import CallKind  # noqa: E402
-from galaxia.agents.harnesses.claude.facts import PLAN_FILE  # noqa: E402
+from galaxia.agents.harnesses.claude.transcript import PLAN_FILE  # noqa: E402
 
 import fixtures  # noqa: E402
 from drive import Platform, Term  # noqa: E402

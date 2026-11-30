@@ -13,14 +13,14 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.harnesses import Codex  # noqa: E402
-from galaxia.agents.harnesses.claude.facts import ClaudeCode  # noqa: E402
+from galaxia.agents.harnesses.claude import ClaudeCode  # noqa: E402
 from galaxia.agents.harnesses.base import Facts, follow  # noqa: E402
-from galaxia.agents.harnesses.claude import facts as claude_rules
-from galaxia.agents.harnesses.codex import facts as codex_rules  # noqa: E402
+from galaxia.agents.harnesses.claude import record as claude_rules_record
+from galaxia.agents.harnesses.codex import record as codex_rules_record
 
-from galaxia.agents.harnesses.claude.launch import base_url  # noqa: E402
+from galaxia.agents.harnesses.claude.launcher import base_url  # noqa: E402
 from galaxia.agents.harnesses.hook_servers import config_part  # noqa: E402
-from galaxia.agents.harnesses.codex.launch import Plan  # noqa: E402
+from galaxia.agents.harnesses.codex.launcher import Plan  # noqa: E402
 from ag.integrations.tools.ag_orchestrator import records, session_files  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.session_files import SessionFiles  # noqa: E402
 
@@ -234,7 +234,7 @@ class FollowerTest(unittest.TestCase):
             fh.write(json.dumps({"type": "queue-operation", "operation": "enqueue", "timestamp": stamp(), "content": "a"}) + "\n")
             fh.write('{"type": "queue-operation", "operation": "enq')
         self.addCleanup(os.remove, fh.name)
-        record = claude_rules.Record()
+        record = claude_rules_record.Record()
         facts, offset = follow(fh.name, record)
         self.assertEqual(([f.type for f in facts], offset), (["message_queued"], os.path.getsize(fh.name) - 45))
         with open(fh.name, "a") as out:
@@ -243,14 +243,14 @@ class FollowerTest(unittest.TestCase):
         self.assertEqual(([f.data["words"] for f in facts], offset), (["b"], os.path.getsize(fh.name)))
 
     def test_claude_code_s_question_answered_once_the_turn_goes_on_or_time_passes(self):
-        record = claude_rules.Record()
+        record = claude_rules_record.Record()
         ask = {"type": "assistant", "timestamp": stamp(), "message": {"role": "assistant", "content": [
             {"type": "tool_use", "id": "toolu_q", "name": "AskUserQuestion", "input": {}}]}}
         answer = {"type": "user", "timestamp": stamp(), "message": {"role": "user", "content": [
             {"type": "tool_result", "tool_use_id": "toolu_q", "content": "Large"}]}}
         self.assertEqual(record.take(json.dumps(ask).encode(), "0") + record.take(json.dumps(answer).encode(), "100"), [])
         self.assertEqual(record.due(time.time()), [])                                   # Esc's note could still come
-        [settled] = record.due(time.time() + claude_rules.SETTLE_SECONDS)
+        [settled] = record.due(time.time() + claude_rules_record.SETTLE_SECONDS)
         self.assertEqual((settled.type, settled.data["how"], settled.data["result"]), (Facts.ASK_SETTLED, "answered", "Large"))
 
     def test_claude_code_s_name_for_the_session_each_time_it_changes(self):
@@ -272,7 +272,7 @@ class FollowerTest(unittest.TestCase):
         d = os.path.join(tmp.name, "sessions", "2026", "10", "26")
         os.makedirs(d)
         parent = os.path.join(d, f"rollout-x-{THREAD}.jsonl")
-        rollout = codex_rules.Rollout(parent)
+        rollout = codex_rules_record.Rollout(parent)
         line = lambda p: json.dumps({"timestamp": stamp(), "type": "event_msg", "payload": p}).encode()   # noqa: E731
         rollout.take(line({"type": "task_started", "turn_id": "t1"}), "0")
         rollout.take(line({"type": "item_completed", "turn_id": "t1", "item": {
@@ -297,9 +297,9 @@ class URLTest(unittest.TestCase):
                          f"http://127.0.0.1:4113/h/g{config_part('/x/claude')}/l/1000/v1")
         self.assertEqual(base_url("http://127.0.0.1:4113", "g", "/v1", 1000, "/x/claude", "42"),   # its run: the hook
                          f"http://127.0.0.1:4113/h/g/r/42{config_part('/x/claude')}/l/1000/v1")   # server's order
-        self.assertEqual(claude_rules.record_dir("/x/claude"), "/x/claude")
+        self.assertEqual(claude_rules_record.record_dir("/x/claude"), "/x/claude")
         with unittest.mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": "/y/claude"}):
-            self.assertEqual(claude_rules.record_dir(), "/y/claude")
+            self.assertEqual(claude_rules_record.record_dir(), "/y/claude")
 
     def test_codex_s_home(self):
         p = Plan("openai", "https://api.openai.com", "/v1", [], "/x/codex", run="42")

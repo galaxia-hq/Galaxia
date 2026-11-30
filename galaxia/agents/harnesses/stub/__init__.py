@@ -54,9 +54,10 @@ def command() -> List[str]:
     return shlex.split(given)
 
 
-class Stub:
-    """What the stub changes of a harness's class: its launch, and what it would keep running (nothing). Made the first
-    base of a class of the harness's own by `standing_in`."""
+class StubLauncher:
+    """What the stub changes of a harness's class (DESIGN.md, "Step 20c": the stub a swapped launcher): its launch, and
+    what it would keep running (nothing: no calls, no hook server). Made the first base of a class of the harness's own
+    by `standing_in`."""
     stand_in = True
     hook = None
 
@@ -85,7 +86,7 @@ def standing_in(h: Harness) -> Harness:
     """The stub standing in for `h`: `h`'s class, its launch the stub's."""
     cls = type(h)
     if cls not in _MADE:
-        _MADE[cls] = type(f"Stub{cls.__name__}", (Stub, cls), {"__module__": cls.__module__})
+        _MADE[cls] = type(f"Stub{cls.__name__}", (StubLauncher, cls), {"__module__": cls.__module__})
     stub = _MADE[cls].__new__(_MADE[cls])
     stub.__dict__.update(h.__dict__)
     return stub

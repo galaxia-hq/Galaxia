@@ -4,12 +4,13 @@
     what every harness uses -- reaches the context manager only through its server, over stdio, and the context
     manager (`ag_harness/`) knows nothing of any harness but what the harnesses' classes say of themselves.
   * `galaxia/agents/harnesses/` holds one folder per harness, the stub's, and what they share; each harness's folder
-    its class (__init__.py), its facts (facts.py), its launch (launch.py), its mark, and the context manager's two
-    halves of it: for a Python harness adaptor.py (the POLICY-SPECIFIC half: to_events and to_messages) and hook.py
-    (the context manager as its hook); for a TypeScript one its plugin's files (adaptor.ts, to_events.ts,
-    to_messages.ts, context_manager.ts, setup.ts). `ag/integrations/tools/` holds ag_connection/ (the ag server's
-    client, the protocol), ag_orchestrator/ (call_ag, on ag_connection) and hook_server/ (on neither), and reaches
-    into no harness's folder but its facts.
+    its class (__init__.py), its plugin's parts (info.py, files.py, launcher.py, calls.py, and for one whose rules
+    are here transcript.py, record.py, terminal.py: step 20c), launch.py (as it was, until step 21), its mark, and the
+    context manager's two halves of it: for a Python harness adaptor.py (the POLICY-SPECIFIC half: to_events and
+    to_messages) and hook.py (the context manager as its hook); for a TypeScript one its plugin's files (adaptor.ts,
+    to_events.ts, to_messages.ts, context_manager.ts, setup.ts). `ag/integrations/tools/` holds ag_connection/ (the ag
+    server's client, the protocol), ag_orchestrator/ (call_ag, on ag_connection) and hook_server/ (on neither), and
+    reaches into no harness's folder but its rules.
   * ROUTING (every ag_orchestrator -- the tools' and each harness's hook -- and each plugin's setup) orchestrates and
     never looks inside a message: that is the adaptor's, which only its hook reaches, and only through its two
     functions. A harness's hook builds on the tools' ag_orchestrator and ag_connection, its adaptor on the protocol
@@ -36,12 +37,17 @@ T_DIR = os.path.join("ag", "integrations", "tools")
 TOOLS = ("ag_connection", "ag_orchestrator", "hook_server")
 HARNESSES = ("codex", "pi", "opencode", "claude", "antigravity")
 FOLDER = {"codex": "codex", "pi": "pi", "opencode": "opencode", "claude": "claude", "antigravity": "agy"}
-#: Each harness's folder: what every one has, and the context manager's halves of it, by its language.
-PARTS = ("__init__.py", "facts.py", "launch.py", "mark.svg")
+#: Each harness's folder: what every one has -- its plugin's parts, a module each (DESIGN.md, "Step 20c"), launch.py
+#: (as it was, for an agent service started before step 20c, until step 21), its mark -- what one whose rules are here
+#: has besides (its terminal, transcript and record, and its recordings, tests/), and the context manager's halves of
+#: it, by its language.
+PARTS = ("__init__.py", "info.py", "files.py", "launcher.py", "calls.py", "launch.py", "mark.svg")
+RULES = ("terminal.py", "transcript.py", "record.py", "tests")
+HAS_RULES = ("codex", "claude", "antigravity")
 HALVES = {".py": ("adaptor.py", "hook.py"),
           ".ts": ("adaptor.ts", "to_events.ts", "to_messages.ts", "context_manager.ts", "setup.ts")}
 #: What the harnesses share, beside their folders.
-SHARED = ("__init__.py", "base.py", "launching.py", "hook_servers.py",
+SHARED = ("__init__.py", "base.py", "launching.py", "hook_servers.py", "contract.py", "registry.py",
           "DESIGN.md", "stub", "event_types.gen.ts")   # (the agent layer's event types, pi's and opencode's copy)
 TS_IMPORT = re.compile(r"""(?:^|\n)\s*import\s([^;]*?)\sfrom\s+["']([^"']+)["']""")
 # The event types the policies expect: named in a harness's adaptor, never in its routing. ("context" is
@@ -235,20 +241,22 @@ class FoldersTest(unittest.TestCase):
     def test_each_harness_is_its_class_facts_launch_and_halves(self):
         for harness in HARNESSES:
             found = {n for n in os.listdir(os.path.join(REPO, H_DIR, FOLDER[harness])) if n != "__pycache__"}
-            self.assertEqual(found, set(PARTS) | set(HALVES[EXT[harness]]), harness)
+            self.assertEqual(found, set(PARTS) | set(HALVES[EXT[harness]]) | (set(RULES) if harness in HAS_RULES else set()),
+                             harness)
 
     def test_tools_holds_its_three_tools_alone(self):
         found = {n for n in os.listdir(os.path.join(REPO, T_DIR)) if n not in ("__init__.py", "__pycache__")}
         self.assertEqual(found, set(TOOLS))
 
     def test_the_tools_reach_into_no_harness(self):
-        """Of a harness's folder, the tools may read its facts alone (what a harness is: its rules)."""
+        """Of a harness's folder, the tools may read its rules alone (what a harness is: its parts' modules)."""
         for path in files(T_DIR, ".py"):
             for _level, module in imports_of(path):
                 if module.startswith("galaxia.agents.harnesses."):
                     rest = module[len("galaxia.agents.harnesses."):].split(".")
                     if rest[0] in FOLDER.values():
-                        self.assertEqual(rest[1:], ["facts"], f"{rel(path)} imports {module}")
+                        self.assertIn(rest[1:], [["transcript"], ["record"], ["terminal"], ["info"], ["files"]],
+                                      f"{rel(path)} imports {module}")
             tree = ast.parse(open(path, encoding="utf-8").read())
             self.assertFalse([n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.level > 1], rel(path))
         for path in files(T_DIR, ".ts"):
@@ -334,7 +342,8 @@ class RoutingTest(unittest.TestCase):
                         self.assertTrue(target in adaptor or target in (TOOLS_CONNECTION + "protocol.ts", interface,
                                                                         CATALOG_COPY),
                                         f"{rel(path)} imports {target}")
-        for name in ("launch.py", "__init__.py", "facts.py"):
+        for name in ("launch.py", "__init__.py", "info.py", "files.py", "transcript.py", "record.py", "terminal.py",
+                     "launcher.py", "calls.py"):
             tree = ast.parse(open(part("codex", name), encoding="utf-8").read())
             self.assertFalse([n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)
                               and (n.module or "").startswith("adaptor")], name)
@@ -402,7 +411,7 @@ class LaunchTest(unittest.TestCase):
 
     def test_a_launch_reaches_the_launch_path_and_its_harness_s_facts_alone(self):
         for harness in HARNESSES:
-            path = part(harness, "launch.py")
+            path = part(harness, "launcher.py")
             for level, module in imports_of(path):
                 top = module.split(".")[0]
                 if level == 0:
@@ -410,7 +419,8 @@ class LaunchTest(unittest.TestCase):
                         continue
                     self.assertNotIn(top, HARNESS_SIDE + AG_SIDE + ("galaxia",), f"{rel(path)} imports {module}")
                 elif level == 1:
-                    self.assertEqual(module, "facts", f"{rel(path)} imports .{module}")      # its own facts
+                    self.assertIn(module, ("info", "files", "transcript", "record", "terminal"),
+                                  f"{rel(path)} imports .{module}")      # its own rules
                 else:
                     self.assertIn(module, ("launching", "hook_servers", "base"), rel(path))
 

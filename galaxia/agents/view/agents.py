@@ -31,6 +31,7 @@ from galaxia.agents.store import db as store, groups as store_groups, log as age
 from galaxia.core import home as paths
 from galaxia.agents.view import placement
 from galaxia.utils.processes import recorded
+from galaxia.agents.harnesses import registry
 
 
 def sessions(registry) -> List[Dict[str, Any]]:
@@ -111,13 +112,12 @@ def harness_info() -> Dict[str, dict]:
         saves       what History can save where it reads it, by kind (`saves`)
     Read once: what harness_kit says does not change while the platform runs."""
     global _HARNESS_INFO
-    if _HARNESS_INFO is None:
-        _HARNESS_INFO = {n: {"label": h.label or n, "mark": h.mark(), "runs": h.runs_in_terminal,
-                             "fullscreen": h.fullscreen, "stopped": dict(h.stopped_says), "ask_says": dict(h.ask_says),
-                             "asks_shown_again": h.asks_shown_again,
-                             "reply_block": h.reply_block, "mcp": h.mcp_args("x", "http://x") is not None,
-                             "memory_folder": h.memory_folder, "saves": dict(h.saves)}
-                         for n, h in kinds.HARNESSES.items()}
+    if _HARNESS_INFO is None:                       # (each harness's info: its plugin's, the registry's)
+        _HARNESS_INFO = {n: {"label": i.label, "mark": i.mark, "runs": i.terminal, "fullscreen": i.fullscreen,
+                             "stopped": dict(i.stopped_says), "ask_says": dict(i.ask_says),
+                             "asks_shown_again": i.asks_shown_again, "reply_block": i.reply_block, "mcp": i.mcp,
+                             "memory_folder": i.memory_folder, "saves": dict(i.saves)}
+                         for n in registry.load() for i in [registry.get(n).info]}
     return _HARNESS_INFO
 
 

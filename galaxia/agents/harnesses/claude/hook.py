@@ -139,11 +139,13 @@ import os
 import time
 from typing import Callable, Optional, Tuple, Union
 from ..base import CallKind
-from .facts import ClaudeCode
-from galaxia.agents.harnesses.claude.facts import (AGENT_HEADER, COMPACTION, RECAP, REQUEST_CLASS_HEADER,  # noqa: F401 - Claude Code's
-                                SESSION_HEADER, SIDE_CLASSES, SUGGESTION, WEB_SEARCH, compaction_split,  # rules for its
-                                cwd_of, is_model_call, is_subagent, is_web_search, recap_at,  # calls, as this module
-                                request_class, session_of, suggestion_at)  # had them
+# Claude Code's rules for its calls, as this module had them
+from galaxia.agents.harnesses.claude.transcript import (AGENT_HEADER, COMPACTION, RECAP,  # noqa: F401
+                                                        REQUEST_CLASS_HEADER, SESSION_HEADER, SIDE_CLASSES, SUGGESTION,
+                                                        WEB_SEARCH, compaction_split, cwd_of, is_model_call,
+                                                        is_subagent, is_web_search, recap_at, request_class, session_of,
+                                                        suggestion_at)
+from galaxia.agents.harnesses import registry
 from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients
 from ag.integrations.tools.ag_orchestrator.adaptor import load_adaptor
 from ag.integrations.tools.ag_connection.ag_client import AgClient
@@ -585,7 +587,7 @@ class ClaudeContextManager(ProxyHook):
         files: "on" or "off", taken and not used (what each call did to files: the file activity app's).
         log: (group, line) -> None, for what each model call came to.
     """
-    harness = ClaudeCode()
+    harness = registry.harness("claude")   # the registry's, one a process (DESIGN.md, "Step 20c")
     ANSWERED, FILES = ANSWERED, FILES
 
     def __init__(self, cwd: Optional[str] = None, factory: Optional[str] = None, path: Optional[str] = None,

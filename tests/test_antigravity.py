@@ -14,7 +14,7 @@ from galaxia.agents.harnesses import Action, CallKind, Kind  # noqa: E402
 from galaxia.agents.harnesses.launching import LaunchError  # noqa: E402
 from galaxia.agents.harnesses.agy.adaptor import AntigravityAdaptor  # noqa: E402
 from galaxia.agents.harnesses.agy.adaptor import ag_message  # noqa: E402
-from galaxia.agents.harnesses.agy.launch import instructions_of, session_args  # noqa: E402
+from galaxia.agents.harnesses.agy.launcher import instructions_of, session_args  # noqa: E402
 from ag.integrations.tools.hook_server.trace import response_of, streamed_of  # noqa: E402
 
 AGY = harnesses.get("antigravity")

@@ -5,7 +5,7 @@ import json
 import unittest
 
 from galaxia.agents.harnesses.launching import LaunchError
-from galaxia.agents.harnesses.opencode import launch as opencode
+from galaxia.agents.harnesses.opencode import launcher as opencode
 from cli_home import Home
 
 

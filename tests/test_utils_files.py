@@ -13,7 +13,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.utils.files import rules, touches as ck, watch  # noqa: E402
-from galaxia.agents.harnesses.claude.facts import tool_call  # noqa: E402
+from galaxia.agents.harnesses.claude.transcript import tool_call  # noqa: E402
 from galaxia.utils.files.shell import (  # noqa: E402
     opened_script, script_calls, script_output, script_prints_result, shell_changes, shell_reads, read_only)
 

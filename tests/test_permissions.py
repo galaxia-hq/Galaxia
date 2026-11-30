@@ -20,14 +20,14 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.harnesses import AnswerError, Codex  # noqa: E402
-from galaxia.agents.harnesses.claude.facts import ClaudeCode  # noqa: E402
-from galaxia.agents.harnesses.codex.facts import approval_shown  # noqa: E402
+from galaxia.agents.harnesses.claude import ClaudeCode  # noqa: E402
+from galaxia.agents.harnesses.codex.terminal import approval_shown  # noqa: E402
 from galaxia.agents.harnesses.base import AT_DENY, HOOK_PATH, permission_summary  # noqa: E402
-from galaxia.agents.harnesses.claude.facts import (permission_asked, permission_dialog_keys, permission_hook_settings,  # noqa: E402
-                                permission_shown)
+from galaxia.agents.harnesses.claude.record import permission_asked, permission_hook_settings
+from galaxia.agents.harnesses.claude.terminal import permission_dialog_keys, permission_shown
 from galaxia.utils.terminal.screen import Screen  # noqa: E402
 from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
-from galaxia.agents.harnesses.claude import launch as launch  # noqa: E402
+from galaxia.agents.harnesses.claude import launcher as launch  # noqa: E402
 from galaxia.agents.harnesses.hook_servers import HookServers  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients  # noqa: E402
 from ag.integrations.tools.hook_server.hook_server import Answer  # noqa: E402
@@ -152,7 +152,6 @@ class HarnessTest(unittest.TestCase):
         got = permission_hook_settings("http://127.0.0.1:4113/h/g/ag/hooked")
         self.assertEqual(got, {"hooks": {"PermissionRequest": [{"hooks": [
             {"type": "http", "url": "http://127.0.0.1:4113/h/g/ag/hooked", "timeout": 5}]}]}})
-        self.assertEqual(ClaudeCode().permission_hooks("u"), permission_hook_settings("u"))
 
 
 class LauncherTest(unittest.TestCase):

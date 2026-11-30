@@ -24,7 +24,6 @@ import chat_replay  # noqa: E402
 
 
 LATE = 0.4
-ESC_RUNS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "esc_runs")
 
 
 def setUpModule():
@@ -34,10 +33,9 @@ def setUpModule():
 def runs():
     """Every recorded run, by name."""
     out = [(name, chat_replay.load(name)) for name in chat_replay.names()]
-    for f in sorted(os.listdir(ESC_RUNS)):
-        if f.endswith(".json"):
-            with open(os.path.join(ESC_RUNS, f)) as fh:
-                out.append((f[:-5], json.load(fh)))
+    for name, path in sorted(chat_replay.recordings("esc_runs").items()):     # (every harness's runs with Esc)
+        with open(path) as fh:
+            out.append((name, json.load(fh)))
     return out
 
 

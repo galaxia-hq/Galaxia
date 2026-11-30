@@ -26,7 +26,6 @@ import re
 import threading
 from typing import Dict, List, Optional
 
-from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Shape, ToolCall
 from galaxia.utils.files import readings
 from galaxia.utils.files.readings import (  # noqa: F401 - the library's reading of a call's files, as the view hands it on
@@ -40,13 +39,14 @@ from galaxia.agents.store import git_found
 from galaxia.agents.view.work import doing  # noqa: F401 - one of the readings, as events.py takes them
 from galaxia.core import home as paths
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
+from galaxia.agents.harnesses import registry
 
 COMMAND_OUTPUT = 4000      # the most of a command's output sent
 
 
 def _harness_folders() -> tuple:
     """Every harness's own folders and files (harness_kit's `own_folders`), as given and resolved."""
-    return tuple(sorted({p for h in harnesses.HARNESSES.values() for f in h.own_folders()
+    return tuple(sorted({p for h in registry.load().values() for f in h.own_folders()
                          for p in (os.path.abspath(f), os.path.realpath(f))}))
 
 
@@ -68,7 +68,7 @@ def under(path: str, roots) -> bool:
 
 MCP_TOOL = re.compile(r"^mcp__([^_]+(?:_[^_]+)*)__(.+)$")                # an MCP server's tool: mcp__<server>__<tool>
 # where a harness keeps its memory of a directory (harness_kit's `memory_folder`), and a file in it
-MEMORY = re.compile("|".join(f"(?:{h.memory_folder})(?P<in{i}>/.*)?$" for i, h in enumerate(harnesses.HARNESSES.values())
+MEMORY = re.compile("|".join(f"(?:{h.memory_folder})(?P<in{i}>/.*)?$" for i, h in enumerate(registry.load().values())
                              if h.memory_folder) or r"(?!)")
 
 
@@ -254,15 +254,15 @@ def git(conn) -> dict:
 
 def _git_calls(conn, call: int, last: int, top: int) -> list:
     """The calls of rows `last` to `top` that ran git so as to change files (`git`), as found: [git_found.Found]."""
-    harness_of: Dict[str, Optional[str]] = {}        # each channel's harness, as its calls recorded it
+    harnesses_of: Dict[str, Optional[str]] = {}        # each channel's harness, as its calls recorded it
     out = []
     for row_id, session, inserted, raw in conn.execute(
             "SELECT row_id, p_channel, inserted_at, payload_json FROM events WHERE event_type_id = ? AND row_id > ? "
             "AND row_id <= ? AND (text IS NULL OR text LIKE '%git%') ORDER BY row_id", (call, last, top)):
         session = session or ""
-        if session not in harness_of:                # whether it ran git, read by its channel's harness's rules
-            harness_of[session] = agent_records.harness_in(conn, session)
-        for part in view_parts.parts("tool_call", raw, None, None, harness_of[session]):
+        if session not in harnesses_of:                # whether it ran git, read by its channel's harness's rules
+            harnesses_of[session] = agent_records.harness_in(conn, session)
+        for part in view_parts.parts("tool_call", raw, None, None, harnesses_of[session]):
             ran = [part] + list(part.get("calls") or [])                       # a script's calls, each
             if part.get("kind") == "call" and part.get("id") and any(runs_git(command(q)[0]) for q in ran):
                 out.append((row_id, git_found.CALL, part["id"], agent_log.seconds(inserted), session, None, None))

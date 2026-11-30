@@ -1,0 +1,11 @@
+"""Agy's calls (DESIGN.md, "Step 20c": its plugin's `calls` part): its context-management side -- its adaptor
+(adaptor.py) and its hook (hook.py), by name, which its hook servers run."""
+
+from ..base import CallsBase
+
+
+class AgyCalls(CallsBase):
+    """Agy's calls part."""
+
+    adaptor = "galaxia.agents.harnesses.agy.adaptor:AntigravityAdaptor"
+    hook = "galaxia.agents.harnesses.agy.hook:AntigravityContextManager"

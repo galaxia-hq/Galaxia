@@ -551,6 +551,7 @@ def start_watching(parts) -> None:
     follower each read of the home takes its agents' states from (state/follow.py's Follower: should it not start,
     each read works them out itself) -- and the home's agents read once, now, so a page's first read waits less."""
     from galaxia.agents.runtime import actions, migrating
+    from galaxia.agents.harnesses import registry
     from galaxia.agents.state.follow import Follower
     from galaxia.agents.view import feed
     from galaxia.agents.view import home as view_home, home_index
@@ -566,7 +567,8 @@ def start_watching(parts) -> None:
     parts.listener = feed.Listener(parts.hub)
     parts.fallback = feed.Fallback(parts.hub)
     try:
-        parts.follower = Follower(keep=True, version=lambda: parts.hub.version).start(parts.hub)
+        parts.follower = Follower(keep=True, version=lambda: parts.hub.version,   # (the reducer handed each
+                                  info=registry.info).start(parts.hub)            # harness's info: DESIGN.md, 20c)
     except Exception as exc:  # noqa: BLE001 - never in the platform's way
         parts.follower = None
         print(f"platform: state not followed: {exc!r}", file=sys.stderr, flush=True)

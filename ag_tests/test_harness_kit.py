@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses import Action, CallKind, Kind  # noqa: E402
-from galaxia.agents.harnesses.claude.facts import RETRY_NOTES  # noqa: E402
+from galaxia.agents.harnesses.claude.transcript import RETRY_NOTES  # noqa: E402
 
 CLAUDE, CODEX = harnesses.get("claude"), harnesses.get("codex")
 
@@ -63,20 +63,32 @@ class SeparateTest(unittest.TestCase):
                             continue                    # the context code, asked as a run is launched
                         self.assertIn(m.split(".")[0], sys.stdlib_module_names, f"{rel} imports {m}")
 
+    #: A harness's rules, its parts' modules split from its facts.py (today's harness_kit/<h>.py) at step 20c: each the
+    #: rules before it in this order alone, of its own folder.
+    RULES = ("info", "files", "transcript", "record", "terminal")
+
     def test_facts_are_their_own(self):
-        """Each harness's facts.py, today's harness_kit/<h>.py: the standard library, the harnesses' own base and the
-        libraries of no layer (galaxia/utils: shell, screen, processes) alone -- never its adaptor, hook or launch."""
+        """Each harness's rules (RULES, its facts.py's before step 20c): the standard library, the harnesses' own base,
+        the libraries of no layer (galaxia/utils: shell, screen, processes) and the rules before it in its folder alone
+        -- never its adaptor, hook, launcher or calls."""
         root = os.path.dirname(harnesses.__file__)
+        seen = 0
         for folder in sorted(os.listdir(root)):
-            path = os.path.join(root, folder, "facts.py")
-            if not os.path.isfile(path):
-                continue
-            with open(path) as fh:
-                tree = ast.parse(fh.read())
-            for node in ast.walk(tree):
-                if isinstance(node, ast.ImportFrom) and node.level:
-                    self.assertEqual(node.level, 2, f"{folder}/facts.py imports .{node.module} of its own folder")
-                    self.assertIn(node.module, ("base", None), f"{folder}/facts.py")
+            for i, part in enumerate(self.RULES):
+                path = os.path.join(root, folder, f"{part}.py")
+                if not os.path.isfile(path):
+                    continue
+                seen += 1
+                with open(path) as fh:
+                    tree = ast.parse(fh.read())
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.ImportFrom) and node.level == 2:
+                        self.assertIn(node.module, ("base", None), f"{folder}/{part}.py")
+                    elif isinstance(node, ast.ImportFrom) and node.level == 1:
+                        self.assertIn(node.module, self.RULES[:i], f"{folder}/{part}.py imports .{node.module}")
+                    elif isinstance(node, ast.ImportFrom) and node.level:
+                        self.fail(f"{folder}/{part}.py imports {'.' * node.level}{node.module}")
+        self.assertGreater(seen, 10)
 
 
 class ClaudeCodeTest(unittest.TestCase):
@@ -144,9 +156,9 @@ class ClaudeCodeTest(unittest.TestCase):
         self.assertEqual({k: got[-1].detail[k] for k in ("name", "args", "instructions", "call")},
                          {"name": "artifact-diagramming", "args": "a map",
                           "instructions": "Draw as the engineer ...\n\n## What to draw", "call": "t1"})
-        self.assertEqual(harnesses.claude.facts.note_detail(got[-1].text, Kind.SKILL),       # read again, stored as a skill's
+        self.assertEqual(harnesses.claude.transcript.note_detail(got[-1].text, Kind.SKILL),       # read again, stored as a skill's
                          {"kind": Kind.SKILL, "name": "", "args": "a map", "instructions": "Draw as the engineer ...\n\n## What to draw"})
-        self.assertIsNone(harnesses.claude.facts.note_detail(got[-1].text))                  # its words alone don't say so
+        self.assertIsNone(harnesses.claude.transcript.note_detail(got[-1].text))                  # its words alone don't say so
 
     def test_skills_loaded_together_each_in_the_order_of_their_results(self):
         message = self.results("Launching skill: keybindings-help", "Launching skill: greet", "Launching skill: draw")
@@ -245,7 +257,7 @@ class CodexTest(unittest.TestCase):
         self.assertEqual([p.kind for p in got], [Kind.COMPACTION_REPEAT, Kind.COMPACTION_SUMMARY, Kind.USER])
 
     def test_compacted_on_its_own_side_its_summary_is_a_user_message_and_its_prompt_the_trigger(self):
-        from galaxia.agents.harnesses.codex.facts import LOCAL_SUMMARY
+        from galaxia.agents.harnesses.codex.transcript import LOCAL_SUMMARY
         summary = item("user", LOCAL_SUMMARY + " Here is the summary produced by the other language model:\nDid x.")
         got = CODEX.read([item("user", "kept"), summary, item("user", "new")])
         self.assertEqual([p.kind for p in got], [Kind.COMPACTION_REPEAT, Kind.COMPACTION_SUMMARY, Kind.USER])

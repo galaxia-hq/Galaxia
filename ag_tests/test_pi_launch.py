@@ -5,7 +5,7 @@ import json
 import os
 import unittest
 
-from galaxia.agents.harnesses.pi import launch as pi
+from galaxia.agents.harnesses.pi import launcher as pi
 from cli_home import Home
 
 

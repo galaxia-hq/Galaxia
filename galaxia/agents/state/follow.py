@@ -1,8 +1,10 @@
 """The reducer (step.py) run over the home: each database's new events read after the last row read, each agent's
 state stepped on, and kept (DESIGN.md, "Decisions": `state` keeps a snapshot and the last row read).
 
-    Follower(keep, version)  `keep`: the snapshot kept in agent.db, so a restart reads only what came after;
-                             `version`: the count a change's version never goes below (the hub's)
+    Follower(keep, version, info)  `keep`: the snapshot kept in agent.db, so a restart reads only what came after;
+                             `version`: the count a change's version never goes below (the hub's); `info`: each
+                             harness's info by its name, for the reducer (step.py's `Lookup`: the agent service's,
+                             from the harnesses' registry)
       catch_up(now)          every database's new events stepped on, then the clock (`now`, default the time) for each
                              agent due: the agents whose state changed, by id
       start(hub)             catching up in a thread of its own, woken by each change the hub rings and by the next
@@ -15,11 +17,12 @@ state stepped on, and kept (DESIGN.md, "Decisions": `state` keeps a snapshot and
       at_row(source)         the last row read of a database
       say(line)              a line in the platform's log, the same one at most every ERROR_SECONDS
 
-    states(source, agents, now)   the states of some agents of a database (None: all), as a read of the home finds them:
+    states(source, agents, now, follower, info)   the states of some agents of a database (None: all), as a read of the home finds them:
                              the started follower's, caught up first, where one follows this home; else read for them
                              alone, from the database's start (`replayed`): a test's home, `galaxia --out`, a
                              command's read
-    replayed(conn, agents)   the states of some agents of a database (None: all), from its start: their events alone
+    replayed(conn, agents, info)   the states of some agents of a database (None: all), from its start: their events
+                             alone
 
 A source is a database of the home's events (galaxia/agents/state/tail.py's `sources`): "" for the home's one, else a
 group's own. The snapshot is two tables of agent.db (the store's db.py): each agent's state (`agent_states`) and each
@@ -63,8 +66,9 @@ Key = Tuple[str, str]        # (source, agent)
 
 
 class Follower:
-    def __init__(self, keep: bool = True, version: Optional[Callable[[], int]] = None):
-        self.keep, self.version = keep, version
+    def __init__(self, keep: bool = True, version: Optional[Callable[[], int]] = None,
+                 info: Optional[reducer.Lookup] = None):
+        self.keep, self.version, self.info = keep, version, info
         self.lock = threading.RLock()
         self.states: Dict[Key, reducer.AgentState] = {}
         self.where: Dict[str, Key] = {}          # agent -> its key (its newest source's)
@@ -138,7 +142,7 @@ class Follower:
         finally:
             conn.close()
         for key, memory in working.items():
-            self.states[key] = reducer.worked_out(self.states.get(key), key[1], memory)
+            self.states[key] = reducer.worked_out(self.states.get(key), key[1], memory, self.info)
             self.where[key[1]] = key
             self.dirty.add(key)
 
@@ -147,7 +151,7 @@ class Follower:
         before = self.states.get(key)
         if key not in touched:
             touched[key] = _shown(before) if before is not None else None
-        self.states[key] = reducer.step_all(before, events)
+        self.states[key] = reducer.step_all(before, events, self.info)
         self.where[key[1]] = key
         self.dirty.add(key)
 
@@ -341,7 +345,7 @@ class Follower:
 
 
 def states(source: str, agents: Optional[Iterable[str]] = None, now: Optional[float] = None,
-           follower: Optional[Follower] = None) -> Dict[str, reducer.AgentState]:
+           follower: Optional[Follower] = None, info: Optional[reducer.Lookup] = None) -> Dict[str, reducer.AgentState]:
     """The states of `agents` of the database `source` (None: every one it has), by agent, as a read of the home finds
     them (module doc): `follower`'s, the agent service's (the reader is given it), where it follows this home --
     caught up first, so it has read at least what the database held as the read began -- else read for them alone
@@ -360,16 +364,18 @@ def states(source: str, agents: Optional[Iterable[str]] = None, now: Optional[fl
     if conn is None:
         return {}
     try:
-        got = replayed(conn, wanted)
+        got = replayed(conn, wanted, info)
     finally:
         conn.close()
     if now is not None:
-        got = {agent: reducer.step(s, {"type": reducer.TICK, "at": now}) if s.due is not None and s.due <= now else s
+        got = {agent: reducer.step(s, {"type": reducer.TICK, "at": now}, info)
+               if s.due is not None and s.due <= now else s
                for agent, s in got.items()}
     return got
 
 
-def replayed(conn, agents: Optional[Iterable[str]] = None) -> Dict[str, reducer.AgentState]:
+def replayed(conn, agents: Optional[Iterable[str]] = None,
+             info: Optional[reducer.Lookup] = None) -> Dict[str, reducer.AgentState]:
     """The states of `agents` (None: every one) from the events of the database `conn`, from its start: by their
     channel's index where they are FEW, else every event read, the rest passed over."""
     wanted = None if agents is None else set(agents)
@@ -390,7 +396,7 @@ def replayed(conn, agents: Optional[Iterable[str]] = None) -> Dict[str, reducer.
         if events:
             after = events[-1]["row"]
         if len(events) < BATCH:
-            return {agent: reducer.worked_out(None, agent, memory) for agent, memory in memories.items()}
+            return {agent: reducer.worked_out(None, agent, memory, info) for agent, memory in memories.items()}
 
 
 def _by_agent(events: List[dict]) -> Dict[str, List[dict]]:
