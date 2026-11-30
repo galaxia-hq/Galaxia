@@ -16,7 +16,7 @@ import urllib.request
 
 from application_layer.server import server
 from galaxia.agents.runtime import config
-from galaxia.agents.state import live
+from galaxia.agents.view import feed
 from galaxia.agents.store import home
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI
 
@@ -38,7 +38,7 @@ class SettingsBase(unittest.TestCase):
     def model_set(self, model):
         """The settings once ag's model is set by the real `ag model`, as the page sets it (AgentAPI's `set_model`):
         config.toml made, if there was none."""
-        LocalAgentAPI(AgentParts(sessions=None, hub=live.Hub())).set_model(model)
+        LocalAgentAPI(AgentParts(sessions=None, hub=feed.Hub())).set_model(model)
         return config.read()
 
     def tearDown(self):

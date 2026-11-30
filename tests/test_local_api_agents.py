@@ -25,7 +25,7 @@ from galaxia.agents.view import agents as view_agents
 from galaxia.agents.view import home as view_home
 from galaxia.agents.view import status as view_status
 from galaxia.agents.runtime import sessions  # noqa: E402
-from galaxia.agents.state import live  # noqa: E402
+from galaxia.agents.view import feed  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 
 
@@ -36,7 +36,7 @@ class AgentsBase(SessionsBase):
     def setUp(self):
         super().setUp()
         self.keeps_log("g")                           # where a name's event is put in
-        self.hub = live.Hub()
+        self.hub = feed.Hub()
         self.crew = unittest.mock.Mock()
         self.asks = {}                                # what each session's terminal asks now (the Server's `dialog`)
         self.api = LocalAgentAPI(AgentParts(sessions=self.s, hub=self.hub, crew=self.crew, dialog=self.asks.get))

@@ -29,7 +29,7 @@ import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from galaxia.agents import harnesses
-from galaxia.agents.state import records as agent_records
+from galaxia.agents.store import agent_records
 from galaxia.agents.store import log as agent_log
 from galaxia.agents.store import placement
 from galaxia.agents.view import parts as view_parts

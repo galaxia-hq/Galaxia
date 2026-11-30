@@ -1,6 +1,6 @@
 """The platform, live: a stream (`/api/stream`) sends the home and the selected agent at once,
-then again each time they change -- woken by ag's notifications (live.Listener), or, without
-them, by a check of the files (live.Fallback). The home is sent whole once, then as the changes
+then again each time they change -- woken by ag's notifications (feed.Listener), or, without
+them, by a check of the files (feed.Fallback). The home is sent whole once, then as the changes
 to it (application_layer/server/sync)."""
 import json
 import os
@@ -21,7 +21,7 @@ from application_layer.server import models, server, sync  # noqa: E402
 from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
 from galaxia.agents.view import home as view_home
 from galaxia.agents.view import home_index  # noqa: E402
-from galaxia.agents.state import live  # noqa: E402
+from galaxia.agents.view import feed  # noqa: E402
 from galaxia.utils.processes import recorded  # noqa: E402
 from channels import ch  # noqa: E402
 from scripted import user  # noqa: E402
@@ -79,7 +79,7 @@ class Events:
 
 class HubTest(unittest.TestCase):
     def test_a_change_wakes_the_streams_it_concerns(self):
-        hub = live.Hub()
+        hub = feed.Hub()
         c1, c2, other, none = hub.watch("g", "c1"), hub.watch("g", "c2"), hub.watch("h", "c1"), hub.watch(None, None)
         for w in (c1, c2, other, none):
             self.assertEqual(w.take(), (True, True, set()))    # a new stream: both at once
@@ -95,7 +95,7 @@ class HubTest(unittest.TestCase):
         self.assertFalse(c1.wake.is_set())
 
     def test_a_stream_s_other_actors_are_woken_by_their_own_changes(self):
-        hub = live.Hub()
+        hub = feed.Hub()
         w = hub.watch("g", "c1", [("g", "c2"), ("my gatherer", "c1")])
         self.assertEqual(w.take(), (True, True, {0, 1}))       # a new stream: all at once
         hub.ring("g", "c2", "events")
@@ -106,14 +106,14 @@ class HubTest(unittest.TestCase):
         self.assertEqual(w.take(), (True, True, {0}))
 
     def test_a_gatherer_named_as_ag_was_given_it(self):
-        hub = live.Hub()
+        hub = feed.Hub()
         w = hub.watch("my_gatherer", "c1")
         w.take()
         hub.ring("my gatherer", "c1")                          # its directory: my_gatherer
         self.assertTrue(w.take()[1])
 
     def test_a_logged_call_resets_the_call_log_cache(self):
-        hub, told = live.Hub(), []
+        hub, told = feed.Hub(), []
         hub.on_llm = lambda: told.append(1)
         hub.ring("g", "c1", "llm")
         hub.ring("g", "c1", "events")
@@ -121,7 +121,7 @@ class HubTest(unittest.TestCase):
 
 
     def test_a_change_is_counted_and_told_of_its_actor(self):
-        hub, told = live.Hub(), []
+        hub, told = feed.Hub(), []
         hub.on_change = lambda g, c, what, row: told.append((g, c))
         hub.ring("my gatherer", "c1", "events")
         self.assertEqual((hub.version, told), (1, [("my_gatherer", "c1")]))
@@ -130,7 +130,7 @@ class HubTest(unittest.TestCase):
         self.assertEqual((hub.version, told), (2, [("my_gatherer", "c1")]))
         hub.ring("my_gatherer", what="file")                   # its files: what ag told of just now
         self.assertEqual((hub.version, told), (3, [("my_gatherer", "c1")]))
-        hub.heard["my_gatherer"] -= live.HEARD_SECONDS         # ag told of nothing lately: a change it did not tell of
+        hub.heard["my_gatherer"] -= feed.HEARD_SECONDS         # ag told of nothing lately: a change it did not tell of
         hub.ring("my_gatherer", what="file")
         hub.ring("h", what="file")
         self.assertEqual(told[1:], [("my_gatherer", None), ("h", None)])
@@ -138,8 +138,8 @@ class HubTest(unittest.TestCase):
 
 class ListenerTest(HomeBase):
     def test_ag_s_notifications_ring_the_hub_and_its_socket_goes_with_it(self):
-        hub = live.Hub()
-        listener = live.Listener(hub)
+        hub = feed.Hub()
+        listener = feed.Listener(hub)
         self.addCleanup(listener.close)
         self.assertTrue(listener.ok)
         self.assertTrue(os.path.exists(listener.path))
@@ -154,8 +154,8 @@ class ListenerTest(HomeBase):
 
 class FallbackTest(HomeBase):
     def test_a_write_with_no_notification_is_found_by_the_files(self):
-        hub = live.Hub()
-        fallback = live.Fallback(hub, seconds=3600)            # checked by hand
+        hub = feed.Hub()
+        fallback = feed.Fallback(hub, seconds=3600)            # checked by hand
         self.addCleanup(fallback.close)
         w = hub.watch("g", "c1")
         w.take()
@@ -252,11 +252,11 @@ class KeptTest(HomeBase):
         running = {(4242, "boot:1"): True, (4343, "boot:2"): True}
         alive = lambda pid, started, start_unreadable=None: running.get((pid, started))   # noqa: E731 - as /proc says
         with unittest.mock.patch.object(recorded, "alive", alive):
-            self.addCleanup(live.watch_processes, {})
+            self.addCleanup(feed.watch_processes, {})
             got = self.home()
             self.assertEqual((self.c(got, "c2")["holder"], self.c(got, "c2")["alive"]), ({"pid": 4242, "by": "call"}, True))
-            hub = live.Hub()
-            fallback = live.Fallback(hub, seconds=3600)        # checked by hand
+            hub = feed.Hub()
+            fallback = feed.Fallback(hub, seconds=3600)        # checked by hand
             self.addCleanup(fallback.close)
             self.assertEqual(self.c(got, "c1")["alive"], True)
             w, w1 = hub.watch("g", "c2"), hub.watch("g", "c1")

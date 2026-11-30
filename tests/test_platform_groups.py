@@ -485,10 +485,10 @@ class GroupsTest(unittest.TestCase):
         """POST /api/sessions {alone: true}: the harness and permission mode the page names, each where it belongs."""
         import json
         from galaxia.agents.api.local import AgentParts, LocalAgentAPI
-        from galaxia.agents.state import live
+        from galaxia.agents.view import feed
         from application_layer.server.api import sessions as routes
         started = self.sessions_here()
-        agents = LocalAgentAPI(AgentParts(sessions=started, hub=live.Hub()))
+        agents = LocalAgentAPI(AgentParts(sessions=started, hub=feed.Hub()))
         got = routes.start(agents, {"gatherer": "b", "cwd": self.tmp.name, "harness": "claude",
                                     "permission_mode": "acceptEdits", "model": "sonnet", "alone": True})
         self.assertEqual(got.status_code, 200)

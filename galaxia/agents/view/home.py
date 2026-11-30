@@ -37,8 +37,9 @@ from galaxia.agents.model import status as status_words
 from galaxia.agents.model.errors import NotFound, Refused
 from galaxia.agents.model.types import AgentId, AgentNow
 from galaxia.agents.runtime import answers, sessions
-from galaxia.agents.state import live, records as agent_records
+from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, groups as store_groups, home as paths, log as agent_log, placement
+from galaxia.agents.view import feed
 from galaxia.agents.view import agents as view_agents, parts as view_parts, reads as view_reads, status as view_status
 
 from . import agents as who
@@ -158,9 +159,9 @@ def home(started: Optional[List[dict]] = None, kept: Optional["Kept"] = None,
                 wakes[(g["name"], a["channel"])] = wake
             if process:
                 running[(g["name"], a["channel"])] = process
-    live.wake_at(wakes)
+    feed.wake_at(wakes)
     if kept is not None:
-        live.watch_processes(running)
+        feed.watch_processes(running)
     for g in gatherers:                  # when it was made: its first event, else its config's time
         g["created"] = min((a["created"] for a in g["agents"] if a.get("created")), default=None) or _made(g["name"])
     gatherers.sort(key=lambda g: g.get("created") or 0, reverse=True)
@@ -345,7 +346,7 @@ class Kept:
     it -- and told by ag's notifications only of what changes in place with no new row: a read's sizes counted after its
     call (ag's "counts", which names the read, not its channel). Nothing is read whole again for what time alone
     changes: each recorded process's liveness is asked at every read, and the processes seen running are watched
-    (live.py's `watch_processes`), which rings once one ends; a turn gone stale is the reducer's, rung at its time
+    (feed.py's `watch_processes`), which rings once one ends; a turn gone stale is the reducer's, rung at its time
     (`wake_at`). Only what ag records of each agent is kept: nothing of the reader's own (what they hid, named, saved or
     looked at: the application's, read with every home) nor the apps' records, read with every home too."""
 

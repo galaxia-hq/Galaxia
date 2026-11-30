@@ -24,7 +24,7 @@ from typing import Any, Dict, Iterator, Optional, Sequence
 
 from galaxia.agents.model import status as status_words
 from galaxia.agents.runtime import launch
-from galaxia.agents.state import live
+from galaxia.agents.view import feed
 from galaxia.agents.view import agents as view_agents, home as view_home
 
 from galaxia.agents.model.types import Ring, Version
@@ -54,7 +54,7 @@ class LifecycleCalls:
             return "the log service's feed and ag's notifications"
         if listener is not None and listener.ok:
             return "ag's notifications"
-        return f"a check of the files every {live.FALLBACK_SECONDS:g}s"
+        return f"a check of the files every {feed.FALLBACK_SECONDS:g}s"
 
     def shutdown(self) -> None:
         """Everything of the agent side stopped, its feeds ended (service.py's `shutdown`)."""

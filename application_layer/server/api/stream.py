@@ -48,7 +48,7 @@ def stream(srv: Parts, gatherer: Optional[str] = None, channel: Optional[str] = 
     (data.agent(G, C)) at once -- each sent as soon as it is read -- then again each time they change. What Chat shows
     of an actor's conversation is not here: Chat's backend makes it (`chat/<agent>/watch`, apps/chat).
 
-    Woken by ag's notifications or the fallback check (live.py) -- what the harness's own record of a session says (the
+    Woken by ag's notifications or the fallback check (view/feed.py) -- what the harness's own record of a session says (the
     user writing to it as it works, a question answered in its terminal, Esc) among them, as ag's hook records it --
     and every KEEPALIVE seconds a comment, or `home` if the time alone changed it (Running/Idle). `also` (JSON
     [[G2, C2], ...]): the page's other actors, its other panes, each sent the same way as `actor` {gatherer, channel,

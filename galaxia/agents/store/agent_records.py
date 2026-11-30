@@ -1,9 +1,9 @@
-"""What an agent's records say beside the reducer (DESIGN.md, "Step 19b": state): the facts the hook records of a
+"""What an agent's records say beside the reducer (DESIGN.md, "Step 20b": the store's): the facts the hook records of a
 session as it follows the harness's own record of it -- what an answer became, what a subagent reported, the turn
 interrupted (Record) -- what the user wrote to it as it worked (`typed`), the calls Esc hung up on and what they took
 back (`withdrawn_reads`, `taken_back`), the answers the platform gave what it asked, the model's replies no call has
 stored yet (`replies`), and the harness it runs on (`harness_in`, `harness_of`). What it is doing -- working, asking,
-idle -- is the reducer's (step.py); these are what its status and its views read in full.
+idle -- is the reducer's (state/step.py); these are what its status and its views read in full.
 
 Each reads a channel's newest rows of a few types: kept in memory by the database's file, and read on from the newest
 row the last read saw by the rows' own order (ag only adds rows after the newest); read again by the channel's index

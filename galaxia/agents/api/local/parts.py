@@ -11,15 +11,15 @@ from galaxia.agents.model.application import Application, NoApplication
 @dataclass
 class AgentParts:
     sessions: Any                                   # galaxia.agents.runtime.sessions.Sessions
-    hub: Any                                        # galaxia.agents.state.live.Hub
+    hub: Any                                        # galaxia.agents.view.feed.Hub
     crew: Any = None                                # galaxia.agents.coordination.coordination.Coordination
     known: Any = None                               # galaxia.agents.view.home.Kept
     calls: Any = None                               # the Server's call log (`_Calls`)
     dialog: Optional[Callable[[str], Optional[dict]]] = None   # what a session's terminal asks now; None: agents.py's
     live_updates: bool = False                      # following ag's notifications (a served platform)
-    listener: Any = None                            # galaxia.agents.state.live.Listener, once watching (lifecycle.py)
-    log_follower: Any = None                        # galaxia.agents.state.live.LogFollower, once watching (lifecycle.py)
-    fallback: Any = None                            # galaxia.agents.state.live.Fallback, once watching
+    listener: Any = None                            # galaxia.agents.view.feed.Listener, once watching (lifecycle.py)
+    log_follower: Any = None                        # galaxia.agents.view.feed.LogFollower, once watching (lifecycle.py)
+    fallback: Any = None                            # galaxia.agents.view.feed.Fallback, once watching
     follower: Any = None                            # galaxia.agents.state.follow.Follower, once watching: what each
     #                                                 read of the home takes its agents' states from
     migrating: Any = None                           # an older gatherer's tables being made new, once watching

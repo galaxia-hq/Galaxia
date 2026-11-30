@@ -167,7 +167,7 @@ class Sessions:
         `fullscreen` (whether it runs Claude Code's full screen), `answer` (the last answer typed from the page,
         `answer`), `typed` (when anything was last typed into its terminal) and `stopped_at` (when what was last typed
         there was a key that stops a turn alone; None: something else was -- after its call before, its message taken
-        back is still in Claude Code's input box untouched: records.py's `taken_back`'s `since`, `took_back`), `box` (since
+        back is still in Claude Code's input box untouched: agent_records.py's `taken_back`'s `since`, `took_back`), `box` (since
         that key, what its message box shows) and `sent` (its latest messages from Chat, {cid,
         text, at}, as each came: `send`)."""
         with self.lock:

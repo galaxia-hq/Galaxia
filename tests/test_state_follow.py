@@ -28,11 +28,12 @@ from galaxia.agents.api import NotFound  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.types import StatusCode  # noqa: E402
 from galaxia.agents.model import status as status_words
-from galaxia.agents.state import records as agent_records
+from galaxia.agents.store import agent_records
 from galaxia.agents.view import home as view_home
 from galaxia.agents.state import tail  # noqa: E402
 from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
-from galaxia.agents.state import follow, live
+from galaxia.agents.state import follow
+from galaxia.agents.view import feed
 from galaxia.agents.view import replay  # noqa: E402
 from galaxia.agents.harnesses.base import Fact, Facts  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
@@ -232,7 +233,7 @@ class FollowTest(HomeTest):
         self.assertIsNone(follower.state("over"))
 
     def test_a_ring_of_the_hub_wakes_it(self):
-        hub = live.Hub()
+        hub = feed.Hub()
         follower = follow.Follower(keep=True).start(hub)
         self.addCleanup(follower.close)
         self.turn("a", [user("count the rows")])
@@ -252,7 +253,7 @@ class LifecycleTest(HomeTest):
     """The platform's own: the follower started as it starts watching, the one each home read takes its statuses from."""
 
     def watching(self):
-        api = LocalAgentAPI(AgentParts(sessions=None, hub=live.Hub(), live_updates=True))
+        api = LocalAgentAPI(AgentParts(sessions=None, hub=feed.Hub(), live_updates=True))
         api.start_watching()
         self.addCleanup(api.shutdown)
         return api

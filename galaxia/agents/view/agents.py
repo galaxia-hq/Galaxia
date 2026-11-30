@@ -26,7 +26,7 @@ from galaxia.agents import harnesses as kinds
 from galaxia.agents.model.errors import NotFound
 from galaxia.agents.model.types import AgentId, Harness
 from galaxia.agents.runtime import sessions as runtime
-from galaxia.agents.state import records as agent_records
+from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, groups as store_groups, home as paths, log as agent_log, placement
 from galaxia.utils.processes import recorded
 

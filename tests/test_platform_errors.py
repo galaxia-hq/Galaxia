@@ -14,9 +14,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import schema  # noqa: E402
 from galaxia.agents.model import status as status_words
-from galaxia.agents.state import records as agent_records
+from galaxia.agents.store import agent_records
 from galaxia.agents.view import home as view_home
-from galaxia.agents.state import live  # noqa: E402
+from galaxia.agents.view import feed  # noqa: E402
 from galaxia.agents.state import step as reducer  # noqa: E402
 from followed import Followed  # noqa: E402
 from test_platform_answers import GathererBase, event  # noqa: E402
@@ -48,7 +48,7 @@ class ErrorsBase(GathererBase):
         env = unittest.mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": self.config})
         env.start()
         self.addCleanup(env.stop)
-        self.addCleanup(live.wake_at, {})
+        self.addCleanup(feed.wake_at, {})
         self.cwd = "/work/my repo"
         self.record = os.path.join(self.config, "projects", "-work-my-repo", f"{SESSION}.jsonl")
         self.asked = time.time() - 300
@@ -192,7 +192,7 @@ class GivenUpTest(ErrorsBase):
         self.read(at, error=DNS)
         a = self.actor()
         self.assertEqual((a["status"], a["failing"]["attempts"]), (status_words.RUNNING, 1))
-        self.assertAlmostEqual(live._WAKES[("g", SESSION)], at + reducer.GIVE_UP_SECONDS + reducer.LATER, places=3)
+        self.assertAlmostEqual(feed._WAKES[("g", SESSION)], at + reducer.GIVE_UP_SECONDS + reducer.LATER, places=3)
 
     def test_no_try_for_long_enough_is_given_up(self):
         at = time.time() - reducer.GIVE_UP_SECONDS - 10
@@ -200,7 +200,7 @@ class GivenUpTest(ErrorsBase):
         a = self.actor()
         self.assertEqual((a["status"], a["running"], a["turn_over"]), (status_words.ERROR, False, True))
         self.assertEqual(a["failing"]["error"], DNS)
-        self.assertAlmostEqual(live._WAKES[("g", SESSION)], at + reducer.STALE_SECONDS + reducer.LATER, places=3)
+        self.assertAlmostEqual(feed._WAKES[("g", SESSION)], at + reducer.STALE_SECONDS + reducer.LATER, places=3)
         #                                                       woken no more for it: only once its turn goes stale
 
     def test_a_try_under_way_is_not_given_up_however_long(self):
@@ -318,13 +318,13 @@ class StoppedTest(ErrorsBase):
 
 class WakeTest(unittest.TestCase):
     def test_an_actor_is_rung_once_its_time_comes(self):
-        hub = live.Hub()
+        hub = feed.Hub()
         rung = []
         hub.ring = lambda gatherer, channel=None, what="": rung.append((gatherer, channel))
-        fallback = live.Fallback(hub, seconds=3600)
+        fallback = feed.Fallback(hub, seconds=3600)
         self.addCleanup(fallback.close)
-        self.addCleanup(live.wake_at, {})
-        live.wake_at({("g", "a"): time.time() - 1, ("g", "b"): time.time() + 60})
+        self.addCleanup(feed.wake_at, {})
+        feed.wake_at({("g", "a"): time.time() - 1, ("g", "b"): time.time() + 60})
         fallback.check_records()
         fallback.check_records()
         self.assertEqual(rung, [("g", "a")])                                  # once; b's time is not yet

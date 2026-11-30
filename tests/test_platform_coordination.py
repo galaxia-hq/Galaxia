@@ -359,9 +359,9 @@ class CoordinationTest(CoordinationBase):
         os.environ[app_host.PATH_ENV] = os.pathsep.join([os.path.join(ROOT, "tests", "apps"), more])
         self.addCleanup(lambda: os.environ.pop(app_host.PATH_ENV, None) if was is None
                         else os.environ.update({app_host.PATH_ENV: was}))
-        from galaxia.agents.state import live                 # its AgentAPI's: the test's sessions, as the server's are
+        from galaxia.agents.view import feed                  # its AgentAPI's: the test's sessions, as the server's are
         h = app_host.AppHost(0, write=lambda *a, **k: None,
-                             agents=LocalAgentAPI(AgentParts(sessions=self.s, hub=live.Hub())))
+                             agents=LocalAgentAPI(AgentParts(sessions=self.s, hub=feed.Hub())))
         self.addCleanup(h.close)
         saved = tool_gateway.HOST
         tool_gateway.HOST = h

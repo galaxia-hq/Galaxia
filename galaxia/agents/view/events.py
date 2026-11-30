@@ -28,7 +28,7 @@ as {path (from the event: ["parts", 3, "text"], ["payload", "detail", "lines"]),
 or its items), kept (of them)}.
 
 How a page reads: the rows after its cursor by their own order where few rows of every channel came since (NEAR);
-else by the channel's index -- or, of a few types in a long channel, by the types' (records.py's `by_type`). Each page is
+else by the channel's index -- or, of a few types in a long channel, by the types' (agent_records.py's `by_type`). Each page is
 bounded by the database's newest row, read first: SQLite gives each row the next id as it is stored, and ag never
 deletes one, so every row a later read finds is after it -- a database made again (fewer rows than the cursor) is said
 (`remade`).
@@ -44,7 +44,7 @@ from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Kind
 from galaxia.agents.model.errors import Invalid, NotFound
 from galaxia.agents.model.types import Event, EventPage
-from galaxia.agents.state import records as agent_records
+from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, log as agent_log
 from galaxia.agents.view import parts as view_parts, reads as view_reads
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
@@ -233,7 +233,7 @@ def _event(r, cols: _Columns, channel: str, harness: Optional[str], preview: Opt
     """One row (`_Columns.select`'s) as an event (module doc), its bodies cut to `preview` (None: none); a
     conversation's event with its text and payload as stored (`stored`), else its parts alone. A record's parts are
     none -- but an answer's piece recorded as it came (`reply_part`): that piece's, as the conversation's event of its
-    type would have them (records.py's `replies`). Each with what `_read` puts in -- and, read in the session's directory
+    type would have them (agent_records.py's `replies`). Each with what `_read` puts in -- and, read in the session's directory
     `cwd`, a file touch with what readings.py's `touch_reading` says beside it (its `reading`)."""
     typ = cols.names.get(r[1]) or "?"
     raw, text = r[4], r[3]
@@ -295,9 +295,9 @@ KEPT_HARNESSES = 1024
 
 
 def harness_of(conn, channel: str, rows: Sequence[Any] = (), cols: Optional[_Columns] = None) -> Optional[str]:
-    """The harness the channel runs on, as its hook recorded it with its newest model call (records.py's `harness_in`): of
+    """The harness the channel runs on, as its hook recorded it with its newest model call (agent_records.py's `harness_in`): of
     the newest such record among `rows` (a page's, `_Columns.select`'s), else as last found for the channel (kept, by
-    the database's file), else records.py's read of it -- by the channel's index, every one of its rows: a long session's
+    the database's file), else agent_records.py's read of it -- by the channel's index, every one of its rows: a long session's
     first page finds it among its own rows instead. None: nothing says."""
     path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
     key = (path, channel)

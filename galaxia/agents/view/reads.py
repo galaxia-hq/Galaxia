@@ -26,7 +26,7 @@ import threading
 import time
 from typing import Dict, List, Optional
 
-from galaxia.agents.state import records as agent_records
+from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, home as paths, log as agent_log
 from galaxia.agents.view import parts as view_parts
 

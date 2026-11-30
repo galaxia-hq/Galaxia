@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "pro
 
 from galaxia.agents.model.types import AgentNow, EventPage, StatusCode  # noqa: E402
 from galaxia.agents.model import status as status_words
-from galaxia.agents.state import records as agent_records
+from galaxia.agents.store import agent_records
 from galaxia.agents.view import parts as view_parts
 from galaxia.agents.view import events  # noqa: E402
 from application_layer.testing import HomeBase  # noqa: E402

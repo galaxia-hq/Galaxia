@@ -7,7 +7,7 @@ export interface components {
   schemas: {
     /**
      * Actor
-     * @description An actor, as the list shows it (data.py's `_agents`; one started here with no message yet, `_with_started`'s),
+     * @description An actor, as the list shows it (agents.py's `agents_of`; one started here with no message yet, `_with_started`'s),
      *     with its session, if the platform has one, and its avatar (avatars.py's `attach`).
      */
     Actor: {
@@ -106,7 +106,7 @@ export interface components {
     };
     /**
      * Answered
-     * @description The last answer sent from the page to what it asked (data.py's `answer`): what it was, when, and -- once its
+     * @description The last answer sent from the page to what it asked (the agent layer's `answer`): what it was, when, and -- once its
      *     harness recorded it -- what that made of it.
      */
     Answered: {
@@ -169,7 +169,7 @@ export interface components {
     };
     /**
      * AppNotices
-     * @description An app instance's open notifications (data.py's `app_notices`): `last`, when the newest came.
+     * @description An app instance's open notifications (the platform's `open_notices`): `last`, when the newest came.
      */
     AppNotices: {
       app: string | null;
@@ -226,7 +226,7 @@ export interface components {
     };
     /**
      * Ask
-     * @description What the agent waits on the user for (data.py's `ask_view`, `shown_ask`): questions, a plan to approve, a
+     * @description What the agent waits on the user for (status.py's `ask_view`, `shown_ask`): questions, a plan to approve, a
      *     permission before a tool runs (the call as its harness shows it), or a dialog only its terminal's screen shows (a
      *     menu as it starts, or a permission no hook reported), with its options as the screen lists them.
      */
@@ -289,7 +289,7 @@ export interface components {
     };
     /**
      * Background
-     * @description A task its harness runs in the background (data.py's `record_background`), with its last sign of life.
+     * @description A task its harness runs in the background (the agent layer's `background`), with its last sign of life.
      */
     Background: {
       id?: string | null;
@@ -448,7 +448,7 @@ export interface components {
     };
     /**
      * Failing
-     * @description Its model calls failing, retried (data.py's `failing`): since when, how often, the latest's error.
+     * @description Its model calls failing, retried (the agent layer's `failing`): since when, how often, the latest's error.
      */
     Failing: {
       at: number;
@@ -512,7 +512,7 @@ export interface components {
     };
     /**
      * HarnessInfo
-     * @description What the page shows of a harness (data.py's `harness_info`, from galaxia.agents.harnesses).
+     * @description What the page shows of a harness (agents.py's `harness_info`, from galaxia.agents.harnesses).
      */
     HarnessInfo: {
       label: string;
@@ -665,7 +665,7 @@ export interface components {
     };
     /**
      * Item
-     * @description An item of a context (data.py's `context` items), or one the next call will carry (`_pending`, `_after_read`):
+     * @description An item of a context (reads.py's `context` items), or one the next call will carry (`_pending`, `_after_read`):
      *     an event, ag's made item, a preamble's part -- its group, its size and text (`clipped`: how much more there is).
      */
     Item: {
@@ -741,7 +741,7 @@ export interface components {
     };
     /**
      * Name
-     * @description An actor's name (data.py's `_names`): the reader's (`by` "user"), else its harness's own, or the platform's.
+     * @description An actor's name (agents.py's `names_of`): the reader's (`by` "user"), else its harness's own, or the platform's.
      */
     Name: {
       text: string;
@@ -902,7 +902,7 @@ export interface components {
     };
     /**
      * Stopped
-     * @description How a turn stopped short (data.py's `stopped`, files.py's): interrupted (Esc), on an error it gave up on, its
+     * @description How a turn stopped short (the agent layer's `stopped`): interrupted (Esc), on an error it gave up on, its
      *     process closed under it, or another reason its harness gives.
      */
     Stopped: {
@@ -928,7 +928,7 @@ export interface components {
     };
     /**
      * TakenBack
-     * @description The message its harness put back in its box, stopped (Esc) before any of its answer came (data.py's
+     * @description The message its harness put back in its box, stopped (Esc) before any of its answer came (the agent layer's
      *     `taken_back`): its words, when, and when ag read the call before.
      */
     TakenBack: {
@@ -967,7 +967,7 @@ export interface components {
     };
     /**
      * Typed
-     * @description What the user wrote to the session as it worked, or sent between turns (data.py's `typed`).
+     * @description What the user wrote to the session as it worked, or sent between turns (agent_records.py's `typed`).
      */
     Typed: {
       text: string;
@@ -978,7 +978,7 @@ export interface components {
     };
     /**
      * Usage
-     * @description Every item every call of the actor sent, added up by kind (data.py's `_usage`).
+     * @description Every item every call of the actor sent, added up by kind (reads.py's `_usage`).
      */
     Usage: {
       tokens: number;

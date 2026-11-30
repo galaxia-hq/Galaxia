@@ -244,9 +244,9 @@ def takes_back(harness: Optional[str]) -> bool:
 
 
 def _session_harness(gatherer: str, session_id: str) -> str:
-    """The harness a session of the gatherer runs on, as its hook recorded it (records.py's `harness_of`): harness_kit's
+    """The harness a session of the gatherer runs on, as its hook recorded it (agent_records.py's `harness_of`): harness_kit's
     DEFAULT when none says."""
-    from galaxia.agents.state.records import harness_of  # data imports this module: asked here, once it is loaded
+    from galaxia.agents.store.agent_records import harness_of  # data imports this module: asked here, once it is loaded
     got = harness_of(gatherer, session_id)
     return got if got in HARNESSES else harnesses.DEFAULT
 
@@ -404,10 +404,10 @@ def took_back(gatherer: str, channel: str, stopped: float) -> bool:
     the key that stopped it (`stopped`, its time; 0: something else was), after the call before that one -- in this
     turn. (Not after the stopped call's own read: ag may still have been reading for it.) Not where the call took no
     message back: one later in a turn, or one Claude Code's record says it kept, the turn interrupted once its answer had
-    begun (records.py's `withdrawn_reads`)."""
+    begun (agent_records.py's `withdrawn_reads`)."""
     if not stopped:
         return False
-    from galaxia.agents.state import records as agent_records
+    from galaxia.agents.store import agent_records
     from galaxia.agents.store import log as agent_log
     conn = store.gatherer(gatherer)
     if conn is None:

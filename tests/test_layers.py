@@ -17,6 +17,9 @@ import inside a function counts as much as one at the top.
                           context; the doing side (every part but the view and AgentAPI) never imports the view nor
                           AgentAPI; the parts made and handed to one another in service.py alone, and no module but
                           it sets another module's attribute (no module-level wiring); no folder of the list named
+    state                 galaxia/agents/state (step 20b): the reducer, its follower and the log's events after a row,
+                          alone -- it imports of Galaxia only the model, the store and the utilities, and of the rest
+                          the standard library
     utils                 galaxia/utils/ (step 20, its first part): plain libraries of no layer -- a utility imports
                           nothing of Galaxia but other utilities, and of the rest the standard library and what
                           pyproject.toml declares; any layer, and ag, may import one; the supervisor only
@@ -354,6 +357,17 @@ SETS_ELSEWHERE = {
     (os.path.join(AGENTS, "view", "replay.py"), "store.transaction"),
     (os.path.join(AGENTS, "view", "replay.py"), "sqlite3.connect"),
 }
+#: State (step 20b): the reducer, its follower and the log's events after a row -- each module of it imports of Galaxia
+#: only the model, the store (and state itself) and the utilities (galaxia.utils), and of the rest the standard library.
+STATE_IMPORTS_ONLY = ("galaxia.agents.model", "galaxia.agents.store", "galaxia.agents.state", "galaxia.utils")
+#: What it imports besides, each said why (the list only shrinks).
+STATE_STILL_IMPORTS = {
+    # the reducer asks an agent's harness class what it does (`harnesses.get(...)`: whether its queue ends with its
+    # process, whether its own record ends turns)
+    (os.path.join(AGENTS, "state", "step.py"), "galaxia.agents.harnesses"),
+    # the log's read schema, read directly (core's query library, step 19): the newest row of the log, `high_water`
+    (os.path.join(AGENTS, "state", "tail.py"), "galaxia.core.log.query"),
+}
 #: The list's folders are the platform's (phase 4): the agent layer names none of their tables or records -- but these,
 #: each said why (the list only shrinks).
 FOLDER_WORDS = {"folder", "folders", "filed", "gatherer_folders", "gatherers_filed", "folders_in_home"}
@@ -493,6 +507,21 @@ class AgentPartsTest(unittest.TestCase):
                         if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and x.value.id in bound:
                             found.add((rel, f"{x.value.id}.{x.attr}"))
         self.assertOnly(found, SETS_ELSEWHERE)
+
+    def test_state_imports_only_the_model_and_the_store(self):
+        """`state/` works out what each agent is doing (the reducer and its follower) and nothing else: what it reads of
+        an agent's records is the store's, and what tells the platform of a change is the view's (step 20b)."""
+        import sys
+        stdlib = set(sys.stdlib_module_names)
+        found = set()
+        for path, rel in _agent_files():
+            if _part_of_path(rel) != "state":
+                continue
+            for module in _imported_relative_too(path):
+                if _top(module) in stdlib or any(module == p or module.startswith(p + ".") for p in STATE_IMPORTS_ONLY):
+                    continue
+                found.add((rel, module))
+        self.assertOnly(found, STATE_STILL_IMPORTS)
 
     def test_the_agent_layer_names_no_folder_of_the_list(self):
         """Neither a module, function or class of it, nor a string naming one of the list's tables or records."""

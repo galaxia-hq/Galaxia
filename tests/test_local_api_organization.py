@@ -27,7 +27,7 @@ from galaxia.agents.view import actors as view_actors  # noqa: E402
 from galaxia.agents.store import groups as store_groups
 from galaxia.agents.view import home as view_home
 from galaxia.agents.runtime import sessions  # noqa: E402
-from galaxia.agents.state import live  # noqa: E402
+from galaxia.agents.view import feed  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
 from galaxia.agents.api import COORDINATOR, Covering, Invalid, NotFound, Refused, Scope  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
@@ -53,7 +53,7 @@ class FoldersCallsTest(unittest.TestCase):
             setattr(module, name, value)
         self.started = mock.Mock()
         self.started.list.return_value = []
-        self.api = LocalAgentAPI(AgentParts(sessions=self.started, hub=live.Hub(),
+        self.api = LocalAgentAPI(AgentParts(sessions=self.started, hub=feed.Hub(),
                                             application=application_side.ApplicationSide()))
         self.rings = 0
 
@@ -185,7 +185,7 @@ class GroupsCallsTest(unittest.TestCase):
 
     def setUp(self):
         self.home_set_up()
-        self.hub = live.Hub()
+        self.hub = feed.Hub()
         self.api = LocalAgentAPI(AgentParts(sessions=self.registry, hub=self.hub, application=self.groups.application,
                                             crew=coordination.Coordination(self.registry, watch=False,
                                                                            application=self.groups.application, records=view_actors.Records())))

@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe"))
 import chat_replay  # noqa: E402
 
-from galaxia.agents.state import records as agent_records
+from galaxia.agents.store import agent_records
 from galaxia.agents.store import log as agent_log  # noqa: E402
 
 
@@ -122,7 +122,7 @@ class LongSession(unittest.TestCase):
 
 
 class ConversationSince(unittest.TestCase):
-    """A channel's newest event of the conversation (records.py's `conversation_since`), first read, where the database
+    """A channel's newest event of the conversation (agent_records.py's `conversation_since`), first read, where the database
     holds many rows of another channel: an actor just started -- no conversation yet, its records alone -- found to have
     none without the rows of every channel back to the database's first read (what kept a new actor's pane "Loading…",
     its message box not there, for seconds on a big home); one whose conversation lies further back than SINCE_BACK rows,

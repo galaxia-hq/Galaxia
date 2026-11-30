@@ -25,7 +25,7 @@ from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.records import Agent  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
-from galaxia.agents.state import live  # noqa: E402
+from galaxia.agents.view import feed  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 import socket_mode  # noqa: E402
 
@@ -37,7 +37,7 @@ class TerminalBase(SessionsBase):
 
     def setUp(self):
         super().setUp()
-        self.api = LocalAgentAPI(AgentParts(sessions=self.s, hub=live.Hub()))
+        self.api = LocalAgentAPI(AgentParts(sessions=self.s, hub=feed.Hub()))
 
     def screen(self, terminal):
         got = self.api.output_after(terminal, -1)

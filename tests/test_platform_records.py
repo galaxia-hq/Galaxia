@@ -19,7 +19,7 @@ from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
 from ag.integrations.tools.ag_orchestrator import records  # noqa: E402
 import chat_backend  # noqa: E402
 from galaxia.agents.model import status as status_words
-from galaxia.agents.state import records as agent_records
+from galaxia.agents.store import agent_records
 from galaxia.agents.view import agents as view_agents
 from galaxia.agents.view import events as view_events
 from galaxia.agents.view import home as view_home

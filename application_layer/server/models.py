@@ -877,7 +877,7 @@ class Read(Model):
 
 
 class Typed(Model):
-    """What the user wrote to the session as it worked, or sent between turns (records.py's `typed`)."""
+    """What the user wrote to the session as it worked, or sent between turns (agent_records.py's `typed`)."""
 
     text: str
     at: Optional[Number]

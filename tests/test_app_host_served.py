@@ -28,7 +28,7 @@ from galaxia.agents.view import actors as view_actors  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.model import roles  # noqa: E402
 from galaxia.agents.model.records import Agent  # noqa: E402
-from galaxia.agents.state import live  # noqa: E402
+from galaxia.agents.view import feed  # noqa: E402
 from application_layer.server import (app_agents, app_host, application_side, desktop, server,  # noqa: E402
                                          task_links, tool_gateway)
 from application_layer.testing import until  # noqa: E402
@@ -167,7 +167,7 @@ class StartTest(Hosted):
         super().setUp()
         self.started = sessions.Sessions()
         self.addCleanup(self.started.close)
-        self.agents = LocalAgentAPI(AgentParts(sessions=self.started, hub=live.Hub()))
+        self.agents = LocalAgentAPI(AgentParts(sessions=self.started, hub=feed.Hub()))
         self.host.agent_api = self.agents               # as the server's host has it: `ag actors new` starts by it
 
     def test_its_agent_is_a_session_on_its_folder_attached_to_it_and_named_after_it(self):

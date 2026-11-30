@@ -267,7 +267,7 @@ class Coordination:
     # ---- for the application's own answers to `ag actors` (the list's folders: module doc)
 
     def _rang(self, gatherer: str) -> None:
-        """The pages told: what the list shows besides its actors' data changed (live.py's "list")."""
+        """The pages told: what the list shows besides its actors' data changed (feed.py's "list")."""
         if self.ring is not None:
             self.ring(gatherer, what="list")
 

@@ -1,4 +1,4 @@
-"""What the user writes to Claude Code while it works (records.py's `typed` and `meanwhile`): read from the queue Claude
+"""What the user writes to Claude Code while it works (agent_records.py's `typed` and `meanwhile`): read from the queue Claude
 Code writes to its own record of the session the moment it changes -- which ag's hook follows, recording what it says
 as events (galaxia.agents.harnesses.claude.facts's Record; ag's session_files.py, played here by followed.py) -- long before ag stores the
 message with the turn's next call; and in the Chat view, part of the turn it was written in."""
@@ -14,7 +14,7 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import chat_backend  # noqa: E402
-from galaxia.agents.state import records as agent_records
+from galaxia.agents.store import agent_records
 from galaxia.agents.view import reads as view_reads
 from galaxia.agents.store import home as platform_home  # noqa: E402
 from followed import Followed, insert, schema  # noqa: E402

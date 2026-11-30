@@ -56,7 +56,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from galaxia.agents import harnesses
 from galaxia.agents.model.types import ActorState, Ask, AskKind, Failing, Option, StatusCode, Task
 from galaxia.agents.store.log import APP_RECORDS, RECORDS, TOLD
-from galaxia.agents.state.records import GOES_ON, HUNG_UP, OVER, STREAMING
+from galaxia.agents.store.agent_records import GOES_ON, HUNG_UP, OVER, STREAMING
 
 STALE_SECONDS = 1800             # an unfinished turn with no process known to run: over, after this long
 UNSEEN_SECONDS = 15.0            # a message from Chat its harness has not had this long: not seen (its terminal may ask
@@ -571,7 +571,7 @@ def last(m: Dict[str, Any]) -> Optional[float]:
 
 def said(text) -> str:
     """A message's words, as two are compared: its spaces as one, and a command run with `!` as the harness gives it
-    ("!ls" the same as "! ls"; records.py's `_said`)."""
+    ("!ls" the same as "! ls"; agent_records.py's `_said`)."""
     return " ".join(re.sub(r"^!\s*", "! ", str(text or "").strip()).split())[:TEXT_CHARS]
 
 

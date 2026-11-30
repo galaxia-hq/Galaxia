@@ -3,9 +3,9 @@ in this process (galaxia/core/log/writer.py: what `ag home insert` did), as nami
 harness then did can be checked against what the reader did:
 
     chat_sent        text, cid: a message sent from Chat (typed into the session's terminal, or held for its next
-                     turn), and the send's id; shown as pending until the harness has it (records.py's `typed`)
+                     turn), and the send's id; shown as pending until the harness has it (agent_records.py's `typed`)
     answer_given     call, summary, expect: an answer to what the harness asks, typed into its terminal; what it
-                     records is checked against `expect` (records.py's `answer_of`)
+                     records is checked against `expect` (agent_records.py's `answer_of`)
     terminal_input   keys typed into the session's terminal from the page: the first after QUIET_SECONDS of none --
                      what the check that nothing was typed since a question was asked needs (sessions.py's `answer`)
 

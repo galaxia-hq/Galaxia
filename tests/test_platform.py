@@ -32,7 +32,7 @@ from galaxia.agents.view import home as view_home
 from galaxia.agents.view import parts as view_parts
 from galaxia.agents.view import reads as view_reads
 from galaxia.agents.runtime import sessions  # noqa: E402
-from galaxia.agents.state import live  # noqa: E402
+from galaxia.agents.view import feed  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.store import db as dstore  # noqa: E402
 from galaxia.agents.store import home as platform_home  # noqa: E402
@@ -697,7 +697,7 @@ class StopTest(HomeBase):
             p.start()
             self.addCleanup(p.stop)
         docs = livedocs.LiveDocs(poll=0.01)
-        parts = [docs, saved.Rest(LocalAgentAPI(AgentParts(sessions=started, hub=live.Hub())), lambda: set()),
+        parts = [docs, saved.Rest(LocalAgentAPI(AgentParts(sessions=started, hub=feed.Hub())), lambda: set()),
                  coordination.Coordination(started, watch=True, records=view_actors.Records())]
         try:
             for name in ("live-docs", "ag-rest", "ag-watches"):

@@ -2,7 +2,7 @@
 application's own hub is rung with, so that nothing live -- the hub, its watches -- crosses to the application. The
 agent layer's own waits (the state follower, the call log, the agents kept between reads) keep using the hub inside.
 
-    RingsHub         live.py's Hub, its count of changes kept here, each change kept with it (KEPT at most)
+    RingsHub         feed.py's Hub, its count of changes kept here, each change kept with it (KEPT at most)
     RingsHub.rings(since)
                      the changes rung after version `since`, then each as it comes, until the hub is closed; from now
                      when `since` is None; one change of everything first when `since` is older than what is kept
@@ -12,7 +12,7 @@ import collections
 import threading
 from typing import Iterator, Optional
 
-from galaxia.agents.state import live
+from galaxia.agents.view import feed
 
 from galaxia.agents.model.types import Ring, Version
 
@@ -20,8 +20,8 @@ KEPT = 10_000               # the changes kept for a feed that falls behind; one
 WAIT = 1.0                  # how long a feed's wait for the next change is, between looks at whether the hub closed
 
 
-class RingsHub(live.Hub):
-    """live.py's Hub, whose count of changes (`version`) is counted here, once each change has done all it does --
+class RingsHub(feed.Hub):
+    """feed.py's Hub, whose count of changes (`version`) is counted here, once each change has done all it does --
     the agents kept between reads told, the hub's listeners and watches woken -- so that one who reads at that version
     reads it; each change kept with its version for `rings`."""
 
@@ -38,7 +38,7 @@ class RingsHub(live.Hub):
 
     @version.setter
     def version(self, value: Version) -> None:
-        """live.Hub's own count (its `__init__` and each `ring`): this hub counts after the ring instead."""
+        """feed.Hub's own count (its `__init__` and each `ring`): this hub counts after the ring instead."""
 
     def ring(self, gatherer: Optional[str], channel: Optional[str] = None, what: str = "",
              row: Optional[int] = None) -> None:

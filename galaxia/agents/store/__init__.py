@@ -9,6 +9,9 @@ model's records) -- nothing else of the agent layer reads or writes them -- and 
     placement  where each agent and app instance is now, read from the log's records once per change of them
     log      the log as the agent layer reads it: its records' types, the channel's column, the SQL conditions on a
              row, a row's time and payload
+    agent_records  what an agent's records say beside the reducer: the harness's own record of its session (Record),
+             what the user wrote to it as it worked, what Esc took back, the answers given, the model's replies no call
+             has stored yet, its harness -- each read of its newest rows, kept and read on from the newest row seen
     git_found  what git did to files, found once in ag's records and kept here (a cache; step 20 moves it with the
              files' readings to apps/file_activity/)
     merged   the groups merged into another, gone from the list (`merged_groups`)

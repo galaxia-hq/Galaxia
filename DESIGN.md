@@ -713,7 +713,7 @@ fails).
 | 19 | The log service, on the existing database: every event write through it (insert, insert_at, withdraw / revive, record_counts, declaring), group commit, `follow` for the doorbell, the platform's insert path, the read schema declared, the 14 files' SQL in its raw queries or the query library; AgentAPI keeps `events` (as built: "As built (step 19, the log service)", under "Steps 16-21") | one writer of events |
 | 19b | The agent layer restructured, and folders out of it (decided 2026-11-29; the plan: "Step 19b: the agent layer restructured, the plan" below): typed records (`model`), its tables' owners (`store`), `runtime`, `state`, `coordination`, `context`, and a VIEW, the one place information about agents leaves the layer, with AgentAPI over the view and the operations; no cycles between its parts; groups and coordinators' scopes, the list's folders the platform's; the History view's layout to Chat | the agent layer modular, and nothing in it designed for apps |
 | 20 | `galaxia/utils/`, the plain libraries of no layer, first (decided 2026-11-29; the plan: "Utilities: `galaxia/utils/`, the plan" below); `context_source` (protocol 1.5) and pollers removed; FILE ACTIVITY an app: `apps/file_activity/` (no panel, hosted by the supervisor) records `file_touched` from agents' calls and folders and is the `files_changed` context source, its records read through the agents' view; `galaxia/utils/files/` a library (a tool call's files, `rules.json`) | pollers an app kind; nothing of files in the agent layer |
-| 20b | `state/` the reducer alone (decided 2026-11-30; the plan: "Step 20b: `state/` the reducer alone, the plan" below): `state/records.py` to `store/`, `state/live.py`'s hub to `view/feed.py`, `view/replay.py` to `state/`; moves, nothing rewritten | `state/` works out what each agent is doing, `view/` publishes it |
+| 20b | `state/` the reducer alone (decided 2026-11-30; the plan: "Step 20b: `state/` the reducer alone, the plan" below): `state/records.py` to `store/`, `state/live.py`'s hub to `view/feed.py`, `view/replay.py` to `state/`; moves, nothing rewritten (as built: "As built (step 20b)", in its plan below -- `view/replay.py` left in the view: it lists the home as the view does) | `state/` works out what each agent is doing, `view/` publishes it |
 | 20c | The agent layer's data model (decided 2026-11-30; the plan: "Step 20c: the agent layer's data model, the plan" below): first an inventory of every concept and where each is defined, reviewed by the user; then `model/` the domain alone, wire types in `api/` generated from the definition, the store returning domain types only, no dicts past it, pyright on `galaxia/agents/`, one vocabulary; ag's concepts (harness, group, event, settings, home) integrated | each concept defined once |
 | 21 | Commands, environment and the home move, as one release: `galaxia` only (`ag` gone), `GALAXIA_*`, settings as in the plan's 3.11, the split into `log.db` and `agents/context.db` with the attach, the overlay's change, the context side's feed, AG'S CODE INTO `galaxia/agents/context/` and `ag/` gone (decided 2026-11-30; the plan: "Step 21: ag's code into the agent layer, the plan" below), the one-time move (a script outside the repo), szeighami/ag archived | one repo, one command, no `ag/` |
 
@@ -3295,6 +3295,51 @@ Moves only, nothing rewritten (about 1,000 lines), importers updated; `tests/tes
 only `model` and `store`". Checked by the Python suite and the old-vs-new comparisons on a read-only copy of the home
 (every agent's status, reach and the home read identical); applied with `galaxia restart --agents --context --hooks
 --web`, agents kept running, forwarders left where a running process imports a moved module lazily.
+
+As built (step 20b):
+
+- *Moved with `git mv`, nothing rewritten*: `state/records.py` -> `store/agent_records.py` -- the name every importer
+  already gave it (`as agent_records`), apart from the model's `records.py` (Agent, Attachment, Watch) and the store's
+  `log.py` (the records' types) -- and `state/live.py` -> `view/feed.py` whole: the Hub, the streams' Watch, the
+  LogFollower, ag's doorbell Listener and the Fallback (the last two go in step 21), `wake_at`, `watch_processes`.
+  Every importer (galaxia/, tests/; none in ag/, application_layer/ or the scripts) and every path written as text
+  updated; the packages' docstrings say where each is. The server's schema says "view/feed.py" where it said
+  "live.py", so its generated types were written again (the page's, Chat's and the Sidebar's: comments only -- and
+  those that had gone stale with phase 5's words since, so `check:types` passes again).
+- *`view/replay.py` stays the view's.* It lists the home as the home lists it (the view's home.py `gatherer_actors`
+  and `Given`, the runtime's `sessions.stored`) beside the reducer's states -- why phase 5 made it the view's. In
+  `state/` it would import the view, which the doing side never does (tests/test_layers.py: no exception list), and
+  the runtime. Moving it takes a real change, left to the user: split it (the snapshot against a replay from the start,
+  `against_snapshot` and the read-only guard, to `state/`; the listing to the view), or keep it where it is.
+- *`state/` is the reducer alone*: step.py, follow.py, tail.py. tests/test_layers.py's
+  `test_state_imports_only_the_model_and_the_store`: a module of `state/` imports of Galaxia only the model, the store,
+  `state/` itself and the utilities, and of the rest the standard library; listed (STATE_STILL_IMPORTS): step.py's
+  harness classes (`harnesses.get`: whether a harness's queue ends with its process, whether its own record ends
+  turns) and tail.py's core log queries (`query.high_water`). With records.py gone the runtime imports nothing of
+  `state/` (it read records.py alone): the parts' graph is coordination -> runtime -> store, state -> store, the view
+  over them. No exception list lost an entry (none named a moved module).
+- *The same as before*, old (origin/main a663fc24) against new, on a read-only copy of the live home (VACUUM INTO;
+  539 agents, 3.7 GB log; watches disarmed, the stand-in AG_COMMAND), the two platforms served at once on clones of
+  the copy (19b-5's live_check.py, with each agent's status kept): every agent's status as the home lists it (539:
+  closed 519, idle 20), its `ag actors list --all` and `coordinators` (539), and GET /api/home -- identical, but the
+  home's own path (each run's clone). The replay tool on each (`python -m galaxia.agents.view.replay`): 539 agents
+  listed and replayed the same, the snapshot's 1,012 states as a replay from the start says, in both.
+- *Checked*: the Python suite (1,938 tests, the new rule with them) as on origin/main -- but test_platform_scopes,
+  which fails now and then under load on origin/main too (2 of 20 runs there, 4 of 20 here, the same kind: an
+  asker's reach read wrong; it passes alone), and test_utils_files' WatchTest (FSEvents in the tool's sandbox);
+  ag_tests 1,283 OK; Chat's backend tests (35) and the Chat specs in Chromium (25); the panels' and the compositor's
+  typecheck.
+- *Live update*: `galaxia restart --agents --context --hooks --web`, the supervisor unchanged, AgentAPI's protocol
+  stays 6, no page reload. No forwarder: no process the restart leaves running imports a moved module -- the
+  supervisor, the log service and the apps import none, and the agents' hooks and `ag` commands start anew each time;
+  the old agent service, in the window between the pull and the restart, has both modules loaded already. A pull
+  leaves `state/__pycache__`'s live and records files behind: harmless, Python imports no `.pyc` from `__pycache__`
+  without its source. Rehearsed (scratchpad step20b/rehearse/: step 20's rehearsal, and a page's stream checked to get
+  a new agent's patch -- through the hub that moved -- before, in the window and after): from origin/main and from
+  ac6c61b6 (what the live checkout ran then, so step 20's second part too), the one restart (1.3 s) -- the
+  supervisor and the agent's process the same, its terminal echoing and resized, a new agent started in the window
+  and after, the stream's patch in 0.05 s each time, the sessions, all ten agents' reach and the home as the Sidebar
+  reads it the same, protocol 6 both sides, the edit guard by its old path refusing as the platform said.
 
 #### Step 20c: the agent layer's data model, the plan
 

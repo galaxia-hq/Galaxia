@@ -20,7 +20,7 @@ from galaxia.agents.api import Invalid, ModelSet, Refused  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from galaxia.agents.runtime import config, launch  # noqa: E402
-from galaxia.agents.state import live  # noqa: E402
+from galaxia.agents.view import feed  # noqa: E402
 from test_platform_settings import SettingsBase  # noqa: E402
 import socket_mode  # noqa: E402
 
@@ -35,7 +35,7 @@ class CallsBase(SettingsBase):
 
     def setUp(self):
         super().setUp()
-        self.hub = live.Hub()
+        self.hub = feed.Hub()
         self.api = LocalAgentAPI(AgentParts(sessions=None, hub=self.hub))
 
     def config_file(self, text):

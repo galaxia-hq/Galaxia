@@ -16,7 +16,7 @@ An agent's STATUS is the reducer's state of it (step.py), read with its session'
 platform's terminal of it -- in the page's words (model/status.py's WORDS: CLOSED, IDLE, RUNNING, BACKGROUND, ASKING,
 ERROR), with what it came of: `turn_over`, how its turn `stopped` (Esc, or its harness's error), its calls `failing`,
 what it is `asking` (the fact asked, read whole: `ask_view`; or a dialog its terminal shows, `shown_ask`), its
-`background` tasks, `taken_back` (the message Esc took back: records.py's `taken_back`), and `running`: RUNNING or
+`background` tasks, `taken_back` (the message Esc took back: agent_records.py's `taken_back`), and `running`: RUNNING or
 BACKGROUND, or a build running for it. Answered from the page (sessions.py's `answer`), its `answer` says whether
 Claude Code's result for the call holds what was picked (`recorded`; None: no result yet).
 
@@ -39,7 +39,7 @@ from galaxia.agents.model import status as status_words
 from galaxia.agents.model.errors import NotFound
 from galaxia.agents.model.types import ActorState, AgentId, Change
 from galaxia.agents.runtime import sessions
-from galaxia.agents.state import records as agent_records
+from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, home as paths, log as agent_log
 from galaxia.agents.view import parts as view_parts
 

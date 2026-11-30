@@ -33,7 +33,7 @@ count, newest row and sum each read -- the set read again when they change), the
 rowid), a read's sizes (ag's "counts", `counted`); and read again at every read, being small or the clock's: which
 processes hold sessions open (`_open`), the builds running (`_builds`), and whether each recorded process still runs
 (none known ended is asked again). So nothing of the home is read whole again for what time alone changes: a process
-that ends with no word is noticed by the processes the home reads watch (live.py's `watch_processes`), which ring.
+that ends with no word is noticed by the processes the home reads watch (feed.py's `watch_processes`), which ring.
 
 The snapshot: two tables of agent.db, each database's marks and each of its channels, by the database's file under the
 home (`context.db`, `gatherers/<g>/context.db`), written at most every SAVE_SECONDS where KEEP, in one transaction."""
@@ -230,7 +230,7 @@ class Index:
 
     def agents(self, conn, only: Optional[Iterable[str]], now: float) -> List[dict]:
         """The agents of `only` (None: every channel), each as `_agents` has it, newest created first; with `watch`
-        where its process is seen running (home()'s: live.py's `watch_processes`). sqlite3.Error: the database could
+        where its process is seen running (home()'s: feed.py's `watch_processes`). sqlite3.Error: the database could
         not be read (what was caught up before kept)."""
         begun = not conn.in_transaction             # what it reads, as of one moment: a read transaction, its
         #                                             snapshot taken at its first read, under the lock -- so never older

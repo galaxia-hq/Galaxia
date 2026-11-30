@@ -447,7 +447,7 @@ class Runner:
                 raise SessionError("the platform doesn't run this session's terminal. Answer it in the terminal that does.")
             if t.answering:
                 raise SessionError("an answer is already being typed")
-            from galaxia.agents.state import records as agent_records
+            from galaxia.agents.store import agent_records
             typed = max(t.typed or 0, agent_records.typed_at(self._now("group") or "", sid) or 0)
             if typed and ask.get("at") and typed >= ask["at"]:      # here, or as the gatherer kept it (terminal_input)
                 raise SessionError("something was typed in the terminal since the question appeared. Answer it there.")

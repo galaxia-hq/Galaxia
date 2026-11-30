@@ -281,7 +281,7 @@ class Follower:
     # ---- the thread
 
     def start(self, hub=None) -> "Follower":
-        """Caught up in a thread of its own from now on, woken by `hub`'s rings (live.py's Hub) and its deadlines."""
+        """Caught up in a thread of its own from now on, woken by `hub`'s rings (view/feed.py's Hub) and its deadlines."""
         if hub is not None:
             hub.listen(self.wake)
         self.thread = threading.Thread(target=self._run, name="agent-state", daemon=True)
