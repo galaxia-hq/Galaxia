@@ -28,22 +28,26 @@ body {
     "Segoe UI",
     sans-serif;
 }
+/* (taller than its frame -- a short window, a long draft, many apps -- the frame's page scrolls: #app grows with it) */
 #app {
   min-height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: max(24px, 12vh) 24px 24px;
-  overflow-y: auto;
 }
 
+/* one column no wider than the page, whatever is in it: a chip, a row of apps never wider than its frame -- cut short
+   (a chip's value) or wrapped instead */
 .nt-page {
   width: min(640px, 100%);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 .nt-ask {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 10px 12px 8px;
   border: 1px solid var(--grid);
@@ -202,10 +206,12 @@ body {
   font-size: var(--fs-meta);
 }
 
-/* its drop-downs: one column, the menu's own width -- a long name cut short in it -- each item's mark beside it */
+/* its drop-downs: one column, the menu's own width -- a long name cut short in it -- each item's mark beside it; as
+   tall as there is room for in the frame on the side it opens on (Radix's available height: a menu can't draw past
+   its frame), scrolling what is longer */
 .br-menu {
   z-index: var(--z-menu);
-  min-width: 250px;
+  min-width: min(250px, calc(100vw - 16px));
   max-width: min(380px, calc(100vw - 16px));
   padding: 5px;
   display: grid;
@@ -218,7 +224,7 @@ body {
   font-size: var(--fs-ui);
 }
 .nt-menu {
-  max-height: min(420px, calc(100vh - 32px));
+  max-height: min(420px, var(--radix-dropdown-menu-content-available-height, calc(100vh - 16px)));
   overflow-y: auto;
 }
 .br-menu .hd {
@@ -267,13 +273,15 @@ body {
   white-space: normal;
 }
 
-/* its directory's box */
+/* its directory's box: as tall as there is room for in the frame, as its drop-downs are, scrolling the rest */
 .pop-box {
   z-index: var(--z-menu);
   outline: none;
 }
 .start-box {
   width: min(440px, calc(100vw - 16px));
+  max-height: var(--radix-popover-content-available-height, calc(100vh - 16px));
+  overflow-y: auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
