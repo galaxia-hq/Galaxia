@@ -8,7 +8,7 @@ holds of it (or its own, a terminal the agent service holds itself), through the
 
 from typing import Optional
 
-from galaxia.agents.runtime.ptys import Printed
+from galaxia.utils.terminal.ptys import Printed
 
 
 def output_after(registry, terminal: str, since: int, wait: float = 0.0) -> Optional[Printed]:

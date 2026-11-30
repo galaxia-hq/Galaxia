@@ -29,7 +29,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from galaxia.core.clients import supervisor as sv
 
 from .launching import REPO, LaunchError
-from .processes import running
+from galaxia.utils.processes import running
 
 #: What a hook server runs: ag's, given the harness's hook.
 SERVER = "ag.integrations.tools.hook_server.hook_server"

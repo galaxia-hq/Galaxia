@@ -25,8 +25,8 @@ dependencies = [
     "tiktoken>=0.7",         # counting tokens (ag; galaxia/agents/view/reads.py)
     "litellm>=1.60",         # every LLM call ag's policies make, to any provider; what a model call cost, by its
                              # model's price (galaxia/agents/view/reads.py)
-    "watchdog>=4; sys_platform == 'darwin'",   # the files a session's calls change, as macOS reports them (FSEvents);
-                                               # Linux's inotify needs nothing (ag/integrations/tools/ag_orchestrator/file_touches/)
+    "watchdog>=4; sys_platform == 'darwin'",   # the files a session's calls change, as macOS reports them (FSEvents):
+                                               # galaxia/utils/files/watch.py; Linux's inotify needs nothing
 ]
 
 [project.optional-dependencies]

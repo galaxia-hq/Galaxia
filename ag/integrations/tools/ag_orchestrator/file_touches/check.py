@@ -6,17 +6,17 @@ given, and every word of a shell command that is a file there, from the director
 in, with the variables it sets itself and its `cd`s followed (`named`). Once their results are in
 (`check`), the same files are looked at again: one whose text differs was changed by the call
 naming it (`created`, `modified` with the lines that changed, `deleted`). A file changed that no call
-names is one the watcher saw change while they ran (watch.py): it is the calls' too, but not named -- a
+names is one the watcher saw change while they ran (galaxia/utils/files/watch.py): it is the calls' too, but not named -- a
 shell command's or a subagent's, and only one whose project holds it (`_scope`): the watcher sees every actor's
 folders, and a file another actor changed in its own folder, while this call ran, is not this call's.
-A shell command that only reads (galaxia.agents.harnesses.shell.read_only: `ls`, `cat`, `git log`, `curl` with no output
+A shell command that only reads (galaxia.utils.files.shell.read_only: `ls`, `cat`, `git log`, `curl` with no output
 file, ...) changed nothing, named or not: a file that changed while it ran -- a sync's write (Dropbox), another
 program's -- was changed by something else, and is not the command's.
 A change to a file in ag's home (AG_HOME, ~/.ag: its databases, its logs) is ag's own -- it writes them
 as the calls run, a gatherer's database at every model call -- and is left out, unless a call says it
 writes the file: `sqlite3 ~/.ag/.../context.db "SELECT ..."` is not an edit of it.
 
-A read is found by reading the call's output (galaxia/agents/harnesses/shell.py), and kept only where the file says so:
+A read is found by reading the call's output (galaxia/utils/files/shell.py), and kept only where the file says so:
 a path is kept when it is a file; a line shown as line 12 of a file, when line 12 of the file is that
 text -- one that is not (another command's output in the same form, a match of another of the files
 searched) is left out. What a call showed of a file it changed itself, or that changed while the
@@ -39,7 +39,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 
 from ag.integrations.tools.ag_connection.ag_client import home
 from galaxia.agents.harnesses import Action, Shape, ToolCall
-from galaxia.agents.harnesses.shell import (GLOB, GREP_PATH_LINE, READ_LINE, _expand, _patch_files, _path, _resolve, _simple_commands,
+from galaxia.utils.files.shell import (GLOB, GREP_PATH_LINE, READ_LINE, _expand, _patch_files, _path, _resolve, _simple_commands,
                        read_only, shell_changes, shell_reads)
 
 MAX_BYTES = 2 << 20        # the most of a file read: a larger one is told changed by its size and time alone
@@ -604,7 +604,7 @@ def _share(change: Tuple[str, dict], owners: List[str], calls: Dict[str, ToolCal
 
 def _writes(call: ToolCall, cwd: Optional[str]) -> set:
     """The files a call says it changes, as its harness's rules show it: a write's, an edit's or a patch's, or a shell
-    command's that says so (galaxia/agents/harnesses/shell.py)."""
+    command's that says so (galaxia/utils/files/shell.py)."""
     shape = (call.view or {}).get("shape")
     if shape in (Shape.WRITE, Shape.EDIT, Shape.PATCH):
         return set(named(call, cwd))

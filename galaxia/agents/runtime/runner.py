@@ -39,7 +39,7 @@ from galaxia.agents.runtime.drivers.headless import HeadlessAgent
 from galaxia.agents.runtime.drivers.later import Later
 from galaxia.agents.runtime.drivers.terminal import Terminal
 from galaxia.agents.runtime.errors import NotAtBox, SessionError
-from galaxia.agents.runtime import ptys
+from galaxia.utils.terminal import ptys
 from galaxia.agents.store import agents, db as store
 
 IDLE_SECONDS = 30.0                # a runner's thread with no command this long ends; the next command starts another

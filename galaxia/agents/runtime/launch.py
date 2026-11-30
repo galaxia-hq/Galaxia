@@ -42,7 +42,7 @@ from galaxia.agents.model.types import ACTOR_VAR, COORDINATOR, PLATFORM_VAR, Con
 from galaxia.agents.runtime import edit_guard
 from galaxia.agents.runtime.errors import SessionError
 from galaxia.agents.store import groups as store_groups, home
-from galaxia.agents.runtime import ptys
+from galaxia.utils.terminal import ptys
 from galaxia.agents.store.own import bin_folder
 
 #: What tells a command an actor runs which actor runs it, and which platform delivers its messages (coordination's reach.py,

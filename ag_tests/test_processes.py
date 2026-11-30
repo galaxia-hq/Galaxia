@@ -1,4 +1,4 @@
-"""What differs by OS, run for real on this one: a process and what it started ended (galaxia/agents/harnesses/processes.py), and
+"""What differs by OS, run for real on this one: a process and what it started ended (galaxia/utils/processes/), and
 one `ag home migrate` at a time in a home (its lock)."""
 
 import os
@@ -12,7 +12,7 @@ import unittest.mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from ag.ag_harness.home.__main__ import _locked  # noqa: E402
-from galaxia.agents.harnesses.processes import end_group, running  # noqa: E402
+from galaxia.utils.processes import end_group, running  # noqa: E402
 
 CHILD = "import time; time.sleep(60)"
 PARENT = ("import subprocess, sys, time; child = subprocess.Popen([sys.executable, '-c', sys.argv[1]]); "

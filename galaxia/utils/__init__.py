@@ -1,0 +1,16 @@
+"""Galaxia's plain libraries: code of no layer, that any layer may use (DESIGN.md, "Utilities: `galaxia/utils/`, the
+plan"). A utility imports nothing of Galaxia but other utilities, and knows nothing of agents, apps, the home or the log:
+the standard library, and the third-party packages it declares (pyproject.toml's dependencies). Core, the agent layer,
+the platform and ag may import one. A module comes here when it is general AND used by more than one part.
+
+    files/       a tool call's files: what a shell command reads and changes (shell.py), the files that change under a
+                 folder as the operating system reports them (watch.py: watchdog's FSEvents on macOS, inotify on Linux)
+    terminal/    a terminal's screen read back (screen.py); a process in a pseudo-terminal, sized, resized, its output
+                 kept (ptys.py). Standard library only: the supervisor imports it
+    processes/   whether a pid runs, a process group ended, on Windows who has a file open and when a process started
+                 (the package); whether a process is still the one recorded (recorded.py); which local process sent a
+                 TCP request (peer.py). Standard library only: the supervisor imports it
+    logstamp.py  each line a process writes to its log stamped with the time
+
+Nothing is imported here: `import galaxia.utils.terminal.ptys` loads that module and the standard library alone.
+"""

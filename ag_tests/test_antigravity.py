@@ -293,7 +293,7 @@ class AnswerTest(unittest.TestCase):
 
 def agy_screen(box_row, cursor=True):
     """agy's screen as its message box shows (its prompt row between two rules), the cursor in it or hidden."""
-    from galaxia.agents.harnesses.screen import Screen
+    from galaxia.utils.terminal.screen import Screen
     screen = Screen(60, 8)
     rule_ = "─" * 60
     rows = ["  Antigravity CLI 1.4.12", "> earlier message", "  answer", rule_, box_row, rule_, "? for shortcuts"]

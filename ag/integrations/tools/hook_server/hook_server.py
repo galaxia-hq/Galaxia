@@ -92,7 +92,7 @@ from typing import Any, Callable, Optional
 from aiohttp import ClientSession, ClientTimeout, web
 
 from . import peer
-from .stamped import stamped
+from galaxia.utils.logstamp import stamped
 from .trace import ModelTrace, response_of, streamed_of
 
 HOP = {"host", "content-length", "transfer-encoding", "connection", "content-encoding", "accept-encoding"}

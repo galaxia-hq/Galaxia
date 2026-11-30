@@ -15,7 +15,7 @@ from typing import Optional
 
 from galaxia.agents.model.errors import Invalid
 from galaxia.agents.model.types import AgentId
-from galaxia.agents.runtime.ptys import Printed      # output_after's: the bytes, their end, a start over, an exit code
+from galaxia.utils.terminal.ptys import Printed      # output_after's: the bytes, their end, a start over, an exit code
 from galaxia.agents.view import terminal as view_terminal
 
 from .parts import AgentParts

@@ -5,7 +5,7 @@ before the harness runs its calls, and the results come back in the next call:
 
     an answer of the session's ends,            `Files.started`: the files its calls name, looked at
     before the harness has it                   as they are (check.py's `before`); the session's
-                                                directory watched (watch.py), the changes it reports
+                                                directory watched (utils' watch.py), the changes it reports
                                                 taken from when the answer began to come back -- a
                                                 harness may run a call as soon as it has streamed
                                                 in, before the answer ends
@@ -14,9 +14,9 @@ before the harness runs its calls, and the results come back in the next call:
                                                 and changed, where the files say so -- and recorded
                                                 (`file_touched`, beside the session's reads)
 
-    galaxia/agents/harnesses/shell.py  a call read: the files a shell command reads and changes, as it says
+    galaxia/utils/files/shell.py  a call read: the files a shell command reads and changes, as it says
     check.py      the same, against the disk: what is kept, what changed, at which lines
-    watch.py      the files that change under a directory, as the operating system reports them
+    galaxia/utils/files/watch.py  the files that change under a directory, as the operating system reports them
     calls.py      the tool calls and results in either harness's messages
 
 The two may come the other way round: codex runs a call as soon as the answer has streamed it, and sends its
@@ -34,7 +34,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from . import check
 from .calls import calls_in, last_results, opened as scripts_opened, reader, results_in
-from .watch import LAG, Watcher
+from galaxia.utils.files.watch import LAG, Watcher
 
 SETTLE = 0.3                # seconds after a call's results arrive before they are checked: the watcher's
                             # last reports of what the calls changed, to come in (macOS's come in ~20 ms)

@@ -14,7 +14,7 @@ from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses import AnswerError  # noqa: E402
 from galaxia.agents.harnesses.base import at_option, menu_of  # noqa: E402
 from galaxia.agents.harnesses.claude.facts import MENU_FOOT as CLAUDE_FOOT  # noqa: E402
-from galaxia.agents.harnesses.screen import Screen  # noqa: E402
+from galaxia.utils.terminal.screen import Screen  # noqa: E402
 import chat_backend  # noqa: E402
 from galaxia.agents.model import status as status_words
 from galaxia.agents.state import records as agent_records

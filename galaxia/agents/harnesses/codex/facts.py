@@ -31,7 +31,7 @@ from typing import Dict, List, Optional, Tuple
 from ..base import (Action, AnswerError, Box, Call, CallKind, Fact, Facts, Follower, Harness, Kind, Part, RenameError,
                    Shape, ToolCall, ToolResult, ask_arg, menu_of, one_line, other_view, output_of, picked, seconds,
                    typed_in)
-from ..shell import CODE_MODE, opened_script, script_calls, script_output
+from galaxia.utils.files.shell import CODE_MODE, opened_script, script_calls, script_output
 
 # Codex item type -> Kind. None = a message: its role decides (ROLES). An item type not listed here is OTHER.
 ITEM_KINDS = {

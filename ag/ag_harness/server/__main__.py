@@ -16,7 +16,7 @@ import sys
 from .. import home as ag_home
 from ..store import paths
 from ag.ag_tools.imports import call, load_factory
-from ag.ag_tools.stamped import stamped
+from galaxia.utils.logstamp import stamped
 from . import Server, log_line, serve
 
 

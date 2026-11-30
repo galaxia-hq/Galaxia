@@ -27,12 +27,12 @@ from typing import Callable, List, Optional
 
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses.base import AT_DENY, AT_OPTION, Box
-from galaxia.agents.harnesses.screen import Screen
+from galaxia.utils.terminal.screen import Screen
 from galaxia.agents.model.records import Agent
 
 from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.runtime.errors import NotAtBox, SessionError
-from galaxia.agents.runtime import ptys
+from galaxia.utils.terminal import ptys
 from galaxia.agents.store import db as store
 
 TERM_KEEP = 512 * 1024             # how much of a terminal's output is kept, for a page that comes back

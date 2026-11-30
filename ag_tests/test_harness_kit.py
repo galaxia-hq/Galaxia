@@ -31,8 +31,9 @@ def item(role, text):
 class SeparateTest(unittest.TestCase):
     #: The modules of a harness's folder that run the context manager: in its hook server, or as a policy reads its
     #: adaptor. All else of the harnesses -- each one's facts, its class, its launch, the one launch path, the stub --
-    #: is the standard library's, core's (galaxia/core: the standard library alone too) and its own alone (the launch
-    #: path asks the context code, ag's, only inside functions, never as it is imported).
+    #: is the standard library's, core's (galaxia/core: the standard library alone too), the libraries of no layer's
+    #: (galaxia/utils: shell.py, screen.py, processes, which import the standard library alone) and its own alone (the
+    #: launch path asks the context code, ag's, only inside functions, never as it is imported).
     CONTEXT_SIDE = ("adaptor.py", "hook.py")
 
     def test_it_imports_nothing_but_the_standard_library_and_itself(self):
@@ -51,16 +52,18 @@ class SeparateTest(unittest.TestCase):
                         [node.module or ""] if isinstance(node, ast.ImportFrom) and not node.level else []
                     for m in mods:
                         rel = os.path.relpath(path, root)
-                        if m.startswith("galaxia.agents.harnesses") or m.split(".")[:2] == ["galaxia", "core"]:
+                        if m.startswith("galaxia.agents.harnesses") or m.split(".")[:2] in (["galaxia", "core"],
+                                                                                              ["galaxia", "utils"]):
                             continue                    # (core: the standard library alone too -- the supervisor's
-                            #                             client, the home's layout: hook_servers.py, the stub)
+                            #                             client, the home's layout: hook_servers.py, the stub; the
+                            #                             libraries of no layer: shell, screen, processes)
                         if m.split(".")[0] == "ag" and id(node) not in top_level and name == "launching.py":
                             continue                    # the context code, asked as a run is launched
                         self.assertIn(m.split(".")[0], sys.stdlib_module_names, f"{rel} imports {m}")
 
     def test_facts_are_their_own(self):
-        """Each harness's facts.py, today's harness_kit/<h>.py: the standard library and the harnesses' own shared
-        modules (base, shell, screen, processes) alone -- never its adaptor, hook or launch."""
+        """Each harness's facts.py, today's harness_kit/<h>.py: the standard library, the harnesses' own base and the
+        libraries of no layer (galaxia/utils: shell, screen, processes) alone -- never its adaptor, hook or launch."""
         root = os.path.dirname(harnesses.__file__)
         for folder in sorted(os.listdir(root)):
             path = os.path.join(root, folder, "facts.py")
@@ -71,7 +74,7 @@ class SeparateTest(unittest.TestCase):
             for node in ast.walk(tree):
                 if isinstance(node, ast.ImportFrom) and node.level:
                     self.assertEqual(node.level, 2, f"{folder}/facts.py imports .{node.module} of its own folder")
-                    self.assertIn(node.module, ("base", "shell", "screen", "processes", None), f"{folder}/facts.py")
+                    self.assertIn(node.module, ("base", None), f"{folder}/facts.py")
 
 
 class ClaudeCodeTest(unittest.TestCase):

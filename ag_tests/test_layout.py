@@ -40,7 +40,7 @@ PARTS = ("__init__.py", "facts.py", "launch.py", "mark.svg")
 HALVES = {".py": ("adaptor.py", "hook.py"),
           ".ts": ("adaptor.ts", "to_events.ts", "to_messages.ts", "context_manager.ts", "setup.ts")}
 #: What the harnesses share, beside their folders.
-SHARED = ("__init__.py", "base.py", "launching.py", "hook_servers.py", "processes.py", "screen.py", "shell.py",
+SHARED = ("__init__.py", "base.py", "launching.py", "hook_servers.py",
           "DESIGN.md", "stub")
 TS_IMPORT = re.compile(r"""(?:^|\n)\s*import\s([^;]*?)\sfrom\s+["']([^"']+)["']""")
 # The event types the policies expect: named in a harness's adaptor, never in its routing. ("context" is
@@ -402,11 +402,13 @@ class LaunchTest(unittest.TestCase):
             for level, module in imports_of(path):
                 top = module.split(".")[0]
                 if level == 0:
+                    if module.startswith("galaxia.utils."):                              # a library of no layer
+                        continue
                     self.assertNotIn(top, HARNESS_SIDE + AG_SIDE + ("galaxia",), f"{rel(path)} imports {module}")
                 elif level == 1:
                     self.assertEqual(module, "facts", f"{rel(path)} imports .{module}")      # its own facts
                 else:
-                    self.assertIn(module, ("launching", "hook_servers", "base", "processes"), rel(path))
+                    self.assertIn(module, ("launching", "hook_servers", "base"), rel(path))
 
     def test_ag_imports_nothing_of_the_harness_side(self):
         for path in files("cli", ".py"):

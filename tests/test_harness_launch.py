@@ -22,7 +22,7 @@ from galaxia.agents.harnesses.hook_servers import HookServers  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.runtime.drivers.later import Later  # noqa: E402
 from galaxia.agents.store import home as platform_home
-from galaxia.agents.runtime import ptys  # noqa: E402
+from galaxia.utils.terminal import ptys  # noqa: E402
 
 # A stand-in Claude Code, on the PATH as `claude`: says what it was run as -- its pid, arguments, the API it was
 # pointed at -- on $FAKE_CLAUDE_LOG, then waits on its terminal; `-p /context` (a launch's probe of its limit) fails.

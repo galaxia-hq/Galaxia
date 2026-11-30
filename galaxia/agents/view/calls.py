@@ -12,7 +12,7 @@ are the reader's.
                                    directory) -- {label, edits, read, search, shell, git, trees, writes, inner}
     result_reading(part, call, cwd, rules)
                                    what a call's result says of them: the lines a Read showed, what a command read
-                                   (harnesses.shell), a search's hits, a script's calls each with its own result
+                                   (galaxia/utils/files/shell.py), a search's hits, a script's calls each with its own result
     touch_reading(conn, touch, channel, cwd)
                                    what ag's hook found a call did to a file, beside what git did then (`_git`):
                                    {ags, changed, trees}
@@ -30,7 +30,7 @@ from typing import Dict, List, Optional
 
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Shape, ToolCall
-from galaxia.agents.harnesses.shell import (
+from galaxia.utils.files.shell import (
     GLOB, GREP_PATH_LINE, READ_LINE, _patch_files, _resolve, runs_git, shell_changes, shell_reads, worktrees_added)
 
 from galaxia.agents.state import records as agent_records
@@ -255,7 +255,7 @@ def _own(part: dict, cwd: str) -> dict:
 def call_reading(part: dict, cwd: str, rules) -> dict:
     """What a call says it does to files, its paths read from `cwd` (the session's directory, as the reader names it):
     {label (`label` from `cwd`), read (a Read's file), edits ([[path, old, new, whole]]: a write's, an edit's, a
-    patch's), search (a search's folder), shell ({here, changes: harnesses.shell's shell_changes, [[path, how,
+    patch's), search (a search's folder), shell ({here, changes: utils' shell.py's shell_changes, [[path, how,
     what]], a pattern's left out; reads: its shell_reads with no output yet}), git (it runs git so as to change a
     checkout's files), trees (the work trees it adds), writes (the files it says it changes)} -- and a script's calls
     (codex's code mode), each read as itself: `inner` [{id, name, input, view, action, files}], none yet with its
@@ -297,7 +297,7 @@ def _found(part: dict, result: dict, cwd: str) -> dict:
 
 def result_reading(part: dict, call: Optional[dict], cwd: str, rules) -> dict:
     """What a call's result (`part`) says of the files, by its call (`call`: its part, as call_reading reads it):
-    {lines (a Read's numbered lines, [[n, text]]), reads (a command's: harnesses.shell's shell_reads, [[path, how,
+    {lines (a Read's numbered lines, [[n, text]]), reads (a command's: utils' shell.py's shell_reads, [[path, how,
     n, got]]), hits (a search's: [[path, n, text]], n None for a file listed by name)} -- and a script's calls each
     with its own result (`inner`: [{id, name, input, view, action, files, result: {text, error, printed} or None,
     found}], `found` what that result says)."""

@@ -193,7 +193,7 @@ class LaneLogTest(Home):
 
 class StampedTest(unittest.TestCase):
     def test_each_line_is_stamped_once_whole(self):
-        from ag.ag_tools.stamped import Stamped
+        from galaxia.utils.logstamp import Stamped
         out = io.StringIO()
         s = Stamped(out)
         s.write("one ")
@@ -206,7 +206,7 @@ class StampedTest(unittest.TestCase):
 
 class ScriptWarningsTest(unittest.TestCase):
     def test_a_script_s_odd_escape_is_read_with_no_warning(self):
-        from galaxia.agents.harnesses import shell
+        from galaxia.utils.files import shell
         code = 'x = "cost \\$5"\nopen("f.txt", "w").write(x)\n'          # '\$': a SyntaxWarning to compile
         with warnings.catch_warnings():
             warnings.simplefilter("error")                              # one said would fail the test

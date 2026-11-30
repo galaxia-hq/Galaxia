@@ -16,7 +16,7 @@ import threading
 import time
 from typing import Iterator, List, Optional
 
-from galaxia.agents.harnesses.processes import end_group
+from galaxia.utils.processes import end_group
 
 
 class HeadlessAgent:

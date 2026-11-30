@@ -15,12 +15,13 @@ from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag.integrations.tools.ag_orchestrator.file_touches import Files, check as ck, watch  # noqa: E402
+from ag.integrations.tools.ag_orchestrator.file_touches import Files, check as ck  # noqa: E402
+from galaxia.utils.files import watch  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.file_touches.calls import calls_in, last_results, results_in  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.file_touches.calls import opened  # noqa: E402
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.claude.facts import tool_call  # noqa: E402
-from galaxia.agents.harnesses.shell import (  # noqa: E402
+from galaxia.utils.files.shell import (  # noqa: E402
     opened_script, script_calls, script_output, script_prints_result, shell_changes, shell_reads, read_only)
 
 # As codex 0.164 wrote it live: its code-mode script (`exec`), and what the call gave back
@@ -33,7 +34,7 @@ class CommandsTest(unittest.TestCase):
     """A call read from its words and output alone: what was found wrong in real sessions."""
 
     def test_a_command_is_read_once_each_caller_given_lists_of_its_own(self):
-        from galaxia.agents.harnesses import shell
+        from galaxia.utils.files import shell
         command = "cd sub && echo 1 > a.txt; cat <<'EOF' > b.txt\nhi\nEOF"
         shell._parsed.cache_clear()
         first = shell._simple_commands(command)

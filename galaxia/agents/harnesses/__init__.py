@@ -32,10 +32,11 @@ Beside them:
     hook_servers.py  the hook servers the launches start: one per harness kind and upstream, on its port
     stub/        the stub harness: in every harness's place where GALAXIA_STUB_HARNESS is set (tests, test homes, a dry
                  run on a copied home), its launch a stand-in's -- nothing real is started or resumed
-    shell.py     what a shell command reads and writes, read from its words: shared by every harness
-    processes.py whether a process runs, on every OS (`running`)
-    screen.py    a terminal's screen read back from what was printed to it (Screen): what each harness's `box` reads
-                 to tell whether its message box, empty, has the keys
+
+and from galaxia/utils/ (libraries of no layer): files/shell.py, what a shell command reads and writes, read from its
+words; processes/, whether a process runs, on every OS (`running`); terminal/screen.py, a terminal's screen read back
+from what was printed to it (Screen): what each harness's `box` reads to tell whether its message box, empty, has the
+keys.
 
 A new harness is a folder here with its class, and its line in HARNESSES (or a class of the user's own, named by its
 section of config.toml, `class = "file.py:Class"`: launching.py's `harness_of`). Each class's `own_folders` are what

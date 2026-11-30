@@ -25,7 +25,7 @@ from galaxia.agents.harnesses.codex.facts import approval_shown  # noqa: E402
 from galaxia.agents.harnesses.base import AT_DENY, HOOK_PATH, permission_summary  # noqa: E402
 from galaxia.agents.harnesses.claude.facts import (permission_asked, permission_dialog_keys, permission_hook_settings,  # noqa: E402
                                 permission_shown)
-from galaxia.agents.harnesses.screen import Screen  # noqa: E402
+from galaxia.utils.terminal.screen import Screen  # noqa: E402
 from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
 from galaxia.agents.harnesses.claude import launch as launch  # noqa: E402
 from galaxia.agents.harnesses.hook_servers import HookServers  # noqa: E402

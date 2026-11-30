@@ -128,7 +128,7 @@ from galaxia.agents.runtime.launch import (ACTOR_VAR, PLATFORM_VAR, PARENT_SESSI
                                            contributed_args, entry_env, home_command, instructions, picks_id,
                                            taken_tools, trusts_folders)
 from galaxia.agents.store import home, own, db as store
-from galaxia.agents.runtime import ptys
+from galaxia.utils.terminal import ptys
 
 TERMINALS = ptys.AVAILABLE                      # a terminal needs a pseudo-terminal: Unix only
 HARNESSES = tuple(harnesses.runnable())     # the harnesses a session can be started on here (harness_kit's)

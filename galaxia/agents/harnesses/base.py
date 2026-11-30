@@ -367,7 +367,7 @@ def menu_of(lines: List[str], marker: str, foot: "re.Pattern") -> Optional[dict]
 
 
 def typed_in(screen, first: int, last: int, start: int = 0) -> str:
-    """What is typed in rows `first`..`last` of `screen` (galaxia.agents.harnesses.screen's), from column `start` of the first: a
+    """What is typed in rows `first`..`last` of `screen` (galaxia.utils.terminal.screen's), from column `start` of the first: a
     box's placeholder, drawn faint, left out."""
     out = []
     for r in range(max(0, first), min(last, screen.rows - 1) + 1):
@@ -713,7 +713,7 @@ class Harness(ABC):
         return []
 
     def box(self, screen) -> Optional[str]:
-        """Where a message typed into its terminal now would go, as `screen` -- galaxia.agents.harnesses.screen's Screen, fed what
+        """Where a message typed into its terminal now would go, as `screen` -- galaxia.utils.terminal.screen's Screen, fed what
         the terminal printed -- shows it: a Box. None by default: the harness does not say (typed in, as it is)."""
         return None
 
@@ -768,7 +768,7 @@ class Harness(ABC):
         raise AnswerError(f"{self.label or self.name or 'this harness'}'s permissions can't be answered from here")
 
     def permission_shown(self, screen) -> Optional[dict]:
-        """The permission dialog its terminal's screen (galaxia.agents.harnesses.screen's) shows now: {title (its head: "Bash
+        """The permission dialog its terminal's screen (galaxia.utils.terminal.screen's) shows now: {title (its head: "Bash
         command"), question ("Do you want to proceed?"), lines (what it shows between them), options (their labels, in
         order), cursor (the place of the option the cursor is on), deny (the place of the option that denies)}; None
         where it shows none -- or the harness has no rule for it. What a reader goes by where no hook reported it."""

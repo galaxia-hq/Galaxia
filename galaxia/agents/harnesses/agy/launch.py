@@ -39,7 +39,7 @@ from urllib.parse import urlsplit
 
 from ..hook_servers import HookServers
 from ..launching import Launch, LaunchError, Run
-from ..processes import running
+from galaxia.utils.processes import running
 from .facts import APPEND
 
 KINDS = ("txt", "cwd")                  # its instructions, its directory
