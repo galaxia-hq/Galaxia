@@ -3322,6 +3322,76 @@ package of no layer: the moves with `git mv`, then the copies merged into one ea
 activity app on `utils/files/`. Checked: the moved modules' tests, the layering test, the Python suite; measured no
 slower: a terminal's output reaching the page, a tool call's files worked out.
 
+As built (step 20, its first part: `galaxia/utils/`; the file activity app and `context_source`, its second part,
+wait on the user's two choices):
+
+- *Moved* (`git mv`, the code unchanged, every importer with it): `harnesses/shell.py` and ag's
+  `file_touches/watch.py` to `utils/files/`; `harnesses/screen.py` and `runtime/ptys.py` to `utils/terminal/` --
+  `ptys.py` keeps its name, as a `pty.py` beside a module that imports the standard library's `pty` is imported in its
+  place wherever that folder is first on `sys.path`; `harnesses/processes.py` to `utils/processes/__init__.py`, ag's
+  `store/processes.py` to `utils/processes/recorded.py`, the hook server's `peer.py` to `utils/processes/peer.py`;
+  `ag_tools/stamped.py` to `utils/logstamp.py`, the hook server's identical copy deleted. The packages' `__init__.py`
+  import nothing (the supervisor's import of `utils.terminal.ptys` loads it and the standard library alone).
+  watchdog, `watch.py`'s on macOS, was declared already (pyproject.toml; its comment names the new place).
+- *Whether a pid runs*, `processes.running(pid, another_user=True)`, for its five copies (`store/home.py`'s `alive`,
+  `hook_servers.py`'s `_alive`, the agent service's `_another_runs`, `galaxia_home.alive`, ag's `merge.py`'s
+  `_alive`). Where they differed: a pid of 0 or less is no process for every caller (`galaxia_home`'s rule; os.kill
+  takes it for a process group, 0 the caller's own, which runs, so the others said True); another user's process
+  runs (True), but for ag's home merge, which asks what of the home's own runs (`another_user=False`, merge's copy's
+  False); on Windows the process is opened and its exit code read for every caller (`running`'s) -- `galaxia_home`
+  took any pid to run there (its callers, the platform's restart, signal SIGKILL, which Windows has not), and merge's
+  `os.kill(pid, 0)` was CTRL_C_EVENT there, a Ctrl-C to a console's process group, not a question.
+- *Whether a process is still the one recorded*, `recorded.identity(pid)` and `recorded.alive(pid, started,
+  start_unreadable=None)`, for its three copies (`store/home.py`'s `process_alive`, ag's `store/processes.py`, the
+  hook server's `peer.py` `identity` and `alive`). They differed in one case: a process with the pid whose start can't
+  be read (no boot id, a stat too short) -- None, "can't be told", by default, the agent layer's answer; False, "not
+  that process", given `start_unreadable=False`, ag's and the hook server's, which ag's store passes (the hook
+  server's `not alive(...)` treats both alike). `identity` takes a pid's digits, as ag's did, and gives None for any
+  pid that is no number (ag's raised on None).
+- *The supervisor* starts and sizes its terminals with `utils/terminal/ptys.py` -- `fork()` (pty.fork), `resize(fd,
+  cols, rows)`, `size_of(fd)`, which `spawn` and `Pty` use too -- and imports nothing else of Galaxia: it has no copy of
+  a process check (its signals to a process's group are its own), so `utils.processes`, which it may import, it does
+  not. Run as a script with `python -I -S`, it appends its checkout's root to `sys.path` (after the standard library's)
+  for that import: from a checkout, as the live platform's editable install runs it, and from an installed package's
+  site-packages alike. Its protocol is unchanged (1): the new agent service, context server, hook servers and platform
+  run under a supervisor started before this; its own change is live at the next full restart.
+- *A forwarder* for the processes started before it: `ag/ag_harness/store/processes.py`, which the agent service's
+  launches and the ag servers' claims import lazily (between a pull and the restart they would find nothing),
+  forwarding to `recorded.py` with ag's own answer. No module an agent's launch settings name moved (the edit guard's
+  path, `-m ag.cli`, `-m ag.ag_harness.server`, `-m ag.ag_harness.home`, the hook server's `-m
+  ag.integrations.tools.hook_server.hook_server`, the hooks and MCP over HTTP). Deleted once the live platform has run
+  this update's restart (step 20's second part at the latest).
+- *tests/test_layers.py*: the platform may import `galaxia.utils`; a utility's third-party imports are pyproject.toml's
+  dependencies; nothing imports a forwarder (FORWARDERS), relative imports too. ag_tests/test_layout.py: a harness's
+  launch may import a utility. New tests: tests/test_utils_processes.py (both checks, each copy's answers, on this OS and
+  against a /proc laid out by the test).
+- *Left for the second part*: `store/home.py`'s `runs_under(pid, root)` (a /proc walk to a process's ancestors, the
+  view's alone) stays until a second user; `watch.py`'s thread names ("ag-inotify") and its reader, ag's
+  `file_touches/`, as they were.
+- *Checked*: the Python suite (1,892 tests) the same as origin/main's in the same environment -- the five own-ag tests
+  (test_runtime_ag, test_galaxia_command) that need Galaxia installed in the running Python fail on both there, and
+  pass on both installed; ag_tests 1,360 OK and its TypeScript tests 50 OK (test_harness_kit's rule of what the
+  harnesses import, found by the whole run, takes the utilities in); the supervisor's tests and a supervisor run as
+  the platform runs it, from a checkout and from an installed-like site-packages, a process in its terminal sized,
+  resized and echoing; the hook server run as its own process (`-m`), forwarding, its lines stamped.
+- *The same as before, measured* (old origin/main 2b0794d7, new this; interleaved, two rounds): a terminal's output
+  reaching a reader -- a mark typed through the platform, echoed into an agent's terminal by the stub, drained into
+  the supervisor's ring, read by the agent service, streamed to /api/terminal's reader, each tree on its own scratch
+  home and supervisor -- median 5.0 / 4.8 -> 4.9 / 5.0 ms (80 marks a round, none lost; p90 5.9 / 5.9 -> 6.2 / 5.5);
+  a tool call's files worked out by shell.py on 1,500 commands agents ran, with their output (reads, changes,
+  only-reads, runs-git) -- the same answers (one digest), cold 524 / 509 -> 501 / 504 ms, warm 320 / 312 -> 307 /
+  306 ms; importing shell.py alone 24-59 -> 5-12 ms (no longer the harnesses' package first).
+- *Live update*: `galaxia restart --agents --context --hooks --web`, the supervisor kept (no page reload: no
+  TypeScript, AgentAPI 6, the app protocol unchanged); pyproject.toml's comment changed, so `update-platform.sh`
+  installs Galaxia again (`pip install --no-deps -e`), and it says the supervisor's change waits for a full restart.
+  Rehearsed (scratchpad step20-utils/rehearse/rehearse.py: 19b-5's, with the window and resizes): origin/main started
+  on a scratch merged home with an agent in a terminal, the tree replaced in place, then -- before the restart, with
+  the old processes -- the terminal echoing, a new agent launched by the old agent service and echoing, the home read;
+  the one restart (1.0 s); after it, under the old supervisor (its pid the same, protocol 1), the agent's process the
+  same and echoing, its terminal resized (111x37 read back), a new agent started at 97x29, echoing, resized to 81x23;
+  the sessions, every agent's reach and the coordinators over and under it, and the home as the Sidebar reads it, the
+  same (the two agents added left out); AgentAPI 6 both sides; the edit guard by its old path refusing as asked.
+
 #### Step 19b: the agent layer restructured, the plan
 
 Decided by the user on 2026-11-29. **The principle:** the agent layer has nothing designed for apps. It runs agents
