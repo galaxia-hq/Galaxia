@@ -131,7 +131,7 @@ def step(state: Optional[ActorState], event: Dict[str, Any]) -> AgentState:
 def memory_of(state: Optional[ActorState]) -> Memory:
     """A copy of what the state remembers, to step on (`remember`): a state kept before a field was remembered given its
     default; one not AgentState (nothing remembered) a fresh memory."""
-    return dataclasses.replace(state.memory) if isinstance(state, AgentState) else Memory()
+    return state.memory.copy() if isinstance(state, AgentState) else Memory()
 
 
 def of_this_reducer(memory: Dict[str, Any]) -> bool:

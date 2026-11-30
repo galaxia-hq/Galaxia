@@ -68,6 +68,12 @@ class Memory(Base):
     """What the reducer remembers of an agent between events, to work its state out (galaxia/agents/state/step.py):
     each field set by the events it reads, in their order. Kept with the state in the follower's snapshot (agent.db's
     `agent_states`, as JSON, by these names): a snapshot that lacks one was kept by a reducer that remembered less."""
+
+    def copy(self) -> "Memory":
+        """A shallow copy, to step on: what the reducer's `memory_of` gives (as a dict's {**memory} was)."""
+        new = object.__new__(Memory)
+        new.__dict__.update(self.__dict__)
+        return new
     now: float = 0.0               # the latest time told
     row: int = 0                   # the row of the newest event read
     harness: Any = None            # as its newest model call (or `harness` record) says

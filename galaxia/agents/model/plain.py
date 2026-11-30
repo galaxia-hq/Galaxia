@@ -39,8 +39,8 @@ def _plain(value):
     if isinstance(value, (bytes, bytearray)):
         return base64.b64encode(value).decode("ascii")
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        made = {f.name: _plain(getattr(value, f.name)) for f in dataclasses.fields(value)}
-        tag = getattr(type(value), "TAG", None)            # one of a Union's (module doc)
+        names, tag = _fields(kind)                         # (TAG: one of a Union's, module doc)
+        made = {n: _plain(getattr(value, n)) for n in names}
         return {"tag": tag, **made} if tag else made
     if isinstance(value, enum.Enum):
         return value.value
@@ -49,6 +49,12 @@ def _plain(value):
     if isinstance(value, collections.abc.Mapping):
         return {k: _plain(v) for k, v in value.items()}
     return value
+
+
+@functools.lru_cache(maxsize=None)
+def _fields(kind) -> Tuple[Tuple[str, ...], Any]:
+    """A dataclass's fields' names, in order, and its TAG, worked out once."""
+    return tuple(f.name for f in dataclasses.fields(kind)), getattr(kind, "TAG", None)
 
 
 @functools.lru_cache(maxsize=None)
