@@ -73,14 +73,17 @@ export const actorsWithin = <G extends Group>(ctx: Ctx, g: G, id: number | null)
   });
 
 /** How many apps of a gatherer (`inside`: in folder `inside`, its folders' too) have a notification the reader has not
- * seen. */
+ * seen. A whole gatherer's are counted from its home (`apps`: each open instance with notifications), whether or not
+ * the caller has read the gatherer's apps -- the page reads only those of the tasks it shows; a folder's from the
+ * caller's apps, which say where each is. */
 export const appsNotified = (ctx: Ctx, g: Group, inside?: number | null): number =>
-  ctx.apps(g.name).filter((o) => {
-    if (!appStatusOf(ctx, g.name, o.id)) return false;
-    if (inside === undefined) return true;
-    const f = appFolder(ctx, g.name, o.id);
-    return f !== null && within(ctx, g.name, f, inside);
-  }).length;
+  inside === undefined
+    ? Object.keys(g.apps || {}).filter((id) => appStatusOf(ctx, g.name, id)).length
+    : ctx.apps(g.name).filter((o) => {
+        if (!appStatusOf(ctx, g.name, o.id)) return false;
+        const f = appFolder(ctx, g.name, o.id);
+        return f !== null && within(ctx, g.name, f, inside);
+      }).length;
 
 /** What a folder holds, its folders' too: how many actors wait on the reader, stopped on an error, run, are idle; how
  * many apps have a notification; how many actors are open, saved (closed), closed. */

@@ -276,4 +276,15 @@ describe("gatherers", () => {
     expect(gathererCounts(c, g)).toEqual({ of: 4, asking: 1, error: 0, notified: 0, running: 1 });
     expect(totals(c, [g])).toMatchObject({ asking: 1, running: 1, idle: 1 });
   });
+  it("counts a group's apps notified from its home, its apps read or not (the page reads only its tasks' shown)", () => {
+    const g = gatherer("g", [], {
+      apps: {
+        i1: appNoticesOf({ last: 50, notices: [noticeOf({ title: "a" })] }),
+        i2: appNoticesOf({ last: 30, notices: [noticeOf({ title: "b" })] }),
+      },
+    });
+    const c = ctxOf({ gatherers: [g] }, { seenAt: { "g\u0000app:i2": 40 } }); // none of its apps read; i2 seen since
+    expect(totals(c, [g])).toMatchObject({ notified: 1 });
+    expect(gathererCounts(c, g)).toMatchObject({ notified: 1 });
+  });
 });

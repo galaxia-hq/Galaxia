@@ -19,6 +19,17 @@ const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 /** Notifications' panel, in the screen's corner: where its pop-ups are. */
 const corner = (page: Page): FrameLocator => page.frameLocator("#slot-corner iframe");
 const pops = (page: Page, cls = ""): Locator => corner(page).locator(`.pop${cls}`);
+/** Whether a mark is drawn in the notification's colour (--notice), as the frame it is in has it -- not merely given its
+ * class: the Sidebar's frame draws with its own sheets, not the page's. */
+const inNoticeColour = (mark: Locator): Promise<boolean> =>
+  mark.evaluate((el) => {
+    const probe = document.createElement("i");
+    probe.style.color = "var(--notice, transparent)";
+    document.body.append(probe);
+    const want = getComputedStyle(probe).color;
+    probe.remove();
+    return want !== "rgba(0, 0, 0, 0)" && getComputedStyle(el).backgroundColor === want;
+  });
 
 async function openNotepad(page: Page): Promise<{ pane: Locator; instance: string }> {
   const row = side(page).locator("#agents .gatherer-row").first();
@@ -149,6 +160,8 @@ test("an app's notification: its row's status, counted, popped up, in its card; 
   await notify(page, instance, { title: "Build failed", text: "3 tests failed", where: { run: 7 } });
   await expect(row.locator(":scope > .a-main > .dot.notified")).toHaveCount(1);
   await expect(side(page).locator("#agents .gatherer-row .count.notified")).toHaveText("1");
+  expect(await inNoticeColour(row.locator(":scope > .a-main > .dot.notified"))).toBe(true);
+  expect(await inNoticeColour(side(page).locator("#agents .gatherer-row .count.notified i"))).toBe(true);
   const pop = pops(page, ".notified");
   await expect(pop).toHaveCount(1);
   await expect(pop).toContainText("Build failed");
@@ -224,7 +237,9 @@ test("in the folded rail: its tile's corner; the top bar's totals", async ({ pag
   await side(page).locator("#agents .lb-fold").click();
   const rail = side(page).locator("#rail");
   await expect(rail.locator(".r-app .rd.notified")).toHaveCount(1);
+  expect(await inNoticeColour(rail.locator(".r-app .rd.notified"))).toBe(true);
   await expect(page.locator("#top-totals .count.notified")).toHaveText("1");
+  expect(await inNoticeColour(page.locator("#top-totals .count.notified i"))).toBe(true);
   await rail.locator(".r-app").hover(); // its card, from the rail too
   await expect(popupPage(page).locator("#actor-card .c-notice")).toContainText("Seen in the rail");
 });
