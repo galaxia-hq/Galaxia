@@ -281,7 +281,8 @@ test("a group whose actors are long idle stays in view once something is moved i
       ...demo,
       name: LAB,
       last: idle,
-      ...(moved ? { changed: home.now - 60 } : {}), // an actor, or a folder, moved in a minute ago (data.py's `changed`)
+      changed: moved ? home.now - 60 : undefined, // an actor, or a folder, moved in a minute ago (data.py's `changed`);
+      // else none, whatever the group it is made from says (the home's one log: its folders' records give it one)
       agents: [{ ...codex, channel: "1ab00000-0000-4000-8000-0000000000a1", last: idle, status: "idle" }],
     });
     home.merged = true;
