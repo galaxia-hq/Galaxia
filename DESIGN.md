@@ -4578,6 +4578,27 @@ by galaxia-switch/step21-switch.sh, beside the checkout):
     UTF-8 TOML before anything changes; a group file listing its context sources keeps them (its pollers dropped: a
     second key made it no TOML); a built-in policy's options kept, its class line dropped; a config with no [pollers]
     gives a new group none (`[groups] context_sources = []`), as before; [pollers] default read as TOML.
+  - *The other suites*: AgentAPI's conformance (test_agent_api, test_loopback), the harnesses' conformance, Chat's
+    replay tests: in the Python suite, passing; Chat's backend's tests (node), the TypeScript plugins' tests, every
+    package's typecheck, lint, format and unit tests: passing (the desktop app's test of homeOf, which the rename had
+    made name GALAXIA_HOME twice, mended); the Chromium specs of Chat, the Sidebar, Groups, the Monitor, the Launcher,
+    the new tab and the app agents: 89 of 89 (groups-nested's long-idle group made from the demo group kept its
+    `changed`, which the one log gives it: mended); the eight apps' repositories against the branch: Python, Notes'
+    vitest and every browser test passing (LaTeX's editor.spec.ts:45 failed under load in two engines, and passes
+    alone, as on main).
+  - *Rehearsed again* (scratchpad s21b/rehearse.sh, guarded): a fresh copy of the live home, the live checkout's
+    commit (209f05d5) on it with two stub agents in terminals, then step21-switch.sh itself on a local clone
+    (GALAXIA_SWITCH_*: --to c784af24) and its --back. The switch: the platform down 19 s, all 44 s (the move 2 s; every
+    app updated to its newest commit: latex c017622, terminal 7aac90d, slack 9d5a0af, ...); back: down 12 s. Old
+    against new: every agent's status 541 of 541, reach 541 of 541, Chat's view of the 40 sessions 40 of 40, the
+    context side's tables the same, events the same but the two agents' ends; a model call's context the same for 4
+    of 10 groups, the others but the policy's guide (the log's file, `galaxia actors`); the home the same but the
+    apps' version (updated), the two agents' end, and four groups' policy (None -> proactive_context_manager: the old
+    code wrote their files while it ran -- old against the way back differs the same). Old against back: the same.
+    Seconds, old / new / back: the home 0.08 / 0.06 / 0.07, status 0.07 / 0.05 / 0.05, reach of 541 agents 381 / 383
+    / 403, contexts of 10 groups 14.4 / 9.0 / 9.4, Chat's 40 views 18.9 / 19.4 / 19.7 (the machine shared); the old
+    platform up in 22 s; an agent of before messaged after the switch: its terminal again at once. Nothing left
+    running, the copies deleted.
 - *The home move* (galaxia-switch/home-move/move.py, outside the repository; section 5): checks (stopped, the migration
   reader done: _migrated "records" and "stays"), the split (the context side's 16 tables, their view and triggers copied
   into agents/context.db with their sqlite_sequence, rows counted both sides, then dropped from the file, which becomes
