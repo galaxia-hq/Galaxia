@@ -117,7 +117,9 @@ import shutil
 import sqlite3
 import time
 from datetime import datetime, timezone
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional, cast
+
+from galaxia.agents.model import ask as ask_model
 
 from galaxia.agents import harnesses
 from galaxia.agents.model.agent import Agent, Listed
@@ -145,7 +147,7 @@ SENT_KEPT = 20                                  # a session's latest messages fr
 GROUP_NAME = re.compile(r"[A-Za-z0-9._-]+")      # the names ag takes
 SHOWN_SECONDS = 1.0                # a permission dialog shown with none recorded this long: what its screen shows is what
 #                                    it asks (status.py's `shown_ask`) -- its hook, where it calls one, records it sooner
-DIALOG = "dialog"                  # what an ask is that only a terminal's screen shows (status.py's `shown_ask`): a pick
+DIALOG = ask_model.DIALOG          # what an ask is that only a terminal's screen shows (status.py's `shown_ask`): a pick
 
 
 def log_path(session_id: str) -> str:
@@ -352,7 +354,8 @@ def available(environ: Optional[Dict[str, str]] = None) -> List[str]:
             continue
         command = entry.get("command") or [name]
         command = [command] if isinstance(command, str) else command
-        env = entry.get("env") if isinstance(entry.get("env"), dict) else {}
+        given: Any = entry.get("env")
+        env: Dict[str, Any] = cast(Dict[str, Any], given) if isinstance(given, dict) else {}
         where = env.get("PATH") or path
         if isinstance(command, list) and command and shutil.which(os.path.expanduser(str(command[0])),
                                                                    path=os.path.expanduser(str(where)) if where else None):

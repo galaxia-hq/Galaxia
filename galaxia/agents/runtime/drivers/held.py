@@ -7,7 +7,10 @@ the drivers hold them themselves, as before (the runtime's ptys, subprocess).
     active()                  whether this process holds its agents through a supervisor
     spawn(argv, env, cwd, ...)  a process started by the supervisor: a terminal (`size`) or pipes, `keep_fd` passed on to
                               it at the same number (drivers/later.py's), `labels` what it is for (its kind, its session)
-    held()                    the agents' processes the supervisor holds for this process: {session id: [listing]}
+    held()                    the agents' processes the supervisor holds for this process: {session id: [Listing]} --
+                              each its name there, pid, state, when it started, and what it was labelled with as it
+                              started (its kind, the session, its screen, when its agent began having it, where its
+                              stdout was read to)
     Held                      ptys.Pty's IO over the supervisor's: what a terminal printed read from its ring after a
                               number (`read`), what is typed, its size, signals, its end (`finish`, collected)
     HeldTerminal              the terminal driver's Terminal (drivers/terminal.py) on a Held terminal
@@ -20,7 +23,8 @@ the drivers hold them themselves, as before (the runtime's ptys, subprocess).
 
 import errno
 import subprocess
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from dataclasses import dataclass
+from typing import Any, Dict, Iterator, List, Optional, Self, Tuple, cast
 
 from galaxia.core.clients import supervisor as sv
 from galaxia.utils.terminal import ptys
@@ -29,6 +33,33 @@ from .terminal import Terminal
 
 WAIT = 30.0                       # a read of a ring waits this long for output, then asks again
 KINDS = TERMINAL, HEADLESS = ("terminal", "headless")
+
+
+@dataclass(frozen=True)
+class Listing:
+    """A process the supervisor holds for this process's agents, as it lists it (module doc): its labels as the runtime
+    gave them (runner.py's `_labels`), `read` where a reader of its stdout read it to."""
+    name: str
+    pid: int
+    state: str                     # "running", or how it ended
+    started: float
+    kind: str                      # TERMINAL or HEADLESS
+    session: str
+    fullscreen: bool = False
+    since: Optional[float] = None  # when its agent began having it
+    read: int = 0
+    headless: str = ""             # a headless agent's way (sessions.py's `_headless_of`): a process a session, or a turn
+
+    @classmethod
+    def of(cls, listed: Dict[str, Any]) -> "Listing":
+        labels: Dict[str, Any] = listed.get("labels") or {}
+        since = labels.get("since")
+        return cls(name=str(listed.get("name") or ""), pid=int(listed.get("pid") or 0),
+                   state=str(listed.get("state") or ""), started=float(listed.get("started") or 0),
+                   kind=str(labels.get("kind") or ""), session=str(labels.get("session") or ""),
+                   fullscreen=bool(labels.get("fullscreen")),
+                   since=float(since) if isinstance(since, (int, float)) and since else None,
+                   read=int(labels.get("read") or 0), headless=str(labels.get("headless") or ""))
 
 
 class Detached(Exception):
@@ -63,21 +94,19 @@ def spawn(argv: List[str], env: Dict[str, str], cwd: str, labels: Dict[str, Any]
         raise OSError(errno.EIO, f"the supervisor did not start it: {exc}") from None
 
 
-def held() -> Dict[str, List[Dict[str, Any]]]:
-    """The agents' processes the supervisor holds for this process, by session: each listing (its name, pid, state,
-    code, labels), the newest last."""
+def held() -> Dict[str, List[Listing]]:
+    """The agents' processes the supervisor holds for this process, by session: each its Listing, the newest last."""
     c = client()
     if c is None:
         return {}
-    out: Dict[str, List[Dict[str, Any]]] = {}
+    out: Dict[str, List[Listing]] = {}
     try:
         listed = c.list()
     except sv.Refused:
         return {}
-    for p in sorted(listed, key=lambda p: p.get("started") or 0):
-        labels = p.get("labels") or {}
-        if labels.get("kind") in KINDS and labels.get("session"):
-            out.setdefault(labels["session"], []).append(p)
+    for p in sorted(map(Listing.of, listed), key=lambda p: p.started):
+        if p.kind in KINDS and p.session:
+            out.setdefault(p.session, []).append(p)
     return out
 
 
@@ -94,7 +123,7 @@ def let_go(name: str) -> None:
         pass
 
 
-def _call(do, *args):
+def _call(do: Any, *args: Any) -> Any:
     c = client()
     if c is None:
         raise OSError(errno.EBADF, "the terminal is gone: no supervisor")
@@ -115,7 +144,7 @@ class Held(ptys.Pty):
     held_code: Optional[int] = None     # its exit code, once read to its end
     held_after: Optional[int] = None    # its exit code, told with the last bytes it printed: said at the next read
 
-    def bind(self, name: str, seq: int = 0) -> "Held":
+    def bind(self, name: str, seq: int = 0) -> Self:
         self.held_name, self.held_seq = name, seq
         return self
 
@@ -223,7 +252,8 @@ class _Input:
     """A headless agent's stdin, as the headless driver writes it (text, flushed or closed): sent to the supervisor."""
 
     def __init__(self, proc: "HeldProc"):
-        self.proc, self.buf, self.closed = proc, [], False
+        self.proc, self.closed = proc, False
+        self.buf: List[str] = []
 
     def write(self, text: str) -> int:
         if self.closed:

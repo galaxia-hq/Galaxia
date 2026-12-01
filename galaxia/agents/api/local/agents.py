@@ -23,6 +23,7 @@ from galaxia.agents.view import actors as view_actors, agents as view_agents, ho
 
 from galaxia.agents.model.errors import Refused
 from galaxia.agents.model.types import COORDINATOR, AgentId, Harness, Renamed, Sent, StartSpec, Started, Version
+from galaxia.agents.model.ask import PLAN, Asked, Choice
 from galaxia.agents.model.agent import harness_or_default
 from .parts import AgentParts
 from .today import today_errors
@@ -44,7 +45,7 @@ class AgentsCalls:
     _version: Callable[[], Version]                         # LocalAgentAPI's
     _given: Callable[[], Any]                               # LocalAgentAPI's
 
-    def _dialog(self, agent: AgentId) -> Optional[dict]:
+    def _dialog(self, agent: AgentId) -> Optional[Asked]:
         """What the agent's terminal -- the platform's -- shows asking the user now, where a message typed into it
         would answer the dialog (its harness's `messages_answer_asks`: codex's): a question its turn waits on (a
         message's keys would pick its options), or the plan it asks whether to take (Enter would take it). None:
@@ -54,9 +55,9 @@ class AgentsCalls:
         now = row.now if row is not None else None
         if row is None or now is None or rules is None or not rules.messages_answer_asks or not now.terminal:
             return None
-        ask = view_status.asking_of(row.agent.group, agent, row.agent.cwd, self.parts.follower)
-        if ask is None or ask.get("async") or (now.since or 0) > (ask.get("at") or 0) \
-                or (now.typed and now.typed >= (ask.get("at") or 0)):
+        said = view_status.asking_of(row.agent.group, agent, row.agent.cwd, self.parts.follower)
+        ask = Asked.of(said) if said is not None else None
+        if ask is None or ask.goes_on or (now.since or 0) > (ask.at or 0) or (now.typed and now.typed >= (ask.at or 0)):
             return None                              # answered as it works; or not shown there, or touched since
         return ask
 
@@ -106,11 +107,11 @@ class AgentsCalls:
                 rules = harnesses.get(known.harness if known is not None else None)
                 fullscreen = rules is None or bool(rules.fullscreen)
             held = (self.parts.dialog or self._dialog)(agent) if sender is None else None
-            if held is not None and held.get("kind") == "plan":     # what to change, its plan dialog's own way
-                started.answer(agent, held, {"plan": "change", "text": " ".join(text.split())})
+            if held is not None and held.kind == PLAN:              # what to change, its plan dialog's own way
+                started.answer(agent, held, Choice({"plan": "change", "text": " ".join(text.split())}))
                 return Sent(v=self._version(), queued=False)
             if held is not None:
-                rules = harnesses.get(held.get("harness"))
+                rules = harnesses.get(held.harness)
                 raise Refused(f"{rules.label if rules else 'It'} is asking a question in the terminal. Answer it there "
                               "or press Esc to stop the turn.")
             got = started.send(agent, text, cols, rows, fullscreen, cid)
@@ -129,15 +130,16 @@ class AgentsCalls:
         Refused once that is no longer open. Typed into the platform's terminal for it, with its dialog's keys
         (sessions.py's `answer`)."""
         row = view_agents.session(self.parts.sessions, agent)
-        ask = None
+        said = None
         if ask_id:
             shown = view_status.shown_ask(row.now.shown if row.now is not None else None, row.agent.harness)
-            ask = shown if shown and shown["id"] == ask_id else \
+            said = shown if shown and shown["id"] == ask_id else \
                 view_status.asking_of(row.agent.group, agent, row.agent.cwd, self.parts.follower)
-        if not ask or (ask.get("id") or ask.get("call")) != ask_id:
+        ask = Asked.of(said) if said else None        # (typed here, at AgentAPI's edge: the wire's its id and a choice)
+        if ask is None or ask.names != ask_id:
             raise Refused("that question is no longer open")
         with _refused():
-            self.parts.sessions.answer(agent, ask, choice if isinstance(choice, dict) else {})
+            self.parts.sessions.answer(agent, ask, Choice.of(choice))
         return self._version()
 
     def discard(self, agent: AgentId) -> Version:

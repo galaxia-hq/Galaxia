@@ -20,7 +20,7 @@ pages are sent patches (stage 6). Each answers what JSON holds: nothing live -- 
                              the agents' part of the home as a page shows it without a server
 """
 
-from typing import Any, Dict, Iterator, Optional, Sequence
+from typing import Any, Callable, Dict, Iterator, Optional, Sequence
 
 from galaxia.agents.model import status as status_words
 from galaxia.agents.runtime import launch
@@ -33,6 +33,7 @@ from .parts import AgentParts
 
 class LifecycleCalls:
     parts: AgentParts
+    _given: Callable[[], Any]                               # LocalAgentAPI's
 
     def rings(self, since: Optional[Version] = None) -> Iterator[Ring]:
         """The agent layer's hub's changes after version `since` (None: from now on), each as it comes, until it shuts

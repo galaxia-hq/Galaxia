@@ -20,6 +20,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.harnesses import AnswerError, Codex  # noqa: E402
+import typed_asks  # noqa: E402
 from galaxia.agents.harnesses.claude import ClaudeCode  # noqa: E402
 from galaxia.agents.harnesses.codex.terminal import approval_shown  # noqa: E402
 from galaxia.agents.harnesses.base import AT_DENY, HOOK_PATH, permission_summary  # noqa: E402
@@ -319,11 +320,11 @@ class ViewTest(GathererBase):
 
     def test_the_answer_s_keys_and_words(self):
         ask = {"kind": "permission", "harness": "claude", "id": "permission:x"}
-        self.assertEqual(answers.keys(ask, {"allow": False, "text": "not now"}), [UP, AT_DENY, TAB, "not now", ENTER])
-        self.assertEqual(answers.keys(ask, {"allow": False}, dialog()), [DOWN, DOWN, AT_DENY, ENTER])
-        self.assertEqual((answers.summary(ask, {"allow": True}), answers.expected(ask, {"allow": True})), ("Allowed", []))
+        self.assertEqual(typed_asks.keys(ask, {"allow": False, "text": "not now"}), [UP, AT_DENY, TAB, "not now", ENTER])
+        self.assertEqual(typed_asks.keys(ask, {"allow": False}, dialog()), [DOWN, DOWN, AT_DENY, ENTER])
+        self.assertEqual((typed_asks.summary(ask, {"allow": True}), typed_asks.expected(ask, {"allow": True})), ("Allowed", []))
         with self.assertRaises(AnswerError):
-            answers.expected(ask, {})
+            typed_asks.expected(ask, {})
 
     def test_a_dialog_no_hook_reported_once_shown_a_moment(self):
         shown = {**dialog(), "since": 100.0}
@@ -383,7 +384,7 @@ class TypedTest(SessionsBase):
     def test_allowed_then_its_dialog_seen_closed(self):
         sid = self.started()
         with self.screens(dialog(), dialog(), None):                  # asking; the keys not taken yet; closed
-            sent = self.s.answer(sid, self.ask(), {"allow": True})
+            sent = typed_asks.answer(self.s, sid, self.ask(), {"allow": True})
             self.assertEqual((sent.call, sent.summary, sent.expect), ("permission:k1", "Allowed", []))
             self.until(lambda: self.typed() == "1")
             self.until(lambda: self.session(sid)["answer"].get("closed"))
@@ -391,7 +392,7 @@ class TypedTest(SessionsBase):
     def test_denied_with_why_its_cursor_moved_to_no_and_checked(self):
         sid = self.started()
         with self.screens(dialog(), dialog(cursor=2)):
-            self.s.answer(sid, self.ask(), {"allow": False, "text": "use echo"})
+            typed_asks.answer(self.s, sid, self.ask(), {"allow": False, "text": "use echo"})
             self.until(lambda: self.typed() == DOWN + DOWN + TAB + "use echo" + ENTER)
             time.sleep(0.4)
             self.assertNotIn("closed", self.session(sid)["answer"])            # its dialog still shown: not settled here
@@ -400,13 +401,13 @@ class TypedTest(SessionsBase):
         """An ask that wants a person's no opens on No: Up from it would pick the option above."""
         sid = self.started()
         with self.screens(dialog(cursor=2)):
-            self.s.answer(sid, self.ask(), {"allow": False})
+            typed_asks.answer(self.s, sid, self.ask(), {"allow": False})
             self.until(lambda: self.typed() == ENTER)
 
     def test_its_cursor_not_on_no_nothing_more_typed(self):
         sid = self.started()
         with self.screens(dialog(), dialog(cursor=1)), mock.patch.object(terminal, "DENY_SECONDS", 0.3):
-            self.s.answer(sid, self.ask(), {"allow": False})
+            typed_asks.answer(self.s, sid, self.ask(), {"allow": False})
             self.until(lambda: self.typed() == DOWN + DOWN)
             time.sleep(0.8)
             self.assertEqual(self.typed(), DOWN + DOWN)                 # no Enter where the cursor isn't on No
@@ -415,15 +416,15 @@ class TypedTest(SessionsBase):
         sid = self.started()
         with self.screens(None):
             with self.assertRaisesRegex(sessions.SessionError, "doesn't show the question"):
-                self.s.answer(sid, self.ask(), {"allow": True})
+                typed_asks.answer(self.s, sid, self.ask(), {"allow": True})
         with self.screens(dialog()):
             with self.assertRaisesRegex(sessions.SessionError, "no longer shows this question"):
-                self.s.answer(sid, self.ask(at=time.time() - 60), {"allow": True})
+                typed_asks.answer(self.s, sid, self.ask(at=time.time() - 60), {"allow": True})
             with self.assertRaises(answers.AnswerError):
-                self.s.answer(sid, self.ask(), {"allow": "yes"})
+                typed_asks.answer(self.s, sid, self.ask(), {"allow": "yes"})
         with self.screens(dialog(options=("Always", "No"))):
             with self.assertRaisesRegex(answers.AnswerError, "not Yes"):
-                self.s.answer(sid, self.ask(), {"allow": True})
+                typed_asks.answer(self.s, sid, self.ask(), {"allow": True})
         self.assertEqual(self.typed(), "")
 
 

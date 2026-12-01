@@ -23,6 +23,7 @@ from galaxia.agents.view import status as view_status
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.runtime.drivers import terminal  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
+import typed_asks  # noqa: E402
 from session_rows import listed, listed_all  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "galaxia", "agents", "harnesses")
@@ -222,7 +223,7 @@ class PickTest(SessionsBase):
     def test_its_cursor_moved_seen_there_then_enter(self):
         sid = self.started()
         with self.screens(menu(), menu(cursor=1)):
-            sent = self.s.answer(sid, self.ask(), {"pick": 1})
+            sent = typed_asks.answer(self.s, sid, self.ask(), {"pick": 1})
             self.assertEqual((sent.call, sent.summary), (self.ask()["id"], "Skip"))
             self.until(lambda: self.typed() == [DOWN, ENTER])
         self.assertFalse(self.term(sid).restart)
@@ -230,7 +231,7 @@ class PickTest(SessionsBase):
     def test_no_enter_where_its_cursor_is_not_on_it(self):
         sid = self.started()
         with self.screens(menu(), menu(cursor=0)), mock.patch.object(terminal, "DENY_SECONDS", 0.3):
-            self.s.answer(sid, self.ask(), {"pick": 2})
+            typed_asks.answer(self.s, sid, self.ask(), {"pick": 2})
             self.until(lambda: len(self.typed()) == 2)
             time.sleep(0.8)
             self.assertEqual(self.typed(), [DOWN, DOWN])
@@ -239,18 +240,18 @@ class PickTest(SessionsBase):
         sid = self.started()
         with self.screens(None):
             with self.assertRaisesRegex(sessions.SessionError, "no longer shows"):
-                self.s.answer(sid, self.ask(), {"pick": 1})
+                typed_asks.answer(self.s, sid, self.ask(), {"pick": 1})
         with self.screens(dict(menu(), title="Folder access")):
             with self.assertRaisesRegex(sessions.SessionError, "no longer shows"):
-                self.s.answer(sid, self.ask(), {"pick": 1})
+                typed_asks.answer(self.s, sid, self.ask(), {"pick": 1})
         with self.screens(menu()):
             with self.assertRaises(AnswerError):
-                self.s.answer(sid, self.ask(), {"pick": 7})
+                typed_asks.answer(self.s, sid, self.ask(), {"pick": 7})
             self.term(sid).typed = time.time()
             with self.assertRaisesRegex(sessions.SessionError, "typed in the terminal"):
-                self.s.answer(sid, self.ask(), {"pick": 1})
+                typed_asks.answer(self.s, sid, self.ask(), {"pick": 1})
         with self.assertRaisesRegex(sessions.SessionError, "doesn't run"):
-            self.s.answer("nope", self.ask(), {"pick": 1})
+            typed_asks.answer(self.s, "nope", self.ask(), {"pick": 1})
         self.assertEqual(self.typed(), [])
 
     def test_an_update_that_ends_it_has_it_started_again_with_its_message(self):
@@ -258,7 +259,7 @@ class PickTest(SessionsBase):
         first = [x["argv"] for x in self.logged() if "argv" in x]
         self.assertEqual(first[0][-2:], ["--", "fix the tests"])
         with self.screens(menu(), menu()):
-            self.s.answer(sid, self.ask(at=time.time()), {"pick": 0})
+            typed_asks.answer(self.s, sid, self.ask(at=time.time()), {"pick": 0})
             self.until(lambda: self.typed() == [ENTER])
         t = self.term(sid)
         self.assertTrue(t.restart)

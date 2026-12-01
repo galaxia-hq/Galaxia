@@ -90,10 +90,13 @@ def record(group: Optional[str], channel: Optional[str], events: List[Dict[str, 
               flush=True)
         return False
 
+    def then(rows: List[Optional[int]], error: Optional[BaseException]) -> None:
+        if failed(error):
+            _later(ask)
+
     def ask() -> None:
         try:
-            writer.put(galaxia, lambda: store_groups.runs_under(group), events, {"channel": channel},
-                       then=lambda rows, error: failed(error) and _later(ask))
+            writer.put(galaxia, lambda: store_groups.runs_under(group), events, {"channel": channel}, then=then)
         except ValueError as exc:
             failed(exc)
 

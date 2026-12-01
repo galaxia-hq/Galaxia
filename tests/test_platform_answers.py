@@ -29,6 +29,7 @@ from galaxia.agents.runtime import answers, sessions  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.model.agent import Agent, Answered, Listed, Running  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
+import typed_asks  # noqa: E402
 
 
 def question(text, labels, multi=False, header=None):
@@ -52,34 +53,34 @@ class KeysTest(unittest.TestCase):
     """The keys, as typed live into Claude Code 2.1.310's dialog -- and what it then told its model."""
 
     def test_a_question_answered_by_its_option_s_number(self):
-        self.assertEqual(answers.keys(ask(COLOR), {"answers": [{"options": [1]}]}), ["2"])
-        self.assertEqual(answers.expected(ask(COLOR), {"answers": [{"options": [1]}]}), ['"Which color?"="Blue"'])
+        self.assertEqual(typed_asks.keys(ask(COLOR), {"answers": [{"options": [1]}]}), ["2"])
+        self.assertEqual(typed_asks.expected(ask(COLOR), {"answers": [{"options": [1]}]}), ['"Which color?"="Blue"'])
 
     def test_one_s_own_words_follow_the_options(self):
         choice = {"answers": [{"text": " Teal please "}]}
-        self.assertEqual(answers.keys(ask(COLOR), choice), ["4", "Teal please", "\r"])     # "4. Type something."
-        self.assertEqual(answers.expected(ask(COLOR), choice), ['"Which color?"="Teal please"'])
+        self.assertEqual(typed_asks.keys(ask(COLOR), choice), ["4", "Teal please", "\r"])     # "4. Type something."
+        self.assertEqual(typed_asks.expected(ask(COLOR), choice), ['"Which color?"="Teal please"'])
 
     def test_a_multiselect_question_is_ticked_then_left_then_submitted(self):
         choice = {"answers": [{"options": [2, 1]}]}
-        self.assertEqual(answers.keys(ask(PETS), choice), ["2", "3", "\t", "1"])          # on to the review, submitted
-        self.assertEqual(answers.expected(ask(PETS), choice), ['"Which pets?"="Dog, Fish"'])
+        self.assertEqual(typed_asks.keys(ask(PETS), choice), ["2", "3", "\t", "1"])          # on to the review, submitted
+        self.assertEqual(typed_asks.expected(ask(PETS), choice), ['"Which pets?"="Dog, Fish"'])
 
     def test_several_questions_end_on_the_review_s_submit(self):
         choice = {"answers": [{"text": "Teal please"}, {"options": [1]}, {"options": [0, 2]}]}
-        self.assertEqual(answers.keys(ask(COLOR, SIZE, PETS), choice), ["4", "Teal please", "\r", "2", "1", "3", "\t", "1"])
-        self.assertEqual(answers.expected(ask(COLOR, SIZE, PETS), choice),
+        self.assertEqual(typed_asks.keys(ask(COLOR, SIZE, PETS), choice), ["4", "Teal please", "\r", "2", "1", "3", "\t", "1"])
+        self.assertEqual(typed_asks.expected(ask(COLOR, SIZE, PETS), choice),
                          ['"Which color?"="Teal please"', '"Which size?"="Large"', '"Which pets?"="Cat, Fish"'])
-        self.assertEqual(answers.summary(ask(COLOR, SIZE, PETS), choice),
+        self.assertEqual(typed_asks.summary(ask(COLOR, SIZE, PETS), choice),
                          "Which color? → Teal please · Which size? → Large · Which pets? → Cat, Fish")
-        self.assertEqual(answers.keys(ask(PETS, SIZE), {"answers": [{"options": [0]}, {"options": [0]}]}), ["1", "\t", "1", "1"])
+        self.assertEqual(typed_asks.keys(ask(PETS, SIZE), {"answers": [{"options": [0]}, {"options": [0]}]}), ["1", "\t", "1", "1"])
 
     def test_a_plan_approved_or_sent_back(self):
-        self.assertEqual(answers.keys(PLAN, {"plan": "auto"}), ["1"])
-        self.assertEqual(answers.keys(PLAN, {"plan": "manual"}), ["2"])
-        self.assertEqual(answers.keys(PLAN, {"plan": "change", "text": "Say bye"}), ["3", "Say bye", "\r"])
-        self.assertEqual(answers.expected(PLAN, {"plan": "manual"}), [PLAN_APPROVED])
-        self.assertEqual(answers.expected(PLAN, {"plan": "change", "text": "Say bye"}), ["Say bye"])
+        self.assertEqual(typed_asks.keys(PLAN, {"plan": "auto"}), ["1"])
+        self.assertEqual(typed_asks.keys(PLAN, {"plan": "manual"}), ["2"])
+        self.assertEqual(typed_asks.keys(PLAN, {"plan": "change", "text": "Say bye"}), ["3", "Say bye", "\r"])
+        self.assertEqual(typed_asks.expected(PLAN, {"plan": "manual"}), [PLAN_APPROVED])
+        self.assertEqual(typed_asks.expected(PLAN, {"plan": "change", "text": "Say bye"}), ["Say bye"])
 
     def test_a_choice_that_does_not_answer_is_refused(self):
         for a, choice in ((ask(COLOR, SIZE), {"answers": [{"options": [0]}]}),          # one answer for two
@@ -91,7 +92,7 @@ class KeysTest(unittest.TestCase):
                           (ask(COLOR), {"answers": [{"options": [0], "text": "and"}]}),
                           (PLAN, {"plan": "yes"}), (PLAN, {"plan": "change", "text": " "})):
             with self.assertRaises(answers.AnswerError, msg=choice):
-                answers.keys(a, choice)
+                typed_asks.keys(a, choice)
 
     def test_recorded_when_the_result_holds_every_answer(self):
         expect = ['"Which color?"="Blue"', '"Which pets?"="Cat, Fish"']
@@ -286,7 +287,7 @@ class RecordedTest(GathererBase):
     def test_recorded_once_the_result_comes_and_only_if_it_holds_the_answer(self):
         a = ask(COLOR, PETS)
         choice = {"answers": [{"options": [1]}, {"options": [0, 2]}]}
-        sent = {"call": "t1", "summary": answers.summary(a, choice), "expect": answers.expected(a, choice), "at": time.time()}
+        sent = {"call": "t1", "summary": typed_asks.summary(a, choice), "expect": typed_asks.expected(a, choice), "at": time.time()}
         self.add([call("t1", "AskUserQuestion", {"questions": a["questions"]})])
         self.assertIsNone(self.actor(sent)["answer"]["recorded"])                        # no result yet
         result = 'Your questions have been answered: "Which color?"="Blue", "Which pets?"="Cat". You can now continue.'
@@ -399,7 +400,7 @@ class TypedTest(SessionsBase):
     def test_each_key_on_its_own_and_the_answer_kept(self):
         sid = self.started()
         a = dict(ask(COLOR, PETS), at=time.time())                                       # asked in this terminal
-        sent = self.s.answer(sid, a, {"answers": [{"options": [1]}, {"options": [0, 2]}]})
+        sent = typed_asks.answer(self.s, sid, a, {"answers": [{"options": [1]}, {"options": [0, 2]}]})
         self.assertEqual((sent.call, sent.expect), ("toolu_1", ['"Which color?"="Blue"', '"Which pets?"="Cat, Fish"']))
         self.until(lambda: len(self.typed()) == 5)
         self.assertEqual(self.typed(), ["2", "1", "3", "\t", "1"])                       # five reads: one key each
@@ -414,22 +415,22 @@ class TypedTest(SessionsBase):
         self.s.type(sid, "\x1b[B")                                                        # Down, in the dialog
         self.assertGreater(self.session(sid)["typed"], a["at"])
         with self.assertRaisesRegex(sessions.SessionError, "typed in the terminal since the question appeared"):
-            self.s.answer(sid, a, {"answers": [{"options": [0]}]})
-        self.s.answer(sid, dict(a, at=time.time() + 1), {"answers": [{"options": [0]}]})   # asked after it: answered
+            typed_asks.answer(self.s, sid, a, {"answers": [{"options": [0]}]})
+        typed_asks.answer(self.s, sid, dict(a, at=time.time() + 1), {"answers": [{"options": [0]}]})   # asked after it: answered
 
     def test_refused_where_its_terminal_opened_after_it_asked(self):
         """Claude Code resumed keeps no question left unanswered: no dialog to type the keys into."""
         sid = self.started()
         with self.assertRaisesRegex(sessions.SessionError, "no longer shows this question"):
-            self.s.answer(sid, dict(ask(COLOR), at=time.time() - 60), {"answers": [{"options": [0]}]})
+            typed_asks.answer(self.s, sid, dict(ask(COLOR), at=time.time() - 60), {"answers": [{"options": [0]}]})
         self.assertEqual(self.typed(), [])
-        self.s.answer(sid, dict(ask(COLOR), at=time.time()), {"answers": [{"options": [0]}]})   # asked since: answered
+        typed_asks.answer(self.s, sid, dict(ask(COLOR), at=time.time()), {"answers": [{"options": [0]}]})   # asked since: answered
         self.until(lambda: self.typed() == ["1"])
 
     def test_no_terminal_here_no_answer(self):
         sid = self.s.create("g", self.work).id
         with self.assertRaisesRegex(sessions.SessionError, "doesn't run this session's terminal"):
-            self.s.answer(sid, ask(COLOR), {"answers": [{"options": [0]}]})
+            typed_asks.answer(self.s, sid, ask(COLOR), {"answers": [{"options": [0]}]})
 
 
 @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")

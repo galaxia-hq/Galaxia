@@ -5,6 +5,7 @@ application's side, AgentAPI's own (application.py)."""
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
+from galaxia.agents.model.ask import Asked
 from galaxia.agents.model.ports import Application, NoApplication
 
 
@@ -15,7 +16,7 @@ class AgentParts:
     coordination: Any = None                                # galaxia.agents.coordination.coordination.Coordination
     known: Any = None                               # galaxia.agents.view.home.Kept
     calls: Any = None                               # the Server's call log (`_Calls`)
-    dialog: Optional[Callable[[str], Optional[dict]]] = None   # what a session's terminal asks now; None: agents.py's
+    dialog: Optional[Callable[[str], Optional[Asked]]] = None   # what a session's terminal asks now; None: agents.py's
     live_updates: bool = False                      # following ag's notifications (a served platform)
     listener: Any = None                            # galaxia.agents.view.feed.Listener, once watching (lifecycle.py)
     log_follower: Any = None                        # galaxia.agents.view.feed.LogFollower, once watching (lifecycle.py)

@@ -38,7 +38,7 @@ def main() -> int:
             why = json.load(res).get("deny")
     except Exception:  # noqa: BLE001 - the edit is not held up by the hook's own trouble
         return 0
-    if why:
+    if why and rules is not None:
         print(rules.guard_refusal(why))
     return 0
 

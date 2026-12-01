@@ -20,7 +20,7 @@ Standard library only."""
 import os
 import tomllib
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 PATH_ENV = "AG_APPS_PATH"
 FIRST_PARTY_ENV = "GALAXIA_FIRST_PARTY_APPS"
@@ -54,7 +54,8 @@ class Source:
             return "it outputs events but does not ask the `context` capability"
         if self.texts and not caps.get("transcript"):
             return "it asks `texts` but not the `transcript` capability"
-        reads = caps.get("reads") if isinstance(caps.get("reads"), list) else []
+        listed: Any = caps.get("reads")
+        reads: List[Any] = listed if isinstance(listed, list) else []
         missing = [t for t in self.watches if t not in reads]
         if missing:
             return f"it watches {', '.join(missing)}, which its `reads` capability does not name"
@@ -88,7 +89,8 @@ def read(folder: str) -> Optional[Source]:
     table = data.get(TABLE)
     if not isinstance(table, dict) or not isinstance(data.get("name"), str):
         return None
-    caps = data.get("capabilities") if isinstance(data.get("capabilities"), dict) else {}
+    given: Any = data.get("capabilities")
+    caps: Dict[str, object] = given if isinstance(given, dict) else {}
     first = _first_party(folder)
     return Source(name=data["name"], folder=os.path.abspath(folder), entry=str(table.get("entry") or ""),
                   outputs=_strings(table.get("outputs")), before_call=bool(table.get("before_call", True)),

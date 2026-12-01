@@ -6,6 +6,8 @@ to its log (sessions.py's `log_path`).
 
     HeadlessAgent    one session's running process, and what waits for it: started (`start`), given a message (`give`,
                      `give_last`), read for its events as its harness reads them (`events`), and ended
+    Process          what it uses of its process: subprocess.Popen's, with pipes (`start`), or the supervisor's
+                     (drivers/held.py's HeldProc) -- one Protocol for both
 
 Its runner (runner.py) decides what each event means for the session: a turn's end, the next message, its end.
 """
@@ -14,15 +16,80 @@ import json
 import subprocess
 import threading
 import time
-from typing import Iterator, List, Optional
+from typing import IO, Any, Dict, Iterator, List, Optional, Protocol, cast
 
 from galaxia.utils.processes import end_group
+
+
+class Input(Protocol):
+    """A process's stdin, as the driver writes it: text."""
+
+    def write(self, text: str, /) -> int: ...
+
+    def flush(self) -> None: ...
+
+    def close(self) -> None: ...
+
+
+class Output(Protocol):
+    """A process's stdout, as the driver reads it: its lines, as text."""
+
+    def __iter__(self) -> Iterator[str]: ...
+
+    def close(self) -> None: ...
+
+
+class Process(Protocol):
+    """What the driver uses of its agent's process (module doc): its pid, its stdin and stdout (each there: started
+    with pipes), whether and how it ended."""
+
+    @property
+    def pid(self) -> int: ...
+
+    @property
+    def stdin(self) -> Input: ...
+
+    @property
+    def stdout(self) -> Output: ...
+
+    def poll(self) -> Optional[int]: ...
+
+    def wait(self, timeout: Optional[float] = None) -> int: ...
+
+    def terminate(self) -> None: ...
+
+    def kill(self) -> None: ...
+
+
+class _Piped:
+    """A Popen started with pipes (`start`), as a Process: its stdin and stdout there."""
+
+    def __init__(self, proc: "subprocess.Popen[str]"):
+        self.proc = proc
+        self.stdin: IO[str] = cast(IO[str], proc.stdin)
+        self.stdout: IO[str] = cast(IO[str], proc.stdout)
+
+    @property
+    def pid(self) -> int:
+        return self.proc.pid
+
+    def poll(self) -> Optional[int]:
+        return self.proc.poll()
+
+    def wait(self, timeout: Optional[float] = None) -> int:
+        return self.proc.wait(timeout)
+
+    def terminate(self) -> None:
+        self.proc.terminate()
+
+    def kill(self) -> None:
+        self.proc.kill()
 
 
 class HeadlessAgent:
     """One session's running process and what waits for it."""
 
-    def __init__(self, proc: subprocess.Popen, log):
+    def __init__(self, proc: Process, log: Any):
         self.proc, self.log = proc, log
         self.since = time.time()        # when it started: what Claude Code started in the background before was not its
         self.busy = False               # a turn was sent and its result has not come back
@@ -34,13 +101,14 @@ class HeadlessAgent:
         self.reader: Optional[threading.Thread] = None
 
     @classmethod
-    def start(cls, argv: List[str], cwd: str, env: dict, log, keep_fd: Optional[int] = None) -> "HeadlessAgent":
+    def start(cls, argv: List[str], cwd: str, env: Dict[str, str], log: Any,
+              keep_fd: Optional[int] = None) -> "HeadlessAgent":
         """`argv` run in `cwd`, in a process group of its own: its stdin and stdout pipes, its stderr `log`, `keep_fd`
         left open in it (drivers/later.py's: what it is launched by). OSError where it cannot be."""
         proc = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
                                 text=True, bufsize=1, start_new_session=True,
                                 pass_fds=() if keep_fd is None else (keep_fd,))
-        return cls(proc, log)
+        return cls(_Piped(proc), log)
 
     @property
     def pid(self) -> int:
@@ -76,7 +144,7 @@ class HeadlessAgent:
         except OSError:
             pass
 
-    def events(self, harness) -> Iterator[dict]:
+    def events(self, harness: Any) -> Iterator[Dict[str, Any]]:
         """What it prints, until it exits: each line logged, and each that is JSON read as `harness` (harness_kit's)
         reads it (`headless_event`: a turn's end, an error, its harness's own id for the session) -- {} where it says
         nothing of it. Its reader's."""

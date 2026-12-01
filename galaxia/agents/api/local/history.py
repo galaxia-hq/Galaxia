@@ -84,7 +84,7 @@ class HistoryCalls:
                  agent: Optional[str] = None) -> str:
         """jobs.complete: the group's model asked, in the background, for what `instruction` says of `prompt`: the
         job's id (`job` answers what it is given, and once it is over, its answer)."""
-        return jobs.complete(group, prompt, instruction, purpose, agent)["id"]
+        return jobs.complete(group, prompt, instruction, purpose, agent).id
 
     def save_for_harness(self, kind: str, made: Dict[str, Any], target: str, *, directory: str = "",
                          harness: Optional[str] = None, version: str = "") -> Dict[str, Any]:
@@ -119,7 +119,7 @@ class HistoryCalls:
         got = jobs.job(job_id, wait)
         if got is None:
             raise NotFound(f"no job {job_id}")
-        return got
+        return got.to_dict()
 
     def stop_job(self, job_id: str) -> None:
         """A `complete` job's process stopped, if it runs: its answer says so ("stopped")."""

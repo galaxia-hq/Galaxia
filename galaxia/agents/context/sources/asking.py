@@ -95,16 +95,19 @@ class Link:
         with self.lock:
             if self.sock is None:
                 self._open()
+            sock = self.sock
+            if sock is None:
+                raise OSError("no connection to the source")
             self.n += 1
             rid = self.n
             data = (json.dumps({"id": rid, "op": op, **args}, ensure_ascii=False, default=str) + "\n").encode("utf-8")
             self.waiting[rid] = (time.time(), done)
             try:
-                self.sock.sendall(data)
+                sock.sendall(data)
             except OSError:
                 self.waiting.pop(rid, None)
                 try:
-                    self.sock.close()
+                    sock.close()
                 finally:
                     self.sock = None
                 raise
@@ -122,7 +125,7 @@ class _Asked:
         self.answer: Optional[dict] = None
         self.took = 0.0
         self.state = WAITING if waited else LATE
-        self.since = None
+        self.since: Optional[float] = None
 
 
 class Asker:
@@ -138,7 +141,7 @@ class Asker:
         self.checked = 0.0
         self.records: Dict[str, dict] = {}               # each running source's record (its host's)
         self.sources: Dict[str, found.Source] = {}
-        self.configs: Dict[str, dict] = {}
+        self.configs: Dict[str, Optional[dict]] = {}
         self.later: "queue.Queue[_Asked]" = queue.Queue()   # late answers, stored in order by one thread
         threading.Thread(target=self._storing, name="source-late", daemon=True).start()
 
@@ -301,7 +304,7 @@ def insert(manager, conn, group: str, source: found.Source, events: List[dict],
     stored, last = 0, None
     for e in events:
         t = types.get(str(e.get("type") or ""))
-        if t is None or t.name not in source.outputs:
+        if t is None or t.id is None or t.name not in source.outputs:
             log(group, f"source {source.name}: an event of type {e.get('type')!r}, which "
                           + ("it does not declare" if t is not None else "the group does not have") + "; dropped")
             continue

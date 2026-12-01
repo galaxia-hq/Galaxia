@@ -155,10 +155,11 @@ class PlatformTest(unittest.TestCase):
 
     def test_what_it_asks_is_answered_by_its_own_dialog(self):
         from galaxia.agents.view import status as view_status
-        from galaxia.agents.runtime import answers
+        from galaxia.agents.runtime import answers  # noqa: F401
+        import typed_asks
         ask = view_status.ask_view({"kind": "question", "call": "c", **AGY.read(AGY.items([ASK]))[0].tool.ask}, "antigravity")
         self.assertEqual(ask["harness"], "antigravity")
-        self.assertEqual(answers.expected(ask, {"answers": [{"options": [1]}, {"options": [0]}]}),
+        self.assertEqual(typed_asks.expected(ask, {"answers": [{"options": [1]}, {"options": [0]}]}),
                          ["A1: Blue", "A2: (Recommended) Cat"])
         self.assertFalse(harnesses.get("antigravity").record_ends_turns)   # its record's stops read as Claude Code's
 

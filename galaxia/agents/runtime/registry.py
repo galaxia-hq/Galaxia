@@ -17,12 +17,13 @@ import sys
 import threading
 import time
 import uuid
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Literal, Optional, overload
 
 from galaxia.agents import harnesses
 from galaxia.agents.model import roles
 from galaxia.agents.model.ports import NO_CONTRIBUTIONS, ContributionsProvider
 from galaxia.agents.model.agent import NOTHING_RUNNING, Agent, Answered, Listed, Running, SentMessage
+from galaxia.agents.model.ask import Asked, Choice
 from galaxia.agents.runtime import actions, facts, launch, sessions
 from galaxia.agents.runtime.drivers import held
 from galaxia.agents.runtime.drivers.terminal import STOP_KEYS
@@ -64,12 +65,18 @@ class Sessions:
         self.stopped_at_start, known = agents.left_running(self.held)
         for sid in [sid for sid in self.held if sid not in known]:
             for listing in self.held.pop(sid):           # no session of the table: nothing to take back
-                held.let_go(listing["name"])
+                held.let_go(listing.name)
         # this Python's own ag, asked once (a process of its own, about 0.25 s): ahead of what needs it first -- an
         # agent's environment, its start -- not on it
         threading.Thread(target=launch.own_ag, name="own-ag", daemon=True).start()
 
     # -- the runners
+
+    @overload
+    def _runner(self, session_id: str, make: Literal[True] = True) -> Runner: ...
+
+    @overload
+    def _runner(self, session_id: str, make: bool) -> Optional[Runner]: ...
 
     def _runner(self, session_id: str, make: bool = True) -> Optional[Runner]:
         """The session's runner; made now, with `make`, if it has none."""
@@ -411,7 +418,7 @@ class Sessions:
                 typed.append(runner.session_id)
         return typed
 
-    def answer(self, session_id: str, ask: Dict[str, Any], choice: Dict[str, Any]) -> Answered:
+    def answer(self, session_id: str, ask: Asked, choice: Choice) -> Answered:
         """What the session's terminal asks (the view's `asking_of`: a question, a plan to approve, a permission) answered
         with `choice` (answers.py): its keys typed into the terminal one at a time, ANSWER_GAP apart, as if picked
         there. Refused where the platform has no terminal for the session, or where something was typed into
@@ -421,7 +428,7 @@ class Sessions:
         (its driver's `dialog`: the keys would go into its message box); once its keys are in, its dialog closing is
         what settles it here (`watch_closing`). -> the answer, as `list` then has it: {call (what it answered: the view's
         `id`), summary, expect (what the harness's result for the call will hold), at}. A dialog only its screen shows
-        (sessions.py's DIALOG): one of its options picked."""
+        (the model's ask.py DIALOG): one of its options picked."""
         runner = self._runner(session_id, make=False)
         if runner is None:
             raise SessionError("the platform doesn't run this session's terminal. Answer it in the terminal that does.")
@@ -435,17 +442,16 @@ class Sessions:
         older one ending as the newest started -- let go of. -> the sessions taken back."""
         taken = []
         for sid, listings in list(self.held.items()):
-            newest, *older = sorted(listings, key=lambda p: (p.get("state") == "running", p.get("started") or 0),
-                                    reverse=True)
+            newest, *older = sorted(listings, key=lambda p: (p.state == "running", p.started), reverse=True)
             for listing in older:
-                held.let_go(listing["name"])
+                held.let_go(listing.name)
             try:
                 self._runner(sid).reattach(newest)
                 taken.append(sid)
             except Exception as exc:  # noqa: BLE001 - one not taken back is let go of; the rest go on
                 print(f"agent service: session {sid} not taken back ({exc!r}): its process let go of", file=sys.stderr,
                       flush=True)
-                held.let_go(newest["name"])
+                held.let_go(newest.name)
         self.held = {}
         return taken
 

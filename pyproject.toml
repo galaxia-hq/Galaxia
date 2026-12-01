@@ -55,9 +55,17 @@ ag = "ag.cli.main:main"                  # run a harness with the context manage
 # with the `dev` extra's pyright: each part once it passes domain types alone, `strict` where the part allows (the
 # rest: pyright's standard checks). A part's exceptions are said in its files (`# pyright: ...`).
 pythonVersion = "3.11"
-include = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state"]
+include = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state",
+           "galaxia/agents/runtime", "galaxia/agents/context", "galaxia/agents/api/local", "galaxia/agents/service.py"]
 strict = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state"]
 extraPaths = ["application_layer/interface", "application_layer/sdk"]
+
+[tool.galaxia.types.standard]
+# The parts [tool.pyright] checks with its standard checks, not strict: each with why (tests/test_types.py).
+"galaxia/agents/runtime" = "its harnesses' answers (answer_keys, headless_event, the dialogs its screens show) and the supervisor's listings come as JSON objects, read where they are used"
+"galaxia/agents/context" = "ag's interface (its Event, EventType, its store's operations) and the context sources' JSON protocol are untyped"
+"galaxia/agents/api/local" = "it answers the view's reads, which are dicts until the view's read models (phase 4's plan) type them"
+"galaxia/agents/service.py" = "the wire's links and calls are JSON objects, typed at AgentAPI's edge by its declarations"
 
 [tool.setuptools.packages.find]
 # galaxia_interface, the contract between Galaxia and its apps, and galaxia_app, the library apps are written with, are

@@ -53,9 +53,14 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Any, Dict, List, Optional, Tuple
+import io
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple
 
 from galaxia.utils.processes import running
+
+if TYPE_CHECKING:
+    from galaxia.agents.api import wire
+    from galaxia.agents.api.local import LocalAgentAPI
 
 LOCK_WAIT = 2.0             # how long a starting daemon tries for the home's lock (another may only be looking at it)
 STOPS_WITH_PLATFORM = "GALAXIA_DAEMON_STOPS_WITH_PLATFORM"   # the tests': "1", stopped with its last platform
@@ -73,10 +78,21 @@ class Connection:
     """One connection: its link, and what its application said of itself."""
 
     def __init__(self):
-        self.link = None
+        self._link: Optional["wire.Link"] = None
         self.pid: Optional[int] = None
-        self.services: set = set()                 # the services it registered: an application, if any
+        self.services: Set[str] = set()            # the services it registered: an application, if any
         self.url: Optional[str] = None             # where it serves (`serve_at`)
+
+    @property
+    def link(self) -> "wire.Link":
+        """Its link: set as it is made (`_greet`), before anything reads it."""
+        if self._link is None:
+            raise RuntimeError("a connection with no link yet")
+        return self._link
+
+    @link.setter
+    def link(self, link: "wire.Link") -> None:
+        self._link = link
 
 
 class Remote:
@@ -114,7 +130,7 @@ class Daemon:
         self.queued: List[Tuple[str, str, Dict[str, Any]]] = []   # call backs made while none was connected, in order
         self.last: Dict[Tuple[str, str, str], Any] = {}          # each read's last answer, by its arguments
         self.listed: Dict[str, float] = {}          # when each of the application's tool servers (by url) last listed
-        self.local = None
+        self.local: Optional["LocalAgentAPI"] = None
         self.listener: Optional[socket.socket] = None
         self.inode: Optional[int] = None
         self.lock_inode: Optional[int] = None       # its lock's, in the home: gone with the home, wherever its socket is
@@ -285,9 +301,12 @@ class Daemon:
     # -- the connections
 
     def _accept(self) -> None:
+        listener = self.listener
+        if listener is None:
+            return
         while not self.stopping.is_set():
             try:
-                sock, _ = self.listener.accept()
+                sock, _ = listener.accept()
             except OSError:
                 if self.stopping.is_set():
                     return
@@ -308,7 +327,7 @@ class Daemon:
             say(f"a connection said no hello: {exc}")
             return
         connection.pid = theirs.get("pid")
-        mine = wire.hello(side="agent layer", home=self.home, version=self.local._version(), started=self.started,
+        mine = wire.hello(side="agent layer", home=self.home, version=self._api()._version(), started=self.started,
                           supervised=self.supervisor is not None)
         why = wire.refusal(mine, theirs)
         if why:
@@ -320,7 +339,7 @@ class Daemon:
             link.close(why)
             return
         link.hello = theirs
-        connection.services = set(theirs.get("services") or ()) & set(callbacks.SERVICES)
+        connection.services = {str(s) for s in theirs.get("services") or ()} & set(callbacks.SERVICES)
         with self.lock:
             self.connections.append(connection)
         try:
@@ -363,7 +382,7 @@ class Daemon:
                     say(f"{service}.{call}, told as the application connected, was refused: {exc}")
             if told:
                 say(f"told the application the {told} call(s) back made while none was connected")
-                self.local.parts.hub.ring(None, what="list")       # its pages read their home again
+                self._api().parts.hub.ring(None, what="list")       # its pages read their home again
         self._platform_url()
         return True
 
@@ -391,6 +410,12 @@ class Daemon:
             say(f"no platform connected for {ALONE_GRACE:g}s ({STOPS_WITH_PLATFORM}): stopping")
             self.stopping.set()
 
+    def _api(self) -> "LocalAgentAPI":
+        """The agent layer it serves (made as it starts, before it listens)."""
+        if self.local is None:
+            raise RuntimeError("the agent layer is not made yet")
+        return self.local
+
     def _application(self) -> Optional[Connection]:
         """The newest application connected, its connection not ended."""
         with self.lock:
@@ -414,7 +439,7 @@ class Daemon:
                 with self.lock:
                     return len(self.connections)
             if call == "version":                   # the agent side's count of changes: how far its `rings` have gone
-                return self.local._version()
+                return self._api()._version()
             raise AgentAPIError(f"the daemon has no call {call!r}")
         if service != "agents":
             raise AgentAPIError(f"the daemon serves no service {service!r}")
@@ -635,7 +660,8 @@ def _log_to(path: str) -> None:
     os.dup2(fd, 2)
     os.close(fd)
     for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(line_buffering=True)
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(line_buffering=True)
 
 
 def main(argv: Optional[List[str]] = None) -> int:

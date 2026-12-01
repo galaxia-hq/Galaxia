@@ -13,6 +13,7 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from galaxia.agents.model.ask import Asked, Choice  # noqa: E402
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.claude import ClaudeCode  # noqa: E402
 from galaxia.agents.api import COORDINATOR, Harness, NotFound, Refused, Renamed, Sent, StartSpec, Started  # noqa: E402
@@ -109,15 +110,15 @@ class SendTest(AgentsBase):
 
     def test_while_its_terminal_asks_about_its_plan_the_message_is_what_to_change(self):
         sid = self.made()
-        self.asks[sid] = {"kind": "plan", "id": "p1", "harness": "codex"}
+        self.asks[sid] = Asked.of({"kind": "plan", "id": "p1", "harness": "codex"})
         with unittest.mock.patch.object(self.s, "answer") as answered:
             got = self.api.send(sid, "make step 2\nsay goodbye")
-        answered.assert_called_once_with(sid, self.asks[sid], {"plan": "change", "text": "make step 2 say goodbye"})
+        answered.assert_called_once_with(sid, self.asks[sid], Choice({"plan": "change", "text": "make step 2 say goodbye"}))
         self.assertEqual(got.queued, False)
 
     def test_refused_while_its_terminal_asks_a_question_or_with_nothing_to_send(self):
         sid = self.made()
-        self.asks[sid] = {"kind": "question", "id": "q1", "harness": "codex"}
+        self.asks[sid] = Asked.of({"kind": "question", "id": "q1", "harness": "codex"})
         with self.assertRaisesRegex(Refused, "Codex is asking a question in the terminal"):
             self.api.send(sid, "hi")
         del self.asks[sid]
@@ -151,7 +152,7 @@ class StopAnswerDiscardTest(AgentsBase):
         with unittest.mock.patch.object(view_status, 'asking_of', return_value=asked) as asking, \
                 unittest.mock.patch.object(self.s, "answer") as answered:
             self.assertIsInstance(self.api.answer(sid, "q1", {"answers": [{"text": "Mango"}]}), int)
-            answered.assert_called_once_with(sid, asked, {"answers": [{"text": "Mango"}]})
+            answered.assert_called_once_with(sid, Asked.of(asked), Choice({"answers": [{"text": "Mango"}]}))
             asking.assert_called_once_with("g", sid, self.work, None)     # (no follower: none watching)
             for other in ("q2", ""):
                 with self.assertRaisesRegex(Refused, "that question is no longer open"):
@@ -161,7 +162,7 @@ class StopAnswerDiscardTest(AgentsBase):
                 unittest.mock.patch.object(view_status, 'asking_of') as asking, \
                 unittest.mock.patch.object(self.s, "answer") as answered:
             self.api.answer(sid, "d1", {"pick": 1})
-        answered.assert_called_once_with(sid, shown, {"pick": 1})
+        answered.assert_called_once_with(sid, Asked.of(shown), Choice({"pick": 1}))
         asking.assert_not_called()
         with self.assertRaises(NotFound):
             self.api.answer("nope", "q1", {})

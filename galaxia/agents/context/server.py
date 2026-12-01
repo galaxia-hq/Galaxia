@@ -29,7 +29,7 @@ import signal
 import socket
 import sys
 import time
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 
 from galaxia.core import home as homes
 
@@ -147,10 +147,13 @@ class Worker:
             why = await self.start()
             if why:
                 return why
+        proc = self.proc
+        if proc is None or proc.stdin is None:
+            return f"the worker of group {self.group} did not start"
         self.pending[own] = (writer, theirs)
         try:
-            self.proc.stdin.write(line + b"\n")
-            await self.proc.stdin.drain()
+            proc.stdin.write(line + b"\n")
+            await proc.stdin.drain()
         except (BrokenPipeError, ConnectionResetError, RuntimeError) as exc:
             self.pending.pop(own, None)
             return f"the worker of group {self.group} is gone: {exc}"
@@ -176,7 +179,8 @@ class Worker:
                 answer = json.loads(line)
             except ValueError:
                 continue
-            writer, theirs = self.pending.pop(answer.get("id"), (None, None)) if isinstance(answer, dict) else (None, None)
+            said: Any = answer.get("id") if isinstance(answer, dict) else None
+            writer, theirs = self.pending.pop(said, (None, None)) if isinstance(answer, dict) else (None, None)
             if writer is not None:
                 self.router.write(writer, json.dumps(dict(answer, id=theirs), ensure_ascii=False).encode("utf-8"))
         code = await proc.wait()
@@ -191,7 +195,8 @@ class Worker:
         proc, self.proc = self.proc, None
         if proc is not None and proc.returncode is None:
             try:
-                proc.stdin.close()
+                if proc.stdin is not None:
+                    proc.stdin.close()
                 await asyncio.wait_for(proc.wait(), 10)
             except (asyncio.TimeoutError, OSError):
                 proc.kill()

@@ -36,6 +36,7 @@ from followed import Followed, schema as bare_db  # noqa: E402
 from galaxia.agents.harnesses.codex import record as codex_rules_record
 from galaxia.agents.harnesses.codex import transcript as codex_rules_transcript
 from test_platform_sessions import SessionsBase  # noqa: E402
+import typed_asks  # noqa: E402
 from session_rows import listed, listed_all  # noqa: E402
 
 THREAD = "01a17625-344f-7ce2-8c1e-dd7931e0e2d3"
@@ -279,28 +280,28 @@ class KeysTest(unittest.TestCase):
     def test_an_option_by_its_number_and_one_s_own_words_as_a_note_on_none_of_the_above(self):
         choice = {"answers": [{"options": [1]}, {"text": "green tea"}]}
         a = codex_ask(FRUIT, DRINK)
-        self.assertEqual(answers.keys(a, choice), ["2", "\x1b[B", "\x1b[B", "\t", "green tea", "\r"])
-        self.assertEqual(answers.expected(a, choice), ['"Pear"', '"user_note: green tea"'])
+        self.assertEqual(typed_asks.keys(a, choice), ["2", "\x1b[B", "\x1b[B", "\t", "green tea", "\r"])
+        self.assertEqual(typed_asks.expected(a, choice), ['"Pear"', '"user_note: green tea"'])
         self.assertTrue(answers.recorded('{"answers":{"drink":{"answers":["None of the above","user_note: green tea"]},'
-                                         '"fruit":{"answers":["Pear"]}}}', answers.expected(a, choice)))
-        self.assertFalse(answers.recorded('{"answers":{"fruit":{"answers":["Apple"]}}}', answers.expected(codex_ask(FRUIT), {"answers": [{"options": [1]}]})))
-        self.assertEqual(answers.summary(a, choice), "Which fruit do you prefer? → Pear · Which drink do you prefer? → green tea")
+                                         '"fruit":{"answers":["Pear"]}}}', typed_asks.expected(a, choice)))
+        self.assertFalse(answers.recorded('{"answers":{"fruit":{"answers":["Apple"]}}}', typed_asks.expected(codex_ask(FRUIT), {"answers": [{"options": [1]}]})))
+        self.assertEqual(typed_asks.summary(a, choice), "Which fruit do you prefer? → Pear · Which drink do you prefer? → green tea")
 
     def test_one_asked_as_it_works_opened_first_and_each_sent_with_enter(self):
         a = codex_ask({"title": "Fruit preference", "options": ["Apple", "Pear"]},
                       {"title": "Drink preference", "options": ["Tea", "Coffee"]}, asynchronous=True)
         choice = {"answers": [{"text": "mango please"}, {"options": [0]}]}
-        self.assertEqual(answers.keys(a, choice), ["\x1b[1;2D", "3", "mango please", "\r", "1", "\r"])
-        self.assertEqual(answers.expected(a, choice), ['"answer":"mango please"', '"answer":"Tea"'])
+        self.assertEqual(typed_asks.keys(a, choice), ["\x1b[1;2D", "3", "mango please", "\r", "1", "\r"])
+        self.assertEqual(typed_asks.expected(a, choice), ['"answer":"mango please"', '"answer":"Tea"'])
 
     def test_a_plan_implemented_or_planned_on(self):
-        self.assertEqual(answers.keys(CODEX_PLAN, {"plan": "implement"}), ["1"])
-        self.assertEqual(answers.keys(CODEX_PLAN, {"plan": "change", "text": " say goodbye "}), ["3", "say goodbye", "\r"])
-        self.assertEqual(answers.expected(CODEX_PLAN, {"plan": "implement"}), ["Implement the plan."])
-        self.assertEqual(answers.summary(CODEX_PLAN, {"plan": "implement"}), "Implement the plan")
+        self.assertEqual(typed_asks.keys(CODEX_PLAN, {"plan": "implement"}), ["1"])
+        self.assertEqual(typed_asks.keys(CODEX_PLAN, {"plan": "change", "text": " say goodbye "}), ["3", "say goodbye", "\r"])
+        self.assertEqual(typed_asks.expected(CODEX_PLAN, {"plan": "implement"}), ["Implement the plan."])
+        self.assertEqual(typed_asks.summary(CODEX_PLAN, {"plan": "implement"}), "Implement the plan")
         for choice in ({"plan": "auto"}, {"plan": "manual"}, {"plan": "change", "text": ""}, {"plan": "change", "text": "a\nb"}):
             with self.assertRaises(answers.AnswerError, msg=choice):         # Claude Code's choices are not codex's
-                answers.keys(CODEX_PLAN, choice)
+                typed_asks.keys(CODEX_PLAN, choice)
 
 
 class StatusBase(RolloutBase):
@@ -459,8 +460,8 @@ class TypedTest(SessionsBase):
         self.s.terminal(sid, 100, 30)
         self.until(lambda: "fake terminal" in self.s.output(sid, -1)[0].decode("utf-8", "replace"))
         with self.assertRaisesRegex(sessions.SessionError, "no longer shows this question"):
-            self.s.answer(sid, dict(CODEX_PLAN, at=time.time() - 60), {"plan": "implement"})
-        self.s.answer(sid, dict(CODEX_PLAN, at=time.time()), {"plan": "implement"})
+            typed_asks.answer(self.s, sid, dict(CODEX_PLAN, at=time.time() - 60), {"plan": "implement"})
+        typed_asks.answer(self.s, sid, dict(CODEX_PLAN, at=time.time()), {"plan": "implement"})
         self.until(lambda: [x["typed"] for x in self.logged() if "typed" in x] == ["1"])
 
 

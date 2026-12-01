@@ -29,7 +29,10 @@ import sys
 import threading
 import time
 from collections import deque
-from typing import Callable, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
+
+if TYPE_CHECKING:
+    from galaxia.core.clients import supervisor as sv
 
 from galaxia.core import home as homes
 
@@ -123,7 +126,7 @@ class SourceHost:
         return str(self._kept().get("token") or "")
 
     def ensure(self) -> None:
-        client = self.h.client
+        client = self.h.supervisor()
         listed = next((p for p in client.list() if p["name"] == self.name), None)
         if listed is not None and listed["state"] != "exited" and self._kept_token():
             self.token = self._kept_token()
@@ -155,7 +158,7 @@ class SourceHost:
     def _crashed(self) -> bool:
         """Whether it has died CRASHES times in CRASH_SPAN (the supervisor's count of its restarts): then stopped, and
         its record says it is off."""
-        listed = next((p for p in self.h.client.list() if p["name"] == self.name), None)
+        listed = next((p for p in self.h.supervisor().list() if p["name"] == self.name), None)
         if listed is None:
             return False
         n = listed.get("restarts") or 0
@@ -169,7 +172,7 @@ class SourceHost:
             return False
         self.off = f"it ended {len(self.restarts)} times in {CRASH_SPAN:.0f} s: turned off; its log {self.log_path}"
         try:
-            self.h.client.stop(self.name, STOP_WAIT)
+            self.h.supervisor().stop(self.name, STOP_WAIT)
         except Exception:  # noqa: BLE001
             pass
         self._record(None)
@@ -195,7 +198,8 @@ class SourceHost:
         except (OSError, ValueError):
             s.close()
             return None
-        after = hello.get("after") if isinstance(hello.get("after"), dict) else {}
+        said: Any = hello.get("after")
+        after: Dict[str, Any] = said if isinstance(said, dict) else {}
         self.cursors = {}
         for db, _ in self.h.feed.dbs():
             kept = after.get(db) if isinstance(after.get(db), int) else None
@@ -240,7 +244,8 @@ class SourceHost:
                 continue
             if "op" not in msg:                                     # an answer to the host's `watched`
                 with c.lock:
-                    slot = c.waiting.pop(msg.get("id"), None)
+                    said_id: Any = msg.get("id")
+                    slot = c.waiting.pop(said_id, None)
                 if slot is not None:
                     slot["answer"] = msg
                     slot["event"].set()
@@ -334,9 +339,15 @@ class Hosting:
         self.env = env or (lambda: dict(os.environ))
         self.closed = threading.Event()
         self.hosts: Dict[str, SourceHost] = {}
-        self.client = None
+        self.client: Optional["sv.Client"] = None
         self.follower = None
         self._writes = None
+
+    def supervisor(self) -> "sv.Client":
+        """The supervisor that runs the sources (`start`'s): RuntimeError where none does."""
+        if self.client is None:
+            raise RuntimeError("no supervisor runs the context sources here")
+        return self.client
 
     def writes(self):
         if self._writes is None:
