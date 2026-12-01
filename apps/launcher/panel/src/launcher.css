@@ -45,9 +45,12 @@ body {
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
+/* (a column of flex, not a grid: WebKit kept a grid's row as tall as the chips' line was before the frame narrowed and
+   wrapped it, the chips then drawn under the apps below) */
 .nt-ask {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   gap: 8px;
   padding: 10px 12px 8px;
   border: 1px solid var(--grid);
