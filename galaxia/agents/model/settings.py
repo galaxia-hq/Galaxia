@@ -10,7 +10,9 @@ KEYS, the one place that maps them):
                       trusted, unless false -- and `chat`, what a message opens for an agent with no terminal open
                       (the runtime's CHAT_MODES; anything else: the runtime's default)
     StartSettings     [cli] (step 21: [start]): `group`, the group `galaxia <harness>` files a run into when none is
-                      named (today's key `gatherer`; "." one per session)
+                      named (today's key `gatherer`; "." one per session); `detach_key`, the key that detaches a
+                      terminal attached to an agent (`galaxia <harness>`, `galaxia attach`): "ctrl-\\" (DETACH_KEYS'
+                      first, the default) or "none" (no key: closing the terminal detaches)
     HarnessSection    [harnesses.<name>] (step 21: [harnesses.<name>]): one harness's section as written -- its
                       launcher's options and, for a harness of the user's own, its class -- over which the harness's
                       class's shipped defaults apply (launching.py's `settings`)
@@ -21,6 +23,9 @@ from typing import Any, Dict, Mapping, Optional, cast
 
 #: The group a run files into when the settings name none (ag's DEFAULT_GROUP).
 DEFAULT_GROUP = "default"
+#: [start] detach_key's values: Ctrl-\ detaches (the default: the user's choice 4, 2026-12-01), or no key does.
+DETACH_KEYS = ("ctrl-\\", "none")
+DEFAULT_DETACH_KEY, NO_DETACH_KEY = DETACH_KEYS
 #: The keys of a harness's section that name a class of the user's own: `class = "module:Class"` or "file.py:Class"
 #: (relative to the home), or `file = "file.py"` with `class = "Class"`.
 OWN_CLASS = ("class", "file")
@@ -46,8 +51,9 @@ class AgentSettings:
 @dataclass(frozen=True)
 class StartSettings:
     """[cli]'s own settings (module doc). `group` is the value as written (TOML may hold any type there), else
-    DEFAULT_GROUP."""
+    DEFAULT_GROUP; `detach_key` one of DETACH_KEYS (the settings module refuses another)."""
     group: object = DEFAULT_GROUP
+    detach_key: str = DEFAULT_DETACH_KEY
 
 
 @dataclass(frozen=True)

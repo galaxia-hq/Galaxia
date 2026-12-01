@@ -23,6 +23,7 @@ from typing import Any, Dict
 
 from galaxia.agents.context.settings import agents as agent_settings
 from galaxia.agents.context.settings import files as settings_files
+from galaxia.agents.model.settings import DEFAULT_DETACH_KEY
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the directory that holds ag/
 
@@ -31,16 +32,19 @@ HEADER = '''
 # How Galaxia starts each harness: added with the defaults written out; edit freely.
 
 # The group `galaxia <harness>` starts an agent in ("." for one of its own); `galaxia <harness> --group NAME`
-# (or `--group .`) overrides it for one start.
+# (or `--group .`) overrides it for one start. The key that detaches your terminal from the agent it is attached to
+# (`galaxia <harness>`, `galaxia attach`; the agent goes on): "ctrl-\\\\" (Ctrl-\\, the default), or "none" (every key
+# goes to the agent; closing the terminal detaches).
 [start]
 group = "default"
+# detach_key = "ctrl-\\\\"
 '''
 
 #: The group a run files into when neither --gatherer nor [cli] group names one
 #: ("" names none: a config.toml written before there was a default says so).
 DEFAULT_GROUP = "default"
 #: ag's own defaults; a harness's settings default to its class's `defaults`.
-DEFAULTS: Dict[str, Any] = {"gatherer": DEFAULT_GROUP}
+DEFAULTS: Dict[str, Any] = {"gatherer": DEFAULT_GROUP, "detach_key": DEFAULT_DETACH_KEY}
 #: What [harnesses] says above the harnesses, as ag writes them.
 HARNESSES_HEADER = """
 # The harnesses ag can run: each section a harness's settings, over its class's
@@ -125,7 +129,8 @@ RESERVED = ("help", "home", "config", "status", "stop", "actors", "apps", "tasks
 
 
 def load() -> Dict[str, Any]:
-    """The settings: {"defaults": [cli]'s own, "harnesses": {name: its entry}}.
+    """The settings: {"defaults": [start]'s own (its group as "gatherer", its detach_key), "harnesses": {name: its
+    entry}}.
 
     Raises:
         ConfigError: the file is malformed, names a harness after one of
@@ -144,5 +149,5 @@ def load() -> Dict[str, Any]:
             check_entry(name, section.as_dict(), p)  # a launcher or adaptor named, as before step 17: refused here
         except LaunchError as exc:
             raise ConfigError(str(exc)) from None
-    return {"defaults": {**DEFAULTS, "gatherer": start.group},
+    return {"defaults": {**DEFAULTS, "gatherer": start.group, "detach_key": start.detach_key},
             "harnesses": {name: section.as_dict() for name, section in harnesses.items()}}

@@ -16,7 +16,8 @@ Named as step 21's home move will name the sections, read from today's keys here
                                  its section empty, where there is no file or no [cli]; None where it cannot be read or
                                  is not TOML (none runs)
     cli(path)                    `ag`'s: [cli] and its harnesses, (StartSettings, {name: HarnessSection}) -- none where
-                                 there is no file; ConfigError where it is not TOML, or not shaped as they must be
+                                 there is no file; ConfigError where it is not TOML, or not shaped as they must be (a
+                                 detach_key not one of DETACH_KEYS among them)
     cli_written(path)            whether the file has a [cli] (`ag` adds one where it has none)
     view(path, env)              the file as AgentAPI's `config` answers it: its text, `version`, why it does not parse,
                                  what it says
@@ -24,10 +25,11 @@ Named as step 21's home move will name the sections, read from today's keys here
 """
 
 import hashlib
+import json
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple, cast
 
-from galaxia.agents.model.settings import AgentSettings, HarnessSection, StartSettings
+from galaxia.agents.model.settings import DETACH_KEYS, AgentSettings, HarnessSection, StartSettings
 
 from . import files
 from .errors import BadSetting, ConfigError
@@ -117,7 +119,11 @@ def cli(path: str) -> Tuple[StartSettings, Dict[str, HarnessSection]]:
     harnesses: Any = cfg.get("harnesses") or {}
     if not _tables(harnesses):
         raise ConfigError(f"{path}: [harnesses] is not a table of tables")
-    start = StartSettings(table["group"]) if "group" in table else StartSettings()
+    key: Any = table.get("detach_key", DETACH_KEYS[0])
+    if key not in DETACH_KEYS:
+        raise ConfigError(f"{path}: [start] detach_key = {json.dumps(key, default=str)}: one of "
+                          + " or ".join(json.dumps(k) for k in DETACH_KEYS))
+    start = StartSettings(table["group"], key) if "group" in table else StartSettings(detach_key=key)
     return start, {name: HarnessSection(name, dict(entry)) for name, entry in cast(Dict[str, Dict[str, Any]], harnesses).items()}
 
 

@@ -2720,7 +2720,7 @@ frontend/
 
 **Start from a terminal:** `galaxia <harness> …` connects to AgentAPI, starts the agent, and attaches with `type`,
 `output_after` and `resize`. All input goes through the agent service, never straight to the supervisor, so held stop
-keys and the paste-then-Enter order still apply. Closing the terminal detaches.
+keys and the paste-then-Enter order still apply. Ctrl-\ detaches, and so does closing the terminal (choice 4).
 
 **A message from Chat:** `AgentAPI.send`, recorded as `chat_sent`, typed in when the agent is idle.
 
@@ -2841,6 +2841,7 @@ AgentAPI's `config` only (`from_config`), as before.
 | the policy catalog | built-in policies by name, with no class path; only the user's own as `file` + `class` in `plugins/` | agent layer |
 | pollers | removed; `[groups] context_sources = ["files_changed"]` for new groups, and `context_sources` in each group's file | agent layer |
 | `[cli] gatherer` | `[start] group`: the group `galaxia <harness>` uses by default | agent layer |
+| (new, choice 4) | `[start] detach_key`: the key that detaches a terminal attached to an agent (`galaxia <harness>`, `galaxia attach`), `"ctrl-\\"` (Ctrl-\, the default) or `"none"` | agent layer |
 | `[platform] trust_folders`, `chat` (read by the runtime: start with the folder trusted; what a message opens with no terminal open) | `[agents] trust_folders`, `chat` | agent layer |
 | each harness | `[harnesses.<h>]`, options only (`command`, `upstream`, `port`, `log_dir`, `trace_root`, `system_messages`, `env`, pi's and opencode's timeouts and compaction); no launcher or adaptor class paths; the user's own harness as `class = "plugins/x.py:X"` | agent layer |
 | `harnesses.toml` | each harness class's defaults, in code | agent layer |
@@ -2953,7 +2954,7 @@ disarmed and the copied-home switch on.
 1. Rename the home's files as in 3.8: **decided 2026-11-30, rename** (in step 21's home move).
 2. Leave out `~/.claude` and `~/.codex` unless a call names the file: **decided 2026-11-30, yes**. A harness's own transcript and memory writes are no longer credited to whatever call was running; a call that names a file there (writing a memory) is still recorded.
 3. The `context_source` deadline: **decided 2026-11-30, 200 ms, adaptive**. A model call waits at most 200 ms for its sources together; a source that missed the deadline on the previous call is asked without waiting, its answer stored for the next call, until it answers in time again. Each source's time from ask to answer is logged.
-4. The detach key.
+4. The detach key: **decided 2026-12-01: Ctrl-\ detaches** (as dtach and abduco); closing the terminal detaches too; `detach_key = "none"` turns it off.
 5. Delete the leftover per-group databases (1.8 GB) and `chat_kept` (269 MB): **decided 2026-11-30, delete** (in step 21's home move).
 6. Who holds agents' terminals: **decided 2026-11-28, the supervisor** (its rings, input, size, signals, exit status; the screen and every input stay in the agent service), so the agent service restarts without ending agents.
 7. Harness secrets: keep them in `config.toml`'s `env` as now, or move them to the Keychain or a private file, referred
@@ -4499,7 +4500,7 @@ by galaxia-switch/step21-switch.sh, beside the checkout):
   tasks, groups in this process (GALAXIA_PLATFORM an agent's, else run/address.json's); `galaxia config` and its
   list | groups | show | new | model; `galaxia <harness> [--group G] [what to ask]` and `galaxia attach <agent>`
   (galaxia/cli/attach.py: AgentAPI's start, then type / output_after / resize; closing the terminal detaches, the agent
-  goes on). Choice 4 is the user's still: DETACH_KEY is None, no key bound. The `ag` console script is gone; an
+  goes on). Choice 4, Ctrl-\ to detach, made after: the fifth worker's, below. The `ag` console script is gone; an
   agent's PATH has agents/bin/galaxia first; what agents are told says `galaxia actors|apps|tasks` -- from their first
   call after the update: the policy's guide is the only item of a model call's context that differs old to new
   (below).
@@ -4858,6 +4859,31 @@ by galaxia-switch/step21-switch.sh, beside the checkout):
     rounds of 20 -- the log's reads through the attach, `rows`, about 10 ms a build: noise beside the build's 0.7 s.
     So step 21 is as quick as the live version: the rehearsal's slower new side was the machine's load. The copies,
     clones and processes deleted at the end.
+  - *The detach key* (choice 4, the user's decision of 2026-12-01: Ctrl-\, as dtach and abduco -- the tools closest
+    to `galaxia attach`, which attach and detach alone; neither Claude Code nor Codex binds it, where tmux's Ctrl-b and
+    docker's Ctrl-p are keys those agents use). galaxia/cli/attach.py's Keys reads what is typed for it as it comes: the
+    byte 0x1c, the kitty keyboard protocol's CSI 92;5u (its event type pressed or repeated, its alternates and text
+    allowed for, Caps and Num Lock aside) and xterm's modifyOtherKeys CSI 27;5;92~ -- an agent's own screen can switch
+    the user's terminal into either through its output, so the byte alone is not enough; a sequence split across reads
+    (its start held at most HOLD, 50 ms, then the agent's: Esc alone still reaches it at once); never inside a
+    bracketed paste (ESC[200~ ... ESC[201~); the bytes before the key in its read go to the agent, nothing after it.
+    Before, in raw mode (ISIG off), Ctrl-\ never quit, as the module doc said: it went on to the agent. A setting
+    through the one settings package: `[start] detach_key`, "ctrl-\\" (the default; DETACH_KEYS in model/settings.py,
+    StartSettings' `detach_key`) or "none" (every key the agent's; closing the terminal still detaches), any other
+    value a ConfigError naming both; the template galaxia writes says it, commented. On attaching, one line on stderr:
+    `galaxia: attached to <agent>; Ctrl-\ detaches (the agent goes on running)`. Found on the way, and fixed: attach
+    typed, resized and read by the agent's id and never opened its terminal, so `galaxia <harness>` failed at once
+    ("the session has no terminal open": the agent started has none until it is opened) and `galaxia attach` of an
+    agent with none the same; it opens it now (`open_terminal`, started where it has none, as the page's terminal view
+    does) and uses the terminal it names; the detach line on a terminal already gone is no traceback. Checked:
+    tests/test_attach_keys.py (each form detaches, with what came before it; other bytes and other CSI-u keys --
+    Ctrl-a, Shift-\, Ctrl-Alt-\, Ctrl-\ let go, Ctrl-], Alt-\ -- pass unchanged; each form split at every byte;
+    Esc alone given up; a paste holding the key in each form, over several reads and with its end marker split; "none";
+    the setting's default, "none", values refused; attach() on a pipe: typed till the key, its line, Esc, a split key,
+    "none" till the terminal closes); and for real, on a scratch home with the stub harness, its platform from this
+    branch: `galaxia claude` in a pty held by a script -- attached, typed into (the stand-in echoed it), Ctrl-\ as the
+    byte: detached (exit 0, its line), the agent `terminal` still; `galaxia attach <agent>` again, Ctrl-\ as CSI 92;5u:
+    detached, the agent running; attached once more and the pty closed: the client gone, the agent running still.
 - *The home move* (galaxia-switch/home-move/move.py, outside the repository; section 5): checks (stopped, the migration
   reader done: _migrated "records" and "stays"), the split (the context side's 16 tables, their view and triggers copied
   into agents/context.db with their sqlite_sequence, rows counted both sides, then dropped from the file, which becomes

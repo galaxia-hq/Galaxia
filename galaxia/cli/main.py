@@ -393,7 +393,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             group = opts["gatherer"] or settings["defaults"].get("gatherer") or config.DEFAULT_GROUP
             agent = attach.start(cmd, args, None if group == PER_SESSION else group, os.getcwd())
             print(f"galaxia: {cmd} started: {agent}, in group {group}", file=sys.stderr)
-            return attach.attach(agent)
+            return attach.attach(agent, settings["defaults"]["detach_key"])
     except (AgError, config.ConfigError) as exc:
         print(f"galaxia: {exc}", file=sys.stderr)
         return 1
