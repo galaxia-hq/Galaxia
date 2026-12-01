@@ -180,9 +180,9 @@ policy = "proactive_context_manager"   # the policy a new gatherer gets when non
 model = "gemini/gemini-3.8-flash"
 api_base = "http://127.0.0.1:4011/v1/responses"
 key_env = "THE_KEY"
-claude_command = "claude"                              # required: no default (AG_LLM_MODEL)
-# api_base = "http://127.0.0.1:4011/v1" # a LiteLLM proxy, or any OpenAI-compatible endpoint (AG_LLM_URL)
-# key_env = "LITELLM_KEY"               # the variable holding the key (AG_LLM_KEY)
+claude_command = "claude"                              # required: no default (GALAXIA_LLM_MODEL)
+# api_base = "http://127.0.0.1:4011/v1" # a LiteLLM proxy, or any OpenAI-compatible endpoint (GALAXIA_LLM_URL)
+# key_env = "LITELLM_KEY"               # the variable holding the key (GALAXIA_LLM_KEY)
 
 # ---------------------------------------------------------------- available policies
 # Every policy a gatherer may run.
@@ -312,9 +312,9 @@ policy = "proactive_context_manager"   # the policy a new gatherer gets when non
 # e.g. "gemini/gemini-3.8-flash". `api_base` and `key_env` are for LiteLLM only; without
 # `key_env`, the key is the provider's own variable, e.g. GEMINI_API_KEY.
 [context.model]
-model = ""                              # required: no default (AG_LLM_MODEL)
-# api_base = "http://127.0.0.1:4011/v1" # a LiteLLM proxy, or any OpenAI-compatible endpoint (AG_LLM_URL)
-# key_env = "LITELLM_KEY"               # the variable holding the key (AG_LLM_KEY)
+model = ""                              # required: no default (GALAXIA_LLM_MODEL)
+# api_base = "http://127.0.0.1:4011/v1" # a LiteLLM proxy, or any OpenAI-compatible endpoint (GALAXIA_LLM_URL)
+# key_env = "LITELLM_KEY"               # the variable holding the key (GALAXIA_LLM_KEY)
 
 # ---------------------------------------------------------------- available policies
 # Every policy a gatherer may run.

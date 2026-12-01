@@ -1,7 +1,7 @@
 """Moving actors and folders from one group to another, in the home's one database: the agent layer's move
 (galaxia/agents/coordination/groups.py, AgentAPI's `move`, `merge_groups`, `split_group`) -- a `group` record in each moved
 actor's channel, then the platform's own rows of them under the group's name -- and the list's folders after it, the
-platform's (application_layer/server/folders/groups.py: kept.py's records)."""
+platform's (application_layer/server/folders/groups.py: kept.py's tables of the platform's database)."""
 import os
 import sqlite3
 from joined import joined  # noqa: E402
@@ -49,7 +49,6 @@ from galaxia.agents.api.local.ports import ApplicationPort  # noqa: E402
 from galaxia.agents.view.agents import session_of  # noqa: E402
 
 REAL_INSERT = actions.insert                                      # GroupsTest's tests have it run here instead
-REAL_PUT = kept.put                                               # and the list's records too
 REFUSED = (FolderError, AgentAPIError, groups.GroupError)         # a change refused: the list's, or the agent layer's
 
 
@@ -101,7 +100,6 @@ class GroupsTest(unittest.TestCase):
         self.addCleanup(test_home_db.MergedHomeTest.tearDown, self)
         self.recorded = []
         for patch in (unittest.mock.patch.object(actions, "insert", side_effect=self.insert),
-                      unittest.mock.patch.object(kept, "put", side_effect=self.insert),   # the list's records too
                       unittest.mock.patch.object(tool_gateway, "HOST", None)):           # no apps run here
             patch.start()
             self.addCleanup(patch.stop)
@@ -135,7 +133,7 @@ class GroupsTest(unittest.TestCase):
         conn = sqlite3.connect(application_store.path() if table in {t.name for t in application_store._declared()}
                                else store.path())
         try:
-            return sorted(conn.execute(f"SELECT gatherer, channel FROM {table}"))
+            return sorted(conn.execute(f"SELECT group_name, channel FROM {table}"))
         finally:
             conn.close()
 
@@ -163,7 +161,9 @@ class GroupsTest(unittest.TestCase):
         self.recorded.clear()
         self.groups.move("a", "b", folder=work)
         self.assertEqual([[e["type"] for e in events] for _, events in self.recorded],
-                         [["group", "group"], ["group", "group", "folder"]])      # its moves; then each one filed
+                         [["group", "group"]])                    # its moves, the log's; the list's, the platform's:
+        self.assertEqual(folders.of("b"), {"folders": [{"id": work, "parent": None, "name": "Work", "closed": None}],
+                                           "filed": {"c1": work, "c3": work}})                    # each one filed
 
     def test_an_actor_moved_is_in_its_new_group_with_its_rows(self):
         saved.choose("a", "c1", True)
@@ -177,12 +177,11 @@ class GroupsTest(unittest.TestCase):
         into = folders.make("b", "Inbox")
         self.groups.move("a", "b", ["c1"], into=into)
         self.assertEqual((self.members("a"), self.members("b")), (["c3"], ["c1", "c2"]))
-        [event] = [e for e in self.events("group") if e["payload"]["was"] == "a"]
+        [event] = self.events("group")                            # the agent layer's: the list files it in its own
         self.assertEqual(event["properties"], {"channel": "c1"})
         self.assertEqual({k: event["payload"].get(k) for k in ("group", "was", "folder")}, {"group": "b", "was": "a", "folder": None})
         self.assertIn("c1", event["id"])                          # a read returns an id once, whatever its channel
-        [filed] = [e for e in self.events("group") if e["payload"]["was"] == "b"]    # then filed, moving nothing
-        self.assertEqual((filed["properties"], filed["payload"]), ({"channel": "c1"}, {"group": "b", "was": "b", "folder": into}))
+        self.assertEqual(kept.records().placed["c1"], ("b", into))                  # then filed, moving nothing
         self.assertEqual(self.rows("saved"), [("b", "c1")])
         os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
@@ -214,7 +213,7 @@ class GroupsTest(unittest.TestCase):
             for name, kind in agents_table.ADDED:
                 if name not in have:
                     conn.execute(f"ALTER TABLE sessions ADD COLUMN {name} {kind}")
-            conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, status, "
+            conn.execute("INSERT INTO sessions (session_id, group_name, harness, cwd, permission_mode, created_at, status, "
                          "role) VALUES (?, ?, 'claude', '/', 'auto', '2026-01-01T00:00:00Z', 'stopped', 'coordinator')",
                          (channel, gatherer))
             conn.commit()
@@ -268,7 +267,7 @@ class GroupsTest(unittest.TestCase):
             for name, kind in agents_table.ADDED:
                 if name not in have:
                     conn.execute(f"ALTER TABLE sessions ADD COLUMN {name} {kind}")
-            conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, status) "
+            conn.execute("INSERT INTO sessions (session_id, group_name, harness, cwd, permission_mode, created_at, status) "
                          "VALUES (?, ?, 'claude', '/', 'auto', '2026-01-01T00:00:00Z', 'stopped')", (channel, gatherer))
             conn.commit()
         finally:
@@ -388,9 +387,9 @@ class GroupsTest(unittest.TestCase):
         self.recorded.clear()
         self.assertEqual(self.groups.alone("a", "c1"), {"group": "self:c1", "actors": ["c1"], "apps": [], "from": "a",
                                                    "in": None, "folder": None})
-        [(via, [event]), (also, [placed])] = self.recorded                 # ag's, as the group it leaves; then the list's
-        self.assertEqual(placed["payload"], {"item": "group:self:c1", "group": "", "folder": None})   # at the list's top
-        self.assertEqual((via, also, event["properties"]), ("a", "a", {"channel": "c1"}))
+        [(via, [event])] = self.recorded                                    # ag's, as the group it leaves
+        self.assertEqual(kept.places(), {})                                 # the list's: at the list's top
+        self.assertEqual((via, event["properties"]), ("a", {"channel": "c1"}))
         self.assertEqual({k: event["payload"].get(k) for k in ("group", "was", "folder")}, {"group": "self:c1", "was": "a", "folder": None})
         self.assertEqual((self.members("a"), self.members("self:c1")), (["c3"], ["c1"]))
         self.assertEqual(self.rows("saved"), [("self:c1", "c1")])
@@ -419,9 +418,8 @@ class GroupsTest(unittest.TestCase):
         conn.commit()
         conn.close()
         placement._kept.clear()                                               # (read again: their times changed under them)
-        kept._kept.clear()
         folders.make("b", "Work")                                             # a folder made in b: b changed, not a
-        now = kept.changed()                                                  # (the list's: its folders' records)
+        now = kept.changed()                                                  # (the list's: its folders' rows)
         self.assertNotIn("a", now)
         self.assertGreater(now["b"], since)
         listed = {g["name"]: g for g in views_home.assembled(view_home.home([]))["gatherers"]}
@@ -629,7 +627,7 @@ class GroupsTest(unittest.TestCase):
         titles.give("a", "Group A")
         self.recorded.clear()
         got = self.groups.merge("a", "b")
-        self.assertEqual(len(self.recorded), 2)                    # the agent layer's records, then the list's
+        self.assertEqual(len(self.recorded), 1)                    # the agent layer's records (the list's: its own)
         fid = got["folder"]
         self.assertEqual((got["group"], got["name"], got["actors"]), ("b", "Group A", ["c1", "c3", "k1", "k2"]))
         self.assertEqual((self.members("a"), self.members("b")), ([], ["c1", "c2", "c3", "k1", "k2"]))
@@ -663,7 +661,7 @@ class GroupsTest(unittest.TestCase):
         try:
             with conn:
                 conn.execute(agents_table.SCHEMA)
-                conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, "
+                conn.execute("INSERT INTO sessions (session_id, group_name, harness, cwd, permission_mode, created_at, "
                              "status) VALUES ('c9', 'a', 'claude', '/', 'auto', 'now', 'idle')")
         finally:
             conn.close()
@@ -883,7 +881,7 @@ class GroupsCliTest(unittest.TestCase):
 
 
 class FoldersInHomeTest(GroupsTest):
-    """The folder tree kept in the home's one database (folders.py), as `folder` and `group` records."""
+    """The folder tree kept in the platform's database (folders/kept.py): its folders, and what is filed in them."""
 
     test_a_plan_says_who_moves_and_changes_nothing = test_a_move_is_one_call_to_ag = None     # GroupsTest's, run there
     test_an_actor_moved_is_in_its_new_group_with_its_rows = test_a_folder_moves_with_its_folders_and_every_actor_in_them = None
@@ -895,18 +893,17 @@ class FoldersInHomeTest(GroupsTest):
     test_an_actor_on_its_own_is_a_group_of_one = test_an_actor_on_its_own_runs_under_the_group_it_left_and_comes_back = None
     test_an_actor_is_not_taken_out_with_others_of_its_task_nor_the_coordinator = None
 
-    def kept_in_platform_db(self):
-        if not os.path.exists(kept.agents_database()):
-            return 0, 0
-        conn = sqlite3.connect(kept.agents_database())
+    def kept_in_agents_db(self):
+        """The folder tables of the agent layer's database: none -- the list's are the platform's (step 21)."""
+        if not os.path.exists(store.path()):
+            return []
+        conn = sqlite3.connect(store.path())
         try:
-            if not store.has(conn, "folders"):
-                return 0, 0
-            return tuple(conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in ("folders", "filed"))
+            return [t for t in ("folders", "filed", "gatherer_folders", "gatherers_filed") if store.has(conn, t)]
         finally:
             conn.close()
 
-    def test_the_tree_is_kept_as_records_not_in_platform_db(self):
+    def test_the_tree_is_kept_in_the_platform_s_database_not_as_records(self):
         work = folders.make("a", "Work")
         inner = folders.make("a", "Inner", work)
         folders.file("a", ["c1"], inner)
@@ -915,17 +912,27 @@ class FoldersInHomeTest(GroupsTest):
                                                        {"id": work, "parent": None, "name": "Jobs", "closed": None}],
                                            "filed": {"c1": inner}})
         self.assertEqual(folders.of("b"), {"folders": [], "filed": {}})
-        self.assertEqual(self.kept_in_platform_db(), (0, 0))
-        self.assertEqual([e["payload"]["name"] for e in self.events("folder")], ["Work", "Inner", "Jobs"])
+        self.assertEqual(self.kept_in_agents_db(), [])
+        self.assertEqual((self.events("folder"), self.events("group")), ([], []))       # nothing in the log
+        from application_layer.server import store as platform_store
+        conn = sqlite3.connect(platform_store.path())
+        try:
+            self.assertEqual(conn.execute("SELECT id, group_name, parent, name FROM folders ORDER BY id").fetchall(),
+                             [(work, "a", None, "Jobs"), (inner, "a", work, "Inner")])
+            self.assertEqual(conn.execute("SELECT group_name, channel, folder FROM filed").fetchall(), [("a", "c1", inner)])
+        finally:
+            conn.close()
 
     def test_filing_an_actor_keeps_its_group(self):
         work = folders.make("a", "Work")
+        before = kept.changed().get("a", 0)
         folders.file("a", ["c1"], work)
-        [event] = self.events("group")
-        self.assertEqual(event["payload"], {"group": "a", "was": "a", "folder": work})   # no move: nothing rebuilt
+        self.assertEqual(self.events("group"), [])                       # no move: nothing rebuilt, nothing recorded
+        self.assertEqual(kept.records().placed["c1"], ("a", work))
+        self.assertGreaterEqual(kept.changed()["a"], before)             # what the group holds changed
         self.assertEqual(self.members("a"), ["c1", "c3"])
         folders.file("a", ["c1"], None)
-        self.assertEqual(self.events("group")[-1]["payload"]["folder"], None)
+        self.assertNotIn("c1", kept.records().placed)
         self.assertEqual(folders.of("a")["filed"], {})
 
     def test_a_folder_deleted_moves_its_actors_up_and_its_id_is_not_used_again(self):
@@ -942,10 +949,10 @@ class FoldersInHomeTest(GroupsTest):
         folders.file("a", ["app:x1"], work)
         self.assertEqual(folders.of("a")["filed"], {"app:x1": work})
         self.assertEqual(self.members("a"), ["c1", "c3"])                 # not one of the group's channels
-        self.assertEqual([e["payload"] for e in self.events("filed")], [{"item": "app:x1", "group": "a", "folder": work}])
-        self.assertNotIn("properties", self.events("filed")[0])
+        self.assertEqual(kept.records().placed["app:x1"], ("a", work))    # kept by its key
         folders.file("a", ["app:x1"], None)
         self.assertEqual(folders.of("a")["filed"], {})
+        self.assertEqual(kept.records().placed["app:x1"], ("a", None))    # at its group's top: still the group's
 
     def test_a_folder_closed_and_reopened(self):
         work = folders.make("a", "Work")
@@ -954,35 +961,14 @@ class FoldersInHomeTest(GroupsTest):
         folders.reopen("a", work)
         self.assertIsNone(folders.of("a")["folders"][0]["closed"])
 
-    def test_nothing_is_kept_when_ag_does_not_take_a_change(self):
-        from galaxia.core.log.writes import NotWritten
+    def test_nothing_is_kept_when_the_database_does_not_take_a_change(self):
         work = folders.make("a", "Work")
-        refusing = types.SimpleNamespace(insert=unittest.mock.Mock(side_effect=NotWritten("no")))
-        with unittest.mock.patch.object(kept, "put", side_effect=REAL_PUT), \
-                unittest.mock.patch.object(kept, "_writer", return_value=refusing):
+        with unittest.mock.patch.object(kept.store, "transaction", side_effect=sqlite3.OperationalError("locked")):
             with self.assertRaises(folders.FolderError):
                 folders.rename("a", work, "Jobs")
             with self.assertRaises(folders.FolderError):
                 folders.make("a", "Other")
         self.assertEqual([f["name"] for f in folders.of("a")["folders"]], ["Work"])
-
-    def test_platform_db_s_folders_come_in_once(self):
-        with unittest.mock.patch.object(kept, "merged", return_value=False):                      # before the merge
-            work = folders.make("a", "Work")
-            other = folders.make("b", "Other")
-            folders.file("a", ["c1"], work)
-            folders.file("b", ["c2"], other)
-            folders.file("a", ["c3"], work)
-        insert(self.m, "b", {}, [{"type": "group", "id": "group:c3:moved", "properties": {"channel": "c3"},
-                                  "payload": {"group": "b", "was": "a"}}])          # moved to b since: left as it is
-        self.assertEqual(folders.of("a"), {"folders": [{"id": work, "parent": None, "name": "Work", "closed": None}],
-                                           "filed": {"c1": work}})
-        self.assertEqual(folders.of("b")["filed"], {"c2": other})
-        self.assertEqual(self.kept_in_platform_db(), (2, 3))                     # left as they were
-        copied = len(self.recorded)
-        kept._copied.clear()
-        folders.stored()
-        self.assertEqual(len(self.recorded), copied)                                # once
 
 
 class GroupAppsTest(GroupsTest):
@@ -1091,7 +1077,7 @@ class GroupAppsTest(GroupsTest):
         try:
             with conn:
                 conn.execute(agents_table.SCHEMA)
-                conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, "
+                conn.execute("INSERT INTO sessions (session_id, group_name, harness, cwd, permission_mode, created_at, "
                              "status) VALUES (?, ?, 'claude', '/', 'auto', 'now', 'idle')", (channel, gatherer))
         finally:
             conn.close()

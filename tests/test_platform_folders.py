@@ -1,9 +1,7 @@
 """The platform's folders a group's actors are kept in (application_layer/server/folders/in_groups.py) -- made, named,
-moved, deleted, closed and reopened, found by path -- kept where they were (kept.py: here, a database per group, the agent
-layer's database's tables)."""
+moved, deleted, closed and reopened, found by path -- kept in the platform's database (kept.py)."""
 
 import os
-import sqlite3
 import sys
 import tempfile
 import unittest
@@ -11,7 +9,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import saved  # noqa: E402
-from application_layer.server.folders import in_groups as folders, kept  # noqa: E402
+from application_layer.server.folders import in_groups as folders  # noqa: E402
 from galaxia.agents.api import Refused  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 
@@ -143,21 +141,6 @@ class FoldersTest(unittest.TestCase):
         folders.delete("g", a)                                                    # what was in it, up: closed still
         self.assertEqual(shut(), {"B", "New", "Other"})
 
-    def test_a_table_from_before_closed_is_given_it_every_folder_open(self):
-        os.makedirs(os.path.dirname(kept.agents_database()))  # where they were kept: the agent layer's database
-        conn = sqlite3.connect(kept.agents_database())
-        conn.executescript("""
-            CREATE TABLE folders (id INTEGER PRIMARY KEY AUTOINCREMENT, gatherer TEXT NOT NULL, parent INTEGER,
-                                  name TEXT NOT NULL, at TEXT NOT NULL);
-            CREATE TABLE filed (gatherer TEXT NOT NULL, channel TEXT NOT NULL, folder INTEGER NOT NULL, at TEXT NOT NULL,
-                                PRIMARY KEY (gatherer, channel));
-            INSERT INTO folders (gatherer, parent, name, at) VALUES ('g', NULL, 'Old', '2026-11-01T00:00:00+00:00');
-        """)
-        conn.close()
-        self.assertEqual(folders.of("g")["folders"], [{"id": 1, "parent": None, "name": "Old", "closed": None}])
-        folders.mark("g", 1, True)                                                # a change gives it the column
-        self.assertTrue(folders.of("g")["folders"][0]["closed"])
-
     def test_closing_a_folder_closes_every_actor_in_it_takes_their_bookmarks_off_and_ends_its_terminals(self):
         a = folders.make("g", "A")
         b = folders.make("g", "B", a)
@@ -256,8 +239,7 @@ class FollowTest(unittest.TestCase):
         reads = iter([Read("older"), Read("newer")])
         agents = Agents()
         with mock.patch.object(coordinators, "tree", lambda a: next(reads)), \
-                mock.patch.object(coordinators.kept, "overs", lambda: {}), \
-                mock.patch.object(coordinators.kept, "agents_database", lambda: "/no/such/agent.db"):
+                mock.patch.object(coordinators.kept, "overs", lambda: {}):
             first = threading.Thread(target=coordinators.follow, args=(agents,))
             first.start()
             self.assertTrue(inside.wait(5.0))

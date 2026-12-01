@@ -67,7 +67,7 @@ class _Home:
         self.agents = agents
         self.groups: Dict[str, dict] = {g["name"]: g for g in got["gatherers"]}
         self.trees = in_groups.stored()
-        self.places = groups.places(agents)
+        self.places = groups.places(agents, got)
 
     def title(self, name: str) -> str:
         return "on its own" if groups.is_alone(name) else titles.stored().get(name) or name

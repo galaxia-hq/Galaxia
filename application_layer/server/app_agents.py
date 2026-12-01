@@ -15,10 +15,7 @@ here, so they make the same thing. Each reaches agents through AgentAPI (`agents
     Messenger(agents)  what the app host is given to pass on an app's own messages to its agents (`send`: AgentAPI's,
                        the app its sender) and to start one of its own with a message (`start`), as Chat sends and as
                        `start` above makes one
-    taken_in()         as the server starts: the agent layer's own records of the agents apps started, from before the
-                       platform kept them (folders/kept.py's `app_agents`), put in the platform's (own_agents.py's
-                       `taken_in`) -- read once there, as nothing writes them since
-    adopt_all(agents, host)   at the server's start (`taken_in` first): each session an app of the host started
+    adopt_all(agents, host)   at the server's start: each session an app of the host started
                        attached to that app's instance -- made, if it is not yet, on the session's folder
                        (app_host.py's `adopt`), once each (the host's events keep it). One whose app is no longer
                        found, whose instance another app took over (its manifest `replaces` the one gone:
@@ -27,7 +24,6 @@ here, so they make the same thing. Each reaches agents through AgentAPI (`agents
 
 import json
 import os
-import sys
 import threading
 import time
 from typing import Optional, Tuple
@@ -44,21 +40,8 @@ NOT_AT_BOX = ("the agent's terminal is showing a dialog or question, or has unse
               "later.")
 
 
-def taken_in() -> None:
-    """The agent layer's records of the agents apps started, from before the platform kept them (folders/kept.py's
-    `app_agents`), put in the platform's (own_agents.py's `taken_in`) -- where it keeps none of the agent: read as the
-    server starts, before its first read of the home, so every page shows such an agent by its role from the first."""
-    from .folders import kept
-    try:
-        own_agents.taken_in(kept.app_agents())
-    except Exception as exc:  # noqa: BLE001 - what was kept before is read again at the next start
-        print(f"platform: the agents apps started, as the agent layer kept them, not read ({exc})", file=sys.stderr,
-              flush=True)
-
-
 def adopt_all(agents: AgentAPI, host) -> None:
-    """Each app's agent attached to its instance (module doc), the agent layer's records from before read in first."""
-    taken_in()
+    """Each app's agent attached to its instance (module doc)."""
     if host is None:
         return
     for s in agents.sessions():

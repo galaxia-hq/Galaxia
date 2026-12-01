@@ -1,5 +1,5 @@
 """The folders the reader keeps a group's actors in: the list's tree, the group its top -- the platform's own (DESIGN.md,
-"Folders out"), kept where they were until step 21 (kept.py), so every Galaxia platform on this home shows the same
+"Folders out"), kept in its database (kept.py), so every Galaxia platform on this home shows the same
 ones. Folders only organise the list: what a group's actors share of one another's context is the group's, whatever
 folder each is in -- and whom a coordinator agent coordinates is its scope, which the platform sets after the folders
 (coordinators.py).
@@ -79,7 +79,7 @@ def of(group: str) -> dict:
 
 def places() -> Dict[str, dict]:
     """Each group placed in another group's folder: {group: {in: that group, folder: its folder's id, or None for its
-    top (a folder gone since: its top too)}}. {} before the home's one database, or when none is."""
+    top (a folder gone since: its top too)}}. {} when none is."""
     try:
         placed = kept.places()
         if not placed:
@@ -105,7 +105,7 @@ def _folder(conn: sqlite3.Connection, group: str, fid) -> tuple:
         fid = int(fid)
     except (TypeError, ValueError):
         raise FolderError(f"no folder {fid!r}") from None
-    row = conn.execute("SELECT id, parent, name FROM folders WHERE id = ? AND gatherer = ?", (fid, group)).fetchone()
+    row = conn.execute("SELECT id, parent, name FROM folders WHERE id = ? AND group_name = ?", (fid, group)).fetchone()
     if row is None:
         raise FolderError(f"no folder {fid} in {group}")
     return row
@@ -113,7 +113,7 @@ def _folder(conn: sqlite3.Connection, group: str, fid) -> tuple:
 
 def _beside(conn: sqlite3.Connection, group: str, parent: Optional[int], name: str, but: Optional[int] = None) -> Optional[str]:
     """The name of a folder in `parent` (None: the top) already named `name`, whatever its case, but `but`."""
-    row = conn.execute("SELECT name FROM folders WHERE gatherer = ? AND ifnull(parent, 0) = ? AND name = ? COLLATE NOCASE "
+    row = conn.execute("SELECT name FROM folders WHERE group_name = ? AND ifnull(parent, 0) = ? AND name = ? COLLATE NOCASE "
                        "AND id != ?", (group, parent or 0, name, but or 0)).fetchone()
     return row[0] if row else None
 
@@ -152,7 +152,7 @@ def make(group: str, name: str, parent: Optional[int] = None) -> int:
         other = _beside(conn, group, parent, name)
         if other is not None:
             raise FolderError(f'a folder named "{other}" is already there')
-        return conn.execute("INSERT INTO folders (gatherer, parent, name, at) VALUES (?, ?, ?, ?)",
+        return conn.execute("INSERT INTO folders (group_name, parent, name, at) VALUES (?, ?, ?, ?)",
                             (group, parent, name, _now())).lastrowid
     return _change(group, do)
 
@@ -217,12 +217,12 @@ def file(group: str, channels: Iterable[str], folder: Optional[int]) -> None:
 
     def do(conn):
         if folder is None:
-            conn.executemany("DELETE FROM filed WHERE gatherer = ? AND channel = ?", [(group, c) for c in channels])
+            conn.executemany("DELETE FROM filed WHERE group_name = ? AND channel = ?", [(group, c) for c in channels])
             return
         fid = _folder(conn, group, folder)[0]
         at = _now()
-        conn.executemany("INSERT INTO filed (gatherer, channel, folder, at) VALUES (?, ?, ?, ?) "
-                         "ON CONFLICT (gatherer, channel) DO UPDATE SET folder = excluded.folder, at = excluded.at",
+        conn.executemany("INSERT INTO filed (group_name, channel, folder, at) VALUES (?, ?, ?, ?) "
+                         "ON CONFLICT (group_name, channel) DO UPDATE SET folder = excluded.folder, at = excluded.at",
                          [(group, c, fid, at) for c in channels])
         _opened(conn, fid)
     _change(group, do)

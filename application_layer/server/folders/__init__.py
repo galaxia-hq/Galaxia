@@ -4,8 +4,7 @@ in a group, folders of groups, a group placed in another's folder, the part of t
 coordinates (scopes): the platform makes each coordinator agent's scope of its folders, and sets it through AgentAPI
 after every change.
 
-    kept.py          THE ONE ADAPTER: where the folders are kept until step 21's home move -- the log's records, the
-                     agent layer's database's tables -- read and written there (deleted at step 21)
+    kept.py          where the folders are kept: the platform's database (galaxia.db), read and written there alone
     in_groups.py     the folders in a group, and the actors in them; a folder closed, its agents stopped through AgentAPI
     of_groups.py     the folders of groups
     tree.py          the tree: nodes, paths, labels -- and each node's scope

@@ -19,12 +19,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from galaxia.agents.context.store import paths  # noqa: E402
 from application_layer.server import application_side, saved, server, task_links, tasks, titles  # noqa: E402
 from application_layer.server.apps import organize  # noqa: E402
-from application_layer.server.folders import groups as list_groups, in_groups as folders, kept  # noqa: E402
+from application_layer.server.folders import groups as list_groups, in_groups as folders  # noqa: E402
 from application_layer.server.folders import manage as group_admin, of_groups as gatherer_folders  # noqa: E402
 from application_layer.server.folders.errors import FolderError  # noqa: E402
 from galaxia.agents.coordination import actors as coordination  # noqa: E402
 from galaxia.agents.view import actors as view_actors  # noqa: E402
-from galaxia.agents.store import groups as store_groups
+from galaxia.agents.store import db as agent_store, groups as store_groups
 from galaxia.agents.view import home as view_home
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.view import feed  # noqa: E402
@@ -262,11 +262,13 @@ class GroupsCallsTest(unittest.TestCase):
         sid = f"k-{group}-{created}"
         self.registry.create(group, "/", role=COORDINATOR, alone=alone)
         row = max(self.registry.list(), key=lambda r: r.agent.created_at).agent
-        kept._transaction((), lambda c: c.execute("UPDATE sessions SET session_id = ?, created_at = ? WHERE session_id = ?",
-                                                  (sid, created, row.id)))
-        if alone:
-            kept._transaction((), lambda c: c.execute("UPDATE sessions SET gatherer = ? WHERE session_id = ?",
-                                                      ("self:" + sid, sid)))
+        conn = agent_store.write("sessions")                     # (the agent layer's table, as a test makes it)
+        try:
+            conn.execute("UPDATE sessions SET session_id = ?, created_at = ? WHERE session_id = ?", (sid, created, row.id))
+            if alone:
+                conn.execute("UPDATE sessions SET group_name = ? WHERE session_id = ?", ("self:" + sid, sid))
+        finally:
+            conn.close()
         return sid
 
     def test_a_coordinator_agent_s_scope_set_whole_and_read_back(self):

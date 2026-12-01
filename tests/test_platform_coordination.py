@@ -598,7 +598,6 @@ class NodesTest(CoordinationBase):
         put, marked = [], []
         record = lambda g, ch, ev, wait=False: marked.append((ch, ev[0]["payload"]))  # noqa: E731
         with unittest.mock.patch.object(home, "merged", return_value=True), \
-                unittest.mock.patch.object(kept, "merged", return_value=True), \
                 unittest.mock.patch.object(actions, "insert", side_effect=lambda g, ev: put.append((g, ev))), \
                 unittest.mock.patch.object(actions, "record", side_effect=record), \
                 unittest.mock.patch.object(store_groups, "runs_under", return_value="g"), \
@@ -615,8 +614,8 @@ class NodesTest(CoordinationBase):
         self.assertEqual(marked, [(row["session_id"], {"role": "coordinator", "private": True, "reads": ["g", "h"]})])
         self.assertEqual(self.api.scopes()[row["session_id"]],
                          Scope(groups=["g", "h"], agents=[row["session_id"]], label="Research"))
-        with self.assertRaisesRegex(Refused, "needs the home's one database"):
-            self.start_crew("all")
+        with self.assertRaisesRegex(Refused, "no database for gatherer"):      # a home with no log: the agent layer's
+            self.start_crew("all")                                              # refusal (the platform's own is gone)
 
     def test_its_role_record_follows_the_groups_its_scope_covers_once_each_change(self):
         node = f"groups:{self.research}"
@@ -730,7 +729,7 @@ class WatchTest(CoordinationBase):
         os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         try:
-            self.assertEqual(conn.execute("SELECT gatherer, fired FROM watches WHERE id = ?", (n,)).fetchone(), ("elsewhere", 0))
+            self.assertEqual(conn.execute("SELECT group_name, fired FROM watches WHERE id = ?", (n,)).fetchone(), ("elsewhere", 0))
         finally:
             conn.close()
 

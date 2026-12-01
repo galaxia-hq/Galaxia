@@ -80,9 +80,9 @@ APPLICATION_STILL_IMPORTS_AG = {
     ("application_layer/testing/apps.py", "galaxia"),
     ("application_layer/testing/serve.py", "galaxia"),         # the command's supervised start (galaxia.cli)
 }
-# The one module of the application that opens the agent layer's database (step 19b, phase 4): the list's folders kept
-# where they were -- its tables of the folders above groups, `sessions.over` -- until step 21's home move; deleted then.
-STILL_OPENS = {os.path.join("application_layer", "server", "folders", "kept.py")}
+# The modules of the application that open the agent layer's database: none since step 21's home move took the list's
+# folders (step 19b, phase 4: folders/kept.py, until then) into the platform's own.
+STILL_OPENS: set = set()
 # The agent side's parts (galaxia/agents/api/local/parts.py): a route reaches agents through `srv.agent_api`, never
 # these, which the Server no longer holds. (The hub, `srv.hub`, is the application's own: hub.py.)
 SERVER_PARTS = {"sessions", "coordination", "known", "calls", "listener", "fallback"}
@@ -196,11 +196,11 @@ class LayersTest(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(ROOT, gone)), gone)
 
     def test_the_application_never_opens_the_agent_layer_s_own_folder(self):
-        """The agent layer's data is its own (step 13): its folder of Galaxia's home, <home>/agent_layer/ -- its
-        database, its files -- is known to the agent layer's store alone (own.py), which the application never imports; and
-        no module of the application names it, nor its database, to reach it by a path of its own (its words: a
-        docstring may say where it is) -- but the one adapter of the list's folders (step 19b, phase 4: STILL_OPENS),
-        which reads and writes them where they are until step 21's home move takes them to the platform's database."""
+        """The agent layer's data is its own (step 13): its folder of Galaxia's home, <home>/agents/ -- its database,
+        its files -- is known to the agent layer's store alone, which the application never imports; and no module of
+        the application names it, nor its database, to reach it by a path of its own (its words: a docstring may say
+        where it is). STILL_OPENS, the exceptions, is empty since step 21's home move took the list's folders into the
+        platform's database."""
         from galaxia.core import home as own
         found = set()
         for package in APPLICATION:

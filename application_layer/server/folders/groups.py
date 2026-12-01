@@ -1,6 +1,6 @@
 """Changes of groups as the list makes them, its folders going with them (DESIGN.md, "Folders out"): the agents move
 through AgentAPI (`move`, `merge_groups`, `split_group`: who shares context with whom, the agent layer's), and the
-platform files them where the list has them after, in its folders (kept.py: the records of the home's one database).
+platform files them where the list has them after, in its folders (kept.py: the platform's database).
 
     plan(agents, gatherer, to, channels, folder)   what a move would do, for the page to ask first: AgentAPI's
                                             `move_plan` of the actors named and every one in the folder and the folders
@@ -64,14 +64,14 @@ def _crews(agents, gatherer: str, fids: Iterable[int], rows: Optional[List[dict]
                   if r.get("role") == COORDINATOR and r.get("gatherer") == gatherer and overs.get(r["session_id"]) in want)
 
 
-def _alone_names() -> List[str]:
-    """The groups of one of the actors on their own, by the records."""
-    return sorted({g for g, _ in kept.records().placed.values() if is_alone(g)})
+def _alone_names(agents, home: Optional[dict] = None) -> List[str]:
+    """The groups of one of the actors on their own, as the home lists them (AgentAPI's `home_agents`; `home`, one read
+    already)."""
+    home = agents.home_agents() if home is None else home
+    return sorted({str(g.get("name")) for g in home.get("gatherers") or [] if is_alone(g.get("name"))})
 
 
 def _check(agents, gatherer: str, to: str) -> None:
-    if not kept.merged():
-        raise FolderError("run `ag home merge` first to move between groups")
     if to == gatherer:
         raise FolderError(f"already in {to}")
     if to not in agents.group_names():
@@ -114,22 +114,24 @@ def _inside(group: str, outer: str) -> bool:
     return False
 
 
-def places(agents) -> Dict[str, dict]:
-    """{group: {in, folder}}: each group placed in another group's folder (in_groups.py's `places`), of those listed."""
-    there = set(agents.group_names()) | set(_alone_names())
-    return {g: p for g, p in in_groups.places().items() if g in there and p["in"] in there}
+def places(agents, home: Optional[dict] = None) -> Dict[str, dict]:
+    """{group: {in, folder}}: each group placed in another group's folder (in_groups.py's `places`), of those listed
+    (`home`: the home's agents, read already)."""
+    placed = in_groups.places()
+    if not placed:
+        return {}
+    there = set(agents.group_names()) | set(_alone_names(agents, home) if any(map(is_alone, placed)) else ())
+    return {g: p for g, p in placed.items() if g in there and p["in"] in there}
 
 
 def place(agents, gatherer: str, to: Optional[str], into: Optional[int] = None) -> dict:
     """The group `gatherer` -- an actor on its own's too -- put in group `to`'s folder `into` (None: its top), keeping
     its own group: a group inside that folder, as the list shows it, its actors sharing with each other, no one around
     them. `to` "" or None: back at the list's top. Nothing anyone shares changes: only its `filed` record. A group
-    placed so leaves the folder of groups it was in (of_groups.py). -> {group, in, folder}. FolderError: not on the
-    home's one database, no such group or folder, `to` an actor on its own, or `to` inside it."""
-    if not kept.merged():
-        raise FolderError("run `ag home merge` first to put a group inside another group's folder")
+    placed so leaves the folder of groups it was in (of_groups.py). -> {group, in, folder}. FolderError: no such group
+    or folder, `to` an actor on its own, or `to` inside it."""
     names = agents.group_names()
-    if gatherer not in set(names) | set(_alone_names()):
+    if gatherer not in names and (not is_alone(gatherer) or gatherer not in _alone_names(agents)):
         raise FolderError(f"no group {gatherer!r}")
     to = str(to or "")
     if to:
@@ -140,7 +142,7 @@ def place(agents, gatherer: str, to: Optional[str], into: Optional[int] = None) 
         if into is not None and not any(f["id"] == int(into) for f in in_groups.of(to)["folders"]):
             raise FolderError(f"{to} has no folder {into}")
     try:
-        kept.put(agents.runs_under(gatherer), [_placed(gatherer, to, into)])
+        kept.put(gatherer, [_placed(gatherer, to, into)])
     except FolderError as exc:
         raise FolderError(str(exc).replace("couldn't save the change", "couldn't make the change")) from None
     if to and not is_alone(gatherer) and gatherer in of_groups.stored()["filed"]:
@@ -219,8 +221,6 @@ def split(agents, gatherer: str, folder: int, settings: bool = False) -> dict:
     name its title, where ag takes another -- and what was in it, actors and folders, at the new group's top; the folder
     itself gone. `settings`: the new group given `gatherer`'s. -> {group, actors, apps, from}. FolderError: no such
     folder; Refused: a group's only one of an app in it, or the move not taken."""
-    if not kept.merged():
-        raise FolderError("run `ag home merge` first to make a group from a folder")
     f = next((x for x in in_groups.of(gatherer)["folders"] if x["id"] == int(folder)), None)
     if f is None:
         raise FolderError(f"{gatherer} has no folder {folder}")
@@ -278,8 +278,8 @@ def merge(agents, gatherer: str, to: str, into: Optional[int], titles: Dict[str,
     each actor where it was in them (else in the new folder; a coordinator agent in none), its apps the same, the groups
     placed in it where they were, and it placed nowhere; the coordinator agent over the group itself over the new folder;
     its place among the folders of groups dropped. -> {group: `to`, folder: the new folder's id, name, actors, apps,
-    joined, from}. FolderError: not on the home's one database, no such group or folder, the same group, an actor on its
-    own on either side -- nothing then changed."""
+    joined, from}. FolderError: no such group or folder, the same group, an actor on its own on either side -- nothing
+    then changed."""
     name = _merging(agents, gatherer, to, into, titles)
     tree = in_groups.of(gatherer)
     rows = agents.sessions()
@@ -325,7 +325,7 @@ def own(agents, gatherer: str, folder: int) -> dict:
     folder ... own`): `split` -- a new group named after it, its actors and folders in it, the rest of their tasks
     with them, `gatherer`'s settings -- then that group placed where the folder was (`place`). -> split's, with {in,
     folder}: where it is. FolderError: as `split`'s."""
-    f = next((x for x in in_groups.of(gatherer)["folders"] if x["id"] == int(folder)), None) if kept.merged() else None
+    f = next((x for x in in_groups.of(gatherer)["folders"] if x["id"] == int(folder)), None)
     parent = f["parent"] if f else None
     made = split(agents, gatherer, folder, settings=True)
     place(agents, made["group"], gatherer, parent)

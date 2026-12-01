@@ -32,21 +32,15 @@ class StoreBase(unittest.TestCase):
             return sorted(conn.execute(f"SELECT {', '.join(columns or ('group_name',))} FROM {table}"))
 
 
-#: the one module that makes tables in a database not the application's own: the list's folders' adapter (step 19b,
-#: phase 4), its tables in the agent layer's database where they were until step 21 moves them here
-KEPT_ELSEWHERE = os.path.join(SERVER, "folders", "kept.py")
-
-
 class DeclaredTest(StoreBase):
     def test_every_table_the_application_makes_is_declared_by_a_module_the_store_loads(self):
-        """(But the list's folders, kept where they were until step 21 -- the agent layer's database -- by the one
-        adapter, folders/kept.py: KEPT_ELSEWHERE.)"""
+        """(The list's folders too, since step 21: folders/kept.py's, in the platform's database.)"""
         made, owners = set(), set()
         for folder, dirs, names in os.walk(SERVER):
             dirs[:] = [d for d in dirs if d not in ("__pycache__", "static", "vendor")]
             for name in names:
                 path = os.path.join(folder, name)
-                if name.endswith(".py") and path not in (os.path.join(SERVER, "store.py"), KEPT_ELSEWHERE):
+                if name.endswith(".py") and path != os.path.join(SERVER, "store.py"):
                     with open(path, encoding="utf-8") as fh:
                         found = re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)", fh.read())
                     made |= set(found)

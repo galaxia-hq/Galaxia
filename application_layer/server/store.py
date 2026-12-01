@@ -1,6 +1,6 @@
 """The application's own database, <home>/galaxia.db (galaxia_home.py): the reader's records of groups and agents
--- saved.py's, seen.py's, avatars.py's, tasks.py's, hiding.py's, titles.py's tables -- apart from the agent layer's,
-which keeps its own in its own folder of the home, which the application never opens.
+-- saved.py's, seen.py's, avatars.py's, tasks.py's, hiding.py's, titles.py's tables, the list's folders (folders/kept.py)
+-- apart from the agent layer's, which keeps its own in its own folder of the home, which the application never opens.
 
 Each table is declared once, by the module that keeps it (`table`): its statements (CREATE TABLE, its indexes), and what
 becomes of its rows when what they name changes, as the agent layer tells the application (application_side.py):
@@ -56,7 +56,8 @@ class Table:
 
 #: The modules of this package that declare tables: each imported before a move, a merge, a discard or a copy, so every
 #: table is there, whatever the process has loaded so far (a test checks it is all of them).
-MODULES = ("saved", "seen", "avatars", "tasks", "hiding", "titles", "home_instances", "own_agents", "coordinator_over")
+MODULES = ("saved", "seen", "avatars", "tasks", "hiding", "titles", "home_instances", "own_agents", "coordinator_over",
+           "folders.kept")
 TABLES: Dict[str, Table] = {}
 
 

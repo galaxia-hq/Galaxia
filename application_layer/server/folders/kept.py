@@ -1,112 +1,111 @@
-"""THE ONE ADAPTER (DESIGN.md, "Folders out"; deleted at step 21): where the list's folders are kept until step 21's
-one-time home move, read and written there -- by this module alone, the one exception to "the application never opens
-the agent layer's own folder" (tests/test_layers.py). Everything else of the platform's folders asks it.
+"""Where the list's folders are kept: the platform's own database (galaxia.db, through store.py), read and written by
+this module alone -- everything else of the platform's folders asks it. (Until step 21 they were where the agent layer
+had kept them: the log's `folder`, `filed` and `group` records, and tables of the agent layer's database; step 21's
+one-time home move carried each item's latest into these tables, and `sessions.over` into coordinator_over.py's.)
 
-Where they are:
+    folders           the folders in groups: {id, group_name, parent, name, at, closed} -- `id` never used again (the
+                      table's AUTOINCREMENT: its sqlite_sequence the highest ever kept, gone or not), `parent` None at
+                      its group's top, `closed` when it was closed (None: open). No two beside each other share a name,
+                      whatever its case: the callers check it (in_groups.py's `_beside`), as they did of the records
+    filed             each actor in a folder of its group: {group_name, channel, folder, at} -- one row an actor (an
+                      actor at its group's top has none); read only where its folder is there, in its group
+    placed            each other item of the list, by its key: an app's instance ("app:<id>", as the list has it) in a
+                      group's folder, or at its top (folder NULL: the row still names the group it shows under); a
+                      whole GROUP ("group:<name>", an actor on its own's too, `self:<channel>`) placed in a folder of
+                      another group (folder NULL: that group's top), keeping its own group -- back at the list's top,
+                      no row
+    folders_changed   when what each group holds of the list last changed (seconds): its folders, or what is filed in
+                      them -- the home's `changed` of a group is the later of this and the agent layer's
+    gatherer_folders, gatherers_filed   the folders above groups, and the groups in them (of_groups.py)
 
-  - IN THE HOME'S ONE DATABASE (`merged`: ag's context.db once `ag home merge` made it), the folders in groups are the
-    log's records, read through core's query library and written through core's log service (core's log/writes.py):
+The internal shapes groups.py writes are those the records had: `records()` (Records: the folders, where each item is,
+the highest folder id, when each group changed) and `put(group, events)` -- a folder's, an actor's (`group`) or an
+item's (`filed`) change, each as its record was (`folder_event`, `group_event`, `filed_event`), put in at once, in one
+transaction. A change of a group's folders made as tables (`change_in_group`: `folders`, `filed`) is made on a copy of
+them in memory, and what it changed put in so.
 
-        folder      no channel's: {id, group, parent, name, at, closed} -- the folder as it is now, in the group
-                    `group`; {id, gone: true}, deleted. The latest of an id wins.
-        group       in an actor's channel: {group, was, folder} -- `folder` its folder's id, none at its group's top. The
-                    agent layer's record of a move has no `folder` (its group's top); one that only files an actor has
-                    `was` its `group`: no move, nothing rebuilt (ag's policy reads `was`).
-        filed       no channel's: {item, group, folder} -- an app's instance ("app:<id>", as the list has it) in a folder;
-                    an app is no conversation, so it has no `group` record. Or a whole GROUP ("group:<name>", an actor
-                    on its own's too, `self:<channel>`) placed in a folder of another group -- keeping its own group: a
-                    group inside that folder -- `group` "" when at the list's top. The latest of an item wins.
-
-    A change is made as in a database -- on a copy of the tree in memory, by the same code (`change_in_group`) -- and
-    what it changed put in at once (`put`): a FolderError, and nothing kept, if the log did not take it.
-
-  - IN THE AGENT LAYER'S DATABASE (<home>/agent_layer/agent.db), through this module's own connection to it, its
-    statements naming what they touch:
-
-        gatherer_folders, gatherers_filed   the folders above groups, and the groups in them (of_groups.py)
-        folders, filed                      a home with a database per group: its folders in groups, and the actors in
-                                            them -- copied once into the records above when the home is merged
-                                            (`copy_in`; folders_in_home marks it done), no longer read then
-        sessions.over                       the part of the list a coordinator agent is over (`overs`): "all",
-                                            "groups:<id>", "folder:<id>"; NULL, its group's -- a column of the agent
-                                            layer's own table that the agent layer neither reads nor writes
-        sessions.app, app_instance, role    the app instance each agent an app started was started for, as the agent
-                                            layer kept it before the attachments were the platform's (`app_agents`,
-                                            step 20c's phase 5): read only, once at the platform's start, into the
-                                            app host's records (own_agents.py)
-
-What step 21 moves into the platform's own database (galaxia.db): `folders`, `filed`, `gatherer_folders` and
-`gatherers_filed` as they are; the `folder`/`filed` records and the `folder` field of the `group` records as rows of
-`folders` and `filed` (each item's latest); `sessions.over` as the platform's record of which coordinator agent is over
-which folder; `sessions.app`, `app_instance` and an old role's JSON dropped (own_agents.py has them by then). Then this
-module goes, and its callers read galaxia.db's tables."""
+What the agent layer tells of (store.py, application_side.py) reaches these tables as each says: an actor moved to
+another group leaves its folder (at its new group's top, as the agent layer's record of a move said: groups.py files it
+after); an app's instance moved, its row the other group's; a group merged away, its actors' rows gone, its `changed`
+and its place among the folders of groups dropped; its folders, its apps' rows and the groups placed in it left as they
+are -- groups.py's `merge`, which reads them after the agent layer's merge, makes them the other group's, under a folder
+of their own, as it made the records."""
 
 import contextlib
-import json
-import os
-import secrets
 import sqlite3
-import sys
 import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
-from galaxia.core.log import query
-from galaxia.core.log.writes import LOG_DOWN, NoLog, NotWritten, Writes
-
-from .. import galaxia_home
+from .. import store
 from .errors import FolderError
 
 FOLDER, GROUP, FILED = "folder", "group", "filed"
-TYPES = (GROUP, FOLDER, FILED)
-APP = "app:"                    # an app's instance in a folder (the list's item), kept by a FILED record
-PLACED = "group:"               # a group placed in another group's folder, kept by a FILED record
-COPIED = "folders_in_home"      # the agent layer's database's: when its folders were copied into the home's one database
-TIMEOUT = 8                     # seconds a connection waits on another's lock
-RETRY_FOR = 30.0                # how long a write is tried again while the log service is down (restarting)
-#: Whether the home runs a log service to write through (the server's, as its app host's: True when it does); None,
-#: where its socket is (core's Writes).
-SERVICE: Optional[bool] = None
+APP = "app:"                    # an app's instance in a folder (the list's item), kept in `placed`
+PLACED = "group:"               # a group placed in another group's folder, kept in `placed`
 
-IN_GROUPS = (
-    """CREATE TABLE IF NOT EXISTS folders (
-    id       INTEGER PRIMARY KEY AUTOINCREMENT,
-    gatherer TEXT NOT NULL,
-    parent   INTEGER,
-    name     TEXT NOT NULL,
-    at       TEXT NOT NULL,
-    closed   TEXT
-)""",
-    "CREATE UNIQUE INDEX IF NOT EXISTS folders_named ON folders (gatherer, ifnull(parent, 0), name COLLATE NOCASE)",
-    """CREATE TABLE IF NOT EXISTS filed (
-    gatherer TEXT NOT NULL,
-    channel  TEXT NOT NULL,
-    folder   INTEGER NOT NULL,
-    at       TEXT NOT NULL,
-    PRIMARY KEY (gatherer, channel)
-)""",
-)
-OF_GROUPS = (
-    """CREATE TABLE IF NOT EXISTS gatherer_folders (
+IN_GROUPS = ("folders", "filed", "placed", "folders_changed")
+OF_GROUPS = ("gatherer_folders", "gatherers_filed")
+
+
+def _folders_merged(conn: sqlite3.Connection, group: str, to: str) -> None:
+    """A group merged away: its folders left as they are -- groups.py's `merge` makes them `to`'s, under a folder of
+    their own (a merge the list did not make leaves them under the group gone, which no one lists)."""
+
+
+def _filed_moved(conn: sqlite3.Connection, group: str, to: str, actors: Sequence[str]) -> None:
+    """Actors moved to another group: out of their folders, at the new group's top (groups.py files them after)."""
+    conn.executemany("DELETE FROM filed WHERE channel = ?", [(a,) for a in actors])
+
+
+def _placed_merged(conn: sqlite3.Connection, group: str, to: str) -> None:
+    """A group merged away: its apps' rows and the groups placed in its folders left as they are -- groups.py's
+    `merge` carries them into `to`'s, as it reads them after the agent layer's merge."""
+
+
+def _filed_merged(conn: sqlite3.Connection, group: str, to: str) -> None:
+    """A group merged away: its actors out of its folders (groups.py's `merge` files them in `to`'s after)."""
+    conn.execute("DELETE FROM filed WHERE group_name = ?", (group,))
+
+
+store.table("folders", """CREATE TABLE IF NOT EXISTS folders (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_name TEXT NOT NULL,
+    parent     INTEGER,
+    name       TEXT NOT NULL,
+    at         TEXT NOT NULL,
+    closed     TEXT
+)""", merged=_folders_merged)
+store.table("filed", """CREATE TABLE IF NOT EXISTS filed (
+    group_name TEXT NOT NULL,
+    channel    TEXT NOT NULL,
+    folder     INTEGER NOT NULL,
+    at         TEXT NOT NULL,
+    PRIMARY KEY (group_name, channel)
+)""", actor="channel", on_move=_filed_moved, merged=_filed_merged)
+store.table("placed", """CREATE TABLE IF NOT EXISTS placed (
+    item       TEXT PRIMARY KEY,
+    group_name TEXT NOT NULL,
+    folder     INTEGER,
+    at         TEXT NOT NULL
+)""", actor="item", merged=_placed_merged)
+store.table("folders_changed", """CREATE TABLE IF NOT EXISTS folders_changed (
+    group_name TEXT PRIMARY KEY,
+    at         REAL NOT NULL
+)""", merged=store.DROP)
+store.table("gatherer_folders", """CREATE TABLE IF NOT EXISTS gatherer_folders (
     id     INTEGER PRIMARY KEY AUTOINCREMENT,
     parent INTEGER,
     name   TEXT NOT NULL,
     at     TEXT NOT NULL
-)""",
-    "CREATE UNIQUE INDEX IF NOT EXISTS gatherer_folders_named ON gatherer_folders (ifnull(parent, 0), name COLLATE NOCASE)",
-    """CREATE TABLE IF NOT EXISTS gatherers_filed (
-    gatherer TEXT PRIMARY KEY,
-    folder   INTEGER NOT NULL,
-    at       TEXT NOT NULL
-)""",
-)
-MARKED = f"CREATE TABLE IF NOT EXISTS {COPIED} (at TEXT NOT NULL)"
-
-_copied: set = set()            # the databases whose folders are copied in, as seen by this process
-_writes: Dict[str, Writes] = {}
-_lock = threading.Lock()
+)""", "CREATE UNIQUE INDEX IF NOT EXISTS gatherer_folders_named ON gatherer_folders (ifnull(parent, 0), name COLLATE NOCASE)")
+store.table("gatherers_filed", """CREATE TABLE IF NOT EXISTS gatherers_filed (
+    group_name TEXT PRIMARY KEY,
+    folder     INTEGER NOT NULL,
+    at         TEXT NOT NULL
+)""", merged=store.DROP)
 
 
 def _now() -> str:
@@ -114,80 +113,13 @@ def _now() -> str:
     return datetime.fromtimestamp(time.time(), timezone.utc).isoformat()
 
 
-# ---- where
-
-def one_database() -> str:
-    """The home's one database: ag's, where every group's log is once the home is merged."""
-    return os.path.join(galaxia_home.home(), "log.db")
-
-
-def merged() -> bool:
-    """Whether every group's log is in the home's one database."""
-    return os.path.isfile(one_database())
-
-
-def agents_database() -> str:
-    """The agent layer's database, where the folders above groups and the coordinator agents' nodes are kept until
-    step 21 (module doc)."""
-    return os.path.join(galaxia_home.home(), "agents", "agents.db")
-
-
-def _has(conn: sqlite3.Connection, name: str) -> bool:
-    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone() is not None
-
-
-def _columns(conn: sqlite3.Connection, name: str) -> set:
-    return {r[1] for r in conn.execute(f"PRAGMA table_info({name})")}
-
-
-def _reading() -> Optional[sqlite3.Connection]:
-    """The agent layer's database, read-only; None while there is none."""
-    path = agents_database()
-    if not os.path.exists(path):
-        return None
-    return sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=TIMEOUT)
-
-
-def _writing(*schema: str) -> sqlite3.Connection:
-    """The agent layer's database for a change (autocommit), `schema`'s tables made first."""
-    path = agents_database()
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    conn = sqlite3.connect(path, timeout=TIMEOUT, isolation_level=None)
-    try:
-        for statement in schema:
-            conn.execute(statement)
-        if any("TABLE IF NOT EXISTS folders " in s for s in schema) and "closed" not in _columns(conn, "folders"):
-            conn.execute("ALTER TABLE folders ADD COLUMN closed TEXT")     # (a table from before folders closed)
-    except BaseException:
-        conn.close()
-        raise
-    return conn
-
-
-def _transaction(schema: Tuple[str, ...], do):
-    """`do(conn)` on the agent layer's database, in a transaction of its own (BEGIN IMMEDIATE), rolled back if it
-    raises."""
-    conn = _writing(*schema)
-    try:
-        conn.execute("BEGIN IMMEDIATE")
-        got = do(conn)
-        conn.execute("COMMIT")
-        return got
-    except BaseException:
-        if conn.in_transaction:
-            conn.execute("ROLLBACK")
-        raise
-    finally:
-        conn.close()
-
-
-# ---- the records (the home's one database)
+# ---- the folders in groups, and what is filed in them
 
 @dataclass
 class Records:
-    """What the log's records say of the list (module doc): the folders there are, where each item is, the highest
-    folder id ever kept (gone or not: the next is made above it), and when what each group holds of the list last
-    changed (its `folder` and `filed` records: the agent layer tells of its `group` records' own)."""
+    """What the list holds (module doc): the folders there are, where each item is -- an actor in a folder, an app's
+    instance, a group placed in another's folder: (its group, its folder or None) -- the highest folder id ever kept
+    (gone or not: the next is made above it), and when what each group holds of the list last changed."""
     folders: Dict[int, dict] = field(default_factory=dict)
     placed: Dict[str, Tuple[str, Optional[int]]] = field(default_factory=dict)
     top: int = 0
@@ -195,27 +127,6 @@ class Records:
 
 
 NONE = Records()
-_kept: Dict[tuple, Tuple[tuple, Records]] = {}     # (database file) -> (what its records were then, what they said)
-
-
-def _payload(raw) -> Optional[dict]:
-    try:
-        got = json.loads(raw) if isinstance(raw, str) else raw
-    except ValueError:
-        return None
-    return got if isinstance(got, dict) else None
-
-
-def _seconds(value) -> Optional[float]:
-    if value is None:
-        return None
-    try:
-        stamp = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return (stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)).timestamp()
-
-
 _once = threading.local()      # within `one_read`: [the records read there, or None before]
 
 
@@ -234,168 +145,165 @@ def one_read():
 
 
 def records() -> Records:
-    """The home's one database's records of the list, read again only once a record of their types has been added
-    since (the last of their row ids, how many, and their sum); NONE before there is one. A database or table not
-    there yet is nothing read; any other error (a database locked past the timeout) is raised. Within `one_read`,
-    the first read's."""
+    """The list's records (Records), read-only: NONE while nothing is kept. A database or table not there yet is
+    nothing read; any other error (the database locked past the store's timeout) is raised. Within `one_read`, the
+    first read's."""
     held = getattr(_once, "held", None)
     if held is not None and held[0] is not None:
         return held[0]
-    if not merged():
-        return NONE
-    conn = query.connect(one_database(), TIMEOUT)
-    try:
-        got = _of(conn)
-    finally:
-        conn.close()
+    with store.reading() as conn:
+        got = NONE if conn is None else _read(conn)
     if held is not None:
         held[0] = got
     return got
 
 
-def _missing(exc: sqlite3.OperationalError) -> bool:
-    return str(exc).startswith(("no such table", "no such column"))
-
-
-def _of(conn: sqlite3.Connection) -> Records:
-    path = conn.execute("PRAGMA database_list").fetchone()[2]
-    marks = ", ".join("?" * len(TYPES))
-    try:
-        mark = tuple(conn.execute(f"SELECT max(e.row_id), count(*), total(e.row_id) FROM events e JOIN event_types t "
-                                  f"ON t.event_type_id = e.event_type_id WHERE t.name IN ({marks})", TYPES).fetchone())
-    except sqlite3.OperationalError as exc:
-        if _missing(exc):
-            return NONE
-        raise
-    try:
-        st = os.stat(path)
-        key = (path, st.st_dev, st.st_ino)
-    except OSError:
-        key = None
-    with _lock:
-        got = _kept.get(key) if key else None
-    if got and got[0] == mark:
-        return got[1]
-    read = _read(conn)
-    if key:
-        with _lock:
-            _kept[key] = (mark, read)
-    return read
-
-
 def _read(conn: sqlite3.Connection) -> Records:
-    if "p_channel" not in query.columns(conn):     # no channel's column yet: nothing placed
-        return NONE
     r = Records()
-    marks = ", ".join("?" * len(TYPES))
-    for kind, ch, raw, at in conn.execute(
-            f"SELECT t.name, e.p_channel, e.payload_json, e.inserted_at FROM events e JOIN event_types t "
-            f"ON t.event_type_id = e.event_type_id WHERE t.name IN ({marks}) ORDER BY e.row_id", TYPES):
-        payload = _payload(raw)
-        if payload is None:
-            continue
-        if kind in (FOLDER, FILED):
-            when = _seconds(at)
-            for name in (payload.get("group"), payload.get("was")):
-                if isinstance(name, str) and name and when:
-                    r.changed[name] = max(r.changed.get(name, 0.0), when)
-        folder = payload.get("folder")
-        folder = folder if isinstance(folder, int) else None
-        if kind == GROUP and ch is not None:
-            r.placed[ch] = (str(payload.get("group") or ""), folder)
-        elif kind == FOLDER and ch is None and isinstance(payload.get("id"), int):
-            fid = payload["id"]
-            r.top = max(r.top, fid)
-            if payload.get("gone"):
-                r.folders.pop(fid, None)
-            else:
-                r.folders[fid] = {k: payload.get(k) for k in ("id", "group", "parent", "name", "at", "closed")}
-        elif kind == FILED and ch is None and str(payload.get("item") or "").startswith((APP, PLACED)):
-            r.placed[payload["item"]] = (str(payload.get("group") or ""), folder)
+    if store.has(conn, "folders"):
+        for fid, g, parent, name, at, closed in conn.execute(
+                "SELECT id, group_name, parent, name, at, closed FROM folders ORDER BY id"):
+            r.folders[fid] = {"id": fid, "group": g, "parent": parent, "name": name, "at": at, "closed": closed}
+        seq = conn.execute("SELECT seq FROM sqlite_sequence WHERE name = 'folders'").fetchone()
+        r.top = max([int(seq[0]) if seq else 0, *r.folders])
+    if store.has(conn, "filed"):
+        for g, ch, f in conn.execute("SELECT group_name, channel, folder FROM filed ORDER BY at, rowid"):
+            r.placed[ch] = (g, f)
+    if store.has(conn, "placed"):
+        for item, g, f in conn.execute("SELECT item, group_name, folder FROM placed ORDER BY at, rowid"):
+            r.placed[item] = (g, f)
+    if store.has(conn, "folders_changed"):
+        r.changed = {g: float(at) for g, at in conn.execute("SELECT group_name, at FROM folders_changed")}
     return r
 
 
-def _writer() -> Writes:
-    home = galaxia_home.home()
-    with _lock:
-        w = _writes.get(home)
-        if w is None or w.service != SERVICE:
-            w = _writes[home] = Writes(home, service=SERVICE)
-        return w
+def folder_event(fid: int, row: Optional[tuple]) -> dict:
+    """A folder's change: as it is now, `row` (group, parent, name, at, closed); None: deleted."""
+    payload = ({"id": fid, "gone": True} if row is None else
+               {"id": fid, "group": row[0], "parent": row[1], "name": row[2], "at": row[3], "closed": row[4]})
+    return {"type": FOLDER, "payload": payload}
+
+
+def filed_event(group: str, item: str, folder: Optional[int]) -> dict:
+    """An app's instance, or a group placed in another's folder (`placed_event`), in `group`'s folder `folder` (a group
+    placed in no group's, `group` "": back at the list's top)."""
+    return {"type": FILED, "payload": {"item": item, "group": group, "folder": folder}}
+
+
+def group_event(group: str, channel: str, folder: Optional[int]) -> dict:
+    """An actor filed in its group's folder (None: its top)."""
+    return {"type": GROUP, "properties": {"channel": channel}, "payload": {"group": group, "folder": folder}}
+
+
+def placed_event(group: str, key: str, folder: Optional[int]) -> dict:
+    """Where an item of the list is: an actor's (`group_event`), an app's or a group's (`filed_event`)."""
+    return (filed_event if key.startswith((APP, PLACED)) else group_event)(group, key, folder)
+
+
+def _changed(conn: sqlite3.Connection, groups: Iterable[str]) -> None:
+    """`groups` changed now (folders_changed), in `conn`'s transaction."""
+    now = time.time()
+    conn.executemany("INSERT INTO folders_changed (group_name, at) VALUES (?, ?) "
+                     "ON CONFLICT (group_name) DO UPDATE SET at = max(at, excluded.at)",
+                     [(g, now) for g in sorted(set(groups)) if g])
+
+
+def _apply(conn: sqlite3.Connection, event: dict, at: str, touched: set) -> None:
+    kind, p = event["type"], event["payload"]
+    if kind == FOLDER:
+        fid = int(p["id"])
+        if p.get("gone"):
+            row = conn.execute("SELECT group_name FROM folders WHERE id = ?", (fid,)).fetchone()
+            conn.execute("DELETE FROM folders WHERE id = ?", (fid,))
+            touched.update([row[0]] if row else [])
+            return
+        conn.execute("INSERT INTO folders (id, group_name, parent, name, at, closed) VALUES (?, ?, ?, ?, ?, ?) "
+                     "ON CONFLICT (id) DO UPDATE SET group_name = excluded.group_name, parent = excluded.parent, "
+                     "name = excluded.name, at = excluded.at, closed = excluded.closed",
+                     (fid, str(p["group"]), p.get("parent"), str(p["name"]), p.get("at") or at, p.get("closed")))
+        touched.add(str(p["group"]))
+    elif kind == GROUP:
+        channel, group, folder = str(event["properties"]["channel"]), str(p["group"]), p.get("folder")
+        conn.execute("DELETE FROM filed WHERE channel = ?", (channel,))
+        if folder is not None:
+            conn.execute("INSERT INTO filed (group_name, channel, folder, at) VALUES (?, ?, ?, ?)",
+                         (group, channel, int(folder), at))
+        touched.add(group)
+    elif kind == FILED:
+        item, group, folder = str(p["item"]), str(p.get("group") or ""), p.get("folder")
+        if not group:                                   # a group placed nowhere: at the list's top again
+            conn.execute("DELETE FROM placed WHERE item = ?", (item,))
+            return
+        conn.execute("INSERT INTO placed (item, group_name, folder, at) VALUES (?, ?, ?, ?) "
+                     "ON CONFLICT (item) DO UPDATE SET group_name = excluded.group_name, folder = excluded.folder, "
+                     "at = excluded.at", (item, group, None if folder is None else int(folder), at))
+        touched.add(group)
+    else:
+        raise ValueError(f"no such change of the list: {kind!r}")
 
 
 def put(group: str, events: List[dict]) -> None:
-    """`events` put in the log, as `group`'s writes, in one request -- tried again while the log service is down,
-    RETRY_FOR seconds at most. FolderError if it did not take them."""
+    """`events` (folder_event, group_event, filed_event) put in, in one transaction: each group they touch changed now.
+    `group` the group the change is made for (that of the records once, written as its). FolderError if they were not
+    kept (the database locked past the store's timeout)."""
     if not events:
         return
-    end, wait = time.monotonic() + RETRY_FOR, 0.05
-    while True:
-        try:
-            _writer().insert(group, events)
-            return
-        except NotWritten as exc:
-            if LOG_DOWN in str(exc) and time.monotonic() + wait <= end:
-                time.sleep(wait)
-                wait = min(wait * 2, 1.0)
-                continue
-            raise FolderError(f"ag couldn't save the change ({exc})") from None
-        except (NoLog, ValueError) as exc:
-            raise FolderError(f"ag couldn't save the change ({exc})") from None
+    try:
+        with store.transaction(*IN_GROUPS) as conn:
+            touched: set = set()
+            at = _now()
+            for e in events:
+                _apply(conn, e, at, touched)
+            _changed(conn, touched)
+    except sqlite3.Error as exc:
+        raise FolderError(f"the platform couldn't save the change ({exc})") from None
 
 
-def folder_event(fid: int, row: Optional[tuple], tag: Optional[str] = None) -> dict:
-    """A folder's record: as it is now, `row` (group, parent, name, at, closed); None: deleted."""
-    payload = ({"id": fid, "gone": True} if row is None else
-               {"id": fid, "group": row[0], "parent": row[1], "name": row[2], "at": row[3], "closed": row[4]})
-    return {"type": FOLDER, "id": f"{FOLDER}:{fid}:{tag or secrets.token_hex(6)}", "payload": payload}
-
-
-def filed_event(group: str, item: str, folder: Optional[int], tag: Optional[str] = None) -> dict:
-    """An app's instance, or a group placed in another's folder (`placed_event`), in `group`'s folder `folder`."""
-    return {"type": FILED, "id": f"{FILED}:{item}:{tag or secrets.token_hex(6)}",
-            "payload": {"item": item, "group": group, "folder": folder}}
-
-
-def group_event(group: str, channel: str, folder: Optional[int], tag: Optional[str] = None) -> dict:
-    """An actor filed in its group's folder (None: its top): a `group` record that moves nothing (`was` its group)."""
-    # its id names the channel: a read returns an id once, whatever its channel
-    return {"type": GROUP, "id": f"{GROUP}:{channel}:{tag or secrets.token_hex(6)}", "properties": {"channel": channel},
-            "payload": {"group": group, "was": group, "folder": folder}}
-
-
-def placed_event(group: str, key: str, folder: Optional[int], tag: Optional[str] = None) -> dict:
-    """Where an item of the list is: an actor's `group` record, an app's or a group's `filed` one."""
-    return (filed_event if key.startswith((APP, PLACED)) else group_event)(group, key, folder, tag)
-
-
-def _filed(kept: Dict[int, dict], placed: Dict[str, tuple]) -> List[tuple]:
-    """(group, channel, folder id) of each actor in a folder of its own group."""
-    return [(g, ch, f) for ch, (g, f) in placed.items() if f in kept and kept[f]["group"] == g and not ch.startswith(PLACED)]
+#: The tables a change of a group's folders is made on (`change_in_group`): a copy of the list's, in memory.
+AS_TABLES = (
+    """CREATE TABLE folders (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_name TEXT NOT NULL,
+    parent     INTEGER,
+    name       TEXT NOT NULL,
+    at         TEXT NOT NULL,
+    closed     TEXT
+)""",
+    """CREATE TABLE filed (
+    group_name TEXT NOT NULL,
+    channel    TEXT NOT NULL,
+    folder     INTEGER NOT NULL,
+    at         TEXT NOT NULL,
+    PRIMARY KEY (group_name, channel)
+)""",
+)
 
 
 def _tree(conn: sqlite3.Connection) -> tuple:
-    """({id: (group, parent, name, at, closed)}, {(group, channel): folder id}) as `conn` has them."""
-    return ({r[0]: tuple(r[1:]) for r in conn.execute("SELECT id, gatherer, parent, name, at, closed FROM folders")},
-            {(g, c): f for g, c, f in conn.execute("SELECT gatherer, channel, folder FROM filed")})
+    """({id: (group, parent, name, at, closed)}, {(group, key): folder id}) as `conn` has them."""
+    return ({r[0]: tuple(r[1:]) for r in conn.execute("SELECT id, group_name, parent, name, at, closed FROM folders")},
+            {(g, c): f for g, c, f in conn.execute("SELECT group_name, channel, folder FROM filed")})
 
 
-def _change_in_home(group: str, do):
-    """`do(conn)` on the home's tree, copied into memory, and what it changed put in (module doc)."""
-    copy_in()
+def change_in_group(group: str, do):
+    """`do(conn)` on a connection holding the folders in groups as tables (`folders`, `filed`: what is filed in them,
+    actors and apps' instances alike), in a transaction of its own, rolled back if it raises -> what it answers: what it
+    changed put in at once (`put`), as each item's change. A copy of the list's, in memory: so a change reads and writes
+    them as tables, and what it changed is kept as the list keeps it. FolderError, and nothing kept, if it was not."""
+    if not group:
+        raise FolderError("which group?")
     r = records()
     kept, placed, top = {fid: dict(f) for fid, f in r.folders.items()}, dict(r.placed), r.top
     conn = sqlite3.connect(":memory:", isolation_level=None)
     try:
-        for statement in IN_GROUPS:
-            if not statement.lstrip().upper().startswith("CREATE UNIQUE INDEX"):   # names are checked by the caller
-                conn.execute(statement)
-        conn.executemany("INSERT INTO folders (id, gatherer, parent, name, at, closed) VALUES (?, ?, ?, ?, ?, ?)",
+        for statement in AS_TABLES:
+            conn.execute(statement)
+        conn.executemany("INSERT INTO folders (id, group_name, parent, name, at, closed) VALUES (?, ?, ?, ?, ?, ?)",
                          [(f["id"], str(f["group"]), f["parent"], str(f["name"]), f["at"] or _now(), f["closed"])
                           for f in kept.values()])
         conn.execute("DELETE FROM sqlite_sequence WHERE name = 'folders'")               # an id is never used again
         conn.execute("INSERT INTO sqlite_sequence (name, seq) VALUES ('folders', ?)", (max([top, *kept]),))
-        conn.executemany("INSERT INTO filed (gatherer, channel, folder, at) VALUES (?, ?, ?, '')", _filed(kept, placed))
+        conn.executemany("INSERT INTO filed (group_name, channel, folder, at) VALUES (?, ?, ?, '')", _filed(kept, placed))
         before = _tree(conn)
         conn.execute("BEGIN")
         got = do(conn)
@@ -411,142 +319,62 @@ def _change_in_home(group: str, do):
     return got
 
 
-def change_in_group(group: str, do):
-    """`do(conn)` on a connection holding the folders in groups as tables (`folders`, `filed`: IN_GROUPS), in a
-    transaction of its own, rolled back if it raises -> what it answers: the home's one database's records changed as
-    it changed them (`_change_in_home`), else the agent layer's database's tables."""
-    if merged():
-        return _change_in_home(group, do)
-    return _transaction(IN_GROUPS, do)
+def _filed(kept: Dict[int, dict], placed: Dict[str, tuple]) -> List[tuple]:
+    """(group, key, folder id) of each actor or app's instance in a folder of its own group: one whose folder is not
+    there, or is another group's, is at its group's top."""
+    return [(g, ch, f) for ch, (g, f) in placed.items() if f in kept and kept[f]["group"] == g and not ch.startswith(PLACED)]
 
 
 def in_groups() -> Dict[str, dict]:
     """{group: {folders: [{id, parent, name, closed}] (by name, whatever its case), filed: {channel: folder id}}}, of
-    every group with a folder: {} when there is none yet -- the records' in the home's one database (module doc)."""
-    if merged():
-        copy_in()
-        r = records()
-        found: Dict[str, dict] = {}
-        for f in sorted(r.folders.values(), key=lambda f: (str(f["group"]), str(f["name"]).lower(), str(f["name"]))):
-            found.setdefault(str(f["group"]), {"folders": [], "filed": {}})["folders"].append(
-                {"id": f["id"], "parent": f["parent"], "name": f["name"], "closed": f["closed"]})
-        for g, ch, f in _filed(r.folders, r.placed):
-            found.setdefault(g, {"folders": [], "filed": {}})["filed"][ch] = f
-        return found
-    conn = _reading()
-    if conn is None:
-        return {}
-    try:
-        if not _has(conn, "folders"):
-            return {}
-        found = {}
-        closed = "closed" if "closed" in _columns(conn, "folders") else "NULL"   # read before a write added it
-        for fid, g, parent, name, shut in conn.execute(f"SELECT id, gatherer, parent, name, {closed} FROM folders "
-                                                       "ORDER BY gatherer, lower(name), name"):
-            found.setdefault(g, {"folders": [], "filed": {}})["folders"].append(
-                {"id": fid, "parent": parent, "name": name, "closed": shut})
-        if _has(conn, "filed"):
-            for g, c, fid in conn.execute("SELECT gatherer, channel, folder FROM filed ORDER BY at"):
-                found.setdefault(g, {"folders": [], "filed": {}})["filed"][c] = fid
-        return found
-    finally:
-        conn.close()
+    every group with a folder: {} when there is none yet."""
+    r = records()
+    found: Dict[str, dict] = {}
+    for f in sorted(r.folders.values(), key=lambda f: (str(f["group"]), str(f["name"]).lower(), str(f["name"]))):
+        found.setdefault(str(f["group"]), {"folders": [], "filed": {}})["folders"].append(
+            {"id": f["id"], "parent": f["parent"], "name": f["name"], "closed": f["closed"]})
+    for g, ch, f in _filed(r.folders, r.placed):
+        found.setdefault(g, {"folders": [], "filed": {}})["filed"][ch] = f
+    return found
 
 
 def places() -> Dict[str, Tuple[str, Optional[int]]]:
-    """{group: (the group it is placed in, its folder or None)} of each group placed in another group's folder, as the
-    records have them ("" for one at the list's top again); {} before the home's one database."""
-    if not merged():
-        return {}
-    r = records()
-    return {k[len(PLACED):]: v for k, v in r.placed.items() if k.startswith(PLACED)}
+    """{group: (the group it is placed in, its folder or None)} of each group placed in another group's folder."""
+    return {k[len(PLACED):]: v for k, v in records().placed.items() if k.startswith(PLACED)}
 
 
 def changed() -> Dict[str, float]:
-    """{group: when its folders, or what is filed in them, last changed} (Records' `changed`); {} before the home's one
-    database."""
-    return dict(records().changed) if merged() else {}
+    """{group: when its folders, or what is filed in them, last changed} (Records' `changed`)."""
+    return dict(records().changed)
 
 
-def copy_in() -> None:
-    """The agent layer's database's folders and filed actors -- a home's from before it was merged -- copied into the
-    home's one database as records, once (module doc). An actor whose channel has a folder there already, or is in
-    another group there now, is left as the records have it. Each record's id is the copy's, so a copy made twice
-    keeps nothing new."""
-    path = agents_database()
-    if path in _copied or not os.path.exists(path):
-        return
-    conn = _writing(*IN_GROUPS, MARKED)
-    try:
-        if conn.execute(f"SELECT 1 FROM {COPIED} LIMIT 1").fetchone() is not None:
-            _copied.add(path)
-            return
-        rows = conn.execute("SELECT id, gatherer, parent, name, at, closed FROM folders").fetchall()
-        filed = conn.execute("SELECT gatherer, channel, folder FROM filed").fetchall()
-    finally:
-        conn.close()
-    r = records()
-    by: Dict[str, List[dict]] = {}
-    for fid, g, parent, name, at, closed in rows:
-        if fid not in r.folders:
-            by.setdefault(g, []).append(folder_event(fid, (g, parent, name, at, closed), tag="copied"))
-    known = {row[0] for row in rows}
-    for g, ch, fid in filed:
-        now, there = r.placed.get(ch, (g, None))
-        if fid in known and now == g and there is None:
-            by.setdefault(g, []).append(placed_event(g, ch, fid, tag="folder-copied"))
-    for g, events in by.items():
-        put(g, events)
-    if by and getattr(_once, "held", None) is not None:
-        _once.held[0] = None                         # (within a `one_read`: read again, with the copy)
-    _transaction((MARKED,), lambda c: c.execute(f"INSERT INTO {COPIED} (at) VALUES (?)", (_now(),)))
-    _copied.add(path)
-
-
-def ensure() -> None:
-    """At the platform's start: the tables made, if not yet -- and, in the home's one database, the agent layer's
-    database's folders copied there (`copy_in`)."""
-    _writing(*IN_GROUPS, MARKED).close()
-    if merged():
-        try:
-            copy_in()
-        except (FolderError, sqlite3.Error) as exc:     # tried again at the first read
-            print(f"platform: folders not copied into the home's database yet: {exc}", file=sys.stderr, flush=True)
-
-
-# ---- the folders above groups (the agent layer's database)
+# ---- the folders above groups
 
 def of_groups() -> dict:
     """{folders: [{id, parent, name}] (by name, whatever its case), filed: {group: folder id}}, read-only: both empty
     while none is kept."""
     got: dict = {"folders": [], "filed": {}}
-    conn = _reading()
-    if conn is None:
-        return got
-    try:
-        if not _has(conn, "gatherer_folders"):
+    with store.reading() as conn:
+        if conn is None or not store.has(conn, "gatherer_folders"):
             return got
         for fid, parent, name in conn.execute("SELECT id, parent, name FROM gatherer_folders ORDER BY lower(name), name"):
             got["folders"].append({"id": fid, "parent": parent, "name": name})
-        if _has(conn, "gatherers_filed"):
-            for g, fid in conn.execute("SELECT gatherer, folder FROM gatherers_filed ORDER BY at"):
+        if store.has(conn, "gatherers_filed"):
+            for g, fid in conn.execute("SELECT group_name, folder FROM gatherers_filed ORDER BY at"):
                 got["filed"][g] = fid
-    finally:
-        conn.close()
     return got
 
 
 def change_of_groups(do):
-    """`do(conn)` on the folders above groups (`gatherer_folders`, `gatherers_filed`: OF_GROUPS), in a transaction of
-    its own (BEGIN IMMEDIATE), rolled back if it raises."""
-    return _transaction(OF_GROUPS, do)
+    """`do(conn)` on the folders above groups (`gatherer_folders`, `gatherers_filed`), in a transaction of its own
+    (BEGIN IMMEDIATE), rolled back if it raises."""
+    with store.transaction(*OF_GROUPS) as conn:
+        return do(conn)
 
 
 def merged_away(group: str) -> None:
     """The group `group` merged into another: gone from the folders above groups."""
-    def do(conn):
-        conn.execute("DELETE FROM gatherers_filed WHERE gatherer = ?", (group,))
-    change_of_groups(do)
+    change_of_groups(lambda conn: conn.execute("DELETE FROM gatherers_filed WHERE group_name = ?", (group,)))
 
 
 # ---- which coordinator agent is over which part of the list
@@ -555,12 +383,6 @@ def overs() -> Dict[str, str]:
     """{agent: the node it is over} of each coordinator agent over one of its own (coordinator_over.py's)."""
     from .. import coordinator_over
     return coordinator_over.overs()
-
-
-def app_agents() -> Dict[str, Tuple[str, str]]:
-    """{agent: (app, instance)} the agent layer kept before the attachments were the platform's: none since step 21's
-    home move, which put them in the app host's records (own_agents.py) and dropped the columns."""
-    return {}
 
 
 def set_over(agents: Iterable[str], over: Optional[str]) -> None:

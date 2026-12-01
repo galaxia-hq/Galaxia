@@ -1,5 +1,5 @@
-"""The folders the reader keeps GROUPS in, above them in the list: only to organise it -- the platform's own, kept where
-they were until step 21 (kept.py), so every Galaxia platform on this home shows the same ones. A group in one is the
+"""The folders the reader keeps GROUPS in, above them in the list: only to organise it -- the platform's own, kept in
+its database (kept.py), so every Galaxia platform on this home shows the same ones. A group in one is the
 same group: its actors, what they share, its name, its hiding (hiding.py) are as they were. With none, the list is as
 it was without them: every group at its top. Whom a coordinator agent over one coordinates is its scope, which the
 platform sets after the folders (coordinators.py).
@@ -139,10 +139,10 @@ def file(groups: Iterable[str], folder: Optional[int]) -> None:
 
     def do(conn):
         if folder is None:
-            conn.executemany("DELETE FROM gatherers_filed WHERE gatherer = ?", [(g,) for g in names])
+            conn.executemany("DELETE FROM gatherers_filed WHERE group_name = ?", [(g,) for g in names])
             return
         fid, at = _folder(conn, folder)[0], _now()
-        conn.executemany("INSERT INTO gatherers_filed (gatherer, folder, at) VALUES (?, ?, ?) "
-                         "ON CONFLICT (gatherer) DO UPDATE SET folder = excluded.folder, at = excluded.at",
+        conn.executemany("INSERT INTO gatherers_filed (group_name, folder, at) VALUES (?, ?, ?) "
+                         "ON CONFLICT (group_name) DO UPDATE SET folder = excluded.folder, at = excluded.at",
                          [(g, fid, at) for g in names])
     _change(do)

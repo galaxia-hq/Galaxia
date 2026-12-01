@@ -37,7 +37,7 @@ from .app_backend import AppError
 from . import (access, app_agents, app_docs, app_host, app_notices, app_ports, app_requests, app_schedules,
                application_side, chat_turns, galaxia_home, livedocs, page_build, saved, sync, task_links, tool_gateway)
 from . import folders
-from .folders import actors as folder_actors, coordinators, kept as folders_kept
+from .folders import actors as folder_actors, coordinators
 from .hub import AgentChanges, Hub, LogChanges
 from .views import home as views_home
 
@@ -219,7 +219,6 @@ class Server:
             self.hub.listen(self.app_host.rung)                       # and instances
             if agent_client.mode(agents) in (agent_client.SOCKET, agent_client.SUPERVISED):
                 self.app_host.log_service = True                      # its writes through the home's log service
-                folders_kept.SERVICE = True                           # (the list's folders' too)
                 self.log_changes = LogChanges(self.hub, galaxia_home.home())   # events as stored: the log service's
             self.app_host.hub = self.hub                              # (an agent's pane's stream: apps/pane.py)
             self.app_host.home_view = self.home_view                  # (its `actor`: the agent as the home lists it)
@@ -245,8 +244,6 @@ class Server:
         if first_run:                                                 # the index's defaults installed, in the
             self.app_host.first_run.start()                           # background (galaxia's alone)
         self.app_host.agents = app_agents.Messenger(self.agent_api)  # an app's own messages to its agents
-        app_agents.taken_in()                                         # the agents apps started, as kept before: the
-        #                                                               platform's from its first read of the home
         self.docs.agents = self.agent_api                             # who changed which files, for the Files app
         if live_updates:                                              # an app's actors from before it was an app,
             threading.Thread(target=app_agents.adopt_all, args=(self.agent_api, self.app_host),   # attached to it
@@ -257,10 +254,6 @@ class Server:
             threading.Thread(target=self._chat_started, name="ag-chat-backend", daemon=True).start()   # on first need
         self.agent_api.start_watching()                               # ag followed, now that its listeners are set
         self.rest = saved.Rest(self.agent_api, self.hub.shown)
-        try:
-            folders_kept.ensure()                                     # the list's folders' tables, where they are kept
-        except Exception as exc:  # noqa: BLE001 - made at the first change all the same
-            print(f"platform: the folders' tables not made yet: {exc}", file=sys.stderr, flush=True)
         if live_updates:                                              # every coordinator agent's scope, as the
             coordinators.follow_at_start(self.agent_api)              # folders have it now
         if live_updates:                     # where actors' `galaxia actors` reach it: its own, told; any other, by the file

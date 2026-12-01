@@ -15,9 +15,9 @@ app's own agent with its instance (application_side.py's AppInstance `own_agents
 instance closed for the other group's one of its app leaves its own agent the other one's (`repoint`). Access is not
 this table's: an agent uses an instance through its task or its group (access.py).
 
-The agent layer's rows from before (its table's `app` and `app_instance`, or a role kept as JSON) are read once, at the
-platform's start, into this table (`taken_in`, from folders/kept.py's `app_agents`: the one adapter, until step 21's
-home move drops those columns).
+The agent layer's rows from before (its table's `app` and `app_instance`, or a role kept as JSON) were put in this table
+by step 21's one-time home move, which dropped those columns; `taken_in` puts such rows in where none is kept (the test
+harness's sessions from before: api/test_control.py).
 
     every()                   {agent: (app, instance)}
     of(agent)                 its (app, instance); None for an agent no app started

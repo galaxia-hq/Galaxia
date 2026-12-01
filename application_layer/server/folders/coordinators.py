@@ -16,7 +16,6 @@ SCOPE (tree.py's `scope`), set through AgentAPI (`set_scope`) -- after every cha
     with_over(row)                  a session's row as the page reads it: its node beside it (`over`)
 """
 
-import os
 import sys
 import threading
 import time
@@ -24,7 +23,7 @@ from typing import Dict, List, Optional
 
 from galaxia.agents.api import COORDINATOR, AgentAPIError, Refused, Scope, StartSpec
 
-from .. import titles
+from .. import galaxia_home, titles
 from . import kept
 from .tree import ALONE, Tree, above_groups, group_node, kind, node_of
 
@@ -33,7 +32,7 @@ _following = threading.RLock()  # one `follow` at a time: the tree read and the 
 #                                 last tree read is the one whose scopes stay (a folder change's, a start's, the start of
 #                                 the platform's) -- never an older read's set after a newer one's (`_known` keeps it)
 _closed: set = set()            # the coordinator agents closed for a node gone, by this platform's run
-_known: Dict[tuple, tuple] = {}  # (id(agents), its home's agent database) -> (agents, {coordinator: its scope as the
+_known: Dict[tuple, tuple] = {}  # (id(agents), its home) -> (agents, {coordinator: its scope as the
 #                                  agent layer has it}): read once (AgentAPI's `scopes`), then kept as this platform
 #                                  sets them -- it alone sets them
 START_TRIES = 60                # at the platform's start: tries to set every scope, while the agent side comes up
@@ -77,9 +76,6 @@ def start(agents, node: str, cwd: Optional[str] = None, harness: Optional[str] =
     if t.path(node) is None:
         raise Refused(f"no folder {node} in this home to put a coordinator agent over")
     above = above_groups(node)
-    if above and not kept.merged():
-        raise Refused("a coordinator agent over several groups needs the home's one database: run `ag home merge` "
-                      "first")
     with _starting:
         rows = agents.sessions()
         row = by_node(agents, rows).get(node)
@@ -143,12 +139,7 @@ def _follow(agents) -> Dict[str, Scope]:
 
 def _had(agents) -> Dict[str, Scope]:
     """The scopes the agent layer has (`_known`): asked of it the first time, for this AgentAPI on this home."""
-    where = kept.agents_database()
-    try:
-        st = os.stat(where)
-        key = (id(agents), where, st.st_dev, st.st_ino)
-    except OSError:                                  # (no database yet: asked each time)
-        return dict(agents.scopes())
+    key = (id(agents), galaxia_home.home())
     kept_for = _known.get(key)
     if kept_for is None or kept_for[0] is not agents:
         kept_for = _known[key] = (agents, dict(agents.scopes()))

@@ -66,7 +66,7 @@ def _scoped_inside(group: str) -> bool:
 
 def group_change(agents, body: dict, ring: Ring) -> dict:
     """{gatherer, to, do, channels?, folder?, into?}: actors, or a folder with every actor in it, moved from one group
-    to another (groups.py), in the home's one database -> plan: what it would do, for the page to ask first; move: it
+    to another (groups.py) -> plan: what it would do, for the page to ask first; move: it
     done -> {moved, folders, tasks}. split {gatherer, folder}: the folder made a group of its own -> {split, ...}.
     alone {gatherer, channel}: the actor taken out of every group, on its own -> {alone, ...}. new {name, folder?}: a
     folder made outside every group, made a group (in that folder of groups) -> {made, titles, gatherer_folders}.
