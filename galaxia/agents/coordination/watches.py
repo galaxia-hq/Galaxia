@@ -104,7 +104,7 @@ class Watches:
                 continue
         told: List[int] = []
         now_in = store_groups.now()           # the home's one database: where each actor is now (a move between groups)
-        watching = {r.agent.id: r.agent for r in started if r.agent.said_role == reaching.COORDINATOR}
+        watching = {r.agent.id: r.agent for r in started if r.agent.role == reaching.COORDINATOR}
         sc = self.reacher.scopes(started) if any(w.watcher in watching for w in waiting) else None
         for w in waiting:
             target = now_as.get(w.target, w.target)

@@ -698,7 +698,7 @@
       "optional": "string"
      },
      "default": null,
-     "doc": "COORDINATOR"
+     "doc": "COORDINATOR (its scope then the application's to set: `set_scope`), or none -- an app's own agent is the platform's to record, no role here"
     },
     {
      "name": "alone",
@@ -1145,6 +1145,14 @@
      "name": "one_per_group",
      "type": "boolean",
      "doc": "a group has one at most: it is the group's, and stays with it"
+    },
+    {
+     "name": "own_agents",
+     "type": {
+      "list": "AgentId"
+     },
+     "default": [],
+     "doc": "the agents the app started for it (its own: the platform's app host's record), which go with it when it moves between groups, and it with them"
     }
    ]
   },
@@ -1236,7 +1244,7 @@
       }
      },
      "default": {},
-     "doc": "of each instance closed, the agents it started among those that moved: their roles name the kept one already"
+     "doc": "no longer filled since step 20c's phase 5: the platform's app host keeps an instance's own agents and points those of one closed at the kept one itself; gone at AgentAPI's next protocol"
     }
    ]
   },
@@ -1279,7 +1287,8 @@
        "list": "string"
       }
      },
-     "default": {}
+     "default": {},
+     "doc": "no longer filled since step 20c's phase 5: the platform's app host keeps an instance's own agents and points those of one closed at the kept one itself; gone at AgentAPI's next protocol"
     }
    ]
   },
@@ -1963,7 +1972,7 @@
      "type": {
       "optional": "string"
      },
-     "doc": "\"coordinator\", or an app's attachment as JSON {app, key}"
+     "doc": "the agent layer's own role of it: \"coordinator\", or none (an app's own agent is the platform's to record: its app host's)"
     },
     {
      "name": "harness_id",
@@ -2203,7 +2212,7 @@
      "name": "role",
      "type": "string",
      "optional": true,
-     "doc": "its session's role: a coordinator agent's, or an app's agent's (its JSON)"
+     "doc": "its session's role, where it has one: a coordinator agent's"
     },
     {
      "name": "answer",
@@ -6385,7 +6394,7 @@
   "set_role": {
    "group": "app_events",
    "transitional": "stage 5",
-   "doc": "The role of an agent the platform started (sessions.py's `set_role`): an app's own agent's, the app and instance it is of, once another app took the instance over.",
+   "doc": "The role of an agent the platform started (sessions.py's `set_role`): the agent layer's own (coordinator), or none -- an app's own agent's is the platform's to record since step 20c's phase 5 (refused); gone at AgentAPI's next protocol.",
    "params": [
     {
      "name": "agent",

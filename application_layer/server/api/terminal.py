@@ -8,7 +8,7 @@ import time
 from fastapi import APIRouter
 from starlette.responses import Response
 
-from .. import agent_pane, server
+from .. import agent_pane, own_agents, server
 from .common import KEEPALIVE_EVENT, Agents, Body, Errors, Events, answer, blocking, event
 
 router = APIRouter(route_class=Errors)
@@ -56,7 +56,7 @@ def open_terminal(agents: Agents, body: Body) -> Response:
         agent, group = str(body["channel"]), str(body["gatherer"])
     opened = agents.open_terminal(agent, int(body.get("cols") or 120), int(body.get("rows") or 32),
                                   fullscreen=bool(body.get("fullscreen")), group=group)
-    return answer(agents.session(opened))
+    return answer(own_agents.said(agents.session(opened)))
 
 
 @router.post("/api/terminal/input")

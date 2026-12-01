@@ -223,7 +223,8 @@ class SessionRow(TypedDict):
     ended: float
     """when its process last ended (0: it runs, or never ran)"""
     role: Optional[str]
-    """"coordinator", or an app's attachment as JSON {app, key}"""
+    """the agent layer's own role of it: "coordinator", or none (an app's own agent is the platform's to record: its app
+    host's)"""
     harness_id: Optional[str]
     queued: NotRequired[List[str]]
     """the runtime's: its messages waiting for its turn's end"""
@@ -281,7 +282,7 @@ class AgentRecord(TypedDict):
     """when its newest message was stored"""
     session: NotRequired[SessionRow]
     role: NotRequired[str]
-    """its session's role: a coordinator agent's, or an app's agent's (its JSON)"""
+    """its session's role, where it has one: a coordinator agent's"""
     answer: NotRequired[AnswerNow]
     status: str
     """the page's word: running, background, asking, idle, error, closed"""

@@ -47,7 +47,7 @@ def _made(agent: Agent) -> Dict[str, Any]:
     """What a session's `session_made` says of it: its harness, folder, permission mode, model and role (as AgentAPI
     says it), and `over` (none: the application's, kept apart since)."""
     return {"harness": agent.harness, "cwd": agent.cwd, "permission_mode": agent.permission_mode, "model": agent.model,
-            "role": agent.said_role, "over": None}
+            "role": agent.role, "over": None}
 
 
 def _state(agent: Agent) -> Dict[str, Any]:

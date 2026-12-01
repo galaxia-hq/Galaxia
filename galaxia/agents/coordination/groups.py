@@ -15,12 +15,12 @@ application's, which files what moved once it has moved (application_layer/serve
                                             which moves its own: the saved mark, what was seen of it, its avatar, its task
 
 An app in a task that moves goes with it, as its actors keep using it (`apps`): one with many instances (Browser,
-DocWriter, Editor) -- the application moves it (its host's `regroup`). An app's own agent (one it started: roles.py's
-`role_of`, its role naming the instance) and that instance go together, as a task does (`_own`): Paper news's agent
-and its Paper news. A group's only one of its app (Notes, Slack, Paper news: one per group) is its group's, and stays
+DocWriter, Editor) -- the application moves it (its host's `regroup`). An app's own agent (one it started: the
+application's app host records it, AppInstance's `own_agents`) and that instance go together, as a task does (`_own`):
+Paper news's agent and its Paper news. A group's only one of its app (Notes, Slack, Paper news: one per group) is its group's, and stays
 -- a move that would take one is refused (GroupError) -- unless its own agent goes with it: then it goes too, into a
 group that has none of that app; into one that has, it is closed, and its agents work with that group's instead
-(`_folds`: its role names that one from then on, as the host would open the old one again for it at its next start).
+(`_folds`: the host makes it that one's own agent from then on -- the application's, told AgentsMoved or GroupMerged).
 An attachment a move would leave across groups -- a moved actor to an app that stays, an actor that stays to an app
 that moves -- is the application's to drop, told of the move, as attaching across groups is refused.
 
@@ -52,24 +52,18 @@ for groups, the tasks, the apps' instances -- and whom it tells what it did (`gr
 GroupMerged), the application then bringing its own records along. The changes that need it -- `plan`, `move`,
 `split`, `make`, `merge_plan`, `merge`, `alone` -- are a `Groups`'s, made with the application's side handed in
 (`Groups(application)`); the rest -- `start_alone`, `runs_under`, `settled` -- this module's own."""
-# pyright: standard
-# (strict but here: an app's attachment as a role says it -- its agents' roles given and read (_give_roles,
-# _own_agents, _app_agents) -- held as it is until the user decides where attachments live: DESIGN.md, "Step 20c", phase 4)
-
 import functools
-import json
 import os
 import re
 import secrets
-from typing import Any, Dict, Iterable, List, Optional, Set
+from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple, TypeVar, cast
 
-from galaxia.agents.model import roles
 from galaxia.agents.model.ports import AgentsMoved, Application, AppInstance, GroupMade, GroupMerged
-from galaxia.agents.model.agent import Agent, Attachment
+from galaxia.agents.model.agent import Agent
 from galaxia.agents.store import groups as store_groups
 from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.store import merged as merges
-from galaxia.agents.store import agents, db as store
+from galaxia.agents.store import db as store
 from galaxia.core import home
 from galaxia.agents.model import event_types
 from galaxia.agents.model.group import ALONE  # noqa: F401 - an agent on its own's group of one
@@ -81,28 +75,24 @@ FOLDER_CHARS = 60               # the longest name a group made after a title ta
 AGENT_LAYER = ("galaxia.agents",)
 
 
-def _whole(change):
+_Change = TypeVar("_Change", bound=Callable[..., Any])
+
+
+def _whole(change: _Change) -> _Change:
     """`change` made with nothing reading the home meanwhile (`_CHANGING`): one that makes another (`own`'s `split`, its
     `move`) holds it throughout."""
     @functools.wraps(change)
-    def made(*args, **kwargs):
+    def made(*args: Any, **kwargs: Any) -> Any:
         with store_groups.CHANGING:
             return change(*args, **kwargs)
-    return made
+    return cast(_Change, made)
+
+
+_new_group = cast(Callable[[str], Dict[str, Any]], cast(Any, sessions).new_group)   # (the runtime's: untyped)
 
 
 class GroupError(ValueError):
     """A move the groups cannot take: the page shows its text."""
-
-
-def _app_agents(group: str) -> Dict[str, List[str]]:
-    """The agents of `gatherer` an app started, by the instance their role names: {instance id: [channel]}."""
-    out: Dict[str, List[str]] = {}
-    for s in (listed.agent.session() for listed in sessions.stored()):   # (an attachment as a role says it: held)
-        got = roles.role_of(s)
-        if got is not None and s.get("gatherer") == group:
-            out.setdefault(got[1], []).append(s["session_id"])
-    return out
 
 
 def _members(group: str) -> Set[str]:
@@ -144,20 +134,6 @@ def _rows(group: str, to: str, moving: List[str]) -> None:
         store.move_actors(conn, group, to, moving, within=AGENT_LAYER)
 
 
-def _own_agents(group: str, closing: Dict[str, AppInstance], moving: Iterable[str]) -> Dict[str, tuple]:
-    """Of each instance `closing` names (closed for the other group's own one of its app: `_folds`), the agents it
-    started (`_app_agents`) among `moving`: {instance id: (channel, ...)}."""
-    gone, agents = set(moving), _app_agents(group)
-    return {i: tuple(c for c in agents.get(i, ()) if c in gone) for i in closing}
-
-
-def _give_roles(kept: Dict[str, AppInstance], own: Dict[str, tuple]) -> None:
-    """Each app's own agent `own` names, whose instance was closed for the other group's (`_folds`), given a role naming
-    `kept`'s one from now on, as the host would make the one it named again for it at its next start (app_host.py's
-    `adopt`) -- once its row is the group's."""
-    agents.attach([(c, Attachment(kept[i].app, kept[i].id)) for i, channels in own.items() for c in channels])
-
-
 def _group_name(title: str) -> str:
     """A new group's name, from `title`: what ag takes of it (letters, digits, '.', '_', '-'), one no group has."""
     base = re.sub(r"[^A-Za-z0-9._-]+", "_", title).strip("._-")[:60] or "group"
@@ -179,14 +155,6 @@ def _rows_all(group: str, to: str) -> None:
 
 
 APP = "app:"                    # an app's instance among the items a change takes (the list's item)
-
-
-def _payload(raw) -> Dict[str, Any]:
-    try:
-        got = json.loads(raw) if isinstance(raw, str) else raw
-    except ValueError:
-        return {}
-    return got if isinstance(got, dict) else {}
 
 
 def _settings_from(group: str, made: str) -> None:
@@ -240,12 +208,19 @@ class Groups:
         """The user's title for the group, else its name."""
         return self.application.group_titles().get(group) or group
 
+    def _app_agents(self, group: str) -> Dict[str, List[str]]:
+        """The agents an app started for each of the group's instances, as the application's app host records them
+        (AppInstance's `own_agents`): {instance id: [channel]}; {} where the application runs no apps."""
+        if not self.application.runs_apps():
+            return {}
+        return {i.id: list(i.own_agents) for i in self.application.app_instances(group) if i.own_agents}
+
     def actors(self, group: str, channels: Iterable[str] = ()) -> List[str]:
         """The items a move takes: the actors named -- apps among them, as APP + its id -- and every other item of a
         task one of them is in (a task moves whole), each app among them one that can move (`apps`)."""
         out = {str(c) for c in channels}
         mine = self.application.tasks(group)
-        agents = _app_agents(group)
+        agents = self._app_agents(group)
         while True:                                       # each one's task, and an app's own agent with its instance
             joined = {mine["tasked"][c] for c in out if c in mine["tasked"]}
             grown = out | {c for c, t in mine["tasked"].items() if t in joined} | self._own(group, out, agents)
@@ -255,12 +230,12 @@ class Groups:
         self.apps(group, out)
         return sorted(out)
 
-    def _own(self, group: str, items: set, agents: Dict[str, List[str]]) -> Set[str]:
+    def _own(self, group: str, items: Set[str], agents: Dict[str, List[str]]) -> Set[str]:
         """What an app's own agent and its instance bring along (module doc): of each agent among `items`, its instance,
         open in `gatherer` (with no apps run here to say, it all the same: `apps` refuses it then) -- of each instance
         among them, its agents."""
         here = {i.id for i in self.application.app_instances(group)} if self.application.runs_apps() else None
-        out = set()
+        out: Set[str] = set()
         for inst, channels in agents.items():
             if APP + inst in items:
                 out |= set(channels)
@@ -279,7 +254,8 @@ class Groups:
         if not self.application.runs_apps():
             raise GroupError("apps can only be moved by the platform that runs them")
         open_here = {i.id: i for i in self.application.app_instances(group)}
-        out, agents = [], _app_agents(group)
+        out: List[AppInstance] = []
+        agents = self._app_agents(group)
         for i in ids:
             inst = open_here.get(i)
             if inst is None:
@@ -338,7 +314,6 @@ class Groups:
         said = {"group": to, "was": group, "name": self._title(to), "was_name": self._title(group)}
         events = [{"type": GROUP, "id": f"{GROUP}:{c}:{secrets.token_hex(6)}", "properties": {"channel": c},
                    "payload": dict(said)} for c in moving]
-        own = _own_agents(group, folds, moving)        # read while they are still `gatherer`'s: before ag's records
         try:
             if events:
                 actions.insert(to, events)                # ag first: what the policy reads
@@ -349,10 +324,9 @@ class Groups:
         if missed:
             raise GroupError(f"ag didn't move {', '.join(missed)}. Nothing else changed.")
         _rows(group, to, items)
-        _give_roles(folds, own)
-        self.application.groups_changed(AgentsMoved(
+        self.application.groups_changed(AgentsMoved(     # (the instances closed: their own agents the host re-points)
             source=group, group=to, items=tuple(items), agents=tuple(moving), apps=tuple(moved_apps),
-            replaced={i: there.id for i, there in folds.items()}, own_agents=own))
+            replaced={i: there.id for i, there in folds.items()}))
         return {"actors": moving, "apps": moved_apps, "joined": {i: there.id for i, there in folds.items()},
                 "from": group, "to": to}
 
@@ -371,13 +345,13 @@ class Groups:
         self.actors(group, channels)                   # an app that stays: refused before anything is made
         name = _group_name(title)
         try:
-            sessions.new_group(name)
+            _new_group(name)
         except sessions.SessionError as exc:
             raise GroupError(str(exc)) from None
         self.application.groups_changed(GroupMade(group=name, title=title))   # its title, before the move names it
         if settings:
             _settings_from(group, name)
-        moved = self.move(group, name, channels) if channels else {"actors": [], "apps": [], "joined": {}}
+        moved: Dict[str, Any] = self.move(group, name, channels) if channels else {"actors": [], "apps": [], "joined": {}}
         return {"group": name, "actors": moved["actors"], "apps": moved["apps"], "joined": moved["joined"],
                 "from": group}
 
@@ -393,13 +367,13 @@ class Groups:
             raise GroupError(f'"{title}": folder names can\'t contain "/"')
         name = _group_name(title)
         try:
-            sessions.new_group(name)
+            _new_group(name)
         except sessions.SessionError as exc:
             raise GroupError(str(exc)) from None
         self.application.groups_changed(GroupMade(group=name, title=title))   # its title, where ag took another name
         return {"group": name, "title": title}
 
-    def _merging(self, group: str, to: str) -> tuple:
+    def _merging(self, group: str, to: str) -> Tuple[List[str], List[AppInstance]]:
         """What `merge` of `gatherer` into `to` takes -> (its actors, by channel, its app instances). GroupError: not a
         merge (`merge`)."""
         _check(group, to)
@@ -439,7 +413,6 @@ class Groups:
         said = {"group": to, "was": group, "name": self._title(to), "was_name": self._title(group)}
         events = [{"type": GROUP, "id": f"{GROUP}:{c}:{secrets.token_hex(6)}", "properties": {"channel": c},
                    "payload": dict(said)} for c in channels]
-        own = _own_agents(group, folds, channels)      # read while they are still `gatherer`'s: before ag's records
         try:
             if events:
                 actions.insert(to, events)                # ag first: what the policy reads
@@ -450,10 +423,9 @@ class Groups:
             raise GroupError(f"ag didn't move {', '.join(missed)}. Nothing else changed.")
         moved = [i.id for i in insts if i.id not in folds]
         _rows_all(group, to)
-        _give_roles(folds, own)
-        self.application.groups_changed(GroupMerged(
+        self.application.groups_changed(GroupMerged(     # (the instances closed: their own agents the host re-points)
             source=group, group=to, agents=tuple(channels), apps=tuple(moved),
-            replaced={i: there.id for i, there in folds.items()}, own_agents=own))
+            replaced={i: there.id for i, there in folds.items()}))
         return {"group": to, "actors": channels, "apps": moved,
                 "joined": {i: there.id for i, there in folds.items()}, "from": group}
 
@@ -473,7 +445,7 @@ class Groups:
             raise GroupError("it is on its own already")
         if channel not in _members(group):
             raise GroupError(f"{group} has no actor {channel}")
-        if any(r.agent.id == channel and r.agent.said_role == sessions.COORDINATOR for r in sessions.stored()):
+        if any(r.agent.id == channel and r.agent.role == sessions.COORDINATOR for r in sessions.stored()):
             raise GroupError("the coordinator agent stays with its group")
         items = self.actors(group, [channel])
         if [c for c in items if not c.startswith(APP)] != [channel]:

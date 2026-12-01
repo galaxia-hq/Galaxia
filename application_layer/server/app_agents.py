@@ -4,28 +4,30 @@ menu entry makes a new instance in a folder and a new actor there to work with t
 here, so they make the same thing. Each reaches agents through AgentAPI (`agents`, the server's):
 
     start(agents, host, app, gatherer, cwd, harness, model=None, name=None)
-        a new instance of `app` (app_host.py's `open`), in `cwd`; a new agent there (AgentAPI's `start`) whose role
-        says whose it is, {"app": <name>, "key": <instance>} -- the page shows an app's actor by it -- attached to the
-        instance before its harness starts, so the tool gateway gives it the app's tools, instructions and guard at
-        launch (tool_gateway.py's `contributions`); named once its gatherer has it (`name`, else the manifest's
-        `[agent] name`) -> (its session, as the platform's table has it: AgentAPI's transitional `session`; the
-        instance)
+        a new instance of `app` (app_host.py's `open`), in `cwd`; a new agent there (AgentAPI's `start`), recorded as the
+        instance's own (own_agents.py: the page shows an app's actor by it, as its role {"app": <name>, "key":
+        <instance>}) and attached to the instance before its harness starts, so the tool gateway gives it the app's
+        tools, instructions and guard at launch (tool_gateway.py's `contributions`); named once its gatherer has it
+        (`name`, else the manifest's `[agent] name`) -> (its session, as the platform's table has it: AgentAPI's
+        transitional `session`, its role said as the page reads it; the instance)
 
-    role_of(session)   the app and instance a session's role names: {"app": name, "key": id}, or an app's own older
-                       form, {"<name>": key} -- None for any other
+    role, role_of      an app's agent's role as the page reads it, and read back (own_agents.py's)
     Messenger(agents)  what the app host is given to pass on an app's own messages to its agents (`send`: AgentAPI's,
                        the app its sender) and to start one of its own with a message (`start`), as Chat sends and as
                        `start` above makes one
-    adopt_all(agents, host)   each session whose role names an app the host has (an app's actor from before it was
-                       an app: DocWriter's, {"docwriter": key}) attached to that app's instance of that key -- made, if
-                       it is not yet, on the session's folder (app_host.py's `adopt`): at the server's start, once
-                       each (the host's events keep it). One whose role names an app no longer found, whose instance
-                       another app took over (its manifest `replaces` the one gone: app_host.py's `_taken_over`), is
-                       given that app's role first (AgentAPI's transitional `set_role`)
+    taken_in()         as the server starts: the agent layer's own records of the agents apps started, from before the
+                       platform kept them (folders/kept.py's `app_agents`), put in the platform's (own_agents.py's
+                       `taken_in`) -- read once there, as nothing writes them since
+    adopt_all(agents, host)   at the server's start (`taken_in` first): each session an app of the host started
+                       attached to that app's instance -- made, if it is not yet, on the session's folder
+                       (app_host.py's `adopt`), once each (the host's events keep it). One whose app is no longer
+                       found, whose instance another app took over (its manifest `replaces` the one gone:
+                       app_host.py's `_taken_over`), recorded as that app's first
 """
 
 import json
 import os
+import sys
 import threading
 import time
 from typing import Optional, Tuple
@@ -33,8 +35,8 @@ from typing import Optional, Tuple
 from galaxia.agents.api import AgentAPI, AgentAPIError, NotFound, StartSpec
 from application_layer.server.app_backend import AppError, Instance
 
-from . import task_links
-from galaxia.agents.api import role, role_of  # noqa: F401 - an app agent's role, as the agent layer keeps it
+from . import own_agents, task_links
+from .own_agents import role, role_of  # noqa: F401 - an app agent's role, as the page reads it
 
 NAME_WAIT = 600.0           # how long a new actor's first call is waited for, to name it (its gatherer has it then)
 NAME_EVERY = 2.0            # seconds between looks for it
@@ -42,19 +44,32 @@ NOT_AT_BOX = ("the agent's terminal is showing a dialog or question, or has unse
               "later.")
 
 
+def taken_in() -> None:
+    """The agent layer's records of the agents apps started, from before the platform kept them (folders/kept.py's
+    `app_agents`), put in the platform's (own_agents.py's `taken_in`) -- where it keeps none of the agent: read as the
+    server starts, before its first read of the home, so every page shows such an agent by its role from the first."""
+    from .folders import kept
+    try:
+        own_agents.taken_in(kept.app_agents())
+    except Exception as exc:  # noqa: BLE001 - what was kept before is read again at the next start
+        print(f"platform: the agents apps started, as the agent layer kept them, not read ({exc})", file=sys.stderr,
+              flush=True)
+
+
 def adopt_all(agents: AgentAPI, host) -> None:
-    """Each app's actor from before it was an app attached to its instance (module doc)."""
+    """Each app's agent attached to its instance (module doc), the agent layer's records from before read in first."""
+    taken_in()
     if host is None:
         return
     for s in agents.sessions():
-        got = role_of(s)
+        got = own_agents.of(s["session_id"])
         if got is not None and got[0] not in host.apps:       # its app gone: taken over by another, if one took it
             try:
                 now = host.moved(s["gatherer"], got[1])
             except Exception:  # noqa: BLE001 - one actor's trouble is not the others'
                 now = None
             if now is not None and now != got[0]:
-                agents.set_role(s["session_id"], role(now, got[1]))
+                own_agents.put(s["session_id"], now, got[1])
                 got = (now, got[1])
         if got is None or got[0] not in host.apps:
             continue
@@ -78,16 +93,17 @@ def start(agents: AgentAPI, host, app: str, gatherer: str, cwd: str, harness: st
         raise AppError(f"no directory {cwd}")
     inst = host.open(app, gatherer, cwd, {}, by="user")
     try:
-        agent = agents.start(StartSpec(group=gatherer, cwd=cwd, harness=harness, model=model, permission_mode="auto",
-                                       role=role(app, inst.id))).agent
+        agent = agents.start(StartSpec(group=gatherer, cwd=cwd, harness=harness, model=model,
+                                       permission_mode="auto")).agent
     except AgentAPIError as exc:
         host.close_instance(gatherer, inst.id)
         raise AppError(str(exc)) from None
+    own_agents.put(agent, app, inst.id)                                # the instance's own agent
     if task_links.link(gatherer, inst.id, agent):                     # the app and its agent: one task (a group's
         host.attach(gatherer, inst.id, agent)                          # app: in none, its agent's to use anyway)
     said = name or m.agent.name.format(app=m.label, folder=os.path.basename(cwd.rstrip("/")) or cwd)
     threading.Thread(target=_name, args=(agents, gatherer, agent, said), name=f"ag-{app}-name", daemon=True).start()
-    return agents.session(agent), inst
+    return own_agents.said(agents.session(agent)), inst
 
 
 class Messenger:
@@ -122,10 +138,10 @@ class Messenger:
               cwd: str) -> str:
         try:
             agent = self.agents.start(StartSpec(group=instance.gatherer, cwd=cwd, model=model, permission_mode="auto",
-                                                harness=harness or "",      # "": the default
-                                                role=role(instance.app, instance.id))).agent
+                                                harness=harness or "")).agent      # "": the default
         except AgentAPIError as exc:
             raise AppError(str(exc)) from None
+        own_agents.put(agent, instance.app, instance.id)                   # the instance's own agent
         if task_links.link(instance.gatherer, instance.id, agent):            # the app and its agent: one task
             host.attach(instance.gatherer, instance.id, agent, by="app")
         threading.Thread(target=_name, args=(self.agents, instance.gatherer, agent, name),

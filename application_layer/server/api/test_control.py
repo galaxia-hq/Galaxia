@@ -33,7 +33,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends
 from starlette.responses import Response
 
-from .. import app_agents, app_schedules, galaxia_home
+from .. import app_agents, app_schedules, galaxia_home, own_agents
 from ..app_backend import AppError, Caller
 from .common import Body, Errors, Parts, answer, failure, local_only
 
@@ -107,10 +107,13 @@ def backend(srv: Parts, body: Body) -> Response:
 
 @router.post("/_test/adopt")
 def adopt(srv: Parts, body: Body) -> Response:
-    """Actors an older version of an app started, attached to their instances (app_agents.py's `adopt_all`)."""
+    """Actors an older version of an app started, attached to their instances (app_agents.py's `adopt_all`): each
+    row's role, as the agent layer kept such an actor's before the platform kept its own records, taken in first, as the
+    platform takes in the agent layer's rows from before as it starts (own_agents.py's `taken_in`)."""
     rows = body.get("rows")
     if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
         return failure(400, "rows: a list of sessions, {session_id, gatherer, cwd, role}")
+    own_agents.taken_in({str(r.get("session_id")): got for r in rows for got in [own_agents.role_of(r)] if got})
 
     class Listed:                                   # the agent layer's list of sessions, as the server reads it
         def sessions(self) -> list:

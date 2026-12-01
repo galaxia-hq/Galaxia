@@ -30,9 +30,9 @@ the groups' titles are the platform's own (titles.py). A change done sets the co
 
 from typing import Callable, Dict, List, Optional, Tuple
 
-from galaxia.agents.api import COORDINATOR, role_of
+from galaxia.agents.api import COORDINATOR
 
-from .. import tasks, titles
+from .. import own_agents, tasks, titles
 from . import changing, coordinators, groups, in_groups
 from .errors import FolderError
 
@@ -81,7 +81,7 @@ class _Home:
         tasked = mine.get("tasked") or {}
         own: Dict[str, List[str]] = {}
         for s in self.agents.sessions():
-            got = role_of(s)
+            got = own_agents.of(s["session_id"])
             if got is not None and s.get("gatherer") == group:
                 own.setdefault(got[1], []).append(s["session_id"])
         while True:

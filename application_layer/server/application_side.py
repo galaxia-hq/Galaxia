@@ -33,7 +33,7 @@ from typing import Any, Dict, Iterable, List, Optional
 from galaxia.agents.api import AgentsMoved, App, AppAgent, AppInstance, GroupChange, GroupMade, GroupMerged, Refused
 from application_layer.server.app_backend import AppError
 
-from . import access, app_agents, saved, store, task_links, tasks, titles, tool_gateway
+from . import access, app_agents, own_agents, saved, store, task_links, tasks, titles, tool_gateway
 
 
 def _host():
@@ -116,6 +116,7 @@ class ApplicationSide:
     def agent_discarded(self, group: str, agent: str) -> None:
         with store.transaction() as conn:
             store.discard_actor(conn, group, agent)
+        own_agents.forget(agent)
 
     def _moved(self, change: AgentsMoved) -> None:
         host = _host()
@@ -124,13 +125,12 @@ class ApplicationSide:
             _let_go(host, change.source, change.agents, [*change.apps, *change.replaced])
             for instance in change.apps:
                 host.regroup(change.source, instance, change.group)
-            users = {i: _close(host, change.source, i, change.agents, change.own_agents.get(i, ()))
-                     for i in change.replaced}
+            users = {i: _close(host, change.source, i, change.agents) for i in change.replaced}
         if change.items:
             with store.transaction() as conn:
                 store.move_actors(conn, change.source, change.group, list(change.items))
         for closed, agents in users.items():
-            _join(host, change.group, change.replaced[closed], agents)
+            _join(host, change.group, change.replaced[closed], agents, closed)
 
     def _merged(self, change: GroupMerged) -> None:
         host = _host()
@@ -138,12 +138,11 @@ class ApplicationSide:
         if host is not None:
             for instance in change.apps:
                 host.regroup(change.source, instance, change.group)
-            users = {i: _close(host, change.source, i, change.agents, change.own_agents.get(i, ()))
-                     for i in change.replaced}
+            users = {i: _close(host, change.source, i, change.agents) for i in change.replaced}
         with store.transaction() as conn:
             store.merge_group(conn, change.source, change.group)
         for closed, agents in users.items():
-            _join(host, change.group, change.replaced[closed], agents)
+            _join(host, change.group, change.replaced[closed], agents, closed)
         if host is None:
             return
         title = self.group_titles().get(change.source) or change.source    # (its title dropped with its rows)
@@ -157,7 +156,8 @@ def _instance(instance) -> AppInstance:
     return AppInstance(id=instance.id, app=instance.app, title=instance.name or instance.title or "",
                        directory=instance.folder, shown=access.shown(instance),
                        used_by=tool_gateway.WHO.get(manifest.access, manifest.access) if manifest is not None else "?",
-                       one_per_group=manifest is not None and manifest.instances != "many")
+                       one_per_group=manifest is not None and manifest.instances != "many",
+                       own_agents=tuple(own_agents.of_instance(instance.id)))
 
 
 def _let_go(host, group: str, moving: Iterable[str], moved_apps: Iterable[str]) -> None:
@@ -171,20 +171,28 @@ def _let_go(host, group: str, moving: Iterable[str], moved_apps: Iterable[str]) 
                 host.detach(group, instance.id, channel, by="group")
 
 
-def _close(host, group: str, instance_id: str, moving: Iterable[str], own: Iterable[str]) -> List[str]:
+def _close(host, group: str, instance_id: str, moving: Iterable[str]) -> List[str]:
     """The instance closed, the group it goes to having its app's one, and out of its task -- before the moving agents'
-    rows move -> the agents that will use the other one: those of `moving` that used it, and its own agents `own`."""
+    rows move -> the agents that will use the other one: those of `moving` that used it, and its own agents
+    (own_agents.py's) among them."""
     instance = host.instance(group, instance_id)
     gone = set(moving)
-    users = sorted({c for c in host.agents_of(instance) if c in gone} | set(own))
+    users = sorted({c for c in host.agents_of(instance) if c in gone} |
+                   {c for c in own_agents.of_instance(instance_id) if c in gone})
     host.close_instance(group, instance_id, by="group")
     task_links.closed(group, instance_id)
     return users
 
 
-def _join(host, group: str, instance_id: str, agents: Iterable[str]) -> None:
+def _join(host, group: str, instance_id: str, agents: Iterable[str], closed: str) -> None:
     """The agents of an instance closed for `group`'s own one (`_close`) attached to it, in its task as an agent
-    attached to an app is (task_links.py's `link`) -- their rows `group`'s by then."""
+    attached to an app is (task_links.py's `link`) -- their rows `group`'s by then; the closed one's own agents its own
+    from now on (own_agents.py's: as the host would open the closed one again for them at its next start)."""
+    kept = host.instance(group, instance_id)
+    agents = list(agents)
+    for channel in agents:
+        if (own_agents.of(channel) or ("", ""))[1] == closed:
+            own_agents.put(channel, kept.app, kept.id)
     for channel in agents:
         task_links.link(group, instance_id, channel)
         host.attach(group, instance_id, channel, by="group")

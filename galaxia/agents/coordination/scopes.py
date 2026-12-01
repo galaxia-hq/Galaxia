@@ -53,7 +53,7 @@ def unset(group: Optional[str]) -> Scope:
 
 class Scopes:
     def __init__(self, rows: Sequence[Agent], kept: Dict[str, Scope], group_of: Callable[[str], Optional[str]]):
-        coordinators = sorted((r for r in rows if r.said_role == COORDINATOR), key=lambda r: r.created_at or "")
+        coordinators = sorted((r for r in rows if r.role == COORDINATOR), key=lambda r: r.created_at or "")
         self.coordinators = [r.id for r in coordinators]
         self.rows = {r.id: r for r in coordinators}
         self.age = {sid: n for n, sid in enumerate(self.coordinators)}          # the older first
@@ -175,7 +175,7 @@ def coordinator_name(scope: Scope, group: str, titles: Dict[str, str]) -> str:
 def names(rows: Iterable[Agent], titles: Dict[str, str]) -> Dict[str, str]:
     """{agent id: its name (`coordinator_name`)} of the coordinator agents among `rows` (the store's), one over a
     group named after its title of `titles` ({group: the user's title for it})."""
-    coordinators = [r for r in rows if r.said_role == COORDINATOR]
+    coordinators = [r for r in rows if r.role == COORDINATOR]
     if not coordinators:
         return {}
     sc = Scopes(coordinators, kept_scopes.every(), lambda agent: None)

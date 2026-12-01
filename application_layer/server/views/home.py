@@ -31,7 +31,7 @@ from typing import Any, Dict, List, Optional
 
 from galaxia_interface.manifest import NOTICE_TYPES
 
-from .. import app_notices, avatars, hiding, saved, seen, tasks, titles
+from .. import app_notices, avatars, hiding, own_agents, saved, seen, tasks, titles
 from ..folders import home as folders_home
 
 #: The app host's records an instance's notifications are read from (app_notices.py): each sent, each settled,
@@ -60,8 +60,9 @@ def home(agents, notices: Optional[app_notices.Kept] = None) -> dict:
 def assembled(agent_home: dict, notices: Optional[app_notices.Kept] = None) -> dict:
     """The agent layer's home (`home_agents`) with what is the application's folded in (module doc): the list's folders
     (folders/home.py's `join`); each group's apps' open notifications (`apps`) in the place of its app records
-    (`app_records`) -- `notices`'s, else its records read as them; the reader's own records beside the groups."""
-    with_folders = folders_home.join(agent_home)
+    (`app_records`) -- `notices`'s, else its records read as them; each agent an app started given its role, as the
+    page reads it (own_agents.py's `in_home`); the reader's own records beside the groups."""
+    with_folders = folders_home.join(own_agents.in_home(agent_home))
     listed = dict(with_folders, gatherers=[_with_notices(g, notices) for g in with_folders["gatherers"]],
                   hiding=hiding.stored(), titles=titles.stored(), saved=saved.stored(), tasks=tasks.stored(),
                   seen=seen.stored())

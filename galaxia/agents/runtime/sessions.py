@@ -31,11 +31,9 @@ galaxia/agents/store/agents.py, its one owner, typed as the model's Agent), keep
     role             what the session is for, besides its messages: "coordinator", a coordinator agent
                      (coordination's actors.py), run with that role's instructions added to its harness's own on every run
                      (`instructions`); NULL, an actor like any other
-    app, app_instance   the app's instance an app started it for (app_agents.py), its ATTACHMENT, apart from its role
-                     (Agent.attached): its tools and instructions what the application gives it (`extra_args`).
-                     AgentAPI says it as a role, as JSON -- {"app": name, "key": instance}, or {"<name>": key}, one
-                     from before the app was one (adopted: app_agents.py's `adopt_all`) -- which the agent layer takes
-                     apart (roles.py's `parse`)
+    app, app_instance   NOT THE AGENT LAYER'S since step 20c's phase 5: the app instance an app started an agent for,
+                     as kept before the platform's app host kept it (application_layer/server/own_agents.py) -- read
+                     once there, by the platform's one adapter; step 21's home move drops them
     (its scope, whom a coordinator agent coordinates, is the store's scopes.py's, as the application set it)
 
 The agent is one long-running process, `claude -p --input-format stream-json --output-format stream-json ...` as

@@ -31,7 +31,7 @@ class HomeAgent:
     @property
     def coordinator(self) -> bool:
         """A coordinator agent: its row's role, as AgentAPI says it (an app's attachment takes its place)."""
-        return self.agent is not None and self.agent.said_role == COORDINATOR
+        return self.agent is not None and self.agent.role == COORDINATOR
 
     @property
     def started_as(self) -> Optional[str]:

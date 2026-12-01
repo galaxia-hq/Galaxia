@@ -24,7 +24,7 @@ from galaxia.agents.api import COORDINATOR, Invalid, NotFound, Refused  # noqa: 
 from application_layer.server.app_events import EventTypeSpec, PropertySpec  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.api.local import app_events as local_app_events  # noqa: E402
-from application_layer.server import (access, app_agents, app_catalog, app_docs, app_host, app_schedules, livedocs,  # noqa: E402
+from application_layer.server import (access, app_agents, own_agents, app_catalog, app_docs, app_host, app_schedules, livedocs,  # noqa: E402
                           server, task_links, tool_gateway)
 from galaxia.agents.coordination import groups  # noqa: E402
 from galaxia.agents.store import groups as store_groups
@@ -275,13 +275,18 @@ class TransitionalTest(unittest.TestCase):
             self.assertEqual((log.has_log("h"), log.one_log()), (True, True))
         self.assertFalse(hasattr(here(), "insert") or hasattr(here(), "has_log") or hasattr(here(), "merged"))
 
-    def test_an_app_s_agent_given_the_role_of_the_app_that_took_its_instance(self):
+    def test_an_agent_s_role_is_the_agent_layer_s_own_never_an_app_s(self):
         with self.assertRaises(NotFound):                               # no sessions started here
             here().set_role("c1", "{}")
         started = unittest.mock.Mock()
         api = LocalAgentAPI(AgentParts(sessions=started, hub=types.SimpleNamespace(version=7)))
-        self.assertEqual(api.set_role("c1", app_agents.role("files", "ab" * 8)), 7)
-        started.set_role.assert_called_once_with("c1", app_agents.role("files", "ab" * 8))
+        self.assertEqual(api.set_role("c1", "coordinator"), 7)
+        started.set_role.assert_called_once_with("c1", "coordinator")
+        from galaxia.agents.runtime import registry
+        from galaxia.agents.model import roles
+        with self.assertRaisesRegex(ValueError, "the platform's to record"):     # (an app's own agent: the platform's)
+            roles.parse(app_agents.role("files", "ab" * 8))
+        self.assertTrue(hasattr(registry.Sessions, "set_role"))
 
 
 class SendTest(AgentsBase):
@@ -320,8 +325,9 @@ class SendTest(AgentsBase):
                 unittest.mock.patch.object(self.s, "send", return_value=listed({})) as sent:
             agent = app_agents.Messenger(self.api).start(host, inst, "Hello.", "Pager agent", None, None, self.work)
         row = self.api.session(agent)
-        self.assertEqual((row["role"], row["harness"], row["permission_mode"]),
-                         (app_agents.role("pager", inst.id), harnesses.DEFAULT, "auto"))
+        self.assertEqual((row["role"], row["harness"], row["permission_mode"]), (None, harnesses.DEFAULT, "auto"))
+        self.assertEqual(own_agents.of(agent), ("pager", inst.id))       # the instance's own: the platform's record
+        self.assertEqual(own_agents.said(row)["role"], app_agents.role("pager", inst.id))     # as the page reads it
         host.attach.assert_called_once_with("g", inst.id, agent, by="app")
         self.until(lambda: named.called)
         self.assertEqual(named.call_args.args, (self.api, "g", agent, "Pager agent"))

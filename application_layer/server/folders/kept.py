@@ -30,11 +30,16 @@ Where they are:
         sessions.over                       the part of the list a coordinator agent is over (`overs`): "all",
                                             "groups:<id>", "folder:<id>"; NULL, its group's -- a column of the agent
                                             layer's own table that the agent layer neither reads nor writes
+        sessions.app, app_instance, role    the app instance each agent an app started was started for, as the agent
+                                            layer kept it before the attachments were the platform's (`app_agents`,
+                                            step 20c's phase 5): read only, once at the platform's start, into the
+                                            app host's records (own_agents.py)
 
 What step 21 moves into the platform's own database (galaxia.db): `folders`, `filed`, `gatherer_folders` and
 `gatherers_filed` as they are; the `folder`/`filed` records and the `folder` field of the `group` records as rows of
 `folders` and `filed` (each item's latest); `sessions.over` as the platform's record of which coordinator agent is over
-which folder. Then this module goes, and its callers read galaxia.db's tables."""
+which folder; `sessions.app`, `app_instance` and an old role's JSON dropped (own_agents.py has them by then). Then this
+module goes, and its callers read galaxia.db's tables."""
 
 import contextlib
 import json
@@ -557,6 +562,34 @@ def overs() -> Dict[str, str]:
             return {}
         return {sid: over for sid, over in conn.execute(
             "SELECT session_id, over FROM sessions WHERE role = 'coordinator' AND ifnull(over, '') != ''")}
+    finally:
+        conn.close()
+
+
+def app_agents() -> Dict[str, Tuple[str, str]]:
+    """{agent: (app, instance)} of each agent the agent layer kept attached to an app's instance before the attachments
+    were the platform's (step 20c's phase 5): its table's `app` and `app_instance` -- or, a row from before those, its
+    role as JSON ({"app", "key"}, or {"<name>": key}) -- columns the agent layer neither reads nor writes since. Read once
+    at the platform's start into the app host's own records (own_agents.py's `taken_in`); step 21's home move drops
+    them. {} for none."""
+    from .. import own_agents
+    conn = _reading()
+    if conn is None:
+        return {}
+    try:
+        if not _has(conn, "sessions"):
+            return {}
+        cols = _columns(conn, "sessions")
+        out: Dict[str, Tuple[str, str]] = {}
+        if {"app", "app_instance"} <= set(cols):
+            out.update({sid: (app, inst) for sid, app, inst in conn.execute(
+                "SELECT session_id, app, app_instance FROM sessions WHERE ifnull(app, '') != '' "
+                "AND ifnull(app_instance, '') != ''")})
+        for sid, said in conn.execute("SELECT session_id, role FROM sessions WHERE role LIKE '{%'"):
+            got = own_agents.role_of(said)
+            if got is not None:
+                out.setdefault(sid, got)
+        return out
     finally:
         conn.close()
 

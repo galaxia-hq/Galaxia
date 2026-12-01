@@ -12,7 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from galaxia_interface.manifest import ManifestError, parse  # noqa: E402
-from application_layer.server import access, app_agents, app_host, task_links, tasks, tool_gateway  # noqa: E402
+from application_layer.server import access, app_agents, app_host, own_agents, task_links, tasks, tool_gateway  # noqa: E402
 from application_layer.server.app_backend import Instance  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
 from test_platform_app_host import insert_here  # noqa: E402
@@ -100,11 +100,13 @@ class TakenOverTest(HomeBase):
     def test_its_actor_s_role_names_the_app_that_took_it(self):
         h = self.new_host()
         paper, code = self.editors
-        rows = [{"session_id": "c1", "gatherer": "g", "cwd": self.paper, "role": app_agents.role("editor", paper.id)},
-                {"session_id": "c2", "gatherer": "g", "cwd": self.code, "role": app_agents.role("editor", code.id)},
+        own_agents.put("c1", "editor", paper.id)                         # the app host's records of whom each was
+        own_agents.put("c2", "editor", code.id)                          # started for
+        rows = [{"session_id": "c1", "gatherer": "g", "cwd": self.paper, "role": None},
+                {"session_id": "c2", "gatherer": "g", "cwd": self.code, "role": None},
                 {"session_id": "c3", "gatherer": "g", "cwd": self.code, "role": None}]
         app_agents.adopt_all(Agents(rows), h)
-        self.assertEqual([app_agents.role_of(r) for r in rows], [("scribe", paper.id), ("shelf", code.id), None])
+        self.assertEqual([own_agents.of(r["session_id"]) for r in rows], [("scribe", paper.id), ("shelf", code.id), None])
         self.assertEqual(h.listed("g")["attached"][paper.id], ["c1"])
 
     def test_taken_over_by_an_app_of_its_group_it_leaves_its_task_by_one_of_a_task_it_stays(self):

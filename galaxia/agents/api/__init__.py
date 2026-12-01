@@ -5,7 +5,6 @@ application, which imports nothing of galaxia's agents but this."""
 from galaxia.agents.model.ports import (EDIT, AgentsMoved, App, AppAgent, AppInstance, Application, GroupChange,
                                         GroupMade, GroupMerged)
 from galaxia.agents.model.errors import AgentAPIError, Gone, Invalid, NotFound, Refused
-from galaxia.agents.model.roles import role, role_of
 from galaxia.agents.model.types import (COORDINATOR, ActorState, AgentId, AgentNow, AgentSummary, Ask, AskKind,
                                         BackgroundTask, Change, ContextSize, Contributions, Covering, Driver, Event,
                                         Failing, Harness, Hook, ModelSet, Option, PollerSpec, Renamed, Ring, Scope, Sent,
@@ -22,5 +21,4 @@ __all__ = [
     "ToolServer",
     "Version", "COORDINATOR", "EDIT", "plain",
     "Application", "App", "AppAgent", "AppInstance", "GroupChange", "GroupMade", "AgentsMoved", "GroupMerged",
-    "role", "role_of",
 ]

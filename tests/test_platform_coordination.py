@@ -388,14 +388,17 @@ class CoordinationTest(CoordinationBase):
             got = self.coordination.new(self.a, "Tighten the introduction.", cwd=paper, name="Paper", scribe=True)
         new = got["actor"]["channel"]
         row = next(r for r in map(session_of, self.s.list()) if r["session_id"] == new)
-        role = json.loads(row["role"])
-        self.assertEqual((role["app"], row["cwd"], row["harness"], row["gatherer"]),
-                         ("scribe", os.path.realpath(paper), "claude", "g"))
+        from application_layer.server import own_agents
+        role = dict(zip(("app", "key"), own_agents.of(new)))             # the app host's record: whom it was started for
+        self.assertEqual((role["app"], row["cwd"], row["harness"], row["gatherer"], row["role"]),
+                         ("scribe", os.path.realpath(paper), "claude", "g", None))
         self.assertEqual(got["scribe"], {"key": role["key"], "root": os.path.realpath(paper)})
         self.assertEqual(got["app"], {"name": "scribe", "label": "Scribe", "key": role["key"],
                                       "root": os.path.realpath(paper)})
         self.assertEqual(h.agents_of(h.instance("g", role["key"])), [new])       # attached to its Scribe
-        self.assertEqual(got["actor"]["app"], {"name": "scribe", "label": "Scribe"})
+        self.assertNotIn("app", got["actor"])                                     # the agent layer names no app:
+        from application_layer.server.folders import actors as folder_actors     # the platform does
+        self.assertEqual(folder_actors.labelled(got)["actor"]["app"], {"name": "scribe", "label": "Scribe"})
         self.assertEqual(name_it.call_args.args[1:], ("g", new, "Paper"))
         self.assertEqual(crew_messages.opened(self.until(lambda: self.messages(new))[0])["text"], "Tighten the introduction.")
         self.assertEqual(self.kept[-1][2][0]["payload"]["kind"], "new")
@@ -876,7 +879,8 @@ class CommandTest(CoordinationBase):
             self.assertIn(f"{label}'s agent, with your message", out)
             new = re.match(r"Started actor (\S+) ", out).group(1)
             row = next(r for r in map(session_of, self.s.list()) if r["session_id"] == new)
-            self.assertEqual((json.loads(row["role"])["app"], row["cwd"]), (label.lower(), os.path.realpath(paper)))
+            from application_layer.server import own_agents
+            self.assertEqual((own_agents.of(new)[0], row["cwd"]), (label.lower(), os.path.realpath(paper)))
             self.assertEqual(crew_messages.opened(self.until(lambda: self.messages(new))[0])["text"],
                              "Tighten the introduction.")
             code, out, _ = self.run_cli()

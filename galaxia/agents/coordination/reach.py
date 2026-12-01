@@ -30,7 +30,7 @@ from typing import Any, Dict, Iterable, List, Mapping, NamedTuple, Optional, Pro
 from galaxia.agents.coordination import messages as messaging, scopes
 from galaxia.agents.coordination.errors import CoordinationError  # noqa: F401 - named here for the rest
 from galaxia.agents.coordination.scopes import Scopes, alone as _alone
-from galaxia.agents.model import roles, status as status_words
+from galaxia.agents.model import status as status_words
 from galaxia.agents.model.agent import Agent, Listed
 from galaxia.agents.model.home_agent import HomeAgent, LatestTurn
 from galaxia.agents.model.ports import Application
@@ -135,16 +135,6 @@ class Reacher:
     def saved(self, group: str) -> Dict[str, Any]:
         """{channel: when saved} of `gatherer`'s actors: the application's."""
         return self.application.saved(group)
-
-    def label(self, app: str) -> str:
-        got = self.application.apps().get(app)
-        return got.label if got is not None else app
-
-    def app_of(self, s: Dict[str, Any]) -> Optional[str]:
-        """The app whose actor the session is (its role, roles.py's `role_of`: DocWriter's), of the apps the
-        application runs; else None."""
-        got = roles.role_of(s)  # pyright: ignore[reportUnknownMemberType] - held (roles.py)
-        return got[0] if got and got[0] in self.application.apps() else None
 
     def scopes(self, rows: Optional[List[Listed]] = None) -> Scopes:
         """Every coordinator agent's scope, as the store keeps them, and an agent's group as the log has it now (the
@@ -260,7 +250,7 @@ class Reacher:
         except sqlite3.Error:
             got = None
         got = got or HomeAgent(id=row.id, agent=row, harness=row.harness, cwd=row.cwd, status=status_words.IDLE,
-                               role=row.said_role)
+                               role=row.role)
         return dataclasses.replace(got, group=row.group)
 
     def target(self, sc: Reach, ref: str) -> HomeAgent:
@@ -284,9 +274,9 @@ class Reacher:
         """An actor as `ag actors` shows it -- by its whole id: a codex thread's opens with the time it was made, so
         codex actors started within a minute share their first characters (a command takes any start of an id that
         names one actor). With `saved` -- its group's (_saved) -- whether it is saved, and its folder: none here (the
-        list's folders are the application's, which fills it in)."""
+        list's folders are the application's, which fills it in, as it names an app's own agent's app: the platform's
+        app host's record, DESIGN.md's "Attachments: the platform's")."""
         s = a.agent
-        app = self.app_of(s.session() if s is not None else {})        # (an attachment as a role says it: held)
         mark: Dict[str, Any] = {} if saved is None else {"saved": kept_as(a, saved) is not None, "folder": None}
         return {**mark, "id": a.id, "channel": a.id, "name": a.name or (scopes.COORDINATOR_NAME if a.coordinator else None),
                 "status": a.status, "harness": a.harness or (s.harness if s is not None else None),
@@ -294,7 +284,6 @@ class Reacher:
                 "asked": clip(unwrapped(a.asked), ASKED_CHARS), "recap": clip(a.recap, ASKED_CHARS),
                 "last": a.last, "you": me is not None and a.id == me.id,
                 "gatherer_agent": a.coordinator,
-                **({app: True, "app": {"name": app, "label": self.label(app)}} if app else {}),
                 **({"over": a.over} if a.coordinator and a.over is not None else {}),
                 **({"group": a.group} if a.group else {})}
 

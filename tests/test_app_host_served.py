@@ -26,10 +26,9 @@ from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.coordination import actors as coordination  # noqa: E402
 from galaxia.agents.view import actors as view_actors  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
-from galaxia.agents.model import roles  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
 from galaxia.agents.view import feed  # noqa: E402
-from application_layer.server import (app_agents, app_host, application_side, desktop, server,  # noqa: E402
+from application_layer.server import (app_agents, app_host, application_side, desktop, own_agents, server,  # noqa: E402
                                          task_links, tool_gateway)
 from application_layer.testing import until  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
@@ -179,7 +178,8 @@ class StartTest(Hosted):
         self.assertEqual((json.loads(s["role"]), s["cwd"]), ({"app": "scribe", "key": inst.id}, self.root))
         self.assertEqual(self.host.agents_of(inst), [s["session_id"]])
         self.assertEqual(app_agents.role_of(s), ("scribe", inst.id))
-        self.assertEqual(roles.parse(s["role"])[1].instance, inst.id)          # the agent layer's: an attachment
+        self.assertEqual(own_agents.of(s["session_id"]), ("scribe", inst.id))   # the app host's record: the platform's
+        self.assertIsNone(self.agents.session(s["session_id"])["role"])          # no role of the agent layer's
         with self.assertRaises(Exception):
             app_agents.start(self.agents, self.host, "scribe", "g", os.path.join(self.root, "nope"), "claude")
         with self.assertRaises(Exception):                                # an app that offers no agent
@@ -194,7 +194,73 @@ class StartTest(Hosted):
         self.assertEqual(sorted(crew.starters()), ["scribe"])            # of the apps found, the one that offers one
         with mock.patch.object(app_agents, "_name", lambda *a: None):
             row, made = crew._new_with_app("scribe", "g", self.root, "claude", None, "The paper")
-        self.assertEqual((made["root"], json.loads(row.said_role)["app"]), (self.root, "scribe"))
+        self.assertEqual((made["root"], own_agents.of(row.id)[0], row.role), (self.root, "scribe", None))
+
+
+class OwnAgentsTest(StartTest):
+    """An app's own agent once attachments are the platform's (DESIGN.md, "Step 20c", "Attachments: the platform's"):
+    the agent layer's rows from before -- its table's `app` and `app_instance`, or an older role kept as JSON -- read
+    once, as the platform starts, into the app host's own records (own_agents.py); the agent still reaching its instance
+    through its task, never a role; the page shown it by its role, as before."""
+
+    def legacy(self, channel, app, instance, split=True):
+        """`channel`, a session the agent layer started for `app`'s `instance` before the platform kept such records:
+        its row's `app` and `app_instance` (`split`), or its role as JSON (a row from before those columns)."""
+        from galaxia.agents.store import agents as agents_table, db as agent_db
+        conn = agent_db.write(agents_table.TABLE)
+        try:
+            conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, status, "
+                         "role, app, app_instance) VALUES (?, 'g', 'claude', ?, 'auto', ?, 'stopped', ?, ?, ?)",
+                         (channel, self.root, "2026-11-30T00:00:0%d+00:00" % len(channel),
+                          None if split else json.dumps({"app": app, "key": instance}),
+                          app if split else None, instance if split else None))
+        finally:
+            conn.close()
+
+    def test_the_agent_layer_s_rows_from_before_are_the_host_s_once_it_starts(self):
+        from application_layer.server import access, tasks
+        from application_layer.server.views import home as views_home
+        mock.patch.object(tool_gateway, "HOST", self.host).start()      # (the server's host: access reads its apps)
+        self.addCleanup(mock.patch.stopall)
+        scribe = self.host.open("scribe", "g", self.root)
+        quill = self.host.open("shelf", "g", self.root)
+        self.legacy("c1", "scribe", scribe.id)                           # (its row's columns)
+        self.legacy("c2", "shelf", quill.id, split=False)                # (an older row: its role, as JSON)
+        self.assertEqual([r.agent.role for r in self.started.list()], [None, None])   # no role of the agent layer's
+        from application_layer.server.folders import kept
+        self.assertEqual(kept.app_agents(), {"c1": ("scribe", scribe.id), "c2": ("shelf", quill.id)})
+        app_agents.adopt_all(self.agents, self.host)                     # as the server starts
+        self.assertEqual(own_agents.every(), {"c1": ("scribe", scribe.id), "c2": ("shelf", quill.id)})
+        for channel, inst in (("c1", scribe), ("c2", quill)):
+            row = self.agents.session(channel)
+            with self.subTest(channel):
+                self.assertIsNotNone(access.why(row, inst))      # it reaches its instance: its task, or its group's
+                if channel == "c1":                              # (Scribe a task's app: in its task, attached)
+                    self.assertIn(channel, self.host.agents_of(inst))
+                    self.assertEqual(tasks.of("g")["tasked"].get(channel),
+                                     tasks.of("g")["tasked"].get("app:" + inst.id))
+                else:                                            # (Shelf the group's: in no task, every agent's)
+                    self.assertEqual(access.why(row, inst), access.GROUP_WHY)
+                self.assertIsNone(row["role"])                   # never through a role
+                self.assertEqual(json.loads(own_agents.said(dict(row))["role"]), {"app": inst.app, "key": inst.id})
+        home = views_home.assembled(self.agents.home_agents())
+        roles = {a["channel"]: a.get("role") for g in home["gatherers"] for a in g["agents"]}
+        self.assertEqual(roles, {"c1": own_agents.role("scribe", scribe.id), "c2": own_agents.role("shelf", quill.id)})
+        app_agents.adopt_all(self.agents, self.host)                     # again, as at the next start: nothing new
+        self.assertEqual(len(own_agents.every()), 2)
+
+    def test_galaxia_actors_names_an_app_s_own_agent_by_its_app(self):
+        from application_layer.server.folders import actors as folder_actors
+        with mock.patch.object(app_agents, "_name", lambda *a: None):
+            s, inst = app_agents.start(self.agents, self.host, "scribe", "g", self.root, "claude")
+        saved = tool_gateway.HOST
+        tool_gateway.HOST = self.host
+        self.addCleanup(setattr, tool_gateway, "HOST", saved)
+        view = {"id": s["session_id"], "channel": s["session_id"], "gatherer_agent": False}
+        got = folder_actors.labelled({"actors": [dict(view)], "to": dict(view)})
+        self.assertEqual(got["to"]["app"], {"name": "scribe", "label": "Scribe"})
+        self.assertTrue(got["to"]["scribe"])
+        self.assertEqual(got["actors"][0]["app"], {"name": "scribe", "label": "Scribe"})
 
 
 class NativeLinkTest(Hosted):

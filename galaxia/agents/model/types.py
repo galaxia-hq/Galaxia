@@ -195,7 +195,8 @@ class StartSpec(Base):
     permission_mode: str = "auto"
     driver: Driver = Driver.TERMINAL
     message: Optional[str] = None
-    role: Optional[str] = None                 # COORDINATOR (its scope then the application's to set: `set_scope`)
+    role: Optional[str] = None                 # COORDINATOR (its scope then the application's to set: `set_scope`);
+    #                                            an app's own agent is no role: the platform's to record
     alone: bool = False                        # in a group of its own from its start, run under `group`
     contributions: Optional[Contributions] = None
 

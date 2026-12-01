@@ -1,8 +1,8 @@
 """An agent (DESIGN.md, "Step 20c": the domain): a harness session the agent layer runs, or has seen in the log -- its
-id, its group, its harness, its folder on disk, its role (the agent layer's own: a coordinator, or none) and the app
-instance it is attached to (an Attachment: kept apart from its role), how it is driven, and the variables its
-environment names it by. The store keeps one per agent it started (galaxia/agents/store/agents.py). Standard library
-only.
+id, its group, its harness, its folder on disk, its role (the agent layer's own: a coordinator, or none), how it is
+driven, and the variables its environment names it by. An app's own agent is no role: the platform's app host records
+whom an app's instance was started for (DESIGN.md, "Step 20c", "Attachments: the platform's"). The store keeps one
+per agent it started (galaxia/agents/store/agents.py). Standard library only.
 
 An agent's GROUP is what it shares context with. In the home's one database it is the log's record of it, the latest
 `group` event of its channel (galaxia/agents/store/groups.py) -- the one record of a group's members, which context is
@@ -10,12 +10,11 @@ built from; `started_in`, the group it was started in, is what its group is unti
 database per group: always).
 
 `session()` is the agent as AgentAPI's `session` and `sessions` give it, and as the application's contributions are
-asked with it: its columns under their names, its role and attachment as one `role` (an attachment as its JSON:
-roles.py's `role`), its group as `gatherer` -- the wire's shape until step 20c's phase 5 types it.
+asked with it: its columns under their names, its role, its group as `gatherer` -- the wire's shape until step 20c's
+phase 5 types it.
 """
 
 import enum
-import json
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
@@ -49,16 +48,6 @@ class Driver(str, enum.Enum):
     HEADLESS = "headless"        # the harness's programmatic mode
 
 
-@dataclass(frozen=True)
-class Attachment:
-    app: str                       # the app's name
-    instance: str                  # its instance's id
-
-    def role(self) -> str:
-        """As a role was kept before the two were apart, and as AgentAPI's `role` still says it: {"app", "key"}."""
-        return json.dumps({"app": self.app, "key": self.instance})
-
-
 @dataclass
 class Agent:
     id: str                        # the session's id: its channel in the log, as the agent layer started it
@@ -75,7 +64,6 @@ class Agent:
     started_as: Optional[str] = None   # the id it was started under, where its harness keeps it under another
     ended: float = 0.0             # when its process last ended (0: it runs, or never ran)
     role: Optional[str] = None     # COORDINATOR or None
-    attached: Optional[Attachment] = None
     harness_id: Optional[str] = None   # the harness's own id for it, where that is not `id`
     started_in: str = ""           # the group it was started in (module doc)
 
@@ -83,23 +71,18 @@ class Agent:
     def coordinator(self) -> bool:
         return self.role == COORDINATOR
 
-    @property
-    def said_role(self) -> Optional[str]:
-        """Its role as AgentAPI says it (`session`'s): an app's attachment as its JSON (roles.py's), else its role."""
-        return self.attached.role() if self.attached is not None else self.role
-
     @classmethod
     def from_session(cls, s: Dict[str, Any]) -> "Agent":
         """The agent AgentAPI's `session` gave as `s` (`session`'s inverse: the wire's, until step 20c's phase 5): its
-        role taken apart (roles.py's `parse`), the fields it lacks their defaults."""
-        from .roles import parse
-        role, attached = parse(s.get("role"))
+        role the agent layer's own (roles.py's `kept`), the fields it lacks their defaults."""
+        from .roles import kept
+        role = kept(s.get("role"))
         group = str(s.get("gatherer") or "")
         return cls(id=s["session_id"], group=group, harness=s.get("harness") or "", cwd=s.get("cwd") or "",
                    permission_mode=s.get("permission_mode") or "auto", created_at=s.get("created_at") or "",
                    turns=s.get("turns") or 0, status=s.get("status") or "stopped", last_error=s.get("last_error"),
                    kept=s.get("kept") or 0, model=s.get("model"), started_as=s.get("started_as"),
-                   ended=s.get("ended") or 0, role=role, attached=attached,
+                   ended=s.get("ended") or 0, role=role,
                    harness_id=s.get("harness_id"), started_in=group)
 
     def session(self) -> Dict[str, Any]:
@@ -108,7 +91,7 @@ class Agent:
                 "permission_mode": self.permission_mode, "created_at": self.created_at, "turns": self.turns,
                 "status": self.status, "last_error": self.last_error, "kept": self.kept, "model": self.model,
                 "started_as": self.started_as, "ended": self.ended,
-                "role": self.said_role,
+                "role": self.role,
                 "harness_id": self.harness_id}
 
     def ids(self) -> List[str]:

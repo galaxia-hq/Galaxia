@@ -7,6 +7,7 @@ from fastapi import APIRouter
 from starlette.responses import Response
 
 from ..apps import organize
+from .. import own_agents
 from ..folders import actors as folder_actors
 from .common import Agents, Body, Errors, Parts, answer
 
@@ -16,7 +17,7 @@ router = APIRouter(route_class=Errors)
 @router.get("/api/sessions")
 def listed(agents: Agents) -> Response:
     """The sessions started from the page (sessions.py)."""
-    return answer(agents.sessions())
+    return answer([own_agents.said(s) for s in agents.sessions()])
 
 
 @router.get("/api/models")
@@ -50,7 +51,7 @@ def send_message(agents: Agents, body: Body) -> Response:
     agents.send(agent, str(body.get("text") or ""), cid=str(body.get("cid") or "") or None, group=group,
                 cols=int(body.get("cols") or 120), rows=int(body.get("rows") or 32),
                 fullscreen=bool(body.get("fullscreen")))
-    return answer(agents.session(agent))
+    return answer(own_agents.said(agents.session(agent)))
 
 
 @router.post("/api/stop")
@@ -58,7 +59,7 @@ def stop(agents: Agents, body: Body) -> Response:
     """{session_id}: its agent, idle, ended -- or its terminal closed -> the session."""
     agent = str(body.get("session_id") or "")
     agents.stop(agent)
-    return answer(agents.session(agent))
+    return answer(own_agents.said(agents.session(agent)))
 
 
 @router.post("/api/discard")

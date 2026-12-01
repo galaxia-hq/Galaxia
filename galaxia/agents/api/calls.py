@@ -591,8 +591,9 @@ class Calls:
         return self._call("runs_under", {"group": group})
 
     def set_role(self, agent: AgentId, role: Optional[str]) -> Version:
-        """The role of an agent the platform started (sessions.py's `set_role`): an app's own agent's, the app and
-        instance it is of, once another app took the instance over."""
+        """The role of an agent the platform started (sessions.py's `set_role`): the agent layer's own (coordinator), or
+        none -- an app's own agent's is the platform's to record since step 20c's phase 5 (refused); gone at AgentAPI's
+        next protocol."""
         return self._call("set_role", {"agent": agent, "role": role})
 
     def writers(self, directories: Sequence[str], since: float) -> Dict[str, List[Writer]]:

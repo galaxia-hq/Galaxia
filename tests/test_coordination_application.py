@@ -14,9 +14,8 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from application_layer.server import app_host, application_side, saved, seen, task_links, tasks, titles, tool_gateway  # noqa: E402
+from application_layer.server import app_host, application_side, own_agents, saved, seen, task_links, tasks, titles, tool_gateway  # noqa: E402
 from galaxia.agents.api import Refused
-from galaxia.agents.model import roles  # noqa: E402
 from galaxia.agents.model.ports import (AgentsMoved, App, AppAgent, Application, AppInstance, GroupMade,
                                               GroupMerged, NoApplication)
 from galaxia.agents.coordination import groups
@@ -43,6 +42,7 @@ class FakeApplication:
         self.titles, self.saved_marks, self.task_records = {}, {}, {}
         self.app_list, self.instances, self.running_apps = {}, {}, False
         self.told, self.asked, self.refusal = [], [], None
+        self.own = {}                                   # {agent: (app, instance)}: whom an app's instance was started for
 
     def group_titles(self):
         return dict(self.titles)
@@ -75,7 +75,8 @@ class FakeApplication:
         self.asked.append((app, group, cwd, harness, model, name))
         if self.refusal:
             raise Refused(self.refusal)
-        row = self.started.create(group, cwd, "auto", harness, model, role=roles.role(app, "i1"))
+        row = self.started.create(group, cwd, "auto", harness, model)
+        self.own[row.id] = (app, "i1")                  # (the application's record of whom its instance was started for)
         return AppAgent(agent=row.id, instance="i1", directory=cwd)
 
     def groups_changed(self, change):
@@ -87,9 +88,9 @@ class FakeApplication:
         self.told.append(("discarded", group, agent))
 
 
-def instance(iid, app, title="", one_per_group=False):
+def instance(iid, app, title="", one_per_group=False, own_agents=()):
     return AppInstance(id=iid, app=app, title=title, directory=None, shown=f"{app.title()} '{title}' (id {iid})",
-                       used_by="the agents in its task", one_per_group=one_per_group)
+                       used_by="the agents in its task", one_per_group=one_per_group, own_agents=tuple(own_agents))
 
 
 class InterfaceTest(unittest.TestCase):
@@ -128,16 +129,16 @@ class FakeSideGroupsTest(unittest.TestCase):
         self.fake = FakeApplication()
         self.changes = groups.Groups(self.fake)
 
-    def role_of(self, channel, app, iid):
-        """`channel`, of group a, made the agent the app's instance `iid` started: its session's role names it."""
+    def started_here(self, channel):
+        """`channel`, of group a, a session the agent layer started (an app's own agent, as the application's side
+        says of its instance: `instance`'s `own_agents`)."""
         os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         try:
             with conn:
                 conn.execute(agents_table.SCHEMA)
                 conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, "
-                             "status, role) VALUES (?, 'a', 'claude', '/', 'auto', 'now', 'idle', ?)",
-                             (channel, roles.role(app, iid)))
+                             "status) VALUES (?, 'a', 'claude', '/', 'auto', 'now', 'idle')", (channel,))
         finally:
             conn.close()
 
@@ -184,18 +185,18 @@ class FakeSideGroupsTest(unittest.TestCase):
         self.assertEqual(self.fake.told, [])
 
     def test_an_app_s_own_agent_takes_over_the_other_group_s_one_of_its_app(self):
-        self.role_of("c1", "news", "x1")
+        self.started_here("c1")
         self.fake.running_apps = True
-        self.fake.instances = {"a": [instance("x1", "news", "Mine", one_per_group=True)],
+        self.fake.instances = {"a": [instance("x1", "news", "Mine", one_per_group=True, own_agents=["c1"])],
                                "b": [instance("y1", "news", "Theirs", one_per_group=True)]}
         plan = self.changes.plan("a", "b", ["c1"])
         self.assertEqual(plan["apps"], [{"id": "x1", "app": "news", "title": "Mine", "joins": {"id": "y1", "title": "Theirs"}}])
         got = self.changes.move("a", "b", ["c1"])
         self.assertEqual((got["apps"], got["joined"]), ([], {"x1": "y1"}))
         self.assertEqual(self.fake.told, [AgentsMoved(source="a", group="b", items=("c1",), agents=("c1",), apps=(),
-                                                      replaced={"x1": "y1"}, own_agents={"x1": ("c1",)})])
+                                                      replaced={"x1": "y1"})])  # (its own agent: the host's to re-point)
         [row] = [r.agent.session() for r in sessions.stored() if r.agent.id == "c1"]
-        self.assertEqual((row["gatherer"], roles.role_of(row)), ("b", ("news", "y1")))   # the agent layer's own rows
+        self.assertEqual((row["gatherer"], row["role"]), ("b", None))      # the agent layer: no app's record of it
 
 
 class FakeSideCoordinationTest(test_platform_coordination.CoordinationBase):
@@ -221,7 +222,8 @@ class FakeSideCoordinationTest(test_platform_coordination.CoordinationBase):
             got = self.coordination.new(self.a, "Tighten it.", cwd=self.work, name="Paper", docwriter=True)
         self.assertEqual(self.fake.asked, [("docwriter", "g", self.work, "claude", None, "Paper")])
         self.assertEqual(got["docwriter"], {"key": "i1", "root": self.work})
-        self.assertTrue(got["actor"]["docwriter"])                          # an app's actor, of an app it runs
+        self.assertNotIn("app", got["actor"])                               # (its app named by the platform:
+        #                                                                     folders/actors.py's `labelled`)
         self.fake.refusal = "no directory /nope"
         with self.assertRaisesRegex(crew_reach.CoordinationError, "no DocWriter started: no directory /nope"):
             self.coordination.new(self.a, "Write.", cwd="/nope", docwriter=True)
@@ -262,17 +264,17 @@ class RealSideTest(unittest.TestCase):
         self.host.attach(group, inst.id, channel)
 
     def news_agent(self, channel, inst):
-        """`channel`, of group a, the agent news's instance `inst` started."""
+        """`channel`, of group a, the agent news's instance `inst` started (the app host's record: own_agents.py)."""
         os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         try:
             with conn:
                 conn.execute(agents_table.SCHEMA)
                 conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, "
-                             "status, role) VALUES (?, 'a', 'claude', '/', 'auto', 'now', 'idle', ?)",
-                             (channel, roles.role(inst.app, inst.id)))
+                             "status) VALUES (?, 'a', 'claude', '/', 'auto', 'now', 'idle')", (channel,))
         finally:
             conn.close()
+        own_agents.put(channel, inst.app, inst.id)
         self.in_a_task("a", channel, inst)
 
     def test_a_move_brings_saved_and_seen_marks_tasks_and_task_links_along(self):
@@ -305,6 +307,7 @@ class RealSideTest(unittest.TestCase):
         b = tasks.stored()["b"]["tasked"]
         self.assertEqual(b["c1"], b["app:" + theirs.id])                     # in b's news's task, attached to it
         self.assertEqual(self.host.agents_of(theirs), ["c1"])
+        self.assertEqual(own_agents.of("c1"), ("news", theirs.id))           # its own agent: b's news's from now on
         self.assertIn("c3", b)                                               # its own task, b's now
         self.assertEqual(self.host.instances_of("a"), [])
         self.assertEqual(task_links.strays("b"), [])

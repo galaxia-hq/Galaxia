@@ -2,7 +2,7 @@
 and AgentAPI takes and answers -- no I/O, the standard library alone; every part of the agent layer imports it, and it
 imports none of them (tests/test_layers.py). A module per concept:
 
-    agent          an agent (Agent, its Role -- COORDINATOR -- and Attachment, AgentId, Driver, the variables its
+    agent          an agent (Agent, its Role -- COORDINATOR -- AgentId, Driver, the variables its
                    environment names it by) and the default harness (DEFAULT_HARNESS, `harness_or_default`)
     group          a group, and an agent's group of one (ALONE, `alone`, `of_one`)
     scope          a coordinator's scope (Scope, Covering)

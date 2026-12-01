@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ag.ag_harness.store import paths  # noqa: E402
 from application_layer.server import app_notices  # noqa: E402
 from galaxia.agents.view import placement  # noqa: E402
-from application_layer.server import app_agents, app_host, application_side, saved, server, tasks, titles, tool_gateway  # noqa: E402
+from application_layer.server import app_agents, app_host, application_side, own_agents, saved, server, tasks, titles, tool_gateway  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from galaxia.agents.coordination import groups, naming
 from galaxia.agents.coordination import actors as coordination  # noqa: E402
@@ -1094,21 +1094,23 @@ class GroupAppsTest(GroupsTest):
         self.assertEqual([i.id for i in self.host.instances_of("a")], [page.id])     # the app stays where it was
 
     def started(self, channel, gatherer, inst):
-        """`channel`, of `gatherer`, made the agent the app of `inst` started: its role names it, and it is attached."""
+        """`channel`, of `gatherer`, made the agent the app of `inst` started: the app host's record of it
+        (own_agents.py), and it is attached."""
         os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         try:
             with conn:
                 conn.execute(agents_table.SCHEMA)
                 conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, "
-                             "status, role) VALUES (?, ?, 'claude', '/', 'auto', 'now', 'idle', ?)",
-                             (channel, gatherer, app_agents.role(inst.app, inst.id)))
+                             "status) VALUES (?, ?, 'claude', '/', 'auto', 'now', 'idle')", (channel, gatherer))
         finally:
             conn.close()
+        own_agents.put(channel, inst.app, inst.id)
         self.host.attach(gatherer, inst.id, channel)
 
     def role(self, channel):
-        return next(app_agents.role_of(s) for s in stored() if s["session_id"] == channel)
+        """The app and instance the agent was started for: the app host's record (own_agents.py)."""
+        return own_agents.of(channel)
 
     def test_an_app_s_own_agent_and_its_window_go_together_whichever_is_dragged(self):
         news = self.host.open("news", "a", self.folder)

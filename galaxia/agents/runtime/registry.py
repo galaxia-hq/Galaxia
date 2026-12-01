@@ -132,13 +132,13 @@ class Sessions:
         self.stopped_at_start = []
 
     def set_role(self, session_id: str, role: Optional[str]) -> None:
-        """An app's actor whose instance another app took over (app_agents.py's `adopt_all`): its role, that app's --
-        as AgentAPI says a role (roles.py's `parse`: its attachment)."""
+        """The agent's role (roles.py's `parse`): the agent layer's own, or none -- an app's own agent's is the
+        platform's to record (AgentAPI's transitional `set_role`, until step 20c's protocol change takes it away)."""
         try:
-            own, attached = roles.parse(role)
+            own = roles.parse(role)
         except ValueError as exc:
             raise SessionError(str(exc)) from None
-        self._set(session_id, role=own, attached=attached)
+        self._set(session_id, role=own)
 
     def _set(self, session_id: str, **values) -> None:
         row = agents.change(session_id, **values)
@@ -223,8 +223,8 @@ class Sessions:
     def create(self, group: str, cwd: str, permission_mode: str = "auto", harness: str = DEFAULT_HARNESS,
                model: Optional[str] = None, role: Optional[str] = None, alone: bool = False) -> Agent:
         """A new session of `harness` in `gatherer` (a new group if none has the name), to run in `cwd`
-        on `model` (None: the harness's default), for `role` (as AgentAPI says it, roles.py's `parse`: a role of the
-        agent layer's own, or an app's attachment; None: an actor like any other). Its agent starts
+        on `model` (None: the harness's default), for `role` (roles.py's `parse`: a role of the agent layer's own;
+        None: an actor like any other -- an app's own agent among them, the platform's to record). Its agent starts
         with its first message. `alone`: listed on its own, its row's group its group of one (`self:<its id>`), run under
         `gatherer` -- its `group` record is the caller's to write (groups.py's `start_alone`)."""
         group = (group or "").strip()
@@ -241,14 +241,14 @@ class Sessions:
         if model and not sessions.re.fullmatch(r"[A-Za-z0-9._:/@-]+", model):
             raise SessionError(f"{model!r} isn't a valid model name")
         try:
-            own, attached = roles.parse(role)
+            own = roles.parse(role)
         except ValueError as exc:
             raise SessionError(str(exc)) from None
         session_id = str(uuid.uuid4())
         its_group = ALONE + session_id if alone else group
         made = agents.add(Agent(id=session_id, group=its_group, started_in=its_group, harness=harness, cwd=cwd,
                                 permission_mode=permission_mode, created_at=sessions.timestamp(), status="stopped",
-                                model=model, role=own, attached=attached))
+                                model=model, role=own))
         facts.made(made.group, session_id, made)
         self._changed(its_group, session_id)
         return made

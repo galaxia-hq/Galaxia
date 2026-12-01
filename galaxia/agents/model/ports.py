@@ -53,6 +53,9 @@ class AppInstance(Base):
     shown: str                  # as an agent reads it: its app's label, its name and its id
     used_by: str                # who may use it, as agents are told ("the agents in its task")
     one_per_group: bool         # a group has one at most: it is the group's, and stays with it
+    #: the agents the app started for it (its own: DocWriter's, Paper news's picker -- the platform's app host's record),
+    #: which go with it when it moves between groups, and it with them
+    own_agents: Tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -86,7 +89,8 @@ class AgentsMoved(Base):
     #: instances not moved but closed, each for `group`'s own one of its app (a group has one at most): {closed: kept}
     #: -- the agents that moved and used the closed one work with the kept one from now on
     replaced: Mapping[str, str] = field(default_factory=new_dict)
-    #: of each instance closed, the agents it started among those that moved: their roles name the kept one already
+    #: (no longer filled since step 20c's phase 5: the platform's app host keeps an instance's own agents, and points
+    #: those of one closed at the kept one itself; gone at AgentAPI's next protocol)
     own_agents: Mapping[str, Tuple[str, ...]] = field(default_factory=new_dict)
 
 
@@ -100,7 +104,7 @@ class GroupMerged(Base):
     agents: Tuple[str, ...]
     apps: Tuple[str, ...]
     replaced: Mapping[str, str] = field(default_factory=new_dict)
-    own_agents: Mapping[str, Tuple[str, ...]] = field(default_factory=new_dict)
+    own_agents: Mapping[str, Tuple[str, ...]] = field(default_factory=new_dict)     # (AgentsMoved's: no longer filled)
 
 
 GroupChange = Union[GroupMade, AgentsMoved, GroupMerged]

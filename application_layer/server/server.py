@@ -245,6 +245,8 @@ class Server:
         if first_run:                                                 # the index's defaults installed, in the
             self.app_host.first_run.start()                           # background (galaxia's alone)
         self.app_host.agents = app_agents.Messenger(self.agent_api)  # an app's own messages to its agents
+        app_agents.taken_in()                                         # the agents apps started, as kept before: the
+        #                                                               platform's from its first read of the home
         self.docs.agents = self.agent_api                             # who changed which files, for the Files app
         if live_updates:                                              # an app's actors from before it was an app,
             threading.Thread(target=app_agents.adopt_all, args=(self.agent_api, self.app_host),   # attached to it

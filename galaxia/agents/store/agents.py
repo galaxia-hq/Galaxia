@@ -6,24 +6,27 @@ agent, typed in and out (the model's Agent; the runtime's sessions.py says what 
                      only until it has one -- a move is a new record, never a change of this row; a merge renames it,
                      the group it names being gone
     created_at, turns, status, last_error, kept, ended     what the runtime last did with it
-    role             the agent layer's own role of it: "coordinator", or NULL
-    app, app_instance   the app's instance it is ATTACHED to (Attachment), apart from its role: NULL, none. A row from
-                     before the two were apart kept its attachment in `role`, as JSON ({"app", "key"}, or {"<name>":
-                     key}): taken out of it once, as the columns are added (`_split`)
+    role             the agent layer's own role of it: "coordinator", or NULL (a row from before the platform kept an
+                     app's own agents kept that app's in it, as JSON: read as none -- roles.py's `kept`)
+    app, app_instance   NOT THE AGENT LAYER'S (step 20c's phase 5, "Attachments: the platform's"): the app instance an
+                     app started the agent for, as kept before the platform's app host kept it -- never read or
+                     written here; the platform's one adapter reads them once (folders/kept.py's `app_agents`), and
+                     step 21's home move drops them
     over             NOT THE AGENT LAYER'S: the application's record of the part of its list a coordinator agent is
                      over, kept in this table where it was until step 21's home move takes it to the application's own
                      database -- read and written by application_layer/server/folders/kept.py alone; never read or
                      written here (a coordinator agent's reach is its scope: scopes.py)
 
-Nothing else reads or writes this table (but `over`, above): the agent layer asks these calls."""
+Nothing else reads or writes this table (but `over`, `app` and `app_instance`, above): the agent layer asks these
+calls."""
 
 import json
 import sqlite3
 import time
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
-from galaxia.agents.model.agent import Agent, Attachment
-from galaxia.agents.model.roles import role_of  # pyright: ignore[reportUnknownVariableType] - held (roles.py)
+from galaxia.agents.model.agent import Agent
+from galaxia.agents.model.roles import kept
 
 from . import db, groups, scopes
 from galaxia.core import home
@@ -50,30 +53,20 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS sessions (
     app_instance    TEXT
 )"""
 COLUMNS = ("session_id", "gatherer", "harness", "cwd", "permission_mode", "created_at", "turns", "status", "last_error",
-           "kept", "model", "started_as", "ended", "role", "harness_id", "app", "app_instance")   # (not `over`: module doc)
+           "kept", "model", "started_as", "ended", "role", "harness_id")   # (not `over`, `app`, `app_instance`: module doc)
 ADDED = (("kept", "REAL NOT NULL DEFAULT 0"), ("model", "TEXT"), ("started_as", "TEXT"),
          ("ended", "REAL NOT NULL DEFAULT 0"), ("role", "TEXT"), ("over", "TEXT"),
          ("harness_id", "TEXT"), ("app", "TEXT"), ("app_instance", "TEXT"))   # columns a table from before lacks
 #: The model's names for the fields the table names otherwise
 NAMES = {"id": "session_id", "started_in": "gatherer"}
 #: What a change may set (`change`): the runtime's facts of what it did, and what an agent is
-CHANGES = {"turns", "status", "last_error", "kept", "model", "ended", "role", "harness_id", "started_as", "attached"}
+CHANGES = {"turns", "status", "last_error", "kept", "model", "ended", "role", "harness_id", "started_as"}
 
 
 def _added(conn: sqlite3.Connection, column: str) -> None:
     if column == "ended":                # what had run and stopped, not kept: ended by now
         conn.execute("UPDATE sessions SET ended = ? WHERE status IN ('stopped', 'failed') AND kept = 0 AND turns > 0",
                      (time.time(),))
-    elif column == "app_instance":       # (after `app`): the attachments taken out of the roles that held them
-        _split(conn)
-
-
-def _split(conn: sqlite3.Connection) -> None:
-    """Each row whose role held an app's attachment (module doc): the attachment in its own columns, the role none."""
-    rows = conn.execute("SELECT session_id, role FROM sessions WHERE role LIKE '{%'").fetchall()
-    moved = [(got[0], got[1], r[0]) for r in rows for got in [role_of({"role": r[1]})] if got is not None]
-    if moved:
-        conn.executemany("UPDATE sessions SET app = ?, app_instance = ?, role = NULL WHERE session_id = ?", moved)
 
 
 def _stays(conn: sqlite3.Connection, group: str, to: str, actors: Sequence[str]) -> None:
@@ -85,13 +78,12 @@ db.table(TABLE, SCHEMA, added=ADDED, on_added=_added, actor="session_id", merged
 
 def _agent(row: sqlite3.Row, recorded: Dict[str, Optional[str]]) -> Agent:
     r: Dict[str, Any] = dict(row)
-    app, instance = r.get("app"), r.get("app_instance")
     started_in = r["gatherer"]
     return Agent(id=r["session_id"], group=groups.group_of(recorded, r["session_id"], r.get("started_as")) or started_in,
                  harness=r["harness"], cwd=r["cwd"], permission_mode=r["permission_mode"], created_at=r["created_at"],
                  turns=r["turns"], status=r["status"], last_error=r["last_error"], kept=r.get("kept") or 0,
                  model=r.get("model"), started_as=r.get("started_as"), ended=r.get("ended") or 0,
-                 role=r.get("role"), attached=Attachment(app, instance) if app and instance else None,
+                 role=kept(r.get("role")),
                  harness_id=r.get("harness_id"), started_in=started_in)
 
 
@@ -105,17 +97,15 @@ def _db() -> sqlite3.Connection:
 
 
 def add(agent: Agent) -> Agent:
-    """`agent` kept, its row made: its group as the one it is started in. -> it, as read back. ValueError for one
-    whose role holds an attachment (a role is the agent layer's own: COORDINATOR or None)."""
-    if agent.role is not None and agent.role.startswith("{"):
-        raise ValueError("an app's attachment is no role: give it as `attached`")
+    """`agent` kept, its row made: its group as the one it is started in. -> it, as read back. ValueError for a role
+    not the agent layer's own (COORDINATOR or None)."""
+    if kept(agent.role) != agent.role:
+        raise ValueError(f"role {agent.role!r}: an agent layer's own, or none")
     row = {"session_id": agent.id, "gatherer": agent.started_in or agent.group, "harness": agent.harness,
            "cwd": agent.cwd, "permission_mode": agent.permission_mode, "created_at": agent.created_at,
            "turns": agent.turns, "status": agent.status, "last_error": agent.last_error, "kept": agent.kept,
            "model": agent.model, "started_as": agent.started_as, "ended": agent.ended, "role": agent.role,
-           "harness_id": agent.harness_id,
-           "app": agent.attached.app if agent.attached else None,
-           "app_instance": agent.attached.instance if agent.attached else None}
+           "harness_id": agent.harness_id}
     conn = _db()
     try:
         conn.execute(f"INSERT INTO sessions ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})",
@@ -150,17 +140,13 @@ def every() -> List[Agent]:
 
 
 def change(agent_id: str, **values: Any) -> Optional[Agent]:
-    """The agent's fields changed (CHANGES, the model's names; `attached` an Attachment or None) -> it after; None for
-    one not kept."""
+    """The agent's fields changed (CHANGES, the model's names) -> it after; None for one not kept."""
     unknown = set(values) - CHANGES
     if unknown:
         raise ValueError(f"no such field of an agent to change: {', '.join(sorted(unknown))}")
-    if "role" in values and str(values["role"] or "").startswith("{"):
-        raise ValueError("an app's attachment is no role: give it as `attached`")
-    columns = {k: v for k, v in values.items() if k != "attached"}
-    if "attached" in values:
-        a = values["attached"]
-        columns.update(app=a.app if a else None, app_instance=a.instance if a else None)
+    if "role" in values and kept(values["role"]) != values["role"]:
+        raise ValueError(f"role {values['role']!r}: an agent layer's own, or none")
+    columns = dict(values)
     if columns:
         conn = _db()
         try:
@@ -169,14 +155,6 @@ def change(agent_id: str, **values: Any) -> Optional[Agent]:
         finally:
             conn.close()
     return get(agent_id)
-
-
-def attach(attachments: Iterable[Tuple[str, Optional[Attachment]]]) -> None:
-    """Each agent given its attachment, in one transaction: [(its id, the Attachment or None)]."""
-    rows = [(a.app if a else None, a.instance if a else None, agent_id) for agent_id, a in attachments]
-    if rows:
-        with db.transaction(TABLE) as conn:
-            conn.executemany("UPDATE sessions SET app = ?, app_instance = ? WHERE session_id = ?", rows)
 
 
 def left_running(held: Iterable[str], at: Optional[float] = None) -> Tuple[List[str], Set[str]]:

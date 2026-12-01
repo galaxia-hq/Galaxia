@@ -20,6 +20,7 @@ from galaxia.agents.model.types import AgentId, AppEvent, Version
 from galaxia.agents.view import agents as view_agents, events as view_events, files
 
 from .parts import AgentParts
+from .today import today_errors
 
 
 
@@ -48,11 +49,12 @@ class AppEventsCalls:
         return view_agents.has_calls(group, agent)
 
     def set_role(self, agent: AgentId, role: Optional[str]) -> Version:
-        """The role of an agent the platform started (sessions.py's `set_role`): an app's own agent's, the app and
-        instance it is of, once another app took the instance over."""
+        """The role of an agent the platform started (sessions.py's `set_role`): the agent layer's own, or none --
+        Refused for an app's (its own agent's: the platform's to record since step 20c's phase 5)."""
         if self.parts.sessions is None:
             raise NotFound(f"no session {agent} started from the platform")
-        self.parts.sessions.set_role(agent, role)
+        with today_errors():
+            self.parts.sessions.set_role(agent, role)
         return self._version()
 
     def group_names(self) -> List[str]:

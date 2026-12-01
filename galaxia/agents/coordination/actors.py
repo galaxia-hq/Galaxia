@@ -116,7 +116,7 @@ class Coordination:
         record put in again if what it should say changed (`_mark_roles`). CoordinationError: no such coordinator
         agent."""
         row = next((r.agent for r in self.started.list() if r.agent.id == coordinator), None)
-        if row is None or row.said_role != reaching.COORDINATOR:
+        if row is None or row.role != reaching.COORDINATOR:
             raise reaching.CoordinationError(f"no coordinator agent {coordinator}")
         changed = kept_scopes.put(coordinator, scope)
         if changed:
@@ -354,7 +354,7 @@ class Coordination:
 
     def _mark_roles_now(self, rows: Optional[List[Agent]]) -> None:
         every = self.started.list()
-        rows = [r for r in ([x.agent for x in every] if rows is None else rows) if r.said_role == reaching.COORDINATOR]
+        rows = [r for r in ([x.agent for x in every] if rows is None else rows) if r.role == reaching.COORDINATOR]
         if not rows:
             return
         sc = self.scopes(every)

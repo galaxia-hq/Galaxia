@@ -27,9 +27,9 @@ command prints.
 """
 
 import json
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from .. import application_side, tasks
+from .. import application_side, own_agents, tasks
 from . import changing, coordinators, groups, in_groups, kept
 from .errors import FolderError
 from .tree import Tree, above_groups, group_node, kind
@@ -366,7 +366,7 @@ def answer(agents, actor: str, op: str, body: dict, ring: Ring) -> dict:
     if op == "folders":
         return folders(agents, Asker(agents, actor))
     if op == "new":
-        return new(agents, Asker(agents, actor), actor, body, ring)
+        return labelled(new(agents, Asker(agents, actor), actor, body, ring))
     if op in OWN:
         with changing():
             sc = Asker(agents, actor)
@@ -388,6 +388,35 @@ def answer(agents, actor: str, op: str, body: dict, ring: Ring) -> dict:
     got = agents.actors_op(actor, op, body)
     if op in ("list", "show"):
         _joined(got.get("gatherer") or "", got["actors"] if op == "list" else [got], agents.sessions())
+    return labelled(got)
+
+
+def labelled(got: Any) -> Any:
+    """`ag actors`' answer with each agent an app started named by its app, as the agent layer once named it (an
+    actor's view -- its `id`, `channel` and `gatherer_agent` -- given `app`: {name, label}, and `<app>: true`, its older
+    form): the app host's records (own_agents.py), of the apps the host runs. In place, wherever an actor's view is in
+    it (its actors, the coordinators over and under, a send's or a watch's target, ...)."""
+    host = application_side._host()
+    if host is None:
+        return got
+    rows = own_agents.every()
+    if not rows:
+        return got
+
+    def visit(v: Any) -> None:
+        if isinstance(v, dict):
+            if "gatherer_agent" in v and "channel" in v:
+                made = rows.get(str(v.get("id") or v.get("channel"))) or rows.get(str(v.get("started_as") or ""))
+                h = host.apps.get(made[0]) if made is not None else None
+                if made is not None and h is not None and made[0] not in v:
+                    v[made[0]] = True
+                    v["app"] = {"name": made[0], "label": h.manifest.label}
+            for x in list(v.values()):
+                visit(x)
+        elif isinstance(v, list):
+            for x in v:
+                visit(x)
+    visit(got)
     return got
 
 

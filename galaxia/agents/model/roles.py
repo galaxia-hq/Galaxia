@@ -1,51 +1,27 @@
-"""An agent's role as AgentAPI says it: one of the agent layer's own (a coordinator), or an app's agent's attachment,
-{"app": name, "key": instance id}, as JSON -- the application starts an agent for an app's instance with that role. The
-agent layer keeps the two apart (records.py: Agent's `role` and `attached`); `parse` takes one said so apart, and
-Agent.session() says them as one again. Standard library only."""
-# pyright: standard
-# (strict but here: an attachment as a role says it, a dict, is held as it is until the user decides where an agent's
-# attachment lives -- the agent layer, or the platform's app host: DESIGN.md, "Step 20c", phase 4)
+"""An agent's role (DESIGN.md, "Step 20c", "Attachments: the platform's"): the agent layer's own -- a coordinator -- or
+none. An app's own agent (DocWriter's, Paper news's picker) is no role of the agent layer's: the platform's app host
+records whom an instance was started for (application_layer/server/own_agents.py), beside whom it may use. Standard
+library only."""
 
-import json
-from typing import Optional, Tuple
+from typing import Optional
 
-from .agent import Attachment
 from .agent import COORDINATOR
 
 ROLES = (COORDINATOR,)          # the agent layer's own roles
 
 
-def role(app: str, key: str) -> str:
-    return json.dumps({"app": app, "key": key})
-
-
-def role_of(s: dict) -> Optional[Tuple[str, str]]:
-    """(app, instance id) of an app's actor: its role {"app": name, "key": id}, or {"<name>": key} (an app's actor
-    from before it was an app, kept so: the host adopts it, app_host.py's `adopt`); None for any other session."""
-    try:
-        got = json.loads(s.get("role") or "null")
-    except (TypeError, ValueError):
-        return None
-    if not isinstance(got, dict):
-        return None
-    if isinstance(got.get("app"), str) and isinstance(got.get("key"), str):
-        return got["app"], got["key"]
-    if len(got) == 1:
-        (name, key), = got.items()
-        if isinstance(key, str):
-            return name, key
-    return None
-
-
-
-def parse(said: Optional[str]) -> Tuple[Optional[str], Optional[Attachment]]:
-    """A role as AgentAPI says it (StartSpec's `role`, `set_role`'s) -> (the agent layer's own role, the app's
-    attachment): ("coordinator", None), (None, Attachment), (None, None) for none. ValueError for any other."""
+def parse(said: Optional[str]) -> Optional[str]:
+    """A role as AgentAPI says it (StartSpec's `role`) -> the agent layer's: COORDINATOR, or None for none. ValueError for
+    any other -- an app's attachment among them, which is the platform's to keep."""
     if not said:
-        return None, None
+        return None
     if said in ROLES:
-        return said, None
-    got = role_of({"role": said})
-    if got is None:
-        raise ValueError(f"role {said!r}: one of {', '.join(ROLES)}, or an app's actor's ({{\"app\": ..., \"key\": ...}})")
-    return None, Attachment(*got)
+        return said
+    raise ValueError(f"role {said!r}: {', '.join(ROLES)}, or none (an app's own agent is the platform's to record)")
+
+
+def kept(said: Optional[str]) -> Optional[str]:
+    """A role as a row keeps it, read: COORDINATOR, or None for any other -- a row from before attachments were the
+    platform's kept an app's as JSON there, which is no role of the agent layer's (the platform reads it: its
+    folders/kept.py's `app_agents`)."""
+    return said if said in ROLES else None
