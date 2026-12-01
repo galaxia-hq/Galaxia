@@ -3847,7 +3847,7 @@ As built (step 20c, phase 4: no dicts past the store -- landing 3, state, the ru
 - *Not done: the rest of phase 4*, each a landing as these (the plan above, what is left of it):
   - agent_records' answers typed (its replies, the answers given, what the user typed, the reads withdrawn, what Esc
     took back), and view/ into `[tool.pyright]`, standard (38 errors at this landing: Optional narrowing, a JSON
-    object read as one);
+    object read as one) -- done in landing 4, below;
   - the home read on read models: the records `agents_of` and home_index.py's `_agent` make (a dict a channel, some of
     its keys there only sometimes: `since`, `holder`, `watch`), filled by `with_started` and `with_states`, as the
     store's typed records, the wire dict made once at the end -- field for field, a key's absence kept; the view's SQL
@@ -3859,6 +3859,35 @@ As built (step 20c, phase 4: no dicts past the store -- landing 3, state, the ru
   - strict on runtime/, context/, api/local/ and service.py: the harnesses' answers (`headless_event`,
     `answer_keys`'s dicts) and the supervisor's and the context sources' JSON read into types where they come in.
   - api/ outside local/ (calls, client, wire, loopback, callbacks) and harnesses/ into `[tool.pyright]`.
+
+As built (step 20c, phase 4: no dicts past the store -- landing 4, the store's agent records; the view checked):
+
+- *The store's agent records typed* (store/agent_records.py answers the model's records.py): the replies no call has
+  carried back (Reply), the calls hung up on and what became of the message each carried (HungUp), the message Esc
+  took back (TakenBack), a channel's newest reads and how their calls failed (NewestRead), what the user wrote as it
+  worked or sent between turns (Typed), and the answers the platform gave what an agent asked (the model's Answered,
+  as the runtime keeps them). The view and the runtime read their fields; the home's and Chat's reads hand out the same
+  JSON (TakenBack's `to_dict`, Typed's `said` -- `chat` only where it is Chat's -- Answered's `said`).
+- *pyright*: view/ in `[tool.pyright]`, standard (Optional narrowing; a JSON object read as one: store/log.py's `obj`),
+  its reason said; strict waits on its read models.
+- *Dict-field reads*: store 24 -> 22, view 86 -> 85 (the home's records are still dicts: its read models are the plan
+  of landing 3's note).
+- *The same as before*, old (landing 3, origin/main 94fcdabb) against new, on the live home's copy (539 agents): every
+  agent's status, its reach and coordinators, GET /api/home but its path, what changed in the home after a write (12
+  parts), Chat's view of the 40 sessions and their first pages: identical. The Python suite 1,969 as on origin/main --
+  the load's flakes, TerminalTest and runtime_runners' CloseTest, passing alone --; run again on a quiet machine, one
+  after the other, 2d3cad86 446 s (the race failing once more, in FoldersInHomeTest) and this landing 459 s (WatchTest
+  alone, FSEvents in the tool's sandbox); ag_tests 1,285 OK, the TypeScript plugins' 52 OK, Chat's backend 35 OK.
+- *Measured*, old then new, alternating: the home read, warm, median of five, 7.8 / 6.5 -> 7.5 / 7.8 s, its CPU 3.39 /
+  3.19 -> 3.28 / 3.46 s; an agent's start to a usable pane, median of ten a run, 13.8 / 13.2 / 13.7 / 15.9 / 18.0 /
+  17.1 -> 19.9 / 15.6 / 19.1 / 13.0 / 13.8 / 13.5 ms (the second of each pair the slower, whichever tree: the
+  medians 14.8 and 14.7); the listing 0.49 / 0.47 -> 0.47 / 0.47 ms; the reducer 5.9 / 5.4 -> 5.7 / 5.7 us an event;
+  Chat's view of the 40 sessions 19.5 -> 18.6 s.
+- *Live update*: as landing 3's, `galaxia restart --agents --context --hooks --web`, no page reload (AgentAPI 6).
+  Rehearsed the same way: the restart (0.84 s) kept the supervisor and the agent's process, its terminal echoing and
+  resized; the sessions, the agents' reach and the Sidebar's home the same; a page's stream told of a new agent in
+  0.04-0.05 s; the edit guard by its old path refusing as asked; an old process, the new tree swapped in under it,
+  launches every harness as before the swap and imports every module it had not loaded.
 
 #### Step 21: ag's code into the agent layer, the plan
 
