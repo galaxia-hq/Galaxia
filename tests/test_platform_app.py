@@ -367,7 +367,7 @@ class ModelsTest(Described, HomeBase):
         agent = schema["paths"]["/api/agent"]["get"]["responses"]
         self.assertEqual(list(agent), ["200"])           # not FastAPI's 422: a request it finds invalid is a 404 here
         self.assertEqual({x["$ref"] for x in agent["200"]["content"]["application/json"]["schema"]["anyOf"]},
-                         {"#/components/schemas/Agent", "#/components/schemas/Failed"})
+                         {"#/components/schemas/AgentDetail", "#/components/schemas/Failed"})
         self.assertNotIn("HTTPValidationError", schema["components"]["schemas"])
         events = schema["paths"]["/api/stream"]["get"]["responses"]["200"]["content"]
         self.assertEqual(events, {"text/event-stream": {"schema": {"$ref": "#/components/schemas/Stream"}}})

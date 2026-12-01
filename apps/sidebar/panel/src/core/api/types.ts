@@ -29,13 +29,13 @@ export type Actor = Schemas["Actor"];
 /** A session the platform started or keeps (sessions.py's). */
 export type Session = Schemas["Session"];
 /** What an actor waits on the user for (data.py's `asking`). */
-export type Ask = Schemas["Ask"];
+export type Ask = Schemas["AskView"];
 export type AskQuestion = Schemas["AskQuestion"];
 export type AskOption = Schemas["AskOption"];
 /** The last answer sent from the page to what an actor asked (data.py's `answer`). */
-export type Answered = Schemas["Answered"];
+export type Answered = Schemas["AnswerNow"];
 /** An actor's model calls failing, retried (data.py's `failing`). */
-export type Failing = Schemas["Failing"];
+export type Failing = Schemas["FailingNow"];
 /** How a turn stopped short (data.py's `stopped`, files.py's). */
 export type Stopped = Schemas["Stopped"];
 /** The message a harness put back in its box, stopped before any of its answer came. */
@@ -59,20 +59,20 @@ export type AskSays = Schemas["AskSays"];
 // ---- one actor: /api/agent (the stream's `agent`), /api/context, /api/history, /api/transcript
 
 /** One actor over time (/api/agent, the stream's `agent`): its calls and reads, what is pending, its tasks and builds. */
-export type Agent = Schemas["Agent"];
+export type Agent = Schemas["AgentDetail"];
 /** A model call ag answered (a read) and its sizes. */
-export type Read = Schemas["Read"];
+export type Read = Schemas["ReadSizes"];
 /** An item of a context, of an actor's history, or pending. */
 export type Item = Schemas["Item"];
 export type Usage = Schemas["Usage"];
 export type UsageEntry = Schemas["UsageEntry"];
-export type Build = Schemas["Build"];
+export type Build = Schemas["BuildRun"];
 export type Llm = Schemas["Llm"];
 export type LlmRow = Schemas["LlmRow"];
 /** The context a call sent (/api/context). */
-export type Context = Schemas["Context"];
+export type Context = Schemas["ReadItems"];
 /** An actor's own events from a row (/api/history), and an event of it. */
-export type History = Schemas["History"];
+export type History = Schemas["AgentHistory"];
 export type HistoryItem = Schemas["HistoryItem"];
 /** An actor's transcript (/api/transcript), and an event of it. */
 export type Transcript = Schemas["Transcript"];
@@ -106,7 +106,7 @@ export type Waits = Schemas["Waits"];
 
 // ---- the History view: /api/event
 
-export type Event = Schemas["Event"];
+export type Event = Schemas["EventInParts"];
 
 // ---- the apps: /api/apps
 

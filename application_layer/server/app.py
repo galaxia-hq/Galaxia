@@ -16,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
 
-from . import server
+from . import models, server
 from .api import agent, common, files, history, home, page, sessions, stream, terminal, ws
 from .api import app_catalog, page_socket
 from .api import apps as apps_api
@@ -71,6 +71,8 @@ def schema() -> dict:
             operation.get("responses", {}).pop("422", None)
     for name in ("HTTPValidationError", "ValidationError"):
         got.get("components", {}).get("schemas", {}).pop(name, None)
+    for described in got.get("components", {}).get("schemas", {}).values():   # (AgentAPI's records, TypedDicts, as
+        models._described(described, None)                                    # models.py's own are described)
     return got
 
 

@@ -1,2 +1,4 @@
 # what is built (build.mjs)
 dist/
+# generated from AgentAPI's data (python -m galaxia.agents.api.generate): its own --check keeps it
+src/view/agent_api.gen.ts

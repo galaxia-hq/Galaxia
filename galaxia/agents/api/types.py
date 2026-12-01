@@ -16,6 +16,10 @@ except ImportError:                                  # (the agent layer alone: t
 from galaxia.agents.model.types import AgentId, StatusCode
 
 
+#: A JSON number as the answer gave it, whole or not (json.dumps writes each as it is: 0 is not 0.0)
+Number = Union[int, float]
+
+
 #: a JSON value of any kind, as it was stored or given: an event's payload, a tool call's input, a body cut from an
 #: event
 Json = Any
@@ -42,7 +46,7 @@ class Name(TypedDict):
 class Recap(TypedDict):
     """What its harness said it did while the user was away (its recap), cut to a line."""
     text: str
-    at: Optional[float]
+    at: Optional[Number]
 
 
 class Holder(TypedDict):
@@ -69,7 +73,7 @@ class AskQuestion(TypedDict):
 
 
 AskView = TypedDict("AskView", {"id": Optional[str], "kind": str, "harness": Optional[str], "async": bool,
-                                "at": Optional[float], "call": Optional[str],
+                                "at": Optional[Number], "call": Optional[str],
                                 "questions": NotRequired[List[AskQuestion]], "plan": NotRequired[Optional[str]],
                                 "tool": NotRequired[str], "said": NotRequired[str],
                                 "input": NotRequired[Dict[str, Any]], "view": NotRequired[Dict[str, Any]],
@@ -96,8 +100,8 @@ class AnswerShown(TypedDict):
     call: Optional[str]
     summary: Optional[str]
     expect: List[Any]
-    at: Optional[float]
-    closed: NotRequired[float]
+    at: Optional[Number]
+    closed: NotRequired[Number]
 
 
 class AnswerNow(TypedDict):
@@ -106,18 +110,18 @@ class AnswerNow(TypedDict):
     call: Optional[str]
     summary: Optional[str]
     expect: List[Any]
-    at: Optional[float]
-    closed: NotRequired[float]
+    at: Optional[Number]
+    closed: NotRequired[Number]
     result: Optional[str]
     recorded: Optional[bool]
 
 
-class Stopped(TypedDict):
+class StoppedNow(TypedDict):
     """How a turn stopped short (the view's status.py `with_state`): interrupted (Esc), on an error it gave up on --
     when, its words, its HTTP status -- or cut off at a time alone."""
     kind: str
     """interrupted, error"""
-    at: Optional[float]
+    at: Optional[Number]
     text: NotRequired[Optional[str]]
     status: NotRequired[Any]
     """the error's HTTP status, or its harness's word for it"""
@@ -126,8 +130,8 @@ class Stopped(TypedDict):
 class FailingNow(TypedDict):
     """Its model calls failing, retried (the reducer's `trouble`): since when, how often, the latest's error, whether it
     is retried."""
-    at: float
-    first: float
+    at: Number
+    first: Number
     attempts: int
     status: Any
     error: Optional[str]
@@ -139,27 +143,27 @@ class TaskRunning(TypedDict):
     id: str
     kind: Optional[str]
     label: Optional[str]
-    started: Optional[float]
+    started: Optional[Number]
     output: Optional[str]
     event: Optional[int]
-    event_at: Optional[float]
-    written: Optional[float]
-    active: Optional[float]
+    event_at: Optional[Number]
+    written: Optional[Number]
+    active: Optional[Number]
 
 
-class TakenBack(TypedDict):
+class TakenBackNow(TypedDict):
     """The message its harness put back in its box, stopped (Esc) before any of its answer came: its words, when, and
     when ag read the call before."""
     text: str
-    at: float
-    since: Optional[float]
+    at: Number
+    since: Optional[Number]
 
 
 class TurnStop(TypedDict):
     """How its harness's record says the turn stopped, where that ended it (the reducer's `stop`): how, when, its error
     and HTTP status."""
     how: str
-    at: Optional[float]
+    at: Optional[Number]
     error: Optional[str]
     status: Any
 
@@ -171,7 +175,7 @@ class StateWords(TypedDict):
     code: StatusCode
     cut_off: Optional[str]
     """"esc", "closed\""""
-    cut: Optional[float]
+    cut: Optional[Number]
     stop: Optional[TurnStop]
     takes_back: bool
     """its harness puts a message Esc stopped before any answer back in its box"""
@@ -189,7 +193,7 @@ class Shown(TypedDict):
     options: NotRequired[List[str]]
     cursor: NotRequired[Optional[int]]
     menu: NotRequired[bool]
-    since: NotRequired[Optional[float]]
+    since: NotRequired[Optional[Number]]
     restarts: NotRequired[List[int]]
 
 
@@ -197,7 +201,7 @@ class SentShown(TypedDict):
     """A message sent from Chat, as the runtime keeps it until its harness has it: its send's id, words, when."""
     cid: Optional[str]
     text: str
-    at: float
+    at: Number
 
 
 class SessionRow(TypedDict):
@@ -216,11 +220,11 @@ class SessionRow(TypedDict):
     status: str
     """what the runtime last did with it: starting, running, idle, terminal, stopped, failed"""
     last_error: Optional[str]
-    kept: float
+    kept: Number
     """when it was closed and kept to open again (0: not)"""
     model: Optional[str]
     started_as: Optional[str]
-    ended: float
+    ended: Number
     """when its process last ended (0: it runs, or never ran)"""
     role: Optional[str]
     """the agent layer's own role of it: "coordinator", or none (an app's own agent is the platform's to record: its app
@@ -231,16 +235,16 @@ class SessionRow(TypedDict):
     terminal: NotRequired[bool]
     """a terminal runs it"""
     answer: NotRequired[Optional[AnswerShown]]
-    typed: NotRequired[Optional[float]]
+    typed: NotRequired[Optional[Number]]
     """when anything was last typed into its terminal"""
-    stopped_at: NotRequired[Optional[float]]
+    stopped_at: NotRequired[Optional[Number]]
     """when a key that stops a turn was typed there"""
     shown: NotRequired[Optional[Shown]]
     box: NotRequired[Optional[str]]
     """what its message box shows since that key: empty, holds"""
     fullscreen: NotRequired[bool]
     pid: NotRequired[Optional[int]]
-    since: NotRequired[Optional[float]]
+    since: NotRequired[Optional[Number]]
     """when its process started"""
     sent: NotRequired[List[SentShown]]
 
@@ -253,12 +257,12 @@ class AgentRecord(TypedDict):
     channel: AgentId
     events: int
     """its events of the conversation"""
-    created: Optional[float]
+    created: Optional[Number]
     """its first event"""
-    last_event: Optional[float]
+    last_event: Optional[Number]
     reads: int
     """its model calls"""
-    last_read: Optional[float]
+    last_read: Optional[Number]
     cwd: Optional[str]
     tasks: int
     est_tokens: Optional[int]
@@ -268,17 +272,17 @@ class AgentRecord(TypedDict):
     pid: NotRequired[Optional[int]]
     """the process of its newest call that named one, or that holds it open"""
     alive: NotRequired[Optional[bool]]
-    since: NotRequired[Optional[float]]
+    since: NotRequired[Optional[Number]]
     """when that process began having it"""
     holder: NotRequired[Holder]
     harness: Optional[str]
     last_user_message: Optional[str]
     recap: Optional[Recap]
     name: Optional[Name]
-    last: Optional[float]
+    last: Optional[Number]
     """its latest activity"""
     building: bool
-    said_at: NotRequired[Optional[float]]
+    said_at: NotRequired[Optional[Number]]
     """when its newest message was stored"""
     session: NotRequired[SessionRow]
     role: NotRequired[str]
@@ -288,13 +292,13 @@ class AgentRecord(TypedDict):
     """the page's word: running, background, asking, idle, error, closed"""
     state: StateWords
     turn_over: bool
-    stopped: Optional[Stopped]
+    stopped: Optional[StoppedNow]
     failing: Optional[FailingNow]
     asking: Optional[AskView]
     background: List[TaskRunning]
     running: bool
     """at work, or a build running for it"""
-    taken_back: Optional[TakenBack]
+    taken_back: Optional[TakenBackNow]
     chattable: bool
     """the page may message it"""
 
@@ -317,12 +321,12 @@ class GroupRecord(TypedDict):
     """its database could not be read"""
     agents: List[AgentRecord]
     app_records: NotRequired[List[AppRecord]]
-    last: Optional[float]
+    last: Optional[Number]
     alone: NotRequired[bool]
     """an agent on its own: a group of one"""
-    changed: NotRequired[float]
+    changed: NotRequired[Number]
     """when what it holds last changed"""
-    created: Optional[float]
+    created: Optional[Number]
 
 
 class HookServer(TypedDict):
@@ -405,8 +409,8 @@ class HomeRead(TypedDict):
     home: str
     merged: bool
     """the home's one database"""
-    now: float
-    running_seconds: float
+    now: Number
+    running_seconds: Number
     gatherers: List[GroupRecord]
     hook_servers: List[HookServer]
     harness_info: Dict[str, HarnessInfo]
@@ -427,7 +431,7 @@ class Item(TypedDict):
     tokens: int
     row_id: Optional[int]
     made_id: Optional[int]
-    at: Optional[float]
+    at: Optional[Number]
     clipped: int
     text: str
 
@@ -435,7 +439,7 @@ class Item(TypedDict):
 class ReadSizes(TypedDict):
     """A model call ag answered (a read) and its sizes."""
     read_id: int
-    at: Optional[float]
+    at: Optional[Number]
     row_id: Optional[int]
     basis: Any
     recorded_tokens: Optional[int]
@@ -452,8 +456,8 @@ class ReadSizes(TypedDict):
 class TypedText(TypedDict):
     """What the user wrote to the session as it worked, or sent between turns (the store's agent_records.py `typed`)."""
     text: str
-    at: Optional[float]
-    sent: Optional[float]
+    at: Optional[Number]
+    sent: Optional[Number]
     joins: bool
     chat: NotRequired[bool]
 
@@ -466,16 +470,16 @@ class AgentTask(TypedDict):
     first_row: int
     last_row: int
     tokens: Optional[int]
-    started: Optional[float]
-    ended: Optional[float]
+    started: Optional[Number]
+    ended: Optional[Number]
 
 
 class BuildRun(TypedDict):
     """A build of the agent's history (an analysis): why it started, how long it took, how it ended."""
     build_id: int
     status: str
-    started: Optional[float]
-    finished: Optional[float]
+    started: Optional[Number]
+    finished: Optional[Number]
     through_row: Optional[int]
     error: Optional[str]
     reason: Optional[str]
@@ -484,8 +488,8 @@ class BuildRun(TypedDict):
 class TaskCheck(TypedDict):
     """A check of whether a message began a new task."""
     row_id: Optional[int]
-    asked: Optional[float]
-    decided: Optional[float]
+    asked: Optional[Number]
+    decided: Optional[Number]
     new_task: Optional[bool]
     why: Optional[str]
 
@@ -496,9 +500,9 @@ class LlmRow(TypedDict):
     calls: int
     tokens_in: int
     tokens_out: int
-    seconds: float
+    seconds: Number
     errors: int
-    cost: float
+    cost: Number
     unpriced: int
     models: List[str]
 
@@ -509,15 +513,15 @@ class LlmTotal(TypedDict):
     tokens_in: int
     tokens_out: int
     errors: int
-    cost: float
+    cost: Number
     unpriced: int
 
 
 class LlmCall(TypedDict):
     """One of ag's own model calls for the agent."""
     purpose: Optional[str]
-    started: Optional[float]
-    seconds: Optional[float]
+    started: Optional[Number]
+    seconds: Optional[Number]
     tokens_in: int
     tokens_out: int
 
@@ -572,7 +576,7 @@ class ReadItems(TypedDict):
     messages (`preamble`)."""
     read_id: int
     cut: Any
-    at: Optional[float]
+    at: Optional[Number]
     basis: Any
     real_tokens: Optional[int]
     tokens: int
@@ -600,7 +604,7 @@ class ReadByKind(TypedDict):
     """What a read put in its context, by kind (`read_by_kind`; the view's reads.py `read`)."""
     read_id: int
     cut: Any
-    at: Optional[float]
+    at: Optional[Number]
     real_tokens: Optional[int]
     groups: List[GroupSize]
 
@@ -611,7 +615,7 @@ class HistoryItem(TypedDict):
     row_id: Optional[int]
     name: str
     tokens: int
-    at: Optional[float]
+    at: Optional[Number]
     clipped: int
     text: str
     position: NotRequired[Optional[int]]
@@ -688,7 +692,7 @@ class TranscriptItem(TypedDict):
     """An event of the transcript: stored (its row), or pending (none)."""
     row_id: Optional[int]
     type: str
-    at: Optional[float]
+    at: Optional[Number]
     parts: List[Part]
 
 
@@ -719,7 +723,7 @@ class GroupEvent(TypedDict):
     channel: Optional[str]
     type: str
     tokens: int
-    at: Optional[float]
+    at: Optional[Number]
     text: str
 
 
@@ -760,8 +764,8 @@ class BuildState(TypedDict):
     since: int
     build_id: NotRequired[Optional[int]]
     status: NotRequired[Optional[str]]
-    started: NotRequired[Optional[float]]
-    finished: NotRequired[Optional[float]]
+    started: NotRequired[Optional[Number]]
+    finished: NotRequired[Optional[Number]]
     error: NotRequired[Optional[str]]
     reason: NotRequired[Optional[str]]
 
@@ -778,7 +782,7 @@ class PickedEvent(TypedDict):
     channel: Optional[str]
     type: str
     tokens: int
-    at: Optional[float]
+    at: Optional[Number]
     parts: List[Part]
 
 
@@ -923,7 +927,7 @@ class JobNow(TypedDict):
     output: str
     error: str
     """why there is none ("stopped": its process stopped)"""
-    finished: Optional[float]
+    finished: Optional[Number]
 
 
 class SaveFile(TypedDict):
@@ -950,7 +954,7 @@ class Writer(TypedDict):
     modified, deleted) -- its latest change of the file."""
     gatherer: str
     channel: AgentId
-    at: float
+    at: Number
     how: str
 
 
@@ -977,7 +981,7 @@ class ActorShown(TypedDict):
     cwd: NotRequired[Optional[str]]
     asked: NotRequired[Optional[str]]
     recap: NotRequired[Optional[str]]
-    last: NotRequired[Optional[float]]
+    last: NotRequired[Optional[Number]]
     you: NotRequired[bool]
     gatherer_agent: NotRequired[bool]
     app: NotRequired[AppShown]
@@ -985,7 +989,7 @@ class ActorShown(TypedDict):
     group: NotRequired[Optional[str]]
     other: NotRequired[bool]
     how: NotRequired[str]
-    at: NotRequired[float]
+    at: NotRequired[Number]
     said: NotRequired[Optional[str]]
     turns: NotRequired[Any]
     now: NotRequired[Any]
@@ -998,7 +1002,7 @@ class WatchShown(TypedDict):
     """A watch an agent keeps (`ag actors watches`): its number, note, when made, whom it watches."""
     watch: int
     note: Optional[str]
-    created: Optional[float]
+    created: Optional[Number]
     target: ActorShown
 
 
@@ -1064,3 +1068,22 @@ class Snapshot(TypedDict):
     agents: Dict[str, Union[AgentDetail, Failed]]
     reads: Dict[str, Union[ReadByKind, Failed]]
     contexts: Dict[str, Union[ReadItems, Failed]]
+
+
+#: Where a schema is made of them (Pydantic's: the platform's, which describes its routes' answers with them),
+#: each field described by the docstring under it, and a key a record does not name kept (what is added to an
+#: answer on its way: the platform's own)
+PYDANTIC = {"use_attribute_docstrings": True, "extra": "allow"}
+for _record in (Name, Recap, Holder, AskOption, AskQuestion, AnswerShown, AnswerNow, StoppedNow, FailingNow,
+                TaskRunning, TakenBackNow, TurnStop, StateWords, Shown, SentShown, SessionRow, AgentRecord, AppRecord,
+                GroupRecord, HookServer, PlanChoice, PlanChange, AskSays, StoppedSays, ReplyBlock, SaveKind,
+                HarnessInfo, HomeRead, Failed, Item, ReadSizes, TypedText, AgentTask, BuildRun, TaskCheck, LlmRow,
+                LlmTotal, LlmCall, Llm, UsageEntry, Usage, AgentDetail, ReadItems, KindSize, GroupSize, ReadByKind,
+                HistoryItem, AgentHistory, ToolCall, PartSaid, Spawned, Part, EventInParts, TranscriptItem, Transcript,
+                StoredEvent, GroupEvent, GroupEvents, FoundEvent, Found, GroupTask, BuildState, GroupTasks, PickedEvent,
+                PickedAgent, Picked, GroupNamed, AppJoins, AppPlanned, LlmSettings, PoliciesSettings, PollersSettings,
+                CliSettings, Config, ModelListed, Models, StartOptions, JobNow, SaveFile, Saving, Writer, AppShown,
+                ActorShown, WatchShown, AppStarter, SentTo, ActorsAnswer, Reading, Snapshot):
+    _record.__pydantic_config__ = PYDANTIC  # type: ignore[attr-defined]
+for _record in (AskView, Moved, Regrouped, MovePlan, MergePlan):
+    _record.__pydantic_config__ = {"extra": "allow"}  # type: ignore[attr-defined]

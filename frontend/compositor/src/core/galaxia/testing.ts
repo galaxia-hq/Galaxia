@@ -107,6 +107,11 @@ export const actorOf = (channel: string, more: Partial<api.Actor> = {}): api.Act
   avatar_hue: null,
   avatar_motion: null,
   avatar_hello: null,
+  state: { code: "idle", cut_off: null, cut: null, stop: null, takes_back: false, queue_ends: false },
+  stopped: null,
+  failing: null,
+  asking: null,
+  taken_back: null,
   ...more,
 });
 

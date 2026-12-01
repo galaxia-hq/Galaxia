@@ -6,74 +6,13 @@
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 export type Obj = Record<string, unknown>;
 
-/** A part of a conversation's event, as its harness's rules read it (data.py's `parts`), with what the agent layer's
- * reading of it says beside (events.py's `_read`): a call's `label` and `doing`, a result's `spawned`. */
-export interface Part {
-  kind: "text" | "thinking" | "call" | "result" | "note" | string;
-  role?: string;
-  text?: string;
-  id?: string | null;
-  name?: string;
-  input?: unknown;
-  action?: string | null;
-  view?: Obj;
-  calls?: Obj[];
-  error?: boolean;
-  shown?: string;
-  exit?: unknown;
-  took?: unknown;
-  said?: { kind?: string; detail?: Obj };
-  label?: string;
-  doing?: string;
-  spawned?: { id: string; name: string; later: boolean };
-  loaded_by?: string; // (a skill's instructions: the call that loaded them, its `call_id` property)
-}
-
-/** Where a preview cut a body (events.py's `cut`): its path from the event, its whole size, what was kept. */
-export interface Cut {
-  path: (string | number)[];
-  size: number;
-  kept: number;
-}
-
-export interface Event {
-  row: number;
-  type: string;
-  at: number | null;
-  agent: string;
-  text: string | null;
-  payload: unknown;
-  properties: Obj;
-  parts: Part[];
-  cut: Cut[];
-  /** a record's, read with the session's directory: a file touch's (readings.py's touch_reading) */
-  reading?: Obj;
-}
-
-export interface Withdrawn {
-  row: number;
-  read: number | null;
-  at: number | null;
-}
-
-export interface Read {
-  id: number;
-  at: number | null;
-  row: number | null;
-}
-
-export interface Page {
-  events: Event[];
-  first: number;
-  next: number;
-  more: boolean;
-  newest: number;
-  remade: boolean;
-  withdrawn: Withdrawn[];
-  reads: Read[];
-  reads_next: number;
-  reads_more: boolean;
-}
+// AgentAPI's types, generated from its data (galaxia/agents/api/data/agent_api.json: ./agent_api.gen.ts): a part of a
+// conversation's event as its harness's rules read it, with what the agent layer's reading says beside (a call's
+// `label`, `doing` and `files`, a result's `spawned`); where a preview cut a body; an event; what ag withdrew; a model
+// call; a page of an agent's events -- AgentAPI's EventPage
+export type { Cut, Event, Part, Read, Withdrawn } from "./agent_api.gen.ts";
+import type { AgentNow as Now, EventPage } from "./agent_api.gen.ts";
+export type Page = EventPage;
 
 /** What a page is asked for (agents.events' options). */
 export interface PageAsk {
@@ -89,30 +28,8 @@ export interface PageAsk {
   cwd?: string;
 }
 
-/** What is the agent's own now (agents.now: AgentAPI's AgentNow). */
-export interface AgentNow {
-  agent: string;
-  group: string;
-  status: string;
-  code: string;
-  turn_over: boolean;
-  running: boolean;
-  stopped: Obj | null;
-  cut_off: string | null;
-  cut: number | null;
-  stop: Obj | null;
-  failing: Obj | null;
-  asking: Obj | null;
-  background: Obj[];
-  taken_back: Obj | null;
-  queued: string[];
-  sent: Obj[];
-  ended: number;
-  terminal: { open: boolean; shown: Obj | null; box: string | null; stopped_at: number | null; typed: number | null };
-  harness?: string | null;
-  esc_takes_back?: boolean;
-  queue_ends_with_process?: boolean;
-}
+/** What is the agent's own now (agents.now: AgentAPI's AgentNow, generated). */
+export type AgentNow = Now;
 
 /** Where the events come from: the system tier's calls (production), or a test's or the differential's own. */
 export interface Source {

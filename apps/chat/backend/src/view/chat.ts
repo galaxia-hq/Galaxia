@@ -255,7 +255,7 @@ function state(s: Store, turns: Head[], opening: Obj | null, backs: Back[], now:
     return {
       ...out,
       state: ASKING,
-      asking: asked(s, asking),
+      asking: asked(s, asking as unknown as Obj),
       turn: opening !== null ? "opening" : turns.length ? turns[turns.length - 1].n : null,
     };
   if (opening !== null) return { ...out, state: OPENING, turn: "opening" };
@@ -270,7 +270,7 @@ function state(s: Store, turns: Head[], opening: Obj | null, backs: Back[], now:
   if (now?.cut_off === "esc") {
     const hung = backs.length && cut !== null ? backs[backs.length - 1] : null;
     if (hung && hung.took && !messages(turns).some((m) => m[0] === hung.row)) return { ...out, state: DONE };
-    const stop = now.stop || {};
+    const stop = (now.stop || {}) as Obj;
     return {
       ...out,
       state: STOPPED,
@@ -287,8 +287,8 @@ function state(s: Store, turns: Head[], opening: Obj | null, backs: Back[], now:
     };
   }
   if (code === "error") {
-    const stop = now?.stop || null,
-      trouble = now?.failing || {};
+    const stop = (now?.stop || null) as Obj | null,
+      trouble = (now?.failing || {}) as Obj;
     return {
       ...out,
       state: STOPPED,
@@ -304,7 +304,7 @@ function state(s: Store, turns: Head[], opening: Obj | null, backs: Back[], now:
             },
     };
   }
-  if (code === "asking") return { ...out, state: ASKING, asking: asked(s, asking) };
+  if (code === "asking") return { ...out, state: ASKING, asking: asked(s, asking as unknown as Obj | null) };
   if ((code === "running" || code === "starting") && !turnOver)
     return { ...out, state: WORKING, doing: latest.now ?? null, failing: now?.failing ? { ...now.failing } : null };
   return { ...out, state: DONE };

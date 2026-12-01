@@ -202,7 +202,7 @@ export class AgentView {
         if (x.id && x.doing === "test") this.tests.add(x.id);
         for (const key of ["input", "view"] as const) {
           const mine = cuts.filter((c) => c.path[2] === key);
-          if (mine.some((c) => Array.isArray(valueAt(x, c.path.slice(2))))) {
+          if (mine.some((c) => Array.isArray(valueAt(x, c.path.slice(2) as (string | number)[])))) {
             (x as unknown as Obj)[key] = await source.body(e.row, ["parts", i, key]); // (a list cut: whole)
             continue;
           }

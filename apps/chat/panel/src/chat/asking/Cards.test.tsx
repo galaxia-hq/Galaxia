@@ -134,7 +134,7 @@ describe("a question", () => {
     show(
       asking(
         { kind: "question", call: "q4", questions: [FRUIT] },
-        { answer: { call: "q4", at: AT, summary: "Pear", result: null, recorded: null } },
+        { answer: { call: "q4", at: AT, summary: "Pear", expect: [], result: null, recorded: null } },
       ),
     );
     expect(screen.getByRole("status").textContent).toBe("Typing your answer into the terminal: Pear");
@@ -213,7 +213,7 @@ describe("the call the turn stopped on, and an answer recorded otherwise", () =>
   it("shows an answer recorded otherwise than picked until dismissed", () => {
     const info = actor({
       status: "idle",
-      answer: { call: "x", at: AT, summary: "Pear", recorded: false, result: "Apple" },
+      answer: { call: "x", at: AT, summary: "Pear", expect: [], recorded: false, result: "Apple" },
     });
     const { container } = show(info);
     expect(container.textContent).toContain("Harness One recorded");
@@ -225,7 +225,10 @@ describe("the call the turn stopped on, and an answer recorded otherwise", () =>
 describe("the old page's node", () => {
   it("is the card's box, the same node from draw to draw, none while there is no card", () => {
     const props = { home, answerable: true, snapshot: false, terminalView: true, host };
-    const info = actor({ status: "idle", answer: { call: "y", at: AT, summary: "A", recorded: false, result: "B" } });
+    const info = actor({
+      status: "idle",
+      answer: { call: "y", at: AT, summary: "A", expect: [], recorded: false, result: "B" },
+    });
     const node = drawCards("c1", { ...props, info })!;
     expect(node.className).toBe("asking-note answered");
     expect(node.firstElementChild!.className).toBe("head");

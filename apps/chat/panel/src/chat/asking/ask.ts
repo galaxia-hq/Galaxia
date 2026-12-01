@@ -67,8 +67,8 @@ export function askWhere(info: Actor, ask: Ask, home: Harnesses | null, snapshot
 export const ANSWER_LATE = 12;
 
 /** Whether an answer sent counts as lost by now; when it will, in the page's milliseconds. */
-export const isLate = (sent: Answer): boolean => Date.now() / 1000 - sent.at > ANSWER_LATE;
-export const lateAt = (sent: Answer): number => (sent.at + ANSWER_LATE) * 1000;
+export const isLate = (sent: Answer): boolean => Date.now() / 1000 - (sent.at as number) > ANSWER_LATE;
+export const lateAt = (sent: Answer): number => ((sent.at as number) + ANSWER_LATE) * 1000;
 
 /** What an error likely means, where its words say: a lookup or a connection that failed, a limit, an overload. */
 export function errorHint(f: Failing | null, st: StoppedCall | null): string | null {

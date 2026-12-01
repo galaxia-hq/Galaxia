@@ -9,11 +9,23 @@ the page has always read it.
 A field is written as what it always is: `x: str`, always there; `x: Optional[str]`, always there, perhaps null;
 `x: Maybe[str]`, sometimes left out, never null; `x: Maybe[Optional[str]]`, sometimes left out, perhaps null. A route
 that can answer {error} instead (its gatherer has no database yet, or nothing stored) says so: `Union[Agent, Failed]`.
-A field not named here is kept (`extra="allow"`): the models say what the page reads, not all there is."""
+A field not named here is kept (`extra="allow"`): the models say what the page reads, not all there is.
+
+What the agent layer answers is not written here: its records are AgentAPI's, generated from its data
+(galaxia/agents/api/types.py, TypedDicts: NotRequired a field sometimes left out), named here as the routes have named
+them (`Agent`, `Session`, `Context`, `History`, `Event`); `Actor` is the agent layer's record with what the platform adds
+(its avatar, the node a coordinator agent is over)."""
 
 from typing import Annotated, Any, Dict, List, Literal, Optional, Tuple, TypeVar, Union
 
 from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
+
+# What the agent layer answers, its records as AgentAPI describes them (galaxia/agents/api/data/agent_api.json), GENERATED
+# (galaxia/agents/api/types.py): not copied here -- the home's agents and their sessions, a harness's description, an
+# agent over time, its reads, transcript and history, an event in parts (DESIGN.md, "Step 20c", phase 5)
+from galaxia.agents.api.types import (AgentDetail, AgentHistory, AgentRecord, AskView, EventInParts, FailingNow,
+                                      HarnessInfo, HookServer, Item, PYDANTIC, ReadItems, SessionRow, Transcript)
+from galaxia.agents.api.types import NotRequired
 
 T = TypeVar("T")
 
@@ -51,87 +63,6 @@ class Failed(Model):
 
 # ---------------------------------------------------------------------------------------------------- the home
 
-class Name(Model):
-    """An actor's name (agents.py's `names_of`): the reader's (`by` "user"), else its harness's own, or the platform's."""
-
-    text: str
-    by: Optional[str]
-
-
-class Recap(Model):
-    """What its harness said it did while the user was away (its recap), cut to a line."""
-
-    text: str
-    at: Optional[Number]
-
-
-class AskOption(Model):
-    label: Optional[str]
-    description: Optional[str]
-
-
-class AskQuestion(Model):
-    id: Any
-    header: Optional[str]
-    question: Optional[str]
-    multiSelect: bool
-    options: List[AskOption]
-
-
-class Ask(Model):
-    """What the agent waits on the user for (status.py's `ask_view`, `shown_ask`): questions, a plan to approve, a
-    permission before a tool runs (the call as its harness shows it), or a dialog only its terminal's screen shows (a
-    menu as it starts, or a permission no hook reported), with its options as the screen lists them."""
-
-    id: Optional[str]
-    """what an answer names it by: a permission's own key, else the call's"""
-    kind: str
-    harness: Optional[str]
-    async_: bool = Field(alias="async")
-    """asked as it goes on working: its turn does not wait on the answer"""
-    at: Optional[Number]
-    """when it asked"""
-    call: Optional[str]
-    questions: Maybe[List[AskQuestion]]
-    plan: Maybe[Optional[str]]
-    tool: Maybe[str]
-    """a permission's call: its tool, what it is for, its input and view (the call's shape, as its harness reads it)"""
-    said: Maybe[str]
-    input: Maybe[Dict[str, Any]]
-    view: Maybe[Dict[str, Any]]
-    agent: Maybe[Any]
-    """the subagent asking; None: the session"""
-    title: Maybe[str]
-    """a dialog's: its title, lines and options, the one its cursor is on; a menu shown as it starts; the options its
-    harness ends after to update itself"""
-    lines: Maybe[List[str]]
-    options: Maybe[List[str]]
-    cursor: Maybe[Optional[int]]
-    menu: Maybe[bool]
-    restarts: Maybe[List[int]]
-
-
-class Answered(Model):
-    """The last answer sent from the page to what it asked (the agent layer's `answer`): what it was, when, and -- once its
-    harness recorded it -- what that made of it."""
-
-    call: Optional[str]
-    at: Number
-    summary: str
-    result: Optional[str]
-    recorded: Optional[bool]
-
-
-class Failing(Model):
-    """Its model calls failing, retried (the agent layer's `failing`): since when, how often, the latest's error."""
-
-    at: Number
-    first: Number
-    attempts: int
-    status: Optional[int]
-    error: Optional[str]
-    retrying: bool
-
 
 class Stopped(Model):
     """How a turn stopped short (the agent layer's `stopped`): interrupted (Esc), on an error it gave up on, its
@@ -155,126 +86,6 @@ class TakenBack(Model):
     """the send it was, from Chat (Chat's view's)"""
 
 
-class Holder(Model):
-    """The process that has its session open (ag's launcher, its calls)."""
-
-    pid: int
-    by: Optional[str]
-    platform: Maybe[bool]
-    """the platform's own terminal, or a process under it"""
-
-
-class Background(Model):
-    """A task its harness runs in the background (the agent layer's `background`), with its last sign of life."""
-
-    id: Maybe[Optional[str]]
-    kind: Maybe[Optional[str]]
-    label: Maybe[Optional[str]]
-    started: Optional[Number]
-    active: Optional[Number]
-
-
-class Sent(Model):
-    """A message sent from Chat (sessions.py's `send`): its id, words and time."""
-
-    cid: Optional[str]
-    text: str
-    at: Number
-
-
-class Session(Model):
-    """A session the platform started or keeps (sessions.py's table, with `list`'s state of it now)."""
-
-    session_id: str
-    gatherer: str
-    harness: str
-    cwd: str
-    permission_mode: str
-    created_at: str
-    turns: int
-    status: str
-    last_error: Optional[str]
-    kept: Number
-    model: Optional[str]
-    started_as: Optional[str]
-    ended: Number
-    role: Optional[str]
-    """a coordinator agent's role, or an app's actor's: its app and instance, as JSON (app_agents.py's `role_of`)"""
-    over: Maybe[Optional[str]]
-    """the part of the list a coordinator agent is over, the platform's (folders/kept.py's `overs`): in the home's
-    rows (folders/home.py), as on its agent; none, its group's"""
-    harness_id: Optional[str]
-    queued: List[str]
-    """its messages waiting in the platform's queue"""
-    terminal: bool
-    """the platform runs it in a terminal"""
-    answer: Optional[Dict[str, Any]]
-    typed: Optional[Number]
-    """when anything was last typed into its terminal"""
-    stopped_at: Optional[Number]
-    """when the key that stopped its turn was typed there"""
-    shown: Optional[Dict[str, Any]]
-    fullscreen: bool
-    pid: Optional[int]
-    since: Optional[Number]
-    """when the platform's process of it started"""
-    sent: List[Sent]
-
-
-class Actor(Model):
-    """An actor, as the list shows it (agents.py's `agents_of`; one started here with no message yet, `_with_started`'s),
-    with its session, if the platform has one, and its avatar (avatars.py's `attach`)."""
-
-    channel: str
-    harness: Optional[str]
-    name: Optional[Name]
-    status: str
-    """running, idle, closed, background, asking, error"""
-    cwd: Optional[str]
-    created: Optional[Number]
-    last: Optional[Number]
-    """its latest activity"""
-    last_event: Optional[Number]
-    last_read: Optional[Number]
-    last_user_message: Optional[str]
-    recap: Optional[Recap]
-    events: int
-    reads: int
-    tasks: int
-    est_tokens: Optional[int]
-    real_tokens: Optional[int]
-    limit_tokens: Optional[int]
-    sent_tokens: Optional[int]
-    running: bool
-    building: bool
-    turn_over: bool
-    chattable: bool
-    """the page may message it"""
-    background: List[Background]
-    avatar: Optional[str]
-    avatar_hue: Optional[str]
-    avatar_motion: Optional[str]
-    """how its picture moves (its SVG's own word for it)"""
-    avatar_hello: Optional[str]
-    """what it says before its first message"""
-    pid: Maybe[Optional[int]]
-    alive: Maybe[Optional[bool]]
-    since: Maybe[Optional[Number]]
-    holder: Maybe[Holder]
-    said_at: Maybe[Optional[Number]]
-    stopped: Maybe[Optional[Stopped]]
-    """how its last turn stopped: the model call it stopped on"""
-    asking: Maybe[Optional[Ask]]
-    failing: Maybe[Optional[Failing]]
-    taken_back: Maybe[Optional[TakenBack]]
-    session: Maybe[Session]
-    role: Maybe[str]
-    """its session's role: a coordinator agent's, or an app's actor's (its app and instance, as JSON)"""
-    over: Maybe[str]
-    """a coordinator agent's node of the list (folders/tree.py): "all", "groups:<id>", "folder:<id>"; none, its group's"""
-    answer: Maybe[Answered]
-
-
 class Notice(Model):
     """A notification an app sent, not settled since (app_notices.py)."""
 
@@ -295,6 +106,42 @@ class AppNotices(Model):
     app: Optional[str]
     notices: List[Notice]
     last: Optional[Number]
+
+
+class Session(SessionRow):
+    """A session the platform started (the agent layer's `session`), as the home's rows give it: with, a coordinator
+    agent's, the part of the list it is over (folders/kept.py's `overs`; folders/home.py), the platform's."""
+    over: NotRequired[Optional[str]]
+
+
+Session.__pydantic_config__ = PYDANTIC  # type: ignore[attr-defined]
+
+
+class Actor(AgentRecord):
+    """An actor, as the list shows it: the agent layer's record of it (AgentAPI's AgentRecord: its events and calls, its
+    session if the platform has one, its status), with its avatar (avatars.py's `attach`), and, a coordinator agent's,
+    the node of the list it is over (folders/home.py); an app's own agent given its role as the page reads it
+    (own_agents.py)."""
+    session: NotRequired[Session]
+    avatar: Optional[str]
+    avatar_hue: Optional[str]
+    avatar_motion: Optional[str]
+    """how its picture moves (its SVG's own word for it)"""
+    avatar_hello: Optional[str]
+    """what it says before its first message"""
+    over: NotRequired[str]
+    """a coordinator agent's node of the list (folders/tree.py): "all", "groups:<id>", "folder:<id>"; none, its group's"""
+
+
+Actor.__pydantic_config__ = PYDANTIC  # type: ignore[attr-defined]
+
+#: The agent layer's answers, by the names the routes give them (AgentAPI's records)
+Agent = AgentDetail              # one actor over time (/api/agent, and the stream's `agent`)
+Context = ReadItems              # the context a call sent (/api/context)
+History = AgentHistory           # an actor's own events from a row (/api/history)
+Event = EventInParts             # one event in parts (/api/event)
+Ask = AskView                    # what an agent waits on the user for (the home's, and Chat's view's: views.ts's)
+Failing = FailingNow             # its model calls failing, retried
 
 
 class Gatherer(Model):
@@ -352,66 +199,6 @@ class Tasks(Model):
 
     tasks: List[Task]
     tasked: Dict[str, int]
-
-
-class StoppedSays(Model):
-    """A harness's words for a turn stopped short (harness_kit's `stopped_says`): the mark before them, an
-    interruption, an error (with its HTTP status, `{status}`, when known), and other reasons, by their names."""
-
-    lead: str
-    interrupted: str
-    error: str
-    error_status: Maybe[str]
-    reasons: Maybe[Dict[str, str]]
-
-
-class PlanChoice(Model):
-    id: str
-    label: str
-    title: Optional[str]
-    primary: bool
-
-
-class PlanChange(Model):
-    label: str
-    title: Optional[str]
-
-
-class AskSays(Model):
-    """How a reader answers what a harness asks (harness_kit's `ask_says`): its words, the ways to take a plan."""
-
-    plan_verb: str
-    plan_choices: List[PlanChoice]
-    plan_change: PlanChange
-    own_answer: str
-
-
-class ReplyBlock(Model):
-    """A block its model writes in a reply that its terminal draws apart (a proposed plan, say)."""
-
-    open: str
-    close: str
-    title: str
-
-
-class HarnessInfo(Model):
-    """What the page shows of a harness (agents.py's `harness_info`, from galaxia.agents.harnesses)."""
-
-    label: str
-    mark: Optional[str]
-    """its mark, an SVG"""
-    runs: bool
-    """the platform runs it: it can start and resume its sessions"""
-    fullscreen: bool
-    stopped: StoppedSays
-    ask_says: AskSays
-    asks_shown_again: bool
-    """whether its terminal, opened again, asks again what it asked before"""
-    reply_block: Optional[ReplyBlock]
-    mcp: bool
-    memory_folder: Optional[str]
-    """where it keeps its memory of a directory (a pattern its folders end with)"""
-    saves: Dict[str, Dict[str, Any]]
 
 
 # ----------------------------------------------------------------------------------- the apps (and the Apps page)
@@ -776,14 +563,6 @@ class Apps(Model):
     now: Maybe[Number]
 
 
-class HookServer(Model):
-    """A hook server ag started that still runs (home.py's `hook_servers`)."""
-
-    port: Optional[int]
-    pid: Optional[int]
-    upstream: Optional[str]
-
-
 class Home(Model):
     """The home (/api/home, and the stream's `home`): every gatherer and its actors, what the reader keeps of them, what
     each harness is; and what a new session starts from here (`Server.read_home`). A snapshot's home (`galaxia
@@ -827,251 +606,6 @@ class Home(Model):
 
 
 # ---------------------------------------------------------------------------------------------- one actor over time
-
-class Item(Model):
-    """An item of a context (reads.py's `context` items), or one the next call will carry (`_pending`, `_after_read`):
-    an event, ag's made item, a preamble's part -- its group, its size and text (`clipped`: how much more there is)."""
-
-    position: Optional[int]
-    group: str
-    name: str
-    tokens: int
-    row_id: Optional[int]
-    made_id: Optional[int]
-    at: Optional[Number]
-    clipped: int
-    text: str
-
-
-class HistoryItem(Model):
-    """An event of an actor's history (reads.py's `history`): its type (`name`), size, time and text (`clipped`: how
-    much more there is); to its newest, its pending events after them, as a context lists them (`Item`)."""
-
-    row_id: Optional[int]
-    name: str
-    tokens: int
-    at: Optional[Number]
-    clipped: int
-    text: str
-    position: Maybe[Optional[int]]
-    group: Maybe[str]
-    made_id: Maybe[Optional[int]]
-
-
-class Read(Model):
-    """A model call ag answered (a read) and its sizes."""
-
-    read_id: int
-    at: Optional[Number]
-    row_id: Optional[int]
-    basis: Optional[Union[int, str]]
-    recorded_tokens: Optional[int]
-    est_tokens: Optional[int]
-    real_tokens: Optional[int]
-    limit_tokens: Optional[int]
-    sent_tokens: Optional[int]
-    preamble_tokens: Optional[int]
-    tasks: int
-    """the tasks begun by then"""
-    rebuild: bool
-
-
-class Typed(Model):
-    """What the user wrote to the session as it worked, or sent between turns (agent_records.py's `typed`)."""
-
-    text: str
-    at: Optional[Number]
-    sent: Optional[Number]
-    joins: bool
-    chat: Maybe[bool]
-
-
-class AgentTask(Model):
-    """A task ag made of the actor's history."""
-
-    index: int
-    name: str
-    description: Optional[str]
-    first_row: int
-    last_row: int
-    tokens: Optional[int]
-    started: Optional[Number]
-    ended: Optional[Number]
-
-
-class Build(Model):
-    """A build of the actor's history (an analysis): why it started, how long it took, how it ended."""
-
-    build_id: int
-    status: str
-    started: Optional[Number]
-    finished: Optional[Number]
-    through_row: Optional[int]
-    error: Optional[str]
-    reason: Optional[str]
-
-
-class Check(Model):
-    """A check of whether a message began a new task."""
-
-    row_id: Optional[int]
-    asked: Optional[Number]
-    decided: Optional[Number]
-    new_task: Optional[bool]
-    why: Optional[str]
-
-
-class LlmRow(Model):
-    """ag's own model calls for the actor, for one purpose."""
-
-    purpose: str
-    calls: int
-    tokens_in: int
-    tokens_out: int
-    seconds: Number
-    errors: int
-    cost: Number
-    unpriced: int
-    models: List[str]
-
-
-class LlmTotal(Model):
-    calls: int
-    tokens_in: int
-    tokens_out: int
-    errors: int
-    cost: Number
-    unpriced: int
-
-
-class LlmCall(Model):
-    purpose: Optional[str]
-    started: Optional[Number]
-    seconds: Optional[Number]
-    tokens_in: int
-    tokens_out: int
-
-
-class Llm(Model):
-    """ag's own model calls for the actor, by what they were for."""
-
-    by_purpose: List[LlmRow]
-    total: LlmTotal
-    calls: List[LlmCall]
-
-
-class UsageEntry(Model):
-    """One kind of what all calls sent, added up."""
-
-    group: str
-    name: str
-    items: int
-    tokens: int
-
-
-class Usage(Model):
-    """Every item every call of the actor sent, added up by kind (reads.py's `_usage`)."""
-
-    tokens: int
-    entries: List[UsageEntry]
-    not_counted: int
-    calls: int
-    real_tokens: int
-    real_calls: int
-
-
-class Agent(Model):
-    """One actor over time (/api/agent, and the stream's `agent`): its calls and reads, what is pending, its tasks,
-    builds and checks, the Gatherer's model calls for it."""
-
-    gatherer: str
-    channel: str
-    harness: Optional[str]
-    reads: List[Read]
-    pending: List[Item]
-    typed: List[Typed]
-    after_read: List[Item]
-    """what the channel has since the latest call: the next call will carry it"""
-    tasks: List[AgentTask]
-    builds: List[Build]
-    checks: List[Check]
-    rebuilds: int
-    llm: Llm
-    usage: Usage
-    llm_attributed_by_time: int
-
-
-class Context(Model):
-    """The context a call sent (/api/context), in order; what the harness sent besides its messages (`preamble`)."""
-
-    read_id: int
-    cut: Any
-    at: Optional[Number]
-    basis: Optional[Union[int, str]]
-    real_tokens: Optional[int]
-    tokens: int
-    preamble: List[Item]
-    not_counted: Optional[int]
-    items: List[Item]
-
-
-class ToolCall(Model):
-    """A call a script makes (codex's code mode), as its harness's rules read it."""
-
-    name: Optional[str]
-    input: Any
-    action: Any
-    view: Dict[str, Any]
-
-
-class Part(Model):
-    """A part of an event, as the transcript shows it, whatever harness wrote it (parts.py's `parts`), by `kind`: "text"
-    (`role`: user, assistant, system), "thinking" ("" when encrypted), "call" (`id`, `name`, `input`; what it does and
-    how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), "result" (its call's `id`,
-    `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`, `took`), "note"
-    (`name`, `text`; what its harness's rules read of it: `said`)."""
-
-    kind: str
-    role: Maybe[str]
-    text: Maybe[str]
-    id: Maybe[Optional[str]]
-    name: Maybe[Optional[str]]
-    input: Maybe[Any]
-    action: Maybe[Any]
-    view: Maybe[Dict[str, Any]]
-    calls: Maybe[List[ToolCall]]
-    error: Maybe[bool]
-    shown: Maybe[Any]
-    exit: Maybe[Any]
-    took: Maybe[Any]
-    said: Maybe[Any]
-
-
-class TranscriptItem(Model):
-    """An event of the transcript: stored (its row), or pending (none)."""
-
-    row_id: Optional[int]
-    type: str
-    at: Optional[Number]
-    parts: List[Part]
-
-
-class Transcript(Model):
-    """An actor's transcript (/api/transcript): its events, oldest first; whether it has earlier ones, and whether these
-    reach its newest."""
-
-    items: List[TranscriptItem]
-    earlier: bool
-    newest: bool
-
-
-class History(Model):
-    """An actor's own events from a row (/api/history); `more` counts the rest."""
-
-    first_row: int
-    last_row: Optional[int]
-    items: List[HistoryItem]
-    more: int
 
 
 # ------------------------------------------------------------------------------------------------ files and Chat
@@ -1355,13 +889,6 @@ class Stream(Model):
 
 
 # --------------------------------------------------------------------------------------------- the History view
-
-class Event(Model):
-    """One event as the transcript shows it (/api/event)."""
-
-    row_id: int
-    type: Optional[str]
-    parts: List[Part]
 
 
 # -------------------------------------------------------------------------------------------------- the settings

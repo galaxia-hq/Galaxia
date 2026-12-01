@@ -153,7 +153,19 @@ describe("the card drawn", () => {
     const p = pane();
     const composer = { actor: "g\0c", held: false, send: () => true, fit: () => {}, say: () => {} };
     const info = actorOf("c", {
-      background: [{ id: "t1", kind: "command", label: "npm test", started: 1, active: null }],
+      background: [
+        {
+          id: "t1",
+          kind: "command",
+          label: "npm test",
+          started: 1,
+          output: null,
+          event: null,
+          event_at: null,
+          written: null,
+          active: null,
+        },
+      ],
     });
     let node!: HTMLElement;
     act(() => {

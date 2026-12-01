@@ -35,8 +35,9 @@ class Log {
       properties: {},
       parts,
       cut: [],
+      reading: {},
       ...extra,
-    };
+    } as Event;
     this.events.push(e);
     return e;
   }

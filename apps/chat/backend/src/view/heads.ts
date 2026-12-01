@@ -176,7 +176,7 @@ const NEEDS: Record<string, string[]> = {
 
 /** What a note of the harness's is, as the view shows it (files.py's `_note`); null for a note of another kind. */
 export function note(part: Part, loadedBy: Obj | null): Obj | null {
-  const read = part.said || {};
+  const read = (part.said || {}) as { kind?: string; detail?: Obj };
   const kind = NOTES[read.kind || ""];
   const said = (read.detail || {}) as Obj;
   if (kind === undefined || !NEEDS[kind].every((k) => k in said)) return null;
@@ -389,7 +389,9 @@ export function pass(ctx: PassContext, evs: Ev[], carry: Carry | null, final: bo
     } else {
       const p = o.part as Part;
       const inner =
-        p.calls && p.calls.length && p.id && typeof p.input === "string" ? p.calls.map((c) => view(c)) : [view(p)];
+        p.calls && p.calls.length && p.id && typeof p.input === "string"
+          ? p.calls.map((c) => view(c as unknown as Obj))
+          : [view(p)];
       for (const v of inner)
         if (t && v.shape !== Shape.TODO) {
           t.head.calls++;

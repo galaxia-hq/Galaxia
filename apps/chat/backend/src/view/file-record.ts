@@ -104,7 +104,7 @@ export const loadedOf = (p: Part): [string, [number, string][], string][] =>
 
 /** A skill's instructions loaded (files.py's `_note` of kind "skill"): {name, args, text}; null for any other note. */
 export function skillNote(p: Part, calls: Map<string, Part>): Obj | null {
-  const read = p.said || {};
+  const read = (p.said || {}) as { kind?: string; detail?: Obj };
   if (read.kind !== "skill") return null;
   const said = (read.detail || {}) as Obj;
   if (!("instructions" in said)) return null;

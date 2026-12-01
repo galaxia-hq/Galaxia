@@ -405,7 +405,7 @@
     {
      "name": "stopped",
      "type": {
-      "optional": "Stopped"
+      "optional": "StoppedNow"
      },
      "default": null,
      "doc": "how its turn stopped short: {kind (interrupted, error), at, text, status}"
@@ -458,7 +458,7 @@
     {
      "name": "taken_back",
      "type": {
-      "optional": "TakenBack"
+      "optional": "TakenBackNow"
      },
      "default": null,
      "doc": "the message Esc took back into its harness's box: {text, at, since}"
@@ -1615,7 +1615,7 @@
     }
    ]
   },
-  "Stopped": {
+  "StoppedNow": {
    "doc": "How a turn stopped short (the view's status.py `with_state`): interrupted (Esc), on an error it gave up on -- when, its words, its HTTP status -- or cut off at a time alone.",
    "dict": true,
    "fields": [
@@ -1735,7 +1735,7 @@
     }
    ]
   },
-  "TakenBack": {
+  "TakenBackNow": {
    "doc": "The message its harness put back in its box, stopped (Esc) before any of its answer came: its words, when, and when ag read the call before.",
    "dict": true,
    "fields": [
@@ -2235,7 +2235,7 @@
     {
      "name": "stopped",
      "type": {
-      "optional": "Stopped"
+      "optional": "StoppedNow"
      }
     },
     {
@@ -2264,7 +2264,7 @@
     {
      "name": "taken_back",
      "type": {
-      "optional": "TakenBack"
+      "optional": "TakenBackNow"
      }
     },
     {

@@ -6,7 +6,7 @@
 import type { ComponentType } from "react";
 import { ago } from "@galaxia/ui/format";
 import type { Actor, Harnesses } from "../types";
-import { cardOf, errorHint, whoAsks, type Ask, type CardKind } from "./ask";
+import { cardOf, errorHint, whoAsks, type Ask, type CardKind, type StoppedCall } from "./ask";
 import { dismiss, useAnswers } from "./answers";
 import { AskingCard, askingWhat } from "./Asking";
 
@@ -85,7 +85,7 @@ export function Cards(props: CardProps & { only?: CardKind }) {
 function ErrorCard({ info, home }: CardProps) {
   const over = info.status === "error";
   const f = info.failing || null;
-  const st = over ? info.stopped || null : null;
+  const st = over ? ((info.stopped || null) as StoppedCall | null) : null;
   const who = whoAsks(home, info);
   const why = f
     ? f.status

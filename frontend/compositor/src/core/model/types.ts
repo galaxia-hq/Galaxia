@@ -27,7 +27,7 @@ export type Actor = Schemas["Actor"];
 /** A session the platform started or keeps (sessions.py's). */
 export type Session = Schemas["Session"];
 /** What an actor waits on the user for (data.py's `asking`). */
-export type Ask = Schemas["Ask"];
+export type Ask = Schemas["AskView"];
 /** An app instance's open notifications (data.py's `app_notices`). */
 export type AppNotices = Schemas["AppNotices"];
 /** A folder of a gatherer's, or of the gatherers'. */
@@ -40,7 +40,7 @@ export type HarnessInfo = Schemas["HarnessInfo"];
 // ---- one actor: what ag recorded of its calls (a snapshot's `agents`)
 
 /** One actor over time (agents.view's detail): its calls and reads, what is pending, its tasks and builds. */
-export type Agent = Schemas["Agent"];
+export type Agent = Schemas["AgentDetail"];
 /** An item of a context, of an actor's history, or pending. */
 export type Item = Schemas["Item"];
 

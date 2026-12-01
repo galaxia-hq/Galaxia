@@ -1423,80 +1423,88 @@ export interface components {
   schemas: {
     /**
      * Actor
-     * @description An actor, as the list shows it (agents.py's `agents_of`; one started here with no message yet, `_with_started`'s),
-     *     with its session, if the platform has one, and its avatar (avatars.py's `attach`).
+     * @description An actor, as the list shows it: the agent layer's record of it (AgentAPI's AgentRecord: its events and calls, its
+     *     session if the platform has one, its status), with its avatar (avatars.py's `attach`), and, a coordinator agent's,
+     *     the node of the list it is over (folders/home.py); an app's own agent given its role as the page reads it
+     *     (own_agents.py).
      */
     Actor: {
       channel: string;
-      harness: string | null;
-      name: components["schemas"]["Name"] | null;
-      /** @description running, idle, closed, background, asking, error */
-      status: string;
-      cwd: string | null;
-      created: number | null;
-      /** @description its latest activity */
-      last: number | null;
-      last_event: number | null;
-      last_read: number | null;
-      last_user_message: string | null;
-      recap: components["schemas"]["Recap"] | null;
       events: number;
+      created: number | null;
+      last_event: number | null;
       reads: number;
+      last_read: number | null;
+      cwd: string | null;
       tasks: number;
       est_tokens: number | null;
       real_tokens: number | null;
       limit_tokens: number | null;
       sent_tokens: number | null;
-      running: boolean;
+      pid?: number | null;
+      alive?: boolean | null;
+      since?: number | null;
+      holder?: components["schemas"]["Holder"];
+      harness: string | null;
+      last_user_message: string | null;
+      recap: components["schemas"]["Recap"] | null;
+      name: components["schemas"]["Name"] | null;
+      last: number | null;
       building: boolean;
+      said_at?: number | null;
+      session?: components["schemas"]["Session"];
+      role?: string;
+      answer?: components["schemas"]["AnswerNow"];
+      status: string;
+      state: components["schemas"]["StateWords"];
       turn_over: boolean;
-      /** @description the page may message it */
+      stopped: components["schemas"]["StoppedNow"] | null;
+      failing: components["schemas"]["FailingNow"] | null;
+      asking: components["schemas"]["AskView"] | null;
+      background: components["schemas"]["TaskRunning"][];
+      running: boolean;
+      taken_back: components["schemas"]["TakenBackNow"] | null;
       chattable: boolean;
-      background: components["schemas"]["Background"][];
       avatar: string | null;
       avatar_hue: string | null;
       /** @description how its picture moves (its SVG's own word for it) */
       avatar_motion: string | null;
       /** @description what it says before its first message */
       avatar_hello: string | null;
-      pid?: number | null;
-      alive?: boolean | null;
-      since?: number | null;
-      holder?: components["schemas"]["Holder"];
-      said_at?: number | null;
-      /** @description how its last turn stopped: the model call it stopped on */
-      stopped?: components["schemas"]["Stopped"] | null;
-      asking?: components["schemas"]["Ask"] | null;
-      failing?: components["schemas"]["Failing"] | null;
-      taken_back?: components["schemas"]["TakenBack"] | null;
-      session?: components["schemas"]["Session"];
-      /** @description its session's role: a coordinator agent's, or an app's actor's (its app and instance, as JSON) */
-      role?: string;
       /** @description a coordinator agent's node of the list (folders/tree.py): "all", "groups:<id>", "folder:<id>"; none, its group's */
       over?: string;
-      answer?: components["schemas"]["Answered"];
     };
     /**
-     * Agent
-     * @description One actor over time (/api/agent, and the stream's `agent`): its calls and reads, what is pending, its tasks,
-     *     builds and checks, the Gatherer's model calls for it.
+     * AgentDetail
+     * @description One agent over time (`detail`; the view's reads.py `agent`): its calls and their sizes, what is pending, what the
+     *     user typed, its tasks, builds and checks, ag's own model calls for it, what all its calls sent.
      */
-    Agent: {
+    AgentDetail: {
       gatherer: string;
       channel: string;
       harness: string | null;
-      reads: components["schemas"]["Read"][];
+      reads: components["schemas"]["ReadSizes"][];
       pending: components["schemas"]["Item"][];
-      typed: components["schemas"]["Typed"][];
-      /** @description what the channel has since the latest call: the next call will carry it */
+      typed: components["schemas"]["TypedText"][];
+      /** @description what the channel has since its latest call: the next call will carry it */
       after_read: components["schemas"]["Item"][];
       tasks: components["schemas"]["AgentTask"][];
-      builds: components["schemas"]["Build"][];
-      checks: components["schemas"]["Check"][];
+      builds: components["schemas"]["BuildRun"][];
+      checks: components["schemas"]["TaskCheck"][];
       rebuilds: number;
       llm: components["schemas"]["Llm"];
       usage: components["schemas"]["Usage"];
       llm_attributed_by_time: number;
+    };
+    /**
+     * AgentHistory
+     * @description An agent's own events from a row (`agent_history`); `more` counts the rest.
+     */
+    AgentHistory: {
+      first_row: number;
+      last_row: number | null;
+      items: components["schemas"]["HistoryItem"][];
+      more: number;
     };
     /**
      * AgentOffer
@@ -1508,7 +1516,7 @@ export interface components {
     };
     /**
      * AgentTask
-     * @description A task ag made of the actor's history.
+     * @description A task ag made of the agent's history.
      */
     AgentTask: {
       index: number;
@@ -1521,16 +1529,31 @@ export interface components {
       ended: number | null;
     };
     /**
-     * Answered
-     * @description The last answer sent from the page to what it asked (the agent layer's `answer`): what it was, when, and -- once its
-     *     harness recorded it -- what that made of it.
+     * AnswerNow
+     * @description The last answer typed from the page to what an agent asked, with what its harness made of it: its result for the
+     *     call (clipped; None: none yet) and whether that holds what was picked (None: not known yet).
      */
-    Answered: {
+    AnswerNow: {
       call: string | null;
-      at: number;
-      summary: string;
+      summary: string | null;
+      expect: unknown[];
+      at: number | null;
+      closed?: number;
       result: string | null;
       recorded: boolean | null;
+    };
+    /**
+     * AnswerShown
+     * @description The last answer typed from the page to what an agent asked, as the runtime says it (the model's Answered's
+     *     `said`): the call answered, the answer in a few words, what its harness's result for the call will hold, when; and
+     *     once a permission's dialog was seen closed, when.
+     */
+    AnswerShown: {
+      call: string | null;
+      summary: string | null;
+      expect: unknown[];
+      at: number | null;
+      closed?: number;
     };
     /**
      * AppData
@@ -1641,51 +1664,17 @@ export interface components {
       now?: number;
     };
     /**
-     * Ask
-     * @description What the agent waits on the user for (status.py's `ask_view`, `shown_ask`): questions, a plan to approve, a
-     *     permission before a tool runs (the call as its harness shows it), or a dialog only its terminal's screen shows (a
-     *     menu as it starts, or a permission no hook reported), with its options as the screen lists them.
+     * AskOption
+     * @description An option of a question, as its harness recorded it.
      */
-    Ask: {
-      /** @description what an answer names it by: a permission's own key, else the call's */
-      id: string | null;
-      kind: string;
-      harness: string | null;
-      /** @description asked as it goes on working: its turn does not wait on the answer */
-      async: boolean;
-      /** @description when it asked */
-      at: number | null;
-      call: string | null;
-      questions?: components["schemas"]["AskQuestion"][];
-      plan?: string | null;
-      /** @description a permission's call: its tool, what it is for, its input and view (the call's shape, as its harness reads it) */
-      tool?: string;
-      said?: string;
-      input?: {
-        [key: string]: unknown;
-      };
-      view?: {
-        [key: string]: unknown;
-      };
-      /** @description the subagent asking; None: the session */
-      agent?: unknown;
-      /**
-       * @description a dialog's: its title, lines and options, the one its cursor is on; a menu shown as it starts; the options its
-       *     harness ends after to update itself
-       */
-      title?: string;
-      lines?: string[];
-      options?: string[];
-      cursor?: number | null;
-      menu?: boolean;
-      restarts?: number[];
-    };
-    /** AskOption */
     AskOption: {
       label: string | null;
       description: string | null;
     };
-    /** AskQuestion */
+    /**
+     * AskQuestion
+     * @description A question of an ask: its title, words, whether several options may be picked, the options.
+     */
     AskQuestion: {
       id: unknown;
       header: string | null;
@@ -1695,7 +1684,7 @@ export interface components {
     };
     /**
      * AskSays
-     * @description How a reader answers what a harness asks (harness_kit's `ask_says`): its words, the ways to take a plan.
+     * @description How a reader answers what a harness asks: its words, the ways to take a plan.
      */
     AskSays: {
       plan_verb: string;
@@ -1704,15 +1693,33 @@ export interface components {
       own_answer: string;
     };
     /**
-     * Background
-     * @description A task its harness runs in the background (the agent layer's `background`), with its last sign of life.
+     * AskView
+     * @description What an agent waits on the user for, for the page (the view's status.py `ask_view`, `shown_ask`): a question or questions, a plan to approve, a permission before a tool runs (the call as its harness shows it), or a dialog only its terminal's screen shows (a menu as it starts, or a permission no hook reported), with its options as the screen lists them. Its fields: `id`: what an answer names it by: a permission's own key, else the call's; `kind`: question, plan, permission, dialog; `harness`: whose dialog answers it; `async`: asked as it goes on working: its turn does not wait on the answer; `at`: when it asked; `questions`: a question's; `plan`: a plan's; `tool`: a permission's call: its tool, what it is for, its input and how its harness shows the call; `agent`: the subagent asking; None: the session; `title`: a dialog's: its title, lines and options, the one its cursor is on; a menu shown as it starts; the options its harness ends after to update itself.
      */
-    Background: {
-      id?: string | null;
-      kind?: string | null;
-      label?: string | null;
-      started: number | null;
-      active: number | null;
+    AskView: {
+      id: string | null;
+      kind: string;
+      harness: string | null;
+      async: boolean;
+      at: number | null;
+      call: string | null;
+      questions?: components["schemas"]["AskQuestion"][];
+      plan?: string | null;
+      tool?: string;
+      said?: string;
+      input?: {
+        [key: string]: unknown;
+      };
+      view?: {
+        [key: string]: unknown;
+      };
+      agent?: unknown;
+      title?: string;
+      lines?: string[];
+      options?: string[];
+      cursor?: number | null;
+      menu?: boolean;
+      restarts?: number[];
     };
     /**
      * BadgeListed
@@ -1762,10 +1769,10 @@ export interface components {
       error: string;
     };
     /**
-     * Build
-     * @description A build of the actor's history (an analysis): why it started, how long it took, how it ended.
+     * BuildRun
+     * @description A build of the agent's history (an analysis): why it started, how long it took, how it ended.
      */
-    Build: {
+    BuildRun: {
       build_id: number;
       status: string;
       started: number | null;
@@ -1922,17 +1929,6 @@ export interface components {
       version: unknown[];
     };
     /**
-     * Check
-     * @description A check of whether a message began a new task.
-     */
-    Check: {
-      row_id: number | null;
-      asked: number | null;
-      decided: number | null;
-      new_task: boolean | null;
-      why: string | null;
-    };
-    /**
      * Command
      * @description A call of a turn, as its commands list it (files.py's `commands`): with the files it touched, and what it did to
      *     each (git's, as it ran, apart); a skill the user loaded with its /name, a call of its own (`loaded`).
@@ -1966,21 +1962,6 @@ export interface components {
       palette: boolean;
     };
     /**
-     * Context
-     * @description The context a call sent (/api/context), in order; what the harness sent besides its messages (`preamble`).
-     */
-    Context: {
-      read_id: number;
-      cut: unknown;
-      at: number | null;
-      basis: number | string | null;
-      real_tokens: number | null;
-      tokens: number;
-      preamble: components["schemas"]["Item"][];
-      not_counted: number | null;
-      items: components["schemas"]["Item"][];
-    };
-    /**
      * Current
      * @description The latest turn's state (Chat's view's `current`): a turn opening, at work, asking the user, done, stopped short
      *     (`stopped`: how), or no turn yet; the turn it is ("opening": the opening); what it does, and its calls failing.
@@ -1990,8 +1971,8 @@ export interface components {
       state: "opening" | "working" | "asking" | "done" | "stopped" | "idle";
       turn: number | "opening" | null;
       doing: components["schemas"]["Doing"] | null;
-      failing: components["schemas"]["Failing"] | null;
-      asking: components["schemas"]["Ask"] | null;
+      failing: components["schemas"]["FailingNow"] | null;
+      asking: components["schemas"]["AskView"] | null;
       stopped: components["schemas"]["Stopped"] | null;
     };
     /**
@@ -2052,12 +2033,12 @@ export interface components {
       text?: string;
     };
     /**
-     * Event
-     * @description One event as the transcript shows it (/api/event).
+     * EventInParts
+     * @description One event in parts, as the transcript shows it (`event_parts`; the view's parts.py `event_parts`).
      */
-    Event: {
+    EventInParts: {
       row_id: number;
-      type: string | null;
+      type: string;
       parts: components["schemas"]["Part"][];
     };
     /**
@@ -2069,14 +2050,15 @@ export interface components {
       error: string;
     };
     /**
-     * Failing
-     * @description Its model calls failing, retried (the agent layer's `failing`): since when, how often, the latest's error.
+     * FailingNow
+     * @description Its model calls failing, retried (the reducer's `trouble`): since when, how often, the latest's error, whether it
+     *     is retried.
      */
-    Failing: {
+    FailingNow: {
       at: number;
       first: number;
       attempts: number;
-      status: number | null;
+      status: unknown;
       error: string | null;
       retrying: boolean;
     };
@@ -2158,43 +2140,32 @@ export interface components {
     };
     /**
      * HarnessInfo
-     * @description What the page shows of a harness (agents.py's `harness_info`, from galaxia.agents.harnesses).
+     * @description What the page shows of a harness (its plugin's info): its label and mark, what it can do, how it words a stop or
+     *     a question, where it keeps memory, what History saves for it.
      */
     HarnessInfo: {
       label: string;
-      /** @description its mark, an SVG */
+      /** @description an SVG */
       mark: string | null;
-      /** @description the platform runs it: it can start and resume its sessions */
+      /** @description a session can be started on it from here */
       runs: boolean;
       fullscreen: boolean;
       stopped: components["schemas"]["StoppedSays"];
       ask_says: components["schemas"]["AskSays"];
-      /** @description whether its terminal, opened again, asks again what it asked before */
+      /** @description a terminal opened again asks again what it asked before */
       asks_shown_again: boolean;
       reply_block: components["schemas"]["ReplyBlock"] | null;
+      /** @description a run of it can be given an MCP server's tools */
       mcp: boolean;
-      /** @description where it keeps its memory of a directory (a pattern its folders end with) */
       memory_folder: string | null;
       saves: {
-        [key: string]: {
-          [key: string]: unknown;
-        };
+        [key: string]: components["schemas"]["SaveKind"];
       };
     };
     /**
-     * History
-     * @description An actor's own events from a row (/api/history); `more` counts the rest.
-     */
-    History: {
-      first_row: number;
-      last_row: number | null;
-      items: components["schemas"]["HistoryItem"][];
-      more: number;
-    };
-    /**
      * HistoryItem
-     * @description An event of an actor's history (reads.py's `history`): its type (`name`), size, time and text (`clipped`: how
-     *     much more there is); to its newest, its pending events after them, as a context lists them (`Item`).
+     * @description An event of an agent's own history (the view's reads.py `history`): its type (`name`), size, time and text
+     *     (`clipped`: how much more there is); after its newest, what is pending, as a context lists it.
      */
     HistoryItem: {
       row_id: number | null;
@@ -2313,7 +2284,7 @@ export interface components {
     };
     /**
      * HookServer
-     * @description A hook server ag started that still runs (home.py's `hook_servers`).
+     * @description A hook server ag started that still runs.
      */
     HookServer: {
       port: number | null;
@@ -2436,8 +2407,8 @@ export interface components {
     };
     /**
      * Item
-     * @description An item of a context (reads.py's `context` items), or one the next call will carry (`_pending`, `_after_read`):
-     *     an event, ag's made item, a preamble's part -- its group, its size and text (`clipped`: how much more there is).
+     * @description An item of a context (the view's reads.py `context`), or one the next call will carry: an event, ag's made item,
+     *     a preamble's part -- its kind's group, its size and text (`clipped`: how much more there is).
      */
     Item: {
       position: number | null;
@@ -2462,14 +2433,17 @@ export interface components {
     };
     /**
      * Llm
-     * @description ag's own model calls for the actor, by what they were for.
+     * @description ag's own model calls for the agent, by what they were for.
      */
     Llm: {
       by_purpose: components["schemas"]["LlmRow"][];
       total: components["schemas"]["LlmTotal"];
       calls: components["schemas"]["LlmCall"][];
     };
-    /** LlmCall */
+    /**
+     * LlmCall
+     * @description One of ag's own model calls for the agent.
+     */
     LlmCall: {
       purpose: string | null;
       started: number | null;
@@ -2479,7 +2453,7 @@ export interface components {
     };
     /**
      * LlmRow
-     * @description ag's own model calls for the actor, for one purpose.
+     * @description ag's own model calls for the agent, for one purpose.
      */
     LlmRow: {
       purpose: string;
@@ -2492,7 +2466,10 @@ export interface components {
       unpriced: number;
       models: string[];
     };
-    /** LlmTotal */
+    /**
+     * LlmTotal
+     * @description ag's own model calls for the agent, all told.
+     */
     LlmTotal: {
       calls: number;
       tokens_in: number;
@@ -2512,7 +2489,8 @@ export interface components {
     };
     /**
      * Name
-     * @description An actor's name (agents.py's `names_of`): the reader's (`by` "user"), else its harness's own, or the platform's.
+     * @description An agent's name (the view's agents.py `names_of`): the reader's (`by` "user"), else its harness's own, or the
+     *     platform's.
      */
     Name: {
       text: string;
@@ -2564,11 +2542,13 @@ export interface components {
     };
     /**
      * Part
-     * @description A part of an event, as the transcript shows it, whatever harness wrote it (parts.py's `parts`), by `kind`: "text"
-     *     (`role`: user, assistant, system), "thinking" ("" when encrypted), "call" (`id`, `name`, `input`; what it does and
-     *     how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), "result" (its call's `id`,
-     *     `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`, `took`), "note"
-     *     (`name`, `text`; what its harness's rules read of it: `said`).
+     * @description A part of an event, as its harness's rules read it, whatever harness wrote it (the view's parts.py `parts`), by
+     *     `kind`: "text" (`role`: user, assistant, system), "thinking" ("" when encrypted), "call" (`id`, `name`, `input`;
+     *     what it does and how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), "result"
+     *     (its call's `id`, `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`,
+     *     `took`), "note" (`name`, `text`; what its harness's rules read of it: `said`) -- and what the agent layer's reading
+     *     of it says beside, where asked (`events`): a call's `label` and `doing`, a result's `spawned`, a skill's call that
+     *     loaded it.
      */
     Part: {
       kind: string;
@@ -2586,7 +2566,24 @@ export interface components {
       shown?: unknown;
       exit?: unknown;
       took?: unknown;
-      said?: unknown;
+      said?: components["schemas"]["PartSaid"];
+      label?: string;
+      doing?: string;
+      spawned?: components["schemas"]["Spawned"];
+      loaded_by?: string;
+      files?: {
+        [key: string]: unknown;
+      };
+    };
+    /**
+     * PartSaid
+     * @description What its harness's rules read of a note: its kind, and the detail of it.
+     */
+    PartSaid: {
+      kind: string;
+      detail: {
+        [key: string]: unknown;
+      };
     };
     /**
      * Place
@@ -2597,12 +2594,18 @@ export interface components {
       in: string;
       folder: number | null;
     };
-    /** PlanChange */
+    /**
+     * PlanChange
+     * @description How a reader asks for a change to the plan.
+     */
     PlanChange: {
       label: string;
       title: string | null;
     };
-    /** PlanChoice */
+    /**
+     * PlanChoice
+     * @description A way to take a plan its harness proposed.
+     */
     PlanChoice: {
       id: string;
       label: string;
@@ -2610,14 +2613,30 @@ export interface components {
       primary: boolean;
     };
     /**
-     * Read
+     * ReadItems
+     * @description The context a call sent (`read`; the view's reads.py `context`), in order; what the harness sent besides its
+     *     messages (`preamble`).
+     */
+    ReadItems: {
+      read_id: number;
+      cut: unknown;
+      at: number | null;
+      basis: unknown;
+      real_tokens: number | null;
+      tokens: number;
+      preamble: components["schemas"]["Item"][];
+      not_counted: number | null;
+      items: components["schemas"]["Item"][];
+    };
+    /**
+     * ReadSizes
      * @description A model call ag answered (a read) and its sizes.
      */
-    Read: {
+    ReadSizes: {
       read_id: number;
       at: number | null;
       row_id: number | null;
-      basis: number | string | null;
+      basis: unknown;
       recorded_tokens: number | null;
       est_tokens: number | null;
       real_tokens: number | null;
@@ -2661,13 +2680,14 @@ export interface components {
       title: string;
     };
     /**
-     * Sent
-     * @description A message sent from Chat (sessions.py's `send`): its id, words and time.
+     * SaveKind
+     * @description What History can save where a harness reads it, of one kind: where, and whether the user may save it (true), else
+     *     why not.
      */
-    Sent: {
-      cid: string | null;
-      text: string;
-      at: number;
+    SaveKind: {
+      where: string;
+      /** @description true, or why the user saves it elsewhere */
+      user: unknown;
     };
     /**
      * SentMessage
@@ -2681,8 +2701,18 @@ export interface components {
       at: number | null;
     };
     /**
+     * SentShown
+     * @description A message sent from Chat, as the runtime keeps it until its harness has it: its send's id, words, when.
+     */
+    SentShown: {
+      cid: string | null;
+      text: string;
+      at: number;
+    };
+    /**
      * Session
-     * @description A session the platform started or keeps (sessions.py's table, with `list`'s state of it now).
+     * @description A session the platform started (the agent layer's `session`), as the home's rows give it: with, a coordinator
+     *     agent's, the part of the list it is over (folders/kept.py's `overs`; folders/home.py), the platform's.
      */
     Session: {
       session_id: string;
@@ -2698,33 +2728,36 @@ export interface components {
       model: string | null;
       started_as: string | null;
       ended: number;
-      /** @description a coordinator agent's role, or an app's actor's: its app and instance, as JSON (app_agents.py's `role_of`) */
       role: string | null;
-      /**
-       * @description the part of the list a coordinator agent is over, the platform's (folders/kept.py's `overs`): in the home's
-       *     rows (folders/home.py), as on its agent; none, its group's
-       */
-      over?: string | null;
       harness_id: string | null;
-      /** @description its messages waiting in the platform's queue */
-      queued: string[];
-      /** @description the platform runs it in a terminal */
-      terminal: boolean;
-      answer: {
-        [key: string]: unknown;
-      } | null;
-      /** @description when anything was last typed into its terminal */
-      typed: number | null;
-      /** @description when the key that stopped its turn was typed there */
-      stopped_at: number | null;
-      shown: {
-        [key: string]: unknown;
-      } | null;
-      fullscreen: boolean;
-      pid: number | null;
-      /** @description when the platform's process of it started */
-      since: number | null;
-      sent: components["schemas"]["Sent"][];
+      queued?: string[];
+      terminal?: boolean;
+      answer?: components["schemas"]["AnswerShown"] | null;
+      typed?: number | null;
+      stopped_at?: number | null;
+      shown?: components["schemas"]["Shown"] | null;
+      box?: string | null;
+      fullscreen?: boolean;
+      pid?: number | null;
+      since?: number | null;
+      sent?: components["schemas"]["SentShown"][];
+      over?: string | null;
+    };
+    /**
+     * Shown
+     * @description A dialog an agent's terminal shows that no hook reported (its driver's, as seen): its title, question, lines,
+     *     options, the one its cursor is on, whether it is a menu shown as it starts, since when, and the options its harness
+     *     ends after to update itself.
+     */
+    Shown: {
+      title?: string | null;
+      question?: string | null;
+      lines?: string[];
+      options?: string[];
+      cursor?: number | null;
+      menu?: boolean;
+      since?: number | null;
+      restarts?: number[];
     };
     /**
      * Source
@@ -2744,6 +2777,15 @@ export interface components {
       git?: boolean;
       checked?: boolean | null;
       unnamed?: boolean;
+    };
+    /**
+     * Spawned
+     * @description The agent a result says a call spawned: its id, name, and whether it runs on after.
+     */
+    Spawned: {
+      id: string;
+      name: string;
+      later: boolean;
     };
     /**
      * Staged
@@ -2797,6 +2839,30 @@ export interface components {
       changes?: components["schemas"]["Changes"];
     };
     /**
+     * StateWords
+     * @description The state's own words of what an agent's status came of (the view's status.py `with_state`): its StatusCode, how
+     *     its turn was cut off, when its newest call was hung up on, how its record says its turn stopped, and two facts of
+     *     its harness.
+     */
+    StateWords: {
+      code: components["schemas"]["StatusCode"];
+      /** @description "esc", "closed" */
+      cut_off: string | null;
+      cut: number | null;
+      stop: components["schemas"]["TurnStop"] | null;
+      /** @description its harness puts a message Esc stopped before any answer back in its box */
+      takes_back: boolean;
+      /** @description the messages its harness holds for its turn's end go with its process */
+      queue_ends: boolean;
+    };
+    /**
+     * StatusCode
+     * @description What an agent is doing. Only what the agent layer knows: whether the person has seen a finished turn (Finished)
+     *     or kept the agent for later (Saved) is the application layer's to add.
+     * @enum {string}
+     */
+    StatusCode: "starting" | "running" | "background" | "asking" | "idle" | "stopped" | "failed" | "error" | "closed";
+    /**
      * StatusListed
      * @description (1.4) One of an app's [[status]] items.
      */
@@ -2819,9 +2885,22 @@ export interface components {
       reason?: string | null;
     };
     /**
+     * StoppedNow
+     * @description How a turn stopped short (the view's status.py `with_state`): interrupted (Esc), on an error it gave up on --
+     *     when, its words, its HTTP status -- or cut off at a time alone.
+     */
+    StoppedNow: {
+      /** @description interrupted, error */
+      kind: string;
+      at: number | null;
+      text?: string | null;
+      /** @description the error's HTTP status, or its harness's word for it */
+      status?: unknown;
+    };
+    /**
      * StoppedSays
-     * @description A harness's words for a turn stopped short (harness_kit's `stopped_says`): the mark before them, an
-     *     interruption, an error (with its HTTP status, `{status}`, when known), and other reasons, by their names.
+     * @description A harness's words for a turn stopped short: the mark before them, an interruption, an error (with its HTTP
+     *     status, `{status}`, when known), and other reasons, by their names.
      */
     StoppedSays: {
       lead: string;
@@ -2841,7 +2920,7 @@ export interface components {
       home?: components["schemas"]["Home"];
       /** @description the home's changes since the `home` or `home-patch` before */
       "home-patch"?: components["schemas"]["HomePatch"];
-      agent?: components["schemas"]["Agent"] | components["schemas"]["Failed"];
+      agent?: components["schemas"]["AgentDetail"] | components["schemas"]["Failed"];
       actor?: components["schemas"]["StreamActor"];
     };
     /**
@@ -2851,7 +2930,7 @@ export interface components {
     StreamActor: {
       gatherer: string;
       channel: string;
-      agent?: components["schemas"]["Agent"] | components["schemas"]["Failed"];
+      agent?: components["schemas"]["AgentDetail"] | components["schemas"]["Failed"];
     };
     /**
      * TakenBack
@@ -2865,10 +2944,46 @@ export interface components {
       /** @description the send it was, from Chat (Chat's view's) */
       cid?: string | null;
     };
+    /**
+     * TakenBackNow
+     * @description The message its harness put back in its box, stopped (Esc) before any of its answer came: its words, when, and
+     *     when ag read the call before.
+     */
+    TakenBackNow: {
+      text: string;
+      at: number;
+      since: number | null;
+    };
     /** Task */
     Task: {
       id: number;
       name: string | null;
+    };
+    /**
+     * TaskCheck
+     * @description A check of whether a message began a new task.
+     */
+    TaskCheck: {
+      row_id: number | null;
+      asked: number | null;
+      decided: number | null;
+      new_task: boolean | null;
+      why: string | null;
+    };
+    /**
+     * TaskRunning
+     * @description A task its harness runs in the background (the reducer's), with its last sign of life.
+     */
+    TaskRunning: {
+      id: string;
+      kind: string | null;
+      label: string | null;
+      started: number | null;
+      output: string | null;
+      event: number | null;
+      event_at: number | null;
+      written: number | null;
+      active: number | null;
     };
     /**
      * Tasks
@@ -2906,7 +3021,7 @@ export interface components {
     };
     /**
      * Transcript
-     * @description An actor's transcript (/api/transcript): its events, oldest first; whether it has earlier ones, and whether these
+     * @description An agent's transcript (`transcript`): its events, oldest first; whether it has earlier ones, and whether these
      *     reach its newest.
      */
     Transcript: {
@@ -2969,10 +3084,21 @@ export interface components {
       temporary: boolean;
     };
     /**
-     * Typed
-     * @description What the user wrote to the session as it worked, or sent between turns (agent_records.py's `typed`).
+     * TurnStop
+     * @description How its harness's record says the turn stopped, where that ended it (the reducer's `stop`): how, when, its error
+     *     and HTTP status.
      */
-    Typed: {
+    TurnStop: {
+      how: string;
+      at: number | null;
+      error: string | null;
+      status: unknown;
+    };
+    /**
+     * TypedText
+     * @description What the user wrote to the session as it worked, or sent between turns (the store's agent_records.py `typed`).
+     */
+    TypedText: {
       text: string;
       at: number | null;
       sent: number | null;
@@ -2981,7 +3107,7 @@ export interface components {
     };
     /**
      * Usage
-     * @description Every item every call of the actor sent, added up by kind (reads.py's `_usage`).
+     * @description Every item every call of the agent sent, added up by kind (the view's reads.py `_usage`).
      */
     Usage: {
       tokens: number;
@@ -3465,7 +3591,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Agent"] | components["schemas"]["Failed"];
+          "application/json": components["schemas"]["AgentDetail"] | components["schemas"]["Failed"];
         };
       };
     };
@@ -3511,7 +3637,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Context"] | components["schemas"]["Failed"];
+          "application/json": components["schemas"]["ReadItems"] | components["schemas"]["Failed"];
         };
       };
     };
@@ -3536,7 +3662,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["History"] | components["schemas"]["Failed"];
+          "application/json": components["schemas"]["AgentHistory"] | components["schemas"]["Failed"];
         };
       };
     };
@@ -3684,7 +3810,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Event"] | components["schemas"]["Failed"];
+          "application/json": components["schemas"]["EventInParts"] | components["schemas"]["Failed"];
         };
       };
     };

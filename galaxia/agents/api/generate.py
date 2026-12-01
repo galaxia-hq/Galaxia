@@ -1,13 +1,15 @@
 """`python -m galaxia.agents.api.generate [--check]`: calls.py and types.py written from AgentAPI's data
 (data/agent_api.json, as definition.py reads it) -- calls.py the AgentAPI Protocol, the client's calls and the tables
 the loopback, the socket client and the daemon type each call by (calls.py's own doc); types.py the wire's records that
-are JSON objects read as they are (the data's dict records: TypedDicts). `--check`: exit 1, saying so, when either is
-not what the data makes now; tests/test_agent_api.py checks it too. Standard library only."""
+are JSON objects read as they are (the data's dict records: TypedDicts) -- and every type as TypeScript (TS_OUTS: Chat's
+backend's copy, agent_api.gen.ts). `--check`: exit 1, saying so, when any is not what the data makes now;
+tests/test_agent_api.py checks it too. Standard library only."""
 
 import ast
 import json
 import keyword
 import os
+import re
 import sys
 import textwrap
 from typing import Any, Dict, List, Set
@@ -17,6 +19,10 @@ from .definition import load, python
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "calls.py")
 TYPES_OUT = os.path.join(HERE, "types.py")
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+#: The TypeScript of the wire's types, for what reads AgentAPI's answers in TypeScript: Chat's backend (its pages of an
+#: agent's events and its now, through the system tier), a copy in its own package
+TS_OUTS = [os.path.join(ROOT, "apps", "chat", "backend", "src", "view", "agent_api.gen.ts")]
 #: The agent layer's model (galaxia/agents/model/): the types the calls take and answer, and the application's side
 MODEL = os.path.join(os.path.dirname(HERE), "model")
 MODEL_PACKAGE = "galaxia.agents.model"
@@ -321,6 +327,8 @@ def types_made() -> str:
     out = [TYPES_HEAD.rstrip("\n"), ""]
     out += _imports(f"{MODEL_PACKAGE}.ports", [n for n in others if n not in in_types and n in in_application])
     out += _imports(f"{MODEL_PACKAGE}.types", [n for n in others if n in in_types])
+    out += ["", "", "#: A JSON number as the answer gave it, whole or not (json.dumps writes each as it is: 0 is not 0.0)",
+            "Number = Union[int, float]"]
     for name, kind in aliases.items():
         out += ["", ""] + [f"#: {line}" for line in textwrap.wrap(kind["doc"], WIDTH - 3, break_long_words=False,
                                                                  break_on_hyphens=False)]
@@ -330,7 +338,7 @@ def types_made() -> str:
         fields = kind["fields"]
 
         def annotation(f):
-            made = python(f["type"], "answer")
+            made = re.sub(r"\bfloat\b", "Number", python(f["type"], "answer"))   # (a number as it came: whole or not)
             return f"NotRequired[{made}]" if f.get("optional") else made
         out += ["", ""]
         if any(keyword.iskeyword(f["name"]) for f in fields):
@@ -349,7 +357,16 @@ def types_made() -> str:
             out.append(f"    {f['name']}: {annotation(f)}")
             if f.get("doc"):
                 out += _doc(f["doc"], 4)
-    out.append("")
+    classes = [n for n in _ordered(records) if not any(keyword.iskeyword(f["name"]) for f in records[n]["fields"])]
+    functional = [n for n in _ordered(records) if n not in classes]
+    out += ["", "", "#: Where a schema is made of them (Pydantic's: the platform's, which describes its routes' answers with them),",
+            "#: each field described by the docstring under it, and a key a record does not name kept (what is added to an",
+            "#: answer on its way: the platform's own)",
+            "PYDANTIC = {\"use_attribute_docstrings\": True, \"extra\": \"allow\"}"]
+    out += _wrapped("for _record in (", classes, "):", len("for _record in ("))
+    out += ["    _record.__pydantic_config__ = PYDANTIC  # type: ignore[attr-defined]"]
+    out += _wrapped("for _record in (", functional, "):", len("for _record in ("))
+    out += ["    _record.__pydantic_config__ = {\"extra\": \"allow\"}  # type: ignore[attr-defined]", ""]
     return "\n".join(out)
 
 
@@ -358,9 +375,75 @@ def _field_docs(fields: List[Dict[str, Any]]) -> str:
     return (" Its fields: " + "; ".join(said) + ".") if said else ""
 
 
+# ------------------------------------------------------------------------------------------------- TypeScript
+
+TS_HEAD = """// AgentAPI's types, as its answers carry them in JSON: GENERATED from galaxia/agents/api/data/agent_api.json by
+// `python -m galaxia.agents.api.generate` -- not edited by hand (`--check`, and tests/test_agent_api.py, fail when it is
+// stale). Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
+// `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
+"""
+
+TS_PRIMITIVES = {"string": "string", "integer": "number", "number": "number", "boolean": "boolean", "null": "null",
+                 "any": "unknown", "bytes": "string", "object": "Record<string, unknown>"}
+
+
+def _ts(expr: Any) -> str:
+    if isinstance(expr, str):
+        return TS_PRIMITIVES.get(expr, expr)
+    if "optional" in expr:
+        return f"{_ts(expr['optional'])} | null"
+    if "list" in expr:
+        inner = _ts(expr["list"])
+        return f"({inner})[]" if "|" in inner else f"{inner}[]"
+    if "tuple" in expr:
+        return "[" + ", ".join(_ts(e) for e in expr["tuple"]) + "]"
+    if "map" in expr:
+        return f"Record<string, {_ts(expr['map'])}>"
+    if "either" in expr:
+        return " | ".join(_ts(e) for e in expr["either"])
+    raise ValueError(f"not a type expression: {expr!r}")
+
+
+def _ts_doc(text: str, indent: str) -> List[str]:
+    lines = textwrap.wrap((text or "").replace("*/", "* /"), WIDTH - len(indent) - 3, break_long_words=False,
+                          break_on_hyphens=False)
+    if not lines:
+        return []
+    if len(lines) == 1 and len(lines[0]) + len(indent) + 7 <= WIDTH:
+        return [f"{indent}/** {lines[0]} */"]
+    return [f"{indent}/** {lines[0]}"] + [f"{indent} * {line}" for line in lines[1:]] + [f"{indent} */"]
+
+
+def ts_made() -> str:
+    data = load()
+    out = [TS_HEAD.rstrip("\n")]
+    for name, kind in data["types"].items():
+        out.append("")
+        out += _ts_doc(kind.get("doc", ""), "")
+        if "alias" in kind:
+            out.append(f"export type {name} = {_ts(kind['alias'])};")
+        elif "enum" in kind:
+            out.append(f"export type {name} = {' | '.join(json.dumps(v['value']) for v in kind['enum'])};")
+        elif "union" in kind:
+            out.append(f"export type {name} = {' | '.join(kind['union'])};")
+        else:
+            out.append(f"export interface {name} {{")
+            if kind.get("tag"):
+                out.append(f"  tag: {json.dumps(kind['tag'])};")
+            for f in kind["fields"]:
+                out += _ts_doc(f.get("doc", ""), "  ")
+                key = f["name"] if f["name"].isidentifier() else json.dumps(f["name"])
+                out.append(f"  {key}{'?' if f.get('optional') else ''}: {_ts(f['type'])};")
+            if "extra" in kind:
+                out.append("  [key: string]: unknown;")
+            out.append("}")
+    return "\n".join(out) + "\n"
+
+
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    texts = {OUT: made(), TYPES_OUT: types_made()}
+    ts = ts_made()
+    texts = {OUT: made(), TYPES_OUT: types_made(), **{path: ts for path in TS_OUTS}}
     if "--check" in argv:
         stale = False
         for path, text in texts.items():
