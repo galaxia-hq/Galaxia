@@ -156,6 +156,23 @@ describe("the list", () => {
     expect(folded.top.map(outline)[0]).toEqual(["//folder:5", null]);
   });
 
+  it("makes a gatherer's row draggable only where it has somewhere to go", () => {
+    const a = gatherer("a", [actor("a", "1")]),
+      b = gatherer("b", [actor("b", "2")]),
+      lone = gatherer("self:c", [actor("self:c", "c")], { alone: true });
+    const draggable = (home: Parameters<typeof ctxOf>[0], name = "a") =>
+      (buildList(ctxOf(home), viewOf()).top.find((n) => n.key === name) as GathererNode).draggable;
+    // the home's one database: another group to merge it into, or none (a home of one group, an actor on its own beside it)
+    expect(draggable({ gatherers: [a, b], merged: true })).toBe(true);
+    expect(draggable({ gatherers: [a, lone], merged: true })).toBe(false);
+    expect(draggable({ gatherers: [a, b], merged: true, hiding: { b: "hidden" } })).toBe(false);
+    // a database per group: only into a folder of gatherers
+    expect(draggable({ gatherers: [a, b] })).toBe(false);
+    const gf = { folders: [{ id: 5, parent: null, name: "Work" }], filed: {} };
+    expect(draggable({ gatherers: [a], gatherer_folders: gf })).toBe(true);
+    expect(draggable({ gatherers: [a], merged: true, gatherer_folders: gf })).toBe(true);
+  });
+
   it("lists the actors on their own closed in lines at the end, and the coordinator over everything at the top", () => {
     const shut = gatherer("self:a", [actor("self:a", "a", { status: "closed" })], { alone: true });
     const live = gatherer("self:b", [actor("self:b", "b")], { alone: true });

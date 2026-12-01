@@ -1,6 +1,7 @@
 // Folders of gatherers (gatherer_folders.py; apps/sidebar/panel/src/list/gatherer-folders.ts): none at first, the list as without them; one made
 // as the server makes them (the list makes none: its folder button makes a group, groups-merge.spec.ts), a gatherer dragged into it and out onto the head, folders in folders, folded (nothing of it in
-// view), renamed and deleted -- no counts, no start buttons on their lines, no actor dropped in one; and
+// view), renamed and deleted -- no counts, no start buttons on their lines but the coordinator agent's (the home's one
+// log's, as a merged home's before step 21), no actor dropped in one; and
 // in the rail, the same folders, folded and opened there.
 import type { Page } from "@playwright/test";
 import { expect, oneProcess, test } from "./test";
@@ -36,9 +37,11 @@ test("keeps gatherers in folders of their own: filled by dragging, nested, folde
     await expect(side(page).locator("#agents .gf-kids .f-empty")).toHaveText("Empty · drag groups here"); // made open
     await expect.poll(async () => (await gfTree(page)).folders.map((f) => f.name)).toEqual(["Work projects"]);
     const work = (await gfTree(page)).folders[0].id;
-    await line("Work projects").hover(); // its buttons: a folder in it, rename, delete -- no counts, no starts
-    await expect(line("Work projects").locator(".folder-act")).toHaveCount(3);
-    await expect(line("Work projects").locator(":is(.count, .act.start)")).toHaveCount(0);
+    await line("Work projects").hover(); // its buttons: a folder in it, rename, delete -- no counts, no starts but its
+    await expect(line("Work projects").locator(".folder-act")).toHaveCount(3); // coordinator agent's (the one log's)
+    await expect(line("Work projects").locator(".count")).toHaveCount(0);
+    await expect(line("Work projects").locator(".act.start")).toHaveCount(1);
+    await expect(line("Work projects").locator(".act.start.crew")).toHaveCount(1);
 
     await drag(page, side(page).locator("#agents .agent", { hasText: CODEX }), line("Work projects")); // an actor: not put in it
     await expect(gRow).toHaveAttribute("data-carry", "");

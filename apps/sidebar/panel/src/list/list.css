@@ -1,7 +1,9 @@
 /* the list's head, held at its top as it scrolls: its buttons always at hand */
 .aside-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px 6px; margin: -12px 0 0;
   position: sticky; top: -12px; z-index: 3; background: var(--side); }
-.aside-head h2 { margin: 0 auto 0 0; }
+/* its title gives way to its buttons where the list is narrow (the home's one log's head: a new folder, an actor on its own,
+   the coordinator agent over everything, then fold, the page's hide over its corner), cut short, never under them */
+.aside-head h2 { margin: 0 auto 0 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .gatherer-row .act.add { font-size: 16px; }
 .gatherer-row .act:disabled { cursor: default; opacity: .45; }
 .gatherer-row .act:disabled:hover { background: none; color: var(--muted); }

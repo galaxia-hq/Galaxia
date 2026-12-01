@@ -46,10 +46,12 @@ test("folds to a rail of avatars, and opens again", async ({ page }) => {
   await expect(side(page).locator("#agents")).toBeVisible();
 });
 
-// The head's buttons together, as the page's own list had them: the Sidebar's (a new folder, fold: in its frame) and the
-// column's hide button (the page's, over the frame's corner: features/layout/side.ts) right after its fold -- 16px in
-// from the column's right, the head's 8px between a new folder and fold, its buttons' 2px between fold and hide; over the
-// rail, fold and hide side by side in its middle. The list at its narrowest and its widest; the rail too.
+// The head's buttons together, as the page's own list had them: the Sidebar's (a new folder, an actor on its own and the
+// coordinator agent over everything -- the home's one log's -- then fold: in its frame) and the column's hide button (the
+// page's, over the frame's corner: features/layout/side.ts) right after its fold -- 16px in from the column's right, the
+// head's 8px between its buttons up to fold (4px between the two that make something new: a folder, an actor on its own),
+// its buttons' 2px between fold and hide; over the rail, fold and hide side by side in its middle. The list at its
+// narrowest and its widest; the rail too.
 test("the head's buttons sit together: the column's hide right after the Sidebar's fold, in the list and over the rail, narrow or wide", async ({
   page,
 }) => {
@@ -65,11 +67,12 @@ test("the head's buttons sit together: the column's hide right after the Sidebar
     const inner = c.left + (await column.evaluate((el) => el.clientWidth));
     const hide = await edges(page.locator(".lb-hide:visible"));
     const fold = await edges(side(page).locator(".lb-fold:visible"));
-    const newFolder = side(page).locator("#agents .gf-new:visible");
-    const folder = (await newFolder.count()) ? await edges(newFolder) : null;
+    // the head's own before fold, in order: a new folder, an actor on its own, the coordinator agent over everything
+    const before = await side(page).locator("#agents .aside-head > :is(.gf-new, .alone-new, .crew):visible").all();
+    const lefts = [...(await Promise.all(before.map(edges))), fold];
     return {
       widths: [fold.w, hide.w],
-      gaps: [folder ? fold.left - folder.right : null, hide.left - fold.right],
+      gaps: [before.length ? lefts.slice(1).map((b, i) => b.left - lefts[i].right) : null, hide.left - fold.right],
       tops: hide.top - fold.top,
       ends: [fold.left - c.left, inner - hide.right],
     };
@@ -102,7 +105,7 @@ test("the head's buttons sit together: the column's hide right after the Sidebar
         },
         { message: `the list at ${w ?? 320}px` },
       )
-      .toEqual({ widths: [28, 28], gaps: [8, 2], tops: 0, ends: 16 });
+      .toEqual({ widths: [28, 28], gaps: [[4, 8, 8], 2], tops: 0, ends: 16 });
   }
   await widths(null, null);
   await side(page).locator("#agents .lb-fold").click();

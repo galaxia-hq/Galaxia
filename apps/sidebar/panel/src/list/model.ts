@@ -83,6 +83,17 @@ const isAt = (sel: readonly [string, string] | null | undefined, g: string, c: s
   !!sel && sel[0] === g && sel[1] === c;
 
 /** The list, from the home and what is shown. */
+/** Whether a gatherer's row has anywhere to be dragged to: a folder of gatherers (or the list's top, out of one); or, in
+ * the home's one database, another group drawn -- to be merged into, or placed in one of its folders (drags.ts's
+ * canMerge) -- or the list's top, out of the group it is placed in (canOutside). A home of one group has none: its row
+ * is not dragged, as in a home with a database per group. */
+function hasWhereTo(ctx: ListCtx, g: Gatherer): boolean {
+  if (treeOf(ctx, GF).folders.length > 0) return true;
+  if (!ctx.home.merged) return false;
+  if (placeOf(ctx, g.name)) return true;
+  return ctx.home.gatherers.some((x) => x.name !== g.name && !x.alone && !isHidden(ctx, x) && !isCrewHome(x));
+}
+
 export function buildList(ctx: ListCtx, view: ListView): ListModel {
   return new Builder(ctx, view).list();
 }
@@ -206,7 +217,7 @@ class Builder {
       nested: !!nestedIn(ctx, g),
       picking: view.picks.g === g.name && view.picks.cs.size > 1,
       gPicked: view.gPicks.has(g.name),
-      draggable: !ctx.snapshot && (treeOf(ctx, GF).folders.length > 0 || !!ctx.home.merged) && !renaming,
+      draggable: !ctx.snapshot && hasWhereTo(ctx, g) && !renaming,
       renaming,
       counts: gathererCounts(ctx, g),
       adding: !!view.adding && view.adding.gatherer === g.name,
