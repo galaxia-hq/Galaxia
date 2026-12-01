@@ -18,7 +18,7 @@ count on, and the events side's tables as the log service makes and upgrades the
                          the events stored break it)
 
 The context side's tables of the same file (until step 21's split: the read log, made items, preambles, the policy's
-own) are ag's (ag/ag_harness/store/schema.py), which makes them beside these.
+own) are ag's (galaxia/agents/context/store/schema.py), which makes them beside these.
 """
 
 import json

@@ -46,8 +46,8 @@ dev = [                          # what the checks need beside the platform's: t
 Source = "https://github.com/szeighami/Galaxia"
 
 [project.scripts]
-galaxia = "application_layer.cli:main"   # the platform's command: start (the server), stop, restart, status, apps, ...
-ag = "ag.cli.main:main"                  # run a harness with the context manager (until step 21: `galaxia` alone)
+galaxia = "galaxia.cli.platform:main"   # the platform's command: start (the server), stop, restart, status, apps, ...
+ag = "galaxia.cli.main:main"                  # run a harness with the context manager (until step 21: `galaxia` alone)
 
 
 [tool.pyright]
@@ -56,7 +56,8 @@ ag = "ag.cli.main:main"                  # run a harness with the context manage
 # rest: pyright's standard checks). A part's exceptions are said in its files (`# pyright: ...`).
 pythonVersion = "3.11"
 include = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state",
-           "galaxia/agents/runtime", "galaxia/agents/context", "galaxia/agents/context/settings", "galaxia/agents/api/local",
+           "galaxia/agents/runtime", "galaxia/agents/context/server.py", "galaxia/agents/context/client/__init__.py",
+           "galaxia/agents/context/sources", "galaxia/agents/context/settings", "galaxia/agents/api/local",
            "galaxia/agents/service.py", "galaxia/agents/view"]
 strict = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state",
           "galaxia/agents/context/settings"]
@@ -65,7 +66,9 @@ extraPaths = ["application_layer/interface", "application_layer/sdk"]
 [tool.galaxia.types.standard]
 # The parts [tool.pyright] checks with its standard checks, not strict: each with why (tests/test_types.py).
 "galaxia/agents/runtime" = "its harnesses' answers (answer_keys, headless_event, the dialogs its screens show) and the supervisor's listings come as JSON objects, read where they are used"
-"galaxia/agents/context" = "ag's interface (its Event, EventType, its store's operations) and the context sources' JSON protocol are untyped"
+"galaxia/agents/context/server.py" = "the context side's JSON-lines protocol is untyped"
+"galaxia/agents/context/client/__init__.py" = "the context side's JSON-lines protocol is untyped"
+"galaxia/agents/context/sources" = "the policy interface (its Event, EventType, its store's operations) and the context sources' JSON protocol are untyped"
 "galaxia/agents/api/local" = "it answers the view's reads, which are dicts until the view's read models (phase 4's plan) type them"
 "galaxia/agents/service.py" = "the wire's links and calls are JSON objects, typed at AgentAPI's edge by its declarations"
 "galaxia/agents/view" = "the home read and the events' reads make the wire's dicts as they read (the home's records, an event's parts): typed once the home read is on read models (phase 4's plan)"
@@ -77,7 +80,7 @@ extraPaths = ["application_layer/interface", "application_layer/sdk"]
 # each to this checkout's copy (setuptools fills package-dir from `where`), and a run from source finds them by
 # application_layer/__init__.py, which puts both folders first on sys.path
 where = [".", "application_layer/interface", "application_layer/sdk"]
-# (ag and galaxia by name: "ag*" would take ag's tests too, ag_tests/, a folder found as a namespace package)
+# (ag and galaxia by name: "ag*" would take more than ag)
 include = ["ag", "ag.*", "galaxia", "galaxia.*", "application_layer*",
            "galaxia_interface*", "galaxia_app*"]
 # not shipped: the scripts that draw the platform's avatars and icons (art/), the sources a bundled page is built from
@@ -92,7 +95,8 @@ exclude = ["application_layer.server.art", "application_layer.server.art.*", "*.
 [tool.setuptools.package-data]
 # what runs from the installed package besides Python: ag's command and the harness-side code the TypeScript plugins
 # import; each harness's mark, and Pi's and OpenCode's TypeScript plugins, and the event types' copy they import
-ag = ["cli/ag", "integrations/**/*.ts"]
+"galaxia.cli" = ["ag"]
+"galaxia.agents.context" = ["client/*.ts", "calls/*.ts"]
 "galaxia.agents.harnesses" = ["*/mark.svg", "*/*.ts", "*.ts", "DESIGN.md"]
 # what a coordinator agent is told (galaxia/agents/coordination/coordinator.md), and AgentAPI as data
 # (galaxia/agents/api/data/: what calls.py is generated from, read by the checks); and the platform's page and the panel kit it serves apps' panels (both built from frontend/: page_build.py), its actors' avatars and what they say, and its icons as an app

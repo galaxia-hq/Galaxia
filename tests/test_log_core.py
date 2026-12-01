@@ -179,9 +179,9 @@ class ReadSchemaTest(unittest.TestCase):
             self.assertEqual([r[1] for r in conn.execute(f"PRAGMA table_info({table})")], columns)
         self.assertEqual(described["mutable"]["events"], ["tokens", "counted"])
         self.assertEqual(described["property_prefix"], "p_")
-        from ag.ag_interface import property_column
+        from galaxia.agents.context.interface import property_column
         self.assertEqual(property_column("channel"), log_schema.column("channel"))    # ag's rule is the schema's
-        from ag.ag_harness.store import operations
+        from galaxia.agents.context.store import operations
         self.assertEqual(operations.KEPT, log_schema.KEPT)
 
     def test_two_connections_making_a_new_file_s_index_at_once_make_it_once(self):

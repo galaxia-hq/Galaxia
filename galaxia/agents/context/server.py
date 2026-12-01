@@ -1,13 +1,13 @@
 """The context server, one per home (DESIGN.md, "Steps 16-21", 3.3): the context manager's server for every harness of
 the home at once, on a Unix socket, `run/context.sock` (galaxia/core/home.py's `context_socket`). The hook servers'
-clients and pi's and opencode's plugins connect to it (ag/integrations/tools/ag_connection/ag_client.py, ag_client.ts:
+clients and pi's and opencode's plugins connect to it (galaxia/agents/context/client/ag_client.py, ag_client.ts:
 GALAXIA_CONTEXT_SOCKET), where each started servers of its own over stdio before. The agent service starts it through
 the supervisor (`ensure`), which starts it again if it dies; a client of one gone answers its calls `{"error"}`, the
 harness's own messages going through.
 
     python -P -m galaxia.agents.context.server --home <Galaxia's home>
 
-The same JSON-lines messages as ag's server (ag/ag_harness/server/: its ops, `build` and `gap` among them), each
+The same JSON-lines messages as ag's server (galaxia/agents/context/worker/: its ops, `build` and `gap` among them), each
 connection's answered with its own ids in whatever order they are ready. Each group's requests are answered by a
 worker of the group's own -- ag's server over stdio, started on the group's first request (ag_client's AgClient, as a
 hook server started one per group before), let go of after IDLE unused -- whose lanes run the group's conversations
@@ -109,7 +109,7 @@ STARTS = 3                         # a worker that exits this many times within 
 
 
 class Worker:
-    """One group's worker: ag's server over stdio (`python -m ag.ag_harness.server`), started on first use and again
+    """One group's worker: ag's server over stdio (`python -m galaxia.agents.context.worker`), started on first use and again
     if it has exited (but STARTS times in a minute), each request written to it with an id of its own and its answer
     sent back to the connection that asked, with the id it was asked with."""
 
@@ -133,7 +133,7 @@ class Worker:
         with open(self.log, "ab") as log:
             try:
                 self.proc = await asyncio.create_subprocess_exec(   # (a session of its own: the server's stop
-                    sys.executable, "-P", "-m", "ag.ag_harness.server", cwd=root, env=env,   # signal is its own;
+                    sys.executable, "-P", "-m", "galaxia.agents.context.worker", cwd=root, env=env,   # signal is its own;
                     stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=log, limit=LIMIT,  # its
                     start_new_session=True)       # workers end once their input does: answered what they had)
             except OSError as exc:
@@ -345,7 +345,7 @@ def main(argv=None) -> int:
     os.environ.pop(ENV, None)                       # (its workers' own clients: none of this server's)
     from galaxia.core.clients import log as log_client
     os.environ[log_client.ENV] = homes.log_socket(home)     # its workers write events through the log service alone
-    from ag.ag_harness import home as ag_home
+    from galaxia.agents.context import home as ag_home
     h = ag_home.home()
     h.ensure()
     for line in h.problems():

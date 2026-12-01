@@ -1,6 +1,6 @@
 """What a harness sends besides its messages -- its system prompt, its tool definitions -- as the platform shows it:
 first, with what the provider counted beyond it all. ag's own tests of the preamble (stated with each call, kept once
-per distinct text, named by the read) are ag's own suite's (ag_tests/test_preamble.py)."""
+per distinct text, named by the read) are ag's own suite's (tests/context/test_preamble.py)."""
 import io
 import json
 import os
@@ -17,18 +17,18 @@ try:
 except ImportError:
     web = None
 
-from ag.ag_harness import home as ag_home  # noqa: E402
-from ag.ag_harness.server import serve  # noqa: E402
-from ag.ag_harness.server.__main__ import server_for  # noqa: E402
-from ag.ag_harness.store import paths  # noqa: E402
+from galaxia.agents.context import home as ag_home  # noqa: E402
+from galaxia.agents.context.worker import serve  # noqa: E402
+from galaxia.agents.context.worker.__main__ import server_for  # noqa: E402
+from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.view import reads as view_reads
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
-from ag.integrations.tools.ag_orchestrator.call_ag import preamble_of  # noqa: E402
+from galaxia.agents.context.calls.call_ag import preamble_of  # noqa: E402
 
 if web is not None:
     from galaxia.agents.harnesses.codex import hook as codex_ag  # noqa: E402
-    from ag.integrations.tools.hook_server import hook_server  # noqa: E402
+    from galaxia.agents.context.hook_server import hook_server  # noqa: E402
 
 DEV = {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": "instructions"}]}
 

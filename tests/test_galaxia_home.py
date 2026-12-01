@@ -82,9 +82,9 @@ class PlatformNamedTest(HomeTest):
     it stops; ag reads nothing of Galaxia's own files (address.json)."""
 
     def test_ag_finds_the_platform_galaxia_names_and_nothing_else(self):
-        from ag.ag_harness.store import merge, paths
-        from ag.cli import actors
-        from ag.cli.pylib import agapps
+        from galaxia.agents.context.store import merge, paths
+        from galaxia.cli import actors
+        from galaxia.cli.pylib import agapps
         from application_layer.testing.home import point_at
         self.addCleanup(setattr, paths, "TRACE_DIR", paths.TRACE_DIR)
         self.addCleanup(setattr, paths, "AG_HOME", paths.AG_HOME)

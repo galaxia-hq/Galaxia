@@ -1,7 +1,7 @@
 """The probe: a live session of a harness, each feature harness_kit reads triggered in it, and what came of it written as
 that harness version's fixtures, with what the rules now read of them (expected.json) for a person to look over before
-committing. The fixtures are ag's (ag_tests/fixtures/harnesses/<harness>/<version>/, which ag_tests/
-test_harness_fixtures.py checks), and so is what reads them (ag_tests/probe/reading.py); the session runs on this
+committing. The fixtures are ag's (tests/context/fixtures/harnesses/<harness>/<version>/, which tests/context/
+test_harness_fixtures.py checks), and so is what reads them (tests/context/probe/reading.py); the session runs on this
 checkout's platform and its ag.
 
     <Galaxia's venv python> tests/probe/probe.py claude [--model sonnet] [--out DIR] [--force] [--keep] [--only STEP,...]
@@ -40,7 +40,7 @@ import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-AG_TESTS = os.path.join(ROOT, "ag_tests")           # ag's tests: the fixtures, and what reads them
+AG_TESTS = os.path.join(ROOT, "tests/context")           # ag's tests: the fixtures, and what reads them
 sys.path[:0] = [HERE, os.path.join(AG_TESTS, "probe"), ROOT]
 
 from galaxia.agents import harnesses  # noqa: E402
@@ -147,7 +147,7 @@ class Run:
             fh.write("---\nname: probe-greet\ndescription: Greet someone by name, in the probe's house style.\n---\n\n"
                      'Reply with exactly: "Ahoy, <the name in the arguments>!" and nothing else.\n')
         config(self.harness, self.home)
-        subprocess.run([sys.executable, "-m", "ag.cli", "new", "probe"], env=self.env, cwd=self.scratch,
+        subprocess.run([sys.executable, "-m", "galaxia.cli", "new", "probe"], env=self.env, cwd=self.scratch,
                        capture_output=True, check=True, timeout=120)
         port = free_port()
         self.proc = subprocess.Popen([sys.executable, "-m", "application_layer.server", "--home", self.home, "--port", str(port)],
@@ -176,7 +176,7 @@ class Run:
                 self.proc.wait(20)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
-        subprocess.run([sys.executable, "-m", "ag.cli", "stop"], env=self.env, cwd=self.scratch,
+        subprocess.run([sys.executable, "-m", "galaxia.cli", "stop"], env=self.env, cwd=self.scratch,
                        capture_output=True, timeout=120)
         taps = os.path.join(self.scratch, "calls.jsonl")             # each tap's command line names its file
         subprocess.run(["pkill", "-f", taps], capture_output=True)
@@ -478,7 +478,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("harness", choices=("claude", "codex"))
     ap.add_argument("--model")
-    ap.add_argument("--out", help="where the fixtures go (default: ag_tests/fixtures/harnesses/<harness>/<version>)")
+    ap.add_argument("--out", help="where the fixtures go (default: tests/context/fixtures/harnesses/<harness>/<version>)")
     ap.add_argument("--force", action="store_true", help="write over fixtures already there")
     ap.add_argument("--keep", action="store_true", help="keep the scratch home and the harness's record after")
     ap.add_argument("--only", help="only these steps (comma separated), after 'first'")

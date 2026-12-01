@@ -1,11 +1,11 @@
 """The context manager as codex's hook. Codex has no hook of its own; the hook server
-(ag/integrations/tools/hook_server/hook_server.py) gives it one, and calls this on every
+(galaxia/agents/context/hook_server/hook_server.py) gives it one, and calls this on every
 request codex sends its model's endpoint; its class's launch sets that up (launch.py), and names this hook (`hook`), which its hook server runs. It is given a
 request -- anything with `method`, `path`, `label`, `headers` and `body` -- and returns
 codex's request body with the context manager's context as its `input`, or None to
 leave the request as it is.
 
-    python -m ag.integrations.tools.hook_server.hook_server --hook galaxia.agents.harnesses.codex.hook:CodexContextManager [--option cwd=DIR ...]
+    python -m galaxia.agents.context.hook_server.hook_server --hook galaxia.agents.harnesses.codex.hook:CodexContextManager [--option cwd=DIR ...]
 
 What it decides, codex's own:
 
@@ -51,7 +51,7 @@ What it decides, codex's own:
     cwd            the last <environment_context> in the input's: its <cwd>, or (when
                    it has none) its first workspace root
 
-Then one model call through routing (ag/integrations/tools/ag_orchestrator/call_ag.py) with codex's
+Then one model call through routing (galaxia/agents/context/calls/call_ag.py) with codex's
 adaptor (adaptor/adaptor.py, or the one named by the `adaptor` option), each
 group with a context manager server of its own (ag_orchestrator/ag_clients.py). None when
 the context manager could not answer, or its context is codex's input as it
@@ -126,8 +126,8 @@ starts again at the next call after one whose events the store has counted.
 import os
 from typing import Optional, Set, Tuple
 from urllib.parse import urlsplit
-from ag.integrations.tools.ag_orchestrator import counting
-from ag.integrations.tools.ag_orchestrator.counting import (  # noqa: F401 - the names this module had
+from galaxia.agents.context.calls import counting
+from galaxia.agents.context.calls.counting import (  # noqa: F401 - the names this module had
     CANNOT_COUNT, COUNT_SECONDS, KEPT_SENT, REPORT_SECONDS, STEPS_PER_CALL, Channel, Sent, ag_item, event_of, key_of,
     kind_of, weight_of)
 import json
@@ -139,11 +139,11 @@ from typing import Callable, Optional, Tuple, Union
 from galaxia.agents.harnesses.codex.transcript import (METADATA, TRIGGER, TURN, compaction_split, cwd_of,  # noqa: F401
                                                        is_model_call, metadata_of, side_call, texts_of, thread_of)
 from galaxia.agents.harnesses import registry
-from ag.integrations.tools.ag_connection.ag_client import AgClient
-from ag.integrations.tools.ag_orchestrator.adaptor import CHANNEL, Adaptor, load_adaptor
-from ag.integrations.tools.ag_orchestrator.call_ag import call_ag, preamble_of, read_of
-from ag.integrations.tools.ag_orchestrator.proxy_hook import ProxyHook
-from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients
+from galaxia.agents.context.client.ag_client import AgClient
+from galaxia.agents.context.calls.adaptor import CHANNEL, Adaptor, load_adaptor
+from galaxia.agents.context.calls.call_ag import call_ag, preamble_of, read_of
+from galaxia.agents.context.calls.proxy_hook import ProxyHook
+from galaxia.agents.context.calls.ag_clients import AgClients
 from .adaptor import CodexAdaptor
 
 

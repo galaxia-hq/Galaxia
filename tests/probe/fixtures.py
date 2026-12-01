@@ -194,7 +194,7 @@ def notices_of(value) -> List[str]:
 def write(folder: str, harness: str, calls: List[dict], conversation: Optional[dict], record: Optional[str],
           meta: dict) -> dict:
     """The fixtures in `folder`, and their reading (expected.json). The reading."""
-    from reading import features, reading     # ag's (ag_tests/probe/, on the path probe.py sets)
+    from reading import features, reading     # ag's (tests/context/probe/, on the path probe.py sets)
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, "calls.json"), "w", encoding="utf-8") as fh:
         json.dump(calls, fh, indent=1, ensure_ascii=False)

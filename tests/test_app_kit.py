@@ -15,8 +15,8 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import app_events  # noqa: E402
-from ag.ag_harness.home.__main__ import _event_type as ag_event_type  # noqa: E402
-from ag.ag_interface import EventType, Property  # noqa: E402
+from galaxia.agents.context.home.__main__ import _event_type as ag_event_type  # noqa: E402
+from galaxia.agents.context.interface import EventType, Property  # noqa: E402
 from application_layer.server.app_events import EventTypeSpec, PropertySpec  # noqa: E402
 from galaxia.agents.model.plain import plain  # noqa: E402
 from galaxia_interface import events, links, manifest  # noqa: E402

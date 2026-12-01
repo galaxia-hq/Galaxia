@@ -100,7 +100,7 @@ class ContextServerTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def ask(self, *requests):
-        from ag.integrations.tools.ag_connection.ag_client import AgClient
+        from galaxia.agents.context.client.ag_client import AgClient
 
         async def run():
             c = AgClient("test")
@@ -152,7 +152,7 @@ class ContextServerTest(unittest.TestCase):
         got, = self.ask(("gap", {"gatherer": "g", "properties": {"channel": "c1"}, "at": "2026-11-29T10:00:00+00:00",
                                  "run": "r9", "lost": "rewrite"}))
         self.assertIsInstance(got.get("read_id"), int, got)
-        from ag.ag_harness.store import paths
+        from galaxia.agents.context.store import paths
         conn = sqlite3.connect(paths.db_path("g"))
         try:
             row = conn.execute("SELECT manager, run, read_at, p_channel FROM _reads WHERE read_id = ?",

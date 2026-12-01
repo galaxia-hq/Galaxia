@@ -60,7 +60,7 @@ test.beforeAll(async () => {
   mkdirSync(home);
   execFileSync(PYTHON, ["-c", [
     "import os",
-    "from ag.ag_harness.home import home",
+    "from galaxia.agents.context.home import home",
     "h = home(); h.ensure()",
     "p = os.path.join(h.root, 'config.toml'); s = open(p).read()",
     "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1))",

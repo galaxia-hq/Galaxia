@@ -20,7 +20,7 @@ from application_layer.testing import HomeBase  # noqa: E402
 
 def galaxia(*args, env=None, timeout=120) -> subprocess.CompletedProcess:
     """`galaxia <args>`, as its console script runs it (this checkout's), in the test's environment."""
-    return subprocess.run([sys.executable, "-m", "application_layer.cli", *args], cwd=ROOT, capture_output=True,
+    return subprocess.run([sys.executable, "-m", "galaxia.cli.platform", *args], cwd=ROOT, capture_output=True,
                           text=True, timeout=timeout, env={**os.environ, "PYTHONPATH": ROOT, **(env or {})})
 
 
@@ -76,16 +76,16 @@ class OnAHomeTest(HomeBase):
         for part in (("__init__.py",), ("cli", "__init__.py"), ("cli", "__main__.py")):
             with open(os.path.join(other, "ag", *part), "w") as fh:
                 fh.write(f"open({imported!r}, 'a').write(__file__ + '\\n')\nraise SystemExit(7)\n")
-        own = subprocess.run([sys.executable, "-E", "-P", "-m", "ag.cli", "actors", "--help"], cwd=self.tmp.name,
+        own = subprocess.run([sys.executable, "-E", "-P", "-m", "galaxia.cli", "actors", "--help"], cwd=self.tmp.name,
                              capture_output=True, text=True, timeout=60)
-        got = subprocess.run([sys.executable, "-P", "-m", "application_layer.cli", "actors", "--help"], cwd=other,
+        got = subprocess.run([sys.executable, "-P", "-m", "galaxia.cli.platform", "actors", "--help"], cwd=other,
                              capture_output=True, text=True, timeout=120, env={**os.environ, "PYTHONPATH": ROOT})
         self.assertEqual((got.returncode, got.stdout), (0, own.stdout), got.stderr)
         self.assertFalse(os.path.exists(imported), "the other ag ran")
 
     def test_a_platform_started_is_found_asked_through_ag_and_stopped(self):
         port = free_port()
-        proc = subprocess.Popen([sys.executable, "-m", "application_layer.cli", "start", "--port", str(port),
+        proc = subprocess.Popen([sys.executable, "-m", "galaxia.cli.platform", "start", "--port", str(port),
                                  "--no-open", "--no-build", "--no-first-run"], cwd=self.tmp.name,
                                 env={**os.environ, "PYTHONPATH": ROOT, **self.extra}, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)

@@ -354,7 +354,7 @@ class Kept:
 
     def changed(self, group: Optional[str], channel: Optional[str], what: str = "", row: Optional[int] = None) -> None:
         """Something of `gatherer` (its directory's name; None: any) changed, for `channel` (None: not named) -- `what`
-        ag wrote, `row` its row (ag/ag_tools/notify.py's)."""
+        ag wrote, `row` its row (galaxia/agents/context/notify.py's)."""
         if what == "counts":
             from galaxia.agents.view import home_index
             home_index.counted(paths.db_path(group) if group else None, channel, row)

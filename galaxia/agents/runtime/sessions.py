@@ -302,8 +302,8 @@ def new_group(name: str) -> dict:
         raise SessionError("a gatherer name can only contain letters, digits, '.', '_' and '-'")
     if os.path.isdir(home.group_dir(name)):
         raise SessionError(f"there is a gatherer {name} already")
-    from ag.ag_harness.home import ConfigError, home as ag_home
-    from ag.ag_harness.store import paths
+    from galaxia.agents.context.home import ConfigError, home as ag_home
+    from galaxia.agents.context.store import paths
     try:
         with paths.at(home.HOME):
             ag_home(home.HOME).new_group(name)
@@ -316,8 +316,8 @@ def hold(group: str, session_id: str, pid: int, yields: bool) -> Optional[bool]:
     """The process `pid`, which has the session open, gives way to another's claim (`yields`: idle, it may be stopped)
     or stops giving way (a turn begins), by the context code (ag's store, here: what `ag home hold` does): whether it
     still has the session -- False once another took it (or it never had it); None where that cannot be told."""
-    from ag.ag_harness.store import operations, paths, schema
-    from ag.ag_harness.store.notify import notify
+    from galaxia.agents.context.store import operations, paths, schema
+    from galaxia.agents.context.store.notify import notify
     from galaxia.utils.processes.recorded import identity
     process = identity(pid)
     try:

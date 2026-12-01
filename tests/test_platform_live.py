@@ -16,7 +16,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag.ag_harness.store import operations as store  # noqa: E402
+from galaxia.agents.context.store import operations as store  # noqa: E402
 from application_layer.server import models, server, sync  # noqa: E402
 from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
 from galaxia.agents.view import home as view_home

@@ -16,7 +16,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ag.ag_harness.store import paths  # noqa: E402
+from galaxia.agents.context.store import paths  # noqa: E402
 from application_layer.server import application_side, saved, server, task_links, tasks, titles  # noqa: E402
 from application_layer.server.apps import organize  # noqa: E402
 from application_layer.server.folders import groups as list_groups, in_groups as folders, kept  # noqa: E402

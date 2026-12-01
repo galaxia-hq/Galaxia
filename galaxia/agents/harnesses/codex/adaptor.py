@@ -6,7 +6,7 @@ specific half of the codex harness, with `to_messages` (the way back, below).
 
     events = to_events(items)            # what the hook's routing sends in a `rewrite`
 
-An event is `{"type", "id", "payload", "tokens"?, "text"?}` (ag/ag_harness/server):
+An event is `{"type", "id", "payload", "tokens"?, "text"?}` (galaxia/agents/context/worker):
 the item is the payload, as it is; what it is, codex's rules say (galaxia/agents/harnesses/codex/:
 a Part of a Kind), and the event type each Kind becomes, the adaptor
 (`HarnessAdaptor.event_types`: the standard five, and `agent_reasoning`); its id
@@ -34,7 +34,7 @@ specific half of the codex harness, with `to_events` (the way in, above).
 
 The context is the events the policy kept, as they were sent, and the
 context manager's own messages, `{"type": "ag", "name", "text"}`
-(ag/ag_harness/server). An event comes back as its payload, as it was
+(galaxia/agents/context/worker). An event comes back as its payload, as it was
 sent; an `ag` message as a developer message (or, with AG_CODEX_AG_ROLE=user,
 a user message marked <contextual_information>). Nothing of the context manager
 is imported here.
@@ -45,13 +45,13 @@ import json
 from typing import Dict, List
 from galaxia.agents.harnesses import Kind
 from galaxia.agents.harnesses.codex import transcript as rules_transcript
-from ag.integrations.tools.ag_orchestrator.adaptor import part_properties
+from galaxia.agents.context.calls.adaptor import part_properties
 # the rules, as this module had them
 from galaxia.agents.harnesses.codex.transcript import (COMPACTED, PREAMBLE_MARKERS, TRIGGER,  # noqa: F401
                                                        is_harness_context, text_of)
 import os
 from typing import Optional
-from ag.integrations.tools.ag_orchestrator.adaptor import CHANNEL, AG, CWD, HarnessAdaptor
+from galaxia.agents.context.calls.adaptor import CHANNEL, AG, CWD, HarnessAdaptor
 
 
 from galaxia.agents.model.event_types import (AGENT_MESSAGE, AGENT_REASONING, CONTEXT,  # noqa: E402

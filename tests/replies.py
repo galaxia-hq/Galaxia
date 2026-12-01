@@ -1,8 +1,8 @@
 """An answer as ag's hooks record it (records.py's `reply_part` and `reply_end`) and a turn's model call (`model_call`),
 put into a gatherer through ag's manager as its server's `insert` puts them -- what a reader (the platform) sees of an
 answer no call has carried back yet. For tests that set one up."""
-from ag.ag_harness.server import Server
-from ag.integrations.tools.ag_orchestrator.records import model_call, reply_end, reply_parts
+from galaxia.agents.context.worker import Server
+from galaxia.agents.context.calls.records import model_call, reply_end, reply_parts
 
 STREAMING = "streaming"
 

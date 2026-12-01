@@ -11,16 +11,16 @@
  * (setup.ts takes it from --ag-gatherer or AG_GATHERER) is the gatherer
  * instead, each pi session a channel in it.
  *
- * One model call goes through routing (ag/integrations/tools/ag_orchestrator/call_ag.ts) with pi's
+ * One model call goes through routing (galaxia/agents/context/calls/call_ag.ts) with pi's
  * adaptor (adaptor/adaptor.ts, or the one given), to the context manager's server,
- * one per pi process (ag/integrations/tools/ag_connection/ag_client.ts), configured by the context
+ * one per pi process (galaxia/agents/context/client/ag_client.ts), configured by the context
  * manager's home (~/.ag, or AG_HOME). Its stderr goes to <home>/logs/pi_server.log.
  */
 
-import { type Answer, AgClient } from "../../../../ag/integrations/tools/ag_connection/ag_client.ts";
-import { type Preamble, type Requester, answered_ag, call_ag, called } from "../../../../ag/integrations/tools/ag_orchestrator/call_ag.ts";
-import { type Adaptor, CHANNEL } from "../../../../ag/integrations/tools/ag_orchestrator/adaptor.ts";
-import { Measurements, n } from "../../../../ag/integrations/tools/ag_orchestrator/measured.ts";
+import { type Answer, AgClient } from "../../context/client/ag_client.ts";
+import { type Preamble, type Requester, answered_ag, call_ag, called } from "../../context/calls/call_ag.ts";
+import { type Adaptor, CHANNEL } from "../../context/calls/adaptor.ts";
+import { Measurements, n } from "../../context/calls/measured.ts";
 import { PiAdaptor } from "./adaptor.ts";
 
 /** pi's default compaction reserve (its settings' compaction.reserveTokens): pi compacts past window - reserve. */

@@ -29,7 +29,7 @@ import inside a function counts as much as one at the top.
     core                  galaxia/core (step 18): imports nothing of the layers above it -- application_layer, ag,
                           galaxia.agents -- which both reach it the same way; and the supervisor, galaxia/supervisor,
                           imports nothing of Galaxia at all, not even core: the standard library alone
-    the top level         holds no Python package of Galaxia's but ag, galaxia, application_layer, tests and ag_tests
+    the top level         holds no Python package of Galaxia's but ag, galaxia, application_layer, tests and tests/context
                           (ag's), and agent_layer's one script: what is added goes into one of them (Galaxia comes
                           with no app: each is a repository of its own)
 
@@ -75,9 +75,9 @@ STILL_OPENS = {os.path.join("application_layer", "server", "folders", "kept.py")
 SERVER_PARTS = {"sessions", "coordination", "known", "calls", "listener", "fallback"}
 ROUTES_STILL_USE = set()
 # The Python packages at the top level: the application layer, ag (until step 21 moves it), galaxia (the agent layer,
-# core, the supervisor), the tests: Galaxia's and ag's (ag_tests, its CI job of their own); and agent_layer/, which
+# core, the supervisor), the tests: Galaxia's and ag's (tests/context, its CI job of their own); and agent_layer/, which
 # holds one script: the edit guard's old path, which agents launched before step 19b run by it.
-TOP_LEVEL = {"ag", "galaxia", "agent_layer", "application_layer", "tests", "ag_tests",
+TOP_LEVEL = {"ag", "galaxia", "agent_layer", "application_layer", "tests", "tests/context",
              "apps"}            # the shipped apps: File activity's context source is Python (step 20)
 # Folders that hold no Python of the repository's: made by a tool (an install, a build), never committed.
 MADE = ("node_modules", "__pycache__", "build", "dist")
@@ -114,7 +114,7 @@ def _imported(path):
 
 def _imported_relative_too(path):
     """`_imported`'s modules, and those its relative imports name, made absolute by where `path` is: `from .processes
-    import alive` in ag/ag_harness/store/operations.py imports ag.ag_harness.store.processes."""
+    import alive` in galaxia/agents/context/store/operations.py imports galaxia.agents.context.store.processes."""
     yield from _imported(path)
     package = os.path.relpath(os.path.dirname(path), ROOT).split(os.sep)
     with open(path, encoding="utf-8") as fh:
@@ -401,7 +401,7 @@ SUPERVISOR_UTILS = ("galaxia.utils.terminal", "galaxia.utils.processes")
 #: path an agent's launch settings name would be one too): the module it forwards to. Nothing in the tree imports one;
 #: each is deleted once the live platform has restarted what imports it (the entry's note).
 FORWARDERS = {
-    # (none now: step 20's second part deleted ag/ag_harness/store/processes.py, the live platform having run the
+    # (none now: step 20's second part deleted galaxia/agents/context/store/processes.py, the live platform having run the
     # first part's restart)
 }
 
@@ -561,8 +561,8 @@ FILES_READ_BY = {"galaxia.utils.files.readings": ("galaxia/agents/view/",), "gal
 #: Where the agent layer names the app's records: its view (reading them), the store's list of record types, ag's
 #: records' list -- and ag's copy of an older gatherer's `_touches` as records, which step 21's home move folds away.
 FILE_RECORDS_NAMED_IN = ("galaxia/agents/view/", "galaxia/agents/store/log.py", "galaxia/agents/model/event_types.py",
-                         "ag/integrations/tools/ag_orchestrator/records.py")
-FILES_STILL_MADE = {("ag/integrations/tools/ag_orchestrator/migrate.py", "galaxia.utils.files.touches")}
+                         "galaxia/agents/context/calls/records.py")
+FILES_STILL_MADE = {("galaxia/agents/context/calls/migrate.py", "galaxia.utils.files.touches")}
 AGENT_LAYER_PACKAGES = ("ag", os.path.join("galaxia", "agents"))
 
 
@@ -601,7 +601,7 @@ class AgentFilesTest(unittest.TestCase):
                         found.add((rel, n.name))
                 if "file_touched" in text and not rel.startswith(FILE_RECORDS_NAMED_IN):
                     found.add((rel, "file_touched"))
-        self.assertOnly(found, {("ag/integrations/tools/ag_orchestrator/migrate.py", "file_touched")})
+        self.assertOnly(found, {("galaxia/agents/context/calls/migrate.py", "file_touched")})
 
 
 class UtilsTest(unittest.TestCase):
@@ -665,7 +665,7 @@ class UtilsTest(unittest.TestCase):
         nothing in the tree imports it, and it forwards to its utility."""
         forwarders = {old[:-3].replace(os.sep, ".") for old in FORWARDERS}
         found = set()
-        for package in AG + APPLICATION + ("tests", "ag_tests"):
+        for package in AG + APPLICATION + ("tests", "tests/context"):
             for path in _files(package):
                 rel = os.path.relpath(path, ROOT)
                 found |= {(rel, m) for m in _imported_relative_too(path) if m in forwarders}

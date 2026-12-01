@@ -193,13 +193,13 @@ class CompleteTest(unittest.TestCase):
     """`ag home complete`: the Gatherer's model asked once, the prompt on stdin."""
 
     def setUp(self):
-        from ag.ag_harness.home import Home
+        from galaxia.agents.context.home import Home
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.h = Home(self.tmp.name)
 
     def run_it(self, stdin, *args, llm=None):
-        from ag.ag_harness.home import __main__ as cli
+        from galaxia.agents.context.home import __main__ as cli
         out, err = io.StringIO(), io.StringIO()
         with unittest.mock.patch.object(sys, "stdin", io.StringIO(stdin)), unittest.mock.patch.object(sys, "stdout", out), \
                 unittest.mock.patch.object(sys, "stderr", err), unittest.mock.patch.object(self.h, "llm", return_value=llm), \

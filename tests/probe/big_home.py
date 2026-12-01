@@ -56,9 +56,9 @@ def seed(home: str) -> None:
         homes.build(home, GROUP, homes.ACTORS, f"/w/{GROUP}")
     finally:
         os.makedirs = made
-    from ag.ag_harness.server import serve
-    from ag.ag_harness.server.__main__ import server_for
-    from ag.integrations.tools.ag_orchestrator import records
+    from galaxia.agents.context.worker import serve
+    from galaxia.agents.context.worker.__main__ import server_for
+    from galaxia.agents.context.calls import records
     import io
     server = server_for()
     channel = homes.ACTORS[0][0]

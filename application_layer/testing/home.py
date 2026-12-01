@@ -70,8 +70,8 @@ def _answered(history: list) -> list:
 def point_at(home: str) -> None:
     """The agent layer's paths and the application's at Galaxia's home `home`, and ag's at its ag/ (each made if new):
     what every read and write of a home in this process uses."""
-    from ag.ag_harness import home as ag_home
-    from ag.ag_harness.store import paths
+    from galaxia.agents.context import home as ag_home
+    from galaxia.agents.context.store import paths
     from galaxia.agents.api import where
     where.point_at(home)
     os.makedirs(where.ag_home(), exist_ok=True)
@@ -82,14 +82,14 @@ def point_at(home: str) -> None:
 
 def build(home: str, group: str = GATHERER, actors: Sequence[Actor] = ACTORS, cwd: str = CWD) -> str:
     """The home (module doc), made at `home`, the platform's paths pointed at it and ag's at its ag/."""
-    from ag.ag_harness.store import paths
+    from galaxia.agents.context.store import paths
 
     os.makedirs(home)
     point_at(home)
     _store(group, actors, cwd)
     # A model set, as `ag model` sets it (else the page opens its settings by itself, to ask for one) -- its CLIs never
     # found (NO_MODEL_CLI), so no test reaches a real model; written by the agent layer's settings, through ag's home.
-    from ag.ag_harness import home as ag_home
+    from galaxia.agents.context import home as ag_home
     ag_home.set_table_keys(ag_home.Home(paths.AG_HOME).config_path, "policies.llm", {
         "model": "claude-code/sonnet", "claude_command": NO_MODEL_CLI, "codex_command": NO_MODEL_CLI})
     _avatars()
@@ -106,12 +106,12 @@ def add_group(group: str, actors: Sequence[Actor], cwd: str) -> None:
 def _store(group: str, actors: Sequence[Actor], cwd: str) -> None:
     """Group `group` made in the home pointed at, and its actors stored through the calls ag's hooks make, the clock
     held at AT."""
-    from ag.ag_harness.server import serve
-    from ag.ag_harness.server.__main__ import server_for
-    from ag.ag_harness.store import paths
-    from ag.integrations.tools.ag_orchestrator import records
+    from galaxia.agents.context.worker import serve
+    from galaxia.agents.context.worker.__main__ import server_for
+    from galaxia.agents.context.store import paths
+    from galaxia.agents.context.calls import records
 
-    from ag.ag_harness import home as ag_home
+    from galaxia.agents.context import home as ag_home
     os.makedirs(os.path.join(paths.TRACE_DIR, group))
     ag_home.write_whole(ag_home.group_file(os.path.join(paths.TRACE_DIR, group)), 'policy = "proactive_context_manager"\n')
     server = server_for()
@@ -134,7 +134,7 @@ def _store(group: str, actors: Sequence[Actor], cwd: str) -> None:
         return datetime.datetime.fromtimestamp(now(), datetime.timezone.utc).isoformat()
 
     with unittest.mock.patch("time.time", now), \
-            unittest.mock.patch("ag.ag_harness.store.operations._now", stamp):
+            unittest.mock.patch("galaxia.agents.context.store.operations._now", stamp):
         for channel, harness, version, name, recap in actors:
             with open(os.path.join(FIXTURES, harness, version, "conversation.json"), encoding="utf-8") as fh:
                 history = _answered(json.load(fh)["history"])
@@ -159,7 +159,7 @@ def _avatars() -> None:
 
 def conn(group: str) -> sqlite3.Connection:
     """ag's database of `group` in the home pointed at, open: for a test to read its events (`events`, `event_types`)."""
-    from ag.ag_harness.store import schema
+    from galaxia.agents.context.store import schema
     return schema.connection(group)
 
 
@@ -172,7 +172,7 @@ class HomeBase(unittest.TestCase):
     ACTORS: Sequence[Actor] = TEST_ACTORS
 
     def setUp(self):
-        from ag.ag_harness.store import paths
+        from galaxia.agents.context.store import paths
         from galaxia.agents.api import where
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = paths.TRACE_DIR, paths.AG_HOME, where.home()
@@ -194,7 +194,7 @@ class HomeBase(unittest.TestCase):
             stop()
         for h in self.hosts:
             h.close()
-        from ag.ag_harness.store import paths
+        from galaxia.agents.context.store import paths
         from galaxia.agents.api import where
         paths.TRACE_DIR, paths.AG_HOME, home = self.saved
         where.point_at(home)

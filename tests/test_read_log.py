@@ -1,6 +1,6 @@
 """The read log as the platform sums it (galaxia/agents/view/reads.py's `sent_by_read`): each read's tokens from the stays
 are its items added up, and they are the same before and after a gatherer's file is moved to stays. ag's own tests of
-the read log and its move are ag's own suite's (ag_tests/test_read_log.py)."""
+the read log and its move are ag's own suite's (tests/context/test_read_log.py)."""
 import os
 import random
 import sqlite3
@@ -11,9 +11,9 @@ from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from ag.ag_harness.store import migrate, paths, schema  # noqa: E402
-from ag.ag_harness.store import operations as store  # noqa: E402
-from ag.ag_interface import Ref  # noqa: E402
+from galaxia.agents.context.store import migrate, paths, schema  # noqa: E402
+from galaxia.agents.context.store import operations as store  # noqa: E402
+from galaxia.agents.context.interface import Ref  # noqa: E402
 
 
 class Count:

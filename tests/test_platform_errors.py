@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag.ag_harness.store import schema  # noqa: E402
+from galaxia.agents.context.store import schema  # noqa: E402
 from galaxia.agents.model import status as status_words
 from galaxia.agents.store import agent_records
 from galaxia.agents.view import home as view_home

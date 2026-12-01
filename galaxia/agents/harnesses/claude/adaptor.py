@@ -115,14 +115,14 @@ import json
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 from galaxia.agents.harnesses import Kind
 from galaxia.agents.harnesses.claude import transcript as rules_transcript
-from ag.integrations.tools.ag_orchestrator.adaptor import part_properties
+from galaxia.agents.context.calls.adaptor import part_properties
 # the rules, as this module had them
 from galaxia.agents.harnesses.claude.transcript import (COMPACTED, HARNESS_MARKERS, OTHERS_WROTE,  # noqa: F401
                                                         HARNESS_TEXTS, RETRY_NOTES, RETRY_OPENINGS, SKILL,
                                                         TYPED_COMMAND, blocks_of, is_compacted_summary, is_harness_text,
                                                         pieces, text_of, typed_command, without_cache_control)
 from typing import List, Optional
-from ag.integrations.tools.ag_orchestrator.adaptor import CHANNEL, AG, CWD, HarnessAdaptor
+from galaxia.agents.context.calls.adaptor import CHANNEL, AG, CWD, HarnessAdaptor
 import copy
 from typing import Optional
 

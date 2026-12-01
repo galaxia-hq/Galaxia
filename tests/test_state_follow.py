@@ -18,12 +18,12 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag.ag_harness import home as ag_home  # noqa: E402
-from ag.ag_harness.server import serve  # noqa: E402
-from ag.ag_harness.server.__main__ import server_for  # noqa: E402
-from ag.ag_harness.store import paths  # noqa: E402
+from galaxia.agents.context import home as ag_home  # noqa: E402
+from galaxia.agents.context.worker import serve  # noqa: E402
+from galaxia.agents.context.worker.__main__ import server_for  # noqa: E402
+from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
-from ag.integrations.tools.ag_orchestrator import records  # noqa: E402
+from galaxia.agents.context.calls import records  # noqa: E402
 from galaxia.agents.api import NotFound  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.state import StatusCode  # noqa: E402

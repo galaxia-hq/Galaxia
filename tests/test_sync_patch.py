@@ -17,7 +17,7 @@ from contextlib import redirect_stdout
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ag.ag_harness.store import paths  # noqa: E402
+from galaxia.agents.context.store import paths  # noqa: E402
 from application_layer.server import server, sync  # noqa: E402
 from application_layer.server.sync import PatchError, Version, apply, diff, quiet  # noqa: E402
 from application_layer.server.sync import patch as sync_patch  # noqa: E402

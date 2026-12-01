@@ -64,7 +64,7 @@ class CatalogTest(unittest.TestCase):
         self.assertFalse(event_types.is_record("user_message") or event_types.is_record("environment_update"))
 
     def test_the_policy_interface_re_exports_it(self):
-        from ag.ag_interface import event_types as reexported
+        from galaxia.agents.context.interface import event_types as reexported
         for name in ("USER_MESSAGE", "TOOL_CALL", "CHANNEL", "ACTION", "ACTION_EDIT", "GROUP", "ROLE", "RECORDS"):
             self.assertIs(getattr(reexported, name), getattr(event_types, name))
 
@@ -76,7 +76,7 @@ class CatalogTest(unittest.TestCase):
             self.assertEqual(module.OUTPUTS, event_types.CONVERSATION)
 
     def test_the_built_in_policy_takes_catalog_types_and_declares_what_it_reads(self):
-        from ag.ag_policies.proactive_context_manager.policy import ProactiveContextManager
+        from galaxia.agents.context.policies.proactive_context_manager.policy import ProactiveContextManager
         known = set(event_types.CONVERSATION + event_types.TOLD)
         self.assertLessEqual({t.name for t in ProactiveContextManager.event_types}, known)
         self.assertEqual(ProactiveContextManager.reads, (event_types.GROUP, event_types.ROLE))
@@ -85,7 +85,7 @@ class CatalogTest(unittest.TestCase):
     def test_the_built_in_policy_imports_no_harness(self):
         """Its edit tools come from the `action` property the adaptors write (DESIGN.md, "Step 20c")."""
         found = []
-        top = os.path.join(ROOT, "ag", "ag_policies")
+        top = os.path.join(ROOT, "galaxia", "agents", "context", "policies")
         for folder, dirs, files in os.walk(top):
             dirs[:] = [d for d in dirs if d != "__pycache__"]
             for name in files:
@@ -98,7 +98,8 @@ class CatalogTest(unittest.TestCase):
                     modules = [a.name for a in node.names] if isinstance(node, ast.Import) else \
                         [node.module or ""] if isinstance(node, ast.ImportFrom) else []
                     found += [f"{os.path.relpath(path, ROOT)}: {m}" for m in modules
-                              if m.startswith("galaxia.agents") and not m.startswith("galaxia.agents.model")]
+                              if m.startswith("galaxia.agents") and not m.startswith(("galaxia.agents.model",
+                                                                                      "galaxia.agents.context"))]
         self.assertEqual(found, [])
 
 
@@ -106,7 +107,7 @@ class EditActionTest(unittest.TestCase):
     """A harness's editing tool, told by its `action` property (the adaptors'), not by its name."""
 
     def test_a_call_marked_edit_writes_the_file_its_path_names(self):
-        from ag.ag_policies.proactive_context_manager.core.external_events import is_file_written
+        from galaxia.agents.context.policies.proactive_context_manager.core.external_events import is_file_written
         for text in ('Edit({"file_path": "a.csv", "old_string": "x"})', 'write_file({"Path": "a.csv"})',
                      'edit({"path": "a.csv"})', 'write({"filePath": "a.csv"})', 'NotebookEdit({"notebook_path": "a.csv"})'):
             self.assertTrue(is_file_written(text, "a.csv", None, event_types.ACTION_EDIT), text)

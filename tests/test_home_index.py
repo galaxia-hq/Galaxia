@@ -31,7 +31,7 @@ from galaxia.agents.store import home_reads  # noqa: E402
 class BigHomeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        from ag.ag_harness.store import paths
+        from galaxia.agents.context.store import paths
         from galaxia.agents.api import where
         cls.tmp = tempfile.TemporaryDirectory()
         cls.saved = paths.TRACE_DIR, paths.AG_HOME, where.home()
@@ -44,7 +44,7 @@ class BigHomeTest(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        from ag.ag_harness.store import paths
+        from galaxia.agents.context.store import paths
         from galaxia.agents.api import where
         paths.TRACE_DIR, paths.AG_HOME, home = cls.saved
         where.point_at(home)
@@ -72,9 +72,9 @@ class BigHomeTest(unittest.TestCase):
     def write(self, rnd, n):
         """`n` events stored as ag's hooks store them, each of a random actor of the big group: a message, an answer, a
         user's message, a recap or a name, now and then a model call."""
-        from ag.ag_harness.server import serve
-        from ag.ag_harness.server.__main__ import server_for
-        from ag.integrations.tools.ag_orchestrator import records
+        from galaxia.agents.context.worker import serve
+        from galaxia.agents.context.worker.__main__ import server_for
+        from galaxia.agents.context.calls import records
         server, asks = server_for(), []
         for i in range(n):
             channel = rnd.choice(self.made["channels"])

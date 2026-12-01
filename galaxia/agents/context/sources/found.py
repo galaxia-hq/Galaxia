@@ -135,7 +135,7 @@ def group_config(group: str) -> Optional[GroupSettings]:
     """The group's settings (its gatherer.toml, where ag's home keeps it) as the settings read them for the context
     sources (galaxia/agents/context/settings/context.py's `group_read`): None when it has none yet; one that says nothing
     where it can't be read."""
-    from ag.ag_harness.store.paths import group_dir
+    from galaxia.agents.context.store.paths import group_dir
     return group_settings.group_read(group_dir(group))
 
 

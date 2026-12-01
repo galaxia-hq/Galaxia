@@ -45,14 +45,14 @@ def reading() -> str:
     ag's move of one to stays does not wait for it, as it waits for an older ag that has it open. The server and the
     agent daemon say so as each starts; it holds until the process ends. The file that says it (ag's
     <ag home>/readers/<pid>)."""
-    from ag.ag_harness.store import migrate
+    from galaxia.agents.context.store import migrate
     return migrate.reader(ag_home())
 
 
 def serving(url: str) -> Optional[str]:
     """This process named the platform serving ag's home at `url` (ag's platform.serving), until it stops (`stopped`)
     or exits: the file that says it, or None where it could not be written."""
-    from ag.ag_harness import platform
+    from galaxia.agents.context import platform
     try:
         return platform.serving(url, ag_home())
     except OSError:
@@ -61,5 +61,5 @@ def serving(url: str) -> Optional[str]:
 
 def stopped(url: str) -> None:
     """The platform at `url` in this process no longer named in ag's home (ag's platform.stopped)."""
-    from ag.ag_harness import platform
+    from galaxia.agents.context import platform
     platform.stopped(url, ag_home())

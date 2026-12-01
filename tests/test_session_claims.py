@@ -14,16 +14,16 @@ from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag.ag_harness.home.__main__ import main as home_main  # noqa: E402
-from ag.ag_harness.server import Server  # noqa: E402
-from ag.ag_harness.store import operations as store  # noqa: E402
-from ag.ag_harness.store import paths, schema  # noqa: E402
+from galaxia.agents.context.home.__main__ import main as home_main  # noqa: E402
+from galaxia.agents.context.worker import Server  # noqa: E402
+from galaxia.agents.context.store import operations as store  # noqa: E402
+from galaxia.agents.context.store import paths, schema  # noqa: E402
 from galaxia.utils.processes.recorded import identity  # noqa: E402
 from galaxia.agents.harnesses.launching import LaunchError  # noqa: E402
 from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
 from galaxia.agents.harnesses.claude.launcher import session_args  # noqa: E402
-from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients  # noqa: E402
-from ag.integrations.tools.hook_server.hook_server import Answer  # noqa: E402
+from galaxia.agents.context.calls.ag_clients import AgClients  # noqa: E402
+from galaxia.agents.context.hook_server.hook_server import Answer  # noqa: E402
 from galaxia.agents.view import home as view_home
 from galaxia.agents.view import status as view_status
 from galaxia.agents.runtime import sessions  # noqa: E402

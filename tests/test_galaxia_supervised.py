@@ -1,4 +1,4 @@
-"""`galaxia start` / `stop` / `restart` / `status` on a home the supervisor runs (application_layer/cli/supervised.py;
+"""`galaxia start` / `stop` / `restart` / `status` on a home the supervisor runs (galaxia/cli/supervised.py;
 DESIGN.md, "Steps 16-21", 3.3), end to end on a scratch home, the stub in every harness's place: the supervisor runs the
 agent service and the web server, the agent service the context server; an agent's terminal is the supervisor's, so the
 agent service restarts without ending it -- its terminal taken back, its screen drawn whole again before anything is
@@ -106,7 +106,7 @@ class SupervisedTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def galaxia(self, *args, check=True) -> subprocess.CompletedProcess:
-        got = subprocess.run([sys.executable, "-P", "-m", "application_layer.cli", "--home", self.home, *args],
+        got = subprocess.run([sys.executable, "-P", "-m", "galaxia.cli.platform", "--home", self.home, *args],
                              cwd=self.work, capture_output=True, text=True, timeout=180, env=self.env)
         if check:
             self.assertEqual(got.returncode, 0, got.stderr)

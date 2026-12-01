@@ -1,13 +1,13 @@
-# Checks every pull request: the Python suite (tests/), ag's own suite (ag_tests/), and the front end -- one pnpm
+# Checks every pull request: the Python suite (tests/, the context side's tests among it: tests/context/), and the front end -- one pnpm
 # workspace at the root (pnpm-workspace.yaml): the page, frontend/compositor/ (its types of the server's answers
 # generated from the server's schema and not stale), the packages it is built on (frontend/packages/), and the desktop
 # app (frontend/desktop/): types, lint, formatting, unit tests, and the page's browser tests on a home of recorded sessions, tests/web_home.py. Galaxia comes with no app but its own (apps/): each other app is a repository of its
 # own (github.com/szeighami/galaxia-<app>, Galaxia's index: application_layer/installer/index.toml), whose own workflow
 # runs its tests against Galaxia.
 #
-# ag, the context manager, and the harnesses' classes are packages of Galaxia's (ag/ back in since step 16, with its
-# history; galaxia/agents/harnesses/ since step 17); their tests, ag_tests/, are a job of their own (ag), on Linux and
-# macOS as ag runs on both.
+# The context side (galaxia/agents/context/: ag's code, in Galaxia since step 16, in the agent layer since step 21) and
+# the harnesses' classes run on Linux and macOS: their tests, tests/context/, run on both again in a job of their own
+# (context), with the TypeScript plugins' tests.
 #
 # The browser tests run in Chromium, Firefox and WebKit (Safari's engine), each engine on platforms of its own
 # (frontend/compositor/scripts/e2e.mjs) -- here one after the other (E2E_SERIAL): a runner's four cores are few for three
@@ -47,10 +47,10 @@ jobs:
       - working-directory: tests
         run: PYTHONPATH=.. python -m unittest discover -s .
 
-  ag:
-    # ag's own suite (ag_tests/), as its own repository ran it until step 16: its Python tests, on a home of their own
-    # (ag_tests/_suite_home), and the TypeScript plugins' tests (ag_tests/ts/, in Node's own test runner, their types
-    # stripped). Galaxia installed without the platform's extra: ag needs nothing of it.
+  context:
+    # The context side's tests (tests/context/: ag's own suite until step 21), on Linux and macOS, and the TypeScript
+    # plugins' tests (tests/context/ts/, in Node's own test runner, their types stripped). Galaxia installed without the
+    # platform's extra: the context side needs nothing of it.
     strategy:
       fail-fast: false
       matrix:
@@ -64,13 +64,13 @@ jobs:
       - uses: actions/setup-node@v4 # the TypeScript plugins' tests, and the tests that run them
         with:
           node-version: "22"
-      - name: Galaxia installed, ag and the harnesses with it, with their dependencies
+      - name: Galaxia installed, the context side and the harnesses with it, with their dependencies
         run: pip install -e .
-      - name: ag's Python tests
-        working-directory: ag_tests
-        run: PYTHONPATH=.. python -m unittest discover -s .
+      - name: The context side's Python tests
+        working-directory: tests
+        run: PYTHONPATH=.. python -m unittest discover -s context -t .
       - name: The TypeScript plugins' tests
-        run: node --test --experimental-strip-types --no-warnings ag_tests/ts/*.test.ts
+        run: node --test --experimental-strip-types --no-warnings tests/context/ts/*.test.ts
 
   frontend:
     runs-on: ubuntu-latest

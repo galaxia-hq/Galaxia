@@ -23,7 +23,7 @@
  * each call came to goes to the gatherer's server.log.
  */
 
-import { loadAdaptor } from "../../../../ag/integrations/tools/ag_orchestrator/adaptor.ts";
+import { loadAdaptor } from "../../context/calls/adaptor.ts";
 import { OpencodeContextManager } from "./context_manager.ts";
 import type { Message } from "./to_events.ts";
 

@@ -4,7 +4,7 @@ in it (None: no channel)."""
 
 from dataclasses import replace
 
-from ag.ag_policies.tools.channel import CHANNEL, of as ch  # noqa: F401
+from galaxia.agents.context.policies.tools.channel import CHANNEL, of as ch  # noqa: F401
 
 
 def on(event, channel):

@@ -1,5 +1,5 @@
 """A group's old tables copied into records, once, as a platform that serves the page starts -- by ag's harness
-side, through ag's server (ag/integrations/tools/ag_orchestrator/migrate.py, run as a program). The platform reads
+side, through ag's server (galaxia/agents/context/calls/migrate.py, run as a program). The platform reads
 records alone, so a group from before its hooks recorded them would otherwise show none of what those tables kept:
 its recaps and names, what its calls did to files, the answers no call carried back, its failed calls, which harness
 each of its sessions ran on.
@@ -22,7 +22,7 @@ from galaxia.agents.store import db as store
 
 OLD_TABLES = ("_pending", "_recaps", "_names", "_touches")
 SECONDS = 600                   # the most a run may take
-PROGRAM = "ag.integrations.tools.ag_orchestrator.migrate"
+PROGRAM = "galaxia.agents.context.calls.migrate"
 
 
 def due(group: str) -> bool:

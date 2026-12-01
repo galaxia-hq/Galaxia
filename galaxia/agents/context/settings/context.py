@@ -46,7 +46,7 @@ KEYS = {
 }
 #: The policy a group gets where [policies] names no default.
 DEFAULT_POLICY = "proactive_context_manager"
-#: Models of a coding agent's CLI, run on its login: CLIClient's (ag/ag_tools/llm/cli_client.py).
+#: Models of a coding agent's CLI, run on its login: CLIClient's (galaxia/agents/context/llm/cli_client.py).
 CLI_MODELS = ("claude-code", "codex")
 #: [policies.llm]'s own keys; any other is offered to the LLM's constructor.
 LLM_KEYS = ("model", "api_base", "key_env", "url", "class", "file", "module", "log_prompts")

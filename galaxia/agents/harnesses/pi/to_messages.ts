@@ -11,7 +11,7 @@
  * sends as a user message (it has no developer role).
  */
 
-import { type ContextEntry, isAg, isObject, stableStringify } from "../../../../ag/integrations/tools/ag_connection/protocol.ts";
+import { type ContextEntry, isAg, isObject, stableStringify } from "../../context/client/protocol.ts";
 import type { Message } from "./to_events.ts";
 
 /** The customType of the messages the context manager makes. */

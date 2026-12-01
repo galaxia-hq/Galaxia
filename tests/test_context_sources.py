@@ -18,11 +18,12 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "application_layer", "sdk"))
 sys.path.insert(0, os.path.join(ROOT, "application_layer", "interface"))
 
-from ag.ag_harness import Event, EventType, Manager  # noqa: E402
-from ag.ag_harness.store import operations as store  # noqa: E402
-from ag.ag_harness.store import paths  # noqa: E402
-from ag.ag_interface import Property  # noqa: E402
-from ag.ag_interface.policy import Context, Policy  # noqa: E402
+from galaxia.agents.context.interface import Event, EventType  # noqa: E402
+from galaxia.agents.context.manager import Manager  # noqa: E402
+from galaxia.agents.context.store import operations as store  # noqa: E402
+from galaxia.agents.context.store import paths  # noqa: E402
+from galaxia.agents.context.interface import Property  # noqa: E402
+from galaxia.agents.context.interface.policy import Context, Policy  # noqa: E402
 from galaxia.agents.context.sources import asking, found, marks  # noqa: E402
 from galaxia.core import home as homes  # noqa: E402
 

@@ -208,8 +208,8 @@ class CatalogTest(HostBase):
     def test_ag_apps_install_in_an_agent_s_shell_waits_for_the_user(self):
         import contextlib
         import io
-        from ag.cli import actors as actors_cli
-        from ag.cli import apps as apps_cli
+        from galaxia.cli import actors as actors_cli
+        from galaxia.cli import apps as apps_cli
         app_requests.forget()
         self.addCleanup(app_requests.forget)
         env = {actors_cli.PLATFORM_VAR: f"http://127.0.0.1:{self.port}", "AG_ACTOR": "c1"}
@@ -326,8 +326,8 @@ class CatalogTest(HostBase):
     def test_ag_apps_installs_lists_and_uninstalls_asking_first_unless_told_yes(self):
         import contextlib
         import io
-        from ag.cli import actors as actors_cli
-        from ag.cli import apps as apps_cli
+        from galaxia.cli import actors as actors_cli
+        from galaxia.cli import apps as apps_cli
         env = unittest.mock.patch.dict(os.environ, {actors_cli.PLATFORM_VAR: f"http://127.0.0.1:{self.port}"})
         env.start()
         self.addCleanup(env.stop)

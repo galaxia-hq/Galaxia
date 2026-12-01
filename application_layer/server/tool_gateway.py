@@ -1,6 +1,6 @@
 """The tool gateway (DESIGN.md, "Apps: the platform"): the apps' tools for every agent, through one MCP server each --
 /mcp/<actor>, given to every session at launch whose harness takes one (the agent layer's to say: Claude Code, codex)
--- and the same calls through `ag apps` in the agent's shell, for any harness (ag/cli/apps.py).
+-- and the same calls through `ag apps` in the agent's shell, for any harness (galaxia/cli/apps.py).
 
 Who may use an app's instance is access.py's, asked at every call: the agents in the instance's task, or every agent
 of its group (an app whose manifest says `access = "group"`), or the group's coordinator agent. What an agent is given

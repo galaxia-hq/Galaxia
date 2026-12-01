@@ -62,8 +62,8 @@ def insert_here(gatherer: str, properties: dict, events: list, types: list) -> N
     given as the JSON ag takes -- what it prints kept from its module's `print` alone. Never outside a temporary folder:
     a host's write landing after a test put the home back (its tearDown run, the write still queued) would otherwise go
     to the real home -- dropped instead."""
-    import ag.ag_harness.home.__main__ as home_module
-    from ag.ag_harness.store import paths
+    import galaxia.agents.context.home.__main__ as home_module
+    from galaxia.agents.context.store import paths
     home = os.path.realpath(paths.AG_HOME or "")
     if not home.startswith(os.path.realpath(tempfile.gettempdir()) + os.sep):
         return

@@ -1,6 +1,6 @@
 """Whom coordinator agents coordinate, black box (DESIGN.md, step 19b's "Folders out"): a platform served on a home of
 the test's own, the list made with the Sidebar's organize calls (the system tier's folders.*, groups.*,
-agents.coordinator) and every agent asking `ag actors` (its route, as ag/cli/actors.py asks it; the command itself
+agents.coordinator) and every agent asking `ag actors` (its route, as galaxia/cli/actors.py asks it; the command itself
 too). Groups a (c1 in Editor, c3 in Editor/LaTeX, c4 at its top), b (c2) and c (c5) in the home's one database, a and b
 in the folder of groups Research; coordinator agents over LaTeX, Editor, a, Research, everything and c.
 
@@ -26,11 +26,11 @@ from contextlib import redirect_stderr, redirect_stdout
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ag.ag_harness import Manager  # noqa: E402
-from ag.ag_harness.home import TEMPLATE  # noqa: E402
-from ag.ag_harness.store import paths  # noqa: E402
-from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
-from ag.cli import actors as cli  # noqa: E402
+from galaxia.agents.context.manager import Manager  # noqa: E402
+from galaxia.agents.context.home import TEMPLATE  # noqa: E402
+from galaxia.agents.context.store import paths  # noqa: E402
+from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
+from galaxia.cli import actors as cli  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from application_layer.server.apps import organize  # noqa: E402
 from galaxia.agents.api import AgentAPIError, Scope  # noqa: E402

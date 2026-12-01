@@ -1,5 +1,5 @@
 """The doorbell, for a writer of events with no log service to write through (DESIGN.md, "Steps 16-21", 3.2): ag's
-datagram (ag/ag_tools/notify.py: its format), sent to each listener bound in the home's ag/listeners/ after a write
+datagram (galaxia/agents/context/notify.py: its format), sent to each listener bound in the home's ag/listeners/ after a write
 commits -- what the agent layer's Listener hears -- where the log service's `follow` tells of what it writes. Until
 step 21, which leaves `follow` alone. Standard library only.
 

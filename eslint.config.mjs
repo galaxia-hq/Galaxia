@@ -60,7 +60,7 @@ export default tseslint.config(
       "apps/*/backend/dist/",
       `${PAGE}/src/core/model/schema.gen.ts`,
       "frontend/packages/ui/src/home/types.gen.ts",
-      "{ag,ag_tests,agent_layer,application_layer,galaxia,tests}/",
+      "{ag,tests/context,agent_layer,application_layer,galaxia,tests}/",
     ],
   },
   {

@@ -117,10 +117,10 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
 def _supervised(where: str, port: int, shift: float) -> subprocess.Popen:
     """The home's supervisor, started here and ended with this process (its standard input this one's pipe), running
     the agent service and the web server on the test's clock as `galaxia start` has them run
-    (application_layer/cli/supervised.py), the web server's end ending everything: the supervisor's process, once the
+    (galaxia/cli/supervised.py), the web server's end ending everything: the supervisor's process, once the
     page answers."""
     from galaxia.core.clients import supervisor as sv
-    from application_layer.cli import supervised
+    from galaxia.cli import supervised
     env = dict(server_env(), **{supervised.STOPS_WITH_PLATFORM: "1"})
     supervisor = sv.start(where, watch_stdin=True, env=env)
     client = sv.connect(where)

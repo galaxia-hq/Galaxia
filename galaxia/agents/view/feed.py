@@ -9,7 +9,7 @@
                the group their writer named, as the doorbell rang them before
     Listener   ag's notifications: a Unix datagram socket in <home>/listeners/, which ag sends
                one JSON message to after each write it commits -- {"gatherer", "what",
-               "properties": {"channel"}, "row"} (ag/ag_tools/notify.py) -- rung on the hub. Under a
+               "properties": {"channel"}, "row"} (galaxia/agents/context/notify.py) -- rung on the hub. Under a
                log service, the writes that are not events' alone (until step 21): a read logged
                ("read"), its counts, a session claimed ("open"), the policy's builds, tasks and
                boundary checks, the context model calls ("llm"); and an older writer's
@@ -107,7 +107,7 @@ class Hub:
         call log, which the home does not show; "list": a change no actor need be read again for -- what
         the home shows besides its actors' data (sessions started here, what the reader hid or saved);
         "file": the group's files changed (the Fallback's) -- told of already, if ag told of a change of
-        it lately, with the channel; else what ag wrote (ag/ag_tools/notify.py's, with its `row`), or "" (the
+        it lately, with the channel; else what ag wrote (galaxia/agents/context/notify.py's, with its `row`), or "" (the
         platform's)."""
         if what == "llm" and self.on_llm:
             self.on_llm()

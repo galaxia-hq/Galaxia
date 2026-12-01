@@ -8,7 +8,7 @@
 import json, os, sys, time
 if sys.argv[1:3] == ["home", "insert"]:
     if os.environ.get("PROBE_REAL_INSERT"):
-        from ag.ag_harness.home.__main__ import main
+        from galaxia.agents.context.home.__main__ import main
         sys.exit(main(sys.argv[2:]))
     print("{}"); sys.exit(0)
 if sys.argv[1:2] == ["home"]:

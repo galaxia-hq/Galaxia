@@ -1,5 +1,5 @@
 """An AGENT'S ASKING to install, update or uninstall an app -- `ag apps install|update|uninstall` run in an agent's shell,
-which says who asks (ag/cli/apps.py: `actor`) -- kept until the user approves or declines it in the platform: an app
+which says who asks (galaxia/cli/apps.py: `actor`) -- kept until the user approves or declines it in the platform: an app
 installed runs its code on the user's computer, unsandboxed, so only the user installs one. The Apps page, and `ag apps`
 run in the user's own terminal (no agent's), install at once as before.
 

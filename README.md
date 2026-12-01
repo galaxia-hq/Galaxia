@@ -49,7 +49,7 @@ frontend/            the front end: one pnpm workspace, at the root (pnpm-worksp
   packages/kit/        the panel kit (galaxia.js, kit.js, kit.css, their types), built into what the server serves at
                        /_galaxia/
 tests/               the Python tests (the front end's own are in its packages)
-ag_tests/            ag's and the harnesses' own tests, a suite of their own: Python, its TypeScript plugins' (ts/),
+tests/context/            ag's and the harnesses' own tests, a suite of their own: Python, its TypeScript plugins' (ts/),
                      the harnesses' recorded fixtures (fixtures/harnesses/)
 ```
 
@@ -84,15 +84,15 @@ Tests:
 
 ```
 cd tests && PYTHONPATH=.. ../.venv/bin/python -m unittest discover -s .   # Python
-cd ag_tests && PYTHONPATH=.. ../.venv/bin/python -m unittest discover -s .   # ag's own (its suite apart)
-node --test --experimental-strip-types --no-warnings ag_tests/ts/*.test.ts  # ag's TypeScript plugins (Node 22)
+cd tests/context && PYTHONPATH=.. ../.venv/bin/python -m unittest discover -s .   # ag's own (its suite apart)
+node --test --experimental-strip-types --no-warnings tests/context/ts/*.test.ts  # ag's TypeScript plugins (Node 22)
 corepack pnpm -r typecheck && corepack pnpm lint && corepack pnpm -r test   # the front end's packages, at the root
 cd frontend/compositor && corepack pnpm e2e                                  # the page's browser tests
 ```
 
 The Python suite runs on homes of its own unless GALAXIA_HOME and AG_HOME name ones in the temporary folder: never your
 `~/.galaxia` nor your `~/.ag`, whatever your shell says (tests/_suite_home); ag's, unless AG_HOME does
-(ag_tests/_suite_home).
+(tests/context/_suite_home).
 
 The platform on a scratch home, never your own `~/.galaxia`. The home's supervisor runs it (galaxia/supervisor/):
 the agent service, which holds its agents' terminals there and starts the context server and the hook servers, and the

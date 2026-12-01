@@ -25,7 +25,7 @@ from typing import Any, Dict, List, Optional, Set, cast
 from galaxia.agents.model import event_types
 
 
-CHANNEL = "p_channel"          # the channel property's column (ag.ag_policies.tools.channel)
+CHANNEL = "p_channel"          # the channel property's column (galaxia.agents.context.policies.tools.channel)
 # A channel's events and reads are found by ifnull(CHANNEL, '') = ?, as ag's indexes on them have it (schema.index):
 # by the bare column, SQLite cannot use them and reads every event of the group.
 

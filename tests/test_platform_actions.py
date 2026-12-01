@@ -67,7 +67,7 @@ class ActionsTest(HomeBase):
 
     def test_a_new_gatherer_s_first_action_waits_for_its_database(self):
         """Kept once the session's first call made its database: tried again till then, the action not held up."""
-        from ag.ag_harness.home import home as ag_home
+        from galaxia.agents.context.home import home as ag_home
         with unittest.mock.patch.object(actions, "AGAIN_SECONDS", 0.05):
             actions.record("fresh", "s1", [actions._event(actions.CHAT_SENT, text="first")])
             until(lambda: False, 0.3)                                               # tried, and again

@@ -20,7 +20,7 @@ sys.path.insert(0, ROOT)
 
 from pydantic import TypeAdapter, ValidationError  # noqa: E402
 
-from ag.ag_harness.store import paths  # noqa: E402
+from galaxia.agents.context.store import paths  # noqa: E402
 from application_layer.server import app, app_host, models, server  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from test_platform import HomeBase  # noqa: E402

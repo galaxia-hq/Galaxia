@@ -150,7 +150,7 @@ class SessionsBase(unittest.TestCase):
         """`group`'s log made, in a home ag's own code writes in -- what the agent layer writes there in its process
         (galaxia/core/log/writer.py: an actor's name, what Chat sent): ag's settings' catalog (its template) in
         config.toml beside the platform's, and the group's database, which ag's first insert sets up."""
-        from ag.ag_harness.home import TEMPLATE
+        from galaxia.agents.context.home import TEMPLATE
         self.catalog = TEMPLATE + "\n"
         path = os.path.join(platform_home.HOME, "config.toml")
         own = open(path).read() if os.path.exists(path) else ""
@@ -1483,7 +1483,7 @@ class GathererTest(SessionsBase):
 
     def setUp(self):
         super().setUp()
-        from ag.ag_harness.home import TEMPLATE
+        from galaxia.agents.context.home import TEMPLATE
         self.catalog = TEMPLATE + "\n"                     # ag's settings' catalog, as config.toml always has it
         self.chat("headless")
 
@@ -1633,7 +1633,7 @@ class EndpointTest(SessionsBase):
         self.assertIn("event: none", none)
 
     def test_a_gatherer_made_from_the_page(self):
-        from ag.ag_harness.home import TEMPLATE
+        from galaxia.agents.context.home import TEMPLATE
         self.catalog = TEMPLATE + "\n"                     # ag's settings' catalog, as config.toml always has it
         self.chat("headless")
         self.assertEqual(self.post("/api/gatherers", {"name": "fresh"}), (200, {"name": "fresh"}))
@@ -1819,11 +1819,11 @@ class EndpointTest(SessionsBase):
     def test_an_app_agent_its_app_told_of_the_user_before_its_first_call_is_closed_from_the_list(self):
         import contextlib
         import io
-        from ag.ag_harness import home as ag_home
-        from ag.ag_harness.home.__main__ import cmd_insert
-        from ag.ag_harness.server import serve
-        from ag.ag_harness.server.__main__ import server_for
-        from ag.ag_harness.store import paths
+        from galaxia.agents.context import home as ag_home
+        from galaxia.agents.context.home.__main__ import cmd_insert
+        from galaxia.agents.context.worker import serve
+        from galaxia.agents.context.worker.__main__ import server_for
+        from galaxia.agents.context.store import paths
         from galaxia_interface.events import context_stream
         was = paths.TRACE_DIR, paths.AG_HOME
         paths.AG_HOME = platform_home.HOME                     # ag writing into the platform's home

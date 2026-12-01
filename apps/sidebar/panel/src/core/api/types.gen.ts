@@ -285,7 +285,7 @@ export interface paths {
     put?: never;
     /**
      * Manage Groups
-     * @description `ag groups` (ag/cli/groups.py): the home's groups read, or changed by name, each change said first -- and only
+     * @description `ag groups` (galaxia/cli/groups.py): the home's groups read, or changed by name, each change said first -- and only
      *     said, `dry_run` (folders/manage.py) -> {said: [lines], done, ...}.
      */
     post: operations["manage_groups_api_groups_manage_post"];

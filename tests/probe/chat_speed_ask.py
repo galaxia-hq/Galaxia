@@ -12,7 +12,7 @@ import json
 import sys
 import time
 
-from ag.ag_harness.home.__main__ import main
+from galaxia.agents.context.home.__main__ import main
 
 how, group, channel, call = sys.argv[1:5]
 now = time.time()

@@ -12,7 +12,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag.ag_harness.store import operations as store  # noqa: E402
+from galaxia.agents.context.store import operations as store  # noqa: E402
 from application_layer.server import app_host, server  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from galaxia.agents.store import log as agent_log

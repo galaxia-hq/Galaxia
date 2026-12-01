@@ -75,7 +75,8 @@ class DeclaredTest(StoreBase):
         made, owners = set(), set()
         for package in PACKAGES:
             for folder, dirs, names in os.walk(os.path.join(ROOT, package)):
-                dirs[:] = [d for d in dirs if d not in ("__pycache__", "static", "vendor")]
+                dirs[:] = [d for d in dirs if d not in ("__pycache__", "static", "vendor")
+                           and os.path.join(folder, d) != os.path.join(ROOT, "galaxia", "agents", "context")]
                 for name in names:
                     path = os.path.join(folder, name)
                     if name.endswith(".py") and os.path.relpath(path, ROOT) != os.path.join("galaxia", "agents", "store", "db.py"):

@@ -1,6 +1,6 @@
 """What the tests that run ag under the platform share: conversations as codex sends them, a scripted Gatherer model
 (ScriptedLLM: tasks of a few turns each, rankings reversed, every call recorded), and a home with ag's server asked
-over stdio (ServerHome). Kept from ag's own tests (its test_core.py, test_server.py: ag_tests/, ag's own suite, apart
+over stdio (ServerHome). Kept from ag's own tests (its test_core.py, test_server.py: tests/context/, ag's own suite, apart
 from the platform's since step 14)."""
 
 import io
@@ -10,11 +10,11 @@ import re
 import tempfile
 import unittest
 
-from ag.ag_harness import home as ag_home
-from ag.ag_harness.server import serve
-from ag.ag_harness.server.__main__ import server_for
-from ag.ag_harness.store import paths
-from ag.ag_interface import LLM
+from galaxia.agents.context import home as ag_home
+from galaxia.agents.context.worker import serve
+from galaxia.agents.context.worker.__main__ import server_for
+from galaxia.agents.context.store import paths
+from galaxia.agents.context.interface import LLM
 from galaxia.agents.harnesses.codex import adaptor as codex
 
 DEV = {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": "instructions"}]}

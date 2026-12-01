@@ -1,5 +1,5 @@
 """An older gatherer's tables -- what ag kept before its hooks recorded it as events -- copied into records once
-(ag/integrations/tools/ag_orchestrator/migrate.py, through ag's server's `old_tables`, `insert` and `migrated`), and the
+(galaxia/agents/context/calls/migrate.py, through ag's server's `old_tables`, `insert` and `migrated`), and the
 platform then reading the records as it read the tables (galaxia/agents/runtime/migrating.py starts the copy)."""
 import asyncio
 import io
@@ -13,12 +13,12 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag.ag_harness import home as ag_home  # noqa: E402
-from ag.ag_harness.server import serve  # noqa: E402
-from ag.ag_harness.server.__main__ import server_for  # noqa: E402
-from ag.ag_harness.store import paths  # noqa: E402
+from galaxia.agents.context import home as ag_home  # noqa: E402
+from galaxia.agents.context.worker import serve  # noqa: E402
+from galaxia.agents.context.worker.__main__ import server_for  # noqa: E402
+from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
-from ag.integrations.tools.ag_orchestrator import migrate  # noqa: E402
+from galaxia.agents.context.calls import migrate  # noqa: E402
 import chat_backend  # noqa: E402
 from galaxia.agents.store import agent_records
 from galaxia.agents.view import home as view_home

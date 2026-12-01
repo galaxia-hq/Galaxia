@@ -1,4 +1,4 @@
-"""What an actor's `ag actors` asks of the list's folders (api/sessions.py's /api/actors/<op>; ag/cli/actors.py),
+"""What an actor's `ag actors` asks of the list's folders (api/sessions.py's /api/actors/<op>; galaxia/cli/actors.py),
 answered by the platform: the folders are its own (DESIGN.md, "Folders out"). Whom the asker can name, and the agent a
 name names for it, are the agent layer's (AgentAPI's `actors_op`: `reach`, `find`); the rest of `ag actors` is the
 agent layer's too, its answers given the folders the actors are in (`answer`).

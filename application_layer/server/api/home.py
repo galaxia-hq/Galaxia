@@ -56,7 +56,7 @@ def folder(srv: Parts, agents: Agents, body: Body) -> Response:
 
 @router.post("/api/groups/manage")
 def manage_groups(srv: Parts, agents: Agents, body: Body) -> Response:
-    """`ag groups` (ag/cli/groups.py): the home's groups read, or changed by name, each change said first -- and only
+    """`ag groups` (galaxia/cli/groups.py): the home's groups read, or changed by name, each change said first -- and only
     said, `dry_run` (folders/manage.py) -> {said: [lines], done, ...}."""
     return answer(manage.answer(agents, body, srv.lists_changed))
 

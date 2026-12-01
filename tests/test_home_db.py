@@ -12,9 +12,9 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ag.ag_harness import Manager  # noqa: E402
-from ag.ag_harness.store import paths  # noqa: E402
-from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
+from galaxia.agents.context.manager import Manager  # noqa: E402
+from galaxia.agents.context.store import paths  # noqa: E402
+from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
 from application_layer.server import app_host  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from galaxia.agents.view import home as view_home
@@ -313,14 +313,14 @@ class MigrationsTest(unittest.TestCase):
         conn.close()
 
     def test_ag_s_start_moves_the_home_database_once(self):
-        from ag.cli import config as cli_config, main as cli
+        from galaxia.cli import config as cli_config, main as cli
         with unittest.mock.patch.object(cli_config, "home", return_value=self.tmp.name), \
                 unittest.mock.patch.object(cli.subprocess, "Popen") as popen:
             cli.migrations(quiet=True)
-        self.assertEqual(popen.call_args.args[0][1:], ["-m", "ag.ag_harness.home", "migrate", "a"])
+        self.assertEqual(popen.call_args.args[0][1:], ["-m", "galaxia.agents.context.home", "migrate", "a"])
 
     def test_the_hooks_migration_names_it_once(self):
-        from ag.integrations.tools.ag_orchestrator import migrate
+        from galaxia.agents.context.calls import migrate
         with unittest.mock.patch.object(migrate, "home", return_value=self.tmp.name):
             self.assertEqual(migrate.groups(), ["a"])
 

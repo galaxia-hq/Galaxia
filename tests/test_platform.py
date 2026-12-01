@@ -16,11 +16,11 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag.ag_harness import Manager  # noqa: E402
-from ag.ag_harness.store import operations as store  # noqa: E402
-from ag.ag_harness.store import paths  # noqa: E402
-from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
-from ag.ag_policies.proactive_context_manager.db import tables  # noqa: E402
+from galaxia.agents.context.manager import Manager  # noqa: E402
+from galaxia.agents.context.store import operations as store  # noqa: E402
+from galaxia.agents.context.store import paths  # noqa: E402
+from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
+from galaxia.agents.context.policies.proactive_context_manager.db import tables  # noqa: E402
 from application_layer.server import livedocs, saved, server  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from galaxia.agents.coordination import actors as coordination
@@ -42,8 +42,8 @@ from scripted import PREAMBLE, ScriptedLLM, agent, conversation, long_turn, user
 from test_platform_store import old_branch_rows  # noqa: E402
 import codex_items  # noqa: E402
 from replies import answered, insert, turn  # noqa: E402
-from ag.integrations.tools.ag_orchestrator import records  # noqa: E402
-from ag.integrations.tools.ag_orchestrator.migrate import shape_of  # noqa: E402
+from galaxia.agents.context.calls import records  # noqa: E402
+from galaxia.agents.context.calls.migrate import shape_of  # noqa: E402
 
 
 class HomeBase(unittest.TestCase):
@@ -712,7 +712,7 @@ class StopTest(HomeBase):
 class CommandTest(HomeBase):
     def waits_for_what_it_starts(self):
         """Every process the test starts from here on -- `ag` starts ag's migrations of the home's
-        gatherers in the background (ag/cli/main.py's `migrations`: `ag home migrate`, writing its log in the home) --
+        gatherers in the background (galaxia/cli/main.py's `migrations`: `ag home migrate`, writing its log in the home) --
         waited for before the home goes: one still writing there as the home is removed fails its removal (Directory
         not empty)."""
         started = []
@@ -754,7 +754,7 @@ class CommandTest(HomeBase):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         with open(os.path.join(root, "pyproject.toml"), "rb") as fh:
             scripts = tomllib.load(fh)["project"]["scripts"]
-        self.assertEqual(scripts, {"galaxia": "application_layer.cli:main", "ag": "ag.cli.main:main"})
+        self.assertEqual(scripts, {"galaxia": "galaxia.cli.platform:main", "ag": "galaxia.cli.main:main"})
 
     def run_platform(self, *args):
         """application_layer.server's main on this home, its server stopped at once: (its exit code, the URLs it opened).

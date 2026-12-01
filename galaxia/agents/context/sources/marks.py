@@ -17,7 +17,7 @@ import json
 import sqlite3
 from typing import Any, Dict, List, Optional, Tuple
 
-from ag.ag_harness.store import operations as store
+from galaxia.agents.context.store import operations as store
 from galaxia.agents.model import event_types
 
 SKIP = (event_types.ENVIRONMENT_UPDATE, event_types.CONTEXT_STREAM)

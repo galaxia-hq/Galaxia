@@ -15,7 +15,7 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ag.ag_harness.store import paths  # noqa: E402
+from galaxia.agents.context.store import paths  # noqa: E402
 from application_layer.server import app_notices  # noqa: E402
 from galaxia.agents.view import placement  # noqa: E402
 from application_layer.server import app_agents, app_host, application_side, own_agents, saved, server, tasks, titles, tool_gateway  # noqa: E402
@@ -866,10 +866,10 @@ class GroupAdminTest(unittest.TestCase):
 
 
 class GroupsCliTest(unittest.TestCase):
-    """ag/cli/groups.py: what it asks the platform, and what it prints."""
+    """galaxia/cli/groups.py: what it asks the platform, and what it prints."""
 
     def run_cli(self, *argv, said=("It is said.",)):
-        from ag.cli import actors as cli_actors, groups as cli
+        from galaxia.cli import actors as cli_actors, groups as cli
         out = []
         with unittest.mock.patch.object(cli_actors, "platform_url", return_value="http://d"), \
                 unittest.mock.patch.object(cli_actors, "ask", return_value={"said": list(said)}) as ask, \

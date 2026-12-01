@@ -24,7 +24,7 @@ W = os.path.dirname(os.path.dirname(HERE))
 
 def merged_home() -> None:
     """(run in the checkout's own Python, as serve's `before`) the home just built made the home's one database."""
-    subprocess.run([sys.executable, "-m", "ag.ag_harness.home", "merge"], check=True, stdout=subprocess.DEVNULL,
+    subprocess.run([sys.executable, "-m", "galaxia.agents.context.home", "merge"], check=True, stdout=subprocess.DEVNULL,
                    env={**os.environ, "AG_HOME": os.environ["AG_HOME"]})
 
 

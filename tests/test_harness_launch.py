@@ -117,7 +117,7 @@ class Home(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         os.environ.pop(stub.VARIABLE, None)
-        from ag.ag_harness.home import TEMPLATE
+        from galaxia.agents.context.home import TEMPLATE
         with open(os.path.join(platform_home.HOME, "config.toml"), "w") as fh:
             fh.write(TEMPLATE + '\n[platform]\nchat = "terminal"\n')
         self.s = sessions.Sessions()
@@ -163,7 +163,7 @@ class RuntimeLaunchTest(Home):
 
     def test_a_launch_it_cannot_do_is_said_in_its_terminal(self):
         with open(os.path.join(platform_home.HOME, "config.toml"), "a") as fh:
-            fh.write('\n[cli.harnesses.claude]\nlauncher = "ag.integrations.harnesses.claude.setup.launch:ClaudeLauncher"\n')
+            fh.write('\n[cli.harnesses.claude]\nlauncher = "galaxia.agents.context.calls.harnesses.claude.setup.launch:ClaudeLauncher"\n')
         sid = self.s.create("g", self.work).id
         self.s.terminal(sid, 100, 30)
         try:
@@ -171,7 +171,7 @@ class RuntimeLaunchTest(Home):
         except AssertionError:
             with open(sessions.log_path(sid)) as fh:
                 raise AssertionError(repr(self.screen(sid))[-2000:] + fh.read()[-3000:])
-        self.assertIn("[cli.harnesses.claude] launcher = 'ag.integrations.harnesses.claude.setup.launch:ClaudeLauncher'",
+        self.assertIn("[cli.harnesses.claude] launcher = 'galaxia.agents.context.calls.harnesses.claude.setup.launch:ClaudeLauncher'",
                       self.screen(sid))
         self.assertEqual(self.ran(), [])
         with open(sessions.log_path(sid)) as fh:
@@ -225,7 +225,7 @@ class StubTest(Home):
 
     def test_ag_in_a_terminal_too(self):
         """`ag claude` takes the one launch path: under the stub, the stand-in is what it would exec."""
-        from ag.cli import main
+        from galaxia.cli import main
         import contextlib
         import io
         out, err = io.StringIO(), io.StringIO()

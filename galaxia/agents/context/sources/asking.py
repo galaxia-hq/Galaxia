@@ -297,9 +297,9 @@ class Asker:
 def insert(manager, conn, group: str, source: found.Source, events: List[dict],
            log: Callable[[str, str], None]) -> int:
     """A source's events stored in the gatherer (module doc): how many were newly stored."""
-    from ag.ag_interface import Event
-    from ag.ag_harness.store import operations as store
-    from ag.ag_harness.store.notify import notify
+    from galaxia.agents.context.interface import Event
+    from galaxia.agents.context.store import operations as store
+    from galaxia.agents.context.store.notify import notify
     types = {t.name: t for t in store.event_types(conn)}
     stored, last = 0, None
     for e in events:

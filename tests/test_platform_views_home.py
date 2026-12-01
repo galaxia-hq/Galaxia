@@ -14,9 +14,9 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ag.ag_harness import Manager  # noqa: E402
-from ag.ag_harness.store import paths  # noqa: E402
-from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
+from galaxia.agents.context.manager import Manager  # noqa: E402
+from galaxia.agents.context.store import paths  # noqa: E402
+from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
 from application_layer.server import app_host, hiding, saved, seen, server, tasks, titles  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402

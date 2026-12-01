@@ -1,6 +1,6 @@
 """Actors talking to one another and the gatherer agent (galaxia/agents/coordination/, and the view's actors.py): the envelope a
 message goes in, the gatherer agent's role and instructions as its sessions are run with them, what `ag actors` asks
-(ag/cli/actors.py) and how the platform answers -- each message typed to its receiver as Chat sends one, here to the
+(galaxia/cli/actors.py) and how the platform answers -- each message typed to its receiver as Chat sends one, here to the
 fake ag of test_platform_sessions -- and the watches that tell an actor when another's turn is over. The gatherer's
 actors are given by the test (`agents`), as the view would read them; one test reads them from a real gatherer."""
 import dataclasses
@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.base import Box  # noqa: E402
-from ag.cli import actors as cli  # noqa: E402
+from galaxia.cli import actors as cli  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from application_layer.server import application_side, livedocs, saved, server, tasks, tool_gateway  # noqa: E402
 from galaxia.agents.coordination import groups
@@ -96,7 +96,7 @@ class EnvelopeTest(unittest.TestCase):
             self.assertEqual(js, getattr(crew_messages, name).pattern, name)
 
     def test_the_policy_shows_no_envelope_to_the_other_actors(self):
-        from ag.ag_policies.proactive_context_manager.config import ProactiveContextManagerConfig
+        from galaxia.agents.context.policies.proactive_context_manager.config import ProactiveContextManagerConfig
         openings = ProactiveContextManagerConfig().unshared_openings
         for text in (crew_messages.envelope({"kind": "coordinator", "id": "c", "over": "g/F"}, "x"),
                      crew_messages.envelope({"kind": "actor", "id": "a", "name": None}, "x"),
@@ -148,7 +148,7 @@ class InstructionsTest(unittest.TestCase):
             self.assertEqual(scopes.instructions("t1"), "Coordinate t1.")       # read anew: no restart
 
     def test_every_actor_is_told_of_the_others_and_of_the_gatherer_agent(self):
-        from ag.ag_policies.proactive_context_manager.config import ProactiveContextManagerConfig
+        from galaxia.agents.context.policies.proactive_context_manager.config import ProactiveContextManagerConfig
         guide = ProactiveContextManagerConfig().gatherer_guide
         self.assertIn("`ag actors`", guide)
         self.assertIn('ag actors send coordinator --with <the other actor\'s id>', guide)

@@ -11,18 +11,18 @@
  * (setup.ts takes it from the plugin's `gatherer` option or AG_GATHERER)
  * is the gatherer instead, each opencode session a channel in it.
  *
- * One model call goes through routing (ag/integrations/tools/ag_orchestrator/call_ag.ts) with
+ * One model call goes through routing (galaxia/agents/context/calls/call_ag.ts) with
  * opencode's adaptor (adaptor/adaptor.ts, or the one given), to the context
- * manager's server, one per opencode process (ag/integrations/tools/ag_connection/ag_client.ts),
+ * manager's server, one per opencode process (galaxia/agents/context/client/ag_client.ts),
  * configured by the context manager's home (~/.ag, or AG_HOME). Its stderr goes
  * to <home>/logs/opencode_server.log.
  */
 
-import { AgClient } from "../../../../ag/integrations/tools/ag_connection/ag_client.ts";
-import { type Preamble, type Requester, answered_ag, call_ag, called } from "../../../../ag/integrations/tools/ag_orchestrator/call_ag.ts";
+import { AgClient } from "../../context/client/ag_client.ts";
+import { type Preamble, type Requester, answered_ag, call_ag, called } from "../../context/calls/call_ag.ts";
 import type { Message } from "./to_events.ts";
-import { type Adaptor, CHANNEL } from "../../../../ag/integrations/tools/ag_orchestrator/adaptor.ts";
-import { Measurements, n } from "../../../../ag/integrations/tools/ag_orchestrator/measured.ts";
+import { type Adaptor, CHANNEL } from "../../context/calls/adaptor.ts";
+import { Measurements, n } from "../../context/calls/measured.ts";
 import { OpencodeAdaptor } from "./adaptor.ts";
 
 /** opencode's own limit for a call with this model (its `limit`): the window less the output it reserves; null if unknown. */

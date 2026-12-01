@@ -27,7 +27,7 @@ NOT_TEMPORARY = "GALAXIA_TESTS_NOT_TEMPORARY"
 GALAXIA, AG = "GALAXIA_HOME", "AG_HOME"
 #: The modules that read a home as they are imported: imported before the guard, they would keep the home it moves the
 #: suite off.
-READ_AS_IMPORTED = ("galaxia.core.home", "ag.ag_harness.store.paths")
+READ_AS_IMPORTED = ("galaxia.core.home", "galaxia.agents.context.store.paths")
 
 
 def temporary(path: str) -> bool:

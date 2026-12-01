@@ -1,7 +1,7 @@
 """What the platform makes of the antigravity harness's events: Antigravity's CLI (agy) on its Gemini API route, its
 calls and results drawn, its notes and command labels, what it asks answered by its own dialog. The shapes are agy
 1.4.12's, from a live run, trimmed. ag's own tests of the harness (harness_kit's reading, its adaptor, its hook) are
-ag's own suite's (ag_tests/test_antigravity.py)."""
+ag's own suite's (tests/context/test_antigravity.py)."""
 
 import json
 import os
@@ -15,7 +15,7 @@ from galaxia.agents.harnesses.launching import LaunchError  # noqa: E402
 from galaxia.agents.harnesses.agy.adaptor import AntigravityAdaptor  # noqa: E402
 from galaxia.agents.harnesses.agy.adaptor import ag_message  # noqa: E402
 from galaxia.agents.harnesses.agy.launcher import instructions_of, session_args  # noqa: E402
-from ag.integrations.tools.hook_server.trace import response_of, streamed_of  # noqa: E402
+from galaxia.agents.context.hook_server.trace import response_of, streamed_of  # noqa: E402
 
 AGY = harnesses.get("antigravity")
 CONVERSATION = "73dbf702-17a8-4782-a076-b522c70d64ff"

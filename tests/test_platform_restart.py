@@ -100,7 +100,7 @@ class RestartTest(unittest.TestCase):
     def test_the_restart_finishes_when_its_caller_is_killed_with_the_old_platform(self):
         port = free_port()
         old = self.platform(port)
-        caller = subprocess.Popen([sys.executable, "-m", "application_layer.cli", "restart", "--home", self.home],
+        caller = subprocess.Popen([sys.executable, "-m", "galaxia.cli.platform", "restart", "--home", self.home],
                                   cwd=REPO, env={**os.environ, "PYTHONPATH": REPO, "GALAXIA_AGENT_API": "in-process",
                                                  "GALAXIA_APPS_INDEX": ""},   # as restart() has it: no first run's apps
                                   stdin=subprocess.DEVNULL,
@@ -161,7 +161,7 @@ class RestartTest(unittest.TestCase):
     def test_what_ties_a_process_to_an_actor_is_what_the_agent_layer_sets(self):
         """The names galaxia.agents.api gives the application (environment.py) are those the runtime sets in each agent's
         environment and ag's commands read."""
-        from ag.cli import actors
+        from galaxia.cli import actors
         from galaxia.agents.api import environment
         from galaxia.agents.runtime import sessions
         from galaxia.agents.model.agent import Agent

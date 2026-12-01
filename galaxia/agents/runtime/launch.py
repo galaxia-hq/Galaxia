@@ -67,9 +67,9 @@ HOOKED = tuple(sorted({v for h in registry.load().values() for v in h.hooked_env
 #: What tells the agent service its supervisor (galaxia/core/clients/supervisor.py's OWN): its token is its own, never an
 #: agent's (nor its lifeline: an agent's `galaxia start` is no process of the supervisor's).
 SUPERVISOR_OWN = ("GALAXIA_SUPERVISOR", "GALAXIA_SUPERVISOR_TOKEN", "GALAXIA_SUPERVISOR_PID")
-OWN_AG = ("-P", "-m", "ag.cli")
+OWN_AG = ("-P", "-m", "galaxia.cli")
 #: The context code's command line (`home_command`): ag's home, on this Python, with no working directory on its path.
-HOME = ("-P", "-m", "ag.ag_harness.home")
+HOME = ("-P", "-m", "galaxia.agents.context.home")
 _OWN: Dict[str, Optional[Dict[str, str]]] = {}      # this Python -> its own ag (`own_ag`), asked once
 _OWN_ASKED = threading.Lock()
 _SAID: set = set()                                  # what was said of which ag runs (`_say_once`)
@@ -77,7 +77,7 @@ _SAID: set = set()                                  # what was said of which ag 
 # since step 16: ag is one of its packages) with its version.
 _FIND_AG = """import importlib.metadata as m, importlib.util as u, json, os
 try:
-    s = u.find_spec("ag.cli")
+    s = u.find_spec("galaxia.cli")
 except ImportError:
     s = None
 d = (m.packages_distributions().get("ag") or [""])[0]
@@ -173,7 +173,7 @@ def _another_ag(folder: str, own: str) -> bool:
     """Whether a folder of PYTHONPATH holds an ag other than this Python's own (`own`: its package's folder), which an
     agent's ag would import before it: a checkout of one (its `ag` or `harness_kit` package) -- not the one this
     Python's own ag is from (Galaxia's checkout, installed editable, which the daemon's PYTHONPATH names) -- or the
-    modules an ag gives an agent's own Python (its ag/cli/pylib: agapps), which would come before those of this ag (ag
+    modules an ag gives an agent's own Python (its galaxia/cli/pylib: agapps), which would come before those of this ag (ag
     puts its own last)."""
     if os.path.realpath(os.path.join(folder, "ag")) == os.path.realpath(own):
         return False

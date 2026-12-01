@@ -22,13 +22,13 @@ import warnings
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import ag.ag_harness.home.__main__ as home_module  # noqa: E402
-from ag.ag_harness.home.__main__ import main as home_main  # noqa: E402
-from ag.ag_harness.store import operations as store  # noqa: E402
-from ag.ag_harness.store import paths  # noqa: E402
-from ag.cli import apps as apps_cli  # noqa: E402
+import galaxia.agents.context.home.__main__ as home_module  # noqa: E402
+from galaxia.agents.context.home.__main__ import main as home_main  # noqa: E402
+from galaxia.agents.context.store import operations as store  # noqa: E402
+from galaxia.agents.context.store import paths  # noqa: E402
+from galaxia.cli import apps as apps_cli  # noqa: E402
 from galaxia.agents.harnesses.launching import PYLIB  # noqa: E402
-from ag.cli.pylib import agapps  # noqa: E402
+from galaxia.cli.pylib import agapps  # noqa: E402
 from application_layer.installer import finding, installing  # noqa: E402
 from application_layer.server import access, app_host, app_settings, server, task_links, tasks, tool_gateway  # noqa: E402
 from application_layer.server.apps import calls as app_calls, capabilities as app_capabilities, pane  # noqa: E402
@@ -1032,7 +1032,7 @@ class GatewayServedTest(GatewayBase):
     @unittest.skipUnless(shutil.which("python3", path="/usr/bin"), "no system python3")
     def test_agapps_is_imported_by_name_in_a_python_of_its_own(self):
         """As an agent's script imports it: by its name, in the system's Python -- not ag's -- with ag's PYLIB on
-        PYTHONPATH (ag/cli/main.py), loading nothing of ag's."""
+        PYTHONPATH (galaxia/cli/main.py), loading nothing of ag's."""
         script = ("import agapps, sys\n"
                   "print(agapps.app('notes').add(text='from a script'))\n"
                   "ours = ('ag', 'application_layer', 'agent_layer', 'galaxia', 'harness_kit')\n"
@@ -1045,7 +1045,7 @@ class GatewayServedTest(GatewayBase):
         self.assertEqual((done.returncode, done.stdout.split()), (0, ["kept", "standalone"]), done.stderr)
 
     def test_what_agapps_makes_of_a_result_s_parts(self):
-        from ag.cli import actors
+        from galaxia.cli import actors
         self.assertEqual(agapps.ACTOR_VARS, actors.ACTOR_VARS)                    # who asks: as `ag actors` says
         self.assertEqual(agapps._part({"type": "text", "text": '{"a": [1]}'}), {"a": [1]})         # JSON, parsed
         self.assertEqual(agapps._part({"type": "text", "text": "[not json"}), "[not json")

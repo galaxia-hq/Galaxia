@@ -18,9 +18,9 @@ from typing import Any, Callable, Dict, List, Optional
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from ag.ag_harness import home as ag_home  # noqa: E402
-from ag.ag_harness.store import paths  # noqa: E402
-from ag.cli import config as cli_config  # noqa: E402
+from galaxia.agents.context import home as ag_home  # noqa: E402
+from galaxia.agents.context.store import paths  # noqa: E402
+from galaxia.cli import config as cli_config  # noqa: E402
 from galaxia.agents.context.settings import agents as agent_settings  # noqa: E402
 from galaxia.agents.context.settings import context as group_settings  # noqa: E402
 from galaxia.agents.context.sources import found  # noqa: E402
@@ -179,14 +179,14 @@ def OLD_entries(home: str) -> Optional[Dict[str, dict]]:         # harnesses/lau
 
 
 class OLD_cli:
-    class ConfigError(Exception):                                # ag/cli/config.py's own, before the one class
+    class ConfigError(Exception):                                # galaxia/cli/config.py's own, before the one class
         pass
 
 
 OLD_CliConfigError = OLD_cli.ConfigError
 
 
-def OLD_cli_read(p: str) -> Dict[str, Any]:                      # ag/cli/config.py's `_read`
+def OLD_cli_read(p: str) -> Dict[str, Any]:                      # galaxia/cli/config.py's `_read`
     if not os.path.exists(p):
         return {}
     with open(p, "rb") as fh:
@@ -196,7 +196,7 @@ def OLD_cli_read(p: str) -> Dict[str, Any]:                      # ag/cli/config
             raise OLD_CliConfigError(f"{p}: {exc}") from exc
 
 
-def OLD_cli_load(p: str) -> Dict[str, Any]:                      # ag/cli/config.py's `load`, its file made already
+def OLD_cli_load(p: str) -> Dict[str, Any]:                      # galaxia/cli/config.py's `load`, its file made already
     cli = OLD_cli_read(p).get("cli") or {}
     if not isinstance(cli, dict):
         raise OLD_CliConfigError(f"{p}: [cli] is not a table")
@@ -249,7 +249,7 @@ def OLD_view(path: str) -> Dict[str, Any]:                       # runtime/confi
     return out
 
 
-class OLD_Home:                                                  # ag/ag_harness/home's Home: its reads
+class OLD_Home:                                                  # galaxia/agents/context/home's Home: its reads
     def __init__(self, root):
         self.root, self.config_path = root, os.path.join(root, "config.toml")
 
@@ -706,8 +706,8 @@ class WritesTest(unittest.TestCase):
 
 
 MINE = '''
-from ag.ag_interface.policy import Context, Policy
-from ag.ag_policies.proactive_context_manager.events import EVENT_TYPES
+from galaxia.agents.context.interface.policy import Context, Policy
+from galaxia.agents.context.policies.proactive_context_manager.events import EVENT_TYPES
 
 
 class Everything(Policy):
@@ -761,7 +761,7 @@ class OneErrorTest(unittest.TestCase):
 
     def test_one_not_written(self):
         """And the log's NotWritten one class: core's writer's and ag's store's are writes.py's (three before)."""
-        from ag.ag_harness.store import log as ag_log
+        from galaxia.agents.context.store import log as ag_log
         from galaxia.core.log import writer, writes
         self.assertIs(writer.NotWritten, writes.NotWritten)
         self.assertIs(ag_log.NotWritten, writes.NotWritten)

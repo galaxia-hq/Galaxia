@@ -35,8 +35,8 @@ class LongSession(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import long_session
-        from ag.ag_harness import home as ag_home
-        from ag.ag_harness.store import paths
+        from galaxia.agents.context import home as ag_home
+        from galaxia.agents.context.store import paths
         from galaxia.agents.api import where
         cls.tmp = tempfile.mkdtemp(prefix="chat-long-")
         home = os.path.join(cls.tmp, "made")

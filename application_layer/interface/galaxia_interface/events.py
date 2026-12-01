@@ -1,5 +1,5 @@
 """The events an app inserts for agents to see: ag's two outside types, in the payload shapes ag's policies read
-(ag.ag_policies.proactive_context_manager.events; ag.ag_interface.Poller's doc: "Return environment_update or
+(galaxia.agents.context.policies.proactive_context_manager.events; galaxia.agents.context.interface.Poller's doc: "Return environment_update or
 context_stream events when they fit, so that existing policies already know how to show them").
 
     context_stream(stream, author, text)        a message from a stream: the policy shows it at its place in the

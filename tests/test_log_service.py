@@ -39,7 +39,7 @@ class AgThroughTheServiceTest(ServiceBase):
 
     def setUp(self):
         super().setUp()
-        from ag.ag_harness.store import paths
+        from galaxia.agents.context.store import paths
         ag = os.path.join(self.home, "ag")
         patches = [mock.patch.dict(os.environ, {log_client.ENV: self.path}),
                    mock.patch.object(paths, "AG_HOME", ag), mock.patch.object(paths, "TRACE_DIR",
@@ -47,18 +47,18 @@ class AgThroughTheServiceTest(ServiceBase):
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
-        from ag.ag_harness.store import schema
+        from galaxia.agents.context.store import schema
         self.addCleanup(schema.release)
 
     def manager(self):
-        from ag.ag_harness.home import home as ag_home
+        from galaxia.agents.context.home import home as ag_home
         m = ag_home(os.path.join(self.home, "ag")).manager("g")
         m.init("g")
         return m
 
     def test_a_request_s_events_in_one_request_and_no_doorbell_for_them(self):
-        from ag.ag_harness import manager as ag_manager
-        from ag.ag_harness.server import Server
+        from galaxia.agents.context import manager as ag_manager
+        from galaxia.agents.context.worker import Server
         m = self.manager()
         rung, asked = [], []
         real = log_client.Client.call
@@ -85,7 +85,7 @@ class AgThroughTheServiceTest(ServiceBase):
             self.assertIn("p_channel", query.columns(conn, "_reads"))               # declared on each table
 
     def test_its_rewrite_while_the_service_is_down_is_an_error_built_from_nothing(self):
-        from ag.ag_harness.server import Server
+        from galaxia.agents.context.worker import Server
         m = self.manager()
         server = Server(lambda g: m)
         self._stop()

@@ -1,5 +1,5 @@
 """How a harness is started with the context manager set up in it: the ONE launch path, for an agent the runtime starts
-(galaxia/agents/runtime/launch.py) and for `ag <harness>` in a terminal (ag/cli/main.py) alike.
+(galaxia/agents/runtime/launch.py) and for `ag <harness>` in a terminal (galaxia/cli/main.py) alike.
 
     launch(name, run, home)       the harness `name`'s class (the registry's `instance`: a built-in one by its name, a
                                   harness of the user's own by its `class`; the stub's launcher in its place where
@@ -42,9 +42,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 #: The folder that holds galaxia/ and ag/ (the checkout, or site-packages): what a launch's own processes need on
 #: their PYTHONPATH, and what a TypeScript adaptor's path and an old class path are relative to.
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-#: The modules an agent's own Python imports (ag/cli/pylib: agapps, the apps from a script), on PYTHONPATH in every
+#: The modules an agent's own Python imports (galaxia/cli/pylib: agapps, the apps from a script), on PYTHONPATH in every
 #: session started -- after what PYTHONPATH already holds, so nothing of the agent's project is shadowed.
-PYLIB = os.path.join(REPO, "ag", "cli", "pylib")
+PYLIB = os.path.join(REPO, "galaxia", "cli", "pylib")
 #: Keys of a harness's section no longer read: a built-in harness's launcher and adaptor come from its class, by its
 #: name (before step 17 config.toml named their modules).
 GONE = ("launcher", "adaptor")
@@ -266,9 +266,9 @@ def contract(home: str, group: Optional[str], policy: Optional[str] = None, poll
     """What a run takes, as the home says (ag's `contract`, in this process): the policy, its event types, the outputs
     of each poller and the properties each sets, where the pollers come from, the model. LaunchError for a policy or
     poller the home does not know."""
-    from ag.ag_harness.home import ConfigError, home as ag_home
-    from ag.ag_harness.home.__main__ import contract as asked
-    from ag.ag_harness.store import paths
+    from galaxia.agents.context.home import ConfigError, home as ag_home
+    from galaxia.agents.context.home.__main__ import contract as asked
+    from galaxia.agents.context.store import paths
     with paths.at(home):
         try:
             return asked(ag_home(home), group, policy, list(pollers), none)
@@ -367,8 +367,8 @@ def claim(home: str, group: str, session: str, pid: int) -> Optional[str]:
     open (another terminal, the platform's agent mid-turn): then LaunchError. The platform's agent between its turns
     yields: it is stopped, and the session taken over (what is said of it, returned). Where a process cannot be told
     (no /proc: macOS), nothing is recorded."""
-    from ag.ag_harness.store import operations, paths, schema
-    from ag.ag_harness.store.notify import notify
+    from galaxia.agents.context.store import operations, paths, schema
+    from galaxia.agents.context.store.notify import notify
     from galaxia.utils.processes.recorded import identity
     process = identity(pid)
     if process is None:
@@ -467,7 +467,7 @@ def describe(name: str, home: str, entry: Optional[Dict[str, Any]] = None) -> Li
 
 def template_section(h: Harness) -> str:
     """A built-in harness's section of config.toml, its defaults written out, each with its note: as `ag` first writes
-    [cli] (ag/cli/config.py)."""
+    [cli] (galaxia/cli/config.py)."""
     def value(v):
         if isinstance(v, bool):
             return "true" if v else "false"

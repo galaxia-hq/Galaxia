@@ -1,10 +1,10 @@
 """The context manager as Claude Code's hook. Claude Code has no hook that can replace what it sends
-its model; the hook server (ag/integrations/tools/hook_server/hook_server.py) gives it one, and calls
+its model; the hook server (galaxia/agents/context/hook_server/hook_server.py) gives it one, and calls
 this on every request Claude Code sends its ANTHROPIC_BASE_URL; its class's launch sets that up (launch.py), and names this hook (`hook`), which its hook server runs. It is given a request -- anything
 with `method`, `path`, `label`, `headers` and `body` -- and returns the request body with the context
 manager's context as its `messages`, or None to leave the request as it is.
 
-    python -m ag.integrations.tools.hook_server.hook_server --hook galaxia.agents.harnesses.claude.hook:ClaudeContextManager [--option cwd=DIR ...]
+    python -m galaxia.agents.context.hook_server.hook_server --hook galaxia.agents.harnesses.claude.hook:ClaudeContextManager [--option cwd=DIR ...]
 
 What it decides, Claude Code's own:
 
@@ -72,7 +72,7 @@ tokens); an upstream that cannot count is not asked again.
 What each of the session's tool calls did to files is not this hook's (step 20): the file activity app
 (apps/file_activity/) finds it on disk from the answers and results this hook records, and records it.
 
-Its record (ag/integrations/tools/ag_orchestrator/session_files.py). From each call of a session on, Claude Code's
+Its record (galaxia/agents/context/calls/session_files.py). From each call of a session on, Claude Code's
 own record of it (<its config folder>/projects/<dir>/<session>.jsonl; the folder as the launcher put it in the URL,
 `/c/`) is followed as it is written, and what it says that no call carries -- a message typed while it works, a
 question answered or dismissed in its terminal, Esc, a call given up on, a background task's end -- recorded as events
@@ -146,14 +146,14 @@ from galaxia.agents.harnesses.claude.transcript import (AGENT_HEADER, COMPACTION
                                                         is_subagent, is_web_search, recap_at, request_class, session_of,
                                                         suggestion_at)
 from galaxia.agents.harnesses import registry
-from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients
-from ag.integrations.tools.ag_orchestrator.adaptor import load_adaptor
-from ag.integrations.tools.ag_connection.ag_client import AgClient
-from ag.integrations.tools.ag_orchestrator.adaptor import CHANNEL, Adaptor
-from ag.integrations.tools.hook_server.hook_server import Answer
-from ag.integrations.tools.ag_orchestrator.call_ag import (HUNG_UP, call_ag, keep_stored, preamble_of,
+from galaxia.agents.context.calls.ag_clients import AgClients
+from galaxia.agents.context.calls.adaptor import load_adaptor
+from galaxia.agents.context.client.ag_client import AgClient
+from galaxia.agents.context.calls.adaptor import CHANNEL, Adaptor
+from galaxia.agents.context.hook_server.hook_server import Answer
+from galaxia.agents.context.calls.call_ag import (HUNG_UP, call_ag, keep_stored, preamble_of,
                                                           report_withdrawn)
-from ag.integrations.tools.ag_orchestrator.proxy_hook import ProxyHook
+from galaxia.agents.context.calls.proxy_hook import ProxyHook
 from . import adaptor as back
 from .adaptor import ClaudeAdaptor
 from .adaptor import COUNTED, TAIL, Continuity
@@ -357,7 +357,7 @@ class Counter:
         task.add_done_callback(self.tasks.discard)
 
     async def count_call(self, request, client, group, properties, body, messages, sent, out) -> None:
-        from ag.integrations.tools.ag_orchestrator.adaptor import CHANNEL
+        from galaxia.agents.context.calls.adaptor import CHANNEL
         ch = self.channel(group, properties.get(CHANNEL, ""))
         async with ch.lock:
             try:
@@ -405,7 +405,7 @@ class Counter:
 
     async def preamble(self, session, request, ch: Channel, base: dict, placeholder: int, found: dict) -> None:
         """The system prompt's and the tools' counts, once per version (named as preamble_of names them)."""
-        from ag.integrations.tools.ag_orchestrator.call_ag import preamble_of
+        from galaxia.agents.context.calls.call_ag import preamble_of
         parts = {p["name"]: p["text"] for p in preamble_of({"system": base.get("system"), "tools": base.get("tools")})}
         sha = hashlib.sha256(json.dumps(parts, sort_keys=True).encode("utf-8")).hexdigest()
         if not parts or sha in ch.preambles:

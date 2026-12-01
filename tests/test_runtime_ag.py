@@ -39,7 +39,7 @@ sys.exit(7)
 
 def decoys(top: str) -> dict:
     """Another ag in every place one may be found: an `ag` on the PATH (bin/), a checkout of one (checkout/: its `ag`
-    and `harness_kit` packages, `ag.cli` saying it ran), and the modules it gives an agent's Python
+    and `harness_kit` packages, `galaxia.cli` saying it ran), and the modules it gives an agent's Python
     (checkout/ag/cli/pylib: agapps)."""
     bin_dir, checkout = os.path.join(top, "bin"), os.path.join(top, "checkout")
     pylib = os.path.join(checkout, "ag", "cli", "pylib")
@@ -48,8 +48,8 @@ def decoys(top: str) -> dict:
     with open(os.path.join(bin_dir, "ag"), "w") as fh:
         fh.write(DECOY)
     os.chmod(os.path.join(bin_dir, "ag"), 0o755)
-    for path, text in (("ag/__init__.py", ""), ("ag/cli/__init__.py", ""), ("ag/cli/__main__.py", DECOY_MAIN),
-                       ("ag/cli/main.py", DECOY_MAIN), ("harness_kit/__init__.py", ""), ("ag/cli/pylib/agapps.py", "")):
+    for path, text in (("ag/__init__.py", ""), ("galaxia/cli/__init__.py", ""), ("galaxia/cli/__main__.py", DECOY_MAIN),
+                       ("galaxia/cli/main.py", DECOY_MAIN), ("harness_kit/__init__.py", ""), ("galaxia/cli/pylib/agapps.py", "")):
         with open(os.path.join(checkout, path), "w") as fh:
             fh.write(text)
     return {"bin": bin_dir, "checkout": checkout, "pylib": pylib, "log": os.path.join(top, "decoy.log")}
@@ -84,7 +84,7 @@ class OwnAgBase(unittest.TestCase):
 
     def usage(self) -> str:
         """What this Python's own ag says for `ag --help`, as its installation has it (nothing of the decoys)."""
-        done = subprocess.run([sys.executable, "-E", "-P", "-m", "ag.cli", "--help"], capture_output=True, text=True,
+        done = subprocess.run([sys.executable, "-E", "-P", "-m", "galaxia.cli", "--help"], capture_output=True, text=True,
                               timeout=60, cwd=self.tmp.name)
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout
@@ -109,7 +109,7 @@ class OwnAgTest(OwnAgBase):
         decoy first on the PATH never runs. An agent's own process is its harness, launched by its class: no ag
         before it either."""
         command = launch.home_command()
-        self.assertEqual(command, [sys.executable, "-P", "-m", "ag.ag_harness.home"])
+        self.assertEqual(command, [sys.executable, "-P", "-m", "galaxia.agents.context.home"])
         done = subprocess.run([*command, "path"], capture_output=True, text=True, timeout=60,
                               cwd=self.decoy["checkout"], env=launch.agent_env())
         self.assertEqual((done.returncode, done.stdout.strip()), (0, home.HOME), done.stderr)
@@ -152,10 +152,10 @@ class OwnAgTest(OwnAgBase):
     def test_its_script_is_written_again_where_it_is_not_this_python_s(self):
         path = os.path.join(launch.ag_folder(), "ag")
         with open(path, "w") as fh:
-            fh.write("#!/bin/sh\nexec /another/python -m ag.cli \"$@\"\n")
+            fh.write("#!/bin/sh\nexec /another/python -m galaxia.cli \"$@\"\n")
         launch.agent_env()
         with open(path) as fh:
-            self.assertIn(f"exec {sys.executable} -P -m ag.cli", fh.read())
+            self.assertIn(f"exec {sys.executable} -P -m galaxia.cli", fh.read())
         self.assertTrue(os.access(path, os.X_OK))
 
     def test_with_no_ag_of_its_own_an_agent_s_is_the_path_s(self):

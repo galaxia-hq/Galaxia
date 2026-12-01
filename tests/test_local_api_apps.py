@@ -202,7 +202,7 @@ class InsertTest(HomeBase):
                    types=[EventTypeSpec("x.z", [PropertySpec("instance")])])
 
     def test_written_where_the_agent_layer_keeps_to_whatever_ag_s_paths_said(self):
-        from ag.ag_harness.store import paths
+        from galaxia.agents.context.store import paths
         elsewhere = os.path.join(self.tmp.name, "elsewhere")
         with unittest.mock.patch.object(paths, "TRACE_DIR", os.path.join(elsewhere, "gatherers")), \
                 unittest.mock.patch.object(paths, "AG_HOME", elsewhere):
@@ -230,7 +230,7 @@ class InsertTest(HomeBase):
 
     def test_nothing_of_ag_s_database_is_held_between_inserts(self):
         from galaxia.core.log import writer
-        from ag.ag_harness.store import schema
+        from galaxia.agents.context.store import schema
         insert("g", [{"type": "x.y", "payload": {}}])
         opened = []
         done = threading.Event()

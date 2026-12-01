@@ -1,5 +1,5 @@
 """Gemini's own counts of Antigravity's calls (galaxia/agents/harnesses/agy/hook.py, on the
-shared counter, ag/integrations/tools/ag_orchestrator/counting.py), against a stand-in for Gemini's
+shared counter, galaxia/agents/context/calls/counting.py), against a stand-in for Gemini's
 models/<model>:countTokens whose every count is known: each part costs what its content says, and 2 more; a thought
 signature costs nothing to it, though the call itself is charged a token per 8 of its characters (`own_count`), as
 Gemini's calls are charged for them; a function response is refused without its call right before it, and a function call
@@ -26,7 +26,7 @@ from galaxia.agents.harnesses.agy.adaptor import ag_message  # noqa: E402
 from galaxia.agents.harnesses.agy import hook as agy_ag  # noqa: E402
 from galaxia.agents.harnesses.agy import hook as counting  # noqa: E402
 from galaxia.agents.harnesses.agy.hook import Counter, signature_chars  # noqa: E402
-from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients  # noqa: E402
+from galaxia.agents.context.calls.ag_clients import AgClients  # noqa: E402
 
 MODEL = "gemini-4-argon"
 PATH = f"/v1beta/models/{MODEL}:streamGenerateContent"

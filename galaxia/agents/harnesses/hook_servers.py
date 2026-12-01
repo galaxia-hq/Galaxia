@@ -1,6 +1,6 @@
 """The hook servers a harness's launch starts (Claude Code's, codex's, agy's: a harness class's `hook`): ag's hook
-server (ag/integrations/tools/hook_server/hook_server.py) running the harness's hook, `python -m
-ag.integrations.tools.hook_server.hook_server --hook <its hook> --port P --upstream U`, each relaying to one upstream,
+server (galaxia/agents/context/hook_server/hook_server.py) running the harness's hook, `python -m
+galaxia.agents.context.hook_server.hook_server --hook <its hook> --port P --upstream U`, each relaying to one upstream,
 detached so that it outlives the run that started it and later runs share it: one per harness kind and upstream, on
 the first free port from the harness's `port` setting.
 
@@ -32,7 +32,7 @@ from .launching import REPO, LaunchError
 from galaxia.utils.processes import running
 
 #: What a hook server runs: ag's, given the harness's hook.
-SERVER = "ag.integrations.tools.hook_server.hook_server"
+SERVER = "galaxia.agents.context.hook_server.hook_server"
 RECORD_ENV = "GALAXIA_HOOK_RECORD"     # a supervised hook server's record: it writes its pid there as it starts
 
 

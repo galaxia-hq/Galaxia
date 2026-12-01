@@ -55,7 +55,7 @@ def merge_lab() -> None:
     """The home built and pointed at (`build`'s), nothing serving it yet: group LAB added, its Codex actor put in its
     folder LAB_FOLDER, and every group's database made the home's one by ag's own merge (`ag home merge`), which then
     lists each group's actors as those of its group, and lets them move between groups."""
-    from ag.ag_harness.home.__main__ import main as ag_home
+    from galaxia.agents.context.home.__main__ import main as ag_home
     from application_layer.server.folders import in_groups as folders
     homes.add_group(LAB, LAB_ACTORS, LAB_CWD)
     folders.file(LAB, [LAB_ACTORS[1][0]], folders.make(LAB, LAB_FOLDER))   # (the folders copied in once merged)

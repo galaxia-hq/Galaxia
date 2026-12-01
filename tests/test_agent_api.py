@@ -403,7 +403,7 @@ class AnswersTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import tempfile
-        from ag.ag_harness.store import paths as ag_paths
+        from galaxia.agents.context.store import paths as ag_paths
         from application_layer.testing import home as homes
         from galaxia.core import home as paths
         cls.tmp = tempfile.TemporaryDirectory()
@@ -414,8 +414,8 @@ class AnswersTest(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        from ag.ag_harness import home as ag_home
-        from ag.ag_harness.store import paths as ag_paths
+        from galaxia.agents.context import home as ag_home
+        from galaxia.agents.context.store import paths as ag_paths
         from galaxia.core import home as paths
         ag_paths.TRACE_DIR, ag_paths.AG_HOME = cls.saved[:2]
         paths.point_at(cls.saved[2])

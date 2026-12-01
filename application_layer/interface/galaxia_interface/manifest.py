@@ -63,7 +63,7 @@ NAME = re.compile(_DEFS["app_name"]["pattern"])
 PART = re.compile(_DEFS["part"]["pattern"])
 #: The longest a tool's name may be as agents see it (<app>_<tool>): the Messages API's and MCP clients' limit.
 TOOL_NAME_MAX = 64
-#: A property's name, as ag's (ag.ag_interface.event.PROPERTY_NAME).
+#: A property's name, as ag's (galaxia.agents.context.interface.event.PROPERTY_NAME).
 PROPERTY_NAME = re.compile(_DEFS["property_name"]["pattern"])
 #: The protocol version a manifest's `galaxia` names: "<major>.<minor>".
 GALAXIA_VERSION = re.compile(r"^(\d+)\.(\d+)$")
