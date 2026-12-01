@@ -53,7 +53,6 @@ GroupMerged), the application then bringing its own records along. The changes t
 `split`, `make`, `merge_plan`, `merge`, `alone` -- are a `Groups`'s, made with the application's side handed in
 (`Groups(application)`); the rest -- `start_alone`, `runs_under`, `settled` -- this module's own."""
 import functools
-import os
 import re
 import secrets
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple, TypeVar, cast
@@ -64,6 +63,7 @@ from galaxia.agents.store import groups as store_groups
 from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.store import merged as merges
 from galaxia.agents.store import db as store
+from galaxia.agents.context.settings import context as group_settings
 from galaxia.core import home
 from galaxia.agents.model import event_types
 from galaxia.agents.model.group import ALONE  # noqa: F401 - an agent on its own's group of one
@@ -159,12 +159,10 @@ APP = "app:"                    # an app's instance among the items a change tak
 
 def _settings_from(group: str, made: str) -> None:
     """The new group `made` given `group`'s settings (its gatherer.toml: policy, pollers, options), as `own` makes one
-    in it. Left with ag's defaults when that file can't be read or written."""
+    in it -- copied by the settings (context.py's `make_group_from`). Left with ag's defaults when that file can't be
+    read or written."""
     try:
-        with open(os.path.join(home.group_dir(group), "gatherer.toml"), encoding="utf-8") as fh:
-            text = fh.read()
-        with open(os.path.join(home.group_dir(made), "gatherer.toml"), "w", encoding="utf-8") as fh:
-            fh.write(text.replace(f"The gatherer {group}:", f"The gatherer {made}:", 1))
+        group_settings.make_group_from(home.group_dir(group), home.group_dir(made), group, made)
     except OSError:
         pass
 

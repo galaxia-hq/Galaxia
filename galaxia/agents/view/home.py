@@ -27,13 +27,13 @@ once, at the end (records.py's `wire`).
 taking its members of it.
 """
 
-import os
 from dataclasses import dataclass
 import sqlite3
 import time
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from galaxia.agents import harnesses
+from galaxia.agents.context.settings import context as group_settings
 from galaxia.agents.coordination import scopes
 from galaxia.agents.model import status as status_words
 from galaxia.agents.model.errors import NotFound, Refused
@@ -77,21 +77,12 @@ def agents(registry, known, app_record_types: Sequence[str] = (), given: Given =
 
 def _made(group: str) -> Optional[float]:
     """When the gatherer's config was written: when it was made, for one no session has run in yet."""
-    try:
-        return os.path.getmtime(os.path.join(paths.group_dir(group), "gatherer.toml"))
-    except OSError:
-        return None
+    return group_settings.group_made(paths.group_dir(group))
 
 
 def _policy(group: str) -> Optional[str]:
-    try:
-        with open(os.path.join(paths.group_dir(group), "gatherer.toml"), encoding="utf-8") as fh:
-            for line in fh:
-                if line.strip().startswith("policy"):
-                    return line.split("=", 1)[1].strip().strip('"')
-    except OSError:
-        pass
-    return None
+    """The policy the group's settings name, as the settings read them (context.py's `group_policy_named`)."""
+    return group_settings.group_policy_named(paths.group_dir(group))
 
 
 def _hook_servers() -> List[dict]:

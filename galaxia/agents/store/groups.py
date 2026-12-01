@@ -29,6 +29,7 @@ import sqlite3
 import threading
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple, cast
 
+from galaxia.agents.context.settings import context as group_settings
 from galaxia.agents.store import merged as merges
 from galaxia.core import home as paths
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
@@ -162,8 +163,9 @@ def group_names(every: bool = False) -> List[str]:
     if not os.path.isdir(root):
         return []
     gone: Set[str] = set() if every else set(merges.stored())
-    return sorted(n for n in os.listdir(root)                 # a database, or a config: made, no session yet
-                  if n not in gone and any(os.path.exists(os.path.join(root, n, f)) for f in ("context.db", "gatherer.toml")))
+    return sorted(n for n in os.listdir(root)                 # a database, or settings (asked of the settings): made,
+                  if n not in gone and (os.path.exists(os.path.join(root, n, "context.db"))   # no session yet
+                                        or group_settings.group_exists(os.path.join(root, n))))
 
 
 #: Held while a change of groups is made (coordination/groups.py's `_whole`): ag's records, the apps moved, the platform's own rows -- half a second,

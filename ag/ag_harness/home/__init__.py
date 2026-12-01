@@ -1,9 +1,11 @@
 """The context manager's home, `~/.ag` (AG_HOME moves it): every policy and
 poller it knows, and each group's choice of them.
 
-    ~/.ag/config.toml               this home's settings: [policies] and [pollers] (read
+    ~/.ag/config.toml               this home's settings: [policies] and [pollers] (used
                                     here: the catalog, the default policy, the LLM the
-                                    policies call) and [cli] (ag's; ignored here)
+                                    policies call) and [cli] (ag's; ignored here) -- this
+                                    file and each gatherer.toml read, parsed and written by
+                                    the settings alone (galaxia/agents/context/settings/)
     ~/.ag/plugins/                  your Python files, with your policies and pollers
     ~/.ag/gatherers/<name>/             one directory per group:
         gatherer.toml                       its policy, that policy's options, its pollers
@@ -56,16 +58,15 @@ same database, so that is refused -- start a new group.
 import importlib
 import importlib.util
 import inspect
-import json
 import os
-import re
 import sys
 import threading
-import tomllib
-from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
 from ag.ag_tools.notify import LISTENERS
+from galaxia.agents.context import settings
+from galaxia.agents.context.settings import context as group_settings
+from galaxia.agents.context.settings import files as settings_files
 
 from ..store import paths
 
@@ -150,77 +151,27 @@ default = ["file_changes"]              # the pollers a new gatherer gets, whate
 '''
 
 
-class ConfigError(ValueError):
-    """A policy or poller that cannot be resolved or built, or a group
-    config that asks for something not allowed."""
-
-
-@dataclass
-class PolicySpec:
-    name: str
-    file: Optional[str] = None
-    module: Optional[str] = None
-    cls: Optional[str] = None
-    options: Dict[str, Any] = field(default_factory=dict)
-
-    @property
-    def origin(self) -> str:
-        return f"{self.file or self.module}:{self.cls}"
-
-
-@dataclass
-class PollerSpec:
-    name: str
-    file: Optional[str] = None
-    module: Optional[str] = None
-    cls: Optional[str] = None
-    args: Dict[str, Any] = field(default_factory=dict)
-
-    @property
-    def origin(self) -> str:
-        return f"{self.file or self.module}:{self.cls}"
-
-
-@dataclass
-class GroupConfig:
-    name: str
-    policy: str
-    pollers: List[str]
-    options: Dict[str, Any]
-    path: str
-
-
-# ---------------------------------------------------------------- writing TOML (the little we need)
-
-def _value(v) -> str:
-    if isinstance(v, bool):
-        return "true" if v else "false"
-    if isinstance(v, (int, float)):
-        return repr(v)
-    if isinstance(v, str):
-        return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
-    if isinstance(v, (list, tuple)):
-        return "[" + ", ".join(_value(x) for x in v) + "]"
-    if isinstance(v, dict):
-        return "{ " + ", ".join(f"{k} = {_value(x)}" for k, x in v.items()) + " }"
-    raise ConfigError(f"cannot write {v!r} to TOML")
-
-
-def group_toml(cfg: GroupConfig) -> str:
-    lines = [f"# The gatherer {cfg.name}: its policy (fixed once it has been read), and its",
-             "# pollers (change them any time). Made from ~/.ag/config.toml.",
-             f"policy = {_value(cfg.policy)}", f"pollers = {_value(cfg.pollers)}", "", "[options]",
-             "# this gatherer's overrides of the policy's options"]
-    lines += [f"{k} = {_value(v)}" for k, v in cfg.options.items()]
-    return "\n".join(lines) + "\n"
-
+#: The settings' error (galaxia/agents/context/settings/errors.py: one for ag's home, ag's command and the agent layer):
+#: a policy or poller that cannot be resolved or built, or a group config that asks for something not allowed.
+ConfigError = settings.ConfigError
+#: A policy, a poller and a group's config as the settings read them (galaxia/agents/context/settings/context.py).
+PolicySpec = settings.PolicyEntry
+PollerSpec = settings.PollerEntry
+GroupConfig = settings.GroupSettings
+#: Writing TOML (the little we need), and a group's file: the settings' (text.py, context.py).
+_value = group_settings.toml_value
+group_toml = group_settings.group_toml
+set_keys = settings.set_keys
+set_table_keys = group_settings.set_table_keys
+group_file = settings.group_file
+write_whole = settings_files.write_whole
 
 # ---------------------------------------------------------------- the home
 
 #: Models of a coding agent's CLI, run on its login: CLIClient's (ag/ag_tools/llm/cli_client.py).
-CLI_MODELS = ("claude-code", "codex")
+CLI_MODELS = settings.CLI_MODELS
 #: [policies.llm]'s own keys; any other is offered to the LLM's constructor.
-LLM_KEYS = ("model", "api_base", "key_env", "url", "class", "file", "module", "log_prompts")
+LLM_KEYS = settings.LLM_KEYS
 #: [policies.llm]'s settings, as the docs list them: (key, for which models, default, what it
 #: does, the environment variable that overrides it).
 LLM_SETTINGS = (
@@ -253,75 +204,15 @@ LAYOUT = """\
     ├── hook_servers/<port>.log     each proxy's output
     └── llm/                        one JSON file per LLM call the policies make"""
 
-_HEADER = re.compile(r"^\s*\[\s*([^\]]+?)\s*\]\s*(#.*)?$")
-
-
-def set_keys(lines: List[str], table: str, values: Dict[str, Optional[str]]) -> List[str]:
-    """`lines` of a TOML file with keys of `[table]` set to strings (None: as it
-    is; "": the key's line removed), touching nothing else: a key's line keeps
-    its comment, a new key goes after the table's header (or its last key), and
-    a missing table is added after its parent's keys, or at the end."""
-    lines = list(lines)
-    headers = [(i, m.group(1)) for i, l in enumerate(lines) for m in [_HEADER.match(l)] if m]
-    start = next((i for i, name in headers if name == table), None)
-    if start is None:
-        if not any(v for v in values.values()):
-            return lines
-        parent = table.rsplit(".", 1)[0]
-        at = next((i for i, name in headers if name == parent), None)
-        if at is None:
-            pos = len(lines)
-        else:
-            pos = next((i for i, _ in headers if i > at), len(lines))
-            while pos > at + 1 and not lines[pos - 1].strip():
-                pos -= 1
-        lines[pos:pos] = ["", f"[{table}]"]
-        start = pos + 1
-    for key, value in values.items():
-        if value is None:
-            continue
-        end = next((i for i, _ in _headers_after(lines, start)), len(lines))
-        pattern = re.compile(rf"^(\s*{re.escape(key)}\s*=\s*)(\"(?:[^\"\\]|\\.)*\"|'[^']*'|[^#\s]*)(\s*#.*)?$")
-        found = next((i for i in range(start + 1, end) if pattern.match(lines[i])), None)
-        if value == "":
-            if found is not None:
-                del lines[found]
-            continue
-        quoted = json.dumps(value)
-        if found is not None:
-            m = pattern.match(lines[found])
-            line, comment = m.group(1) + quoted, (m.group(3) or "").strip()
-            if comment:                                          # the comment where it was, if it fits
-                line += " " * max(1, m.start(3) + len(m.group(3)) - len(m.group(3).lstrip()) - len(line)) + comment
-            lines[found] = line
-        else:
-            keys = [i for i in range(start + 1, end) if re.match(r"^\s*[A-Za-z0-9_-]+\s*=", lines[i])]
-            lines.insert((keys[-1] if keys else start) + 1, f"{key} = {quoted}")
-    return lines
-
-
-def write_whole(path: str, text: str) -> None:
-    """Write `path` so that a reader finds the old file or the new one, never part of it: another
-    thread (the server's lanes) or process may be reading it as it is made."""
-    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    os.replace(tmp, path)
-
-
-def _headers_after(lines: List[str], start: int):
-    return ((i, m.group(1)) for i in range(start + 1, len(lines)) for m in [_HEADER.match(lines[i])] if m)
-
-
-
 class Home:
     """The registry and the gatherers under one home directory."""
 
     def __init__(self, root: Optional[str] = None):
         self.root = os.path.abspath(os.path.expanduser(root or paths.AG_HOME))
-        self.config_path = os.path.join(self.root, "config.toml")
+        self.config_path = settings.config_file(self.root)
         self.plugins = os.path.join(self.root, "plugins")
-        self._loaded: Tuple[float, dict] = (-1.0, {})
+        self._loaded = group_settings.config_cached(self.config_path)   # its parse, read again when it changes
+        self._model: Optional[Tuple[dict, settings.ModelSettings]] = None   # [policies.llm] typed, of that parse
         self._modules: Dict[str, Any] = {}
         self._lock = threading.RLock()                    # the server's lanes share the home: its loads
 
@@ -331,86 +222,54 @@ class Home:
         """The home, its plugins directory, and a config.toml listing every
         policy and poller this clone ships, if there is none."""
         os.makedirs(self.plugins, exist_ok=True)
-        if not os.path.exists(self.config_path):
-            write_whole(self.config_path, TEMPLATE)
+        group_settings.make_config(self.config_path, TEMPLATE)
 
     def config(self) -> dict:
-        """config.toml, parsed; re-read when it changes."""
+        """config.toml, parsed (by the settings: galaxia/agents/context/settings/); re-read when it changes."""
         self.ensure()
-        mtime = os.path.getmtime(self.config_path)
-        if mtime != self._loaded[0]:
-            with open(self.config_path, "rb") as fh:
-                try:
-                    self._loaded = (mtime, tomllib.load(fh))
-                except tomllib.TOMLDecodeError as exc:
-                    raise ConfigError(f"{self.config_path}: {exc}") from exc
-        return self._loaded[1]
+        return self._loaded.read()
 
-    # ---- the file's sections
+    # ---- the file's sections: the settings' reads of them (context.py), typed
 
     def _section(self, kind: str) -> dict:
-        section = self.config().get(kind) or {}
-        if not isinstance(section, dict):
-            raise ConfigError(f"[{kind}] is not a table")
-        return section
+        return group_settings.section(self.config(), kind)
 
     def _available(self, kind: str) -> dict:
         """[<kind>.available]: the catalog."""
-        available = self._section(kind).get("available") or {}
-        if not isinstance(available, dict):
-            raise ConfigError(f"[{kind}.available] is not a table")
-        return available
+        return group_settings.available(self.config(), kind)
+
+    def model_settings(self) -> settings.ModelSettings:
+        """[policies.llm]: the context model's settings -- made again when config.toml was read again (`config`'s parse
+        a new one), else the ones made of it already: an LLM's build asks them a few times."""
+        cfg = self.config()
+        made = self._model
+        if made is not None and made[0] is cfg:
+            return made[1]
+        got = group_settings.model(cfg)
+        self._model = (cfg, got)
+        return got
 
     def _llm_config(self) -> dict:
-        return self._section("policies").get("llm") or {}
+        return self.model_settings().table
 
-    @staticmethod
-    def _where(entry: dict, what: str) -> Tuple[Optional[str], Optional[str], Optional[str]]:
-        """(file, module, class) of a catalog entry: `class = "module:Class"`,
-        or `file` (in plugins/) or `module` with `class = "Class"`."""
-        cls, file, module = entry.get("class"), entry.get("file"), entry.get("module")
-        if not isinstance(cls, str) or not cls:
-            raise ConfigError(f"{what} names no `class`")
-        if not file and not module:
-            module, _, cls = cls.partition(":")
-            if not cls:
-                raise ConfigError(f"{what}: `class` is \"module:Class\" (or give `file`/`module`)")
-        return file, module, cls
+    _where = staticmethod(group_settings.class_of)
 
     def policies(self) -> Dict[str, PolicySpec]:
         """Every policy the catalog names ([policies.available]): nothing else
         is known -- the harness knows no policy of its own."""
-        found = {}
-        for name, entry in self._available("policies").items():
-            if not isinstance(entry, dict):
-                raise ConfigError(f"[policies.available.{name}] is not a table")
-            if "pollers" in entry:
-                raise ConfigError(f"[policies.available.{name}] names pollers: a policy has none; "
-                                  f"a gatherer's are [pollers] default, --poller, or its gatherer.toml")
-            file, module, cls = self._where(entry, f"[policies.available.{name}]")
-            found[name] = PolicySpec(name, file=file, module=module, cls=cls, options=dict(entry.get("options") or {}))
-        return found
+        return group_settings.policies(self.config())
 
     def pollers(self) -> Dict[str, PollerSpec]:
         """Every poller the catalog names ([pollers.available]): names alone since step 20 (module doc) -- what a
         group's `pollers` may list; nothing of them is loaded or built."""
-        found = {}
-        for name, entry in self._available("pollers").items():
-            if not isinstance(entry, dict):
-                raise ConfigError(f"[pollers.available.{name}] is not a table")
-            found[name] = PollerSpec(name, file=entry.get("file"), module=entry.get("module"), cls=entry.get("class"),
-                                     args=dict(entry.get("args") or {}))
-        return found
+        return group_settings.pollers(self.config())
 
     def default_pollers(self) -> List[str]:
         """[pollers] default: the pollers a new gatherer gets, whatever its policy."""
-        names = self._section("pollers").get("default") or []
-        if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
-            raise ConfigError("[pollers] default is not a list of poller names")
-        return list(names)
+        return group_settings.default_pollers(self.config())
 
     def default_policy(self) -> str:
-        return str(self._section("policies").get("default") or "proactive_context_manager")
+        return group_settings.default_policy(self.config())
 
     # ---- loading classes
 
@@ -459,9 +318,9 @@ class Home:
         CLIClient for a coding agent's CLI (claude-code/..., codex/...), else
         LiteLLMClient."""
         from ag.ag_tools.llm import CLIClient, LiteLLMClient
-        cfg = self._llm_config()
-        if cfg.get("class"):
-            return self._load(*self._where(cfg, "[policies.llm]"), "[policies.llm]")
+        cfg = self.model_settings()
+        if cfg.own_class:
+            return self._load(*self._where(cfg.table, "[policies.llm]"), "[policies.llm]")
         return CLIClient if self.model().partition("/")[0] in CLI_MODELS else LiteLLMClient
 
     def llm(self):
@@ -473,15 +332,15 @@ class Home:
         Raises:
             ConfigError: the class cannot be loaded or built.
         """
-        cfg = self._llm_config()
+        cfg = self.model_settings()
         base = self.api_base()
-        key_env = str(cfg.get("key_env") or ("LITELLM_KEY" if cfg.get("url") else ""))   # url: api_base's other name
+        key_env = cfg.key_env                                # url: api_base's other name (LITELLM_KEY)
         key = os.environ.get("AG_LLM_KEY") or (os.environ.get(key_env) if key_env else None)
         if base and not key:
             key = "sk-local"                                 # a server of our own may want some key
-        offered = {k: v for k, v in cfg.items() if k not in LLM_KEYS}
+        offered = cfg.offered
         offered.update(api_base=base, api_key=key, log_dir=os.path.join(self.root, "logs", "llm"),
-                       log_prompts=bool(cfg.get("log_prompts")), listeners=os.path.join(self.root, LISTENERS),
+                       log_prompts=cfg.log_prompts, listeners=os.path.join(self.root, LISTENERS),
                        home=self.root)
         cls = self.llm_class()
         try:
@@ -497,19 +356,18 @@ class Home:
         """The server every call goes to, or None for the provider's own API. A
         `url` (a Responses API endpoint, ".../v1/responses") is taken as its
         base."""
-        cfg = self._llm_config()
-        return self.api_base_of(os.environ.get("AG_LLM_URL") or cfg.get("api_base") or cfg.get("url"))
+        return self.api_base_of(os.environ.get("AG_LLM_URL") or self.model_settings().api_base)
 
     def model(self) -> str:
         """The model the policies call: AG_LLM_MODEL, else [policies.llm] model; "" when
         neither is set -- there is no default, and every call then fails (logged)."""
-        return os.environ.get("AG_LLM_MODEL") or str(self._llm_config().get("model") or "")
+        return os.environ.get("AG_LLM_MODEL") or self.model_settings().model
 
     def llm_problem(self) -> str:
         """Why the context model's LLM cannot run in this Python, or "": a codex/ model
         needs OpenAI's Codex SDK (openai_codex) importable here."""
         model = self.model()
-        if self._llm_config().get("class") or model.partition("/")[0] != "codex":
+        if self.model_settings().own_class or model.partition("/")[0] != "codex":
             return ""
         if importlib.util.find_spec("openai_codex") is None:
             return (f"the Gatherer's model {model} runs through OpenAI's Codex SDK, which is not installed "
@@ -528,22 +386,14 @@ class Home:
             ConfigError: the file would not parse after the change.
         """
         self.ensure()
-        with open(self.config_path, encoding="utf-8") as fh:
-            lines = fh.read().splitlines()
         old = self._llm_config()
         if old.get("url") and api_base is None and not old.get("api_base"):
             api_base = str(self.api_base_of(old["url"]) or "")
         values = {"model": model, "api_base": api_base, "key_env": key_env}
         if old.get("url"):
             values["url"] = ""
-        text = "\n".join(set_keys(lines, "policies.llm", values)) + "\n"
-        try:
-            tomllib.loads(text)
-        except tomllib.TOMLDecodeError as exc:
-            raise ConfigError(f"{self.config_path}: not written, it would not parse: {exc}") from exc
-        with open(self.config_path, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        self._loaded = (-1.0, {})
+        group_settings.set_llm_keys(self.config_path, values)     # ConfigError where it would not parse: not written
+        self._loaded.forget()
         return dict(self._llm_config())
 
     @staticmethod
@@ -583,13 +433,13 @@ class Home:
     # ---- gatherers
 
     def group_path(self, group: str) -> str:
-        return os.path.join(paths.group_dir(group), "gatherer.toml")
+        return settings.group_file(paths.group_dir(group))
 
     def group(self, group: str, create: bool = True) -> GroupConfig:
         """The group's config: gatherer.toml, made from the defaults the
         first time."""
         path = self.group_path(group)
-        if not os.path.exists(path):
+        if not settings_files.exists(path):
             if not create:
                 raise ConfigError(f"gatherer {group}: no {path}")
             policy = self.default_policy()
@@ -597,17 +447,10 @@ class Home:
             if spec is None:
                 raise ConfigError(f"[policies] default = {policy!r} is not a known policy")
             self.write_group(GroupConfig(group, policy, self.default_pollers(), {}, path))
-        with open(path, "rb") as fh:
-            try:
-                data = tomllib.load(fh)
-            except tomllib.TOMLDecodeError as exc:
-                raise ConfigError(f"{path}: {exc}") from exc
-        return GroupConfig(group, str(data.get("policy") or self.default_policy()),
-                             list(data.get("pollers") or []), dict(data.get("options") or {}), path)
+        return group_settings.group(path, group, self.default_policy)
 
     def write_group(self, cfg: GroupConfig) -> None:
-        os.makedirs(os.path.dirname(cfg.path), exist_ok=True)
-        write_whole(cfg.path, group_toml(cfg))
+        group_settings.write_group(cfg)
 
     def new_group(self, group: str, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
                      force: bool = False, none: bool = False) -> str:
@@ -615,7 +458,7 @@ class Home:
         [pollers] default (`none`: no pollers) -> its path. ConfigError: it exists (unless `force`), or names a policy
         or a poller the home does not know."""
         path = self.group_path(group)
-        if os.path.exists(path) and not force:
+        if settings_files.exists(path) and not force:
             raise ConfigError(f"{path} exists (--force to replace it)")
         policy = policy or self.default_policy()
         if self.policies().get(policy) is None:

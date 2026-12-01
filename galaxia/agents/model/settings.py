@@ -1,0 +1,84 @@
+"""The agent layer's settings (DESIGN.md, "Step 20c": settings read in one place; 3.11): what the home's config.toml says
+of the agents and their harnesses, as values -- read and parsed by the settings module alone
+(galaxia/agents/context/settings/), which makes these of the file's sections. The context's own settings (a group's
+policy, the policies, the context model) are its types there. Standard library only, no I/O.
+
+Named as step 21's home move will name the sections; until then each is read from today's keys (the settings module's
+KEYS, the one place that maps them):
+
+    AgentSettings     [platform] (step 21: [agents]): `trust_folders` -- an agent's terminal starts with its folder
+                      trusted, unless false -- and `chat`, what a message opens for an agent with no terminal open
+                      (the runtime's CHAT_MODES; anything else: the runtime's default)
+    StartSettings     [cli] (step 21: [start]): `group`, the group `galaxia <harness>` files a run into when none is
+                      named (today's key `gatherer`; "." one per session)
+    HarnessSection    [cli.harnesses.<name>] (step 21: [harnesses.<name>]): one harness's section as written -- its
+                      launcher's options and, for a harness of the user's own, its class -- over which the harness's
+                      class's shipped defaults apply (launching.py's `settings`)
+"""
+
+from dataclasses import dataclass
+from typing import Any, Dict, Mapping, Optional, cast
+
+#: The group a run files into when the settings name none (ag's DEFAULT_GROUP).
+DEFAULT_GROUP = "default"
+#: The keys of a harness's section that name a class of the user's own: `class = "module:Class"` or "file.py:Class"
+#: (relative to the home), or `file = "file.py"` with `class = "Class"`.
+OWN_CLASS = ("class", "file")
+
+
+@dataclass(frozen=True)
+class AgentSettings:
+    """[platform]'s settings the runtime reads (module doc). `chat` is the value as written where it is text, else
+    None: the runtime takes it where it is one of its modes."""
+    trust_folders: bool = True
+    chat: Optional[str] = None
+
+    @classmethod
+    def of(cls, table: object) -> "AgentSettings":
+        """Of [platform] as parsed (anything: a section that is not a table says nothing)."""
+        if not isinstance(table, dict):
+            return cls()
+        section = cast(Dict[str, Any], table)
+        chat = section.get("chat")
+        return cls(trust_folders=section.get("trust_folders") is not False, chat=chat if isinstance(chat, str) else None)
+
+
+@dataclass(frozen=True)
+class StartSettings:
+    """[cli]'s own settings (module doc). `group` is the value as written (TOML may hold any type there), else
+    DEFAULT_GROUP."""
+    group: object = DEFAULT_GROUP
+
+
+@dataclass(frozen=True)
+class HarnessSection:
+    """One harness's section of the settings, as written (module doc): `entry` its keys and values, the launcher's
+    options and the user's own class (OWN_CLASS) -- what the harness's launch and its describe are given."""
+    name: str
+    entry: Mapping[str, Any]
+
+    @property
+    def own_class(self) -> str:
+        """What its OWN_CLASS keys name, as "module:Class" or "file.py:Class"; "" for none."""
+        named = str(self.entry.get("class") or "")
+        if named and self.entry.get("file"):
+            return f"{self.entry['file']}:{named}"
+        return named
+
+    @property
+    def env(self) -> Dict[str, Any]:
+        """Its `env` table, {} where it has none (or not a table)."""
+        given = self.entry.get("env")
+        return cast(Dict[str, Any], given) if isinstance(given, dict) else {}
+
+    def over(self, defaults: Mapping[str, Any]) -> Dict[str, Any]:
+        """Its options over a harness's shipped defaults (its class's `defaults`): what its launch is given -- without
+        what names its class (OWN_CLASS); a `command` of one word made a list of it."""
+        out: Dict[str, Any] = {**defaults, **{k: v for k, v in self.entry.items() if k not in OWN_CLASS}}
+        if isinstance(out.get("command"), str):
+            out["command"] = [out["command"]]
+        return out
+
+    def as_dict(self) -> Dict[str, Any]:
+        """The section as a dict of its own (the launch's and the harness classes' form)."""
+        return dict(self.entry)

@@ -1,6 +1,6 @@
 """History: events, event, transcript, read, group_events, tasks, find, picked_events, image, build, complete,
 save_for_harness (DESIGN.md, "AgentAPI"): the reads of a group's log, each the view's (galaxia/agents/view/); ag asked
-to build an agent's history (context/builds.py); the group's model asked of a prompt as a job (runtime/jobs.py); and
+to build an agent's history (runtime/builds.py); the group's model asked of a prompt as a job (runtime/jobs.py); and
 what it made saved where a harness reads it (runtime/saves.py). How the History view lays a group's history out, and
 what it gives the model, are Chat's (apps/chat/backend/src/history/).
 
@@ -11,7 +11,7 @@ reads a shape of the page's that is not a call's, a transitional call answers it
 import contextlib
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from galaxia.agents.context import builds
+from galaxia.agents.runtime import builds
 from galaxia.agents.runtime import jobs, saves
 from galaxia.agents.view import events as view_events, files, group as group_view, parts, tasks as view_tasks
 

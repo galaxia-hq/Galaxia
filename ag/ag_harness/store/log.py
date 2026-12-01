@@ -14,13 +14,14 @@ import sqlite3
 from typing import Optional
 
 from galaxia.core.clients import log as client
+from galaxia.core.log import writes
 from galaxia.core.log.schema import OutdatedDatabase
 
 LogDown = client.LogDown
 
 
-class NotWritten(RuntimeError):
-    """The log service refused the write, in its own words."""
+#: The log service refused the write, in its own words: the log's one NotWritten (galaxia/core/log/writes.py's).
+NotWritten = writes.NotWritten
 
 
 def service() -> Optional[client.Client]:

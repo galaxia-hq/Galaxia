@@ -54,6 +54,7 @@ import sys
 
 from ag.ag_interface import EventType, Property, property_column
 from ..store import paths, schema
+from galaxia.agents.context.settings import context as group_settings
 from . import CLI_MODELS, ConfigError, home
 
 
@@ -100,7 +101,7 @@ def group_stats(group: str) -> dict:
 def cmd_groups(h) -> int:
     """Every gatherer in the home, newest activity first."""
     root = paths.TRACE_DIR
-    names = sorted(n for n in os.listdir(root) if os.path.isfile(os.path.join(root, n, "gatherer.toml"))) \
+    names = sorted(n for n in os.listdir(root) if group_settings.group_is_file(os.path.join(root, n))) \
         if os.path.isdir(root) else []
     if not names:
         print(f"no gatherers in {root}")

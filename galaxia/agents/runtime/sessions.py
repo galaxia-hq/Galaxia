@@ -130,6 +130,7 @@ from galaxia.agents.runtime.launch import (ACTOR_VAR, PLATFORM_VAR, PARENT_SESSI
 from galaxia.agents.store import db as store
 from galaxia.core import home
 from galaxia.core import home as own
+from galaxia.agents.context.settings import agents as home_settings   # the settings, read anew at each call
 from galaxia.utils.processes import recorded
 from galaxia.utils.terminal import ptys
 from galaxia.agents.model.group import ALONE  # noqa: F401 - an agent on its own's group of one
@@ -335,21 +336,16 @@ def available(environ: Optional[Dict[str, str]] = None) -> List[str]:
     """The harnesses a new session can run on here, of HARNESSES: those ag's config.toml has an entry for
     ([cli.harnesses.<name>]; every one, before ag first wrote its [cli]) whose command is on the PATH --
     the agent's, or the one the entry's own env sets."""
-    try:
-        import tomllib
-        with open(os.path.join(home.HOME, "config.toml"), "rb") as fh:
-            cli = tomllib.load(fh).get("cli")
-    except FileNotFoundError:
-        cli = None
-    except (OSError, ValueError):                 # unreadable, or not TOML: ag runs none
+    sections = home_settings.listed(home.HOME, HARNESSES)
+    if sections is None:                          # unreadable, or not TOML: ag runs none
         return []
-    entries = {name: {} for name in HARNESSES} if not isinstance(cli, dict) else cli.get("harnesses")
     path = agent_env(environ).get("PATH")
     found = []
     for name in HARNESSES:
-        entry = entries.get(name) if isinstance(entries, dict) else None
-        if not isinstance(entry, dict):
+        section = sections.get(name)
+        if section is None:
             continue
+        entry = section.entry
         command = entry.get("command") or [name]
         command = [command] if isinstance(command, str) else command
         given: Any = entry.get("env")
@@ -367,13 +363,7 @@ def chat_mode() -> str:
     "headless" where there are no terminals (TERMINALS)."""
     if not TERMINALS:
         return "headless"
-    try:
-        import tomllib
-        with open(os.path.join(home.HOME, "config.toml"), "rb") as fh:
-            platform = tomllib.load(fh).get("platform")
-    except (OSError, ValueError):
-        return "terminal"
-    mode = platform.get("chat") if isinstance(platform, dict) else None
+    mode = home_settings.agents(home.HOME).chat
     return mode if mode in CHAT_MODES else "terminal"
 
 

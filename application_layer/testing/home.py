@@ -87,13 +87,11 @@ def build(home: str, group: str = GATHERER, actors: Sequence[Actor] = ACTORS, cw
     os.makedirs(home)
     point_at(home)
     _store(group, actors, cwd)
-    from ag.ag_harness.home import set_keys             # a model set, as `ag model` sets it: else the page opens
-    cfg = os.path.join(paths.AG_HOME, "config.toml")    # its settings by itself, to ask for one -- its CLIs never
-    with open(cfg, encoding="utf-8") as fh:             # found (NO_MODEL_CLI), so no test reaches a real model
-        lines = fh.read().splitlines()
-    with open(cfg, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(set_keys(lines, "policies.llm", {
-            "model": "claude-code/sonnet", "claude_command": NO_MODEL_CLI, "codex_command": NO_MODEL_CLI})) + "\n")
+    # A model set, as `ag model` sets it (else the page opens its settings by itself, to ask for one) -- its CLIs never
+    # found (NO_MODEL_CLI), so no test reaches a real model; written by the agent layer's settings, through ag's home.
+    from ag.ag_harness import home as ag_home
+    ag_home.set_table_keys(ag_home.Home(paths.AG_HOME).config_path, "policies.llm", {
+        "model": "claude-code/sonnet", "claude_command": NO_MODEL_CLI, "codex_command": NO_MODEL_CLI})
     _avatars()
     return home
 
@@ -113,9 +111,9 @@ def _store(group: str, actors: Sequence[Actor], cwd: str) -> None:
     from ag.ag_harness.store import paths
     from ag.integrations.tools.ag_orchestrator import records
 
+    from ag.ag_harness import home as ag_home
     os.makedirs(os.path.join(paths.TRACE_DIR, group))
-    with open(os.path.join(paths.TRACE_DIR, group, "gatherer.toml"), "w") as fh:
-        fh.write('policy = "proactive_context_manager"\n')
+    ag_home.write_whole(ag_home.group_file(os.path.join(paths.TRACE_DIR, group)), 'policy = "proactive_context_manager"\n')
     server = server_for()
     ids = itertools.count(1)
 

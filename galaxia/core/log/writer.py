@@ -39,6 +39,7 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
+from galaxia.core.log import writes
 
 NO_LOG = "no database for gatherer"     # what `ag home insert` said of a group with no log yet
 WAIT = 120.0                            # how long a caller waits for its insert: then NotWritten, and one not begun yet
@@ -50,8 +51,9 @@ class NoLog(LookupError):
     """The group has no log yet: its first agent's first event makes it."""
 
 
-class NotWritten(Exception):
-    """ag refused the insert (its words), or it could not be done."""
+#: ag refused the insert (its words), or it could not be done: the log's one NotWritten (writes.py's, which ag's store's
+#: store/log.py names too -- three classes before step 20c's phase 6).
+NotWritten = writes.NotWritten
 
 
 Then = Callable[[List[Optional[int]], Optional[BaseException]], None]

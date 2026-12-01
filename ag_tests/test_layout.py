@@ -429,9 +429,9 @@ class LaunchTest(unittest.TestCase):
             for level, module in imports_of(path):
                 top = module.split(".")[0]
                 self.assertNotIn(top, HARNESS_SIDE + AG_SIDE, f"{rel(path)} imports {module}")   # found, or run
-                if top == "galaxia":
-                    self.assertIn(module, ("galaxia.agents", "galaxia.agents.harnesses", "galaxia.agents.harnesses.launching"),
-                                  rel(path))
+                if top == "galaxia" and not module.startswith("galaxia.agents.context.settings"):   # (its config.toml
+                    self.assertIn(module, ("galaxia.agents", "galaxia.agents.harnesses",            # read by the settings
+                                           "galaxia.agents.harnesses.launching"), rel(path))     # alone: step 20c)
             self.assertNotRegex(open(path, encoding="utf-8").read(), r"integrations[./]harnesses", rel(path))
 
     def test_every_harness_is_in_ag_s_default_config_by_its_name_alone(self):

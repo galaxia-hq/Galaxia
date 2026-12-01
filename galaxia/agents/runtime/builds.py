@@ -14,6 +14,9 @@ from typing import Any, Dict
 from galaxia.agents.runtime import sessions
 from galaxia.core import home
 
+# (In the runtime, beside jobs.py's `ag home complete`, since step 20c's phase 6: the context part imports none of the
+# runtime -- step 21's rule -- which reads its settings of the context's settings package.)
+
 #: The user messages an agent needs since its last build before one is made: fewer, and they and their answers stay
 #: its running task as they are.
 BUILD_MESSAGES = 10
@@ -26,7 +29,7 @@ class BuildError(ValueError):
 def build(group: str, agent: str) -> Dict[str, Any]:
     if not agent:
         raise BuildError("which actor's history to build")
-    from . import client as context
+    from galaxia.agents.context import client as context
     try:
         answer = context.ask({"op": "build", "gatherer": group, "properties": {"channel": agent},
                               "min_messages": BUILD_MESSAGES}, home.GALAXIA)

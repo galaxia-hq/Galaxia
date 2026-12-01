@@ -1,0 +1,771 @@
+"""The home's settings read in one place (DESIGN.md, "Step 20c": settings read in one place): config.toml and each group's
+gatherer.toml opened by the settings package alone (galaxia/agents/context/settings/), which imports of Galaxia only the
+model; and every setting read as the readers read it before -- each reader as it was on origin/main before phase 6
+(5b94cfc3), copied here as OLD_*, against what it asks the settings now -- on settings shaped as a home's and on the
+edge cases: no file, a file that is not TOML (or not UTF-8, or a folder), a section missing, keys no one reads, a
+section of the wrong type. The same value, or the same error (its class and words), each; where they differ, said
+why (EXPECTED)."""
+
+import ast
+import os
+import sys
+import tempfile
+import tomllib
+import unittest
+import unittest.mock
+from typing import Any, Callable, Dict, List, Optional
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from ag.ag_harness import home as ag_home  # noqa: E402
+from ag.ag_harness.store import paths  # noqa: E402
+from ag.cli import config as cli_config  # noqa: E402
+from galaxia.agents.context.settings import agents as agent_settings  # noqa: E402
+from galaxia.agents.context.settings import context as group_settings  # noqa: E402
+from galaxia.agents.context.sources import found  # noqa: E402
+from galaxia.agents.harnesses import launching  # noqa: E402
+from galaxia.agents.runtime import config as runtime_config  # noqa: E402
+from galaxia.agents.runtime import launch, sessions  # noqa: E402
+from galaxia.agents.store import groups as store_groups  # noqa: E402
+from galaxia.agents.view import home as view_home  # noqa: E402
+from galaxia.core import home as core_home  # noqa: E402
+
+SETTINGS = os.path.join("galaxia", "agents", "context", "settings")
+#: The files' names: a module that names one names its path (os.path.join(..., "config.toml")).
+NAMES = ("config.toml", "gatherer.toml", "harnesses.toml")
+#: Where code names a file of one of those names that is not the home's -- another program's settings, which the rule
+#: is not about -- and what it is (the list only shrinks).
+NOT_THE_HOMES = {
+    # Codex's own settings, <CODEX_HOME>/config.toml (~/.codex): its provider and model, which a launch reads and passes
+    os.path.join("galaxia", "agents", "harnesses", "codex", "launcher.py"): "Codex's own config.toml, in CODEX_HOME",
+    os.path.join("galaxia", "agents", "harnesses", "codex", "launch.py"): "Codex's own config.toml (launch.py kept as it "
+                                                                         "was for a process from before: step 20c's "
+                                                                         "phase 3)",
+}
+#: Where code writes a settings file without reading it, outside the settings package (the list only shrinks): none --
+#: every writer is the settings' too (the home move's one-time script is outside the repository).
+WRITES_ONLY: Dict[str, str] = {}
+SCANNED = ("galaxia", "ag", "application_layer", "apps", "agent_layer")
+SKIPPED = ("node_modules", "__pycache__", "build", "dist")
+
+
+def _modules():
+    for top in SCANNED:
+        for folder, dirs, names in os.walk(os.path.join(ROOT, top)):
+            dirs[:] = [d for d in dirs if d not in SKIPPED]
+            for name in names:
+                if name.endswith(".py"):
+                    path = os.path.join(folder, name)
+                    yield path, os.path.relpath(path, ROOT)
+
+
+def _docstrings(tree) -> set:
+    found = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                found.add(id(first.value))
+    return found
+
+
+def _named_paths(path: str) -> List[str]:
+    """The settings files' names `path`'s code names as a path's last part (not in its docstrings' or messages'
+    words): a string that is one, or ends in /one."""
+    tree = ast.parse(open(path, encoding="utf-8").read())
+    docs = _docstrings(tree)
+    out = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docs:
+            for name in NAMES:
+                if node.value == name or node.value.endswith("/" + name) or node.value.endswith(os.sep + name):
+                    out.append(f"{name} (line {node.lineno})")
+    return out
+
+
+class OnePlaceTest(unittest.TestCase):
+    """config.toml, gatherer.toml and harnesses.toml opened by the settings package alone."""
+
+    def test_no_module_but_the_settings_names_the_files(self):
+        found = {}
+        for path, rel in _modules():
+            if rel.startswith(SETTINGS + os.sep) or rel in NOT_THE_HOMES or rel in WRITES_ONLY:
+                continue
+            named = _named_paths(path)
+            if named:
+                found[rel] = named
+        self.assertEqual(found, {}, "these open the home's settings themselves: ask galaxia/agents/context/settings/")
+
+    def test_each_exception_is_still_there(self):
+        for rel in (*NOT_THE_HOMES, *WRITES_ONLY):
+            self.assertTrue(_named_paths(os.path.join(ROOT, rel)), f"{rel} no longer names one: take it off the list")
+
+    def test_the_settings_open_them_in_one_module(self):
+        """Of the package, files.py alone opens a file and parses TOML."""
+        for name in sorted(os.listdir(os.path.join(ROOT, SETTINGS))):
+            if not name.endswith(".py") or name == "files.py":
+                continue
+            source = open(os.path.join(ROOT, SETTINGS, name), encoding="utf-8").read()
+            tree = ast.parse(source)
+            calls = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+            self.assertNotIn("open", calls, name)
+            self.assertNotIn("tomllib", source.replace("tomllib.TOMLDecodeError", ""), name)
+
+    def test_the_settings_import_of_galaxia_the_model_alone(self):
+        for name in sorted(os.listdir(os.path.join(ROOT, SETTINGS))):
+            if not name.endswith(".py"):
+                continue
+            tree = ast.parse(open(os.path.join(ROOT, SETTINGS, name), encoding="utf-8").read())
+            for node in ast.walk(tree):
+                modules = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                    [node.module or ""] if isinstance(node, ast.ImportFrom) and not node.level else []
+                for module in modules:
+                    top = module.split(".")[0]
+                    self.assertTrue(top in sys.stdlib_module_names or module.startswith("galaxia.agents.model"),
+                                    f"{name} imports {module}")
+
+
+# ---------------------------------------------------------------- the readers as they were (origin/main 5b94cfc3)
+
+
+def OLD_trusts_folders(home: str) -> bool:                       # runtime/launch.py
+    try:
+        with open(os.path.join(home, "config.toml"), "rb") as fh:
+            platform = tomllib.load(fh).get("platform")
+    except (OSError, ValueError):
+        return True
+    return not (isinstance(platform, dict) and platform.get("trust_folders") is False)
+
+
+def OLD_chat_mode(home: str) -> str:                             # runtime/sessions.py (where there are terminals)
+    try:
+        with open(os.path.join(home, "config.toml"), "rb") as fh:
+            platform = tomllib.load(fh).get("platform")
+    except (OSError, ValueError):
+        return "terminal"
+    mode = platform.get("chat") if isinstance(platform, dict) else None
+    return mode if mode in sessions.CHAT_MODES else "terminal"
+
+
+def OLD_available_entries(home: str, names) -> Any:              # runtime/sessions.py's `available`: what it reads
+    try:
+        with open(os.path.join(home, "config.toml"), "rb") as fh:
+            cli = tomllib.load(fh).get("cli")
+    except FileNotFoundError:
+        cli = None
+    except (OSError, ValueError):
+        return []
+    entries = {name: {} for name in names} if not isinstance(cli, dict) else cli.get("harnesses")
+    return {name: entries.get(name) for name in names
+            if isinstance(entries, dict) and isinstance(entries.get(name), dict)}
+
+
+def OLD_entries(home: str) -> Optional[Dict[str, dict]]:         # harnesses/launching.py
+    path = os.path.join(home, "config.toml")
+    try:
+        with open(path, "rb") as fh:
+            cli = tomllib.load(fh).get("cli")
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
+        raise launching.LaunchError(f"{path}: {exc}") from exc
+    if not isinstance(cli, dict):
+        return None
+    harnesses = cli.get("harnesses") or {}
+    if not isinstance(harnesses, dict) or not all(isinstance(e, dict) for e in harnesses.values()):
+        raise launching.LaunchError(f"{path}: [cli.harnesses] is not a table of tables")
+    return {name: dict(entry) for name, entry in harnesses.items()}
+
+
+class OLD_cli:
+    class ConfigError(Exception):                                # ag/cli/config.py's own, before the one class
+        pass
+
+
+OLD_CliConfigError = OLD_cli.ConfigError
+
+
+def OLD_cli_read(p: str) -> Dict[str, Any]:                      # ag/cli/config.py's `_read`
+    if not os.path.exists(p):
+        return {}
+    with open(p, "rb") as fh:
+        try:
+            return tomllib.load(fh)
+        except tomllib.TOMLDecodeError as exc:
+            raise OLD_CliConfigError(f"{p}: {exc}") from exc
+
+
+def OLD_cli_load(p: str) -> Dict[str, Any]:                      # ag/cli/config.py's `load`, its file made already
+    cli = OLD_cli_read(p).get("cli") or {}
+    if not isinstance(cli, dict):
+        raise OLD_CliConfigError(f"{p}: [cli] is not a table")
+    harnesses = cli.get("harnesses") or {}
+    if not isinstance(harnesses, dict) or not all(isinstance(e, dict) for e in harnesses.values()):
+        raise OLD_CliConfigError(f"{p}: [cli.harnesses] is not a table of tables")
+    taken = sorted(set(harnesses) & set(cli_config.RESERVED))
+    if taken:
+        raise OLD_CliConfigError(f"{p}: [cli.harnesses.{taken[0]}]: {', '.join(taken)} is ag's own command "
+                                 f"({', '.join(cli_config.RESERVED)}); name the harness otherwise")
+    for name, entry in harnesses.items():
+        try:
+            launching.check_entry(name, entry, p)
+        except launching.LaunchError as exc:
+            raise OLD_CliConfigError(str(exc)) from None
+    return {"defaults": {**cli_config.DEFAULTS, **{k: v for k, v in cli.items() if k in cli_config.DEFAULTS}},
+            "harnesses": {name: dict(entry) for name, entry in harnesses.items()}}
+
+
+def OLD_view(path: str) -> Dict[str, Any]:                       # runtime/config.py's `read` (its env apart)
+    import hashlib
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except FileNotFoundError:
+        text = None
+    out: Dict[str, Any] = {"path": path, "exists": text is not None, "text": text or "",
+                           "version": hashlib.sha256((text or "").encode("utf-8")).hexdigest()[:16], "error": "",
+                           "env": {}}
+    try:
+        cfg = tomllib.loads(text or "")
+    except tomllib.TOMLDecodeError as exc:
+        cfg, out["error"] = {}, str(exc)
+
+    def table(c, key):
+        t = c.get(key) if isinstance(c, dict) else None
+        return t if isinstance(t, dict) else {}
+    pol, pol_ = table(cfg, "policies"), table(cfg, "pollers")
+    llm = table(pol, "llm")
+    out["llm"] = {"model": str(llm.get("model") or ""), "api_base": str(llm.get("api_base") or llm.get("url") or ""),
+                  "key_env": str(llm.get("key_env") or "")}
+    out["policies"] = {"default": str(pol.get("default") or ""), "available": sorted(table(pol, "available"))}
+    pollers = pol_.get("default")
+    out["pollers"] = {"default": [str(p) for p in pollers] if isinstance(pollers, list) else [],
+                      "available": sorted(table(pol_, "available"))}
+    cli = table(cfg, "cli")
+    out["cli"] = {"gatherer": str(cli.get("gatherer") or ""),
+                  "harnesses": {name: {k: v for k, v in entry.items() if isinstance(v, (str, int, float, bool, list))}
+                                for name, entry in table(cli, "harnesses").items() if isinstance(entry, dict)}}
+    return out
+
+
+class OLD_Home:                                                  # ag/ag_harness/home's Home: its reads
+    def __init__(self, root):
+        self.root, self.config_path = root, os.path.join(root, "config.toml")
+
+    def config(self):
+        if not os.path.exists(self.config_path):
+            ag_home.write_whole(self.config_path, ag_home.TEMPLATE)
+        with open(self.config_path, "rb") as fh:
+            try:
+                return tomllib.load(fh)
+            except tomllib.TOMLDecodeError as exc:
+                raise ag_home.ConfigError(f"{self.config_path}: {exc}") from exc
+
+    def _section(self, kind):
+        section = self.config().get(kind) or {}
+        if not isinstance(section, dict):
+            raise ag_home.ConfigError(f"[{kind}] is not a table")
+        return section
+
+    def _available(self, kind):
+        available = self._section(kind).get("available") or {}
+        if not isinstance(available, dict):
+            raise ag_home.ConfigError(f"[{kind}.available] is not a table")
+        return available
+
+    def _llm_config(self):
+        return self._section("policies").get("llm") or {}
+
+    @staticmethod
+    def _where(entry, what):
+        cls, file, module = entry.get("class"), entry.get("file"), entry.get("module")
+        if not isinstance(cls, str) or not cls:
+            raise ag_home.ConfigError(f"{what} names no `class`")
+        if not file and not module:
+            module, _, cls = cls.partition(":")
+            if not cls:
+                raise ag_home.ConfigError(f"{what}: `class` is \"module:Class\" (or give `file`/`module`)")
+        return file, module, cls
+
+    def policies(self):
+        found = {}
+        for name, entry in self._available("policies").items():
+            if not isinstance(entry, dict):
+                raise ag_home.ConfigError(f"[policies.available.{name}] is not a table")
+            if "pollers" in entry:
+                raise ag_home.ConfigError(f"[policies.available.{name}] names pollers: a policy has none; "
+                                          f"a gatherer's are [pollers] default, --poller, or its gatherer.toml")
+            file, module, cls = self._where(entry, f"[policies.available.{name}]")
+            found[name] = (name, file, module, cls, dict(entry.get("options") or {}))
+        return found
+
+    def pollers(self):
+        found = {}
+        for name, entry in self._available("pollers").items():
+            if not isinstance(entry, dict):
+                raise ag_home.ConfigError(f"[pollers.available.{name}] is not a table")
+            found[name] = (name, entry.get("file"), entry.get("module"), entry.get("class"),
+                           dict(entry.get("args") or {}))
+        return found
+
+    def default_pollers(self):
+        names = self._section("pollers").get("default") or []
+        if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+            raise ag_home.ConfigError("[pollers] default is not a list of poller names")
+        return list(names)
+
+    def default_policy(self):
+        return str(self._section("policies").get("default") or "proactive_context_manager")
+
+    def model(self):
+        return os.environ.get("AG_LLM_MODEL") or str(self._llm_config().get("model") or "")
+
+    def api_base(self):
+        cfg = self._llm_config()
+        return ag_home.Home.api_base_of(os.environ.get("AG_LLM_URL") or cfg.get("api_base") or cfg.get("url"))
+
+    def llm_settings(self):
+        cfg = self._llm_config()
+        return (str(cfg.get("key_env") or ("LITELLM_KEY" if cfg.get("url") else "")), bool(cfg.get("class")),
+                bool(cfg.get("log_prompts")), {k: v for k, v in cfg.items() if k not in ag_home.LLM_KEYS})
+
+    def group(self, group):
+        path = os.path.join(paths.group_dir(group), "gatherer.toml")
+        if not os.path.exists(path):
+            raise ag_home.ConfigError(f"gatherer {group}: no {path}")
+        with open(path, "rb") as fh:
+            try:
+                data = tomllib.load(fh)
+            except tomllib.TOMLDecodeError as exc:
+                raise ag_home.ConfigError(f"{path}: {exc}") from exc
+        return (group, str(data.get("policy") or self.default_policy()), list(data.get("pollers") or []),
+                dict(data.get("options") or {}), path)
+
+
+def OLD_group_config(folder: str):                               # context/sources/found.py
+    path = os.path.join(folder, "gatherer.toml")
+    try:
+        with open(path, "rb") as fh:
+            return tomllib.load(fh)
+    except FileNotFoundError:
+        return None
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}
+
+
+def OLD_on_in(config, sources):
+    config = config if config is not None else {"pollers": ["(a new group's)"]}
+    chosen = config.get("context_sources")
+    if isinstance(chosen, list):
+        return [n for n in sorted(sources) if n in chosen]
+    pollers = config.get("pollers")
+    if not (isinstance(pollers, list) and pollers):
+        return []
+    return [n for n in sorted(sources) if sources[n].default]
+
+
+def OLD_view_policy(folder: str):                                # view/home.py's `_policy`: a scan of its lines
+    try:
+        with open(os.path.join(folder, "gatherer.toml"), encoding="utf-8") as fh:
+            for line in fh:
+                if line.strip().startswith("policy"):
+                    return line.split("=", 1)[1].strip().strip('"')
+    except OSError:
+        pass
+    return None
+
+
+def OLD_view_made(folder: str):
+    try:
+        return os.path.getmtime(os.path.join(folder, "gatherer.toml"))
+    except OSError:
+        return None
+
+
+# ---------------------------------------------------------------- the settings, as a home has them and at their edges
+
+#: config.toml as a home has it: the context's catalog as ag's home writes it, ag's [cli] with every harness as ag
+#: writes it, a harness of the user's own, [platform] -- and keys and a section no one reads.
+def _home_config() -> str:
+    return (ag_home.TEMPLATE.replace('model = ""', 'model = "gemini/gemini-3.8-flash"\napi_base = "http://127.0.0.1:4011/v1/responses"\nkey_env = "THE_KEY"\nclaude_command = "claude"')
+            + cli_config.template()
+            + '\n[cli.harnesses.mine]\nclass = "plugins/mine.py:Mine"\ncommand = "mine"\nenv = { MINE_KEY = "x" }\n'
+            + '\n[platform]\nchat = "headless"\ntrust_folders = false\nunread = 1\n\n[mystery]\nwhat = "no one reads it"\n')
+
+
+#: config.toml's cases: a name, its text (None: no file; bytes: as written; FOLDER: a folder in its place).
+FOLDER = object()
+CONFIGS = {
+    "home": _home_config,
+    "no file": lambda: None,
+    "empty": lambda: "",
+    "not TOML": lambda: "[policies\ndefault = = 1\n",
+    "not UTF-8": lambda: b"[platform]\nchat = \"\xff\xfe\"\n",
+    "a folder": lambda: FOLDER,
+    "the template alone": lambda: ag_home.TEMPLATE,
+    "[cli] alone": lambda: '[cli]\ngatherer = "work"\n',
+    "no [cli.harnesses]": lambda: '[cli]\ngatherer = "."\n[platform]\nchat = "terminal"\n',
+    "unknown keys": lambda: ('[policies]\ndefault = "p"\nwho = 1\n[policies.available.p]\nclass = "m:P"\nextra = 2\n'
+                             '[cli]\ngatherer = "g"\nother = true\n[cli.harnesses.claude]\ncommand = ["claude"]\n'
+                             'unknown = "x"\n[platform]\nchat = "nonsense"\n'),
+    "wrong types": lambda: ('platform = "x"\npollers = 3\n[policies]\ndefault = 5\nllm = "x"\n[cli]\nharnesses = "x"\n'),
+    "wrong types 2": lambda: ('[policies]\navailable = 3\n[pollers]\ndefault = "f"\n[cli.harnesses]\nclaude = 1\n'
+                              '[platform]\ntrust_folders = "no"\nchat = 5\n'),
+    "a harness named a command": lambda: '[cli.harnesses.stop]\ncommand = "x"\n',
+    "a launcher named": lambda: '[cli.harnesses.claude]\nlauncher = "ag.x:Y"\n',
+    "a policy with pollers": lambda: '[policies.available.p]\nclass = "m:P"\npollers = []\n',
+    "a policy with no class": lambda: '[policies.available.p]\nfile = "p.py"\n',
+    "a class not module:Class": lambda: '[policies.available.p]\nclass = "P"\n',
+    "a poller not a table": lambda: '[pollers.available]\nf = 1\n',
+    "[pollers] default not names": lambda: '[pollers]\ndefault = [1]\n',
+    "an url, no key_env": lambda: '[policies.llm]\nmodel = "x/y"\nurl = "http://h/v1/responses/"\nclass = "m:L"\nlog_prompts = true\n',
+}
+
+
+def _write(path: str, text) -> None:
+    if text is None:
+        return
+    if text is FOLDER:
+        os.makedirs(path)
+        return
+    with open(path, "wb") as fh:
+        fh.write(text if isinstance(text, bytes) else text.encode("utf-8"))
+
+
+def _result(fn: Callable[[], Any]) -> Any:
+    """What `fn` returns, or the error it raises as (its class's name, its words)."""
+    try:
+        return ("value", fn())
+    except Exception as exc:  # noqa: BLE001 - the error is the result
+        return ("error", type(exc).__name__, str(exc))
+
+
+def _norm(value: Any, home: str) -> Any:
+    """`value` with the home's path said as <home>, at any depth."""
+    if isinstance(value, str):
+        return value.replace(home, "<home>")
+    if isinstance(value, (list, tuple)):
+        return type(value)(_norm(v, home) for v in value)
+    if isinstance(value, dict):
+        return {_norm(k, home): _norm(v, home) for k, v in value.items()}
+    return value
+
+
+class EveryConfigSettingTest(unittest.TestCase):
+    """Each reader of config.toml, old against new, on every case."""
+
+    maxDiff = None
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        for var in ("AG_LLM_MODEL", "AG_LLM_URL", "AG_LLM_KEY"):
+            os.environ.pop(var, None)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def home(self, case: str, which: str) -> str:
+        root = tempfile.mkdtemp(prefix=case.replace(" ", "_") + "." + which + ".", dir=self.tmp.name)
+        _write(os.path.join(root, "config.toml"), CONFIGS[case]())
+        return root
+
+    def check(self, what, old, new):
+        """Each case's file in two homes -- a reader may write one (ag's home makes it where there is none) -- and what
+        the old and the new reader come to there, the same."""
+        for case in CONFIGS:
+            with self.subTest(case=case, setting=what):
+                a, b = self.home(case, "old"), self.home(case, "new")
+                self.assertEqual(_norm(_result(lambda: new(b)), b), _norm(_result(lambda: old(a)), a))
+
+    def test_trust_folders(self):
+        self.check("[platform] trust_folders", OLD_trusts_folders,
+                   lambda h: _with_home(h, launch.trusts_folders))
+
+    def test_chat(self):
+        self.check("[platform] chat", OLD_chat_mode,
+                   lambda h: _with_home(h, lambda: _patched(sessions, "TERMINALS", True, sessions.chat_mode)))
+
+    def test_the_harnesses_a_start_offers(self):
+        names = ("claude", "codex", "antigravity", "pi", "opencode")
+        self.check("[cli.harnesses] (sessions' available)", lambda h: OLD_available_entries(h, names),
+                   lambda h: _listed(h, names))
+
+    def test_the_harnesses_a_launch_reads(self):
+        self.check("[cli.harnesses] (launching's entries)", OLD_entries, launching.entries)
+
+    def test_ag_s_own_settings(self):
+        self.check("[cli] and its harnesses (ag's load)", lambda h: OLD_cli_load(os.path.join(h, "config.toml")),
+                   lambda h: _patched(cli_config, "ensure", lambda: os.path.join(h, "config.toml"), cli_config.load))
+
+    def test_ag_adds_its_cli_where_there_is_none(self):
+        self.check("[cli] written", lambda h: "cli" not in OLD_cli_read(os.path.join(h, "config.toml")),
+                   lambda h: not agent_settings.cli_written(os.path.join(h, "config.toml")))
+
+    def test_agent_api_s_config(self):
+        self.check("AgentAPI's config", lambda h: OLD_view(os.path.join(h, "config.toml")),
+                   lambda h: _with_home(h, runtime_config.read))
+
+    def test_the_context_s_settings(self):
+        for what in ("config", "policies", "pollers", "default_policy", "default_pollers", "model", "api_base",
+                     "llm_settings"):
+            self.check(f"ag's home's {what}", lambda h, w=what: getattr(OLD_Home(h), w)(),
+                       lambda h, w=what: _new_home(h, w))
+
+
+def _with_home(h: str, fn):
+    with unittest.mock.patch.object(core_home, "HOME", h):
+        return fn()
+
+
+def _patched(obj, name, value, fn):
+    with unittest.mock.patch.object(obj, name, value):
+        return fn()
+
+
+def _listed(h, names):
+    got = agent_settings.listed(h, names)
+    return [] if got is None else {n: dict(s.entry) for n, s in got.items()}
+
+
+def _new_home(h, what):
+    home = ag_home.Home(h)
+    if what == "policies":
+        return {n: (s.name, s.file, s.module, s.cls, s.options) for n, s in home.policies().items()}
+    if what == "pollers":
+        return {n: (s.name, s.file, s.module, s.cls, s.args) for n, s in home.pollers().items()}
+    if what == "llm_settings":
+        m = home.model_settings()
+        return (m.key_env, m.own_class, m.log_prompts, m.offered)
+    return getattr(home, what)()
+
+
+# ---------------------------------------------------------------- a group's gatherer.toml
+
+GROUPS = {
+    "as ag writes it": lambda: group_settings.group_toml(group_settings.GroupSettings(
+        "g", "proactive_context_manager", ["file_changes"], {"min_context_tokens": 7}, "")),
+    "no file": lambda: None,
+    "empty": lambda: "",
+    "not TOML": lambda: "policy = \n[options\n",
+    "not UTF-8": lambda: b'policy = "\xff"\n',
+    "a folder": lambda: FOLDER,
+    "context sources": lambda: 'policy = "p"\ncontext_sources = ["files_changed"]\npollers = []\n',
+    "no sources": lambda: 'policy = "p"\ncontext_sources = []\n',
+    "no pollers": lambda: 'policy = "p"\npollers = []\n',
+    "nothing said of pollers": lambda: 'policy = "p"\n',
+    "unknown keys": lambda: 'policy = "p"\nwho = 1\n[options]\nx = 1\n[mystery]\ny = 2\n',
+    "no policy": lambda: 'pollers = ["file_changes"]\n',
+    "wrong types": lambda: 'policy = 5\ncontext_sources = "files_changed"\npollers = ["a"]\noptions = 3\n',
+    "pollers a word": lambda: 'policy = "p"\npollers = "fc"\n',
+}
+#: Where the new read differs from the old, and why: the view's group policy was a scan of the file's lines (the
+#: inventory's "one of them scanning lines"), now the settings' parse -- the same on a file ag wrote, and wherever
+#: the policy is a plain quoted word (every group of the live home's copy); it differed where the scan misread.
+EXPECTED = {
+    ("view's policy", "not TOML"): "a file that is not TOML names no policy (the scan read 'policy = ' as '')",
+    ("view's policy", "not UTF-8"): "a file that is not UTF-8 names no policy (the scan raised UnicodeDecodeError: the "
+                                   "home read failed)",
+}
+
+
+class EveryGroupSettingTest(unittest.TestCase):
+    """Each reader of a group's gatherer.toml, old against new, on every case."""
+
+    maxDiff = None
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.fresh()
+
+    def fresh(self):
+        """A home of its own for each check: ag's, its config.toml the template."""
+        self.root = os.path.join(tempfile.mkdtemp(dir=self.tmp.name), "ag")
+        os.makedirs(os.path.join(self.root, "gatherers"))
+        _write(os.path.join(self.root, "config.toml"), ag_home.TEMPLATE)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def check(self, what, old, new):
+        self.fresh()
+        for case, text in GROUPS.items():
+            with self.subTest(case=case, setting=what):
+                name = case.replace(" ", "_")
+                folder = os.path.join(self.root, "gatherers", name)
+                os.makedirs(folder, exist_ok=True)
+                _write(os.path.join(folder, "gatherer.toml"), text())
+                with paths.at(self.root):
+                    o, n = _result(lambda: old(name, folder)), _result(lambda: new(name, folder))
+                if (what, case) in EXPECTED:
+                    self.assertNotEqual(n, o, f"{what}, {case}: now the same -- take it off EXPECTED")
+                    continue
+                self.assertEqual(n, o)
+
+    def test_ag_s_home(self):
+        def new(name, folder):
+            g = ag_home.Home(self.root).group(name, create=False)
+            return (g.name, g.policy, g.pollers, g.options, g.path)
+        self.check("ag's group", lambda name, folder: OLD_Home(self.root).group(name), new)
+
+    def test_the_context_sources_on(self):
+        class S:
+            def __init__(self, default):
+                self.default = default
+        sources = {"files_changed": S(True), "other": S(False), "third": S(True)}
+        self.check("the context sources on", lambda name, folder: OLD_on_in(OLD_group_config(folder), sources),
+                   lambda name, folder: found.on_in(group_settings.group_read(folder), sources))
+
+    def test_the_context_sources_on_by_the_group_s_name(self):
+        class S:
+            default = True
+        self.check("the context sources on (found's group_config)",
+                   lambda name, folder: OLD_on_in(OLD_group_config(folder), {"a": S()}),
+                   lambda name, folder: found.on_in(found.group_config(name), {"a": S()}))
+
+    def test_the_view_s_policy(self):
+        self.check("view's policy", lambda name, folder: OLD_view_policy(folder),
+                   lambda name, folder: _patched(core_home, "group_dir", lambda g: folder,
+                                                 lambda: view_home._policy(name)))
+
+    def test_the_view_s_policy_follows_its_file(self):
+        """Kept by the file's version, the view's group policy shows a change at once: rewritten in place, the same
+        size, replaced whole, removed."""
+        folder = os.path.join(self.root, "gatherers", "follows")
+        os.makedirs(folder)
+        path = os.path.join(folder, "gatherer.toml")
+        seen = []
+        for text in ('policy = "a"\n', 'policy = "b"\n', None, 'policy = "cc"\n', ""):
+            if text is None:
+                group_settings.files.write_whole(path, 'policy = "d"\n')
+            else:
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+            seen.append(group_settings.group_policy_named(folder))
+        os.remove(path)
+        seen.append(group_settings.group_policy_named(folder))
+        self.assertEqual(seen, ["a", "b", "d", "cc", None, None])
+
+    def test_the_view_s_made(self):
+        self.check("view's made", lambda name, folder: OLD_view_made(folder),
+                   lambda name, folder: _patched(core_home, "group_dir", lambda g: folder,
+                                                 lambda: view_home._made(name)))
+
+    def test_which_groups_exist(self):
+        self.check("a group's existence", lambda name, folder: os.path.exists(os.path.join(folder, "gatherer.toml")),
+                   lambda name, folder: group_settings.group_exists(folder))
+        self.check("a group's file (ag's list)", lambda name, folder: os.path.isfile(os.path.join(folder, "gatherer.toml")),
+                   lambda name, folder: group_settings.group_is_file(folder))
+
+    def test_the_store_lists_them(self):
+        with unittest.mock.patch.object(core_home, "groups_dir", lambda: os.path.join(self.root, "gatherers")), \
+                unittest.mock.patch.object(store_groups.merges, "stored", lambda: []):
+            for case, text in GROUPS.items():
+                folder = os.path.join(self.root, "gatherers", case.replace(" ", "_"))
+                os.makedirs(folder, exist_ok=True)
+                _write(os.path.join(folder, "gatherer.toml"), text())
+            os.makedirs(os.path.join(self.root, "gatherers", "a_database_alone"))
+            open(os.path.join(self.root, "gatherers", "a_database_alone", "context.db"), "w").close()
+            old = sorted(n for n in os.listdir(os.path.join(self.root, "gatherers"))
+                         if any(os.path.exists(os.path.join(self.root, "gatherers", n, f))
+                                for f in ("context.db", "gatherer.toml")))
+            self.assertEqual(store_groups.group_names(), old)
+
+
+class WritesTest(unittest.TestCase):
+    """What the writers write, as before: a group's file as ag makes it, copied on a split, [policies.llm] set."""
+
+    def test_a_group_s_file_and_its_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = os.path.join(tmp, "a"), os.path.join(tmp, "b")
+            os.makedirs(a), os.makedirs(b)
+            cfg = group_settings.GroupSettings("a", "p", ["f"], {"x": 1, "y": "z"}, os.path.join(a, "gatherer.toml"))
+            group_settings.write_group(cfg)
+            text = open(os.path.join(a, "gatherer.toml"), encoding="utf-8").read()
+            self.assertEqual(text, "# The gatherer a: its policy (fixed once it has been read), and its\n"
+                                   "# pollers (change them any time). Made from ~/.ag/config.toml.\n"
+                                   'policy = "p"\npollers = ["f"]\n\n[options]\n'
+                                   "# this gatherer's overrides of the policy's options\nx = 1\ny = \"z\"\n")
+            group_settings.make_group_from(a, b, "a", "b")
+            self.assertEqual(open(os.path.join(b, "gatherer.toml"), encoding="utf-8").read(),
+                             text.replace("The gatherer a:", "The gatherer b:"))
+            with self.assertRaises(OSError):
+                group_settings.make_group_from(os.path.join(tmp, "none"), b, "none", "b")
+
+    def test_the_model_set(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            h = ag_home.Home(tmp)
+            h.ensure()
+            got = h.set_llm("x/y", api_base="http://h", key_env="")
+            self.assertEqual(got, {"model": "x/y", "api_base": "http://h"})
+            self.assertEqual(h.model(), "x/y")
+            with open(h.config_path, "a", encoding="utf-8") as fh:
+                fh.write("[policies.llm.broken\n")
+            with self.assertRaisesRegex(ag_home.ConfigError, "Expected"):     # as before: the file read, not TOML
+                h.set_llm("z/w")
+
+
+MINE = '''
+from ag.ag_interface.policy import Context, Policy
+from ag.ag_policies.proactive_context_manager.events import EVENT_TYPES
+
+
+class Everything(Policy):
+    """A policy of the user's own, in the home's plugins/."""
+    name = "everything"
+    event_types = EVENT_TYPES
+
+    def __init__(self, format, options):
+        self.format, self.options = format, options
+
+    def read(self, conn, read):
+        return Context([], [], None)
+'''
+
+
+class PluginPolicyTest(unittest.TestCase):
+    """A policy of the user's own -- a file in the home's plugins/, named in config.toml's catalog and made a new
+    group's default -- still loads: a group made of the settings gets it, with its options over the catalog's."""
+
+    def test_a_group_runs_a_policy_of_the_user_s_own(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = os.path.join(tmp, "ag")
+            h = ag_home.Home(root)
+            h.ensure()
+            with open(os.path.join(h.plugins, "mine.py"), "w", encoding="utf-8") as fh:
+                fh.write(MINE)
+            text = open(h.config_path, encoding="utf-8").read().replace(
+                'default = "proactive_context_manager"', 'default = "mine"')
+            with open(h.config_path, "w", encoding="utf-8") as fh:
+                fh.write(text + '\n[policies.available.mine]\nfile = "mine.py"\nclass = "Everything"\n'
+                                'options = { depth = 2 }\n')
+            with paths.at(root):
+                manager = h.manager("g")
+                self.assertEqual((manager.policy.name, manager.policy.options), ("everything", {"depth": 2}))
+                self.assertEqual(h.group("g").policy, "mine")                       # the group's file, made of them
+                self.assertEqual(found.group_config("g").ran_pollers, True)        # [pollers] default's, written
+
+
+class OneErrorTest(unittest.TestCase):
+    """One ConfigError: ag's home's, ag's command's and the runtime's are one class (BadSetting one of it). (Refused is
+    not one: the supervisor's, its client's and the log service's are core's and the supervisor's own, which may import
+    nothing of the agent layer -- AgentAPI's Refused is the wire's.)"""
+
+    def test_one_class(self):
+        from galaxia.agents.context import settings
+        self.assertIs(ag_home.ConfigError, settings.ConfigError)
+        self.assertIs(cli_config.ConfigError, settings.ConfigError)
+        self.assertIs(runtime_config.ConfigError, settings.ConfigError)
+        self.assertIs(runtime_config.BadSetting, settings.BadSetting)
+        self.assertTrue(issubclass(settings.ConfigError, ValueError))
+
+    def test_one_not_written(self):
+        """And the log's NotWritten one class: core's writer's and ag's store's are writes.py's (three before)."""
+        from ag.ag_harness.store import log as ag_log
+        from galaxia.core.log import writer, writes
+        self.assertIs(writer.NotWritten, writes.NotWritten)
+        self.assertIs(ag_log.NotWritten, writes.NotWritten)
+
+
+if __name__ == "__main__":
+    unittest.main()

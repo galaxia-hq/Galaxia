@@ -2,7 +2,7 @@
 transcript -- what the model is given, what is exported -- as Chat's backend lays them out (apps/chat/backend/src/
 history/, run in Node: tests/chat_history.py) of the agent layer's general reads (galaxia/agents/view/group.py,
 tasks.py, parts.py) through the system tier, as the platform answers it; ag asked to build an actor's history
-(galaxia/agents/context/builds.py); and `ag home complete`, how AgentAPI's `complete` asks the Gatherer's model, as a
+(galaxia/agents/runtime/builds.py); and `ag home complete`, how AgentAPI's `complete` asks the Gatherer's model, as a
 policy does. (What the model made, the History view's records, are Chat's backend's too, tested with it:
 tests/test_app_chat.py.)"""
 import io
@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from galaxia.agents.context import builds  # noqa: E402
+from galaxia.agents.runtime import builds  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.view import parts  # noqa: E402
 

@@ -43,6 +43,7 @@ from galaxia.agents.runtime import edit_guard
 from galaxia.agents.runtime.errors import SessionError
 from galaxia.agents.store import groups as store_groups
 from galaxia.core import home
+from galaxia.agents.context.settings import agents as home_settings   # the settings, read anew at each call
 from galaxia.utils.terminal import ptys
 from galaxia.core.home import agent_bin_folder as bin_folder
 from galaxia.agents.model.agent import harness_or_default
@@ -309,14 +310,8 @@ def contributed_args(given: Contributions, s: Agent) -> List[str]:
 def trusts_folders() -> bool:
     """Whether a session's terminal starts with its folder trusted, so its harness does not first ask there whether to
     trust it (harness_kit's `trust`): the home's config.toml's `[platform] trust_folders`, true unless it says false
-    (or the file cannot be read)."""
-    try:
-        import tomllib
-        with open(os.path.join(home.HOME, "config.toml"), "rb") as fh:
-            platform = tomllib.load(fh).get("platform")
-    except (OSError, ValueError):
-        return True
-    return not (isinstance(platform, dict) and platform.get("trust_folders") is False)
+    (or the file cannot be read) -- as the settings read it, anew each time."""
+    return home_settings.agents(home.HOME).trust_folders
 
 
 def unsaid(argv: List[str], told: Optional[str]) -> List[str]:

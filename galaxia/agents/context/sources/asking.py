@@ -141,7 +141,7 @@ class Asker:
         self.checked = 0.0
         self.records: Dict[str, dict] = {}               # each running source's record (its host's)
         self.sources: Dict[str, found.Source] = {}
-        self.configs: Dict[str, Optional[dict]] = {}
+        self.configs: Dict[str, Optional[found.GroupSettings]] = {}   # each group's settings, as the settings read them
         self.later: "queue.Queue[_Asked]" = queue.Queue()   # late answers, stored in order by one thread
         threading.Thread(target=self._storing, name="source-late", daemon=True).start()
 

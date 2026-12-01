@@ -33,8 +33,9 @@ class SeparateTest(unittest.TestCase):
     #: adaptor. All else of the harnesses -- each one's facts, its class, its launch, the one launch path, the stub --
     #: is the standard library's, core's (galaxia/core: the standard library alone too), the libraries of no layer's
     #: (galaxia/utils: shell.py, screen.py, processes, which import the standard library alone), the agent layer's model
-    #: (its event types: the standard library alone) and its own alone (the
-    #: launch path asks the context code, ag's, only inside functions, never as it is imported).
+    #: (its event types: the standard library alone), the settings' (galaxia/agents/context/settings: the standard library
+    #: and the model alone -- tests/test_settings_files.py -- which read the harnesses' sections, step 20c's phase 6) and
+    #: its own alone (the launch path asks the context code, ag's, only inside functions, never as it is imported).
     CONTEXT_SIDE = ("adaptor.py", "hook.py")
 
     def test_it_imports_nothing_but_the_standard_library_and_itself(self):
@@ -55,7 +56,7 @@ class SeparateTest(unittest.TestCase):
                         rel = os.path.relpath(path, root)
                         if m.startswith("galaxia.agents.harnesses") or m.split(".")[:2] in (["galaxia", "core"],
                                                                                               ["galaxia", "utils"]) \
-                                or m.startswith("galaxia.agents.model"):
+                                or m.startswith("galaxia.agents.model") or m.startswith("galaxia.agents.context.settings"):
                             continue                    # (core: the standard library alone too -- the supervisor's
                             #                             client, the home's layout: hook_servers.py, the stub; the
                             #                             libraries of no layer: shell, screen, processes)

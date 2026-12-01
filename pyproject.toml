@@ -56,9 +56,10 @@ ag = "ag.cli.main:main"                  # run a harness with the context manage
 # rest: pyright's standard checks). A part's exceptions are said in its files (`# pyright: ...`).
 pythonVersion = "3.11"
 include = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state",
-           "galaxia/agents/runtime", "galaxia/agents/context", "galaxia/agents/api/local", "galaxia/agents/service.py",
-           "galaxia/agents/view"]
-strict = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state"]
+           "galaxia/agents/runtime", "galaxia/agents/context", "galaxia/agents/context/settings", "galaxia/agents/api/local",
+           "galaxia/agents/service.py", "galaxia/agents/view"]
+strict = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state",
+          "galaxia/agents/context/settings"]
 extraPaths = ["application_layer/interface", "application_layer/sdk"]
 
 [tool.galaxia.types.standard]

@@ -15,12 +15,15 @@ where the platform finds apps, in its order (a later folder's app wins its name)
     on_in(config, sources) the names of those on in a group: its gatherer.toml's `context_sources` where it says, else
                        every one whose `default` is "on" where it ran pollers (its `pollers`, or no gatherer.toml yet)
 
-Standard library only."""
+Standard library only, and the settings (a group's, read by galaxia/agents/context/settings/ alone)."""
 
 import os
 import tomllib
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union, cast
+
+from galaxia.agents.context.settings import context as group_settings
+from galaxia.agents.context.settings.context import GroupSettings
 
 PATH_ENV = "AG_APPS_PATH"
 FIRST_PARTY_ENV = "GALAXIA_FIRST_PARTY_APPS"
@@ -128,30 +131,28 @@ def runnable(home: str) -> Dict[str, Source]:
     return {n: s for n, s in find(home).items() if s.refusal() is None}
 
 
-def group_config(group: str) -> Optional[dict]:
-    """The group's gatherer.toml as data, where ag's home keeps it; None when it has none yet ({} where it can't be
-    read)."""
+def group_config(group: str) -> Optional[GroupSettings]:
+    """The group's settings (its gatherer.toml, where ag's home keeps it) as the settings read them for the context
+    sources (galaxia/agents/context/settings/context.py's `group_read`): None when it has none yet; one that says nothing
+    where it can't be read."""
     from ag.ag_harness.store.paths import group_dir
-    path = os.path.join(group_dir(group), "gatherer.toml")
-    try:
-        with open(path, "rb") as fh:
-            return tomllib.load(fh)
-    except FileNotFoundError:
-        return None
-    except (OSError, tomllib.TOMLDecodeError):
-        return {}
+    return group_settings.group_read(group_dir(group))
 
 
-def on_in(config: Optional[dict], sources: Dict[str, Source]) -> List[str]:
-    """The names of `sources` on in a group whose gatherer.toml says `config` (None: it has none yet), in their names'
-    order: those it lists as `context_sources`, where it does; else the first party ones on by `default` -- where it
-    lists pollers (it ran ag's file poller, which they take the place of) or has no gatherer.toml yet (a new group
-    gets [pollers] default's); none where its gatherer.toml lists no poller or says nothing of them (it had none)."""
-    config = config if config is not None else {"pollers": ["(a new group's)"]}
-    chosen = config.get("context_sources")
-    if isinstance(chosen, list):
+def on_in(config: Union[None, GroupSettings, Dict[str, Any]], sources: Dict[str, Source]) -> List[str]:
+    """The names of `sources` on in a group whose settings are `config` (None: it has none yet; a dict: its file's
+    table as written), in their names' order: those it lists as `context_sources`, where it does; else the first party
+    ones on by `default` -- where it lists pollers (it ran ag's file poller, which they take the place of) or has no
+    gatherer.toml yet (a new group gets [pollers] default's); none where its gatherer.toml lists no poller or says
+    nothing of them (it had none)."""
+    if isinstance(config, dict):
+        config = group_settings.group_of(cast(Dict[str, Any], config))
+    if config is None:
+        chosen, ran = None, True
+    else:
+        chosen, ran = config.context_sources, config.ran_pollers
+    if chosen is not None:
         return [n for n in sorted(sources) if n in chosen]
-    pollers = config.get("pollers")
-    if not (isinstance(pollers, list) and pollers):
+    if not ran:
         return []
     return [n for n in sorted(sources) if sources[n].default]

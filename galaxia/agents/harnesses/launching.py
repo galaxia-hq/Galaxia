@@ -29,9 +29,12 @@ import json
 import os
 import sqlite3
 import subprocess
-import tomllib
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
+
+import galaxia.agents.context.settings as home_settings
+from galaxia.agents.context.settings import agents as agent_settings
+from galaxia.agents.model.settings import OWN_CLASS, HarnessSection
 
 from .base import Harness
 
@@ -84,26 +87,18 @@ class Launch:
 
 
 def config_path(home: str) -> str:
-    return os.path.join(home, "config.toml")
+    return home_settings.config_file(home)
 
 
 def entries(home: str) -> Optional[Dict[str, dict]]:
-    """[cli.harnesses] of the home's config.toml, {name: its section}; None where it has no [cli] yet (none written:
-    every built-in harness with its defaults). LaunchError for a file that cannot be read as TOML."""
-    path = config_path(home)
+    """[cli.harnesses] of the home's config.toml, {name: its section}, as the settings read it (agents.py's
+    `harness_sections`); None where it has no [cli] yet (none written: every built-in harness with its defaults).
+    LaunchError for a file that cannot be read as TOML."""
     try:
-        with open(path, "rb") as fh:
-            cli = tomllib.load(fh).get("cli")
-    except FileNotFoundError:
-        return None
-    except (OSError, ValueError) as exc:
-        raise LaunchError(f"{path}: {exc}") from exc
-    if not isinstance(cli, dict):
-        return None
-    harnesses = cli.get("harnesses") or {}
-    if not isinstance(harnesses, dict) or not all(isinstance(e, dict) for e in harnesses.values()):
-        raise LaunchError(f"{path}: [cli.harnesses] is not a table of tables")
-    return {name: dict(entry) for name, entry in harnesses.items()}
+        found = agent_settings.harness_sections(home)
+    except home_settings.ConfigError as exc:
+        raise LaunchError(str(exc)) from exc
+    return None if found is None else {name: section.as_dict() for name, section in found.items()}
 
 
 def _named_file(value: str) -> str:
@@ -115,7 +110,7 @@ def _named_file(value: str) -> str:
     return os.path.join(REPO, *spec.split(".")) + ".py"
 
 
-def check_entry(name: str, entry: Dict[str, Any], path: str = "config.toml") -> None:
+def check_entry(name: str, entry: Dict[str, Any], path: str = home_settings.CONFIG) -> None:
     """LaunchError for a section that names a launcher or an adaptor (GONE): before step 17 config.toml named a
     harness's classes by their modules; a built-in harness's are its class's now, found by its name, and the modules
     those keys named are gone -- the error names the key and the file it names."""
@@ -148,8 +143,8 @@ def config_problems(home: str) -> List[str]:
 
 
 #: The keys of a harness's section that name a class of the user's own (DESIGN.md, "Step 20c"): `class =
-#: "module:Class"` or "file.py:Class" (relative to the home), or `file = "file.py"` with `class = "Class"`.
-OWN_CLASS = ("class", "file")
+#: "module:Class"` or "file.py:Class" (relative to the home), or `file = "file.py"` with `class = "Class"` (the model's
+#: settings.py: OWN_CLASS).
 
 
 def class_spec(entry: Dict[str, Any]) -> str:
@@ -182,14 +177,13 @@ def _load_class(spec: str, home: str):
         raise LaunchError(f"class {spec!r} cannot be loaded: {exc}") from exc
 
 
-def settings(h: Harness, entry: Optional[Dict[str, Any]], name: str = "", path: str = "config.toml") -> Dict[str, Any]:
+def settings(h: Harness, entry: Optional[Dict[str, Any]], name: str = "",
+             path: str = home_settings.CONFIG) -> Dict[str, Any]:
     """A harness's settings: its section of config.toml over its class's defaults, without what names its class
     (`class`, `file`: OWN_CLASS; LaunchError for a key no longer read: `check_entry`)."""
     entry = dict(entry or {})
     check_entry(name or h.name, entry, path)
-    out = {**h.defaults, **{k: v for k, v in entry.items() if k not in OWN_CLASS}}
-    if isinstance(out.get("command"), str):
-        out["command"] = [out["command"]]
+    out = HarnessSection(name or h.name, entry).over(h.defaults)
     if "env" in out and not isinstance(out["env"], dict):
         raise LaunchError(f"{path}: [cli.harnesses.{name or h.name}] env is not a table")
     return out

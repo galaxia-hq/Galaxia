@@ -12,14 +12,17 @@ which ignores [cli]. When the file is new, the context manager's home makes it
 (`python -m ag.ag_harness.home path`: ag imports nothing of it); when it has
 no [cli], ag adds one with every default written out -- and the harnesses
 Galaxia has, each with its class's defaults. A missing key (or a missing file,
-when the home cannot be written) is the default.
+when the home cannot be written) is the default. The file is read, parsed and
+written by the agent layer's settings alone (galaxia/agents/context/settings/).
 """
 
 import os
 import subprocess
 import sys
-import tomllib
 from typing import Any, Dict
+
+from galaxia.agents.context.settings import agents as agent_settings
+from galaxia.agents.context.settings import files as settings_files
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the directory that holds ag/
 
@@ -73,8 +76,8 @@ ENVIRONMENT = (
 )
 
 
-class ConfigError(Exception):
-    pass
+#: The settings' one error (galaxia/agents/context/settings/errors.py).
+ConfigError = agent_settings.ConfigError
 
 
 def template() -> str:
@@ -96,33 +99,21 @@ def platform_file() -> str:
 
 
 def path() -> str:
-    return os.path.join(home(), "config.toml")
-
-
-def _read(p: str) -> Dict[str, Any]:
-    if not os.path.exists(p):
-        return {}
-    with open(p, "rb") as fh:
-        try:
-            return tomllib.load(fh)
-        except tomllib.TOMLDecodeError as exc:
-            raise ConfigError(f"{p}: {exc}") from exc
+    return settings_files.config_file(home())
 
 
 def ensure() -> str:
     """config.toml, made by the context manager's home if there is none, with
     a [cli] section added if it has none; its path."""
     p = path()
-    if not os.path.exists(p):
+    if not settings_files.exists(p):
         env = {**os.environ, "AG_HOME": home(),
                "PYTHONPATH": os.pathsep.join(x for x in (REPO, os.environ.get("PYTHONPATH")) if x)}
         subprocess.run([os.environ.get("AG_PYTHON") or sys.executable, "-m", "ag.ag_harness.home", "path"],
                        cwd=REPO, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)   # this clone's
-    if "cli" not in _read(p):
+    if not agent_settings.cli_written(p):
         try:
-            os.makedirs(os.path.dirname(p), exist_ok=True)
-            with open(p, "a", encoding="utf-8") as fh:
-                fh.write(template())
+            settings_files.append(p, template())
         except OSError:
             pass
     return p
@@ -143,21 +134,16 @@ def load() -> Dict[str, Any]:
             adaptor (launching.py's `check_entry`: its class's, since step 17).
     """
     p = ensure()
-    cli = _read(p).get("cli") or {}
-    if not isinstance(cli, dict):
-        raise ConfigError(f"{p}: [cli] is not a table")
-    harnesses = cli.get("harnesses") or {}
-    if not isinstance(harnesses, dict) or not all(isinstance(e, dict) for e in harnesses.values()):
-        raise ConfigError(f"{p}: [cli.harnesses] is not a table of tables")
+    start, harnesses = agent_settings.cli(p)     # ConfigError: not TOML, [cli] not a table, its harnesses not tables
     taken = sorted(set(harnesses) & set(RESERVED))
     if taken:
         raise ConfigError(f"{p}: [cli.harnesses.{taken[0]}]: {', '.join(taken)} is ag's own command "
                           f"({', '.join(RESERVED)}); name the harness otherwise")
     from galaxia.agents.harnesses.launching import LaunchError, check_entry
-    for name, entry in harnesses.items():
+    for name, section in harnesses.items():
         try:
-            check_entry(name, entry, p)              # a launcher or adaptor named, as before step 17: refused here
+            check_entry(name, section.as_dict(), p)  # a launcher or adaptor named, as before step 17: refused here
         except LaunchError as exc:
             raise ConfigError(str(exc)) from None
-    return {"defaults": {**DEFAULTS, **{k: v for k, v in cli.items() if k in DEFAULTS}},
-            "harnesses": {name: dict(entry) for name, entry in harnesses.items()}}
+    return {"defaults": {**DEFAULTS, "gatherer": start.group},
+            "harnesses": {name: section.as_dict() for name, section in harnesses.items()}}

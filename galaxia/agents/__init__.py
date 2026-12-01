@@ -7,7 +7,8 @@ what each model sees; everything outside learns about agents from one place in i
     runtime       starting, messaging, stopping and answering agents; their terminals and headless processes
     state         what each agent is doing now: one reducer over the log, and a feed of its changes
     coordination  agents reaching one another (`galaxia actors`), groups, watches
-    context       what each model sees: the context server and its clients
+    context       what each model sees: the context server and its clients; the home's settings, read in one place
+                  (context/settings/: config.toml and each group's gatherer.toml)
     log           the log's reads still to move into the view and the store (step 19b's phases 3 and 5)
     api           AgentAPI: the one interface the application layer uses
     service.py    the agent service: the agent layer in its own process
