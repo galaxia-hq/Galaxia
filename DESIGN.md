@@ -4821,6 +4821,43 @@ by galaxia-switch/step21-switch.sh, beside the checkout):
     messages: about 24 strings in galaxia/cli/ still say `ag`), which are the command's, not the page's. The screenshots
     showing them written again, on macOS (Chrome; no harness on PATH, as CI's runners) and on Linux (Playwright's
     v1.64.1-noble image, as CI): settings.spec's menu and settings, views.spec's details -- each looked at.
+  - *Is step 21 slower than the live version? Measured interleaved, and one cause fixed.* The fourth worker's rehearsal
+    (old 9eacadaf / new / back: reach 962 / 1,624 / 927 s, contexts 305 / 352 / 109, Chat 68 / 93 / 45) measured each
+    side once, one after the other, on a machine loaded by CI's Docker jobs, and timed its own SQL with the product's
+    (its `contexts` 300 s were mostly its own queries for each group's newest conversation). Here: two copies of the
+    live home from one read-only copy (VACUUM INTO, APFS clones; watches disarmed), one in the layout before step 21
+    run by a 9eacadaf clone, one moved by step 21's move.py run by a step21 clone (02a240db), both platforms up the
+    whole time on ports of their own, each idle while the other was measured, the sides' order alternating each round
+    (scratchpad s21e/bench.sh, bench.py; what is timed chosen once, beforehand, from the log: prep.py); each call timed
+    alone. Load 4-5.5 throughout (fseventsd 60-120% of a CPU; Docker's VM had stopped: no CI job ran). Seconds:
+
+    | round | side | home (median of 3) | listing | reach of 541 agents (list + coordinators) | a list / a coordinators (median) | `actors list --all` command (median of 12) | contexts of 7 groups | Chat's 40 views | load |
+    |---|---|---|---|---|---|---|---|---|---|
+    | 1 | old | 0.055 | 0.012 | 469.9 | 0.510 / 0.502 | 0.717 | 7.05 | 23.8 | 4.0 |
+    | 1 | new | 0.068 | 0.012 | 490.8 | 0.538 / 0.521 | 0.643 | 7.97 | 21.1 | 5.4 |
+    | 2 | new | 0.050 | 0.011 | 448.7 | 0.501 / 0.490 | 0.674 | 8.81 | 25.2 | 5.2 |
+    | 2 | old | 0.056 | 0.011 | 472.6 | 0.519 / 0.507 | 0.665 | 6.77 | 24.8 | 4.2 |
+    | 3 | old | 0.065 | 0.015 | 493.2 | 0.533 / 0.523 | 0.634 | 7.19 | 22.7 | 4.8 |
+    | 3 | new | 0.068 | 0.012 | 463.7 | 0.505 / 0.498 | 0.609 | 7.16 | 21.8 | 5.3 |
+
+    New against old, item by item over the three rounds (the median ratio): each agent's reach 0.99 (1,620 pairs; the
+    rounds 1.05, 0.97, 0.96), each Chat view 0.89, each command run 1.00 -- the same, or new a little quicker -- and each
+    group's context 1.07 (the rounds 1.00, 1.22, 1.02). The harness cleanup's `harness_of` (57e2214f) costs nothing
+    measurable: the views and the reducer are as quick. The contexts alone, again (bench2.sh: each group's context
+    twice in a row, six rounds, interleaved): the first call (the group's worker started) the same, 4.99 / 4.91 s; the
+    second, the build alone, new 5% slower in all (3.77 / 3.97 s) and more for the larger groups (duckloop's 350 items
+    0.57 -> 0.74 s at the fastest, one of 231 items 0.34 -> 0.40). Profiled in-process (cProfile, 56 builds of the 7
+    groups, each tree on its own copy): operations.py's `_given`, step 21's following of new properties, ran PRAGMA
+    table_info for each table and each of the log's properties before every made item and read a build records --
+    62,592 PRAGMAs, 0.65 s, statements 255,104 against 192,064 before step 21. Fixed: each table's columns read once a
+    call and compared as a set (5,216 PRAGMAs, 0.06 s, statements 197,728); tests/context/test_read_log.py holds it (a
+    read and a made item with five properties: 4 looks, 20 before; a property declared in the log alone since still
+    followed before the next read). Measured again, interleaved through both platforms (six rounds): duckloop 0.65 /
+    0.63 s at the fastest, the 231 items' 0.36 / 0.34 -- old / new, the same; in-process, all 7 groups new/old 1.04 and
+    1.01 (1.03 and 1.06 before), the one group still a little slower in-process (90 items) 0.96, 1.07, 0.95 over three
+    rounds of 20 -- the log's reads through the attach, `rows`, about 10 ms a build: noise beside the build's 0.7 s.
+    So step 21 is as quick as the live version: the rehearsal's slower new side was the machine's load. The copies,
+    clones and processes deleted at the end.
 - *The home move* (galaxia-switch/home-move/move.py, outside the repository; section 5): checks (stopped, the migration
   reader done: _migrated "records" and "stays"), the split (the context side's 16 tables, their view and triggers copied
   into agents/context.db with their sqlite_sequence, rows counted both sides, then dropped from the file, which becomes

@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from galaxia.agents.context.store import migrate, paths, schema  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.interface import Ref  # noqa: E402
+from galaxia.core.log import store as events_store  # noqa: E402
 
 
 class Count:
@@ -152,6 +153,23 @@ class LogTest(Base):
         self.check({first: [(1, None)], second: [(1, None), (2, None)]})
         self.assertEqual(self.stays(), 2)                                  # the same context: extended
         self.assertEqual(len({c for (c,) in self.conn.execute("SELECT context_id FROM _reads")}), 1)
+
+    def test_a_property_declared_since_is_followed_and_each_table_s_columns_asked_once(self):
+        """Before a read or a made item is recorded, the context side's tables are checked for a column for each of the
+        log's properties (`_given`): one look at each table, whatever the properties -- a context's build records many
+        items, and looking once for each property of each item made the build of a long one ~10% slower."""
+        schema.add_properties(self.conn, ["lane", "run", "task"])
+        asked = []
+        self.conn.set_trace_callback(asked.append)
+        self.log(A, [("r", 1)])
+        store.make_item(self.conn, {"text": "what came before"}, TOK, properties=A, name="summary")
+        self.conn.set_trace_callback(None)
+        looks = [s for s in asked if "main.table_info" in s]                # (the context side's own tables)
+        self.assertEqual(len(looks), 2 * len(schema.CONTEXT_PROPERTY_TABLES), looks)    # each table once, each time
+        events_store.add_properties(self.conn, ["mood"])          # declared in the log alone, as by another process
+        self.log(B, [("r", 2)])                                   # followed first, then recorded
+        for table in schema.CONTEXT_PROPERTY_TABLES:
+            self.assertIn("p_mood", {c[1] for c in self.conn.execute(f"PRAGMA main.table_info({table})")}, table)
 
     def test_last_read_gives_the_latest_read_s_items(self):
         self.log(A, [("r", 1), ("r", 2)])

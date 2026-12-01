@@ -155,7 +155,8 @@ def _given(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], what:
     a made item or a read. A property the group has no column for may only be
     None."""
     names, given = property_names(conn), properties or {}
-    if any(property_column(n) not in _own_columns(conn, t) for t in CONTEXT_PROPERTY_TABLES for n in names):
+    wanted = {property_column(n) for n in names}
+    if wanted and not all(wanted <= _own_columns(conn, t) for t in CONTEXT_PROPERTY_TABLES):
         follow(conn)                                 # a property the log was given since: followed here first
     for name, value in given.items():
         if _value(name, value) is not None and name not in names:
@@ -164,6 +165,8 @@ def _given(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], what:
 
 
 def _own_columns(conn: sqlite3.Connection, table: str) -> set:
+    """The columns of the context side's own `table` (main's): asked once a table at each made item or read recorded
+    (`_given`), never once for each property -- a context's build records many."""
     return {c[1] for c in conn.execute(f"PRAGMA main.table_info({table})")}
 
 
