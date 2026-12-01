@@ -144,7 +144,9 @@ def with_state(a: dict, state, now: float, database: Callable[[], Optional[sqlit
     conn = database() if why.cut is not None and h and h.esc_takes_back else None
     if conn is not None:
         try:
-            a["taken_back"], back = agent_records.taken_back(conn, a["channel"], agent_log.tables(conn), agent_records.record_of(conn, a["channel"]), now)
+            back_then, back = agent_records.taken_back(conn, a["channel"], agent_log.tables(conn),
+                                                       agent_records.record_of(conn, a["channel"]), now)
+            a["taken_back"] = back_then.to_dict() if back_then is not None else None
         except sqlite3.Error:
             back = None
         wake = min(x for x in (wake, back) if x) if (wake or back) else None

@@ -95,7 +95,7 @@ def label(part: dict, cwd: str) -> str:
     command's line; a subagent by its name; a question by what it asks; a skill loaded; the harness's own line for it;
     else its tool and what it worked on."""
     v, name = view(part), part.get("name") or ""
-    inp = part.get("input") if isinstance(part.get("input"), dict) else {}
+    inp = agent_log.obj(part.get("input"))
     shape = v.get("shape")
     if part.get("calls"):                            # a script, as the calls it makes
         return " · ".join(label(c, cwd) or c.get("name") or "" for c in part["calls"])[:200]
@@ -142,7 +142,7 @@ def opened(rules, part: dict, result: Optional[dict]) -> List[tuple]:
         own = views[n - 1] if n - 1 < len(views) else {}
         q = {k: v for k, v in part.items() if k not in ("calls", "files", "label", "doing")}
         q.update(id=iid, name=name, input=inp, view=own.get("view") or {}, action=own.get("action"))
-        r = None if got is None else {k: v for k, v in dict(result, text=got[0], error=got[1],
+        r = None if got is None else {k: v for k, v in dict(result or {}, text=got[0], error=got[1],
                                                                printed=printed if n == len(inner) else got[0]).items()
                                       if k not in ("shown", "exit", "took", "files", "spawned")}   # the script's
         out.append((q, r))

@@ -420,14 +420,14 @@ def took_back(group: str, channel: str, stopped: float) -> bool:
         return False
     try:                                               # the hang-up as ag kept it on the read, or the hook's `call_failed`
         last = agent_records.newest_reads(conn, channel, 2) or []
-        if not last or last[0]["error_status"] != agent_records.HUNG_UP:
+        if not last or last[0].error_status != agent_records.HUNG_UP:
             return False
-        if len(last) > 1 and (agent_log.seconds(last[1]["read_at"]) or 0) >= stopped:
+        if len(last) > 1 and (agent_log.seconds(last[1].read_at) or 0) >= stopped:
             return False
-        read = last[0]["read_id"]
+        read = last[0].read_id
         got = agent_records.withdrawn_reads(conn, channel, agent_log.tables(conn), agent_records.interrupts(agent_records.record_of(conn, channel)),
                                    read).get(read)
-        return got is None or (bool(got["said"]) and not got["kept"])    # none withdrawn: not known, as before
+        return got is None or (bool(got.said) and not got.kept)          # none withdrawn: not known, as before
     except sqlite3.Error:
         return False
     finally:

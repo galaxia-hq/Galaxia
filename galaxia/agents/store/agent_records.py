@@ -34,6 +34,8 @@ from galaxia.agents.store import db as store, log as agent_log
 from galaxia.core import home as paths
 from galaxia.core.log import query
 from galaxia.agents.model import event_types
+from galaxia.agents.model.agent import Answered
+from galaxia.agents.model.records import HungUp, NewestRead, Reply, TakenBack, Typed
 
 
 Fact = Tuple[str, Dict[str, Any]]       # a fact of the harness's record: its type, its payload
@@ -66,13 +68,13 @@ PROMPT_SECONDS = 120.0         # one sent between turns: the same
 CHAT_SECONDS = 60.0            # one sent from Chat the harness has not had: shown as pending at most this long
 
 
-def replies(conn: sqlite3.Connection, channel: str, tables: Optional[Set[str]] = None) -> List[Dict[str, Any]]:
-    """What the model answered that no call of the channel has carried back yet, oldest first, each {answer,
-    received_at, type, payload_json, text, stop}: the answers recorded as they came (`reply_part`, `reply_end`) after
+def replies(conn: sqlite3.Connection, channel: str, tables: Optional[Set[str]] = None) -> List[Reply]:
+    """What the model answered that no call of the channel has carried back yet, oldest first, each a Reply (its answer,
+    received_at, type, payload_json, text, stop): the answers recorded as they came (`reply_part`, `reply_end`) after
     the channel's newest event of the conversation -- the call that carries an answer back stores it as conversation,
     after it. `stop`: why its answer stopped (its `reply_end`'s), "streaming" while it has none; an answer that broke
     off as it streamed -- no end, and a turn's call since -- is left out."""
-    out: List[Dict[str, Any]] = []
+    out: List[Reply] = []
     if "p_answer_id" not in agent_log.columns(conn, "events"):
         return out
     # (what is told the agent -- an app's or a stream's message, a change of its environment -- is no call carrying an
@@ -93,9 +95,9 @@ def replies(conn: sqlite3.Connection, channel: str, tables: Optional[Set[str]] =
         if r[1] != "reply_part" or (r[4] not in ends and turned > last_part[r[4]]):
             continue                                 # a part of an answer that broke off: a turn's call came since
         part = agent_log.parsed(r[3]) or {}
-        out.append({"answer": r[4], "received_at": r[2], "type": part.get("type"),
-                    "payload_json": json.dumps(part.get("payload")), "text": part.get("text"),
-                    "stop": ends[r[4]] if r[4] in ends else STREAMING})
+        out.append(Reply(answer=r[4], received_at=r[2], type=part.get("type"),
+                         payload_json=json.dumps(part.get("payload")), text=part.get("text"),
+                         stop=ends[r[4]] if r[4] in ends else STREAMING))
     return out
 
 
@@ -256,8 +258,9 @@ def sent_again(conn: sqlite3.Connection, channel: str, row: int, words: str) -> 
     return False
 
 
-def withdrawn_reads(conn: sqlite3.Connection, channel: str, tables: Set[str], stops: List[float], read_id: Optional[int] = None) -> Dict[int, Dict[str, Any]]:
-    """The calls hung up on whose events ag withdrew (`_withdrawn`), by their read (only `read_id`'s, if given): {said:
+def withdrawn_reads(conn: sqlite3.Connection, channel: str, tables: Set[str], stops: List[float], read_id: Optional[int] = None) -> Dict[int, HungUp]:
+    """The calls hung up on whose events ag withdrew (`_withdrawn`), by their read (only `read_id`'s, if given), each a
+    HungUp: {said:
     the user's words of the newest user message among them that opened a turn (else None), said_row: its row, reached:
     what of the answer had reached the harness in words, as the hook server saw it relayed (its `call_failed`'s: "text",
     "tool", "nothing"; None from a hook before it said), kept: its text had, a message was queued since it sent `said`
@@ -276,51 +279,52 @@ def withdrawn_reads(conn: sqlite3.Connection, channel: str, tables: Set[str], st
         return {}
     harness = harness_in(conn, channel)
     words = "e.p_kind, e.p_words" if {"p_kind", "p_words"} <= agent_log.columns(conn, "events") else "NULL, NULL"
-    out: Dict[int, Dict[str, Any]] = {}
+    out: Dict[int, HungUp] = {}
     for read, row, typ, kind, said, text in conn.execute(
             f"SELECT w.read_id, e.row_id, t.name, {words}, e.text FROM _withdrawn w CROSS JOIN events e ON e.row_id = "
             f"w.row_id JOIN event_types t ON t.event_type_id = e.event_type_id WHERE ifnull(+e.{agent_log.CHANNEL}, '') = ? AND w.read_id "
             f"{'= ?' if read_id is not None else 'IS NOT NULL'} ORDER BY e.row_id",
             (channel, *([read_id] if read_id is not None else []))):
-        r = out.setdefault(read, {"said": None, "said_row": None, "reached": None, "kept": False, "queued": False,
-                                  "again": False, "failed": False})
+        r = out.get(read)
+        if r is None:
+            r = out[read] = HungUp()
         if typ == "user_message":
             k, w = (kind, said) if kind and said is not None else harnesses.words(text or "", harness)
             if k == Kind.USER and w.strip():                 # the newest: the turns before it come first
-                r["said"], r["said_row"] = w.strip(), row
+                r.said, r.said_row = w.strip(), row
     failed_at: Dict[int, Optional[float]] = {}
     if out and "p_read_id" in agent_log.columns(conn, "events"):
         for read, raw, at in ((f[ROW_READ], f[ROW_PAYLOAD], f[ROW_AT]) for f in rows_of(conn, channel, "call_failed")
                               if f[ROW_READ] is not None and f[ROW_READ] >= min(out)):   # (kept, read on: in order)
             got = agent_log.parsed(raw) or {}
             if read in out:
-                out[read]["failed"] = True
+                out[read].failed = True
                 failed_at.setdefault(read, agent_log.seconds(at))
             if read in out and got.get("status") == HUNG_UP and got.get("reached"):
-                out[read]["reached"] = got["reached"]
-                out[read]["kept"] = got["reached"] == "text"
+                out[read].reached = got["reached"]
+                out[read].kept = got["reached"] == "text"
     if out and agent_log.CHANNEL in agent_log.columns(conn, "_reads"):
         reads = [(rid, agent_log.seconds(at)) for rid, at in conn.execute(
             f"SELECT read_id, read_at FROM _reads WHERE ifnull({agent_log.CHANNEL}, '') = ? AND read_id >= ? ORDER BY read_id",
             (channel, min(out)))]
-        facts = facts_of(conn, channel, ESC_FACTS) if any(r["said"] for r in out.values()) else []
+        facts = facts_of(conn, channel, ESC_FACTS) if any(r.said for r in out.values()) else []
         for read, r in out.items():
             began = next((at for rid, at in reads if rid == read), None)
             until = next((at for rid, at in reads if rid > read), None) or float("inf")
-            if r["said"]:
-                r["again"] = sent_again(conn, channel, r["said_row"], r["said"])
-                kept, r["queued"] = on_esc(facts, stops, r["said"], failed_at.get(read) or until, began, until)
-                kept = kept or r["queued"]                   # kept, its interrupt in its record a moment later
+            if r.said:
+                r.again = sent_again(conn, channel, r.said_row or 0, r.said)
+                kept, r.queued = on_esc(facts, stops, r.said, failed_at.get(read) or until, began, until)
+                kept = kept or r.queued                      # kept, its interrupt in its record a moment later
             else:
                 kept = began is not None and any(began <= s < until for s in stops)
-            r["kept"] = r["kept"] or kept
+            r.kept = r.kept or kept
     return out
 
 
 def taken_back(conn: sqlite3.Connection, channel: str, tables: Set[str], rec: "Record",
-               now: float) -> Tuple[Optional[Dict[str, Any]], Optional[float]]:
-    """The message Claude Code put back in its input box, stopped (Esc) before any of its answer came: ({text (the user's
-    words), at (when ag kept the hang-up), since (when ag read the call before: a key that stopped the turn typed after
+               now: float) -> Tuple[Optional[TakenBack], Optional[float]]:
+    """The message Claude Code put back in its input box, stopped (Esc) before any of its answer came: (TakenBack {text
+    (the user's words), at (when ag kept the hang-up), since (when ag read the call before: a key that stopped the turn typed after
     it, and nothing since, left the message in the box untouched -- sessions.py's `took_back`)}, None) -- the user's
     message withdrawn with the agent's newest call, hung up on (`hung_up`), which opened the turn: at once where the hook
     server saw none of the answer's words reach Claude Code (`withdrawn_reads`' `reached`); else -- a tool call begun,
@@ -329,42 +333,43 @@ def taken_back(conn: sqlite3.Connection, channel: str, tables: Set[str], rec: "R
     whose text had come or with a message queued (`kept`), or where its record is not followed (not known)."""
     last = newest_reads(conn, channel, 2) or []
     r = last[0] if last else None
-    if r is None or r["error_status"] != HUNG_UP:
+    if r is None or r.error_status != HUNG_UP:
         return None, None
-    got = withdrawn_reads(conn, channel, tables, interrupts(rec), r["read_id"]).get(r["read_id"])
-    if not got or not got["said"] or got["kept"]:
+    got = withdrawn_reads(conn, channel, tables, interrupts(rec), r.read_id).get(r.read_id)
+    if not got or not got.said or got.kept:
         return None, None
-    since = agent_log.seconds(last[1]["read_at"]) if len(last) > 1 else None
-    if got["reached"] == "nothing":                  # none of its answer's words came: taken back, as the hook saw
-        return {"text": got["said"], "at": agent_log.seconds(r["read_at"]) or now, "since": since}, None
+    since = agent_log.seconds(last[1].read_at) if len(last) > 1 else None
+    if got.reached == "nothing":                     # none of its answer's words came: taken back, as the hook saw
+        return TakenBack(text=got.said, at=agent_log.seconds(r.read_at) or now, since=since), None
     if not rec.followed:
         return None, None
-    at = max((f[ROW_AT] for f in rows_of(conn, channel, "call_failed") if f[ROW_READ] == r["read_id"]), default=None) \
+    at = max((f[ROW_AT] for f in rows_of(conn, channel, "call_failed") if f[ROW_READ] == r.read_id), default=None) \
         if "p_read_id" in agent_log.columns(conn, "events") else None
-    at = agent_log.seconds(at) or agent_log.seconds(r["read_at"]) or now
+    at = agent_log.seconds(at) or agent_log.seconds(r.read_at) or now
     if now - at < TAKEN_SECONDS:
         return None, at + TAKEN_SECONDS
-    return {"text": got["said"], "at": at, "since": since}, None
+    return TakenBack(text=got.said, at=at, since=since), None
 
 
-def newest_reads(conn: sqlite3.Connection, channel: str, n: int) -> Optional[List[Dict[str, Any]]]:
-    """The channel's `n` newest reads, newest first, each {read_id, read_at, row_id, real_tokens, error_status, error}:
+def newest_reads(conn: sqlite3.Connection, channel: str, n: int) -> Optional[List[NewestRead]]:
+    """The channel's `n` newest reads, newest first, each a NewestRead {read_id, read_at, row_id, real_tokens,
+    error_status, error}:
     how its call failed, as the hook recorded it (`call_failed`, by its read). None in a file from before reads had
     channels."""
     cols = agent_log.columns(conn, "_reads")
     if agent_log.CHANNEL not in cols:
         return None
     counted = "real_tokens" if "real_tokens" in cols else "NULL AS real_tokens"
-    rows = [{**dict(r), "error_status": None, "error": None} for r in conn.execute(
+    rows = [NewestRead(read_id=r[0], read_at=r[1], row_id=r[2], real_tokens=r[3]) for r in conn.execute(
         f"SELECT read_id, read_at, row_id, {counted} FROM _reads WHERE ifnull({agent_log.CHANNEL}, '') = ? "
         f"ORDER BY read_id DESC LIMIT ?", (channel, n))]
     if rows and "p_read_id" in agent_log.columns(conn, "events"):
         for read, raw in ((f[ROW_READ], f[ROW_PAYLOAD]) for f in rows_of(conn, channel, "call_failed")
-                          if f[ROW_READ] is not None and f[ROW_READ] >= rows[-1]["read_id"]):   # (kept, read on)
+                          if f[ROW_READ] is not None and f[ROW_READ] >= rows[-1].read_id):   # (kept, read on)
             got = agent_log.parsed(raw) or {}
             for r in rows:
-                if r["read_id"] == read and r["error"] is None:
-                    r["error_status"], r["error"] = got.get("status"), got.get("error") or "failed"
+                if r.read_id == read and r.error is None:
+                    r.error_status, r.error = got.get("status"), got.get("error") or "failed"
     return rows
 
 
@@ -501,8 +506,8 @@ def record_of(conn: sqlite3.Connection, channel: str) -> Record:
     return Record(facts_of(conn, channel))
 
 
-def typed(conn: sqlite3.Connection, channel: str, now: Optional[float] = None) -> List[Dict[str, Any]]:
-    """What the user wrote to the session while it worked, and sent between turns, as its record says: [{text, at,
+def typed(conn: sqlite3.Connection, channel: str, now: Optional[float] = None) -> List[Typed]:
+    """What the user wrote to the session while it worked, and sent between turns, as its record says: [Typed {text, at,
     sent, joins}], oldest first -- the messages queued and not sent yet (`sent` None), the ones sent from the queue in
     the last SENT_SECONDS (`sent`: when; ag may not have stored them yet), `joins` when sent as part of the turn it was
     written in (mid-turn, or held until it ended), not as the next turn's first; and the messages sent between turns
@@ -511,8 +516,8 @@ def typed(conn: sqlite3.Connection, channel: str, now: Optional[float] = None) -
     sent or stored since -- in the last CHAT_SECONDS (`chat`: True, `sent` None); not a "/" command of the harness's,
     which it runs itself and may never send on (the page shows none pending)."""
     now = time.time() if now is None else now
-    queued: Dict[Any, Dict[str, Any]] = {}
-    prompts: List[Dict[str, Any]] = []
+    queued: Dict[Any, Typed] = {}
+    prompts: List[Typed] = []
     chats: List[Dict[str, Any]] = []
     heard: List[Tuple[float, str]] = []
     for t, f in facts_of(conn, channel, ("message_queued", "message_sent", "message_withdrawn", "chat_sent"), MESSAGES_READ):
@@ -523,15 +528,16 @@ def typed(conn: sqlite3.Connection, channel: str, now: Optional[float] = None) -
         if t in ("message_queued", "message_sent"):
             heard.append((f.get("at") or 0, _said(f.get("words") or f.get("text"))))
         if t == "message_queued" and f.get("queued"):
-            queued[f["queued"]] = {"text": f.get("words") or f.get("text") or "", "at": f.get("at"), "sent": None, "joins": False}
+            queued[f["queued"]] = Typed(text=f.get("words") or f.get("text") or "", at=f.get("at"))
         elif t == "message_withdrawn":
             queued.pop(f.get("queued"), None)
         elif t == "message_sent" and f.get("queued") in queued:
-            queued[f["queued"]].update(sent=f.get("at"), joins=bool(f.get("joins")))
+            sent = queued[f["queued"]]
+            sent.sent, sent.joins = f.get("at"), bool(f.get("joins"))
         elif t == "message_sent" and f.get("how") == "prompt" and f.get("at") is not None:
-            prompts.append({"text": f.get("words") or f.get("text") or "", "at": f["at"], "sent": f["at"], "joins": False})
-    got = [q for q in queued.values() if q["sent"] is None or now - q["sent"] <= SENT_SECONDS]
-    got += [p for p in prompts if now - p["at"] <= PROMPT_SECONDS]
+            prompts.append(Typed(text=f.get("words") or f.get("text") or "", at=f["at"], sent=f["at"]))
+    got = [q for q in queued.values() if q.sent is None or now - q.sent <= SENT_SECONDS]
+    got += [p for p in prompts if now - (p.at or 0) <= PROMPT_SECONDS]
     if chats:                                        # the user's messages ag stored since: had, if not by the record
         words = "e.p_words" if "p_words" in agent_log.columns(conn, "events") else "NULL"
         heard += [(agent_log.seconds(at) or 0, _said(said or text)) for at, said, text in conn.execute(
@@ -540,8 +546,8 @@ def typed(conn: sqlite3.Connection, channel: str, now: Optional[float] = None) -
     for c in chats:
         said = _said(c["text"])
         if not any(at >= c["at"] - 1 and (w == said or said in w) for at, w in heard):
-            got.append({"text": c["text"], "at": c["at"], "sent": None, "joins": False, "chat": True})
-    return sorted(got, key=lambda q: q["at"] or 0)
+            got.append(Typed(text=c["text"], at=c["at"], chat=True))
+    return sorted(got, key=lambda q: q.at or 0)
 
 
 def _said(text: Optional[str]) -> str:
@@ -550,16 +556,21 @@ def _said(text: Optional[str]) -> str:
     return " ".join(re.sub(r"^!\s*", "! ", (text or "").strip()).split())
 
 
-def answer_of(conn: sqlite3.Connection, channel: str) -> Optional[Dict[str, Any]]:
-    """The newest answer the platform gave what the harness asks (its `answer_given`): {call, summary, expect, at}."""
+def answer_of(conn: sqlite3.Connection, channel: str) -> Optional[Answered]:
+    """The newest answer the platform gave what the harness asks (its `answer_given`): its call, summary, expect, at."""
     got = facts_of(conn, channel, ("answer_given",), 1)
-    return {k: got[0][1].get(k) for k in ("call", "summary", "expect", "at")} if got else None
+    return _answered(got[0][1]) if got else None
 
 
-_ANSWERS_READ: Dict[Tuple[str, str], Optional[Dict[str, Any]]] = {}   # (database, channel) -> its stored answer, read once
+def _answered(p: Dict[str, Any]) -> Answered:
+    """An `answer_given` record's payload (the runtime's Answered, as it said it): the answer."""
+    return Answered(call=p.get("call"), summary=p.get("summary"), expect=p.get("expect") or [], at=p.get("at"))
 
 
-def answer_given(group: str, channel: str) -> Optional[Dict[str, Any]]:
+_ANSWERS_READ: Dict[Tuple[str, str], Optional[Answered]] = {}   # (database, channel) -> its stored answer, read once
+
+
+def answer_given(group: str, channel: str) -> Optional[Answered]:
     """The session's newest stored answer (`answer_of`), read once for each: only this platform stores one, and it
     keeps the answers it gives since it started (sessions.py's `answered`, the session row's `answer`, which the
     caller takes first) -- so the stored one is only what came before, and it does not change. The home reads
@@ -583,14 +594,13 @@ def answer_given(group: str, channel: str) -> Optional[Dict[str, Any]]:
 
 #: database -> (the newest row of its stored answers read, {channel: its newest stored answer}): every channel's, read on
 #: from that row (`answers_given`)
-_ANSWERS: Dict[str, Tuple[int, Dict[str, Dict[str, Any]]]] = {}
+_ANSWERS: Dict[str, Tuple[int, Dict[str, Answered]]] = {}
 _ANSWERS_LOCK = threading.Lock()
 ANSWERS_KEPT = 64                                    # the most databases kept
 
 
-def answers_given(conn: sqlite3.Connection) -> Dict[str, Dict[str, Any]]:
-    """Every channel's newest stored answer in the database `conn`, as `answer_of` reads each ({channel: {call, summary,
-    expect, at}}): by the type's index -- few rows, every channel's -- and kept, read on from the newest row read (a
+def answers_given(conn: sqlite3.Connection) -> Dict[str, Answered]:
+    """Every channel's newest stored answer in the database `conn`, as `answer_of` reads each ({channel: Answered}): by the type's index -- few rows, every channel's -- and kept, read on from the newest row read (a
     database with fewer rows than that, made again: from its start). Once a read of the home, for every session started
     here: `answer_of` of each read a long session's every event by its channel's index, once a session, which was most
     of the home's first read."""
@@ -608,8 +618,7 @@ def answers_given(conn: sqlite3.Connection) -> Dict[str, Dict[str, Any]]:
     if rows:
         got = dict(got)
         for _, ch, raw in rows:
-            p = agent_log.parsed(raw) or {}
-            got[ch] = {k: p.get(k) for k in ("call", "summary", "expect", "at")}
+            got[ch] = _answered(agent_log.parsed(raw) or {})
         after = rows[-1][0]
     with _ANSWERS_LOCK:
         _ANSWERS.pop(path, None)

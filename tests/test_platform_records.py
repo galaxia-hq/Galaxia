@@ -15,6 +15,7 @@ from ag.ag_harness import home as ag_home  # noqa: E402
 from ag.ag_harness.server import serve  # noqa: E402
 from ag.ag_harness.server.__main__ import server_for  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
+from galaxia.agents.model.records import Typed  # noqa: E402
 from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
 from ag.integrations.tools.ag_orchestrator import records  # noqa: E402
 import chat_backend  # noqa: E402
@@ -108,7 +109,7 @@ class RecordsTest(unittest.TestCase):
         self.assertEqual(self.agent()["status"], status_words.IDLE)
         self.record(context_stream("Browser", "the user", "opened a page"))      # what the user did there, told it
         self.assertEqual(self.agent()["status"], status_words.IDLE)                      # its turn over all the same
-        self.assertEqual([r["text"] for r in agent_records.replies(store.group_db("g"), "s")], ["There are 42 rows."])
+        self.assertEqual([r.text for r in agent_records.replies(store.group_db("g"), "s")], ["There are 42 rows."])
 
     def test_what_an_app_told_an_agent_before_its_first_call_is_no_conversation(self):
         from galaxia_interface.events import context_stream
@@ -270,7 +271,7 @@ class RecordsTest(unittest.TestCase):
         self.turn(first)
         time.sleep(0.05)
         sent = time.time()                                                   # Claude Code sends it again
-        q = {"text": "count the rows", "at": sent, "sent": sent, "joins": False}
+        q = Typed("count the rows", sent, sent)
         conn = store.group_db("g")
         self.assertEqual(view_reads.unstored(conn, "s", [q]), [q])               # not yet read: not had
         self.turn(first)                                                     # its call: nothing new stored

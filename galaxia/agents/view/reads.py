@@ -24,15 +24,16 @@ import json
 import os
 import threading
 import time
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
+from galaxia.agents.model.records import Typed
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, log as agent_log
 from galaxia.core import home as paths
 from galaxia.agents.view import parts as view_parts
 
 
-_USAGE: Dict[tuple, dict] = {}      # (database, channel) -> (its last read, its usage): reads only add up
+_USAGE: Dict[tuple, Tuple[Any, dict]] = {}   # (database, channel) -> (its last read, its usage): reads only add up
 
 
 def _channel_items(tables: set) -> str:
@@ -188,36 +189,36 @@ def _agent(conn, group: str, channel: str, llm: List[dict]) -> dict:
     harness = agent_records.harness_in(conn, channel)
     return {"gatherer": group, "channel": channel, "harness": harness, "reads": reads,
             "pending": _pending(conn, channel, tables),
-            "typed": unstored(conn, channel, agent_records.typed(conn, channel)),
+            "typed": [t.said() for t in unstored(conn, channel, agent_records.typed(conn, channel))],
             "after_read": _after_read(conn, channel, tables, reads[-1]["row_id"] if reads else None),
             "tasks": tasks, "builds": builds,
             "checks": checks, "rebuilds": sum(1 for r in reads if r["rebuild"]), "llm": _llm_summary(mine), "usage": usage,
             "llm_attributed_by_time": sum(1 for c in mine if not c.get("job"))}
 
 
-def unstored(conn, channel: str, typed: List[dict]) -> List[dict]:
+def unstored(conn, channel: str, typed: List[Typed]) -> List[Typed]:
     """What the user wrote to the session as it worked (`typed`), less each message that opened a turn ag has stored since. ag
     stores a call's messages before the call goes on to the model, so every turn that ended before a message was sent
     was stored before it: a user message stored after it is its own, or a later one's -- and so is a call ag read after
     it: a message sent again, as it was taken back (Esc), is kept again where it was first stored, at its first time.
     (Matched by when, not by its words: ag may store them otherwise, an image's say.)"""
-    opening = [q["sent"] for q in typed if q["sent"] is not None and not q["joins"]]
+    opening = [q.sent for q in typed if q.sent is not None and not q.joins]
     if not opening:
         return typed
     got = conn.execute(f"SELECT e.inserted_at FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
                        f"WHERE ifnull(e.{agent_log.CHANNEL}, '') = ? AND t.name = 'user_message' ORDER BY e.row_id DESC LIMIT 1",
                        (channel,)).fetchone()
     read = (agent_records.newest_reads(conn, channel, 1) or [None])[0]
-    stored = max([t for t in (agent_log.seconds(got[0]) if got else None, agent_log.seconds(read["read_at"]) if read else None) if t],
+    stored = max([t for t in (agent_log.seconds(got[0]) if got else None, agent_log.seconds(read.read_at) if read else None) if t],
                  default=None)
-    return [q for q in typed if q["sent"] is None or q["joins"] or stored is None or stored < q["sent"]]
+    return [q for q in typed if q.sent is None or q.joins or stored is None or stored < q.sent]
 
 
 #: What the model answered that no call has carried back yet (the store's `_pending`): the latest context's tail.
 PENDING = "Pending"
 #: An event stored after the one the latest read responded to: in no read's context yet.
 AFTER_READ = "Stored since the latest call"
-_tokenizer = None
+_tokenizer: Any = None
 
 
 def _count(text: str) -> int:
@@ -246,9 +247,9 @@ def _pending(conn, channel: str, tables: set) -> List[dict]:
     [] when the channel has none: its last call carried them all (`replies`)."""
     items = []
     for r in agent_records.replies(conn, channel, tables):
-        text = r["text"] if r["text"] else agent_log.readable(r["payload_json"])
-        items.append({"position": None, "group": PENDING, "name": r["type"], "tokens": _count(r["text"] or ""),
-                      "row_id": None, "made_id": None, "at": agent_log.seconds(r["received_at"]),
+        text = r.text if r.text else agent_log.readable(r.payload_json)
+        items.append({"position": None, "group": PENDING, "name": r.type, "tokens": _count(r.text or ""),
+                      "row_id": None, "made_id": None, "at": agent_log.seconds(r.received_at),
                       "clipped": max(0, len(text or "") - view_parts.TEXT_CHARS), "text": (text or "")[:view_parts.TEXT_CHARS]})
     return items
 
@@ -514,7 +515,7 @@ def _llm_summary(calls: List[dict]) -> dict:
             p["unpriced"] += 1
         else:
             p["cost"] += cost
-    rows = [dict(p, models=sorted(p["models"]), seconds=round(p["seconds"], 1)) for p in by.values()]
+    rows: List[Dict[str, Any]] = [dict(p, models=sorted(p["models"]), seconds=round(p["seconds"], 1)) for p in by.values()]
     rows.sort(key=lambda p: -p["calls"])
     total = {k: sum(p[k] for p in rows) for k in ("calls", "tokens_in", "tokens_out", "errors", "cost", "unpriced")}
     return {"by_purpose": rows, "total": total,

@@ -35,7 +35,7 @@ from galaxia.agents import harnesses
 from galaxia.agents.coordination import scopes
 from galaxia.agents.model import status as status_words
 from galaxia.agents.model.errors import NotFound, Refused
-from galaxia.agents.model.agent import Listed
+from galaxia.agents.model.agent import Answered, Listed
 from galaxia.agents.model.types import AgentId, AgentNow
 from galaxia.agents.runtime import answers, sessions
 from galaxia.agents.store import agent_records
@@ -114,7 +114,7 @@ def home(started: Optional[List[Listed]] = None, kept: Optional["Kept"] = None,
     started = sessions.stored() if started is None else started
     named: Dict[str, Dict[str, dict]] = {}   # the names of sessions started here with no message yet, which `_agents` lists not
     theirs: Dict[str, set] = {}          # each group's sessions started here
-    stored: Dict[str, Dict[str, dict]] = {}   # and its stored answers (`answers_given`)
+    stored: Dict[str, Dict[str, Answered]] = {}   # and its stored answers (`answers_given`)
     for s in started:
         theirs.setdefault(s.agent.group, set()).add(s.agent.id)
     read = _Reading()
@@ -187,7 +187,7 @@ class _Reading:
         self.opened: Dict[str, Optional[sqlite3.Connection]] = {}
         self.failed: Dict[str, sqlite3.Error] = {}
         self.named: Dict[str, Dict[str, dict]] = {}
-        self.stored: Dict[str, Dict[str, dict]] = {}
+        self.stored: Dict[str, Dict[str, Answered]] = {}
         self.records: Dict[str, Dict[Optional[str], List[dict]]] = {}
         self.every: Dict[str, List[dict]] = {}      # each database's agents, read once (`agents`)
 
@@ -235,7 +235,7 @@ class _Reading:
             self.named[key] = view_agents.names_of(conn, agent_log.tables(conn))
         return self.named[key]
 
-    def answers(self, conn) -> Dict[str, dict]:
+    def answers(self, conn) -> Dict[str, Answered]:
         key = agent_log.file_of(conn)
         if key not in self.stored:
             self.stored[key] = agent_records.answers_given(conn)
@@ -371,7 +371,7 @@ class Kept:
 
 def with_started(groups: List[dict], started: List[Listed], now: Optional[float] = None,
                   named: Optional[Dict[str, Dict[str, dict]]] = None, newest: bool = False,
-                  stored: Optional[Dict[str, Dict[str, dict]]] = None, reading: Given = NOTHING) -> None:
+                  stored: Optional[Dict[str, Dict[str, Answered]]] = None, reading: Given = NOTHING) -> None:
     """Each session started here on its agent (`session`); one with no message yet listed all the same, with the name
     the reader gave it (`named`: {gatherer: _names}), if any. Then every agent's status (`_with_states`). `newest`: the
     home's index was caught up by this read (home()'s, with a `Kept`), so what an answer became is looked for again
@@ -404,13 +404,14 @@ def with_started(groups: List[dict], started: List[Listed], now: Optional[float]
             a["role"] = role
             if role == sessions.COORDINATOR and (a.get("name") or {}).get("by") != "user":
                 a["name"] = {"text": coordinators.get(s.id, scopes.COORDINATOR_NAME), "by": "platform"}
-        given = session.get("answer") or (stored[s.group].get(a["channel"]) if stored and s.group in stored
-                                          else agent_records.answer_given(s.group, a["channel"]))   # kept, should it restart
+        given = (now_held.answer if now_held is not None else None) or \
+            (stored[s.group].get(a["channel"]) if stored and s.group in stored
+             else agent_records.answer_given(s.group, a["channel"]))   # kept, should it restart
         if given:                                # the last answer typed from the page: what the harness made of it
             row = view_status.newest_row(s.group, a["channel"]) if newest else None
-            result = view_status.answer_result(s.group, a["channel"], given["call"], newest=row)
-            a["answer"] = {**given, "result": view_parts.clip(result, view_status.ASK_CHARS) if result else None,
-                           "recorded": answers.recorded(result, given.get("expect") or [])}
+            result = view_status.answer_result(s.group, a["channel"], given.call, newest=row)
+            a["answer"] = {**given.said(), "result": view_parts.clip(result, view_status.ASK_CHARS) if result else None,
+                           "recorded": answers.recorded(result, given.expect or [])}
         if a.get("holder") and paths.runs_under(a["holder"]["pid"], now_held.pid if now_held is not None else None):
             a["holder"]["platform"] = True          # the platform's own agent or terminal (or a process under it)
         a["created"] = min((x for x in (a["created"], agent_log.seconds(s.created_at)) if x), default=None)

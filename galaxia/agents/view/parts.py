@@ -53,7 +53,7 @@ def clip(value, chars: int = TEXT_CHARS):
     return value
 
 
-def parts(event_type: str, payload_json: Optional[str], text: Optional[str],
+def parts(event_type: Optional[str], payload_json: Optional[str], text: Optional[str],
           chars: Optional[int] = TEXT_CHARS, harness: Optional[str] = None, kind: Optional[str] = None) -> List[dict]:
     """An event as the transcript shows it, whatever harness wrote it: its parts, each one of
         {"kind": "text", "role": user/assistant/system, "text"}
@@ -80,10 +80,10 @@ def parts(event_type: str, payload_json: Optional[str], text: Optional[str],
         p = json.loads(payload_json) if payload_json else None
     except ValueError:
         p = None
-    role = ROLES.get(event_type)
+    role = ROLES.get(event_type) if event_type is not None else None
     h = harnesses.get(harness_or_default(harness))
     if role is None:                         # not the conversation: a system message, the harness's or ag's notices
-        out = [{"kind": "note", "name": event_type, "text": text or agent_log.readable(payload_json)}]
+        out: List[Dict[str, Any]] = [{"kind": "note", "name": event_type, "text": text or agent_log.readable(payload_json)}]
         said = next(iter(_read(h, p, kind)), None)
         if said is not None and said.text is not None:
             out[0]["said"] = _reading(said)
@@ -98,10 +98,11 @@ def parts(event_type: str, payload_json: Optional[str], text: Optional[str],
                 out.append({"kind": "thinking", "text": words if words != payload_json else ""})
             elif words:
                 out.append({"kind": "text", "role": role, "text": words})
-    for part in out if chars is not None else []:
-        for k in ("text", "input", "calls", "said", "view", "shown"):
-            if k in part:
-                part[k] = clip(part[k], chars)
+    if chars is not None:
+        for part in out:
+            for k in ("text", "input", "calls", "said", "view", "shown"):
+                if k in part:
+                    part[k] = clip(part[k], chars)
     return out
 
 

@@ -98,6 +98,11 @@ def say(line: str) -> None:
         print(f"platform: {line}", file=sys.stderr, flush=True)
 
 
+def obj(value: Any) -> Dict[str, Any]:
+    """`value` where it is a JSON object, else {}: a record's or a call's part read as one."""
+    return cast(Dict[str, Any], value) if isinstance(value, dict) else {}
+
+
 def parsed(raw: Any) -> Optional[Dict[str, Any]]:
     """A payload's JSON read: the object it holds; None for none, or not an object."""
     try:

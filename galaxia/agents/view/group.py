@@ -154,9 +154,11 @@ def rows(picked: Any) -> List[int]:
     """The rows picked, sorted, each once: given each as a number, or a run of them as [first, last]. Refused: none,
     one not a row, more than MOST_ROWS."""
     got, n = set(), 0
-    for r in picked if isinstance(picked, list) else []:
+    given: List[Any] = picked if isinstance(picked, list) else []
+    for r in given:
         try:
-            a, b = (int(r[0]), int(r[1])) if isinstance(r, list) and len(r) == 2 else (int(r), int(r))
+            one: Any = r                             # (read as it was given: a row, or a run [first, last])
+            a, b = (int(one[0]), int(one[1])) if isinstance(r, list) and len(r) == 2 else (int(one), int(one))
         except (TypeError, ValueError):
             raise Refused("rows are the events' row numbers, or [first, last] runs of them") from None
         n += max(0, b - a + 1)

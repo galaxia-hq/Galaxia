@@ -358,7 +358,7 @@ class RecordedTest(GathererBase):
         self.assertEqual((asked, len(read)), ([], 4))
         conn = sqlite3.connect(self.path)
         self.addCleanup(conn.close)
-        self.assertEqual(agent_records.answers_given(conn)["s1"]["call"], "t2")
+        self.assertEqual(agent_records.answers_given(conn)["s1"].call, "t2")
 
     def test_the_record_s_result_is_read_once_for_each_answer(self):
         """The home asks what became of each session's answer on every read, closed sessions too: the record's result,

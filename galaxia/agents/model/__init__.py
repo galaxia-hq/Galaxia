@@ -10,6 +10,8 @@ imports none of them (tests/test_layers.py). A module per concept:
     event          a log row as read (Event), and one to insert (NewEvent)
     ask            what an agent asks that an answer from the page answers (Asked), and the answer (Choice)
     job            a model job: the group's context model asked of a prompt in the background (Job)
+    records        what an agent's records say beside the reducer, as the store reads them (Reply, HungUp, TakenBack,
+                   NewestRead, Typed)
     event_types    every event type and property the agent layer writes or reads
     state          an agent's state: StatusCode, Ask, Failing, BackgroundTask, ContextSize, and the reducer's AgentState
                    with its Memory

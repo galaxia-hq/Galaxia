@@ -56,7 +56,8 @@ ag = "ag.cli.main:main"                  # run a harness with the context manage
 # rest: pyright's standard checks). A part's exceptions are said in its files (`# pyright: ...`).
 pythonVersion = "3.11"
 include = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state",
-           "galaxia/agents/runtime", "galaxia/agents/context", "galaxia/agents/api/local", "galaxia/agents/service.py"]
+           "galaxia/agents/runtime", "galaxia/agents/context", "galaxia/agents/api/local", "galaxia/agents/service.py",
+           "galaxia/agents/view"]
 strict = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state"]
 extraPaths = ["application_layer/interface", "application_layer/sdk"]
 
@@ -66,6 +67,7 @@ extraPaths = ["application_layer/interface", "application_layer/sdk"]
 "galaxia/agents/context" = "ag's interface (its Event, EventType, its store's operations) and the context sources' JSON protocol are untyped"
 "galaxia/agents/api/local" = "it answers the view's reads, which are dicts until the view's read models (phase 4's plan) type them"
 "galaxia/agents/service.py" = "the wire's links and calls are JSON objects, typed at AgentAPI's edge by its declarations"
+"galaxia/agents/view" = "the home read and the events' reads make the wire's dicts as they read (the home's records, an event's parts): typed once the home read is on read models (phase 4's plan)"
 
 [tool.setuptools.packages.find]
 # galaxia_interface, the contract between Galaxia and its apps, and galaxia_app, the library apps are written with, are

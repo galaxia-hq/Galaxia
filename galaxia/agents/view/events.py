@@ -148,7 +148,7 @@ class _Calls:
     def take(self, part: dict) -> None:
         if not part.get("id"):
             return
-        v = part.get("view") if isinstance(part.get("view"), dict) else {}
+        v = agent_log.obj(part.get("view"))
         own = {"id": part["id"], "name": part.get("name") or "", "input": part.get("input"),
                "action": part.get("action"), "view": {k: v[k] for k in CALL_VIEW if k in v}}
         if part.get("calls"):                        # a script's calls (codex's code mode): as its result reads them
@@ -422,8 +422,8 @@ def page(conn, channel: str, after: int = 0, before: Optional[int] = None, types
     more = len(rows) > limit
     rows = rows[:limit]
     harness = agent_harness(conn, channel, rows, cols)
-    calls = _Calls(conn, channel, harness, cols)
-    out.update(events=[_event(r, cols, channel, harness, preview, stored, calls, cwd) for r in rows], first=first,
+    reading = _Calls(conn, channel, harness, cols)
+    out.update(events=[_event(r, cols, channel, harness, preview, stored, reading, cwd) for r in rows], first=first,
                more=more, next=rows[-1][0] if more else max(after, upper), withdrawn=withdrawn(conn, channel))
     if reads_after is not None:
         out["reads"], out["reads_next"], out["reads_more"] = reads(conn, channel, int(reads_after), first, limit)
@@ -621,8 +621,8 @@ def transcript(group: str, channel: str, after: Optional[int] = None, before: Op
             earlier = True
         if newest:
             for r in agent_records.replies(conn, channel):
-                items.append({"row_id": None, "type": r["type"], "at": agent_log.seconds(r["received_at"]),
-                              "parts": view_parts.parts(r["type"], r["payload_json"], r["text"], harness=harness)})
+                items.append({"row_id": None, "type": r.type, "at": agent_log.seconds(r.received_at),
+                              "parts": view_parts.parts(r.type, r.payload_json, r.text, harness=harness)})
         return {"items": items, "earlier": earlier, "newest": newest}
     finally:
         conn.close()

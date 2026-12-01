@@ -14,6 +14,7 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import chat_backend  # noqa: E402
+from galaxia.agents.model.records import Typed  # noqa: E402
 from galaxia.agents.store import agent_records
 from galaxia.agents.view import reads as view_reads
 from galaxia.core import home as platform_home  # noqa: E402
@@ -109,7 +110,7 @@ class TypedTest(RecordBase):
         return agent_records.typed(self.db, SESSION, now=self.now)
 
     def typed(self):
-        return [(q["text"], q["sent"] is not None) for q in self.got()]
+        return [(q.text, q.sent is not None) for q in self.got()]
 
     def test_written_then_sent_mid_turn(self):
         self.assertEqual(self.typed(), [])
@@ -143,7 +144,7 @@ class TypedTest(RecordBase):
         self.op("enqueue", "<task-notification>\n<task-id>b3</task-id>", ago=1)
         self.op("dequeue", ago=1)
         self.prompt("<task-notification>\n<task-id>b3</task-id>", ago=1, origin="task-notification")
-        self.assertEqual([(q["text"], q["joins"]) for q in self.got()], [("show me", True)])
+        self.assertEqual([(q.text, q.joins) for q in self.got()], [("show me", True)])
         [m] = meanwhile(self.db, SESSION)
         self.assertEqual(m["text"], "show me")
         self.assertAlmostEqual(m["sent"], self.now - 5, delta=0.002)                # sent when it was, once
@@ -155,7 +156,7 @@ class TypedTest(RecordBase):
         self.prompt("and b too", ago=2)
         self.op("dequeue", ago=1)
         self.prompt("<task-notification>\n<task-id>b1</task-id>", ago=1, origin="task-notification")
-        self.assertEqual([(q["text"], q["joins"]) for q in self.got()], [("and b too", True)])
+        self.assertEqual([(q.text, q.joins) for q in self.got()], [("and b too", True)])
         [m] = meanwhile(self.db, SESSION)
         self.assertEqual(m["text"], "and b too")
         self.assertAlmostEqual(m["sent"], self.now - 2, delta=0.002)
@@ -187,22 +188,22 @@ class TypedTest(RecordBase):
         chat = lambda text, ago: {"type": "chat_sent", "id": f"chat_sent:{text}",                 # noqa: E731
                                   "payload": {"at": self.now - ago, "text": text}}
         insert(self.db, SESSION, [chat("look at a.py", 3), chat("long ago", agent_records.CHAT_SECONDS + 5)])
-        self.assertEqual([(q["text"], q["sent"], q.get("chat")) for q in self.got()], [("look at a.py", None, True)])
+        self.assertEqual([(q.text, q.sent, q.chat) for q in self.got()], [("look at a.py", None, True)])
         self.op("enqueue", "look at a.py", ago=2)                          # the harness has it: its own entry from now on
-        self.assertEqual([(q["text"], q.get("chat")) for q in self.got()], [("look at a.py", None)])
+        self.assertEqual([(q.text, q.chat) for q in self.got()], [("look at a.py", False)])
         insert(self.db, SESSION, [chat("and b.py", 1), {"type": "user_message", "id": "u1", "payload": {"text": "and b.py"}}])
-        self.assertEqual([q["text"] for q in self.got() if q.get("chat")], ["and b.py"])
+        self.assertEqual([q.text for q in self.got() if q.chat], ["and b.py"])
         self.db.execute("UPDATE events SET text = 'and b.py' WHERE event_id = 'u1'")      # as ag stores it, its words
-        self.assertEqual([q["text"] for q in self.got() if q.get("chat")], [])     # stored as the user's: had
+        self.assertEqual([q.text for q in self.got() if q.chat], [])     # stored as the user's: had
 
     def test_sent_from_chat_a_command_of_the_harness_s_is_not_pending_and_one_run_with_bang_is_had(self):
         chat = lambda text, ago: {"type": "chat_sent", "id": f"chat_sent:{text}",                 # noqa: E731
                                   "payload": {"at": self.now - ago, "text": text}}
         insert(self.db, SESSION, [chat("/cost", 3), chat("!ls", 2)])       # /cost: run by Claude Code, never sent on
-        self.assertEqual([q["text"] for q in self.got() if q.get("chat")], ["!ls"])
+        self.assertEqual([q.text for q in self.got() if q.chat], ["!ls"])
         insert(self.db, SESSION, [{"type": "user_message", "id": "u2", "payload": {"text": "<bash-input>ls</bash-input>"}}])
         self.db.execute("UPDATE events SET text = '! ls' WHERE event_id = 'u2'")           # its words, as harness_kit gives them
-        self.assertEqual([q["text"] for q in self.got() if q.get("chat")], [])
+        self.assertEqual([q.text for q in self.got() if q.chat], [])
 
     def test_long_sent_is_forgotten_and_claude_code_s_own_notes_are_not_the_user_s(self):
         self.op("enqueue", "old", ago=100)
@@ -232,15 +233,15 @@ class TypedTest(RecordBase):
         self.op("dequeue", ago=1)                                           # both sent when the turn ended
         self.op("enqueue", "next thing", ago=0.5)
         self.op("dequeue", ago=0.5)                                         # nothing running: sent at once
-        self.assertEqual([(q["text"], q["joins"]) for q in self.got()],   # part of the turn, or the next's
+        self.assertEqual([(q.text, q.joins) for q in self.got()],   # part of the turn, or the next's
                          [("and cook's theorem?", True), ("and karp's problems?", True), ("next thing", False)])
         self.assertEqual([q["text"] for q in meanwhile(self.db, SESSION)], ["and cook's theorem?", "and karp's problems?"])
 
     def test_sent_between_turns_opens_the_next(self):
         self.prompt("look at a.py", ago=3)
         [q] = self.got()
-        self.assertEqual((q["text"], q["joins"]), ("look at a.py", False))          # its turn's first
-        self.assertAlmostEqual(q["sent"], self.now - 3, delta=0.002)            # sent as Claude Code recorded it
+        self.assertEqual((q.text, q.joins), ("look at a.py", False))                # its turn's first
+        self.assertAlmostEqual(q.sent, self.now - 3, delta=0.002)               # sent as Claude Code recorded it
 
     def test_only_the_user_s_own_and_each_once(self):
         self.prompt("<task-notification>\n<task-id>b1</task-id>", ago=9, origin="task-notification")
@@ -283,12 +284,11 @@ class UnstoredTest(unittest.TestCase):
                           (stamp(self.now - ago), tid, channel))
 
     def left(self, typed):
-        return [q["text"] for q in view_reads.unstored(self.conn, SESSION, typed)]
+        return [q.text for q in view_reads.unstored(self.conn, SESSION, typed)]
 
     def test_left_out_once_its_turn_is_stored(self):
-        typed = [{"text": "waiting", "at": self.now - 9, "sent": None, "joins": False},
-                 {"text": "mid-turn", "at": self.now - 8, "sent": self.now - 7, "joins": True},
-                 {"text": "next turn", "at": self.now - 5, "sent": self.now - 5, "joins": False}]
+        typed = [Typed("waiting", self.now - 9), Typed("mid-turn", self.now - 8, self.now - 7, True),
+                 Typed("next turn", self.now - 5, self.now - 5)]
         self.assertEqual(self.left(typed), ["waiting", "mid-turn", "next turn"])             # nothing stored
         self.store("user_message", ago=20)                                                     # the turn before it
         self.store("agent_message", ago=1)                                                     # not a message of the user's

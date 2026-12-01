@@ -134,7 +134,8 @@ def against_snapshot(group: Optional[str] = None) -> Optional[Dict[str, Any]]:
             at = s.memory.now or 0.0
             ours = reducer.public(reducer.seen(s, s.memory, at, info=registry.info)).to_dict()
             fresh = reducer.public(reducer.seen(mine, mine.memory, at, info=registry.info)).to_dict()
-            ours.pop("v", None), fresh.pop("v", None)
+            ours.pop("v", None)
+            fresh.pop("v", None)
             if ours != fresh:
                 lines.append({"source": source, "agent": agent, "kept": ours["status"], "replayed": fresh["status"],
                               "row": s.memory.row, "fields": sorted(k for k in ours if ours[k] != fresh.get(k))})
@@ -160,7 +161,7 @@ def _replayed_to(conn, last_row: int) -> Dict[str, reducer.AgentState]:
 # ---- the command
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m galaxia.agents.view.replay", description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(prog="python -m galaxia.agents.view.replay", description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("--home", help="Galaxia's home to read, ag's in it (default: GALAXIA_HOME, else ~/.galaxia)")
     parser.add_argument("--group", help="one group's agents only")
     parser.add_argument("--show", type=int, default=50, help="the most disagreements printed (default 50)")

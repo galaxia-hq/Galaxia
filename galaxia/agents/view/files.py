@@ -61,10 +61,11 @@ def image(group: str, row_id: int, call_id: str) -> Optional[tuple]:
         return None
 
     got = found(payload, False)
-    if not got or got[0] not in IMAGE_TYPES or not isinstance(got[1], str):
+    data = got[1] if got else None
+    if not got or got[0] not in IMAGE_TYPES or not isinstance(data, str):
         return None
     try:
-        return got[0], base64.b64decode(got[1], validate=False)
+        return got[0], base64.b64decode(data, validate=False)
     except (ValueError, binascii.Error):
         return None
 
@@ -90,7 +91,7 @@ def writers(directories: List[str], since: float) -> Dict[str, List[dict]]:
         if conn is None:
             continue
         try:
-            owner = {ch: g for g in names for ch in placement.members(conn, g)} if paths.merged() else None
+            owner = {ch: g for g in names for ch in placement.members(conn, g) or ()} if paths.merged() else None
             kind = query.type_ids(conn, ["file_touched"]).get("file_touched")
             if kind is None:
                 continue

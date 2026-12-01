@@ -135,7 +135,7 @@ def harness_info() -> Dict[str, dict]:
                              "stopped": dict(i.stopped_says), "ask_says": dict(i.ask_says),
                              "asks_shown_again": i.asks_shown_again, "reply_block": i.reply_block, "mcp": i.mcp,
                              "memory_folder": i.memory_folder, "saves": dict(i.saves)}
-                         for n in registry.load() for i in [registry.get(n).info]}
+                         for n in registry.load() for p in [registry.get(n)] if p is not None for i in [p.info]}
     return _HARNESS_INFO
 
 

@@ -142,7 +142,7 @@ class MigrateTest(unittest.TestCase):
             (newest,) = agent_records.newest_reads(conn, "s", 1)
         finally:
             conn.close()
-        self.assertEqual((newest["error_status"], newest["error"]), (529, "overloaded_error: Overloaded"))
+        self.assertEqual((newest.error_status, newest.error), (529, "overloaded_error: Overloaded"))
         got = chat_backend.files("g", "s", None, "/w")
         self.assertEqual([(f["path"], f["kinds"]) for f in got["files"]], [("/w/rows.csv", ["read"])])
         self.assertTrue(got["files"][0]["sources"][0]["checked"])                # as the hook found it on disk

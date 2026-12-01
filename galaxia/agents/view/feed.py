@@ -29,7 +29,7 @@ import os
 import socket
 import threading
 import time
-from typing import Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple, cast
 
 from galaxia.core import home
 from galaxia.utils.processes import recorded
@@ -145,15 +145,15 @@ class LogFollower:
         self.path = path or log_client.socket_of()
         self.ok = bool(self.path)
         self.lost = False
-        self.feed = log_client.follow(self.path, self._change, self._lost) if self.ok else None
+        self.feed = log_client.follow(self.path, self._change, self._lost) if self.path else None
 
     def _change(self, c: dict) -> None:
         if self.lost:
             self.lost = False
             self.hub.ring(None)                          # followed again: whatever was written meanwhile
-        tag = c.get("tag") if isinstance(c.get("tag"), dict) else {}
+        tag = _obj(c.get("tag"))
         group = tag.get("gatherer") if isinstance(tag.get("gatherer"), str) else None
-        props = c.get("properties") if isinstance(c.get("properties"), dict) else {}
+        props = _obj(c.get("properties"))
         channel = props.get("channel") if isinstance(props.get("channel"), str) else None
         kind = c.get("kind")
         if kind in ("rows", "revived", "withdrawn"):
@@ -192,9 +192,12 @@ class Listener:
         threading.Thread(target=self._run, name="ag-listener", daemon=True).start()
 
     def _run(self) -> None:
+        sock = self.sock
+        if sock is None:
+            return
         while not self.closed:
             try:
-                raw = self.sock.recv(65536)
+                raw = sock.recv(65536)
             except socket.timeout:
                 continue
             except OSError:
@@ -205,7 +208,7 @@ class Listener:
                 continue
             if not isinstance(msg, dict):
                 continue
-            props = msg.get("properties") if isinstance(msg.get("properties"), dict) else {}
+            props = _obj(msg.get("properties"))
             self.hub.ring(msg.get("gatherer") if isinstance(msg.get("gatherer"), str) else None,
                           props.get("channel") if isinstance(props.get("channel"), str) else None,
                           str(msg.get("what") or ""), msg.get("row") if isinstance(msg.get("row"), int) else None)
@@ -315,3 +318,8 @@ class Fallback:
 
     def close(self) -> None:
         self.stop.set()
+
+
+def _obj(value: Any) -> Dict[str, Any]:
+    """`value` where it is a JSON object, else {} (store/log.py's `obj`: this module imports none of the store)."""
+    return cast(Dict[str, Any], value) if isinstance(value, dict) else {}
