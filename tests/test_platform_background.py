@@ -21,7 +21,7 @@ from galaxia.agents.store import agent_records
 from galaxia.agents.store import log as agent_log
 from galaxia.agents.view import home as view_home
 from galaxia.core import home as platform_home  # noqa: E402
-from galaxia.agents.model.types import StatusCode  # noqa: E402
+from galaxia.agents.model.state import StatusCode  # noqa: E402
 from galaxia.agents.state import follow  # noqa: E402
 from galaxia.agents.view import feed  # noqa: E402
 from galaxia.agents.state import step as reducer  # noqa: E402

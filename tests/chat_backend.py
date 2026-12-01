@@ -26,7 +26,7 @@ import atexit
 import time
 
 from galaxia.agents.harnesses import registry
-from galaxia.agents.model.types import AgentNow, EventPage
+from galaxia.agents.api.types import EventPage
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import log as agent_log
 from galaxia.agents.store import home_reads
@@ -35,6 +35,7 @@ from galaxia.agents.view import agents as view_agents
 from galaxia.agents.view import status as view_status
 from galaxia.agents.view.records import Entry, wire
 from galaxia.agents.view import events
+from galaxia.agents.view import home as view_home
 from galaxia.agents.store import db as store
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -56,12 +57,12 @@ def agent_now(conn, channel: str, session: Optional[dict], at: float, group: str
     if conn is None:
         a = Entry(read=AgentRead(channel=channel, harness=(session or {}).get("harness")), session=session)
         view_status.with_state(a, None, at, lambda: None, row)
-        return AgentNow.from_record(group, wire(a)).to_dict()
+        return view_home.now_of(group, wire(a)).to_dict()
     process = home_reads.process_of(conn, channel)
     a = Entry(read=AgentRead(channel=channel, harness=agent_records.harness_in(conn, channel), alive=process.alive,
                              since=process.since), session=session)
     view_status.with_state(a, state, at, lambda: conn, row)
-    return AgentNow.from_record(group, wire(a)).to_dict()
+    return view_home.now_of(group, wire(a)).to_dict()
 
 
 def page(conn, channel: str, a: dict) -> dict:

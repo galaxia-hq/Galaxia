@@ -11,7 +11,7 @@ from typing import Any, Callable, Dict, List, Optional
 from galaxia.agents.runtime import config as ag_config
 
 from galaxia.agents.model.errors import Invalid, Refused
-from galaxia.agents.model.types import ModelSet, Version
+from galaxia.agents.api.types import ModelSet, Version
 from .parts import AgentParts
 from .today import today_errors
 

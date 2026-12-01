@@ -44,6 +44,7 @@ from test_platform_store import BRANCH_TABLES  # noqa: E402
 import test_home_db  # noqa: E402
 from galaxia.agents.api import Scope  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.api.local.ports import ApplicationPort  # noqa: E402
 from galaxia.agents.view.agents import session_of  # noqa: E402
 
 REAL_INSERT = actions.insert                                      # GroupsTest's tests have it run here instead
@@ -105,7 +106,7 @@ class GroupsTest(unittest.TestCase):
             self.addCleanup(patch.stop)
         self.registry = sessions.Sessions()
         self.addCleanup(self.registry.close)
-        side = application_side.ApplicationSide()                         # the application's side, as the server's
+        side = ApplicationPort(application_side.ApplicationSide())       # the application's side, as the server's
         self.agents = LocalAgentAPI(AgentParts(sessions=self.registry, hub=None, application=side,
                                                coordination=coordination.Coordination(self.registry, watch=False,
                                                                               application=side, records=view_actors.Records())))

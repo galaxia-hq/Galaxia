@@ -7,7 +7,7 @@ import enum
 from dataclasses import dataclass, field, fields
 from typing import Any, Dict, List, Optional
 
-from .plain import Base, new_dict, new_list
+from .plain import Base, new_dict, new_list, plain
 
 
 class StatusCode(str, enum.Enum):
@@ -123,11 +123,10 @@ class Memory(Base):
 
 @dataclass
 class AgentState(Base):
-    """The reducer's state of one agent (DESIGN.md, "Step 20c": the domain's, no longer a subclass of the wire's
-    ActorState): what it says -- its status, what it asks, its calls failing, how its turn stopped, the messages its
-    harness holds, its background tasks, its context's size, its recap: AgentAPI's ActorState field for field -- at the
-    version `v`, what it remembers to work the next one out (`memory`), and the next time the clock alone changes it
-    (`due`; None: never)."""
+    """The reducer's state of one agent (DESIGN.md, "Step 20c": the domain's): what it says (SAYS) -- its status, what it
+    asks, its calls failing, how its turn stopped, the messages its harness holds, its background tasks, its context's
+    size, its recap -- at the version `v`, what it remembers to work the next one out (`memory`), and the next time the
+    clock alone changes it (`due`; None: never)."""
     agent: str
     v: int
     status: StatusCode
@@ -144,3 +143,21 @@ class AgentState(Base):
 
 #: The memory's fields: what a snapshot of a state must hold to be this reducer's (`of_this_reducer`).
 MEMORY_FIELDS = tuple(f.name for f in fields(Memory))
+
+#: What a state says, beside what the reducer remembers and when it is due: what a change of it is told by (the
+#: follower's versions), and what the view makes AgentAPI's answer of.
+SAYS = ("agent", "v", "status", "asking", "failing", "stopped", "queued", "background", "context", "recap")
+
+
+def says(state: AgentState) -> Dict[str, Any]:
+    """What the state says (SAYS), as JSON takes it."""
+    return {name: plain(getattr(state, name)) for name in SAYS}
+
+
+@dataclass
+class StateChanged(Base):
+    """An agent's state changed (the state follower's `changes`): at version `v`, its state now -- None for one
+    forgotten (discarded)."""
+    v: int
+    agent: str
+    state: Optional[AgentState] = None

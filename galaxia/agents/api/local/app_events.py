@@ -16,7 +16,7 @@ agents until the stage that removes them:
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from galaxia.agents.model.errors import NotFound
-from galaxia.agents.model.types import AgentId, AppEvent, Version
+from galaxia.agents.api.types import AgentId, AppEvent, Version
 from galaxia.agents.view import agents as view_agents, events as view_events, files
 
 from .parts import AgentParts

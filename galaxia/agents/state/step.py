@@ -14,8 +14,8 @@ the types this reads carry; None for the conversation's), text (a user message's
 `read_id`, `answer_id` and `hand_back` (whether a user message is a background agent's report).
 galaxia/agents/state/tail.py reads them so; the clock's (`tick`) and a read's facts (`row_facts`) are of no row.
 
-What the state remembers between events is its `memory`; what it says -- its status and the rest of ActorState -- is
-worked out from that memory at `now`, the latest time it was told (an event's or a tick's), in this order:
+What the state remembers between events is its `memory`; what it says -- its status and the rest the model's SAYS
+names -- is worked out from that memory at `now`, the latest time it was told (an event's or a tick's), in this order:
 
   1. the turn: over when the answer the hook recorded last says so (its stop: GOES_ON, OVER, else whether it is an
      agent message) -- and so while the call after it stores it, its reasoning before its words --, else when the
@@ -49,15 +49,13 @@ holds it open, still runs; a dialog its terminal shows; the runtime's own queue 
 of, as the home lists it and Chat shows it.
 """
 
-import dataclasses
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union, cast
+from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 from galaxia.agents.model.state import (MEMORY_FIELDS, AgentState, Ask, AskKind, BackgroundTask, Failing, Memory,
                                        Option, StatusCode)
-from galaxia.agents.model.types import ActorState
 from galaxia.agents.store.log import APP_RECORDS, RECORDS, TOLD
 from galaxia.agents.store.agent_records import GOES_ON, HUNG_UP, OVER, STREAMING
 from galaxia.agents.model import event_types
@@ -93,8 +91,6 @@ TEXT_CHARS = 600                 # the most of a message's, a recap's or an ask'
 ERROR_CHARS = 2000
 LATER = 0.001                    # a deadline is passed once the time is beyond it
 
-#: A state the reducer steps on: its own (AgentState), or one as the wire says it (ActorState: nothing remembered).
-Stepped = Union[AgentState, ActorState]
 
 
 @dataclass
@@ -143,19 +139,19 @@ def tick(at: float) -> Event:
     return Event(row=None, type=TICK, at=at, agent=None)
 
 
-def step(state: Optional[Stepped], event: Event, info: Optional[Lookup] = None) -> AgentState:
+def step(state: Optional[AgentState], event: Event, info: Optional[Lookup] = None) -> AgentState:
     """The state after `event` (module doc): `state` None for an agent not heard of yet; `info`, its harness's
     (`Lookup`)."""
-    old = state if isinstance(state, AgentState) else _tracked(state, event.agent or "")
+    old = state if state is not None else fresh(event.agent or "")
     memory = memory_of(old)
     remember(memory, event)
     return seen(old, memory, memory.now, info=info)
 
 
-def memory_of(state: Optional[Stepped]) -> Memory:
+def memory_of(state: Optional[AgentState]) -> Memory:
     """A copy of what the state remembers, to step on (`remember`): a state kept before a field was remembered given its
-    default; one not AgentState (nothing remembered) a fresh memory."""
-    return state.memory.copy() if isinstance(state, AgentState) else Memory()
+    default; none, a fresh memory."""
+    return state.memory.copy() if state is not None else Memory()
 
 
 def of_this_reducer(memory: Dict[str, Any]) -> bool:
@@ -174,21 +170,10 @@ def remember(memory: Memory, event: Event) -> None:
         memory.now = max(memory.now, float(at))
 
 
-def worked_out(state: Optional[Stepped], agent: str, memory: Memory, info: Optional[Lookup] = None) -> AgentState:
+def worked_out(state: Optional[AgentState], agent: str, memory: Memory, info: Optional[Lookup] = None) -> AgentState:
     """The state `memory` makes, at the latest time it was told, keeping `state`'s version (None: a new agent's)."""
-    old = state if isinstance(state, AgentState) else _tracked(state, agent)
+    old = state if state is not None else fresh(agent)
     return seen(old, memory, memory.now, info=info)
-
-
-def _tracked(state: Optional[Stepped], agent: str) -> AgentState:
-    if state is None:
-        return fresh(agent)
-    return AgentState(**{f.name: getattr(state, f.name) for f in dataclasses.fields(ActorState)}, memory=Memory())
-
-
-def public(state: Stepped) -> ActorState:
-    """The ActorState alone, without what the reducer remembers."""
-    return ActorState(**{f.name: getattr(state, f.name) for f in dataclasses.fields(ActorState)})
 
 
 def listed(state: AgentState) -> bool:
@@ -468,10 +453,10 @@ def _made(state: AgentState, memory: Memory, said: Dict[str, Any]) -> AgentState
                    background=said["background"], recap=m.recap, memory=memory, due=said["due"])
 
 
-def step_all(state: Optional[Stepped], events: List[Event], info: Optional[Lookup] = None) -> AgentState:
+def step_all(state: Optional[AgentState], events: List[Event], info: Optional[Lookup] = None) -> AgentState:
     """The state after `events`, in order: as `step` on each, the state worked out once, after the last."""
     if not events:
-        return state if isinstance(state, AgentState) else _tracked(state, "")
+        return state if state is not None else fresh("")
     memory = memory_of(state)
     for event in events:
         remember(memory, event)

@@ -1,11 +1,11 @@
 """`python -m galaxia.agents.api.generate [--check]`: calls.py and types.py written from AgentAPI's data
 (data/agent_api.json, as definition.py reads it) -- calls.py the AgentAPI Protocol, the client's calls and the tables
-the loopback, the socket client and the daemon type each call by (calls.py's own doc); types.py the wire's records that
-are JSON objects read as they are (the data's dict records: TypedDicts) -- and every type as TypeScript (TS_OUTS: Chat's
-backend's copy, agent_api.gen.ts). `--check`: exit 1, saying so, when any is not what the data makes now;
+the loopback, the socket client and the daemon type each call by (calls.py's own doc); types.py every type of the wire
+(the data's aliases, enums, records -- dataclasses, and the dict records, TypedDicts -- and unions: what the view and
+api/local map the agent layer's domain to and from) -- and every type as TypeScript (TS_OUTS: Chat's backend's copy,
+agent_api.gen.ts). `--check`: exit 1, saying so, when any is not what the data makes now;
 tests/test_agent_api.py checks it too. Standard library only."""
 
-import ast
 import json
 import keyword
 import os
@@ -23,9 +23,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 #: The TypeScript of the wire's types, for what reads AgentAPI's answers in TypeScript: Chat's backend (its pages of an
 #: agent's events and its now, through the system tier), a copy in its own package
 TS_OUTS = [os.path.join(ROOT, "apps", "chat", "backend", "src", "view", "agent_api.gen.ts")]
-#: The agent layer's model (galaxia/agents/model/): the types the calls take and answer, and the application's side
-MODEL = os.path.join(os.path.dirname(HERE), "model")
-MODEL_PACKAGE = "galaxia.agents.model"
 WIDTH = 120
 
 HEAD = '''"""AgentAPI's calls, typed: GENERATED from data/agent_api.json by `python -m galaxia.agents.api.generate` -- not edited by
@@ -37,7 +34,7 @@ hand (`--check`, and tests/test_agent_api.py, fail when it is stale). What the d
     Calls              every call served -- AgentAPI's and the transitional ones (DESIGN.md) -- a method each that hands
                        its name and its arguments, by name, to `_call`: the loopback's and the socket client's
     CALLS              {name: Call}: each call served, its parameters and its answer as Python takes them: what a call's
-                       arguments and answer are made their types again by (types.py's `typed`), each side of the wire
+                       arguments and answer are made their types again by (model/plain.py's `typed`), each side of the wire
     CALLBACKS          {service: {call: Call}}: what the daemon calls of the services the application registers
                        (callbacks.py), AWAY each one's rule while no application is connected, TOLD the events the
                        application tells of a service
@@ -139,7 +136,7 @@ def _call_entry(name: str, call: Dict[str, Any], indent: int) -> List[str]:
 
 
 def _named(data: Dict[str, Any]) -> List[str]:
-    """Every type the calls name, of types.py's and ports.py's."""
+    """Every type the calls name (types.py's)."""
     found = set()
 
     def walk(expr):
@@ -159,22 +156,6 @@ def _named(data: Dict[str, Any]) -> List[str]:
     return sorted(found)
 
 
-def _defined(module: str) -> Set[str]:
-    """The names a module of the model defines at its top, or names there from another of the model (read, not
-    imported: calls.py may be stale as this runs, and the package imports it)."""
-    with open(os.path.join(MODEL, module), encoding="utf-8") as fh:
-        tree = ast.parse(fh.read())
-    found = set()
-    for node in tree.body:
-        if isinstance(node, ast.ClassDef):
-            found.add(node.name)
-        elif isinstance(node, ast.Assign):
-            found |= {t.id for t in node.targets if isinstance(t, ast.Name)}
-        elif isinstance(node, ast.ImportFrom) and node.level == 1:          # (types.py names the domain's types)
-            found |= {a.asname or a.name for a in node.names}
-    return found
-
-
 def _imports(module: str, names: List[str]) -> List[str]:
     if not names:
         return []
@@ -190,19 +171,9 @@ def made() -> str:
     served = {n: c for n, c in data["calls"].items() if c.get("served", True)}
     api = {n: c for n, c in data["calls"].items() if not c.get("transitional")}
     named = _named(data)
-    records = {**_dict_records(data), **_aliases(data)}
-    in_types, in_application = _defined("types.py"), _defined("ports.py")
-    of_records = [n for n in named if n in records]
-    of_types = [n for n in named if n in in_types and n not in records]
-    of_application = [n for n in named if n not in in_types and n not in records and n in in_application]
-    unknown = sorted(set(named) - set(of_types) - set(of_application) - set(of_records))
-    if unknown:
-        raise SystemExit(f"generate: types the data names that neither types.py nor ports.py has: {unknown}")
     out = [HEAD.rstrip("\n"), ""]
-    out += _imports(f"{MODEL_PACKAGE}.ports", of_application)
-    out += _imports(f"{MODEL_PACKAGE}.types", of_types)
-    out += ["", "from .definition import Call, Param"]
-    out += _imports(".types", of_records)
+    out += ["from .definition import Call, Param"]
+    out += _imports(".types", named)
     out += ["", f"PROTOCOL_VERSION = {data['protocol']!r}", "", ""]
 
     out.append("class AgentAPI(Protocol):")
@@ -262,20 +233,35 @@ def made() -> str:
 
 # ------------------------------------------------------------------------------------------------- types.py
 
-TYPES_HEAD = '''"""AgentAPI's wire records that are JSON objects read as they are -- the data's dict records: GENERATED from
-data/agent_api.json by `python -m galaxia.agents.api.generate`, not edited by hand (`--check`, and
-tests/test_agent_api.py, fail when it is stale). Each a TypedDict: a dict at run time, as the call answers it, its keys
-the record's fields in the order the answer gives them, those that may be left out NotRequired (never None, unless
-their type is Optional); a field named by a word Python keeps (`from`, `async`, `in`) makes its record by
-TypedDict's call. typing_extensions' TypedDict where it is installed (Pydantic's, which describes them for the platform's
-schema on Python 3.11), else the standard library's."""
+TYPES_HEAD = '''"""AgentAPI's wire types -- every type of the data: GENERATED from data/agent_api.json by `python -m
+galaxia.agents.api.generate`, not edited by hand (`--check`, and tests/test_agent_api.py, fail when it is stale). What
+crosses AgentAPI, its values as JSON takes them (model/plain.py's `plain` and `typed`); the agent layer's own types --
+its domain, galaxia/agents/model/ -- are mapped to and from these by the view and api/local alone (DESIGN.md, "Step
+20c": tests/test_layers.py).
 
-from typing import Any, Dict, List, Optional, Tuple, Union
+    aliases       a name for another type (AgentId, Version; Json, a JSON value of any kind)
+    enums         a str Enum each, its values the data's
+    records       a dataclass each (Base: `to_dict`, `from_dict`), its fields in the data's order, a default where the
+                  data gives one -- frozen where the data says, its lists then tuples; one that is a member of a union
+                  names itself by its TAG
+    dict records  a TypedDict each: a dict at run time, as the call answers it, its keys the record's fields in the
+                  order the answer gives them, those that may be left out NotRequired (never None, unless their type is
+                  Optional); a field named by a word Python keeps (`from`, `async`, `in`) makes its record by
+                  TypedDict's call. typing_extensions' TypedDict where it is installed (Pydantic's, which describes
+                  them for the platform's schema on Python 3.11), else the standard library's
+    unions        one of several records, told apart by its tag
+"""
+
+import enum
+from dataclasses import dataclass, field
+from typing import Any, ClassVar, Dict, List, Optional, Tuple, Union
 
 try:
     from typing_extensions import NotRequired, TypedDict
 except ImportError:                                  # (the agent layer alone: the standard library's)
     from typing import NotRequired, TypedDict
+
+from galaxia.agents.model.plain import Base, new_dict, new_list
 '''
 
 
@@ -283,10 +269,13 @@ def _dict_records(data: Dict[str, Any]) -> Dict[str, Any]:
     return {n: t for n, t in data["types"].items() if t.get("dict")}
 
 
+def _records(data: Dict[str, Any]) -> Dict[str, Any]:
+    """Every record of the data: the dict records and the rest (dataclasses)."""
+    return {n: t for n, t in data["types"].items() if "fields" in t}
+
+
 def _aliases(data: Dict[str, Any]) -> Dict[str, Any]:
-    """The aliases types.py makes: those the model's types.py does not (AgentId and Version are the model's)."""
-    mine = _defined("types.py")
-    return {n: t for n, t in data["types"].items() if "alias" in t and n not in mine}
+    return {n: t for n, t in data["types"].items() if "alias" in t}
 
 
 def _refers(expr: Any) -> Set[str]:
@@ -300,7 +289,7 @@ def _refers(expr: Any) -> Set[str]:
 
 
 def _ordered(records: Dict[str, Any]) -> List[str]:
-    """The dict records, each after those its fields name (in the data's order otherwise)."""
+    """The records, each after those its fields name (in the data's order otherwise)."""
     done: List[str] = []
 
     def visit(name: str, seen: Set[str]) -> None:
@@ -317,51 +306,125 @@ def _ordered(records: Dict[str, Any]) -> List[str]:
     return done
 
 
+def _comment(text: str) -> List[str]:
+    return [f"#: {line}" for line in textwrap.wrap(text, WIDTH - 3, break_long_words=False, break_on_hyphens=False)]
+
+
+def _frozen_type(expr: Any) -> str:
+    """A field's annotation in a frozen record: its lists tuples (a value of it is not changed once made)."""
+    if isinstance(expr, dict) and "list" in expr:
+        return f"Tuple[{_frozen_type(expr['list'])}, ...]"
+    if isinstance(expr, dict) and "optional" in expr:
+        return f"Optional[{_frozen_type(expr['optional'])}]"
+    if isinstance(expr, dict) and "map" in expr:
+        return f"Dict[str, {_frozen_type(expr['map'])}]"
+    return python(expr, "answer")
+
+
+def _member(value: str) -> str:
+    return value.upper().replace("-", "_")
+
+
+def _field_default(f: Dict[str, Any], types: Dict[str, Any], frozen: bool) -> str:
+    """A dataclass field's default, as Python writes it (" = ..."), from the data's JSON default; "" for none."""
+    if "default" not in f:
+        return ""
+    value, kind = f["default"], f["type"]
+    if isinstance(value, list):
+        if value:
+            raise SystemExit(f"generate: a list's default must be empty ({f['name']})")
+        return " = ()" if frozen else " = field(default_factory=new_list)"
+    if isinstance(value, dict):
+        record = types.get(kind) if isinstance(kind, str) else None
+        if record is not None and "fields" in record and not record.get("dict"):
+            own = {d["name"]: d.get("default", "(none)") for d in record["fields"]}
+            if own != value:
+                raise SystemExit(f"generate: {f['name']}'s default is not {kind}'s own")
+            return f" = field(default_factory={kind})"
+        if value:
+            raise SystemExit(f"generate: a map's default must be empty ({f['name']})")
+        return " = field(default_factory=new_dict)"
+    if isinstance(value, str) and isinstance(kind, str) and "enum" in types.get(kind, {}):
+        return f" = {kind}.{_member(value)}"
+    return f" = {_q(value) if isinstance(value, str) else repr(value)}"      # (a number as JSON wrote it: 0.0 a float)
+
+
+def _enum(name: str, kind: Dict[str, Any]) -> List[str]:
+    out = [f"class {name}(str, enum.Enum):"]
+    out += _doc(kind["doc"], 4)
+    for v in kind["enum"]:
+        out.append(f"    {_member(v['value'])} = {_q(v['value'])}")
+        if v.get("doc"):
+            out += _doc(v["doc"], 4)
+    return out
+
+
+def _dataclass(name: str, kind: Dict[str, Any], types: Dict[str, Any]) -> List[str]:
+    frozen = bool(kind.get("frozen"))
+    out = ["@dataclass(frozen=True)" if frozen else "@dataclass", f"class {name}(Base):"]
+    out += _doc(kind["doc"], 4)
+    if kind.get("tag"):
+        out.append(f"    TAG: ClassVar[str] = {_q(kind['tag'])}")
+    for f in kind["fields"]:
+        annotation = _frozen_type(f["type"]) if frozen else python(f["type"], "answer")
+        out.append(f"    {f['name']}: {annotation}{_field_default(f, types, frozen)}")
+        if f.get("doc"):
+            out += _doc(f["doc"], 4)
+    return out
+
+
+def _typeddict(name: str, kind: Dict[str, Any]) -> List[str]:
+    fields = kind["fields"]
+
+    def annotation(f):
+        made = re.sub(r"\bfloat\b", "Number", python(f["type"], "answer"))   # (a number as it came: whole or not)
+        return f"NotRequired[{made}]" if f.get("optional") else made
+    if any(keyword.iskeyword(f["name"]) for f in fields):
+        head = f"{name} = TypedDict({_q(name)}, {{"
+        items = [f"{_q(f['name'])}: {annotation(f)}" for f in fields]
+        out = _wrapped(head, items, "})", len(head))
+        out += [f"{name}.__doc__ = ("] + [f"    {_q(line)}" for line in
+                                           textwrap.wrap(kind["doc"] + _field_docs(fields), WIDTH - 6,
+                                                         break_long_words=False, break_on_hyphens=False,
+                                                         drop_whitespace=False)] + [")"]
+        return out
+    out = [f"class {name}(TypedDict):"]
+    out += _doc(kind["doc"] + (f" (And any other key, a {kind['extra']}: {kind.get('extra_doc', 'its older form')}.)"
+                               if "extra" in kind else ""), 4)
+    for f in fields:
+        out.append(f"    {f['name']}: {annotation(f)}")
+        if f.get("doc"):
+            out += _doc(f["doc"], 4)
+    return out
+
+
 def types_made() -> str:
     data = load()
-    records = _dict_records(data)
-    aliases = _aliases(data)
-    others = sorted({r for t in records.values() for f in t["fields"] for r in _refers(f["type"])
-                     if r in data["types"] and r not in records and r not in aliases})
-    in_types, in_application = _defined("types.py"), _defined("ports.py")
+    types = data["types"]
+    records = _records(data)
+    dicts = _dict_records(data)
     out = [TYPES_HEAD.rstrip("\n"), ""]
-    out += _imports(f"{MODEL_PACKAGE}.ports", [n for n in others if n not in in_types and n in in_application])
-    out += _imports(f"{MODEL_PACKAGE}.types", [n for n in others if n in in_types])
-    out += ["", "", "#: A JSON number as the answer gave it, whole or not (json.dumps writes each as it is: 0 is not 0.0)",
+    out += ["", "#: A JSON number as the answer gave it, whole or not (json.dumps writes each as it is: 0 is not 0.0)",
             "Number = Union[int, float]"]
-    for name, kind in aliases.items():
-        out += ["", ""] + [f"#: {line}" for line in textwrap.wrap(kind["doc"], WIDTH - 3, break_long_words=False,
-                                                                 break_on_hyphens=False)]
+    for name, kind in _aliases(data).items():
+        out += ["", ""] + _comment(kind["doc"])
         out.append(f"{name} = {python(kind['alias'], 'answer')}")
-    for name in _ordered(records):
-        kind = records[name]
-        fields = kind["fields"]
-
-        def annotation(f):
-            made = re.sub(r"\bfloat\b", "Number", python(f["type"], "answer"))   # (a number as it came: whole or not)
-            return f"NotRequired[{made}]" if f.get("optional") else made
-        out += ["", ""]
-        if any(keyword.iskeyword(f["name"]) for f in fields):
-            head = f"{name} = TypedDict({_q(name)}, {{"
-            items = [f"{_q(f['name'])}: {annotation(f)}" for f in fields]
-            out += _wrapped(head, items, "})", len(head))
-            out += [f"{name}.__doc__ = ("] + [f"    {_q(line)}" for line in
-                                               textwrap.wrap(kind["doc"] + _field_docs(fields), WIDTH - 6,
-                                                             break_long_words=False, break_on_hyphens=False,
-                                                             drop_whitespace=False)] + [")"]
-            continue
-        out.append(f"class {name}(TypedDict):")
-        out += _doc(kind["doc"] + (f" (And any other key, a {kind['extra']}: {kind.get('extra_doc', 'its older form')}.)"
-                                   if "extra" in kind else ""), 4)
-        for f in fields:
-            out.append(f"    {f['name']}: {annotation(f)}")
-            if f.get("doc"):
-                out += _doc(f["doc"], 4)
-    classes = [n for n in _ordered(records) if not any(keyword.iskeyword(f["name"]) for f in records[n]["fields"])]
-    functional = [n for n in _ordered(records) if n not in classes]
-    out += ["", "", "#: Where a schema is made of them (Pydantic's: the platform's, which describes its routes' answers with them),",
-            "#: each field described by the docstring under it, and a key a record does not name kept (what is added to an",
-            "#: answer on its way: the platform's own)",
+    for name, kind in types.items():
+        if "enum" in kind:
+            out += ["", ""] + _enum(name, kind)
+    order = _ordered(records)
+    for name in order:
+        out += ["", ""] + (_typeddict(name, records[name]) if name in dicts else _dataclass(name, records[name], types))
+    for name, kind in types.items():
+        if "union" in kind:
+            out += ["", ""] + _comment(kind["doc"])
+            out.append(f"{name} = Union[{', '.join(kind['union'])}]")
+    in_order = [n for n in order if n in dicts]
+    classes = [n for n in in_order if not any(keyword.iskeyword(f["name"]) for f in records[n]["fields"])]
+    functional = [n for n in in_order if n not in classes]
+    out += ["", "", "#: Where a schema is made of the dict records (Pydantic's: the platform's, which describes its routes'",
+            "#: answers with them), each field described by the docstring under it, and a key a record does not name kept",
+            "#: (what is added to an answer on its way: the platform's own)",
             "PYDANTIC = {\"use_attribute_docstrings\": True, \"extra\": \"allow\"}"]
     out += _wrapped("for _record in (", classes, "):", len("for _record in ("))
     out += ["    _record.__pydantic_config__ = PYDANTIC  # type: ignore[attr-defined]"]

@@ -10,7 +10,7 @@ hub -- only what JSON holds.
     CALLS               the calls it answers: those AgentAPI's data says are served (calls.py's, generated from
                         data/agent_api.json: AgentAPI's and DESIGN.md's transitional ones), no other
 
-A call goes as {"call": its name, "args": {name: value}}, each value as its parameter's type has it in JSON (types.py's
+A call goes as {"call": its name, "args": {name: value}}, each value as its parameter's type has it in JSON (model/plain.py's
 `plain`), and is made again of that type on the other side (`typed`) -- its parameters and answer as the data declares
 them (calls.py's CALLS). Its answer is {"value": ...}, or an error, {"error": its kind, "message", "details"}
 (errors.py) -- one the agent layer did not mean to raise as {"error": "error", "message": its text, "raised": its
@@ -26,7 +26,7 @@ from typing import Any, Dict, Iterator
 
 from .calls import CALLS as DECLARED, Calls
 from galaxia.agents.model.errors import AgentAPIError, Invalid
-from galaxia.agents.model.types import plain, typed
+from galaxia.agents.model.plain import plain, typed
 
 ENV = "GALAXIA_AGENT_API"           # "loopback": the platform's agent side reached through JSON (`chosen`)
 LOOPBACK = "loopback"

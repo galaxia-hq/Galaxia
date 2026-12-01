@@ -95,11 +95,12 @@ export interface AgentTerminal {
   typed: number | null;
 }
 
-/** What is the agent's now and not an event, as the home lists it (`agent_now`; AgentNow.from_record of the home's
- * record): its status in the page's words and its state's own code, how its turn stopped or was cut off, what it waits
- * on the person for, its tasks that run, what Esc took back -- the reducer's, read with the runtime's row and what is
- * seen of its process and terminal (step.py's `as_read`), the one the Sidebar shows -- and the runtime's: its queue for
- * the agent's terminal, the sends from Chat as each came, when its process ended, and what its terminal shows.
+/** What is the agent's now and not an event, as the home lists it (`agent_now`: the view's home.py `now_of` of the
+ * home's record): its status in the page's words and its state's own code, how its turn stopped or was cut off, what it
+ * waits on the person for, its tasks that run, what Esc took back -- the reducer's, read with the runtime's row and
+ * what is seen of its process and terminal (step.py's `as_read`), the one the Sidebar shows -- and the runtime's: its
+ * queue for the agent's terminal, the sends from Chat as each came, when its process ended, and what its terminal
+ * shows.
  */
 export interface AgentNow {
   agent: AgentId;

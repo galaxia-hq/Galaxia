@@ -21,7 +21,8 @@ not only those attached to its instance: an agent's group is the call's `group`,
     agents.watch_events   its events as they are stored: AgentAPI's events from a cursor, woken by the server's hub
     agents.event_body     one body of an event, whole: AgentAPI's event_body
     agents.now            what is its own now and not an event, as the home lists it: its record in the host's home
-                          read (home.watch's, the Sidebar's) as AgentAPI's AgentNow; AgentAPI's agent_now without one
+                          read (home.watch's, the Sidebar's) as AgentAPI's AgentNow says it (`record_now`); AgentAPI's
+                          agent_now without one
     agents.image          GET /api/image: AgentAPI's image
     agents.history        GET /api/history (the Messages view): AgentAPI's agent_history
     agents.context        GET /api/context (Details): AgentAPI's read
@@ -49,7 +50,7 @@ import sys
 import time
 from typing import Any, Callable, Dict, Optional
 
-from galaxia.agents.api import AgentAPIError, AgentNow, NotFound
+from galaxia.agents.api import AgentAPIError, NotFound
 from galaxia_interface.protocol import Streamed
 
 from application_layer.server.app_backend import AppError
@@ -408,11 +409,36 @@ def now_of(c: Any, group: str, channel: str, woken: bool = False) -> Optional[di
     if getattr(c.host, "home_view", None) is not None:
         got = dict(listed(c, group, channel, woken))
         if "actor" in got:
-            return AgentNow.from_record(group, got["actor"]).to_dict() if got["actor"] is not None else None
+            return record_now(group, got["actor"]) if got["actor"] is not None else None
     try:
         return c.agents.agent_now(channel, group=group).to_dict()
     except NotFound:
         return None
+
+
+#: The state's own code of a status in the page's words, for a record from before records carried it (`record_now`).
+_CODES = {"running": "running", "background": "background", "asking": "asking", "idle": "idle", "error": "error",
+          "closed": "closed"}
+
+
+def record_now(group: str, record: Dict[str, Any]) -> Dict[str, Any]:
+    """An agent's record as the home lists it (AgentAPI's AgentRecord: its `status` and the rest, its `state` -- the
+    state's own words -- and its `session`, the runtime's row) as agents.now answers it: AgentAPI's AgentNow's fields."""
+    state: Dict[str, Any] = record.get("state") or {}
+    s: Dict[str, Any] = record.get("session") or {}
+    status = str(record.get("status") or "idle")
+    return {"agent": str(record["channel"]), "group": group, "status": status,
+            "code": str(state.get("code") or _CODES.get(status, "idle")),
+            "turn_over": bool(record.get("turn_over", True)), "running": bool(record.get("running")),
+            "stopped": record.get("stopped"), "cut_off": state.get("cut_off"), "cut": state.get("cut"),
+            "stop": state.get("stop"), "failing": record.get("failing"), "asking": record.get("asking"),
+            "background": list(record.get("background") or []), "taken_back": record.get("taken_back"),
+            "queued": [str(q) for q in s.get("queued") or []], "sent": list(s.get("sent") or []),
+            "ended": float(s.get("ended") or 0.0),
+            "terminal": {"open": bool(s.get("terminal")), "shown": s.get("shown"), "box": s.get("box"),
+                         "stopped_at": s.get("stopped_at"), "typed": s.get("typed")},
+            "harness": record.get("harness") or None, "esc_takes_back": bool(state.get("takes_back")),
+            "queue_ends_with_process": bool(state.get("queue_ends"))}
 
 
 def now(c: Any, a: dict) -> Streamed:

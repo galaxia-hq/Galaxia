@@ -517,13 +517,13 @@ class PlatformTest(HomeBase):
         self.cancel(sid)
 
     def test_its_own_now_is_what_the_home_lists(self):
-        from galaxia.agents.model.types import AgentNow
+        from application_layer.server.apps.pane import record_now
 
         def listed(channel):
             home = self.d.get("/api/home")
             record = next((a for g in home["gatherers"] if g["name"] == "g" for a in g["agents"]
                            if a["channel"] == channel), None)
-            return AgentNow.from_record("g", record).to_dict() if record is not None else None
+            return record_now("g", record) if record is not None else None
         sid = self.stream("agents.now", {"channel": "c2"})
         now = self.item(sid, lambda i: "now" in i)["now"]
         self.assertEqual(now, listed("c2"))

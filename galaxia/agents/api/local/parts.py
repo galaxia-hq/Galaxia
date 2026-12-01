@@ -26,6 +26,12 @@ class AgentParts:
     migrating: Any = None                           # an older group's tables being made new, once watching
     keeps_actions: bool = False                     # the reader's actions kept in the gatherers while this serves
     keeps_index: bool = False                       # the home's index kept in agent.db while this serves (home_index.py)
-    #: the application's side (galaxia.agents.api.application), handed in by `build`: what coordination and groups read of
-    #: the application's records and tell it of changes of groups; none given, the agent layer alone
+    #: the application's side (model/ports.py's Application), handed in by `build`: what coordination and groups read of
+    #: the application's records and tell it of changes of groups; none given, the agent layer alone. The
+    #: application's own answers and takes the wire's types: kept as ports.py's ApplicationPort, the domain's
     application: Application = field(default_factory=NoApplication)
+
+    def __post_init__(self) -> None:
+        from .ports import ApplicationPort
+        if not isinstance(self.application, (ApplicationPort, NoApplication)):
+            self.application = ApplicationPort(self.application)

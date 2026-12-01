@@ -11,6 +11,7 @@ same written into a page with no server.
                                                 for them alone
     agent_now(registry, group, agent), home_records(registry, group, agents)
                                                 AgentAPI's: one agent's now, some agents' records
+    now_of(group, record)                       an agent's record as AgentAPI's AgentNow
     Kept                                        the home's agents kept between reads (home_index.py's index of each
                                                 database, caught up from the rows written since)
     snapshot(app_record_types)                  the agents' part of a page with no server
@@ -38,7 +39,7 @@ from galaxia.agents.coordination import scopes
 from galaxia.agents.model import status as status_words
 from galaxia.agents.model.errors import NotFound, Refused
 from galaxia.agents.model.agent import Answered, Listed
-from galaxia.agents.model.types import AgentId, AgentNow
+from galaxia.agents.api.types import AgentId, AgentNow, AgentTerminal, StatusCode
 from galaxia.agents.runtime import answers, sessions
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, groups as store_groups, home_reads, log as agent_log
@@ -305,7 +306,33 @@ def agent_now(registry, group: str, agent: AgentId, given: Given = NOTHING) -> A
         raise Refused(f"{group}'s records were not read: {exc}") from exc
     if record is None:
         raise NotFound(f"no agent {agent} in {group}")
-    return AgentNow.from_record(group, record)
+    return now_of(group, record)
+
+
+#: The state's own code of a status in the page's words, for a record from before records carried it (`now_of`).
+_CODES = {"running": "running", "background": "background", "asking": "asking", "idle": "idle", "error": "error",
+          "closed": "closed"}
+
+
+def now_of(group: str, record: Dict[str, Any]) -> AgentNow:
+    """The agent's record as the home lists it (its `status` and the rest, its `state` -- the state's own words -- and
+    its `session`, the runtime's row) as AgentAPI's AgentNow."""
+    state: Dict[str, Any] = record.get("state") or {}
+    s: Dict[str, Any] = record.get("session") or {}
+    queued: List[Any] = s.get("queued") or []
+    status = str(record.get("status") or "idle")
+    return AgentNow(agent=str(record["channel"]), group=group, status=status,
+                    code=StatusCode(state.get("code") or _CODES.get(status, "idle")),
+                    turn_over=bool(record.get("turn_over", True)), running=bool(record.get("running")),
+                    stopped=record.get("stopped"), cut_off=state.get("cut_off"), cut=state.get("cut"),
+                    stop=state.get("stop"), failing=record.get("failing"), asking=record.get("asking"),
+                    background=list(record.get("background") or []), taken_back=record.get("taken_back"),
+                    queued=[str(q) for q in queued], sent=list(s.get("sent") or []),
+                    ended=float(s.get("ended") or 0.0),
+                    terminal=AgentTerminal(open=bool(s.get("terminal")), shown=s.get("shown"), box=s.get("box"),
+                                           stopped_at=s.get("stopped_at"), typed=s.get("typed")),
+                    harness=record.get("harness") or None, esc_takes_back=bool(state.get("takes_back")),
+                    queue_ends_with_process=bool(state.get("queue_ends")))
 
 
 def home_records(registry, group: str, agents: Sequence[AgentId], given: Given = NOTHING) -> List[Dict[str, Any]]:

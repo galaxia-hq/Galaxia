@@ -11,9 +11,9 @@ state stepped on, and kept (DESIGN.md, "Decisions": `state` keeps a snapshot and
                              deadline -- the follower that answers the home's reads from then on (`states`); `after`
                              its callbacks, run after each catch-up
       close()                the thread stopped, the snapshot kept
-      state(agent)           its ActorState (None: not known)
-      tracked(agent)         its state with what the reducer remembers (the model's AgentState)
+      tracked(agent)         its state, with what the reducer remembers (the model's AgentState; None: not known)
       changes(since)         the agents changed after version `since` (None: every one), each its state now, by version
+                             (the model's StateChanged)
       at_row(source)         the last row read of a database
       say(line)              a line in the platform's log, the same one at most every ERROR_SECONDS
 
@@ -30,7 +30,7 @@ source's last row read (`agent_state_rows`), written together, so they always ag
 which remembered less, is read again from the start. A catch-up steps each agent's events on its memory, and works its state out once. A database whose newest row is below the last
 row read (made again) is read again from its start; one no longer in the home, forgotten.
 
-A version is a count of this follower's: each change of an agent's state (its ActorState, not what it remembers)
+A version is a count of this follower's: each change of an agent's state (what it says, not what it remembers)
 takes the next, never below `version()`, so a command that answers the hub's count after its change finds its effect
 at that version or later.
 """
@@ -44,8 +44,7 @@ import time
 from typing import Any, Callable, Dict, Iterable, List, Optional, Protocol, Set, Tuple
 
 from galaxia.agents.model.event import Event
-from galaxia.agents.model.state import Memory
-from galaxia.agents.model.types import ActorState, Change
+from galaxia.agents.model.state import Memory, StateChanged, says
 from galaxia.agents.state import tail
 from galaxia.agents.store import db as store
 from galaxia.core import home
@@ -209,10 +208,6 @@ class Follower:
             s = self.states.get(key) if key else None
             return s if s is not None and reducer.listed(s) else None
 
-    def state(self, agent: str) -> Optional[ActorState]:
-        s = self.tracked(agent)
-        return reducer.public(s) if s is not None else None
-
     def agents(self) -> Dict[Key, reducer.AgentState]:
         with self.lock:
             return dict(self.states)
@@ -221,18 +216,18 @@ class Follower:
         with self.lock:
             return self.rows.get(source, 0)
 
-    def changes(self, since: Optional[int] = None) -> List[Change]:
+    def changes(self, since: Optional[int] = None) -> List[StateChanged]:
         """The agents whose state changed after version `since`, each as it is now, oldest change first: one discarded
-        as a deletion. `since` None: every agent listed, a snapshot."""
+        with no state. `since` None: every agent listed, a snapshot."""
         with self.lock:
             found = [(s.v, key, s) for key, s in self.states.items() if since is None or s.v > since]
-        out: List[Change] = []
+        out: List[StateChanged] = []
         for v, key, s in sorted(found, key=lambda f: f[0]):
             if not reducer.listed(s):
                 if since is not None and s.memory.discarded:
-                    out.append(Change(v=v, kind="agent", id=key[1], deleted=True))
+                    out.append(StateChanged(v=v, agent=key[1]))
                 continue
-            out.append(Change(v=v, kind="agent", id=key[1], set=reducer.public(s).to_dict()))
+            out.append(StateChanged(v=v, agent=key[1], state=s))
         return out
 
     # ---- the snapshot
@@ -427,8 +422,8 @@ def _last_row(events: List[Event], before: int) -> int:
 
 
 def _shown(s: reducer.AgentState) -> Shown:
-    """What a change of an agent's state is told by: its ActorState but its version, and whether it is listed."""
-    shown = reducer.public(s).to_dict()
+    """What a change of an agent's state is told by: what it says but its version, and whether it is listed."""
+    shown = says(s)
     shown.pop("v", None)
     shown["listed"] = reducer.listed(s)
     return shown

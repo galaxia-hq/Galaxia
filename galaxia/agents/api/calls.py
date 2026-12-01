@@ -7,7 +7,7 @@ hand (`--check`, and tests/test_agent_api.py, fail when it is stale). What the d
     Calls              every call served -- AgentAPI's and the transitional ones (DESIGN.md) -- a method each that hands
                        its name and its arguments, by name, to `_call`: the loopback's and the socket client's
     CALLS              {name: Call}: each call served, its parameters and its answer as Python takes them: what a call's
-                       arguments and answer are made their types again by (types.py's `typed`), each side of the wire
+                       arguments and answer are made their types again by (model/plain.py's `typed`), each side of the wire
     CALLBACKS          {service: {call: Call}}: what the daemon calls of the services the application registers
                        (callbacks.py), AWAY each one's rule while no application is connected, TOLD the events the
                        application tells of a service
@@ -16,16 +16,13 @@ hand (`--check`, and tests/test_agent_api.py, fail when it is stale). What the d
 
 from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence, Tuple, Union
 
-from galaxia.agents.model.ports import App, AppAgent, AppInstance, GroupChange
-from galaxia.agents.model.types import (ActorState, AgentId, AgentNow, AgentSummary, AppEvent, Change, Contributions,
-                                        Covering, Event, EventPage, Harness, ModelSet, Renamed, Ring, Scope, Sent,
-                                        StartSpec, Started, ToolServer, Version)
-
 from .definition import Call, Param
-from .types import (ActorShown, ActorsAnswer, AgentDetail, AgentHistory, AgentRecord, Config, EventInParts, Failed,
-                    Found, GroupEvents, GroupNamed, GroupTasks, HomeRead, JobNow, Json, MergePlan, Models, MovePlan,
-                    Moved, Picked, PolicyAnswer, ReadByKind, ReadItems, Regrouped, Saving, SessionRow, Snapshot,
-                    StartOptions, StoredEvent, Transcript, Writer)
+from .types import (ActorShown, ActorState, ActorsAnswer, AgentDetail, AgentHistory, AgentId, AgentNow, AgentRecord,
+                    AgentSummary, App, AppAgent, AppEvent, AppInstance, Change, Config, Contributions, Covering, Event,
+                    EventInParts, EventPage, Failed, Found, GroupChange, GroupEvents, GroupNamed, GroupTasks, Harness,
+                    HomeRead, JobNow, Json, MergePlan, ModelSet, Models, MovePlan, Moved, Picked, PolicyAnswer,
+                    ReadByKind, ReadItems, Regrouped, Renamed, Ring, Saving, Scope, Sent, SessionRow, Snapshot,
+                    StartOptions, StartSpec, Started, StoredEvent, ToolServer, Transcript, Version, Writer)
 
 PROTOCOL_VERSION = 6
 

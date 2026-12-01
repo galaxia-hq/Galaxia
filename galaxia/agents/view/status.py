@@ -2,9 +2,11 @@
 it, and the feed of its changes; what is an agent's own now that is not an event, in the home's words; and what it
 asks the user.
 
-    state(follower, agent)              its ActorState: working, asking (and what), idle, stopped; its queue, its
-                                        background tasks, its context; NotFound for one the follower has not seen
+    state(follower, agent)              AgentAPI's ActorState of it: working, asking (and what), idle, stopped; its
+                                        queue, its background tasks, its context; NotFound for one the follower has
+                                        not seen
     changes(follower, since)            the agents changed after a version, each with the version it changed at
+                                        (AgentAPI's Change)
     with_states(groups, now)            each agent of the home's groups given its status fields (`with_state`)
     asking_of(group, channel), ask_view(fact, harness), shown_ask(shown, harness)
                                         what it asks: as its hook recorded it, read whole; a dialog its terminal shows
@@ -39,7 +41,8 @@ from galaxia.agents.harnesses import registry
 from galaxia.agents.model import status as status_words
 from galaxia.agents.model.agent import Listed
 from galaxia.agents.model.errors import NotFound
-from galaxia.agents.model.types import ActorState, AgentId, Change
+from galaxia.agents.api.types import ActorState, AgentId, Change
+from galaxia.agents.model.state import AgentState, says
 from galaxia.agents.runtime import sessions
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, log as agent_log
@@ -51,15 +54,21 @@ from galaxia.agents.model.agent import harness_or_default
 
 def state(follower, agent: AgentId) -> ActorState:
     follower.catch_up()
-    got = follower.state(agent)
+    got = follower.tracked(agent)
     if got is None:
         raise NotFound(f"no agent {agent}")
-    return got
+    return actor_state(got)
 
 
 def changes(follower, since: Optional[int] = None) -> List[Change]:
     follower.catch_up()
-    return follower.changes(since)
+    return [Change(v=c.v, kind="agent", id=c.agent, set=says(c.state)) if c.state is not None
+            else Change(v=c.v, kind="agent", id=c.agent, deleted=True) for c in follower.changes(since)]
+
+
+def actor_state(s: AgentState) -> ActorState:
+    """The reducer's state of an agent, what it says, as AgentAPI's ActorState."""
+    return ActorState.from_dict(says(s))
 
 
 ASK_CHARS = 4000               # the most of a question's words `ask_view` returns

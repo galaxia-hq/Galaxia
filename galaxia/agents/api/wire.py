@@ -30,7 +30,7 @@ Messages, a JSON object a line:
 
 A request's id is the asker's own: each side numbers its requests, and "reply" names the asker's. Either side asks:
 the application asks the service "agents" (AgentAPI), and the daemon the services the application registered. Each
-value goes as types.py's `plain` makes it -- dataclasses as objects (a Union's tagged), enums as their values, tuples as
+value goes as model/plain.py's `plain` makes it -- dataclasses as objects (a Union's tagged), enums as their values, tuples as
 lists, bytes as base64 text -- and the side that takes it makes it its declared type again (`typed`): the caller its
 answer, the one called its arguments. A dict whose keys are not text is refused (TypeError), as through the loopback.
 
@@ -56,7 +56,7 @@ from typing import Any, Callable, Dict, Iterator, Optional
 
 from galaxia.agents.model.errors import AgentAPIError, Refused
 from .protocol import PROTOCOL_VERSION
-from galaxia.agents.model.types import PLAIN_TYPES, plain
+from galaxia.agents.model.plain import PLAIN_TYPES, plain
 
 SOCKET, LOCK, PID, LOG = "agent.sock", "agent-daemon.lock", "agent-daemon.pid", os.path.join("logs", "agent-daemon.log")
 HELLO_WAIT = 30.0           # how long a side waits for the other's hello (the daemon accepts once built)
@@ -174,7 +174,7 @@ def _text_keys(value: Any, where: str) -> None:
 
 
 def made_plain(value: Any, where: str) -> Any:
-    """`value` as JSON takes it (types.py's `plain`); TypeError for a dict keyed by what is not text."""
+    """`value` as JSON takes it (model/plain.py's `plain`); TypeError for a dict keyed by what is not text."""
     made = plain(value)
     _text_keys(made, where)
     return made

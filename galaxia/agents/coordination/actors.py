@@ -55,7 +55,7 @@ from galaxia.agents.coordination.scopes import alone as _alone, Scopes
 from galaxia.agents.model import status as status_words
 from galaxia.agents.model.ports import Application, NoApplication
 from galaxia.agents.model.errors import AgentAPIError
-from galaxia.agents.model.types import Scope
+from galaxia.agents.model.scope import Scope
 from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.store import db as store, groups as store_groups, log as agent_log, scopes as kept_scopes
 from galaxia.core import home

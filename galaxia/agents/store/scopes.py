@@ -17,7 +17,7 @@ import sqlite3
 import time
 from typing import Any, Dict, List, Optional, cast
 
-from galaxia.agents.model.types import Scope
+from galaxia.agents.model.scope import Scope
 
 from . import db
 

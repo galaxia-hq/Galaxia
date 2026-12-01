@@ -33,7 +33,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from galaxia.agents import harnesses
 from galaxia.agents.model.agent import Agent, Answered, Listed, SentMessage
 from galaxia.agents.model.ask import Asked, Choice
-from galaxia.agents.model.types import ToolServer
+from galaxia.agents.model.ports import ToolServer
 from galaxia.agents.runtime import actions, answers, facts, launch, sessions
 from galaxia.agents.runtime.drivers import held
 from galaxia.agents.runtime.drivers.headless import HeadlessAgent

@@ -7,14 +7,14 @@ TypeScript client of the daemon (step 15) as it is.
 
 What is made of it, and what is held to it:
 
-    calls.py                 GENERATED (`python -m galaxia.agents.api.generate`; `--check`, and tests/test_agent_api.py,
+    calls.py, types.py       GENERATED (`python -m galaxia.agents.api.generate`; `--check`, and tests/test_agent_api.py,
                              fail when stale): the AgentAPI Protocol, the client's calls (`Calls`: the loopback's and
                              the socket client's), and the tables the loopback, the client and the daemon type each
-                             call's arguments and answer by (CALLS, CALLBACKS, TOLD, AWAY, DAEMON)
-    written by hand, checked LocalAgentAPI's calls (what is served: each one's parameters, defaults and types), types.py's
-                             and application.py's types, errors.py's errors, the services' interfaces
-                             (application.py's Application, contributions.py's ContributionsProvider):
-                             tests/test_agent_api.py
+                             call's arguments and answer by (CALLS, CALLBACKS, TOLD, AWAY, DAEMON); every type of the
+                             wire (types.py)
+    written by hand, checked LocalAgentAPI's calls (what is served: each one's parameters, defaults and types),
+                             errors.py's errors, the services' interfaces (model/ports.py's Application and
+                             ContributionsProvider): tests/test_agent_api.py
 
 The runtime reads calls.py alone; this module's `load` is the generator's and the checks'. Standard library only.
 
@@ -25,8 +25,8 @@ A type is named by an expression:
     {"list": T}  {"tuple": [T, ...]}  {"map": T} (keys text)  {"optional": T} (T, or null)
     {"either": [T, ...]} (one of them, told apart by its shape: a read's answer, or its Failed)
 
-A record is a dataclass (an object of its fields, made a value of its class each side), or -- `"dict": true` -- a JSON
-object read as the object it is (a dict in Python: a TypedDict, generated into types.py; generate.py), whose fields
+A record is a dataclass (an object of its fields, made a value of its class each side: generated into types.py), or --
+`"dict": true` -- a JSON object read as the object it is (a dict in Python: a TypedDict, generated into types.py), whose fields
 marked `"optional": true` may be left out (never null, unless their type says so). A dict record's fields are in the
 order its answer gives them; its `extra`, the type of any other key it may have (an older form's, named by an app).
 

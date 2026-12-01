@@ -39,7 +39,9 @@ from typing import Any, Dict, Iterator, Optional
 from . import callbacks, loopback, wire
 from .calls import Calls
 from galaxia.agents.model.errors import AgentAPIError, Gone, Refused
-from galaxia.agents.model.types import Ring, typed
+from galaxia.agents.model.plain import typed
+from . import types as wire_types   # (Ring, named as a feed's item: by its module, so a process of an older tree that
+#                                     loads this module at the update finds what it imports)
 
 ENV = loopback.ENV                  # GALAXIA_AGENT_API: how the platform reaches its agents, over its default (`mode`)
 SOCKET, IN_PROCESS, LOOPBACK, SUPERVISED = "socket", "in-process", loopback.LOOPBACK, "supervised"
@@ -183,7 +185,7 @@ class SocketAgentAPI(Calls):
         finally:
             feed.close()
 
-    def _rings(self, since: Optional[int]) -> Iterator[Ring]:
+    def _rings(self, since: Optional[int]) -> Iterator["wire_types.Ring"]:
         """The daemon's changes, across connections: each of its changes after the version it said it was at as it was
         connected -- after one change of everything at that version, on every connection but the first, where only
         when `since` is not that version (None: from now on, whatever it is)."""
@@ -195,13 +197,13 @@ class SocketAgentAPI(Calls):
                 continue                                    # still away: wait again, unless ended
             at = int(link.hello.get("version") or 0)
             if not first or since not in (None, at):
-                yield Ring(v=at)
+                yield wire_types.Ring(v=at)
             first = False
             feed = None
             try:
                 feed = link.call("agents", "rings", {"since": at})
                 for item in feed:
-                    yield typed(Ring, item)
+                    yield typed(wire_types.Ring, item)
             except wire.Lost:
                 pass
             finally:

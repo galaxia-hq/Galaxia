@@ -111,7 +111,7 @@ class LaunchTest(SessionsBase):
         given = FakeContributions(GIVEN)
         api = agent_side.build(False, contributions=given)
         self.addCleanup(api.shutdown)
-        self.assertIs(api.parts.sessions.contributions, given)
+        self.assertIs(api.parts.sessions.contributions.provider, given)   # (ports.py's: the domain's of what it gives)
 
 
 if __name__ == "__main__":

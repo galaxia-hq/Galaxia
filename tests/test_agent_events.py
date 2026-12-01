@@ -14,11 +14,12 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe"))
 
-from galaxia.agents.model.types import AgentNow, EventPage, StatusCode  # noqa: E402
+from galaxia.agents.api.types import AgentNow, EventPage, StatusCode  # noqa: E402
 from galaxia.agents.model import status as status_words
 from galaxia.agents.store import agent_records
 from galaxia.agents.view import parts as view_parts
 from galaxia.agents.view import events  # noqa: E402
+from galaxia.agents.view import home as view_home  # noqa: E402
 from application_layer.testing import HomeBase  # noqa: E402
 
 
@@ -308,7 +309,7 @@ class AgentNowTest(HomeBase):
             with self.subTest(channel):
                 got = self.api.agent_now(channel, group="g")
                 self.assertIsInstance(got, AgentNow)
-                self.assertEqual(got, AgentNow.from_record("g", record))
+                self.assertEqual(got, view_home.now_of("g", record))
                 self.assertEqual(got.status, record["status"])
                 self.assertEqual(status_words.WORDS[got.code.value], got.status)     # its own code, the page's word of it
                 self.assertEqual(record["state"]["code"], got.code.value)
@@ -317,7 +318,7 @@ class AgentNowTest(HomeBase):
             self.api.agent_now("nope", group="g")
 
     def test_a_record_from_before_records_carried_the_state(self):
-        got = AgentNow.from_record("g", {"channel": "c9", "status": "asking", "session": {
+        got = view_home.now_of("g", {"channel": "c9", "status": "asking", "session": {
             "queued": ["next"], "terminal": True, "box": "holds", "stopped_at": 5.0, "ended": 0}})
         self.assertEqual((got.code, got.queued, got.terminal.open, got.terminal.box, got.terminal.stopped_at),
                          (StatusCode.ASKING, ["next"], True, "holds", 5.0))

@@ -132,8 +132,9 @@ def against_snapshot(group: Optional[str] = None) -> Optional[Dict[str, Any]]:
                 continue
             compared += 1
             at = s.memory.now or 0.0
-            ours = reducer.public(reducer.seen(s, s.memory, at, info=registry.info)).to_dict()
-            fresh = reducer.public(reducer.seen(mine, mine.memory, at, info=registry.info)).to_dict()
+            from galaxia.agents.model.state import says     # (as it runs: a tool, never an older process's)
+            ours = says(reducer.seen(s, s.memory, at, info=registry.info))
+            fresh = says(reducer.seen(mine, mine.memory, at, info=registry.info))
             ours.pop("v", None)
             fresh.pop("v", None)
             if ours != fresh:

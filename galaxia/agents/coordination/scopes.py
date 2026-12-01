@@ -38,7 +38,8 @@ from typing import Callable, Dict, Iterable, List, Optional, Sequence
 
 from galaxia.agents.coordination.errors import CoordinationError
 from galaxia.agents.model.agent import Agent
-from galaxia.agents.model.types import COORDINATOR, Scope
+from galaxia.agents.model.agent import COORDINATOR
+from galaxia.agents.model.scope import Scope
 from galaxia.agents.store import groups as store_groups, scopes as kept_scopes
 from galaxia.core import home as own
 from galaxia.agents.model.group import ALONE as ALONE, alone  # an agent on its own's group of one

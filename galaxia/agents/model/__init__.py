@@ -1,6 +1,7 @@
 """The agent layer's model (DESIGN.md, "Step 19b", "Step 20c": the domain): the typed records its parts pass one another
-and AgentAPI takes and answers -- no I/O, the standard library alone; every part of the agent layer imports it, and it
-imports none of them (tests/test_layers.py). A module per concept:
+-- no I/O, the standard library alone; every part of the agent layer imports it, and it imports none of them
+(tests/test_layers.py). What AgentAPI takes and answers is the wire's (galaxia/agents/api/types.py, generated from its
+data), which the view and api/local map these to and from. A module per concept:
 
     agent          an agent (Agent, its Role -- COORDINATOR -- AgentId, Driver, the variables its
                    environment names it by) and the default harness (DEFAULT_HARNESS, `harness_or_default`)
@@ -14,12 +15,12 @@ imports none of them (tests/test_layers.py). A module per concept:
                    NewestRead, Typed)
     event_types    every event type and property the agent layer writes or reads
     state          an agent's state: StatusCode, Ask, Failing, BackgroundTask, ContextSize, and the reducer's AgentState
-                   with its Memory
+                   with its Memory; what a state says (SAYS) and a change of it (StateChanged)
     status         the home's words for a status (the page's)
     ports          the platform's interfaces: its side (Application, App, AppInstance, the changes of groups) and the
-                   launch contributions' provider (ContributionsProvider, EDIT)
+                   launch contributions' provider (ContributionsProvider, Contributions, ToolServer, Hook, PollerSpec,
+                   EDIT)
     errors         AgentAPI's errors (NotFound, Refused, Gone, Invalid)
-    roles          a role and an attachment as AgentAPI says them in one `role`
+    roles          a role as AgentAPI says it
     plain          values as JSON takes them, and back (Base, plain, typed)
-    types          AgentAPI's wire types: what its calls take and answer (the domain's among them, named there)
 """

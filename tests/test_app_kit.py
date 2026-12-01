@@ -18,7 +18,7 @@ from application_layer.server import app_events  # noqa: E402
 from ag.ag_harness.home.__main__ import _event_type as ag_event_type  # noqa: E402
 from ag.ag_interface import EventType, Property  # noqa: E402
 from application_layer.server.app_events import EventTypeSpec, PropertySpec  # noqa: E402
-from galaxia.agents.model.types import plain  # noqa: E402
+from galaxia.agents.model.plain import plain  # noqa: E402
 from galaxia_interface import events, links, manifest  # noqa: E402
 from galaxia_interface.manifest import ManifestError  # noqa: E402
 from galaxia_interface.manifest import EventDef, PropertyDef  # noqa: E402

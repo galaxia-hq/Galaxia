@@ -21,7 +21,9 @@ from galaxia.agents.coordination import groups as today_groups
 from galaxia.agents.runtime import sessions
 
 from galaxia.agents.model.errors import Invalid, NotFound, Refused
-from galaxia.agents.model.types import AgentId, Covering, Scope, Version
+from galaxia.agents.api.types import AgentId, Covering, Scope, Version
+from galaxia.agents.model import scope as domain_scope
+from galaxia.agents.model.plain import plain
 from .parts import AgentParts
 from .today import today_errors
 
@@ -114,7 +116,7 @@ class OrganizationCalls:
         for no coordinator agent of that id."""
         with today_errors():
             try:
-                changed = self._coordination().set_scope(coordinator, scope)
+                changed = self._coordination().set_scope(coordinator, domain_scope.Scope.from_dict(plain(scope)))
             except ValueError as exc:
                 raise NotFound(str(exc)) from exc
         if changed:
@@ -124,7 +126,7 @@ class OrganizationCalls:
     def scopes(self) -> Dict[str, Scope]:
         """{coordinator agent: its scope}, of every coordinator agent: an empty one where none is set."""
         sc = self._coordination().scopes()
-        return {c: sc.of(c) for c in sc.coordinators}
+        return {c: Scope.from_dict(sc.of(c).to_dict()) for c in sc.coordinators}
 
     def covering(self, agent: AgentId) -> List[Covering]:
         """The coordinator agents whose scopes cover the agent, the nearest first (the smallest scope; of two equal ones,
@@ -138,7 +140,7 @@ class OrganizationCalls:
             row = next((r.agent for r in rows if agent in (r.agent.id, r.agent.started_as)), None)
             group = sc.group_of(agent) or (row.group if row is not None else None)
             over = sc.over(row.id if row else agent, group, row.started_as if row is not None else None)
-        return [Covering(coordinator=c, scope=sc.of(c)) for c in over]
+        return [Covering(coordinator=c, scope=Scope.from_dict(sc.of(c).to_dict())) for c in over]
 
     # -- transitional (module doc) --------------------------------------------------------------------------------------
 
