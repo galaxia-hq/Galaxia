@@ -4027,6 +4027,71 @@ As built (step 20c, phase 5: part B, attachments the platform's):
   longer saying it); a page's stream told of a new agent in 0.05 s. An old process, the new tree swapped in under it,
   launches every harness as before and imports every module it had not loaded.
 
+As built (step 20c, phase 5: part C, first landing -- the copies replaced by what is generated, the wire unchanged):
+
+- *TypeScript of AgentAPI's types, generated*: generate.py writes every type of agent_api.json as TypeScript (an
+  interface a record, a field that may be left out `?`, one that may be null `| null`, an enum its values, a union its
+  tagged members) into Chat's backend, src/view/agent_api.gen.ts (its own package's copy; `--check` and
+  tests/test_agent_api.py hold it current, Prettier leaves it). Chat's backend's hand-written copies -- Part, Cut,
+  Event, Withdrawn, Read, Page (EventPage), AgentNow -- are those types now (view/types.ts names them); where its code
+  read a looser copy than the wire is (a part's `said`, an AgentNow's `stop` and `failing` as objects), a cast says so,
+  its JavaScript unchanged.
+- *The platform's copies replaced*: application_layer/server/models.py describes the agent layer's answers with
+  AgentAPI's generated records (api/types.py's TypedDicts, each given Pydantic's config -- its fields' docstrings, a key
+  it does not name kept -- and a JSON number as it came, `Number`): gone are its copies of Name, Recap, AskOption,
+  AskQuestion, Ask (AskView), Answered (AnswerNow), Failing (FailingNow), Holder, Background (TaskRunning), Sent
+  (SentShown), StoppedSays, PlanChoice, PlanChange, AskSays, ReplyBlock, HarnessInfo, HookServer, Item, HistoryItem,
+  Read (ReadSizes), Typed (TypedText), AgentTask, Build (BuildRun), Check (TaskCheck), the Llm and Usage records,
+  Agent (AgentDetail), Context (ReadItems), ToolCall, Part, TranscriptItem, Transcript, History (AgentHistory) and Event
+  (EventInParts) -- 37 classes. What the platform adds is said as such: `Actor` the agent layer's AgentRecord with its
+  avatar and a coordinator agent's node, `Session` its SessionRow with the node it is over. Chat's own views keep their
+  Stopped and TakenBack (a turn's stop `reason`, a send's `cid`: Chat's backend's, beside the agent layer's
+  StoppedNow and TakenBackNow, so named apart). app.py's schema describes the generated records as models.py's own (no
+  property titles, nothing about other keys).
+- *The page's, Chat's panel's and the Sidebar's types* (schema.gen.ts, types.gen.ts) generated again from that schema:
+  each names the agent layer's records by AgentAPI's names (types.ts maps the page's names onto them: Session, Agent,
+  Read, Build, Context, History, Event, Answered, Ask, Failing); the records are now as precise as the wire -- an
+  actor's `stopped`, `failing`, `asking` and `taken_back` always there (perhaps null), its `state` typed, an answer's
+  `expect`. The tests' fixtures give what the types now say; Chat's panel casts where it reads a time it knows is there.
+- *The same as before*, old (part B, origin/main 457eb60d) against new: every built page and panel byte for byte -- the
+  page and its panel kit, Chat's panel and backend, the Sidebar's, the Groups panel's -- so the pages and Chat are the
+  same (the browser specs' run on part B's build stands for this one); the wire's bytes of every read on the browser
+  tests' merged home, `snapshot` too, identical (but a record each run's platform wrote as it started). The Python suite
+  1,978 as on origin/main -- WatchTest (FSEvents in the tool's sandbox) --; the typechecks of the page, Chat's panel and
+  backend and the Sidebar clean, their unit tests 226, 214, 35 and 64 OK; tests/test_platform_app.py's models checked
+  against real answers, each given back exactly.
+- *Live update*: `galaxia restart --agents --context --hooks --web`, no page reload (AgentAPI 6; the built pages the
+  same: update-platform.sh's build makes the same files). Rehearsed as part B's: the restart (1.04 s) kept the
+  supervisor and the agent's process, its terminal echoing; the sessions, every agent's reach and the Sidebar's home the
+  same; a page's stream told of a new agent in 0.04 s; the edit guard by its old path refusing as asked; an old process,
+  the new tree swapped in under it, launches every harness as before and imports every module it had not loaded.
+- *Not done: the rest of part C*, a landing of its own -- the protocol change (AgentAPI 6 -> 7), the update then the
+  agent service and the platform restarted together (the two refuse each other about a second), the page reloaded:
+  - *ActorState and AgentNow one type.* They disagree on `asking` (the reducer's Ask {id, kind, text, options} against
+    the page's AskView), `failing` ({error, retry_at} against FailingNow), `stopped` (the state's cut-off word against
+    StoppedNow) and `background` (BackgroundTask against TaskRunning), and the app protocol's `agents.state`
+    (apps/calls.py's `_state`) hands apps ActorState's shapes. The plan: one wire record, AgentNow's fields with
+    ActorState's `v`, `context` and `recap`; `state(agent)` answering it from the follower's state through status.py's
+    `with_state` (an Entry of the agent alone: no home read, the asked fact read only while it asks), `changes`' `set`
+    the same; apps/calls.py making the app protocol's answer of it as it is today (its Ask of the AskView's question,
+    its Failing of FailingNow's error), held to today's answers by a test over the recorded runs.
+  - *Every wire type generated*: the dataclass records too (model/types.py's ActorState, AgentSummary, AgentTerminal,
+    AgentNow, Harness, ToolServer, Hook, PollerSpec, Contributions, StartSpec, Started, Sent, Renamed, ModelSet, Change,
+    Cut, Event, AppEvent, Withdrawn, Read, EventPage, Ring; ports.py's App, AppInstance, AppAgent and the notices) into
+    api/types.py, model/types.py left the domain's; what of them the doing side imports -- state's ActorState and
+    Change,
+    the runtime's Contributions and ToolServer (through ports) -- domain types the view and api/local map to and from
+    the wire; tests/test_layers.py: the view and api/local alone import the wire.
+  - *The wire's leftovers gone with the bump*: the transitional `set_role` (an app's role is the platform's) and the
+    notices' `own_agents`; AgentAPI's Harness and the HarnessInfo record one description (phase 3's left item).
+  - *The other front-end packages' copies*: @galaxia/ui's home/types.ts (the Monitor's, the Launcher's), the Groups
+    panel's model/types.ts -- each a hand-written subset of the home -- replaced by types.gen.ts copies (gen-types.mjs's
+    OUTS), their fixtures given the generated shapes.
+  - *App repositories and the SDK*: nothing of theirs reads a shape this phase changed -- they read the platform's
+    `ui.actors` (Notes: an actor's `status`, `role` "coordinator", `asking.questions` / `said`, `recap.at`), `agents.*`
+    of the app protocol (`attached`, `send`, `start`), never AgentAPI; galaxia_app's `agents.state` answer is
+    ActorState's shape, which the merge above keeps for apps.
+
 #### Step 21: ag's code into the agent layer, the plan
 
 Decided by the user on 2026-11-30, part of step 21's release. The agreed layout (19b) has the context server, the
