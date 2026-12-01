@@ -43,9 +43,6 @@ NAMES = ("config.toml", "gatherer.toml", "harnesses.toml")
 NOT_THE_HOMES = {
     # Codex's own settings, <CODEX_HOME>/config.toml (~/.codex): its provider and model, which a launch reads and passes
     os.path.join("galaxia", "agents", "harnesses", "codex", "launcher.py"): "Codex's own config.toml, in CODEX_HOME",
-    os.path.join("galaxia", "agents", "harnesses", "codex", "launch.py"): "Codex's own config.toml (launch.py kept as it "
-                                                                         "was for a process from before: step 20c's "
-                                                                         "phase 3)",
 }
 #: Where code writes a settings file without reading it, outside the settings package (the list only shrinks): none --
 #: every writer is the settings' too (the home move's one-time script is outside the repository).

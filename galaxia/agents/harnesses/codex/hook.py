@@ -1,6 +1,6 @@
 """The context manager as codex's hook. Codex has no hook of its own; the hook server
 (galaxia/agents/context/hook_server/hook_server.py) gives it one, and calls this on every
-request codex sends its model's endpoint; its class's launch sets that up (launch.py), and names this hook (`hook`), which its hook server runs. It is given a
+request codex sends its model's endpoint; its class's launch sets that up (launcher.py), and names this hook (`hook`), which its hook server runs. It is given a
 request -- anything with `method`, `path`, `label`, `headers` and `body` -- and returns
 codex's request body with the context manager's context as its `input`, or None to
 leave the request as it is.

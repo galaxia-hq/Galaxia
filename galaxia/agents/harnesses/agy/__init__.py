@@ -1,12 +1,12 @@
 """Antigravity's CLI (`agy`, the harness "antigravity"): its class, everything of it Galaxia knows.
 
-    its plugin's parts (DESIGN.md, "Step 20c": harnesses/contract.py), a module each, moved from its facts.py and
-    launch.py: info.py, files.py, transcript.py (its calls, items, tools), record.py (its record of a session),
+    its plugin's parts (DESIGN.md, "Step 20c": harnesses/contract.py), a module each, moved at step 20c from its old
+    facts and launch modules: info.py, files.py, transcript.py (its calls, items, tools), record.py (its record of a session),
     terminal.py (its screen), launcher.py (one run of it), calls.py (its adaptor, adaptor.py, and its hook, hook.py, by
     name)
 
 Its quirks, each in its place: it compacts by itself once its count reaches 256,000 tokens, whatever its model's window
-and with nothing to turn it off -- its class's OWN_LIMIT, stated in the hook's URL (launch.py) for the context manager
+and with nothing to turn it off -- its class's OWN_LIMIT, stated in the hook's URL (launcher.py) for the context manager
 to keep under, as Claude Code's and codex's are; it picks its conversation's id at its first call (`picks_session_id`,
 the hook's /a/<channel>/); in a folder it does not trust yet it has no workspace, and names no directory in its calls
 -- which once made a second actor of the run's first call -- so its launch keeps the run's directory for its hook

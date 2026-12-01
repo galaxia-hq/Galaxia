@@ -1,4 +1,4 @@
-"""pi's launcher (galaxia/agents/harnesses/pi/launch.py): the extension for the run, unless pi's
+"""pi's launcher (galaxia/agents/harnesses/pi/launcher.py): the extension for the run, unless pi's
 settings install it."""
 
 import json

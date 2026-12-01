@@ -1,7 +1,5 @@
 """Agy's launcher (DESIGN.md, "Step 20c": its plugin's `launcher` part): how it is started: its arguments, its
-environment, its models, its settings.  Moved from its facts.py and launch.py, and its class's settings.
-
-From launch.py:
+environment, its models, its settings. Moved at step 20c from its facts and launch modules and its class's settings.
 
 How Antigravity's CLI (agy) is started (its class's `launch`, for the runtime's agents and `ag antigravity ...` alike):
 agy on its Gemini API route, that API pointed at a hook server that runs its hook (hook.py), for this run only:

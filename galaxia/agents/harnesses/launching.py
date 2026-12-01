@@ -14,7 +14,7 @@
     Launch                        what it comes to: the command, its environment, notes, the session it opens
 
 The class does what is its harness's own (a probe of its limit, its provider, its plugin, its hook server: its
-folder's launch.py); this does what every harness's start does, and names none of them. A launch changes nothing the harness reads on disk: what it adds (a flag, a variable, a hook server) is
+folder's launcher.py); this does what every harness's start does, and names none of them. A launch changes nothing the harness reads on disk: what it adds (a flag, a variable, a hook server) is
 for the run alone.
 
 The process the harness runs as is there before its launch, so that the launch knows its id: `ag <harness>` is that

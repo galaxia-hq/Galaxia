@@ -1,4 +1,4 @@
-"""codex's launcher (galaxia/agents/harnesses/codex/launch.py): the provider codex would use and where
+"""codex's launcher (galaxia/agents/harnesses/codex/launcher.py): the provider codex would use and where
 it relays, what codex is started with -- and nothing codex reads written --
 and the hook servers it starts."""
 

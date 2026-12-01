@@ -1,4 +1,4 @@
-"""opencode's launcher (galaxia/agents/harnesses/opencode/launch.py): the plugin for the run, merged
+"""opencode's launcher (galaxia/agents/harnesses/opencode/launcher.py): the plugin for the run, merged
 into any OPENCODE_CONFIG_CONTENT given."""
 
 import json

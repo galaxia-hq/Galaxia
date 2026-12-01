@@ -4518,9 +4518,6 @@ by galaxia-switch/step21-switch.sh, beside the checkout):
 - *Left* (not done in this release's branch: each a change of its own, to land before the switch or with a later
   full restart):
   - szeighami/ag archived: the user's.
-  - galaxia/agents/harnesses/<h>/launch.py (five), kept by step 20c for an agent service of before to import in the
-    window before its restart: dead now (step 21 is a full restart), two of them (claude's, agy's) importing a facts
-    module that is gone; nothing imports them (found by the fourth worker, left: outside its brief).
   - The logo's menu still says "AG" (the hook servers' heading) and "ag's model and settings": the page's words from
     before the command's rename (seen in Settings' screenshots, left as they are drawn).
 - *Finished* (the release's second worker, on the same branch): the tests follow the change, the faults they found
@@ -4798,6 +4795,15 @@ by galaxia-switch/step21-switch.sh, beside the checkout):
     0.07, reach of 542 agents 962 / 1,624 / 927, contexts of 10 groups 305 / 352 / 109, Chat's 40 views 68 / 93 / 45 --
     `galaxia actors`' answers through AgentAPI, timed side by side above on the same copy, 0.835 / 0.825 s each
     (median), old / new. Nothing left running, the copies deleted.
+- *The release's fifth worker* (on the same branch):
+  - *The harnesses' old launch modules deleted*: galaxia/agents/harnesses/<h>/launch.py, all five, which step 20c kept
+    as they were for an agent service of before to import in the window before its restart -- dead since (step 21 is a
+    full restart), claude's and agy's importing a facts module that is gone, nothing importing any. What named them
+    now names launcher.py (each harness's package doc, its hook's and launching.py's, harnesses/DESIGN.md) or nothing:
+    tests/context/test_layout.py's PARTS (so a folder holding one again fails its check) and its test of each
+    harness's launcher (`test_every_harness_has_its_launcher_alone`), test_settings_files.py's NOT_THE_HOMES (codex's
+    old module named Codex's config.toml). pyproject.toml's package data, test_layers.py and the update scripts in
+    galaxia-switch/ named none of them.
 - *The home move* (galaxia-switch/home-move/move.py, outside the repository; section 5): checks (stopped, the migration
   reader done: _migrated "records" and "stays"), the split (the context side's 16 tables, their view and triggers copied
   into agents/context.db with their sqlite_sequence, rows counted both sides, then dropped from the file, which becomes

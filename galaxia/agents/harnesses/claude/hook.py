@@ -1,6 +1,6 @@
 """The context manager as Claude Code's hook. Claude Code has no hook that can replace what it sends
 its model; the hook server (galaxia/agents/context/hook_server/hook_server.py) gives it one, and calls
-this on every request Claude Code sends its ANTHROPIC_BASE_URL; its class's launch sets that up (launch.py), and names this hook (`hook`), which its hook server runs. It is given a request -- anything
+this on every request Claude Code sends its ANTHROPIC_BASE_URL; its class's launch sets that up (launcher.py), and names this hook (`hook`), which its hook server runs. It is given a request -- anything
 with `method`, `path`, `label`, `headers` and `body` -- and returns the request body with the context
 manager's context as its `messages`, or None to leave the request as it is.
 

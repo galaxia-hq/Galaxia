@@ -8,7 +8,7 @@ its order of work are built (#138, #144), step 5 (#149), and steps 6–7 (one PR
 harness: what this document calls the harness module, `harness_kit/<h>.py`, is each folder's `facts.py` (since step 20c
 its parts' modules: info.py, transcript.py, ...; still the standard library alone); its mark `<folder>/mark.svg`; ag's
 integration of it -- its adaptor (`adaptor/`) and hook (`ag_orchestrator/`), its setup and launcher (`setup/`) -- the
-folder's `adaptor.py`, `hook.py` and `launch.py` (pi's and opencode's TypeScript plugin files beside them); and the
+folder's `adaptor.py`, `hook.py` and `launcher.py` (since step 20c; pi's and opencode's TypeScript plugin files beside them); and the
 class in its `__init__.py` brings them together, its settings' defaults (`harnesses.toml` before) and its launch, the
 one launch path (`launching.py`) the platform's agents and `ag <harness>` both take. Galaxia's DESIGN.md, "As built
 (step 17)", says the rest. Below, the names are as they were when each step was built.

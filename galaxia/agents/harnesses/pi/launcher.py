@@ -1,7 +1,5 @@
 """Pi's launcher (DESIGN.md, "Step 20c": its plugin's `launcher` part): how it is started: its arguments, its
-environment, its models, its settings Moved from its facts.py and launch.py, and its class's settings.
-
-From launch.py:
+environment, its models, its settings. Moved at step 20c from its facts and launch modules and its class's settings.
 
 How pi is started (its class's `launch`, for `ag pi ...`): pi, with the context manager's extension (setup.ts, beside
 this) loaded for this run by `-e` -- pi's settings, its other extensions and

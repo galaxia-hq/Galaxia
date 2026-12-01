@@ -14,7 +14,7 @@ registry (registry.py: one plugin a harness, a process, built from settings), na
     harnesses.DEFAULT                the harness of a session that names none (the model's DEFAULT_HARNESS)
 
 Each harness's folder (its name's, but Antigravity's: agy/; the harness is "antigravity" in every record) -- a module
-a part, moved there from its facts.py, its launch.py and its class's settings:
+a part (step 20c moved them there from its facts.py, its old launch module and its class's settings):
 
     __init__.py    its class: its parts' classes together
     info.py        what it is and can do: its name, label, flags, how its terminal words a stop and its asks
@@ -27,7 +27,6 @@ a part, moved there from its facts.py, its launch.py and its class's settings:
     adaptor.py   its calls as the context manager's events (to_events), and the context back as its calls (to_messages)
     hook.py      the context manager as its hook, in ag's hook server (its context_manager; counting, its tokens as its
                  provider counts them)
-    launch.py    as it was before step 20c, for an agent service started before it (deleted at step 21)
     mark.svg     its mark
     tests/       its recordings: runs (chat_runs/), runs with Esc (esc_runs/), screens its terminal drew as it started
                  (menus/) -- tests/test_harness_conformance.py replays every harness's

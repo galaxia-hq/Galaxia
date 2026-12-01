@@ -1,6 +1,6 @@
 """The context manager as Antigravity's hook. agy has no hook that can replace what it sends its model; on its Gemini
 API route the hook server (galaxia/agents/context/hook_server/hook_server.py) gives it one, and calls this on every
-request agy sends; its class's launch sets that up (launch.py), and names this hook (`hook`), which its hook server runs. It is given a request -- anything with `method`, `path`, `label`,
+request agy sends; its class's launch sets that up (launcher.py), and names this hook (`hook`), which its hook server runs. It is given a request -- anything with `method`, `path`, `label`,
 `headers` and `body` -- and returns agy's request body with the context manager's context as its `contents`, or None
 to leave the request as it is.
 
@@ -17,7 +17,7 @@ What it decides, by Antigravity's rules (galaxia/agents/harnesses/agy/):
                    in it; without one, the conversation id, and the channel the conversation id too
     cwd            its system instruction's `Command Working Directory:`; agy states it only when it has a
                    workspace (none in a folder it does not trust yet), else the directory the run was
-                   started in, as its launch kept it (launch.py's `keep`), else the `cwd` option
+                   started in, as its launch kept it (launcher.py's `keep`), else the `cwd` option
 
 Then one model call through routing (galaxia/agents/context/calls/call_ag.py) with Antigravity's adaptor
 (adaptor/adaptor.py, or the one named by the `adaptor` option), each group with a context manager server of its
@@ -34,7 +34,7 @@ Besides its turns:
                    context read only, agy's request for a summary after it
     what it asks   and its background tasks, from the answers and the calls' new pieces (harness_kit's `derived`)
     its record     followed (session_files.py): a turn given up on an error, its name
-    instructions   a run's (launch.py keeps them, by the URL's /r/<run>/; `Told` reads them), after the system instruction of each of its calls
+    instructions   a run's (launcher.py keeps them, by the URL's /r/<run>/; `Told` reads them), after the system instruction of each of its calls
     its counts     Gemini's own (its Counter, with its countTokens): what each call holds that is not counted yet,
                    after it is sent, in place of ag's tokenizer's; near the budget, the call counted first and, over
                    it, read again -- as codex's hook does. Option `count`: "on" (the default), "check" (the count
@@ -70,7 +70,7 @@ call's path with `:countTokens` for `:streamGenerateContent`, with the call's ow
 A call with no key (agy on a Google login, which does not come through ag's proxy) is not counted: the call's own
 counts are differenced instead.
 
-A run's instructions for agy, as agy's hook reads them: kept by its launch (launch.py, whose `path` this
+A run's instructions for agy, as agy's hook reads them: kept by its launch (launcher.py, whose `path` this
 copies), by the run -- the /r/<run>/ of the URL agy is pointed at -- and added after the system instruction of each of
 the run's calls. The run's directory too, kept beside them: the hook's, for a call that names none.
 """
@@ -285,7 +285,7 @@ class AntigravityHook(ProxyHook):
         self.counter = Counter(self.adaptor, enabled=count != "off", log=log)
         self.count_events = count == "on"
         self.runs = {}                    # (label, run) -> (group, session): the one whose own turn it sent last
-        self.told = Told(home or os.environ.get("GALAXIA_HOME"))     # each run's instructions (launch.py's `keep`)
+        self.told = Told(home or os.environ.get("GALAXIA_HOME"))     # each run's instructions (launcher.py's `keep`)
         self.callers: Dict[str, str] = {}                       # a subagent's conversation -> its caller's
         self.ended: Set[Tuple[str, str]] = set()                # (channel, subagent) whose turn ended: idle
 
@@ -311,7 +311,7 @@ class AntigravityHook(ProxyHook):
         told = self.told.of(run)
         if told:
             body = with_instructions(body, told)
-        cwd = call.cwd or self.told.cwd(run) or self.cwd      # agy, given no workspace, names none (launch.py's `keep`)
+        cwd = call.cwd or self.told.cwd(run) or self.cwd      # agy, given no workspace, names none (launcher.py's `keep`)
         if call.kind == CallKind.COMPACTION:
             self.following(request, group, channel, call)
             self.called(group, channel, call)

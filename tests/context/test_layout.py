@@ -5,7 +5,7 @@
     manager (`ag_harness/`) knows nothing of any harness but what the harnesses' classes say of themselves.
   * `galaxia/agents/harnesses/` holds one folder per harness, the stub's, and what they share; each harness's folder
     its class (__init__.py), its plugin's parts (info.py, files.py, launcher.py, calls.py, and for one whose rules
-    are here transcript.py, record.py, terminal.py: step 20c), launch.py (as it was, until step 21), its mark, and the
+    are here transcript.py, record.py, terminal.py: step 20c), its mark, and the
     context manager's two halves of it: for a Python harness adaptor.py (the POLICY-SPECIFIC half: to_events and
     to_messages) and hook.py (the context manager as its hook); for a TypeScript one its plugin's files (adaptor.ts,
     to_events.ts, to_messages.ts, context_manager.ts, setup.ts). `ag/integrations/tools/` holds ag_connection/ (the ag
@@ -17,7 +17,7 @@
     alone; the hook server runs it, named by its class.
   * The hook server is generic: it names nothing of any harness, and codex's context manager does not know it is
     what calls it.
-  * LAUNCHING: each harness's launch (`<folder>/launch.py`) is its class's, and its class names its adaptor and
+  * LAUNCHING: each harness's launch (`<folder>/launcher.py`) is its class's, and its class names its adaptor and
     hook; the one launch path (`launching.py`) names no harness. `ag`'s code names no harness: it finds a harness's
     class by its name, and its settings in config.toml (written from the classes' defaults)."""
 
@@ -37,11 +37,11 @@ T_DIR = os.path.join("galaxia", "agents", "context")
 TOOLS = ("client", "calls", "hook_server")
 HARNESSES = ("codex", "pi", "opencode", "claude", "antigravity")
 FOLDER = {"codex": "codex", "pi": "pi", "opencode": "opencode", "claude": "claude", "antigravity": "agy"}
-#: Each harness's folder: what every one has -- its plugin's parts, a module each (DESIGN.md, "Step 20c"), launch.py
-#: (as it was, for an agent service started before step 20c, until step 21), its mark -- what one whose rules are here
-#: has besides (its terminal, transcript and record, and its recordings, tests/), and the context manager's halves of
+#: Each harness's folder: what every one has -- its plugin's parts, a module each (DESIGN.md, "Step 20c"), and its
+#: mark (the launch modules kept as they were for an agent service of before step 20c: gone with step 21's restart)
+#: -- what one whose rules are here has besides (its terminal, transcript and record, and its recordings, tests/), and the context manager's halves of
 #: it, by its language.
-PARTS = ("__init__.py", "info.py", "files.py", "launcher.py", "calls.py", "launch.py", "mark.svg")
+PARTS = ("__init__.py", "info.py", "files.py", "launcher.py", "calls.py", "mark.svg")
 RULES = ("terminal.py", "transcript.py", "record.py", "tests")
 HAS_RULES = ("codex", "claude", "antigravity")
 HALVES = {".py": ("adaptor.py", "hook.py"),
@@ -372,8 +372,8 @@ class RoutingTest(unittest.TestCase):
                         self.assertTrue(target in adaptor or target in (TOOLS_CONNECTION + "protocol.ts", interface,
                                                                         CATALOG_COPY),
                                         f"{rel(path)} imports {target}")
-        for name in ("launch.py", "__init__.py", "info.py", "files.py", "transcript.py", "record.py", "terminal.py",
-                     "launcher.py", "calls.py"):
+        for name in ("__init__.py", "info.py", "files.py", "transcript.py", "record.py", "terminal.py", "launcher.py",
+                     "calls.py"):
             tree = ast.parse(open(part("codex", name), encoding="utf-8").read())
             self.assertFalse([n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)
                               and (n.module or "").startswith("adaptor")], name)
@@ -428,9 +428,12 @@ def imports_of(path):
 
 
 class LaunchTest(unittest.TestCase):
-    def test_every_harness_has_its_launch(self):
+    def test_every_harness_has_its_launcher_alone(self):
+        """Its launcher part, and no launch module beside it (step 20c kept the old one for an agent service of before,
+        which step 21's full restart ended)."""
         for harness in HARNESSES:
-            self.assertTrue(os.path.exists(part(harness, "launch.py")), harness)
+            self.assertTrue(os.path.exists(part(harness, "launcher.py")), harness)
+            self.assertFalse(os.path.exists(part(harness, "launch.py")), harness)
 
     def test_the_launch_path_names_no_harness(self):
         for name in ("launching.py",):

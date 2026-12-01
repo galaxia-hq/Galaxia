@@ -17,9 +17,9 @@ before its first call ("Session ID ... is already in use"; record.py's `record_p
 starts one: galaxia/agents/runtime/sessions.py's `resumes`); it can show a menu as it starts, before its message box (a
 folder's access, an update: terminal.py's MENU_FOOT, `menu_shown`); a session's name (`/rename`) shows in its message
 box's top rule, which is still its box (`box`); it compacts by itself at its auto-compact window less its
-buffer, which its launch asks it and states in the hook's URL for the context manager to keep under (launch.py's
+buffer, which its launch asks it and states in the hook's URL for the context manager to keep under (launcher.py's
 `harness_limit`); it turns tool search off and says what each call is only to a first-party host unless told
-(launch.py: ENABLE_TOOL_SEARCH, CLAUDE_CODE_GATEWAY_HINT_HEADERS)."""
+(launcher.py: ENABLE_TOOL_SEARCH, CLAUDE_CODE_GATEWAY_HINT_HEADERS)."""
 
 from ..base import Harness
 from .calls import ClaudeCalls
