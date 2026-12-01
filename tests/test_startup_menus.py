@@ -23,6 +23,7 @@ from galaxia.agents.view import status as view_status
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.runtime.drivers import terminal  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
+from session_rows import listed, listed_all  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "galaxia", "agents", "harnesses")
 UP, DOWN, ENTER = "\x1b[A", "\x1b[B", "\r"
@@ -120,9 +121,9 @@ class AskTest(unittest.TestCase):
     def test_the_list_waits_on_it_before_anything_was_recorded(self):
         def status(shown, status="terminal"):
             g = [{"name": "g", "agents": [], "last": None}]
-            view_home.with_started(g, [{"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "codex", "pid": 1,
-                                    "created_at": "2026-11-17T00:00:00+00:00", "status": status, "kept": 0,
-                                    "shown": shown}])
+            view_home.with_started(g, [listed({"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "codex", "pid": 1,
+                                           "created_at": "2026-11-17T00:00:00+00:00", "status": status, "kept": 0,
+                                           "shown": shown})])
             a = g[0]["agents"][0]
             return a["status"], (a.get("asking") or {}).get("title")
         self.assertEqual(status({**menu(), "since": time.time() - 5}), (status_words.ASKING, menu()["title"]))
@@ -138,9 +139,9 @@ class AskTest(unittest.TestCase):
 
         def status(**session):
             g = [{"name": "g", "agents": [], "last": None}]
-            view_home.with_started(g, [{"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "codex", "pid": 1,
-                                    "created_at": "2026-11-17T00:00:00+00:00", "status": "terminal", "kept": 0,
-                                    "terminal": True, **session}], now=now)
+            view_home.with_started(g, [listed({"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "codex", "pid": 1,
+                                           "created_at": "2026-11-17T00:00:00+00:00", "status": "terminal", "kept": 0,
+                                           "terminal": True, **session})], now=now)
             return g[0]["agents"][0]["status"]
         sent = [{"cid": "c1", "text": "hi", "at": now - 3}]
         late = [{"cid": "c1", "text": "hi", "at": now - 20}]
@@ -222,7 +223,7 @@ class PickTest(SessionsBase):
         sid = self.started()
         with self.screens(menu(), menu(cursor=1)):
             sent = self.s.answer(sid, self.ask(), {"pick": 1})
-            self.assertEqual((sent["call"], sent["summary"]), (self.ask()["id"], "Skip"))
+            self.assertEqual((sent.call, sent.summary), (self.ask()["id"], "Skip"))
             self.until(lambda: self.typed() == [DOWN, ENTER])
         self.assertFalse(self.term(sid).restart)
 

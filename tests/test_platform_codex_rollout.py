@@ -36,6 +36,7 @@ from followed import Followed, schema as bare_db  # noqa: E402
 from galaxia.agents.harnesses.codex import record as codex_rules_record
 from galaxia.agents.harnesses.codex import transcript as codex_rules_transcript
 from test_platform_sessions import SessionsBase  # noqa: E402
+from session_rows import listed, listed_all  # noqa: E402
 
 THREAD = "01a17625-344f-7ce2-8c1e-dd7931e0e2d3"
 FRUIT = {"header": "Fruit", "id": "fruit", "question": "Which fruit do you prefer?",
@@ -322,7 +323,7 @@ class StatusBase(RolloutBase):
         pending(self.conn, THREAD, kind, payload, at)
 
     def actor(self, started=()):
-        return next(a for g in view_home.home(list(started))["gatherers"] for a in g["agents"] if a["channel"] == THREAD)
+        return next(a for g in view_home.home(listed_all(started))["gatherers"] for a in g["agents"] if a["channel"] == THREAD)
 
 
 class StatusTest(StatusBase):

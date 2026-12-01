@@ -160,6 +160,7 @@ def write_app(root: str, name: str, toml: str, backend: str = BACKEND) -> str:
 
 # What the host writes, run in this process: the harness's, which apps' own tests use (application_layer/testing/apps.py).
 from application_layer.testing.apps import insert_here, until  # noqa: E402,F401
+from session_rows import listed_all  # noqa: E402
 
 
 def launched(s):
@@ -918,7 +919,7 @@ class GatewayServedTest(GatewayBase):
         self.httpd.app_host._write_fn = insert_here
         self.hosts.append(self.httpd.app_host)
         rows = self.rows
-        agent_parts(self.httpd.agent_api).sessions.list = lambda: [dict(r) for r in rows]
+        agent_parts(self.httpd.agent_api).sessions.list = lambda: listed_all(rows)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.serving(self.httpd)                          # stopped before the home goes
         self.port = self.httpd.server_port

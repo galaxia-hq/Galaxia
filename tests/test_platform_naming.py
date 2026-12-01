@@ -34,6 +34,7 @@ from galaxia.agents.runtime.drivers.terminal import drafted  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 import socket_mode  # noqa: E402
+from session_rows import listed, listed_all  # noqa: E402
 
 # A fake codex: `codex app-server` answers JSON-RPC on its stdin, one message a line, and logs each to $FAKE_CODEX_LOG;
 # a thread named "missing" is not found.
@@ -211,7 +212,7 @@ class InsertTest(HomeBase):
         self.name_event("Before it began", channel="fresh")
         started = [{"session_id": "fresh", "gatherer": "g", "cwd": "/tmp", "harness": "claude", "status": "stopped",
                     "created_at": "2026-10-26T00:00:00+00:00"}]
-        agent = next(a for g in view_home.home(started)["gatherers"] for a in g["agents"] if a["channel"] == "fresh")
+        agent = next(a for g in view_home.home(listed_all(started))["gatherers"] for a in g["agents"] if a["channel"] == "fresh")
         self.assertEqual((agent["events"], agent["name"]), (0, {"text": "Before it began", "by": "user"}))
 
 

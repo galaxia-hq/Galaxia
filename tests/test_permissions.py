@@ -384,7 +384,7 @@ class TypedTest(SessionsBase):
         sid = self.started()
         with self.screens(dialog(), dialog(), None):                  # asking; the keys not taken yet; closed
             sent = self.s.answer(sid, self.ask(), {"allow": True})
-            self.assertEqual((sent["call"], sent["summary"], sent["expect"]), ("permission:k1", "Allowed", []))
+            self.assertEqual((sent.call, sent.summary, sent.expect), ("permission:k1", "Allowed", []))
             self.until(lambda: self.typed() == "1")
             self.until(lambda: self.session(sid)["answer"].get("closed"))
 

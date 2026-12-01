@@ -25,6 +25,7 @@ from galaxia.agents.model.types import StatusCode  # noqa: E402
 from galaxia.agents.state import follow  # noqa: E402
 from galaxia.agents.view import feed  # noqa: E402
 from galaxia.agents.state import step as reducer  # noqa: E402
+from session_rows import listed, listed_all  # noqa: E402
 
 NOTICE = ("[SYSTEM NOTIFICATION - NOT USER INPUT]\nThis is an automated background-task event, NOT a message from the "
           "user.\n\n<task-notification>\n<task-id>{id}</task-id>\n<tool-use-id>toolu_x</tool-use-id>\n{rest}"
@@ -159,7 +160,7 @@ class BackgroundTest(unittest.TestCase):
         return path
 
     def actor(self, started=(), channel="s1"):
-        return next(a for g in view_home.home(list(started))["gatherers"] for a in g["agents"] if a["channel"] == channel)
+        return next(a for g in view_home.home(listed_all(started))["gatherers"] for a in g["agents"] if a["channel"] == channel)
 
     def session(self, pid=4242, since=None, **more):
         return {"session_id": "s1", "gatherer": "g", "cwd": "/", "harness": "claude", "permission_mode": "auto",

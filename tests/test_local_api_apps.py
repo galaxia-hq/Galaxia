@@ -36,6 +36,7 @@ from galaxia.core.home import db_path  # noqa: E402
 from test_platform_app_host import GatewayBase, HostBase, insert_here  # noqa: E402
 from test_local_api_agents import AgentsBase  # noqa: E402
 import socket_mode  # noqa: E402
+from session_rows import listed, listed_all  # noqa: E402
 
 
 def here() -> LocalAgentAPI:
@@ -289,7 +290,7 @@ class SendTest(AgentsBase):
     def test_it_is_typed_as_the_person_s_never_taken_as_what_to_change_of_a_plan(self):
         sid = self.made()
         self.asks[sid] = {"kind": "plan", "id": "p1", "harness": "codex"}
-        with unittest.mock.patch.object(self.s, "send", return_value={}) as sent, \
+        with unittest.mock.patch.object(self.s, "send", return_value=listed({})) as sent, \
                 unittest.mock.patch.object(self.s, "answer") as answered:
             got = self.api.send(sid, "summarize", sender="pager", fullscreen=None)
         answered.assert_not_called()
@@ -299,7 +300,7 @@ class SendTest(AgentsBase):
     def test_messenger_sends_as_the_app_and_says_what_kept_a_message_out(self):
         sid = self.made()
         messenger = app_agents.Messenger(self.api)
-        with unittest.mock.patch.object(self.s, "send", return_value={}) as sent:
+        with unittest.mock.patch.object(self.s, "send", return_value=listed({})) as sent:
             messenger.send("g", sid, "Pick today's.", sender="pager")
         self.assertEqual(sent.call_args.args[:2], (sid, "Pick today's."))
         with unittest.mock.patch.object(self.s, "send", side_effect=sessions.NotAtBox("a dialog has the keys", "x")):
@@ -316,7 +317,7 @@ class SendTest(AgentsBase):
         inst = Instance(id="ab" * 8, app="pager", gatherer="g", folder=self.work)
         with unittest.mock.patch.object(app_agents.task_links, "link", return_value=True), \
                 unittest.mock.patch.object(app_agents, "_name") as named, \
-                unittest.mock.patch.object(self.s, "send", return_value={}) as sent:
+                unittest.mock.patch.object(self.s, "send", return_value=listed({})) as sent:
             agent = app_agents.Messenger(self.api).start(host, inst, "Hello.", "Pager agent", None, None, self.work)
         row = self.api.session(agent)
         self.assertEqual((row["role"], row["harness"], row["permission_mode"]),
@@ -427,7 +428,7 @@ class McpServedTest(GatewayBase):
         def listed():                                   # as Sessions.list reads them: under their lock
             self.reached.set()
             with self.gate:
-                return [dict(r) for r in rows]
+                return listed_all(rows)
         agent_parts(self.httpd.agent_api).sessions.list = listed
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.serving(self.httpd)                        # stopped before the home goes

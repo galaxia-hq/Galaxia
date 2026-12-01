@@ -220,7 +220,7 @@ class StubTest(Home):
         sid = self.s.create("g", self.work).id
         self.s.send(sid, "hello")
         until(lambda: any(x.get("message") == "hello" for x in self.stood_in()))
-        until(lambda: self.s.list()[0]["turns"] == 1)
+        until(lambda: self.s.list()[0].agent.turns == 1)
         self.assertEqual(self.ran(), [])
 
     def test_ag_in_a_terminal_too(self):

@@ -24,6 +24,7 @@ from scripted import agent, user  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
 import codex_items  # noqa: E402
 from replies import answered, insert, turn  # noqa: E402
+from session_rows import listed, listed_all  # noqa: E402
 
 LINUX = os.path.isdir("/proc/net")
 
@@ -112,8 +113,8 @@ class AgentsTest(HomeBase):
         for stop in ("tool_use", "end_turn"):
             self.carried()
             self.pend([{"type": "tool_call" if stop == "tool_use" else "agent_message", "payload": {}, "text": "x"}], stop)
-            whole = next(a for a in view_home.home(started)["gatherers"][0]["agents"] if a["channel"] == "c1")
-            alone = view_home.actors("g", {"c1"}, started)
+            whole = next(a for a in view_home.home(listed_all(started))["gatherers"][0]["agents"] if a["channel"] == "c1")
+            alone = view_home.actors("g", {"c1"}, listed_all(started))
             self.assertEqual([a["channel"] for a in alone], ["c1"])          # c2 not read
             self.assertEqual(alone[0], whole, stop)
         self.assertEqual(view_home.actors("none", {"c1"}, []), [])                 # no such gatherer: none

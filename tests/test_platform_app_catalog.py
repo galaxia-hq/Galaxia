@@ -21,6 +21,7 @@ from application_layer.installer import finding, installing  # noqa: E402
 from application_layer.server.app_backend import Caller  # noqa: E402
 from test_platform_app_host import NOTES, ROOT, HostBase, insert_here, write_app  # noqa: E402
 import socket_mode  # noqa: E402
+from session_rows import listed, listed_all  # noqa: E402
 
 PAGER = (NOTES.replace('name = "notes"', 'name = "pager"').replace('label = "Notes"', 'label = "Pager"')
          .replace("notes.added", "pager.added").replace('instances = "per-folder"', 'instances = "many"'))
@@ -180,7 +181,7 @@ class CatalogTest(HostBase):
         app_requests.forget()
         self.addCleanup(app_requests.forget)
         started = agent_parts(self.httpd.agent_api).sessions
-        started.list = lambda: [{"session_id": "c1", "gatherer": "g", "cwd": self.folder, "harness": "claude"}]
+        started.list = lambda: [listed({"session_id": "c1", "gatherer": "g", "cwd": self.folder, "harness": "claude"})]
         told = []
         self.h.tell_agent = lambda g, c, text, record: told.append((g, c, text, record["state"]))
         st = self.api("POST", "/api/apps/stage", {"source": self.src})[1]

@@ -81,7 +81,7 @@ class FactsTest(SessionsBase):
         inserted = []
         with unittest.mock.patch.object(actions, "insert", side_effect=lambda group, events: inserted.append(
                 (group, events))):
-            rows = [Agent.from_session(r) for r in sessions.Sessions.list(self.s)]
+            rows = [r.agent for r in sessions.Sessions.list(self.s)]
             self.assertEqual(facts.keep_all_once(rows), 2)
             self.assertEqual(facts.keep_all_once(rows), 0)               # once for a home
         self.assertEqual(sorted(group for group, _ in inserted), ["g", "h"])  # one call a group

@@ -26,6 +26,7 @@ from galaxia.agents.api.local.testing import local, parts as agent_parts, versio
 from galaxia.agents.view import home as view_home
 from application_layer.server import hub as application_hub  # noqa: E402
 import test_local_api_organization  # noqa: E402
+from session_rows import listed, listed_all  # noqa: E402
 
 
 class _Sessions:
@@ -35,7 +36,7 @@ class _Sessions:
         self.given = []
 
     def list(self):
-        return [{"session_id": "a1", "gatherer": "g", "harness": "claude", "cwd": "/w", "terminal": False}]
+        return [listed({"session_id": "a1", "gatherer": "g", "harness": "claude", "cwd": "/w", "terminal": False})]
 
     def create(self, group, cwd, permission_mode, harness, model, role=None):
         self.given.append(("create", group, cwd, permission_mode, harness, model, role))
