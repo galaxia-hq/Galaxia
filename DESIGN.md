@@ -101,7 +101,7 @@ capturing what agents do (hook servers, proxy hooks, session-file followers), bu
 | Module | What it does | Where it comes from |
 |---|---|---|
 | `runtime` | Starts, messages, stops and answers agents. One runner per agent with its own command queue; a terminal driver (pty) and a headless driver; the groups merged into others. | `ag_dashboard/sessions.py` (rewritten), `merges.py`, `naming.py` |
-| `state` | What each agent is doing now: one reducer, `step(state, event) -> state`, over the event log; an `ActorState` per agent; a feed of changes by version. | Replaces the status code in `data.py`, `chat_view._state`, `live.py`, `sessions.py`'s flags and the front end's |
+| `state` | What each agent is doing now: one reducer, `step(state, event) -> state`, over the event log; an agent state per agent (AgentAPI's `AgentNow` since step 20c's protocol 7); a feed of changes by version. | Replaces the status code in `data.py`, `chat_view._state`, `live.py`, `sessions.py`'s flags and the front end's |
 | `coordination` | The organization tree (everything → folders of groups → groups → folders → agents), coordinators over a node of it, messages between agents, watches. | `coordination.py`, `coordinators.py`, `groups.py`, `placement.py`, `folders.py`, `gatherer_folders.py` |
 | `log` | Every read of ag's tables (events, turns, transcript, a call's context, files touched, search), and `insert`, the one way anything writes to the log. | The SQL in `data.py`, `history.py`, `files.py`, `chat_view.py` |
 | `api` | `AgentAPI`, a token per agent, and the daemon that runs the layer as one long-lived process. | New |
@@ -4151,6 +4151,81 @@ As built (step 20c, phase 5: part C, second landing -- every wire type generated
   the ten agents' reach and the Sidebar's home the same; a page's stream told of a new agent in 0.05 s; the edit guard
   by its old path refusing as asked; the page's Sidebar and Chat as before. An old process, the new tree swapped in
   under it, launches every harness as before and imports every module of galaxia/agents it had not loaded.
+
+As built (step 20c, phase 5: part C, third landing -- AgentAPI 7: an agent's state one type):
+
+- *ActorState and AgentNow one type, AgentNow*: its fields as before, and the state's `v`, `context` and `recap` after
+  them. `agent_now` answers it as the home lists the agent (view/records.py's `now_of_entry`: the read's Entry, with its
+  state as `with_state` read it, `said`); `state(agent)` and each of `changes`' sets of the state alone
+  (view/status.py's `now_of_state`: the follower's state read through `with_state` with nothing seen outside the log --
+  no process, no runtime row, as ActorState said it -- what it asks read whole from its group's database only while it
+  asks; its group its database's, or in the home's one database where the home places it, read again only once the
+  follower has read a row since). The runtime's fields are empty there: `agent_now` has them. The wire's Ask, Failing,
+  BackgroundTask, Option and AskKind are gone with ActorState; the reducer keeps its own (model/state.py).
+- *Apps' agents.state the same*: the platform makes it of AgentNow at its edge (apps/calls.py's `state_of`: its code;
+  `_asking`, the AskView's question as {id, kind, text, options} -- a question's first one and its options by their
+  labels, a permission's words or its tool, a plan's words, a dialog's, cut as the reducer cuts them; `_failing`,
+  FailingNow's error, or the record's where the turn stopped on one, as {error, retry_at}; `cut_off` as `stopped`). Held
+  to what it made of the reducer's state before by tests/test_harness_conformance.py's
+  `test_what_an_app_s_agents_state_says_is_what_the_reducer_s_state_says` (every moment of every recorded run, Esc's
+  too) and test_state_follow.py's `test_an_app_s_agents_state_says_what_the_reducer_s_state_says` (every kind of ask,
+  long words cut, failing, cut off). It can differ in one case: a group's database that cannot be read as the agent asks
+  (the ask's words then empty: they were the reducer's memory's, 2,000 characters of them). agents.now as before (the
+  platform's `record_now`); Chat's backend reads AgentNow's fields but the three added (view/types.ts).
+- *Gone with the bump*: the transitional `set_role` (the registry's too: an app's own agent is the platform's), and the
+  group-change notices' `own_agents` (the app host points an instance's own agents itself).
+- *Not done*: AgentAPI's Harness and the home's HarnessInfo as one description (phase 3's left item) -- it adds fields
+  to the home's `harness_info` or to `harnesses`' answer, the page's and apps' shapes: a later protocol's.
+- *update-platform.sh* (galaxia-switch, beside the checkout): a change of AgentAPI's protocol between the checkout and
+  where it goes (agent_api.json's `protocol`) is refused without --agents (or --all-services), as only the platform
+  would restart and refuse the old agent service; with it, `galaxia restart --agents ... --web` in the CLI's order (the
+  agent service first), then "Reload the page, and the desktop window". Its list of the agent side's files is
+  galaxia/agents, galaxia/core, galaxia/utils, ag and agent_layer now (it named the layout before step 17's); and a
+  rehearsal points it at a scratch checkout, home and port (GALAXIA_UPDATE_CHECKOUT, GALAXIA_UPDATE_HOME,
+  GALAXIA_UPDATE_PORT).
+- *Found as it was built*: api/types.py, generated, imported the model's `new_list` and `new_dict` -- names an agent
+  service of 209f05d5 (the live platform's) has not loaded, so a module of the new tree importing it in the window
+  before the restart failed: it imports Base alone now, its empty lists and dicts `list` and `dict`.
+- *The same as before but what protocol 7 changes*, old (origin/main 5b94cfc3) against new, on the live home's copy (539
+  agents, 803,374 events): of AgentAPI's 6,140 read answers, 5,071 byte for byte the same, and the 1,069 others the same
+  as values but what the bump changes -- `agent_now` (539) the same with its state's version, context and recap after,
+  `state` (529) answering what an app's agents.state says the same as of the old ActorState (the old platform's formula
+  against the new `state_of`) and its version, context and recap the same, `changes` likewise; the ten `state`s of
+  agents not known the same NotFound. Every agent's status (closed 519, idle 20), its `ag actors list --all` and
+  `coordinators`, GET /api/home but the home's path, what changed in the home (12 groups), Chat's view of the 40
+  sessions and their first pages: identical. Every built page and panel byte for byte the same. The Python suite 1,982
+  (four new) as on origin/main -- the load's flakes (TerminalTest, runtime_runners' CloseTest, passing alone), WatchTest
+  --; ag_tests 1,285 OK, the TypeScript plugins' 52 OK, Chat's backend 35 OK; the Chromium specs of Chat, the Sidebar,
+  Groups, the Launcher, Notifications, app agents and groups' apps (21 files) 96 of 96.
+- *Measured*, old then new, alternating, the machine shared: `state(agent)` of every agent (530) through LocalAgentAPI,
+  the follower caught up, median of five rounds, 0.32 / 0.35 / 0.42 -> 0.38 / 0.37 / 0.38 ms a call -- its catch-up
+  (about 0.3 ms) the most of it both sides; the state made into its answer 1.7 -> 12.8 us (`with_state`'s read of it,
+  and AgentNow), the group in the home's one database kept by the follower's row (placement's read was 0.3 ms a call
+  first); the home read with Kept, warm, median of seven, 39.6 / 40.5 / 46.2 -> 37.5 / 42.1 / 39.2 ms; through the
+  platform, warm, median of five, 8.9 / 16.6 -> 11.9 / 9.8 s, CPU 4.3 / 4.5 -> 4.2 / 3.6 s; an agent's start to a usable
+  pane, median of ten a run, 10.1 / 9.6 / 8.6 -> 10.9 / 8.5 / 12.4 ms; the listing 0.45 / 0.45 -> 0.49 / 0.47 ms; the
+  reducer 5.83 / 6.14 -> 5.89 / 6.12 us an event; Chat's view of the 40 sessions 23.9 -> 22.1 s.
+- *Live update* (AgentAPI 6 -> 7): pull, build the page, `galaxia restart --agents --context --hooks --web` -- the agent
+  service first, the platform last, in one command (update-platform.sh --all-services) -- then reload the page and the
+  desktop window (the built pages the same files; a protocol's change takes the reload all the same). Rehearsed from
+  origin/main 5b94cfc3 and from 209f05d5 (scratchpad p5c/rehearse/rehearse_c.py): in the window the old services started
+  an agent and a coordinator agent, their terminals echoing; the restart (3.2 / 3.0 s) kept the supervisor and the
+  agent's process, its terminal echoing and resized; the home unanswered 2.7 / 2.6 s of it (the new agent service
+  refusing the old platform until the platform's own restart); AgentAPI 7 each side, the new client's `state` of an
+  agent an AgentNow; the sessions, the ten agents' reach and the Sidebar's home the same; a new agent started and
+  resized; a page's stream told of a new agent in 0.04-0.05 s; the edit guard by its old path refusing as asked; the
+  page in Chromium, reloaded, listing the agents and showing an agent's Chat as before. An old process, the new tree
+  swapped in under it, launches every harness as before; it imports every module it had not loaded but, from 209f05d5,
+  model/event.py (phase 4's, the same from origin/main: an older plain.py's names).
+- *update-platform.sh, run as the user runs it* (scratchpad p5c/switch/rehearse_u.py: a clone of Galaxia at the old
+  commit, its own .venv and node_modules and page, its origin a scratch repository whose main is the new commit; a
+  scratch home under the supervisor, an agent in a terminal), from 5b94cfc3 and from 209f05d5: `--to NEW` alone refused
+  in 0.2 s, the checkout left where it was ("AgentAPI's protocol changes (6 -> 7): pass --agents ..."); `--check
+  --all-services` says the restarts and the protocol's change; `--all-services` updated (from 209f05d5 installing
+  Galaxia again: pyproject.toml changed), built the page, restarted the agent service, the context server and the
+  platform in that order (3.0 / 5.0 s), and said "Done. Reload the page, and the desktop window (AgentAPI's protocol 6
+  -> 7)" -- the supervisor and the agent's process the same, its terminal echoing, the agent service answering AgentAPI
+  7 (an app's agents.state of the agent as before), the page in Chromium listing the agents and showing Chat.
 
 #### Step 21: ag's code into the agent layer, the plan
 
