@@ -158,9 +158,9 @@ class SetKeysTest(unittest.TestCase):
         self.assertEqual(out, ["[t]", 'b = "2"'])
 
     def test_a_missing_table_goes_after_its_parent_s_keys(self):
-        out = set_keys(["[policies]", 'default = "x"', "", "[context.policies.x]", 'class = "a:B"'],
+        out = set_keys(["[context]", 'policy = "x"', "", "[context.policies.x]", 'class = "a:B"'],
                        "context.model", {"model": "m/n"})
-        self.assertEqual(out[:5], ["[policies]", 'default = "x"', "", "[context.model]", 'model = "m/n"'])
+        self.assertEqual(out[:5], ["[context]", 'policy = "x"', "", "[context.model]", 'model = "m/n"'])
 
     def test_other_tables_keys_of_the_same_name_are_untouched(self):
         out = set_keys(["[a]", 'model = "x"', "[context.model]", 'model = "y"'], "context.model", {"model": "z"})
@@ -179,7 +179,7 @@ class ModelCommandTest(unittest.TestCase):
 
     def section(self) -> dict:
         with open(os.path.join(self.root, "config.toml"), "rb") as fh:
-            return tomllib.load(fh)["policies"]["llm"]
+            return tomllib.load(fh)["context"]["model"]
 
     def test_set_then_shown(self):
         self.home("")
@@ -357,8 +357,9 @@ class CLIClientTest(unittest.TestCase):
         self.assertIn("pip install openai-codex", self.log()["error"])
 
     def test_ag_s_environment_does_not_reach_the_cli(self):
-        os.makedirs(os.path.join(self.home, "hook_server"))
-        with open(os.path.join(self.home, "hook_server", "4113.json"), "w") as fh:
+        from galaxia.core import home as homes
+        os.makedirs(homes.hook_records(self.home))
+        with open(os.path.join(homes.hook_records(self.home), "4113.json"), "w") as fh:
             json.dump({"port": 4113, "pid": 1, "upstream": "https://api.anthropic.com"}, fh)
         with mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "ANTHROPIC_BASE_URL": "http://127.0.0.1:4113/h/x"}):
             self.client().complete("p", model="claude-code/sonnet", effort="", timeout=30, purpose="rank")

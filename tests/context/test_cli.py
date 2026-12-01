@@ -167,9 +167,9 @@ class Harnesses(WithPlugins):
     def test_the_properties_an_adaptor_sets_must_be_the_policy_s(self):
         self.add_harness("threaded", "echo_harness:Threaded")
         self.add_harness("tagged", "echo_harness:Tagged")
-        code, _, err = self.run_ag("--dry-run", "--no-pollers", "--gatherer", "p1", "threaded", "hi")
+        code, _, err = self.run_ag("--dry-run", "--no-pollers", "--group", "p1", "threaded", "hi")
         self.assertEqual(code, 0, err)                                   # the policy's types declare the channel
-        code, _, err = self.run_ag("--dry-run", "--no-pollers", "--gatherer", "p2", "tagged", "hi")
+        code, _, err = self.run_ag("--dry-run", "--no-pollers", "--group", "p2", "tagged", "hi")
         self.assertEqual(code, 1)
         self.assertIn("adaptor tagged sets user on user_message, which declares channel, cwd", err)
         self.assertIn("proactive_context_manager takes: user_message (channel*, cwd)", err)
@@ -197,15 +197,15 @@ class Harnesses(WithPlugins):
         place): a gatherer's `pollers` say whether it has the default sources, and any policy runs with them."""
         self.add_harness("echo")
         add_narrow(self.home)
-        code, _, err = self.run_ag("--dry-run", "--gatherer", "y", "--policy", "narrow", "echo")
+        code, _, err = self.run_ag("--dry-run", "--group", "y", "--policy", "narrow", "echo")
         self.assertEqual(code, 0, err)                                                   # file_changes, by default
-        code, out, err = self.run_ag("--dry-run", "--gatherer", "y", "--policy", "narrow", "--no-pollers", "echo")
+        code, out, err = self.run_ag("--dry-run", "--group", "y", "--policy", "narrow", "--no-pollers", "echo")
         self.assertEqual(code, 0, err)
-        self.assertEqual(self.run_ag("--dry-run", "--gatherer", "y", "--no-pollers", "--poller", "file_changes",
+        self.assertEqual(self.run_ag("--dry-run", "--group", "y", "--no-pollers", "--poller", "file_changes",
                                      "echo")[0], 1)
         main.prepare_group("z", "proactive_context_manager", [],
                            none=True)                           # what a real run does first
-        self.assertIn("pollers = []", open(os.path.join(self.home, "groups", "z" + ".toml")).read())
+        self.assertIn("context_sources = []", open(os.path.join(self.home, "groups", "z" + ".toml")).read())
         main.prepare_group("z", "proactive_context_manager", [],
                            none=True)                           # the same again: fine
         with self.assertRaisesRegex(main.AgError, "exists with pollers -"):
@@ -255,10 +255,10 @@ class Harnesses(WithPlugins):
         a built-in harness's class is found by its name. A section that still names one is an error as ag starts --
         any command, the platform's start of an agent too -- naming the key and the file it names."""
         config.ensure()
-        set_entry("codex", "launcher", '"galaxia.agents.context.calls.harnesses.codex.setup.launch:CodexLauncher"')
+        set_entry("codex", "launcher", '"ag.integrations.harnesses.codex.setup.launch:CodexLauncher"')
         code, out, err = self.run_ag("--dry-run", "pi")
         self.assertEqual((code, out), (1, ""))
-        self.assertIn("[harnesses.codex] launcher = 'galaxia.agents.context.calls.harnesses.codex.setup.launch:CodexLauncher' "
+        self.assertIn("[harnesses.codex] launcher = 'ag.integrations.harnesses.codex.setup.launch:CodexLauncher' "
                       f"names {os.path.join(launching.REPO, 'ag', 'integrations', 'harnesses', 'codex', 'setup', 'launch.py')}, "
                       "which does not exist", err)
         with self.assertRaises(launching.LaunchError) as raised:
@@ -267,7 +267,7 @@ class Harnesses(WithPlugins):
         with open(config.path()) as fh:
             text = fh.read()
         with open(config.path(), "w") as fh:
-            fh.write(text.replace('launcher = "galaxia.agents.context.calls.harnesses.codex.setup.launch:CodexLauncher"\n', ""))
+            fh.write(text.replace('launcher = "ag.integrations.harnesses.codex.setup.launch:CodexLauncher"\n', ""))
         set_entry("pi", "adaptor", '"ag/integrations/harnesses/pi/adaptor/adaptor.ts:PiAdaptor"')
         code, _, err = self.run_ag("--dry-run", "pi")
         self.assertEqual(code, 1)
@@ -289,7 +289,7 @@ class Harnesses(WithPlugins):
             with mock.patch.dict(os.environ, {"GALAXIA_STUB_HARNESS": "1"}):
                 code, out, err = self.run_ag("--dry-run", "echo", "hi")
             self.assertEqual(code, 0, err)
-            self.assertIn("stand_in.py --gatherer default echo hi", out)
+            self.assertIn("stand_in.py --group default echo hi", out)
 
     def test_a_harness_the_config_does_not_name(self):
         code, _, err = self.run_ag("vim")
@@ -305,7 +305,7 @@ class Options(WithPlugins):
         with open(config.path()) as fh:
             text = fh.read()
         with open(config.path(), "w") as fh:
-            fh.write(text.replace('gatherer = "default"', 'gatherer = "always"', 1))
+            fh.write(text.replace('group = "default"', 'group = "always"', 1))
         code, out, err = self.run_ag("--dry-run", "pi")
         self.assertEqual(code, 0, err)
         self.assertIn("--ag-gatherer always", out)
@@ -337,9 +337,7 @@ class Options(WithPlugins):
         resumed by hand, `ag codex resume <thread>`, it is kept there still."""
         import sqlite3
         config.ensure()
-        folder = os.path.join(config.home(), "gatherers", "g")
-        os.makedirs(folder)
-        conn = sqlite3.connect(os.path.join(folder, "context.db"))
+        conn = sqlite3.connect(os.path.join(config.home(), "log.db"))
         conn.executescript("""CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
             CREATE TABLE events (row_id INTEGER PRIMARY KEY, event_type_id INTEGER NOT NULL, payload_json TEXT NOT NULL,
               p_channel TEXT);
@@ -350,11 +348,12 @@ class Options(WithPlugins):
         conn.close()
         self.assertEqual(launching.paired_channel(config.home(), "g", "t1"), "dash-1")
         self.assertIsNone(launching.paired_channel(config.home(), "g", "t0"))     # kept under its own id
-        self.assertIsNone(launching.paired_channel(config.home(), "none", "t1"))  # no database
+        self.assertEqual(launching.paired_channel(config.home(), "none", "t1"), "dash-1")   # one log: any group's
+        self.assertIsNone(launching.paired_channel(os.path.join(self.tmp, "no-home"), "g", "t1"))     # no log
 
     def test_bad_gatherers_and_policies_without_one(self):
-        self.assertEqual(self.run_ag("--dry-run", "--gatherer", "a/b", "pi")[0], 1)
-        code, _, err = self.run_ag("--dry-run", "--gatherer", ".", "--policy", "proactive_context_manager", "pi")
+        self.assertEqual(self.run_ag("--dry-run", "--group", "a/b", "pi")[0], 1)
+        code, _, err = self.run_ag("--dry-run", "--group", ".", "--policy", "proactive_context_manager", "pi")
         self.assertEqual(code, 1)
         self.assertIn("--gatherer .", err)
         self.assertEqual(self.run_ag("--nope", "pi")[0], 1)
@@ -372,17 +371,17 @@ class DefaultGatherer(Home):
         with open(config.path()) as fh:
             text = fh.read()
         with open(config.path(), "w") as fh:
-            fh.write(re.sub(r'^gatherer = .*$', f"gatherer = {value}", text, count=1, flags=re.M))
+            fh.write(re.sub(r'^group = .*$', f"group = {value}", text, count=1, flags=re.M))
 
     def test_every_run_files_into_the_default_gatherer(self):
         self.assertEqual(self.gatherer_given_pi(), "default")
-        self.assertEqual(self.gatherer_given_pi("--gatherer", "demo"), "demo")
-        self.assertIsNone(self.gatherer_given_pi("--gatherer", "."))                    # one per session
+        self.assertEqual(self.gatherer_given_pi("--group", "demo"), "demo")
+        self.assertIsNone(self.gatherer_given_pi("--group", "."))                    # one per session
 
     def test_cli_gatherer_sets_it(self):
         self.set_cli_gatherer('"."')
         self.assertIsNone(self.gatherer_given_pi())
-        self.assertEqual(self.gatherer_given_pi("--gatherer", "demo"), "demo")
+        self.assertEqual(self.gatherer_given_pi("--group", "demo"), "demo")
         self.set_cli_gatherer('""')                                                   # as ag wrote it before
         self.assertEqual(self.gatherer_given_pi(), "default")
 
@@ -433,12 +432,12 @@ class Config(Home):
 #: A home's config.toml as ag wrote it before step 17 (the user's, its secrets aside): every harness named by its
 #: launcher's and adaptor's modules, beside its own settings.
 BEFORE_17 = '''
-[cli]
-gatherer = "default"
+[start]
+group = "default"
 
 [harnesses.codex]
-launcher = "galaxia.agents.context.calls.harnesses.codex.setup.launch:CodexLauncher"
-adaptor = "galaxia.agents.context.calls.harnesses.codex.adaptor.adaptor:CodexAdaptor"
+launcher = "ag.integrations.harnesses.codex.setup.launch:CodexLauncher"
+adaptor = "ag.integrations.harnesses.codex.adaptor.adaptor:CodexAdaptor"
 command = ["codex"]
 provider = ""
 port = 4013
@@ -446,20 +445,20 @@ log_dir = ""
 env = {}
 
 [harnesses.pi]
-launcher = "galaxia.agents.context.calls.harnesses.pi.setup.launch:PiLauncher"
+launcher = "ag.integrations.harnesses.pi.setup.launch:PiLauncher"
 adaptor = "ag/integrations/harnesses/pi/adaptor/adaptor.ts:PiAdaptor"
 command = ["pi"]
 env = {}
 
 [harnesses.opencode]
-launcher = "galaxia.agents.context.calls.harnesses.opencode.setup.launch:OpencodeLauncher"
+launcher = "ag.integrations.harnesses.opencode.setup.launch:OpencodeLauncher"
 adaptor = "ag/integrations/harnesses/opencode/adaptor/adaptor.ts:OpencodeAdaptor"
 command = ["opencode"]
 env = {}
 
 [harnesses.claude]
-launcher = "galaxia.agents.context.calls.harnesses.claude.setup.launch:ClaudeLauncher"
-adaptor = "galaxia.agents.context.calls.harnesses.claude.adaptor.adaptor:ClaudeAdaptor"
+launcher = "ag.integrations.harnesses.claude.setup.launch:ClaudeLauncher"
+adaptor = "ag.integrations.harnesses.claude.adaptor.adaptor:ClaudeAdaptor"
 command = ["claude"]
 upstream = ""
 port = 4113
@@ -469,8 +468,8 @@ system_messages = ""
 env = {}
 
 [harnesses.antigravity]
-launcher = "galaxia.agents.context.calls.harnesses.antigravity.setup.launch:AntigravityLauncher"
-adaptor = "galaxia.agents.context.calls.harnesses.antigravity.adaptor.adaptor:AntigravityAdaptor"
+launcher = "ag.integrations.harnesses.antigravity.setup.launch:AntigravityLauncher"
+adaptor = "ag.integrations.harnesses.antigravity.adaptor.adaptor:AntigravityAdaptor"
 command = ["agy", "--model", "gemini-4-argon-high", "--dangerously-skip-permissions"]
 port = 4213
 env = { GEMINI_API_KEY = "not-a-key" }
@@ -499,7 +498,7 @@ class RewrittenConfigTest(Home):
         config.ensure()                                    # the context manager's own sections, as the home made them
         with open(config.path()) as fh:
             text = fh.read()
-        self.before = text[:text.index("\n# ================================================================ cli")] + BEFORE_17
+        self.before = text[:text.index("\n# ================================================================ start and harnesses")] + BEFORE_17
         with open(config.path(), "w") as fh:
             fh.write(self.before)
         self.bin = os.path.join(self.tmp, "bin")          # each harness's command a stand-in: none of them real
@@ -523,7 +522,7 @@ class RewrittenConfigTest(Home):
         for argv in (["--dry-run", "claude"], ["config"], ["actors"]):
             code, out, err = self.run_ag(*argv)
             self.assertEqual((code, out), (1, ""), argv)
-            self.assertIn("[harnesses.codex] launcher = 'galaxia.agents.context.calls.harnesses.codex.setup.launch:CodexLauncher' "
+            self.assertIn("[harnesses.codex] launcher = 'ag.integrations.harnesses.codex.setup.launch:CodexLauncher' "
                           "names " + os.path.join(launching.REPO, "ag", "integrations", "harnesses", "codex", "setup",
                                                   "launch.py") + ", which does not exist", err)
 

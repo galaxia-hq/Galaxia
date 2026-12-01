@@ -363,8 +363,12 @@ def cmd_migrate(h, groups, vacuum: bool, now: bool = False) -> int:
         if not _locked(lock):
             print("another `ag home migrate` is running in this home", flush=True)
             return 0
-        names = groups or [g for g in (sorted(os.listdir(paths.TRACE_DIR)) if os.path.isdir(paths.TRACE_DIR) else [])
-                              if migrate.due(paths.db_path(g))]
+        # the context side's one database, every group's (step 21): moved once, under any group's name -- the first
+        # group's whose settings there are, else "home"
+        listed = sorted(n[:-len(".toml")] for n in (os.listdir(paths.TRACE_DIR) if os.path.isdir(paths.TRACE_DIR)
+                                                     else []) if n.endswith(".toml"))
+        one = (listed or ["home"])[0]
+        names = groups or ([one] if migrate.due(paths.db_path(one)) else [])
         failed = 0
         for g in names:
             try:

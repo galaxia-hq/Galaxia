@@ -26,7 +26,7 @@ in its read log (the context server's `gap`).
 
 Environment: GALAXIA_CONTEXT_SOCKET; else GALAXIA_PYTHON (default: this Python),
 GALAXIA_HOME (default ~/.galaxia), and a server's stderr goes to
-<home>/logs/<harness>_server.log.
+<home>/agents/logs/<harness>_server.log.
 """
 
 import asyncio
@@ -80,7 +80,7 @@ class AgClient:
 
     @property
     def log(self) -> str:
-        return os.path.join(home(), "logs", f"{self.harness}_server.log")
+        return os.path.join(home(), "agents", "logs", f"{self.harness}_server.log")    # the context side's logs
 
     def command(self) -> List[str]:
         python = os.environ.get("GALAXIA_PYTHON") or sys.executable

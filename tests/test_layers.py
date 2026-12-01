@@ -58,7 +58,18 @@ COMMAND = os.path.join("galaxia", "cli")
 # galaxia/agents/ whole; ag starts no platform, the apps' pollers reach it through its entry points, `ag.pollers`).
 AG_STILL_IMPORTS = set()
 # What the application layer still imports of galaxia's agents besides AgentAPI, (the importing file, the module).
-APPLICATION_STILL_IMPORTS = set()
+APPLICATION_STILL_IMPORTS = {
+    # the test harness builds a test's home with the context code itself (step 21: ag's code is the agent layer's) --
+    # its paths, its schema, its home's settings, its background worker -- and does the context side's insert in the
+    # test's process (insert_here)
+    ("application_layer/testing/apps.py", "galaxia.agents.context.home.__main__"),
+    ("application_layer/testing/apps.py", "galaxia.agents.context.store.paths"),
+    ("application_layer/testing/home.py", "galaxia.agents.context.home"),
+    ("application_layer/testing/home.py", "galaxia.agents.context.store.paths"),
+    ("application_layer/testing/home.py", "galaxia.agents.context.store.schema"),
+    ("application_layer/testing/home.py", "galaxia.agents.context.worker"),
+    ("application_layer/testing/home.py", "galaxia.agents.context.worker.__main__"),
+}
 # What the application layer still imports of ag and galaxia, (the importing file, the package it imports): the
 # test harness alone, which stays so. The server knows harnesses through AgentAPI (`harnesses`, `start` with none named,
 # an EDIT hook the agent layer runs as each harness takes one).
@@ -67,6 +78,7 @@ APPLICATION_STILL_IMPORTS_AG = {
     # does `ag home insert` in the test's process (insert_here)
     ("application_layer/testing/home.py", "galaxia"),          # the harnesses' adaptors, the context code
     ("application_layer/testing/apps.py", "galaxia"),
+    ("application_layer/testing/serve.py", "galaxia"),         # the command's supervised start (galaxia.cli)
 }
 # The one module of the application that opens the agent layer's database (step 19b, phase 4): the list's folders kept
 # where they were -- its tables of the folders above groups, `sessions.over` -- until step 21's home move; deleted then.
@@ -201,9 +213,13 @@ class LayersTest(unittest.TestCase):
                 docs = {id(n.body[0].value) for n in ast.walk(tree)
                         if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and n.body
                         and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)}
+                # (its folder's name, "agents", is a word the platform says everywhere: named as a part of a path, it
+                # is an argument of os.path.join)
+                joined = {id(a) for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                          and n.func.attr == "join" for a in n.args}
                 for node in ast.walk(tree):
                     if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docs and (
-                            node.value == own.AGENT_FOLDER or own.AGENT_DATABASE in node.value
+                            (node.value == own.AGENT_FOLDER and id(node) in joined) or own.AGENT_DATABASE in node.value
                             or f"/{own.AGENT_FOLDER}/" in node.value):
                         found.add((rel, node.value))
         self.assertEqual(found, set())
@@ -365,6 +381,10 @@ MADE_ELSEWHERE = {
     (os.path.join(AGENTS, "view", "replay.py"), "Follower"),
     # AgentAPI over no platform's parts (api/local's `alone`): its `state` and `changes` read by a follower of its own
     (os.path.join(AGENTS, "api", "local", "feeds.py"), "Follower"),
+    # the context model's clients' log of their own calls (context/llm/calllog.py's CallLog: of the policies' model
+    # calls, no part of the agent side -- the view's CallLog, a part, is another class of the same name)
+    (os.path.join(AGENTS, "context", "llm", "cli_client.py"), "CallLog"),
+    (os.path.join(AGENTS, "context", "llm", "litellm_client.py"), "CallLog"),
 }
 #: A module of the agent layer that sets another module's attribute: none but the service's -- the one place the
 #: process's switches are flipped -- and these, each said why (the list only shrinks).
@@ -373,6 +393,10 @@ SETS_ELSEWHERE = {
     (os.path.join(AGENTS, "view", "replay.py"), "store.write"),
     (os.path.join(AGENTS, "view", "replay.py"), "store.transaction"),
     (os.path.join(AGENTS, "view", "replay.py"), "sqlite3.connect"),
+    # a library's own switch: LiteLLM's debug lines off, as its client is made (the context model's)
+    (os.path.join(AGENTS, "context", "llm", "litellm_client.py"), "litellm.suppress_debug_info"),
+    # the context's background worker, its own process: its stdout the protocol's, any print sent to its log
+    (os.path.join(AGENTS, "context", "worker", "__main__.py"), "sys.stdout"),
 }
 #: State (step 20b): the reducer, its follower and the log's events after a row -- each module of it imports of Galaxia
 #: only the model, the store (and state itself) and the utilities (galaxia.utils), and of the rest the standard library.

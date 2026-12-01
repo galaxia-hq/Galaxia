@@ -32,7 +32,7 @@ FAKE_AG = textwrap.dedent("""
     import json, os, sys, time
     log = open(os.environ["FAKE_AG_LOG"], "a")
     argv = sys.argv[1:]
-    gatherer = argv[argv.index("--gatherer") + 1]
+    gatherer = argv[argv.index("--group") + 1]
     thread = argv[argv.index("resume") + 1] if "resume" in argv else %(thread)r
     if "exec" in argv:
         message = sys.stdin.read()
@@ -83,7 +83,7 @@ class CodexBase(unittest.TestCase):
         self.env = unittest.mock.patch.dict(os.environ, {"GALAXIA_STUB_HARNESS": f"{sys.executable} {fake}", "FAKE_AG_LOG": self.log,
                                                          "FAKE_AG_DELAY": "0"})
         self.env.start()
-        os.makedirs(platform_home.HOME)                  # a message to codex exec; ChatTerminalTest: the default
+        os.makedirs(platform_home.HOME, exist_ok=True)   # a message to codex exec; ChatTerminalTest: the default
         with open(os.path.join(platform_home.HOME, "config.toml"), "w") as fh:
             fh.write('[agents]\nchat = "headless"\n')
         self.s = sessions.Sessions()
@@ -153,7 +153,7 @@ class ExecTest(CodexBase):
         done = self.until(lambda: self.session(sid)["turns"] == 1 and self.session(sid))
         self.until(lambda: self.session(sid)["pid"] is None)
         run = self.logged()[0]
-        self.assertEqual(run["argv"][:7], ["--gatherer", "g", "--channel", sid, "codex", "exec", "--json"])
+        self.assertEqual(run["argv"][:7], ["--group", "g", "--channel", sid, "codex", "exec", "--json"])
         self.assertEqual(run["argv"][run["argv"].index("-m") + 1], "gpt-5.6-luna")
         self.assertIn("--approve-for-me", run["argv"])
         self.assertNotIn("resume", run["argv"])
@@ -234,7 +234,7 @@ class OwnIdTest(CodexBase):
         self.assertEqual(sessions.own_id(Agent.from_session({**row, "session_id": THREAD, "started_as": "dash-0"})), THREAD)  # moved before
         self.assertEqual(sessions.own_id(Agent.from_session({**row, "session_id": "dash-2"})), "dash-2")    # no call yet
         self.assertEqual(sessions.own_id(Agent.from_session({**row, "harness": "claude"})), "dash-1")       # its id its own: not read
-        self.assertEqual(sessions.own_id(Agent.from_session({**row, "gatherer": "nowhere"})), "dash-1")     # no database yet
+        self.assertEqual(sessions.own_id(Agent.from_session({**row, "gatherer": "nowhere"})), THREAD)       # one log: its channel's
 
 
 @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a pseudo-terminal")
@@ -244,7 +244,7 @@ class TerminalTest(CodexBase):
         self.s.terminal(sid, 100, 30)
         self.until(lambda: self.logged())
         argv = self.logged()[0]["argv"]
-        self.assertEqual(argv[:5], ["--gatherer", "g", "--channel", sid, "codex"])
+        self.assertEqual(argv[:5], ["--group", "g", "--channel", sid, "codex"])
         self.assertEqual(argv[5:7], ["-c", 'projects={"%s"={trust_level="trusted"}}' % os.path.realpath(self.work)])
         self.assertEqual(argv[argv.index("-m") + 1], "gpt-5.6-luna")
         self.assertIn("--no-alt-screen", argv)

@@ -514,7 +514,7 @@ class EveryConfigSettingTest(unittest.TestCase):
 
 
 def _with_home(h: str, fn):
-    with unittest.mock.patch.object(core_home, "HOME", h):
+    with unittest.mock.patch.multiple(core_home, HOME=h, GALAXIA=h):
         return fn()
 
 

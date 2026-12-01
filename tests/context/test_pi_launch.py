@@ -19,13 +19,13 @@ class Pi(Home):
 
 
     def test_the_gatherer_by_its_flag(self):
-        code, out, err = self.run_ag("--dry-run", "--gatherer", "demo", "pi", "-p", "hi")
+        code, out, err = self.run_ag("--dry-run", "--group", "demo", "pi", "-p", "hi")
         self.assertEqual(code, 0, err)
         self.assertIn(f"-e {pi.EXTENSION} --ag-gatherer demo -p hi", out)
         self.assertNotIn("GALAXIA_GROUP", out)
 
     def test_one_gatherer_per_session(self):
-        code, out, err = self.run_ag("--dry-run", "--gatherer", ".", "pi", "-p", "hi")
+        code, out, err = self.run_ag("--dry-run", "--group", ".", "pi", "-p", "hi")
         self.assertEqual(code, 0, err)
         self.assertIn(f"-e {pi.EXTENSION} -p hi", out)                                # pi names it, by its session
 

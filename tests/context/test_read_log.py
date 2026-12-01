@@ -365,9 +365,9 @@ class StartTest(OldFile):
                 mock.patch.object(cli.subprocess, "Popen") as popen, mock.patch.object(cli, "say") as said:
             cli.migrations()
         argv = popen.call_args.args[0]
-        self.assertEqual(argv[1:], ["-m", "galaxia.agents.context.home", "migrate", "g"])
+        self.assertEqual(argv[1:], ["-m", "galaxia.agents.context.home", "migrate", "home"])   # the one file
         self.assertTrue(popen.call_args.kwargs["start_new_session"])
-        self.assertIn("moving gatherer g", said.call_args.args[0])
+        self.assertIn("moving gatherer home", said.call_args.args[0])
 
     def test_nothing_started_when_nothing_is_due(self):
         from galaxia.cli import config as cli_config, main as cli
@@ -384,7 +384,7 @@ class StartTest(OldFile):
         with mock.patch.dict(os.environ, {"GALAXIA_HOME": root}), mock.patch("builtins.print") as printed:
             code = home_cli.cmd_migrate(home_cli.home(root), [], vacuum=False)
         self.assertEqual(code, 0)
-        self.assertIn("g: read log", printed.call_args_list[0].args[0])
+        self.assertIn("home: read log", printed.call_args_list[0].args[0])
         self.conn = schema.connect("g")
         self.same(self.conn)
 

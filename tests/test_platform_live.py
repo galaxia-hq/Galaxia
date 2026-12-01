@@ -137,6 +137,22 @@ class HubTest(unittest.TestCase):
         self.assertEqual(told[1:], [("my_gatherer", None), ("h", None)])
 
 
+def context_server(test: unittest.TestCase, home: str) -> None:
+    """The home's context server, run for `test` (stopped after it): the context side's feed reaches the platform
+    through it (galaxia/agents/context/feed.py) -- a test's writes through the context side's store are told so, as
+    ag's doorbell told of them before step 21."""
+    import subprocess
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    proc = subprocess.Popen([sys.executable, "-P", "-m", "galaxia.agents.context.server", "--home", home],
+                            cwd=repo, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            env={**os.environ, "PYTHONPATH": repo})
+    test.addCleanup(lambda: (proc.terminate(), proc.wait(10)))
+    path = platform_home.context_socket(home)
+    end = time.time() + 10
+    while not os.path.exists(path) and time.time() < end:
+        time.sleep(0.05)
+
+
 class ContextFeedTest(HomeBase):
     def test_the_context_side_s_changes_reach_the_hub_through_the_context_server(self):
         """The context side's feed (galaxia/agents/context/feed.py): a change told to the home's context server, which
@@ -166,6 +182,21 @@ class ContextFeedTest(HomeBase):
 
 
 class FallbackTest(HomeBase):
+    def test_a_write_with_no_notification_is_found_by_the_files(self):
+        """A write no feed told of (no context server running: a test's home, one restarting) is found by the home's
+        databases' times and sizes: every group rung."""
+        hub = feed.Hub()
+        fallback = feed.Fallback(hub, seconds=3600)            # checked by hand
+        self.addCleanup(fallback.close)
+        w = hub.watch("g", "c1")
+        w.take()
+        fallback.check()
+        self.assertEqual(w.take()[:2], (False, False))         # nothing changed
+        self.m._conn("g").execute("UPDATE events SET tokens = tokens + 1 WHERE row_id = 1")
+        self.m._conn("g").commit()
+        fallback.check()
+        self.assertEqual(w.take()[:2], (True, True))
+
     def test_a_call_logged_with_no_notification_is_found_by_its_folder(self):
         hub = feed.Hub()
         fallback = feed.Fallback(hub, seconds=3600)            # checked by hand
@@ -282,7 +313,10 @@ class KeptTest(HomeBase):
     def test_a_database_made_again_is_read_from_its_start(self):
         self.home()
         conn = self.m._conn("g")
-        index = home_index.of(conn)
+        from galaxia.agents.store import db as agent_store
+        reader = agent_store.group_db("g")                     # the log, as the home reads it: its index's
+        self.addCleanup(reader.close)
+        index = home_index.of(reader)
         conn.execute("UPDATE events SET event_id = 'another' WHERE row_id = ?", (index.mark[0],))
         conn.commit()
         self.read()
@@ -308,6 +342,7 @@ class KeptTest(HomeBase):
 
 class StreamTest(HomeBase):
     def start(self, live_updates=True):
+        context_server(self, self.tmp.name)                    # what tells the platform of the context side's writes
         httpd = server.serve("127.0.0.1", 0, live_updates)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         self.serving(httpd)                               # stopped before the home goes

@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 import galaxia.agents.context.manager  # noqa: E402,F401
 from galaxia.agents.context.manager import Manager  # noqa: E402
 from galaxia.agents.context.store.paths import db_path  # noqa: E402
+from galaxia.agents.context.store.schema import log_db  # noqa: E402
 from joined import joined  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.interface import Jobs  # noqa: E402
@@ -98,7 +99,7 @@ class GuideTest(JoinBase):
         for kind in ("History sections", "Requests made in parallel", "File-change notices",
                      "Messages from a stream", "Left-out notes"):
             self.assertIn(kind, guide)
-        self.assertIn(db_path("w"), guide)       # as configured: SQLite's own name for it follows symlinks (macOS: /var is /private/var)
+        self.assertIn(log_db(), guide)          # the log (step 21)       # as configured: SQLite's own name for it follows symlinks (macOS: /var is /private/var)
         self.assertIn("`p_channel`", guide)
 
     def test_the_sections_no_longer_say_where_the_history_is_themselves(self):

@@ -160,7 +160,7 @@ class FollowTest(HomeTest):
         first = follow.Follower(keep=True)
         first.catch_up()
         first.save()
-        kept = first.at_row("g")
+        kept = first.at_row(tail.HOME_SOURCE)                               # (the home's one log)
         self.reply("a", "m1", [TEXT, CALL], "tool_use", read)               # then more
         self.some_agents()
         later = time.time() + 10
@@ -223,9 +223,10 @@ class FollowTest(HomeTest):
         self.some_agents()
         follower = follow.Follower(keep=False)
         follower.catch_up()
-        for name in os.listdir(os.path.join(paths.TRACE_DIR, "g")):
-            if name.startswith("context.db"):
-                os.unlink(os.path.join(paths.TRACE_DIR, "g", name))
+        for folder, prefix in ((paths.HOME, "log.db"), (os.path.join(paths.HOME, "agents"), "context.db")):
+            for name in os.listdir(folder):                              # the home's log, and the context side's
+                if name.startswith(prefix):
+                    os.unlink(os.path.join(folder, name))
         ag_home._HOMES.clear()
         self.turn("new", [user("count the rows")])
         follower.catch_up()

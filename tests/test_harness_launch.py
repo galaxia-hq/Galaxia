@@ -202,7 +202,7 @@ class StubTest(Home):
         self.s.terminal(sid, 100, 30)
         until(lambda: "the stub, standing in for claude" in self.screen(sid))
         said = self.stood_in()[0]
-        self.assertEqual(said["argv"][:3], ["--gatherer", "g", "claude"])
+        self.assertEqual(said["argv"][:3], ["--group", "g", "claude"])
         self.assertIn(f"--session-id {sid}", " ".join(said["argv"]))
         self.assertEqual(said["cwd"], os.path.realpath(self.work))
         self.s.type(sid, "hi")
@@ -224,15 +224,16 @@ class StubTest(Home):
         self.assertEqual(self.ran(), [])
 
     def test_ag_in_a_terminal_too(self):
-        """`ag claude` takes the one launch path: under the stub, the stand-in is what it would exec."""
+        """ag's `claude` in a terminal (the command's `run_here`) takes the one launch path: under the stub, the
+        stand-in is what it would exec."""
         from galaxia.cli import main
         import contextlib
         import io
         out, err = io.StringIO(), io.StringIO()
         with unittest.mock.patch.dict(os.environ, {"GALAXIA_HOME": platform_home.HOME}), contextlib.redirect_stdout(out), \
                 contextlib.redirect_stderr(err):
-            self.assertEqual(main.main(["--dry-run", "claude", "-p", "hi"]), 0, err.getvalue())
-        self.assertIn(f"{stub.STAND_IN} --gatherer default claude -p hi", out.getvalue())
+            self.assertEqual(main.run_here(["--dry-run", "claude", "-p", "hi"]), 0, err.getvalue())
+        self.assertIn(f"{stub.STAND_IN} --group default claude -p hi", out.getvalue())
         self.assertEqual(self.ran(), [])
 
 

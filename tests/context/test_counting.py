@@ -452,7 +452,8 @@ class ServerTest(unittest.TestCase):
         events = claude.to_events(turn())
         self.ask({"op": "rewrite", "gatherer": "s", "properties": {"channel": "c"}, "events": events})
         conn = joined(paths.db_path("s"))
-        rows = [r for (r,) in conn.execute("SELECT row_id FROM events WHERE p_channel = 'c' ORDER BY row_id")]
+        rows = [r for (r,) in conn.execute("SELECT row_id FROM events WHERE p_channel = 'c' AND event_id NOT LIKE "
+                                           "'group:%' ORDER BY row_id")]           # (its `group` record apart)
         ctx = Context(items=[{}] * len(rows), refs=[Ref(r) for r in rows], basis="5")
         out = Manager.as_events(conn, ctx, opened=rows[2])
         conn.close()

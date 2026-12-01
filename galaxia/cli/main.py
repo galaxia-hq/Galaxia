@@ -161,7 +161,7 @@ def run_child(argv: List[str], env: Dict[str, str]) -> int:
 
 def show_config(settings) -> int:
     print(f"home:       {config.home()}")
-    print(f"config:     {config.path()}  ([cli]: ag's; [policies], [pollers]: `galaxia config list`)")
+    print(f"config:     {config.path()}  ([start], [harnesses]: the command's; [context], [groups]: `galaxia config list`)")
     group = settings["defaults"].get("gatherer") or config.DEFAULT_GROUP
     print(f"gatherer:   {'(one per harness session)' if group == PER_SESSION else group}")
     for harness, entry in settings["harnesses"].items():
@@ -242,11 +242,12 @@ def migrations(quiet: bool = False) -> None:
     try:
         due = _migrate_module().due
         root = config.home()
-        folder = os.path.join(root, "gatherers")
-        listed = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
-        one = os.path.join(root, "context.db")             # the home's one database: every group's, by any name
-        found = ({listed[0]: due(one)} if listed else {}) if os.path.isfile(one) else \
-            {g: due(os.path.join(folder, g, "context.db")) for g in listed}
+        from galaxia.core import home as homes
+        folder = os.path.join(root, homes.GROUPS)
+        listed = sorted(n[:-len(".toml")] for n in (os.listdir(folder) if os.path.isdir(folder) else [])
+                        if n.endswith(".toml"))
+        one = homes.context_db(root)                       # the context side's one database: every group's, by any name
+        found = {(listed or ["home"])[0]: due(one)} if os.path.isfile(one) else {}
         names = [g for g, what in found.items() if what]
         if not names:
             return
@@ -349,18 +350,19 @@ def main(argv: Optional[List[str]] = None) -> int:
         return platform._error(wrong)
     if home:
         os.environ["GALAXIA_HOME"] = os.path.abspath(os.path.expanduser(home))
-    first = next((a for a in rest if not a.startswith("-")), None)
+    at = _command_at(rest)
+    first = rest[at] if at is not None else None
     if not rest or rest[0] in ("-h", "--help", "help"):
         print(usage.help_text(USAGE))
         return 0
     if first is None or first in PLATFORM_COMMANDS or rest[0].startswith("--") and first in ("start",):
         return platform.main(argv)
     if rest[0].startswith("-") and first not in CLIENT_COMMANDS + ("config", "attach"):
-        opts_end = rest.index(first)
+        opts_end = at
         if all(a in ("--no-open", "--open", "--port") or a.isdigit() for a in rest[:opts_end]) and first not in \
                 _harness_names():
             return platform.main(argv)                  # `galaxia --no-open --port N`: start's options alone
-    cmd, args = first, rest[rest.index(first) + 1:]
+    cmd, args = first, rest[at + 1:] if at is not None else []
     try:
         if cmd in CLIENT_COMMANDS:
             _platform_env()
@@ -396,6 +398,25 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"galaxia: {exc}", file=sys.stderr)
         return 1
     return platform._error(f"no command {cmd!r} (galaxia --help)")
+
+
+#: The options that take a value as the next word (`--group G`), before the command: that word is no command.
+VALUED = ("--group", "--policy", "--poller", "--channel", "--port")
+
+
+def _command_at(rest: List[str]) -> Optional[int]:
+    """Where in `rest` the first word is that is neither an option nor an option's value: the command (a harness's
+    name, a platform's or a client's command); None for none."""
+    skip = False
+    for i, a in enumerate(rest):
+        if skip:
+            skip = False
+            continue
+        if a.startswith("-"):
+            skip = a in VALUED
+            continue
+        return i
+    return None
 
 
 def _harness_names() -> List[str]:

@@ -21,6 +21,7 @@ from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.context.store.overlay import Overlay  # noqa: E402
 from galaxia.agents.context.interface import Context, Policy, Property, Ref  # noqa: E402
 from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
+from joined import joined  # noqa: E402
 from test_core import PREAMBLE, conversation, output, user  # noqa: E402
 from test_core import call as tool_call  # noqa: E402
 from test_write_stalls import Home  # noqa: E402
@@ -128,7 +129,7 @@ class ReadsCostTheirConversationTest(Calls):
         self.grow(20)
         self.call()
         _, _, ran = self.measured(self.call)
-        conn = real_connect(paths.db_path("g"))
+        conn = joined(paths.db_path("g"))
         try:
             scans = {}
             for sql in dict.fromkeys(ran):
@@ -195,7 +196,7 @@ class SideReadTest(Home):
             self.m.insert("g", Event(self.type_id, {"n": n}, id=f"e{n}", properties={"channel": "c"}))
 
     def file(self):
-        conn = real_connect(paths.db_path("g"))
+        conn = joined(paths.db_path("g"))
         try:
             return {t: conn.execute(f"SELECT * FROM {t} ORDER BY 1").fetchall()
                     for t in ("events", "_made_items", "_reads", "notes", "untouched")}

@@ -183,8 +183,8 @@ class CLIClient(LLM):
         return done.stdout
 
     def environment(self) -> Dict[str, str]:
-        """This process's environment without ag's: no AG_* variable, and no
-        base URL that points at one of ag's hook servers."""
+        """This process's environment without Galaxia's own: no GALAXIA_* variable (nor an AG_* one, as it was
+        named before step 21), and no base URL that points at one of the home's hook servers."""
         ports = set()
         from galaxia.core import home as homes
         folder = homes.hook_records(self.home)
@@ -194,7 +194,7 @@ class CLIClient(LLM):
                     ports.add(int(json.load(fh)["port"]))
             except (OSError, ValueError, KeyError, TypeError):
                 continue
-        env = {k: v for k, v in os.environ.items() if not k.startswith("AG_")}
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("GALAXIA_", "AG_"))}
         for var in BASE_URLS:
             parts = urlsplit(env.get(var, ""))
             if parts.hostname in ("127.0.0.1", "localhost") and parts.port in ports:

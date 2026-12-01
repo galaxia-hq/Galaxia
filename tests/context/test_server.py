@@ -92,15 +92,16 @@ class EventPropertiesTest(HomeBase):
                          [{"kind": "environment"}, {"kind": "user", "words": "q"},
                           {"kind": "tool_call", "action": "shell", "call_id": "c2"}, {"kind": "tool_result", "call_id": "c2"}])
         inserted, read = self.ask({"op": "insert", "gatherer": "s", "properties": {"channel": "c"}, "events": sent},
-                                  {"op": "read", "gatherer": "s", "properties": {"channel": "c"}, "row": 4})
-        self.assertEqual(inserted["rows"], [1, 2, 3, 4])
+                                  {"op": "read", "gatherer": "s", "properties": {"channel": "c"}, "row": 5})
+        self.assertEqual(inserted["rows"], [2, 3, 4, 5])                    # (row 1: the channel's `group` record)
         self.assertEqual(len(without_guide(read["context"])), 4)            # a read naming none of them sees them all
         conn = joined(paths.db_path("s"))
         rows = conn.execute("SELECT p_channel, p_kind, p_words, p_action, p_call_id FROM events ORDER BY row_id").fetchall()
         declared = {r[0] for r in conn.execute("SELECT p.name FROM event_type_properties p JOIN event_types t "
                                                 "USING (event_type_id) WHERE t.name = 'tool_call'")}
         conn.close()
-        self.assertEqual(rows, [("c", "environment", None, None, None), ("c", "user", "q", None, None),
+        self.assertEqual(rows, [("c", None, None, None, None),             # its `group` record
+                                ("c", "environment", None, None, None), ("c", "user", "q", None, None),
                                 ("c", "tool_call", None, "shell", "c2"), ("c", "tool_result", None, None, "c2")])
         self.assertLessEqual({"kind", "action", "call_id"}, declared)
 
@@ -108,7 +109,8 @@ class EventPropertiesTest(HomeBase):
         sent = [{"type": "context", "id": "x", "payload": {}, "properties": {"channel": "other", "kind": "note"}}]
         self.ask({"op": "insert", "gatherer": "s", "properties": {"channel": "c"}, "events": sent})
         conn = joined(paths.db_path("s"))
-        self.assertEqual(conn.execute("SELECT p_channel, p_kind FROM events").fetchall(), [("c", "note")])
+        self.assertEqual(conn.execute("SELECT p_channel, p_kind FROM events").fetchall(),
+                         [("c", None), ("c", "note")])     # (first, the channel's `group` record: the home's one log)
         conn.close()
 
 
@@ -118,9 +120,10 @@ class ManagerFunctionsTest(HomeBase):
         inserted, again, read = self.ask(
             {"op": "insert", "gatherer": "s", "properties": {"channel": "c"}, "events": sent},
             {"op": "insert", "gatherer": "s", "properties": {"channel": "c"}, "events": sent},
-            {"op": "read", "gatherer": "s", "properties": {"channel": "c"}, "row": 2})
-        self.assertEqual((inserted["rows"], inserted["last"]), ([1, 2], 2))
-        self.assertEqual((again["rows"], again["last"]), ([None, None], 2))    # stored already; the last found
+            {"op": "read", "gatherer": "s", "properties": {"channel": "c"}, "row": 3})
+        # (row 1: the channel's `group` record, written first in the home's one log)
+        self.assertEqual((inserted["rows"], inserted["last"]), ([2, 3], 3))
+        self.assertEqual((again["rows"], again["last"]), ([None, None], 3))    # stored already; the last found
         back = without_guide(read["context"])
         self.assertEqual([{k: e[k] for k in ("type", "id", "payload")} for e in back],
                          [{"type": e["type"], "id": e["id"], "payload": e["payload"]} for e in sent])   # as they were sent
@@ -132,7 +135,7 @@ class ManagerFunctionsTest(HomeBase):
         sent = events(DEV, user("q", 1))
         answer, = self.ask({"op": "rewrite", "gatherer": "s", "properties": {"channel": "c"}, "events": sent})
         self.assertEqual([e["payload"] for e in without_guide(answer["context"])], [DEV, user("q", 1)])
-        self.assertIn("2 events in (event 2), 3 out (1 ag)", answer["note"])    # the guide is ag's
+        self.assertIn("2 events in (event 3), 3 out (1 ag)", answer["note"])    # the guide is ag's (row 1: its group's)
 
     def test_a_type_the_gatherer_does_not_have_is_added(self):
         self.ask({"op": "insert", "gatherer": "s", "properties": {},
@@ -166,7 +169,8 @@ class ManagerFunctionsTest(HomeBase):
             {"op": "latest", "gatherer": "s", "properties": {"channel": "e"}, "n": 10},
             {"op": "latest", "gatherer": "s", "properties": {"channel": "c"}})
         self.assertEqual(two["events"], [{"id": e["id"], "payload": e["payload"]} for e in sent[1:]])   # oldest first
-        self.assertEqual([e["id"] for e in every["events"]], [e["id"] for e in sent])                     # c's alone
+        self.assertEqual([e["id"] for e in every["events"]], ["group:c:first"] + [e["id"] for e in sent])   # c's alone
+        # (of every type, its `group` record too: a harness asks for its adaptor's types)
         self.assertEqual(none["events"], [])
         self.assertIn("error", bad)
 
@@ -182,7 +186,7 @@ class ManagerFunctionsTest(HomeBase):
             {"op": "rewrite", "gatherer": "s", "properties": {"channel": "c"}, "events": []},
             {"op": "rewrite", "gatherer": "s", "properties": {"channel": "e"}, "events": [], "latest_types": typed})
         self.assertEqual([e["payload"] for e in answer["context"] if e["type"] != "ag"], [DEV, user("q", 1)])
-        self.assertIn("no events in, the conversation's last (event 2)", answer["note"])   # c's, not the record
+        self.assertIn("no events in, the conversation's last (event 3)", answer["note"])   # c's, not the record
         self.assertIsInstance(answer["read_id"], int)
         self.assertIsNone(plain["context"])                       # not asked: as before
         self.assertIn("no event to respond to", plain["note"])
@@ -244,14 +248,15 @@ class ManagerFunctionsTest(HomeBase):
         say("a", dirs[1], *history, agent("yes", 1))                       # the same history, from the worktree
         say("a", dirs[0], *history, agent("yes", 1), user("and now?", 2))  # and back
         conn = joined(paths.db_path("s"))
-        rows = conn.execute("SELECT event_id, p_cwd FROM events WHERE p_channel = 'a' ORDER BY row_id").fetchall()
+        rows = conn.execute("SELECT event_id, p_cwd FROM events WHERE p_channel = 'a' AND event_id NOT LIKE 'group:%' "
+                            "ORDER BY row_id").fetchall()                  # (its `group` record apart)
         self.assertEqual(len(rows), len({e for e, _ in rows}))                          # each event once
         self.assertEqual([c for _, c in rows], [dirs[0], dirs[0], dirs[1], dirs[0]])    # where it first came
         answer = say("b", dirs[0], DEV, user("hi", 7))
         shown = [e for e in answer["context"] if "can we do the same" in json.dumps(e)]
         self.assertEqual(len(shown), 1)                                    # shown to the other session once
         self.assertEqual(len(say("b", dirs[0], DEV, user("hi", 7))["context"]), len(answer["context"]))
-        self.assertEqual(conn.execute("SELECT count(*) FROM events WHERE p_channel = 'b'").fetchone()[0], 2)
+        self.assertEqual(conn.execute("SELECT count(*) FROM events WHERE p_channel = 'b'").fetchone()[0], 3)   # (and its `group` record)
 
     def test_any_harness_may_share_a_gatherer_in_channels_of_its_own(self):
         pi_message = {"role": "user", "content": "hi from pi", "timestamp": 1}
@@ -271,7 +276,7 @@ class ManagerFunctionsTest(HomeBase):
         with open(paths.server_log("s")) as fh:
             log = fh.read()
         self.assertIn("gatherer s created", log)
-        self.assertIn("[c] 1 events in (event 1)", log)
+        self.assertIn("[c] 1 events in (event 2)", log)                  # (row 1: the channel's `group` record)
 
 
 class ProcessTest(unittest.TestCase):
@@ -292,7 +297,7 @@ class ProcessTest(unittest.TestCase):
             answers = sorted((json.loads(line) for line in done.stdout.decode().splitlines()), key=lambda a: a["id"])
             self.assertEqual([e["payload"] for e in without_guide(answers[0]["context"])], [DEV, user("q", 1)], done.stderr)
             self.assertEqual(answers[1], {"pong": True, "id": 2})
-            self.assertTrue(os.path.exists(os.path.join(tmp, "ag", "logs", "groups", "s", "server.log")))
+            self.assertTrue(os.path.exists(os.path.join(tmp, "agents", "logs", "groups", "s", "server.log")))
 
     def test_answers_on_stdout_alone(self):
         stray = ("import galaxia.agents.context.worker as s\n"                    # a print while a request is handled

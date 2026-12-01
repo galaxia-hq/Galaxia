@@ -21,7 +21,7 @@
  *
  * Environment: GALAXIA_CONTEXT_SOCKET; else GALAXIA_PYTHON (default python3),
  * GALAXIA_HOME (default ~/.galaxia), and a server's stderr goes to
- * <home>/logs/<harness>_server.log. How long a call waits is the
+ * <home>/agents/logs/<harness>_server.log. How long a call waits is the
  * constructor's `timeoutMs` (default 300000 ms).
  */
 
@@ -88,7 +88,7 @@ export class AgClient {
 	}
 
 	get log(): string {
-		return join(HOME, "logs", `${this.harness}_server.log`);
+		return join(HOME, "agents", "logs", `${this.harness}_server.log`); // the context side's logs
 	}
 
 	private start(): ChildProcess | undefined {

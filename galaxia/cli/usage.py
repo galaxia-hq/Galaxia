@@ -4,13 +4,12 @@ them (docs_build/hooks.py)."""
 
 #: (option, what it does), in the order `ag --help` and the docs list them.
 OPTIONS = (
-    ("--group NAME", "Join the named group (a gatherer), created if it does not exist. Overrides `[start] group`. "
-                     "--gatherer NAME is the same."),
-    ("--gatherer .", "Give each session a new gatherer of its own, named after the session."),
-    ("--policy P", "Create the gatherer with policy `P`. Refused if it exists with another policy."),
-    ("--poller X", "Create the gatherer with poller `X` (repeatable)."),
-    ("--no-pollers", "Create the gatherer with no pollers."),
-    ("--channel ID", "Keep the session in channel `ID` of the gatherer, for a harness that picks its session's id only "
+    ("--group NAME", "Join the named group, created if it does not exist. Overrides `[start] group`."),
+    ("--group .", "Give each session a new group of its own, named after the session."),
+    ("--policy P", "Create the group with policy `P`. Refused if it exists with another policy."),
+    ("--poller X", "Create the group with context source `X` (repeatable)."),
+    ("--no-pollers", "Create the group with no context sources."),
+    ("--channel ID", "Keep the session in channel `ID` of the group, for a harness that picks its session's id only "
                      "at its first call (codex, agy): the session is known by `ID` from its start."),
     ("--dry-run", "Print the command and environment that would run, and run nothing."),
     ("--quiet", "Start the harness without ag's notes on what it set up. Problems still print."),

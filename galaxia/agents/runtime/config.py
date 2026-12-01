@@ -51,13 +51,23 @@ def path() -> str:
 def read() -> Dict[str, Any]:
     """The settings as the page shows them: the file's text and `version`, and what it says, read by the settings
     (agents.py's `view`) -- `error` when it does not parse. `exists` is False before ag first ran here."""
-    return home_settings.view(path(), {var: os.environ[var] for var, _ in LLM_ENV if os.environ.get(var)})
+    return home_settings.view(path(), {var: os.environ[var] for var, _ in LLM_ENV if os.environ.get(var)}, _sources())
+
+
+def _sources() -> List[str]:
+    """The context sources there are, by name (the apps with a [context_source], first-party ones too): what a new group
+    may have on."""
+    from galaxia.agents.context.sources import found
+    try:
+        return sorted(found.find(home.HOME))
+    except OSError:
+        return []
 
 
 def set_defaults(version: str, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
                  group: Optional[str] = None) -> Dict[str, Any]:
     """[context] policy, [groups] context_sources, [start] group: each given set, the rest of the file kept."""
-    home_settings.set_defaults(path(), version, policy, pollers, group)
+    home_settings.set_defaults(path(), version, policy, pollers, group, _sources())
     return read()
 
 

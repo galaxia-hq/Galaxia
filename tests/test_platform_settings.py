@@ -28,7 +28,7 @@ class SettingsBase(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.home = os.path.join(self.tmp.name, "home")
         os.makedirs(self.home)
-        self.patches = [unittest.mock.patch.object(home, "HOME", self.home),
+        self.patches = [unittest.mock.patch.multiple(home, HOME=self.home, GALAXIA=self.home),   # (one home: both its names)
                         unittest.mock.patch.dict(os.environ, {"PYTHONPATH": REPO})]
         for p in self.patches:
             p.start()
@@ -48,24 +48,24 @@ class SettingsBase(unittest.TestCase):
 
 
 class SetKeyTest(unittest.TestCase):
-    TEXT = ('[context]\npolicy = "a"   # the policy # a new gatherer gets\n\n[context.model]\nmodel = "x/y"\n\n'
-            '[pollers]\n# default = ["old"]\ndefault = ["f"]  # its pollers\n')
+    TEXT = ('[context]\npolicy = "a"   # the policy # a new group gets\n\n[context.model]\nmodel = "x/y"\n\n'
+            '[groups]\n# context_sources = ["old"]\ncontext_sources = ["f"]  # its context sources\n')
 
     def test_a_value_is_replaced_and_its_comment_kept(self):
-        got = config.set_key(self.TEXT, "policies", "default", "b")
-        self.assertIn('default = "b"   # the policy # a new gatherer gets', got)
-        got = config.set_key(got, "pollers", "default", [])
-        self.assertIn('# default = ["old"]\ndefault = []', got)
-        self.assertIn("# its pollers", got)
+        got = config.set_key(self.TEXT, "context", "policy", "b")
+        self.assertIn('policy = "b"   # the policy # a new group gets', got)
+        got = config.set_key(got, "groups", "context_sources", [])
+        self.assertIn('# context_sources = ["old"]\ncontext_sources = []', got)
+        self.assertIn("# its context sources", got)
         cfg = tomllib.loads(got)
-        self.assertEqual((cfg["policies"]["default"], cfg["pollers"]["default"], cfg["policies"]["llm"]["model"]),
+        self.assertEqual((cfg["context"]["policy"], cfg["groups"]["context_sources"], cfg["context"]["model"]["model"]),
                          ("b", [], "x/y"))
 
     def test_a_missing_key_or_section_is_added(self):
         got = config.set_key(self.TEXT, "context.model", "api_base", 'http://h "q"')
-        got = config.set_key(got, "cli", "gatherer", "work")
+        got = config.set_key(got, "start", "group", "work")
         cfg = tomllib.loads(got)
-        self.assertEqual((cfg["policies"]["llm"]["api_base"], cfg["cli"]["gatherer"]), ('http://h "q"', "work"))
+        self.assertEqual((cfg["context"]["model"]["api_base"], cfg["start"]["group"]), ('http://h "q"', "work"))
 
 
 class SettingsTest(SettingsBase):
@@ -80,7 +80,7 @@ class SettingsTest(SettingsBase):
         got = config.set_defaults(before["version"], pollers=[], group=".")
         self.assertEqual((got["pollers"]["default"], got["cli"]["gatherer"]), ([], "."))
         self.assertEqual(len(got["text"].splitlines()), len(before["text"].splitlines()) + 3)  # [cli] and its key added
-        self.assertIn("# the pollers a new gatherer gets", got["text"])
+        self.assertIn("# the context sources a new group has on", got["text"])
         for bad in ({"policy": "nope"}, {"pollers": ["nope"]}, {"group": "a b"}):
             with self.assertRaises(config.BadSetting):                  # not one ag takes
                 config.set_defaults(got["version"], **bad)

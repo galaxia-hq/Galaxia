@@ -40,16 +40,17 @@ sys.exit(7)
 def decoys(top: str) -> dict:
     """Another ag in every place one may be found: an `ag` on the PATH (bin/), a checkout of one (checkout/: its `ag`
     and `harness_kit` packages, `galaxia.cli` saying it ran), and the modules it gives an agent's Python
-    (checkout/ag/cli/pylib: agapps)."""
+    (checkout/galaxia/cli/pylib: agapps)."""
     bin_dir, checkout = os.path.join(top, "bin"), os.path.join(top, "checkout")
-    pylib = os.path.join(checkout, "ag", "cli", "pylib")
+    pylib = os.path.join(checkout, "galaxia", "cli", "pylib")
     for folder in (bin_dir, pylib, os.path.join(checkout, "harness_kit")):
         os.makedirs(folder)
-    with open(os.path.join(bin_dir, "ag"), "w") as fh:
+    with open(os.path.join(bin_dir, launch.COMMAND), "w") as fh:          # another `galaxia` on the PATH
         fh.write(DECOY)
-    os.chmod(os.path.join(bin_dir, "ag"), 0o755)
+    os.chmod(os.path.join(bin_dir, launch.COMMAND), 0o755)
     for path, text in (("ag/__init__.py", ""), ("galaxia/cli/__init__.py", ""), ("galaxia/cli/__main__.py", DECOY_MAIN),
                        ("galaxia/cli/main.py", DECOY_MAIN), ("harness_kit/__init__.py", ""), ("galaxia/cli/pylib/agapps.py", "")):
+        os.makedirs(os.path.dirname(os.path.join(checkout, path)), exist_ok=True)
         with open(os.path.join(checkout, path), "w") as fh:
             fh.write(text)
     return {"bin": bin_dir, "checkout": checkout, "pylib": pylib, "log": os.path.join(top, "decoy.log")}
@@ -98,8 +99,8 @@ class OwnAgTest(OwnAgBase):
         self.assertIsNotNone(found)
         self.assertTrue(os.path.isfile(os.path.join(found["package"], "cli", "main.py")))
         self.assertNotEqual(os.path.realpath(found["package"]),
-                            os.path.realpath(os.path.join(self.decoy["checkout"], "ag")))
-        self.assertIn(found["distribution"], importlib.metadata.packages_distributions()["ag"])     # "galaxia"
+                            os.path.realpath(os.path.join(self.decoy["checkout"], "galaxia")))
+        self.assertIn(found["distribution"], importlib.metadata.packages_distributions()["galaxia"])
         self.assertEqual(found["version"], importlib.metadata.version(found["distribution"]))
 
     def test_the_daemon_runs_the_context_code_on_this_python_not_the_path_s(self):
@@ -127,12 +128,12 @@ class OwnAgTest(OwnAgBase):
         env = sessions.agent_env()
         folder = env["PATH"].split(os.pathsep)[0]
         self.assertEqual(folder, own.agent_bin_folder())
-        self.assertEqual(os.listdir(folder), ["ag"])
-        self.assertEqual(shutil.which("ag", path=env["PATH"]), os.path.join(folder, "ag"))
+        self.assertEqual(os.listdir(folder), [launch.COMMAND])                 # `galaxia`, Galaxia's one command
+        self.assertEqual(shutil.which(launch.COMMAND, path=env["PATH"]), os.path.join(folder, launch.COMMAND))
         self.assertEqual(env["PATH"].split(os.pathsep)[1:], os.environ["PATH"].split(os.pathsep))
-        ours = os.path.realpath(launch.own_ag()["package"]) == os.path.realpath(os.path.join(ROOT, "ag"))
+        ours = os.path.realpath(launch.own_ag()["package"]) == os.path.realpath(os.path.join(ROOT, "galaxia"))
         self.assertEqual(env["PYTHONPATH"], os.pathsep.join([ROOT, self.mine] if ours else [self.mine]))
-        done = subprocess.run(["sh", "-c", "ag --help"], capture_output=True, text=True, timeout=60,
+        done = subprocess.run(["sh", "-c", f"{launch.COMMAND} --help"], capture_output=True, text=True, timeout=60,
                               cwd=self.decoy["checkout"], env=env)
         self.assertEqual((done.returncode, done.stdout), (0, self.usage()), done.stderr)
         self.assertEqual(self.decoy_ran(), "")
@@ -150,7 +151,7 @@ class OwnAgTest(OwnAgBase):
         self.assertTrue(launch._another_ag(self.decoy["pylib"], package))
 
     def test_its_script_is_written_again_where_it_is_not_this_python_s(self):
-        path = os.path.join(launch.ag_folder(), "ag")
+        path = os.path.join(launch.ag_folder(), launch.COMMAND)
         with open(path, "w") as fh:
             fh.write("#!/bin/sh\nexec /another/python -m galaxia.cli \"$@\"\n")
         launch.agent_env()

@@ -53,7 +53,7 @@ class ConfigTest(CallsBase):
         got = self.api.config()
         self.assertEqual(got, config.read())
         self.assertEqual((got["exists"], got["llm"], got["policies"]),
-                         (True, {"model": "x/y", "api_base": "", "key_env": "K"}, {"default": "p", "available": ["p"]}))
+                         (True, {"model": "x/y", "api_base": "", "key_env": "K"}, {"default": "p", "available": ["p", "proactive_context_manager"]}))   # the built-in by name
 
     def test_a_file_that_does_not_parse_says_why(self):
         self.config_file("[policies\n")
@@ -169,7 +169,7 @@ class CallsOverTheServerTest(SettingsBase):
                              (403, {"error": "no such provider: nope"}))          # (refused: ag would not set it)
         self.assertFalse(self.read()["exists"])
         self.assertEqual(self.call("config.defaults", {"version": self.read()["version"], "group": "w"}),
-                         (403, {"error": "there is no config.toml yet. Set the model first or run ag once."}))
+                         (403, {"error": "there is no config.toml yet. Set the model first, or start Galaxia once."}))
         _, got = self.call("config.model", {"model": "claude-code/sonnet"})
         self.assertEqual(self.call("config.defaults", {"version": got["version"], "group": "a b"}),
                          (400, {"error": "a gatherer name can only contain letters, digits, '.', '_' and '-' "

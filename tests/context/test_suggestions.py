@@ -26,6 +26,7 @@ from galaxia.agents.harnesses.claude import adaptor as claude  # noqa: E402
 from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
 from galaxia.agents.context.calls.ag_clients import AgClients  # noqa: E402
 from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
+from joined import joined  # noqa: E402
 from channels import ch  # noqa: E402
 from test_core import PREAMBLE, SMALL, Recording, ScriptedLLM, conversation, user  # noqa: E402
 import codex_items  # noqa: E402
@@ -35,7 +36,7 @@ SUGGEST = {"role": "user", "content": [{"type": "text", "text": "[SUGGESTION MOD
 
 
 def tables(path):
-    conn = sqlite3.connect(path)
+    conn = joined(path)
     try:
         return {t: conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
                 for t in ("events", "_reads", "_read_items", "_made_items", "_builds", "_boundaries")}

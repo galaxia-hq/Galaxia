@@ -181,7 +181,7 @@ class Plan(Home):
     def test_dry_run_writes_nothing_codex_reads(self):
         path = self.codex_config(GEMINI)
         before = self.read(path)
-        code, out, err = self.run_ag("--dry-run", "--gatherer", "demo", "codex", "exec", "hi")
+        code, out, err = self.run_ag("--dry-run", "--group", "demo", "codex", "exec", "hi")
         self.assertEqual(code, 0, err)
         self.assertIn(f'model_providers.gemini.base_url="http://127.0.0.1:4013/h/demo{config_part(self.codex_home)}/l/244800/v1"', out)
         self.assertIn("model_auto_compact_token_limit=1000000000000000", out)
@@ -191,7 +191,7 @@ class Plan(Home):
         with open(os.path.join(self.home, "config.toml")) as fh:                       # ag's own, in its home
             text = fh.read()
         self.assertIn("[harnesses.codex]", text)
-        self.assertIn("[context.policies.proactive_context_manager]", text)                              # beside the catalog           # ag's own, in its home
+        self.assertIn("[context]", text)                                       # beside the context's settings
 
 
 class Lifecycle(Home):

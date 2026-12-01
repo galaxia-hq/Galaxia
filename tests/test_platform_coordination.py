@@ -138,7 +138,7 @@ class InstructionsTest(unittest.TestCase):
     def test_its_instructions_are_a_file_the_homes_own_copy_first(self):
         import tempfile
         from galaxia.core import home
-        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(home, "GALAXIA", tmp):
+        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.multiple(home, HOME=tmp, GALAXIA=tmp):
             with open(scopes.INSTRUCTIONS) as fh:
                 self.assertIn("{over}", fh.read())
             self.assertIn('You are a coordinator agent, over "g"', scopes.instructions("g"))
@@ -988,7 +988,7 @@ class AvatarTest(unittest.TestCase):
         from application_layer.server import avatars
         from galaxia.core import home
         self.assertNotIn("roles/manager", avatars.pictures())                    # never given out at random
-        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(home, "GALAXIA", tmp):
+        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.multiple(home, HOME=tmp, GALAXIA=tmp):
             got = avatars.assign({"gatherers": [{"name": "g", "agents": [
                 {"channel": f"c{i}", "status": "idle", "created": i} for i in range(40)] + [
                 {"channel": "boss", "status": "idle", "created": 99, "role": sessions.COORDINATOR}]}]})

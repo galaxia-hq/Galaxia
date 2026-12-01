@@ -17,6 +17,7 @@ except ImportError:
     web = None
 
 from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
+from joined import joined  # noqa: E402
 
 if web is not None:
     from galaxia.agents.harnesses.codex import hook as codex_ag  # noqa: E402
@@ -68,7 +69,7 @@ class ProxyTest(unittest.IsolatedAsyncioTestCase):
 
     def failures(self):
         """Each call_failed recorded: (its read, the status, why), in order -- each on the read it was for."""
-        conn = sqlite3.connect(os.path.join(self.home, "log.db"))
+        conn = joined(os.path.join(self.home, "log.db"))
         try:
             rows = conn.execute("SELECT e.p_read_id, e.payload_json FROM events e JOIN event_types t USING (event_type_id) "
                                 "WHERE t.name = 'call_failed' ORDER BY e.row_id").fetchall()

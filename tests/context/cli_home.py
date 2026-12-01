@@ -1,6 +1,8 @@
 """What the tests of ag (tests/context/test_cli.py, test_*_launch.py) share: a context
 manager home, a codex home and a pi agent directory of their own -- never the
-real ones, which may already install this clone -- and ag run in-process."""
+real ones, which may already install this clone -- and ag's command run in-process (galaxia/cli/main.py's
+`run_here`: a harness's launch in this terminal, ag's own as before step 21; `galaxia <harness>` starts an agent through
+the platform and attaches to it instead)."""
 
 import contextlib
 import io
@@ -31,5 +33,5 @@ class Home(unittest.TestCase):
     def run_ag(self, *argv):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = main.main(list(argv))
+            code = main.run_here(list(argv))
         return code, out.getvalue(), err.getvalue()

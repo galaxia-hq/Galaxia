@@ -150,7 +150,7 @@ class GathererTest(HomeBase):
     def test_a_gatherer_config_is_made_from_the_defaults_the_first_time(self):
         cfg = self.h.group("demo")
         self.assertEqual(cfg.path, os.path.join(self.root, "groups", "demo.toml"))
-        self.assertEqual((cfg.policy, cfg.pollers, cfg.options), ("proactive_context_manager", ["file_changes"], {}))
+        self.assertEqual((cfg.policy, cfg.context_sources, cfg.options), ("proactive_context_manager", ["file_activity"], {}))
         with open(cfg.path, "a") as fh:
             fh.write("min_context_tokens = 7\n")                          # under [options]
         self.assertEqual(self.h.group("demo").options, {"min_context_tokens": 7})
@@ -201,7 +201,7 @@ class CliTest(HomeBase):
             self.assertEqual(cli(["new", "demo", "--policy", "proactive_context_manager"]), 0)
             self.assertEqual(cli(["new", "demo"]), 1)                          # exists
             self.assertEqual(cli(["new", "x", "--policy", "nope"]), 1)
-            self.assertEqual(cli(["new", "y", "--poller", "nope"]), 1)
+            self.assertEqual(cli(["new", "y", "--poller", "nope"]), 0)   # a context source's name: not checked here
         out = StringIO()
         with redirect_stdout(out):
             self.assertEqual(cli(["show", "demo"]), 0)

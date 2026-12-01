@@ -519,9 +519,8 @@ class RealServerTest(ProxyBase):
     async def asyncSetUp(self):
         await super().asyncSetUp()
         from files_source import FilesChanged                  # a file's change told: the app's source (step 20)
-        self.saved_home = os.environ.get("GALAXIA_HOME")
-        os.environ["GALAXIA_HOME"] = self.tmp.name             # the servers' Galaxia home: the source's record in it
-        self.source = FilesChanged(self.tmp.name)
+        self.saved_home = os.environ.get("GALAXIA_HOME")      # (one home since step 21: the servers' and the
+        self.source = FilesChanged(self.home)                  # source's record in it, the context side's own)
         await self.start(codex_ag.CodexHook(log=self.log))
 
     async def asyncTearDown(self):
@@ -579,7 +578,7 @@ class RealServerTest(ProxyBase):
         self.assertEqual(sent2[at[0] + 1:], [agent("ok", 7), user("again?", 8)])   # where it was stored
         self.assertNotIn("what is in a.py?", json.dumps(sent1[:-1]))           # each thread its own history
         self.assertEqual(self.channels("demo"), {"th1", "th2", None})         # one database; the change pooled
-        self.assertFalse(os.path.exists(self.database("th1")))
+        self.assertFalse(os.path.exists(os.path.join(self.home, "groups", "th1.toml")))   # no group of a thread's
 
     async def test_threads_in_other_directories_hear_only_of_their_own_files(self):
         dirs = [os.path.join(self.tmp.name, d) for d in ("repo_a", "repo_b")]
@@ -622,7 +621,7 @@ class RealServerTest(ProxyBase):
         self.assertEqual(sent[-1]["role"], "developer")
         self.assertTrue(sent[-1]["content"][0]["text"].startswith("File a.py was changed on disk"))
         self.assertEqual(self.channels("real"), {"real", None})              # the channel is the thread id too
-        with open(os.path.join(self.home, "logs", "groups", "real", "server.log")) as fh:
+        with open(os.path.join(self.home, "agents", "logs", "groups", "real", "server.log")) as fh:
             self.assertIn("events in", fh.read())                           # the server's log
 
 

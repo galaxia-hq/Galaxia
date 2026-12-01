@@ -201,14 +201,18 @@ class ContextManagerTest(unittest.TestCase):
                 if tok.type == tokenize.NAME or (tok.type == tokenize.STRING and not docs):
                     self.assertNotIn("channel", tok.string.lower(), f"{rel(path)}:{tok.start[0]}")
 
-    def test_the_catalog_names_the_policies_by_class_path_and_the_pollers_alone(self):
+    def test_the_settings_name_the_built_in_policy_and_the_context_sources_by_name_alone(self):
+        """Step 21 (3.11): a built-in policy is named, never a class path -- the catalog ([context.policies]) is the
+        user's own policies' -- and a new group's context sources are names; no pollers."""
         import tomllib
         from galaxia.agents.context.home import TEMPLATE
+        from galaxia.agents.context.settings.context import BUILT_IN
         cfg = tomllib.loads(TEMPLATE)
-        for name, entry in cfg["policies"]["available"].items():
+        self.assertEqual(set(cfg) & {"policies", "pollers", "cli", "platform"}, set())
+        self.assertIn(cfg["context"]["policy"], BUILT_IN)
+        for name, entry in (cfg["context"].get("policies") or {}).items():
             self.assertTrue(entry["class"].startswith("galaxia.agents.context.policies."), f"policies.{name}: {entry['class']}")
-        for name, entry in cfg["pollers"]["available"].items():
-            self.assertEqual(entry, {}, f"pollers.{name}: a name alone (step 20)")
+        self.assertTrue(all(isinstance(n, str) for n in cfg["groups"]["context_sources"]))
 
 
 class SidesTest(unittest.TestCase):
@@ -459,7 +463,8 @@ class LaunchTest(unittest.TestCase):
             for level, module in imports_of(path):
                 top = module.split(".")[0]
                 self.assertNotIn(top, HARNESS_SIDE + AG_SIDE, f"{rel(path)} imports {module}")   # found, or run
-                if top == "galaxia" and not module.startswith("galaxia.agents.context.settings"):   # (its config.toml
+                if top == "galaxia" and not module.startswith(("galaxia.agents.context.settings",   # (its config.toml
+                                                                      "galaxia.core")):    # the home's paths: core's
                     self.assertIn(module, ("galaxia.agents", "galaxia.agents.harnesses",            # read by the settings
                                            "galaxia.agents.harnesses.launching"), rel(path))     # alone: step 20c)
             self.assertNotRegex(open(path, encoding="utf-8").read(), r"integrations[./]harnesses", rel(path))
@@ -468,7 +473,7 @@ class LaunchTest(unittest.TestCase):
         import tomllib
         from galaxia.cli import config
         from galaxia.agents import harnesses
-        entries = tomllib.loads(config.template())["cli"]["harnesses"]
+        entries = tomllib.loads(config.template())["harnesses"]
         self.assertEqual(sorted(entries), sorted(HARNESSES))
         for harness, entry in entries.items():
             self.assertFalse(set(entry) & {"launcher", "adaptor", "class"}, harness)    # its class: by its name

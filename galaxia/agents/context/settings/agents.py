@@ -134,9 +134,10 @@ def _table(cfg: Any, key: str) -> Dict[str, Any]:
     return cast(Dict[str, Any], t) if isinstance(t, dict) else {}
 
 
-def view(path: str, env: Dict[str, str]) -> Dict[str, Any]:
+def view(path: str, env: Dict[str, str], sources: Sequence[str] = ()) -> Dict[str, Any]:
     """The settings as the page shows them: the file's text and `version`, and what it says, read -- `error` when it
-    does not parse; `env`, the variables that override the model's settings in the file. `exists` is False before ag
+    does not parse; `env`, the variables that override the model's settings in the file; `sources`, the context sources
+    there are (AgentAPI's wire names them as it named the pollers: `pollers` available). `exists` is False before ag
     first ran here."""
     source = files.text(path)
     out: Dict[str, Any] = {"path": path, "exists": source is not None, "text": source or "",
@@ -153,9 +154,9 @@ def view(path: str, env: Dict[str, str]) -> Dict[str, Any]:
     from .context import BUILT_IN
     out["policies"] = {"default": str(ctx.get("policy") or ""),
                        "available": sorted(set(BUILT_IN) | set(_table(ctx, "policies")))}
-    sources: Any = groups.get("context_sources")         # (AgentAPI's wire names them as the pollers were: its words)
-    out["pollers"] = {"default": [str(p) for p in cast(List[Any], sources)] if isinstance(sources, list) else [],
-                      "available": []}
+    on: Any = groups.get("context_sources")
+    out["pollers"] = {"default": [str(p) for p in cast(List[Any], on)] if isinstance(on, list) else [],
+                      "available": sorted(sources)}
     start_ = _table(cfg, "start")
     out["cli"] = {"gatherer": str(start_.get("group") or ""),
                   "harnesses": {name: {k: v for k, v in cast(Dict[str, Any], entry).items()
@@ -175,11 +176,12 @@ def _write(path: str, source: str, at: str) -> None:
 
 
 def set_defaults(path: str, at: str, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
-                 group: Optional[str] = None) -> None:
-    """[context] policy, [groups] context_sources, [start] group: each given set, the rest of the file kept."""
+                 group: Optional[str] = None, sources: Optional[Sequence[str]] = None) -> None:
+    """[context] policy, [groups] context_sources, [start] group: each given set, the rest of the file kept. A context
+    source not among `sources` (those there are; None: not checked) is refused, as an unknown poller was."""
     source = files.text(path)
     if source is None:
-        raise ConfigError("there is no config.toml yet. Set the model first or run ag once.")
+        raise ConfigError("there is no config.toml yet. Set the model first, or start Galaxia once.")
     now = view(path, {})
     source = now["text"]
     if policy is not None:
@@ -187,6 +189,10 @@ def set_defaults(path: str, at: str, policy: Optional[str] = None, pollers: Opti
             raise BadSetting(f"no policy {policy!r}: the built-in ones, or [context.policies]")
         source = set_key(source, "context", "policy", policy)
     if pollers is not None:                              # (AgentAPI's `pollers`: a new group's context sources)
+        unknown = [p for p in pollers if sources is not None and p not in sources]
+        if unknown:
+            raise BadSetting(f"no context source {', '.join(unknown)}: the ones there are, "
+                             f"{', '.join(sorted(sources or ())) or 'none'}")
         source = set_key(source, "groups", "context_sources", list(pollers))
     if group is not None:
         group = group.strip()

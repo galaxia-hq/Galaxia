@@ -351,7 +351,8 @@ class GathererTest(unittest.TestCase):
         conn = joined(paths.db_path("g"))
         try:
             for c in ("c1", "c2", "c3"):
-                ids = [e for (e,) in conn.execute("SELECT event_id FROM events WHERE p_channel = ?", (c,))]
+                ids = [e for (e,) in conn.execute("SELECT event_id FROM events WHERE p_channel = ? AND event_id NOT LIKE "
+                                                  "'group:%'", (c,))]          # (its `group` record apart)
                 self.assertEqual(len(ids), len(set(ids)))                        # each event once
                 self.assertEqual(len(ids), 9 + 5 + 5)           # 5 turns' messages but the last answer; 5 notes; 5 answers' parts
         finally:

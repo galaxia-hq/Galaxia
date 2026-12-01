@@ -252,7 +252,7 @@ class ProxyTest(unittest.IsolatedAsyncioTestCase):
         self.tmp.cleanup()
 
     def reads(self):
-        conn = sqlite3.connect(os.path.join(self.home, "log.db"))
+        conn = joined(os.path.join(self.home, "log.db"))
         try:
             return conn.execute("SELECT est_tokens, real_tokens FROM _reads ORDER BY read_id").fetchall()
         finally:

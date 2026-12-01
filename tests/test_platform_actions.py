@@ -84,7 +84,7 @@ class ActionsTest(HomeBase):
         os.makedirs(gone)
         said = io.StringIO()
         from galaxia.core import home
-        with unittest.mock.patch.object(home, "HOME", gone), unittest.mock.patch.object(actions, "AGAIN_SECONDS", 0.05), \
+        with unittest.mock.patch.multiple(home, HOME=gone, GALAXIA=gone), unittest.mock.patch.object(actions, "AGAIN_SECONDS", 0.05), \
                 redirect_stderr(said):
             started = time.time()
             threading.Timer(0.2, lambda: os.rmdir(gone)).start()

@@ -136,7 +136,7 @@ def load() -> Dict[str, Any]:
     start, harnesses = agent_settings.cli(p)     # ConfigError: not TOML, [cli] not a table, its harnesses not tables
     taken = sorted(set(harnesses) & set(RESERVED))
     if taken:
-        raise ConfigError(f"{p}: [cli.harnesses.{taken[0]}]: {', '.join(taken)} is ag's own command "
+        raise ConfigError(f"{p}: [harnesses.{taken[0]}]: {', '.join(taken)} is ag's own command "
                           f"({', '.join(RESERVED)}); name the harness otherwise")
     from galaxia.agents.harnesses.launching import LaunchError, check_entry
     for name, section in harnesses.items():

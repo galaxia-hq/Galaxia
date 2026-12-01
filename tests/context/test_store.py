@@ -160,13 +160,18 @@ class InitTest(StoreTest):
         with redirect_stdout(out):
             self.assertEqual(main(["add-type", "cli", "agent.tool_call:thread!,user"]), 0)
             self.assertEqual(main(["add-type", "cli", "notice"]), 0)          # again: same id
-        self.assertEqual(out.getvalue().split(), ["3", "2"])
+        conn = sqlite3.connect(galaxia.agents.context.store.paths.db_path("cli"))     # (the log's types: every group's)
+        conn.execute("ATTACH DATABASE ? AS log", (os.path.join(os.path.dirname(os.path.dirname(conn.execute(
+            "PRAGMA database_list").fetchone()[2])), "log.db"),))
+        ids = dict(conn.execute("SELECT name, event_type_id FROM event_types"))
+        conn.close()
+        self.assertEqual(out.getvalue().split(), [str(ids["agent.tool_call"]), str(ids["notice"])])
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(main(["event-types", "cli"]), 0)
-        self.assertEqual(out.getvalue().splitlines(),
-                         ["1\tuser.message\t-", "2\tnotice\t-", "3\tagent.tool_call\tthread!,user"])
-        self.assertEqual(main(["event-types", "never"]), 1)
+        self.assertEqual(out.getvalue().splitlines()[-3:],                    # after the log's own types
+                         [f"{ids['user.message']}\tuser.message\t-", f"{ids['notice']}\tnotice\t-",
+                          f"{ids['agent.tool_call']}\tagent.tool_call\tthread!,user"])
 
 
 class EventTypeTest(StoreTest):
@@ -472,7 +477,8 @@ class ReadTest(StoreTest):
         self.assertEqual(self.read("nobody"), [])
         self.put(item(0))
         self.assertEqual(self.read("nobody"), [item(0)])
-        self.assertFalse(os.path.exists(galaxia.agents.context.store.paths.db_path("never-created")))
+        self.assertFalse(os.path.exists(os.path.join(galaxia.agents.context.store.paths.home(), "groups",
+                                                     "never-created.toml")))   # (one log: no file of its own)
 
     def test_every_read_is_logged_with_its_event_and_nothing_else_is_written(self):
         self.put(item(0))

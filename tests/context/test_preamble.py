@@ -127,7 +127,7 @@ class CodexProxyTest(unittest.IsolatedAsyncioTestCase):
                                       json={"model": "m", "instructions": "You are codex.", "tools": tools,
                                             "input": [DEV, user("q", 1)], "stream": True})
         await resp.read()
-        conn = sqlite3.connect(os.path.join(self.home, "log.db"))
+        conn = joined(os.path.join(self.home, "log.db"))
         try:
             names = [r[0] for r in conn.execute("SELECT name FROM _preambles ORDER BY preamble_id")]
             per_read = conn.execute("SELECT preamble_json FROM _reads").fetchone()[0]

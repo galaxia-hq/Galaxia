@@ -256,10 +256,15 @@ def watch_processes(found: Dict[Tuple[str, str], tuple]) -> None:
 
 
 def files() -> dict:
-    """What the fallback compares: the call log's folder (a new file changes its time). The databases are not: the log
-    service's feed tells of every event, the context side's of every other write (since step 21, the home's databases
-    are the log and the context side's, every group's)."""
-    return {None: _stat(home.llm_log_dir())}
+    """What the fallback compares: the call log's folder (a new file changes its time), and the home's two databases,
+    each with its -wal: the log (log.db) and the context side's (agents/context.db), every group's since step 21 --
+    the log service's feed tells of every event, the context side's of every other write, and this finds what neither
+    told (the context server restarting, or none running: a write the context side's feed could not tell), within
+    FALLBACK_SECONDS. A change of a database rings every group ("" here: hub.ring's None)."""
+    seen = {None: _stat(home.llm_log_dir())}
+    for db in (home.home_db(), home.context_db(home.HOME)):
+        seen[db] = (_stat(db), _stat(db + "-wal"))
+    return seen
 
 
 class Fallback:
@@ -279,7 +284,7 @@ class Fallback:
                 if name is None:
                     self.hub.ring(None, None, "llm")
                 else:
-                    self.hub.ring(name, what="file")
+                    self.hub.ring(None, what="file")          # (a database: which group's, it does not say)
         self.last = now
 
     def check_records(self) -> None:
