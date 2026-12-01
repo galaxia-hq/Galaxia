@@ -3782,6 +3782,84 @@ As built (step 20c, phase 4: no dicts past the store -- landing 2, the runtime's
   refusing as asked. An old process, the new tree swapped in under it, launches every harness as before the swap and
   imports every module of galaxia/agents it had not loaded.
 
+As built (step 20c, phase 4: no dicts past the store -- landing 3, state, the runtime and the edges; the coordinator's role record):
+
+- *The reducer's events typed*: tail.py reads the log's events as the model's Event -- its row, type, at, agent,
+  payload, text, and of its properties `read_id`, `answer_id` and `hand_back` (one shared, read-only NO_PROPERTIES
+  where it has none of them) -- and the reducer steps on them; the clock's tick (`tick`) and the facts a read gives it
+  (`row_facts`) are Events of no row. Event is a slots dataclass, not frozen: frozen, its per-field
+  `object.__setattr__` made the live copy's 800,000 events a quarter slower to make (0.79 -> 1.00 s), slots 0.78 s.
+- *The runtime's row given to `as_read` as a Listed* (the store's Agent and what the runtime holds of it now): the
+  view keeps each record's Listed beside it (status.py's `with_states` takes {agent: Listed}, `with_state` its
+  `listed`); the recorded runs' and test_state_step's rows made Listed (tests/session_rows.py's `listed`).
+- *The runtime*: what an agent asks and the answer typed at AgentAPI's edge (the model's ask.py: Asked -- its id,
+  kind, harness, when, its call, whether its turn goes on, a dialog's title, question and options, and the view's
+  description of it, which its harness reads its keys from -- and Choice, what the page gave and a menu's `pick`);
+  answers.py, the runner and the registry take them (the wire still the ask's id and a choice as JSON). A model job
+  is the model's Job (job.py; AgentAPI's `job` its `to_dict`, the same keys). The supervisor's listings are held.py's
+  Listing (its name, pid, state, when it started, and its labels: kind, session, screen, since, where its stdout was
+  read to, a headless agent's way). The headless driver's process is one Protocol (headless.py's Process: its pid,
+  stdin, stdout, poll, wait, terminate, kill) for a Popen with pipes and the supervisor's HeldProc; the held
+  terminal's `bind` returns itself (Self), so a runner's terminal is a Terminal either way.
+- *pyright*: state/ strict (the Memory's nested records -- calls, asks, tasks, queue, session, turn -- still dicts, the
+  snapshot's JSON, read through typed locals); runtime/, context/, api/local/ and service.py standard, each in
+  `[tool.pyright]` and its reason in pyproject.toml's `[tool.galaxia.types.standard]` (tests/test_types.py: a part
+  checked is strict or says why). Strict on them would be, at this landing: runtime 398 errors, context ~490, api/local
+  81 (most of them the view's untyped reads it answers), service.py ~130 -- the runtime's from the harnesses' and the
+  supervisor's JSON, read where they are used.
+- *Dict-field reads* (concepts.md Appendix C's 13 keys, outside tests), origin/main 2d3cad86 -> now: state 38 -> 29
+  (the records' payloads, as the hook and the harness's record wrote them, and the Memory's records), runtime 7 -> 1,
+  api/local 3 -> 2, context 6 -> 6 (its sockets' JSON), model 13 -> 14 (Asked made of the view's description).
+- *The coordinator's role record, a race* (test_platform_groups' coordinator over everything, failing 3 in 12 alone on
+  origin/main, and once in its suite run): a coordinator's start puts its role record in from a thread of its own
+  (`_mark_roles`, "before its first call"), and the platform, as it starts one over several groups, sets its scope at
+  once (folders/coordinators.py's `start`, then `follow`, then AgentAPI's `set_scope`), which puts it in again. Each
+  read the scopes, compared with what was last put in (`marked`) and wrote, with no lock between: the start's thread,
+  having read the scopes before `set_scope` set them (`reads: []`), wrote after `set_scope`'s record (`reads: [a, b]`)
+  -- the channel's latest role record read no group. A user hits it starting a coordinator over everything, or over a
+  folder of several groups, from the Sidebar (the start's thread asks the platform for the groups' titles over the
+  socket as it builds its record, which widens the window): the coordinator agent's role and its scope are right (the
+  store's, which its reach, `ag actors` and the Sidebar read), but its policy shows it none of the groups it
+  coordinates -- its first model call, if it comes in the window, built without their requests -- until the watches'
+  next look (`_run`, every 3 s, writes the record again: with no watches, never), and its context keeps notes of its
+  reads changing back and forth. Fixed at the cause: `_mark_roles` runs one at a time (`marking`), its read of the
+  scopes, its comparison and its write of one moment. tests/test_platform_groups.py's
+  `test_a_coordinator_s_role_record_says_its_scope_whichever_marks_it_last` holds the start's thread after its read
+  of the scopes while `set_scope` runs, and fails without the fix; the flaky test passed 30 of 30 alone with it.
+- *The same as before*, old (origin/main 2d3cad86) against new, on a new read-only copy of the live home (539 agents,
+  800,000 events): every agent's status (closed 519, idle 20), its reach and coordinators, GET /api/home but its path,
+  what changed in the home after a write (12 parts), Chat's view of the 40 sessions and their first pages: identical.
+  The Python suite 1,969 (three new) as on origin/main -- WatchTest (FSEvents in the tool's sandbox), and the load's
+  flakes, TerminalTest and runtime_runners' CloseTest, passing alone; origin/main's run had the race's failure
+  besides --; ag_tests 1,285 OK, the TypeScript plugins' 52 OK, Chat's backend 35 OK.
+- *Measured*, old then new, alternating: the reducer 5.8 / 6.3 / 6.0 / 6.1 -> 5.7 / 5.5 / 5.9 / 5.9 us an event, a
+  replay of the copy's log 4.35 / 4.70 / 4.10 / 4.39 -> 3.88 / 5.28 / 4.26 / 4.18 us of CPU an event (its wall time
+  sqlite's reads: 3-9 us); the listing and its wire for 539 agents 0.50 -> 0.49 / 0.50 ms; the home read, warm, median
+  of five, 12.8 / 4.6 -> 8.3 / 3.7 s, its CPU 3.90 / 2.88 -> 3.49 / 2.67 s; an agent's start to a usable pane, median
+  of ten a run, 14.4 / 18.9 / 19.9 -> 9.2 / 19.3 / 16.5 ms; Chat's view of the 40 sessions 19.9 -> 20.6 s.
+- *Live update*: `galaxia restart --agents --context --hooks --web`, no page reload (AgentAPI 6: its wire as before).
+  Rehearsed as landing 2's: in the window the old service started an agent and a coordinator agent, their terminals
+  echoing; the restart (1.29 s) kept the supervisor and the agent's process, its terminal echoing and resized; the
+  sessions, the agents' reach and the Sidebar's home the same; a page's stream told of a new agent in 0.04-0.09 s; the
+  edit guard by its old path refusing as asked. An old process, the new tree swapped in under it, launches every
+  harness as before the swap and imports every module of galaxia/agents it had not loaded (the new model/ask.py and
+  model/job.py among them).
+- *Not done: the rest of phase 4*, each a landing as these (the plan above, what is left of it):
+  - agent_records' answers typed (its replies, the answers given, what the user typed, the reads withdrawn, what Esc
+    took back), and view/ into `[tool.pyright]`, standard (38 errors at this landing: Optional narrowing, a JSON
+    object read as one);
+  - the home read on read models: the records `agents_of` and home_index.py's `_agent` make (a dict a channel, some of
+    its keys there only sometimes: `since`, `holder`, `watch`), filled by `with_started` and `with_states`, as the
+    store's typed records, the wire dict made once at the end -- field for field, a key's absence kept; the view's SQL
+    (`agents_of`, `has_conversation`, `process_of`, `names_of`, `app_records`) the store's with it. The home read's
+    time the measure. Then view/ strict.
+  - the Memory's nested records (calls, asks, tasks, queue, session, turn) dataclasses, a snapshot's JSON unchanged:
+    `Memory.copy`'s shallow copies and `dict(c, done=True)` steps written for them (the reducer's 6 us an event: phase
+    2 found `dataclasses.replace` 50% slower).
+  - strict on runtime/, context/, api/local/ and service.py: the harnesses' answers (`headless_event`,
+    `answer_keys`'s dicts) and the supervisor's and the context sources' JSON read into types where they come in.
+  - api/ outside local/ (calls, client, wire, loopback, callbacks) and harnesses/ into `[tool.pyright]`.
+
 #### Step 21: ag's code into the agent layer, the plan
 
 Decided by the user on 2026-11-30, part of step 21's release. The agreed layout (19b) has the context server, the
