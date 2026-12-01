@@ -209,7 +209,7 @@ class TableTest(SessionsBase):
     def test_a_new_session_is_a_row(self):
         made = self.s.create("g", self.work)
         conn = sqlite3.connect(platform_home.agent_database())                                    # its own
-        rows = conn.execute("SELECT session_id, gatherer, harness, cwd, permission_mode, turns, status FROM sessions").fetchall()
+        rows = conn.execute("SELECT session_id, group_name, harness, cwd, permission_mode, turns, status FROM sessions").fetchall()
         conn.close()
         self.assertEqual(rows, [(made.id, "g", "claude", self.work, "auto", 0, "stopped")])
         self.assertEqual(stored()[0]["session_id"], made.id)
@@ -1403,7 +1403,7 @@ class DiscardTest(SessionsBase):
     def actor_rows(self):
         conn = sqlite3.connect(application_store.path())
         try:
-            return {t: sorted(conn.execute(f"SELECT gatherer, channel FROM {t}").fetchall()) for t in ACTOR_TABLES}
+            return {t: sorted(conn.execute(f"SELECT group_name, channel FROM {t}").fetchall()) for t in ACTOR_TABLES}
         finally:
             conn.close()
 

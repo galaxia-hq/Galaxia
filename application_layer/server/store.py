@@ -11,7 +11,7 @@ becomes of its rows when what they name changes, as the agent layer tells the ap
                                         so are they), or a function of its own
     an actor is discarded               a table with `actor` loses its rows
 
-and `tidy`, run after any of those has changed it. A table that names a group (a `gatherer` column) must say what a
+and `tidy`, run after any of those has changed it. A table that names a group (a `group_name` column) must say what a
 merge does to it: there is no default, so one added later is decided, not forgotten.
 
 A table is made when it is first written to (`write`, `transaction`), not before: seen.py tells "never kept" by its
@@ -40,7 +40,7 @@ SCHEMA_VERSION = 1
 MIGRATIONS: Dict[int, Callable[[sqlite3.Connection], None]] = {}
 
 MOVE, DROP = "move", "drop"
-GROUP_COLUMN = re.compile(r"[(,]\s*gatherer\s+\w")       # a table's `gatherer` column, in its CREATE TABLE
+GROUP_COLUMN = re.compile(r"[(,]\s*group_name\s+\w")     # a table's `group_name` column, in its CREATE TABLE
 Merged = Union[str, Callable[[sqlite3.Connection, str, str], None]]
 
 
@@ -62,7 +62,7 @@ TABLES: Dict[str, Table] = {}
 
 def table(name: str, *statements: str, actor: Optional[str] = None, merged: Optional[Merged] = None, on_move=None,
           tidy=None) -> Table:
-    """The table `name` declared (module doc) -> it. ValueError for one naming a group (a `gatherer` column) that does
+    """The table `name` declared (module doc) -> it. ValueError for one naming a group (a `group_name` column) that does
     not say what a merge does to it."""
     if not statements or name not in statements[0]:
         raise ValueError(f"{name}: its CREATE TABLE first")
@@ -202,7 +202,7 @@ def move_actors(conn: sqlite3.Connection, gatherer: str, to: str, actors: Sequen
         if t.on_move:
             t.on_move(conn, gatherer, to, actors)
         elif t.actor:
-            conn.execute(f"UPDATE {t.name} SET gatherer = ? WHERE gatherer = ? AND {t.actor} IN ({marks})",
+            conn.execute(f"UPDATE {t.name} SET group_name = ? WHERE group_name = ? AND {t.actor} IN ({marks})",
                          (to, gatherer, *actors))
         else:
             continue
@@ -215,9 +215,9 @@ def merge_group(conn: sqlite3.Connection, gatherer: str, to: str) -> None:
     changed = []
     for t in _present(conn):
         if t.merged == MOVE:
-            conn.execute(f"UPDATE {t.name} SET gatherer = ? WHERE gatherer = ?", (to, gatherer))
+            conn.execute(f"UPDATE {t.name} SET group_name = ? WHERE group_name = ?", (to, gatherer))
         elif t.merged == DROP:
-            conn.execute(f"DELETE FROM {t.name} WHERE gatherer = ?", (gatherer,))
+            conn.execute(f"DELETE FROM {t.name} WHERE group_name = ?", (gatherer,))
         elif callable(t.merged):
             t.merged(conn, gatherer, to)
         else:
@@ -231,6 +231,6 @@ def discard_actor(conn: sqlite3.Connection, gatherer: str, actor: str) -> None:
     changed = []
     for t in _present(conn):
         if t.actor:
-            conn.execute(f"DELETE FROM {t.name} WHERE gatherer = ? AND {t.actor} = ?", (gatherer, actor))
+            conn.execute(f"DELETE FROM {t.name} WHERE group_name = ? AND {t.actor} = ?", (gatherer, actor))
             changed.append(t)
     _tidy(conn, changed, gatherer)

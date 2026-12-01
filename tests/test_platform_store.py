@@ -54,14 +54,14 @@ class StoreBase(unittest.TestCase):
 
     def rows(self, table, *columns):
         with store.reading() as conn:
-            return sorted(conn.execute(f"SELECT {', '.join(columns or ('gatherer',))} FROM {table}"))
+            return sorted(conn.execute(f"SELECT {', '.join(columns or ('group_name',))} FROM {table}"))
 
     def put(self, table, **row):
         with store.transaction(table) as conn:
             conn.execute(f"INSERT INTO {table} ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", tuple(row.values()))
 
     def session(self, sid, gatherer):
-        self.put("sessions", session_id=sid, gatherer=gatherer, harness="claude", cwd="/", permission_mode="auto",
+        self.put("sessions", session_id=sid, group_name=gatherer, harness="claude", cwd="/", permission_mode="auto",
                  created_at="2026-01-01", status="stopped")
 
     def branch(self, sid, gatherer):
@@ -92,7 +92,7 @@ class DeclaredTest(StoreBase):
 
     def test_a_table_naming_a_group_says_what_a_merge_does_to_it(self):
         with self.assertRaisesRegex(ValueError, "names a group"):
-            store.table("t_unsaid", "CREATE TABLE IF NOT EXISTS t_unsaid (gatherer TEXT NOT NULL, x TEXT)")
+            store.table("t_unsaid", "CREATE TABLE IF NOT EXISTS t_unsaid (group_name TEXT NOT NULL, x TEXT)")
         self.assertNotIn("t_unsaid", store.TABLES)
         try:                                              # a name with "gatherer" in it is no column of one
             store.table("t_gatherer_like", "CREATE TABLE IF NOT EXISTS t_gatherer_like (id INTEGER, name TEXT)")
@@ -164,7 +164,7 @@ class FollowTest(StoreBase):
         with store.transaction() as conn:
             store.move_actors(conn, "a", "b", ["c1", "app:notes"])
         # an agent's row keeps the group it was started in: its group now is the log's record (the store's groups.py)
-        self.assertEqual(self.rows("sessions", "gatherer", "session_id"), [("a", "c1"), ("a", "c2")])
+        self.assertEqual(self.rows("sessions", "group_name", "session_id"), [("a", "c1"), ("a", "c2")])
         self.assertEqual(self.rows("branches", "gatherer", "session_id"), [("a", "c1"), ("a", "c2")])   # not read
 
     def test_a_group_merged_into_another_is_followed_as_each_table_says(self):
@@ -173,11 +173,11 @@ class FollowTest(StoreBase):
         old_branch_rows("projects", gatherer="a", path="/p", remote=None, added=1)
         old_branch_rows("projects", gatherer="a", path="/q", remote=None, added=1)
         old_branch_rows("projects", gatherer="b", path="/p", remote="kept", added=2)
-        self.put("watches", gatherer="a", watcher="w", target="c1", created=0)
+        self.put("watches", group_name="a", watcher="w", target="c1", created=0)
         with store.transaction() as conn:
             store.merge_group(conn, "a", "b")
         self.assertEqual(self.rows("sessions"), [("b",)])                          # an actor's rows: the group's now
-        self.assertEqual((self.rows("branches"), self.rows("projects", "gatherer", "path", "remote")),   # left as
+        self.assertEqual((self.rows("branches", "gatherer"), self.rows("projects", "gatherer", "path", "remote")),   # left as
                          ([("a",)], [("a", "/p", None), ("a", "/q", None), ("b", "/p", "kept")]))    # they were
         self.assertEqual(self.rows("watches"), [("a",)])  # a watch follows its actors itself (coordination's watches.py)
 
@@ -186,7 +186,7 @@ class FollowTest(StoreBase):
         self.branch("c1", "a")
         with store.transaction() as conn:
             store.discard_actor(conn, "a", "c1")
-        self.assertEqual((self.rows("sessions"), self.rows("branches")), ([], [("a",)]))
+        self.assertEqual((self.rows("sessions"), self.rows("branches", "gatherer")), ([], [("a",)]))
 
 
 class LockedTest(StoreBase):

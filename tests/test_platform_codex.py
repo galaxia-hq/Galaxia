@@ -131,7 +131,7 @@ class CreateTest(CodexBase):
         os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         conn.execute("DROP TABLE IF EXISTS sessions")       # setUp's, made new
-        conn.execute("CREATE TABLE sessions (session_id TEXT PRIMARY KEY, gatherer TEXT NOT NULL, harness TEXT NOT NULL, "
+        conn.execute("CREATE TABLE sessions (session_id TEXT PRIMARY KEY, group_name TEXT NOT NULL, harness TEXT NOT NULL, "
                      "cwd TEXT NOT NULL, permission_mode TEXT NOT NULL, created_at TEXT NOT NULL, turns INTEGER NOT NULL "
                      "DEFAULT 0, status TEXT NOT NULL, last_error TEXT)")
         conn.execute("INSERT INTO sessions VALUES ('old', 'g', 'claude', '/', 'auto', '2026-01-01', 1, 'stopped', NULL)")

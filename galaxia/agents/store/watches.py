@@ -2,7 +2,7 @@
 watch, typed in and out (the model's Watch):
 
     id            its number
-    gatherer      the group it was asked in: the watched actor's (followed as the actor moves: coordination's
+    group_name    the group it was asked in: the watched actor's (followed as the actor moves: coordination's
                   `_regrouped`; it is no group's row to move with a merge, so a merge leaves it)
     watcher       who asked: an actor, or a coordinator agent
     target        whom it watches
@@ -22,7 +22,7 @@ from . import db
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS watches (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    gatherer     TEXT NOT NULL,
+    group_name   TEXT NOT NULL,
     watcher      TEXT NOT NULL,
     target       TEXT NOT NULL,
     note         TEXT NOT NULL DEFAULT '',
@@ -36,11 +36,11 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS watches (
 db.table("watches", SCHEMA, merged=db.STAY)
 
 #: A watch's fields as the table names them, apart from its own names (the model's)
-COLUMNS = {"group": "gatherer"}
+COLUMNS = {"group": "group_name"}
 
 
 def _watch(r: sqlite3.Row) -> Watch:
-    return Watch(id=r["id"], group=r["gatherer"], watcher=r["watcher"], target=r["target"], note=r["note"] or "",
+    return Watch(id=r["id"], group=r["group_name"], watcher=r["watcher"], target=r["target"], note=r["note"] or "",
                  created=r["created"], seen_running=bool(r["seen_running"]), fired=r["fired"] or 0.0,
                  outcome=r["outcome"])
 
@@ -54,7 +54,7 @@ def add(group: str, watcher: str, target: str, note: str = "", seen_running: boo
     """A new watch, waiting -> its number."""
     conn = _db()
     try:
-        return int(conn.execute("INSERT INTO watches (gatherer, watcher, target, note, created, seen_running) "
+        return int(conn.execute("INSERT INTO watches (group_name, watcher, target, note, created, seen_running) "
                             "VALUES (?, ?, ?, ?, ?, ?)",
                             (group, watcher, target, note, time.time() if created is None else created,
                              int(seen_running))).lastrowid or 0)
@@ -92,7 +92,7 @@ def mark(n: int, **values: Any) -> None:
     if not values:
         return
     names = {COLUMNS.get(k, k): (int(v) if k == "seen_running" else v) for k, v in values.items()}
-    unknown = set(names) - {"gatherer", "seen_running", "fired", "outcome", "note"}
+    unknown = set(names) - {"group_name", "seen_running", "fired", "outcome", "note"}
     if unknown:
         raise ValueError(f"no such field of a watch: {', '.join(sorted(unknown))}")
     conn = _db()

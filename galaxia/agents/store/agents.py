@@ -2,23 +2,18 @@
 agent, typed in and out (the model's Agent; the runtime's sessions.py says what each field means and does):
 
     session_id       the agent's id                        harness, cwd, permission_mode, model, harness_id, started_as
-    gatherer         the group it was STARTED IN (Agent.started_in): its group is the log's record (groups.py), this
+    group_name       the group it was STARTED IN (Agent.started_in): its group is the log's record (groups.py), this
                      only until it has one -- a move is a new record, never a change of this row; a merge renames it,
                      the group it names being gone
     created_at, turns, status, last_error, kept, ended     what the runtime last did with it
     role             the agent layer's own role of it: "coordinator", or NULL (a row from before the platform kept an
                      app's own agents kept that app's in it, as JSON: read as none -- roles.py's `kept`)
-    app, app_instance   NOT THE AGENT LAYER'S (step 20c's phase 5, "Attachments: the platform's"): the app instance an
-                     app started the agent for, as kept before the platform's app host kept it -- never read or
-                     written here; the platform's one adapter reads them once (folders/kept.py's `app_agents`), and
-                     step 21's home move drops them
-    over             NOT THE AGENT LAYER'S: the application's record of the part of its list a coordinator agent is
-                     over, kept in this table where it was until step 21's home move takes it to the application's own
-                     database -- read and written by application_layer/server/folders/kept.py alone; never read or
-                     written here (a coordinator agent's reach is its scope: scopes.py)
 
-Nothing else reads or writes this table (but `over`, `app` and `app_instance`, above): the agent layer asks these
-calls."""
+(Step 21's home move renamed `gatherer` `group_name`, and took the columns the platform's -- `over`, the part of its
+list a coordinator agent is over, and `app`, `app_instance`, the app instance an app started the agent for -- into the
+platform's own database, dropping them here.)
+
+Nothing else reads or writes this table: the agent layer asks these calls."""
 
 import json
 import sqlite3
@@ -34,7 +29,7 @@ from galaxia.core import home
 TABLE = "sessions"
 SCHEMA = """CREATE TABLE IF NOT EXISTS sessions (
     session_id      TEXT PRIMARY KEY,
-    gatherer        TEXT NOT NULL,
+    group_name      TEXT NOT NULL,
     harness         TEXT NOT NULL,
     cwd             TEXT NOT NULL,
     permission_mode TEXT NOT NULL,
@@ -47,18 +42,14 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS sessions (
     started_as      TEXT,
     ended           REAL NOT NULL DEFAULT 0,
     role            TEXT,
-    over            TEXT,
-    harness_id      TEXT,
-    app             TEXT,
-    app_instance    TEXT
+    harness_id      TEXT
 )"""
-COLUMNS = ("session_id", "gatherer", "harness", "cwd", "permission_mode", "created_at", "turns", "status", "last_error",
-           "kept", "model", "started_as", "ended", "role", "harness_id")   # (not `over`, `app`, `app_instance`: module doc)
+COLUMNS = ("session_id", "group_name", "harness", "cwd", "permission_mode", "created_at", "turns", "status",
+           "last_error", "kept", "model", "started_as", "ended", "role", "harness_id")
 ADDED = (("kept", "REAL NOT NULL DEFAULT 0"), ("model", "TEXT"), ("started_as", "TEXT"),
-         ("ended", "REAL NOT NULL DEFAULT 0"), ("role", "TEXT"), ("over", "TEXT"),
-         ("harness_id", "TEXT"), ("app", "TEXT"), ("app_instance", "TEXT"))   # columns a table from before lacks
+         ("ended", "REAL NOT NULL DEFAULT 0"), ("role", "TEXT"), ("harness_id", "TEXT"))   # what one from before lacks
 #: The model's names for the fields the table names otherwise
-NAMES = {"id": "session_id", "started_in": "gatherer"}
+NAMES = {"id": "session_id", "started_in": "group_name"}
 #: What a change may set (`change`): the runtime's facts of what it did, and what an agent is
 CHANGES = {"turns", "status", "last_error", "kept", "model", "ended", "role", "harness_id", "started_as"}
 
@@ -78,7 +69,7 @@ db.table(TABLE, SCHEMA, added=ADDED, on_added=_added, actor="session_id", merged
 
 def _agent(row: sqlite3.Row, recorded: Dict[str, Optional[str]]) -> Agent:
     r: Dict[str, Any] = dict(row)
-    started_in = r["gatherer"]
+    started_in = r["group_name"]
     return Agent(id=r["session_id"], group=groups.group_of(recorded, r["session_id"], r.get("started_as")) or started_in,
                  harness=r["harness"], cwd=r["cwd"], permission_mode=r["permission_mode"], created_at=r["created_at"],
                  turns=r["turns"], status=r["status"], last_error=r["last_error"], kept=r.get("kept") or 0,
@@ -101,7 +92,7 @@ def add(agent: Agent) -> Agent:
     not the agent layer's own (COORDINATOR or None)."""
     if kept(agent.role) != agent.role:
         raise ValueError(f"role {agent.role!r}: an agent layer's own, or none")
-    row = {"session_id": agent.id, "gatherer": agent.started_in or agent.group, "harness": agent.harness,
+    row = {"session_id": agent.id, "group_name": agent.started_in or agent.group, "harness": agent.harness,
            "cwd": agent.cwd, "permission_mode": agent.permission_mode, "created_at": agent.created_at,
            "turns": agent.turns, "status": agent.status, "last_error": agent.last_error, "kept": agent.kept,
            "model": agent.model, "started_as": agent.started_as, "ended": agent.ended, "role": agent.role,

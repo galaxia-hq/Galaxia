@@ -137,7 +137,7 @@ class FakeSideGroupsTest(unittest.TestCase):
         try:
             with conn:
                 conn.execute(agents_table.SCHEMA)
-                conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, "
+                conn.execute("INSERT INTO sessions (session_id, group_name, harness, cwd, permission_mode, created_at, "
                              "status) VALUES (?, 'a', 'claude', '/', 'auto', 'now', 'idle')", (channel,))
         finally:
             conn.close()
@@ -270,7 +270,7 @@ class RealSideTest(unittest.TestCase):
         try:
             with conn:
                 conn.execute(agents_table.SCHEMA)
-                conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, "
+                conn.execute("INSERT INTO sessions (session_id, group_name, harness, cwd, permission_mode, created_at, "
                              "status) VALUES (?, 'a', 'claude', '/', 'auto', 'now', 'idle')", (channel,))
         finally:
             conn.close()
@@ -333,7 +333,7 @@ class RealSideTest(unittest.TestCase):
         conn = sqlite3.connect(store.path())
         with conn:
             conn.execute(agents_table.SCHEMA)
-            conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, status) "
+            conn.execute("INSERT INTO sessions (session_id, group_name, harness, cwd, permission_mode, created_at, status) "
                          "VALUES ('c1', 'a', 'claude', '/', 'auto', 'now', 'idle')")
         conn.close()
         groups.Groups(NoApplication()).move("a", "b", ["c1", "c3"])

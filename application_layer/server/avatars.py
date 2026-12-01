@@ -48,12 +48,12 @@ MOTION = re.compile(rb'data-motion="([^"]*)"')
 CIRCLE = re.compile(rb'<circle cx="32" cy="32" r="32"[^>]*/>')   # the circle of its hue a picture is drawn on (the README)
 FRAME = re.compile(rb'<g data-frame="1">[\s\S]*?</g>')           # a role's picture's badge, in its circle's place
 SCHEMA = """CREATE TABLE IF NOT EXISTS avatars (
-    gatherer TEXT NOT NULL,
-    channel  TEXT NOT NULL,
-    avatar   TEXT NOT NULL,
-    at       TEXT NOT NULL,
-    said     INTEGER,
-    PRIMARY KEY (gatherer, channel)
+    group_name TEXT NOT NULL,
+    channel    TEXT NOT NULL,
+    avatar     TEXT NOT NULL,
+    at         TEXT NOT NULL,
+    said       INTEGER,
+    PRIMARY KEY (group_name, channel)
 )"""
 store.table("avatars", SCHEMA, actor="channel", merged=store.MOVE)
 STYLES = 4                               # the lines a drawn picture says, one of each style (LINES)
@@ -176,7 +176,7 @@ def stored() -> Dict[Tuple[str, str], str]:
 def _rows(conn: sqlite3.Connection) -> List[Tuple[str, str, str, Optional[int]]]:
     """Every row kept, (gatherer, channel, avatar, said), oldest given first: said None for one given before there were
     lines."""
-    return list(conn.execute("SELECT gatherer, channel, avatar, said FROM avatars ORDER BY at"))
+    return list(conn.execute("SELECT group_name, channel, avatar, said FROM avatars ORDER BY at"))
 
 
 def next_said(said: List[int]) -> int:
@@ -247,8 +247,8 @@ def assign(home: dict) -> dict:
                 held.add(pick)
                 told.append(line)
                 given.append((g["name"], a["channel"], pick, at, line))
-            conn.executemany("INSERT INTO avatars (gatherer, channel, avatar, at, said) VALUES (?, ?, ?, ?, ?) "
-                             "ON CONFLICT (gatherer, channel) DO UPDATE SET avatar = excluded.avatar, at = excluded.at, "
+            conn.executemany("INSERT INTO avatars (group_name, channel, avatar, at, said) VALUES (?, ?, ?, ?, ?) "
+                             "ON CONFLICT (group_name, channel) DO UPDATE SET avatar = excluded.avatar, at = excluded.at, "
                              "said = excluded.said", given)
             conn.execute("COMMIT")
         except BaseException:

@@ -32,10 +32,10 @@ REST_CHECK = 10.0               # how often that is looked at
 STOP_WAIT = 10.0                # seconds `close` waits for a look under way to end
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS saved (
-    gatherer TEXT NOT NULL,
-    channel  TEXT NOT NULL,
-    at       TEXT NOT NULL,
-    PRIMARY KEY (gatherer, channel)
+    group_name TEXT NOT NULL,
+    channel    TEXT NOT NULL,
+    at         TEXT NOT NULL,
+    PRIMARY KEY (group_name, channel)
 )"""
 store.table("saved", SCHEMA, actor="channel", merged=store.MOVE)
 
@@ -46,7 +46,7 @@ def stored() -> Dict[str, Dict[str, str]]:
         if conn is None or not store.has(conn, "saved"):
             return {}
         found: Dict[str, Dict[str, str]] = {}
-        for g, c, at in conn.execute("SELECT gatherer, channel, at FROM saved ORDER BY gatherer, at"):
+        for g, c, at in conn.execute("SELECT group_name, channel, at FROM saved ORDER BY group_name, at"):
             found.setdefault(g, {})[c] = at
         return found
 
@@ -57,9 +57,9 @@ def choose(gatherer: str, channel: str, save: bool) -> Dict[str, Dict[str, str]]
         raise ValueError("which actor?")
     with store.transaction("saved") as conn:
         if save:                         # saved again: kept from when it was first
-            conn.execute("INSERT OR IGNORE INTO saved (gatherer, channel, at) VALUES (?, ?, ?)", (gatherer, channel, _now()))
+            conn.execute("INSERT OR IGNORE INTO saved (group_name, channel, at) VALUES (?, ?, ?)", (gatherer, channel, _now()))
         else:
-            conn.execute("DELETE FROM saved WHERE gatherer = ? AND channel = ?", (gatherer, channel))
+            conn.execute("DELETE FROM saved WHERE group_name = ? AND channel = ?", (gatherer, channel))
     return stored()
 
 

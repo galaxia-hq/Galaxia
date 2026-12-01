@@ -29,7 +29,7 @@ class StoreBase(unittest.TestCase):
 
     def rows(self, table, *columns):
         with store.reading() as conn:
-            return sorted(conn.execute(f"SELECT {', '.join(columns or ('gatherer',))} FROM {table}"))
+            return sorted(conn.execute(f"SELECT {', '.join(columns or ('group_name',))} FROM {table}"))
 
 
 #: the one module that makes tables in a database not the application's own: the list's folders' adapter (step 19b,
@@ -57,7 +57,7 @@ class DeclaredTest(StoreBase):
 
     def test_a_table_naming_a_group_says_what_a_merge_does_to_it(self):
         with self.assertRaisesRegex(ValueError, "names a group"):
-            store.table("t_unsaid", "CREATE TABLE IF NOT EXISTS t_unsaid (gatherer TEXT NOT NULL, x TEXT)")
+            store.table("t_unsaid", "CREATE TABLE IF NOT EXISTS t_unsaid (group_name TEXT NOT NULL, x TEXT)")
         self.assertNotIn("t_unsaid", store.TABLES)
 
 
@@ -113,9 +113,9 @@ class FollowTest(StoreBase):
             store.move_actors(conn, "a", "b", ["c1", "app:notes"])
         for table in ("saved", "seen"):
             with self.subTest(table=table):
-                self.assertEqual(self.rows(table, "gatherer", "channel"), [("a", "c2"), ("b", "c1")])
-        self.assertEqual(self.rows("tasked", "gatherer", "channel"), [("b", "app:notes"), ("b", "c1")])   # c2: in none
-        self.assertEqual(self.rows("tasks", "gatherer"), [("b",)])
+                self.assertEqual(self.rows(table, "group_name", "channel"), [("a", "c2"), ("b", "c1")])
+        self.assertEqual(self.rows("tasked", "group_name", "channel"), [("b", "app:notes"), ("b", "c1")])   # c2: in none
+        self.assertEqual(self.rows("tasks", "group_name"), [("b",)])
 
     def test_a_group_merged_into_another_is_followed_as_each_table_says(self):
         saved.choose("a", "c1", True)
@@ -123,7 +123,7 @@ class FollowTest(StoreBase):
         titles.give("a", "Group A")
         titles.give("b", "Group B")
         with store.transaction("tasks_grouped") as conn:
-            conn.execute("INSERT INTO tasks_grouped (gatherer, at) VALUES ('a', 'then')")
+            conn.execute("INSERT INTO tasks_grouped (group_name, at) VALUES ('a', 'then')")
         with store.transaction() as conn:
             store.merge_group(conn, "a", "b")
         self.assertEqual(self.rows("saved"), [("b",)])                               # an actor's rows: the group's now

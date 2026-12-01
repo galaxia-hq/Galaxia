@@ -16,9 +16,9 @@ from . import store
 
 CHOICES = ("hidden", "shown")
 SCHEMA = """CREATE TABLE IF NOT EXISTS hiding (
-    gatherer TEXT PRIMARY KEY,
-    choice   TEXT NOT NULL,
-    at       TEXT NOT NULL
+    group_name TEXT PRIMARY KEY,
+    choice     TEXT NOT NULL,
+    at         TEXT NOT NULL
 )"""
 store.table("hiding", SCHEMA, merged=store.DROP)      # a group merged into another is gone, and so is its choice
 
@@ -28,7 +28,7 @@ def stored() -> Dict[str, str]:
     with store.reading() as conn:
         if conn is None or not store.has(conn, "hiding"):
             return {}
-        return {g: c for g, c in conn.execute("SELECT gatherer, choice FROM hiding ORDER BY gatherer")}
+        return {g: c for g, c in conn.execute("SELECT group_name, choice FROM hiding ORDER BY group_name")}
 
 
 def choose(gatherer: str, choice: str) -> Dict[str, str]:
@@ -39,9 +39,9 @@ def choose(gatherer: str, choice: str) -> Dict[str, str]:
         raise ValueError(f"a choice is one of {', '.join(CHOICES)}, or empty")
     with store.transaction("hiding") as conn:
         if choice:
-            conn.execute("INSERT INTO hiding (gatherer, choice, at) VALUES (?, ?, ?) "
-                         "ON CONFLICT (gatherer) DO UPDATE SET choice = excluded.choice, at = excluded.at",
+            conn.execute("INSERT INTO hiding (group_name, choice, at) VALUES (?, ?, ?) "
+                         "ON CONFLICT (group_name) DO UPDATE SET choice = excluded.choice, at = excluded.at",
                          (gatherer, choice, datetime.now(timezone.utc).isoformat()))
         else:
-            conn.execute("DELETE FROM hiding WHERE gatherer = ?", (gatherer,))
+            conn.execute("DELETE FROM hiding WHERE group_name = ?", (gatherer,))
     return stored()

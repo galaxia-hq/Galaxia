@@ -48,28 +48,28 @@ def app_of(item: str) -> Optional[str]:
 
 SCHEMA = (
     """CREATE TABLE IF NOT EXISTS tasks (
-    id       INTEGER PRIMARY KEY AUTOINCREMENT,
-    gatherer TEXT NOT NULL,
-    name     TEXT NOT NULL,
-    at       TEXT NOT NULL
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_name TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    at         TEXT NOT NULL
 )""",
     """CREATE TABLE IF NOT EXISTS tasked (
-    gatherer TEXT NOT NULL,
-    channel  TEXT NOT NULL,
-    task     INTEGER NOT NULL,
-    at       TEXT NOT NULL,
-    PRIMARY KEY (gatherer, channel)
+    group_name TEXT NOT NULL,
+    channel    TEXT NOT NULL,
+    task       INTEGER NOT NULL,
+    at         TEXT NOT NULL,
+    PRIMARY KEY (group_name, channel)
 )""",
     """CREATE TABLE IF NOT EXISTS tasks_grouped (
-    gatherer TEXT PRIMARY KEY,
-    at       TEXT NOT NULL
+    group_name TEXT PRIMARY KEY,
+    at         TEXT NOT NULL
 )""",
 )
 
 
 def _move(conn: sqlite3.Connection, gatherer: str, to: str, items) -> None:
     """A task of the items that moved group moves with them (groups.py's `move` moves a task whole)."""
-    conn.execute(f"UPDATE tasks SET gatherer = ? WHERE gatherer = ? AND id IN (SELECT task FROM tasked WHERE channel IN "
+    conn.execute(f"UPDATE tasks SET group_name = ? WHERE group_name = ? AND id IN (SELECT task FROM tasked WHERE channel IN "
                  f"({', '.join('?' * len(items))}))", (to, gatherer, *items))
 
 
@@ -98,9 +98,9 @@ def stored() -> Dict[str, dict]:
         if conn is None or not store.has(conn, "tasks"):
             return {}
         found: Dict[str, dict] = {}
-        for tid, g, name in conn.execute("SELECT id, gatherer, name FROM tasks ORDER BY id"):
+        for tid, g, name in conn.execute("SELECT id, group_name, name FROM tasks ORDER BY id"):
             found.setdefault(g, {"tasks": [], "tasked": {}})["tasks"].append({"id": tid, "name": name})
-        for g, c, tid in conn.execute("SELECT gatherer, channel, task FROM tasked ORDER BY at"):
+        for g, c, tid in conn.execute("SELECT group_name, channel, task FROM tasked ORDER BY at"):
             found.setdefault(g, {"tasks": [], "tasked": {}})["tasked"][c] = tid
         return found
 
@@ -113,9 +113,9 @@ def of(gatherer: str) -> dict:
 def tidy(conn: sqlite3.Connection, gatherer: str) -> None:
     """In `conn`'s open transaction: `gatherer`'s tasks left with fewer than two items gone (a task is two or more).
     After any change to `tasked`: here, and by the store (`tasked`'s tidy) after a move, a merge or a discard."""
-    conn.execute("DELETE FROM tasked WHERE gatherer = ? AND task IN (SELECT task FROM tasked WHERE gatherer = ? "
+    conn.execute("DELETE FROM tasked WHERE group_name = ? AND task IN (SELECT task FROM tasked WHERE group_name = ? "
                  "GROUP BY task HAVING count(*) < 2)", (gatherer, gatherer))
-    conn.execute("DELETE FROM tasks WHERE gatherer = ? AND id NOT IN (SELECT task FROM tasked WHERE gatherer = ?)",
+    conn.execute("DELETE FROM tasks WHERE group_name = ? AND id NOT IN (SELECT task FROM tasked WHERE group_name = ?)",
                  (gatherer, gatherer))
 
 
@@ -148,16 +148,16 @@ def add(gatherer: str, to: str, channels: Iterable[str], name: Optional[str] = N
         raise TaskError("which actors or apps? `to`, one, and `items`, those to put in its task")
 
     def do(conn):
-        row = conn.execute("SELECT task FROM tasked WHERE gatherer = ? AND channel = ?", (gatherer, to)).fetchone()
+        row = conn.execute("SELECT task FROM tasked WHERE group_name = ? AND channel = ?", (gatherer, to)).fetchone()
         at = _now()
         if row:
             tid = row[0]
         else:
-            tid = conn.execute("INSERT INTO tasks (gatherer, name, at) VALUES (?, ?, ?)",
+            tid = conn.execute("INSERT INTO tasks (group_name, name, at) VALUES (?, ?, ?)",
                                (gatherer, task_name(name, none=True), at)).lastrowid
             channels.insert(0, to)
-        conn.executemany("INSERT INTO tasked (gatherer, channel, task, at) VALUES (?, ?, ?, ?) "
-                         "ON CONFLICT (gatherer, channel) DO UPDATE SET task = excluded.task, at = excluded.at",
+        conn.executemany("INSERT INTO tasked (group_name, channel, task, at) VALUES (?, ?, ?, ?) "
+                         "ON CONFLICT (group_name, channel) DO UPDATE SET task = excluded.task, at = excluded.at",
                          [(gatherer, c, tid, at) for c in channels])
         return tid
     return _change(gatherer, do)
@@ -168,7 +168,7 @@ def take_out(gatherer: str, channels: Iterable[str]) -> None:
     channels = _channels(channels)
     if not channels:
         raise TaskError("which actors or apps?")
-    _change(gatherer, lambda conn: conn.executemany("DELETE FROM tasked WHERE gatherer = ? AND channel = ?",
+    _change(gatherer, lambda conn: conn.executemany("DELETE FROM tasked WHERE group_name = ? AND channel = ?",
                                                     [(gatherer, c) for c in channels]))
 
 
@@ -178,7 +178,7 @@ def rename(gatherer: str, tid: int, to: str) -> None:
     name = task_name(to, none=True)
 
     def do(conn):
-        if not conn.execute("UPDATE tasks SET name = ? WHERE gatherer = ? AND id = ?", (name, gatherer, tid)).rowcount:
+        if not conn.execute("UPDATE tasks SET name = ? WHERE group_name = ? AND id = ?", (name, gatherer, tid)).rowcount:
             raise TaskError(f"no task {tid} in {gatherer}")
     _change(gatherer, do)
 
@@ -196,7 +196,7 @@ def grouped(gatherer: str) -> bool:
     """Whether the gatherer's items sharing an app were made one task already (`group`)."""
     with store.reading() as conn:
         return conn is not None and store.has(conn, "tasks_grouped") and conn.execute(
-            "SELECT 1 FROM tasks_grouped WHERE gatherer = ?", (gatherer,)).fetchone() is not None
+            "SELECT 1 FROM tasks_grouped WHERE group_name = ?", (gatherer,)).fetchone() is not None
 
 
 def group(gatherer: str, links: Iterable[Iterable[str]]) -> List[int]:
@@ -205,9 +205,9 @@ def group(gatherer: str, links: Iterable[Iterable[str]]) -> List[int]:
     in it -> the tasks made or grown. What was kept before apps were items: an app is in the task of the actors working
     with it, and actors sharing an app in one. Done already: nothing ([])."""
     def do(conn):
-        if conn.execute("SELECT 1 FROM tasks_grouped WHERE gatherer = ?", (gatherer,)).fetchone():
+        if conn.execute("SELECT 1 FROM tasks_grouped WHERE group_name = ?", (gatherer,)).fetchone():
             return []
-        conn.execute("INSERT INTO tasks_grouped (gatherer, at) VALUES (?, ?)", (gatherer, _now()))
+        conn.execute("INSERT INTO tasks_grouped (group_name, at) VALUES (?, ?)", (gatherer, _now()))
         up: Dict[str, str] = {}
 
         def top(x):
@@ -219,7 +219,7 @@ def group(gatherer: str, links: Iterable[Iterable[str]]) -> List[int]:
             x, y = top(x), top(y)
             if x != y:
                 up[y] = x
-        was = dict(conn.execute("SELECT channel, task FROM tasked WHERE gatherer = ?", (gatherer,)))
+        was = dict(conn.execute("SELECT channel, task FROM tasked WHERE group_name = ?", (gatherer,)))
         by_task: Dict[int, List[str]] = {}
         for c, tid in was.items():
             by_task.setdefault(tid, []).append(c)
@@ -236,10 +236,10 @@ def group(gatherer: str, links: Iterable[Iterable[str]]) -> List[int]:
             tids = sorted({was[x] for x in items if x in was})
             if len(items) < 2 or (len(tids) == 1 and all(x in was for x in items)):
                 continue                                    # alone, or one task already
-            tid = tids[0] if tids else conn.execute("INSERT INTO tasks (gatherer, name, at) VALUES (?, '', ?)",
+            tid = tids[0] if tids else conn.execute("INSERT INTO tasks (group_name, name, at) VALUES (?, '', ?)",
                                                     (gatherer, at)).lastrowid
-            conn.executemany("INSERT INTO tasked (gatherer, channel, task, at) VALUES (?, ?, ?, ?) "
-                             "ON CONFLICT (gatherer, channel) DO UPDATE SET task = excluded.task",
+            conn.executemany("INSERT INTO tasked (group_name, channel, task, at) VALUES (?, ?, ?, ?) "
+                             "ON CONFLICT (group_name, channel) DO UPDATE SET task = excluded.task",
                              [(gatherer, x, tid, at) for x in sorted(items)])
             grown.append(tid)
         return grown

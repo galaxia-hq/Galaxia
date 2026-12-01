@@ -212,7 +212,7 @@ class OwnAgentsTest(StartTest):
         from galaxia.agents.store import agents as agents_table, db as agent_db
         conn = agent_db.write(agents_table.TABLE)
         try:
-            conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, status) "
+            conn.execute("INSERT INTO sessions (session_id, group_name, harness, cwd, permission_mode, created_at, status) "
                          "VALUES (?, 'g', 'claude', ?, 'auto', ?, 'stopped')",
                          (channel, self.root, "2026-11-30T00:00:0%d+00:00" % len(channel)))
         finally:

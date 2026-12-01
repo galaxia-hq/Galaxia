@@ -14,9 +14,9 @@ from . import store
 
 TITLE_CHARS = 80
 SCHEMA = """CREATE TABLE IF NOT EXISTS titles (
-    gatherer TEXT PRIMARY KEY,
-    title    TEXT NOT NULL,
-    at       TEXT NOT NULL
+    group_name TEXT PRIMARY KEY,
+    title      TEXT NOT NULL,
+    at         TEXT NOT NULL
 )"""
 store.table("titles", SCHEMA, merged=store.DROP)      # a group merged into another is gone: the other keeps its own name
 
@@ -26,7 +26,7 @@ def stored() -> Dict[str, str]:
     with store.reading() as conn:
         if conn is None or not store.has(conn, "titles"):
             return {}
-        return {g: t for g, t in conn.execute("SELECT gatherer, title FROM titles ORDER BY gatherer")}
+        return {g: t for g, t in conn.execute("SELECT group_name, title FROM titles ORDER BY group_name")}
 
 
 def give(gatherer: str, title: str) -> Dict[str, str]:
@@ -36,9 +36,9 @@ def give(gatherer: str, title: str) -> Dict[str, str]:
     title = " ".join((title or "").split())[:TITLE_CHARS].strip()
     with store.transaction("titles") as conn:
         if title and title != gatherer:
-            conn.execute("INSERT INTO titles (gatherer, title, at) VALUES (?, ?, ?) "
-                         "ON CONFLICT (gatherer) DO UPDATE SET title = excluded.title, at = excluded.at",
+            conn.execute("INSERT INTO titles (group_name, title, at) VALUES (?, ?, ?) "
+                         "ON CONFLICT (group_name) DO UPDATE SET title = excluded.title, at = excluded.at",
                          (gatherer, title, datetime.now(timezone.utc).isoformat()))
         else:
-            conn.execute("DELETE FROM titles WHERE gatherer = ?", (gatherer,))
+            conn.execute("DELETE FROM titles WHERE group_name = ?", (gatherer,))
     return stored()

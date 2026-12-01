@@ -17,11 +17,11 @@ from typing import Dict, List, Optional
 from . import store
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS seen (
-    gatherer TEXT NOT NULL,
-    channel  TEXT NOT NULL,
-    last     REAL NOT NULL,
-    at       TEXT NOT NULL,
-    PRIMARY KEY (gatherer, channel)
+    group_name TEXT NOT NULL,
+    channel    TEXT NOT NULL,
+    last       REAL NOT NULL,
+    at         TEXT NOT NULL,
+    PRIMARY KEY (group_name, channel)
 )"""
 store.table("seen", SCHEMA, actor="channel", merged=store.MOVE)
 
@@ -32,7 +32,7 @@ def stored() -> Optional[Dict[str, Dict[str, float]]]:
         if conn is None or not store.has(conn, "seen"):
             return None
         found: Dict[str, Dict[str, float]] = {}
-        for g, c, last in conn.execute("SELECT gatherer, channel, last FROM seen ORDER BY gatherer, channel"):
+        for g, c, last in conn.execute("SELECT group_name, channel, last FROM seen ORDER BY group_name, channel"):
             found.setdefault(g, {})[c] = last
         return found
 
@@ -50,7 +50,7 @@ def look(looked: List) -> Dict[str, Dict[str, float]]:
     if not rows:
         raise ValueError("which actors?")
     with store.transaction("seen") as conn:
-        conn.executemany("INSERT INTO seen (gatherer, channel, last, at) VALUES (?, ?, ?, ?) "
-                         "ON CONFLICT (gatherer, channel) DO UPDATE SET last = excluded.last, at = excluded.at "
+        conn.executemany("INSERT INTO seen (group_name, channel, last, at) VALUES (?, ?, ?, ?) "
+                         "ON CONFLICT (group_name, channel) DO UPDATE SET last = excluded.last, at = excluded.at "
                          "WHERE excluded.last > seen.last", rows)
     return stored() or {}
