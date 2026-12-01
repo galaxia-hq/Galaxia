@@ -96,8 +96,8 @@ type Ev = AnyEvent | Record<string, never> | null;
 // An app SELECTED, as a click on its row selects it: shown by the page's tab rules (layout.show: its task entered first,
 // where another is shown; ⌘/Ctrl beside the ones shown) -- the page's to do.
 export async function selectApp(gname: string, o: AppItem, ev: Ev = null): Promise<void> {
-  pressedItem(gname, appItem(o.id));
-  await showIt(gname, appItem(o.id), ev);
+  const answered = pressedItem(gname, appItem(o.id));
+  await showIt(gname, appItem(o.id), ev).finally(answered);
 }
 const showIt = (gname: string, item: string, ev: Ev) =>
   sys()
@@ -122,8 +122,8 @@ export async function closeApp(gname: string, o: AppItem): Promise<void> {
 // where it is open, else in a tab of its own; ⌘/Ctrl beside the one shown) -- the page's to do; `focus`, the actor it
 // opens on, shown in it after.
 export async function openTask(gname: string, id: number, focus: string | null = null, ev: Ev = null): Promise<void> {
-  pressedItem(gname, `t${id}`);
-  await showIt(gname, `t${id}`, ev);
+  const answered = pressedItem(gname, `t${id}`);
+  await showIt(gname, `t${id}`, ev).finally(answered);
   if (focus) await showIt(gname, focus, null);
 }
 // "+" on an item's row, a task's (on its first item), and in a task's card: something added to the item's task -- a new
