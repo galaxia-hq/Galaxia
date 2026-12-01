@@ -285,7 +285,7 @@ export interface paths {
     put?: never;
     /**
      * Manage Groups
-     * @description `ag groups` (galaxia/cli/groups.py): the home's groups read, or changed by name, each change said first -- and only
+     * @description `galaxia groups` (galaxia/cli/groups.py): the home's groups read, or changed by name, each change said first -- and only
      *     said, `dry_run` (folders/manage.py) -> {said: [lines], done, ...}.
      */
     post: operations["manage_groups_api_groups_manage_post"];
@@ -785,7 +785,7 @@ export interface paths {
     put?: never;
     /**
      * Actors
-     * @description {actor, ...}: what an actor's `ag actors <op>` asks (the agent layer's coordination; `actor`, its id) -> what it answers; an
+     * @description {actor, ...}: what an actor's `galaxia actors <op>` asks (the agent layer's coordination; `actor`, its id) -> what it answers; an
      *     error's text for the command to print (400).
      *
      *     list {all?}, coordinators, show {ref}, who {path}, send {ref, text, with?} (with: the actors of a conflict, for
@@ -1138,7 +1138,7 @@ export interface paths {
     put?: never;
     /**
      * Apps Agent
-     * @description What `ag apps` lists for an actor: its gatherer's apps, their tools and instructions, and its instances.
+     * @description What `galaxia apps` lists for an actor: its gatherer's apps, their tools and instructions, and its instances.
      */
     post: operations["apps_agent_api_apps_agent_post"];
     delete?: never;
@@ -1221,7 +1221,7 @@ export interface paths {
     put?: never;
     /**
      * Apps Agent Call
-     * @description A tool called by an actor through `ag apps call`: MCP's result, as its MCP server would give it.
+     * @description A tool called by an actor through `galaxia apps call`: MCP's result, as its MCP server would give it.
      */
     post: operations["apps_agent_call_api_apps_agent_call_post"];
     delete?: never;
@@ -1406,7 +1406,7 @@ export interface paths {
     };
     /**
      * Apps Request
-     * @description One request, as its agent's `ag apps` waits on it.
+     * @description One request, as its agent's `galaxia apps` waits on it.
      */
     get: operations["apps_request_api_apps_requests__rid__get"];
     put?: never;
@@ -2691,7 +2691,7 @@ export interface components {
     };
     /**
      * SentMessage
-     * @description A message the actor sent another (files.py's `sent`: `ag actors send`, or a new actor started with it).
+     * @description A message the actor sent another (files.py's `sent`: `galaxia actors send`, or a new actor started with it).
      */
     SentMessage: {
       text: string;
