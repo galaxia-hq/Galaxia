@@ -91,7 +91,7 @@ class HookTest(unittest.TestCase):
             async def stop(self):
                 pass
 
-        self.hook = claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda gatherer: Local()), log=lambda g, l: None,
+        self.hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda gatherer: Local()), log=lambda g, l: None,
                                                    count="off", files="off")
 
     def send(self, messages):

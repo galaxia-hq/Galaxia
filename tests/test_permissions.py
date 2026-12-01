@@ -244,7 +244,7 @@ class HookTest(unittest.TestCase):
 
     def setUp(self):
         self.client = FakeClient()
-        self.hook = claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda gatherer: self.client), log=lambda g, l: None)
+        self.hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda gatherer: self.client), log=lambda g, l: None)
 
     def run_all(self, *requests):
         async def go():

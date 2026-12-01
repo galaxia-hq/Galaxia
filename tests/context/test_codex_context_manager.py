@@ -139,7 +139,7 @@ class HookTest(unittest.TestCase):
 
     def hook(self, answer=None):
         FakeClient.made = []
-        hook = codex_ag.CodexContextManager(ag_clients=AgClients(FakeClient), log=lambda s, l: None)
+        hook = codex_ag.CodexHook(ag_clients=AgClients(FakeClient), log=lambda s, l: None)
         if answer is not None:
             hook.ag_clients.client("t1").answer = answer
             hook.ag_clients.client("demo").answer = answer
@@ -442,7 +442,7 @@ class FakeServerTest(ProxyBase):
         await super().asyncSetUp()
         FakeClient.made = []
         self.dir = os.path.join(self.tmp.name, "log")
-        await self.start(codex_ag.CodexContextManager(ag_clients=AgClients(FakeClient), log=self.log), self.dir)
+        await self.start(codex_ag.CodexHook(ag_clients=AgClients(FakeClient), log=self.log), self.dir)
 
     async def test_the_input_is_the_server_s_and_the_stream_comes_back_unchanged(self):
         items = [DEV, env("/w"), user("q", 1)]
@@ -522,7 +522,7 @@ class RealServerTest(ProxyBase):
         self.saved_home = os.environ.get("GALAXIA_HOME")
         os.environ["GALAXIA_HOME"] = self.tmp.name             # the servers' Galaxia home: the source's record in it
         self.source = FilesChanged(self.tmp.name)
-        await self.start(codex_ag.CodexContextManager(log=self.log))
+        await self.start(codex_ag.CodexHook(log=self.log))
 
     async def asyncTearDown(self):
         try:

@@ -357,7 +357,7 @@ class HookTest(Base):
     """The hook: counted before sending once near the budget, read again when over; counted after."""
 
     def hook(self, server, **options):
-        return codex_ag.CodexContextManager(ag_clients=AgClients(lambda g: server), log=lambda g, l: None, files="off",
+        return codex_ag.CodexHook(ag_clients=AgClients(lambda g: server), log=lambda g, l: None, files="off",
                                             **options)
 
     def server(self, tokens, budget=100000):

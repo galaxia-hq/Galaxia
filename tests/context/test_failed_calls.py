@@ -50,7 +50,7 @@ class ProxyTest(unittest.IsolatedAsyncioTestCase):
         self.hooks = []
 
     async def serve(self, upstream_url):
-        hook = codex_ag.CodexContextManager(log=lambda g, line: None)
+        hook = codex_ag.CodexHook(log=lambda g, line: None)
         client = TestClient(TestServer(hook_server.make_app(upstream_url, hook)))
         await client.start_server()
         self.hooks.append(client)

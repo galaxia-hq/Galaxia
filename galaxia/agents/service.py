@@ -574,11 +574,11 @@ def start_watching(parts) -> None:
     """The agent side `parts` (api/local/parts.py's AgentParts, `build`'s) following ag, where it is live: the
     reader's actions and the runtime's facts kept in the gatherers (actions.py's `keep`), the home's index kept in
     agent.db (home_index.py's `keep`), the runtime's facts of its start and of every session from before facts were
-    kept, an older group's tables made new (migrating.py), the log service's feed of events (feed.py's
+    kept, the log service's feed of events (feed.py's
     LogFollower), ag's doorbell for what is not the events' (Listener), the fallback check (Fallback), the state
     follower each read of the home takes its agents' states from (state/follow.py's Follower: should it not start,
     each read works them out itself) -- and the home's agents read once, now, so a page's first read waits less."""
-    from galaxia.agents.runtime import actions, migrating
+    from galaxia.agents.runtime import actions
     from galaxia.agents.harnesses import registry
     from galaxia.agents.state.follow import Follower
     from galaxia.agents.view import feed
@@ -590,7 +590,6 @@ def start_watching(parts) -> None:
     if parts.sessions is not None:                  # the runtime's facts: those of its start first, and every
         parts.sessions.record_stopped_at_start()    # session's from before facts were kept, once
         parts.sessions.keep_facts_of_all_once()
-    parts.migrating = migrating.start(parts.hub.ring)
     parts.log_follower = feed.LogFollower(parts.hub)
     parts.listener = feed.Listener(parts.hub)
     parts.fallback = feed.Fallback(parts.hub)

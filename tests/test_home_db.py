@@ -319,10 +319,6 @@ class MigrationsTest(unittest.TestCase):
             cli.migrations(quiet=True)
         self.assertEqual(popen.call_args.args[0][1:], ["-m", "galaxia.agents.context.home", "migrate", "a"])
 
-    def test_the_hooks_migration_names_it_once(self):
-        from galaxia.agents.context.calls import migrate
-        with unittest.mock.patch.object(migrate, "home", return_value=self.tmp.name):
-            self.assertEqual(migrate.groups(), ["a"])
 
 if __name__ == "__main__":
     unittest.main()

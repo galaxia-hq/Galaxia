@@ -41,7 +41,7 @@ class HookServer:
     port: int
     pid: int
     upstream: str
-    hook: str                       # the hook it runs, e.g. galaxia.agents.harnesses.codex.hook:CodexContextManager
+    hook: str                       # the hook it runs, e.g. galaxia.agents.harnesses.codex.hook:CodexHook
     log_dir: str = ""
     options: Dict[str, str] = field(default_factory=dict)   # its --option KEY=VALUE, e.g. the adaptor
     trace_root: str = ""            # its --trace-root: every model call traced there (hook_server/trace.py)

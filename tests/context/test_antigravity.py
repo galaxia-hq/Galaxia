@@ -517,7 +517,7 @@ class HookTest(unittest.TestCase):
         def made(gatherer):
             self.clients[gatherer] = FakeClient(gatherer)
             return self.clients[gatherer]
-        self.hook = agy_ag.AntigravityContextManager(ag_clients=AgClients(made), log=lambda g, l: None, files="off",
+        self.hook = agy_ag.AntigravityHook(ag_clients=AgClients(made), log=lambda g, l: None, files="off",
                                                      home=self.home)
         self.hook.sessions = None                         # no record to follow here
 

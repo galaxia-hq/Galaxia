@@ -4,7 +4,7 @@ this on every request Claude Code sends its ANTHROPIC_BASE_URL; its class's laun
 with `method`, `path`, `label`, `headers` and `body` -- and returns the request body with the context
 manager's context as its `messages`, or None to leave the request as it is.
 
-    python -m galaxia.agents.context.hook_server.hook_server --hook galaxia.agents.harnesses.claude.hook:ClaudeContextManager [--option cwd=DIR ...]
+    python -m galaxia.agents.context.hook_server.hook_server --hook galaxia.agents.harnesses.claude.hook:ClaudeHook [--option cwd=DIR ...]
 
 What it decides, Claude Code's own:
 
@@ -72,7 +72,7 @@ tokens); an upstream that cannot count is not asked again.
 What each of the session's tool calls did to files is not this hook's (step 20): the file activity app
 (apps/file_activity/) finds it on disk from the answers and results this hook records, and records it.
 
-Its record (galaxia/agents/context/calls/session_files.py). From each call of a session on, Claude Code's
+Its record (galaxia/agents/harnesses/session_files.py). From each call of a session on, Claude Code's
 own record of it (<its config folder>/projects/<dir>/<session>.jsonl; the folder as the launcher put it in the URL,
 `/c/`) is followed as it is written, and what it says that no call carries -- a message typed while it works, a
 question answered or dismissed in its terminal, Esc, a call given up on, a background task's end -- recorded as events
@@ -572,7 +572,7 @@ def _print(group: str, line: str) -> None:
     print(f"[{group}] {line}", flush=True)
 
 
-class ClaudeContextManager(ProxyHook):
+class ClaudeHook(ProxyHook):
     """The hook: `await hook(request)` -> Claude Code's body with new `messages`, or None.
 
     Args:

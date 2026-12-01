@@ -2,7 +2,7 @@
 put into a gatherer through ag's manager as its server's `insert` puts them -- what a reader (the platform) sees of an
 answer no call has carried back yet. For tests that set one up."""
 from galaxia.agents.context.worker import Server
-from galaxia.agents.context.calls.records import model_call, reply_end, reply_parts
+from galaxia.agents.harnesses.records import model_call, reply_end, reply_parts
 
 STREAMING = "streaming"
 

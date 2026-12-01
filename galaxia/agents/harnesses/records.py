@@ -46,7 +46,7 @@ from galaxia.agents.harnesses.base import Fact, Facts
 from galaxia.agents.model.event_types import (ANSWER_ID, CALL_FAILED, FILE_TOUCHED, HARNESS, HOOK_RECORDS,  # noqa: F401
                                               MODEL_CALL, NAME, READ_ID, RECAP, REPLY_END, REPLY_PART, SESSION_FILE)
 
-from .adaptor import CHANNEL
+from galaxia.agents.model.event_types import CHANNEL
 
 #: Every harness event type a proxy hook records (the catalog's HOOK_RECORDS, and the harness's facts).
 RECORDS = HOOK_RECORDS + tuple(t for t in Facts.ALL if t != NAME)

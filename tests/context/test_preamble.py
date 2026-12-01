@@ -108,7 +108,7 @@ class CodexProxyTest(unittest.IsolatedAsyncioTestCase):
         self.upstream = TestServer(app)
         await self.upstream.start_server()
         self.client = TestClient(TestServer(hook_server.make_app(
-            str(self.upstream.make_url("")).rstrip("/"), codex_ag.CodexContextManager(log=lambda g, line: None))))
+            str(self.upstream.make_url("")).rstrip("/"), codex_ag.CodexHook(log=lambda g, line: None))))
         await self.client.start_server()
 
     async def asyncTearDown(self):

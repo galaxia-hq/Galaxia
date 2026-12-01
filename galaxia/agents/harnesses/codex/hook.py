@@ -5,7 +5,7 @@ request -- anything with `method`, `path`, `label`, `headers` and `body` -- and 
 codex's request body with the context manager's context as its `input`, or None to
 leave the request as it is.
 
-    python -m galaxia.agents.context.hook_server.hook_server --hook galaxia.agents.harnesses.codex.hook:CodexContextManager [--option cwd=DIR ...]
+    python -m galaxia.agents.context.hook_server.hook_server --hook galaxia.agents.harnesses.codex.hook:CodexHook [--option cwd=DIR ...]
 
 What it decides, codex's own:
 
@@ -246,7 +246,7 @@ def _print(group: str, line: str) -> None:
     print(f"[{group}] {line}", flush=True)
 
 
-class CodexContextManager(ProxyHook):
+class CodexHook(ProxyHook):
     """The hook: `await hook(request)` -> codex's body with a new `input`, or None.
 
     Args:

@@ -92,7 +92,7 @@ from galaxia.agents.context.client.ag_client import AgClient
 from galaxia.agents.context.calls.adaptor import CHANNEL, Adaptor
 from galaxia.agents.context.calls.call_ag import call_ag, preamble_of
 from galaxia.agents.context.calls.proxy_hook import ProxyHook
-from galaxia.agents.context.calls.records import derived
+from galaxia.agents.harnesses.records import derived
 from .adaptor import AntigravityAdaptor
 
 
@@ -252,7 +252,7 @@ def _print(group: str, line: str) -> None:
     print(f"[{group}] {line}", flush=True)
 
 
-class AntigravityContextManager(ProxyHook):
+class AntigravityHook(ProxyHook):
     """The hook: `await hook(request)` -> agy's body with new `contents`, or None.
 
     Args:

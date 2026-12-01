@@ -1,4 +1,4 @@
-"""A hook's events sent through its outbox (galaxia/agents/context/calls/records.py's `Outbox`): in the order
+"""A hook's events sent through its outbox (galaxia/agents/harnesses/records.py's `Outbox`): in the order
 sent, per channel and lane; an insert that fails in a way that may pass (the database locked past the server's wait,
 the server starting again) kept and sent again -- the channel's later events behind it -- never lost to it, and no
 caller waits on that; one that would fail again lost at once, holding nothing up."""
@@ -11,8 +11,8 @@ from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from galaxia.agents.context.calls import records  # noqa: E402
-from galaxia.agents.context.calls.records import Outbox  # noqa: E402
+from galaxia.agents.harnesses import records  # noqa: E402
+from galaxia.agents.harnesses.records import Outbox  # noqa: E402
 
 LOCKED = "OperationalError: database is locked"
 
@@ -154,7 +154,7 @@ class HookTest(unittest.IsolatedAsyncioTestCase):
         from test_pending import sse
 
         server = self.Server()
-        hook = claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda g: server), log=lambda g, l: None,
+        hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda g: server), log=lambda g, l: None,
                                               count="off", files="off")
         hook.sessions = None
 

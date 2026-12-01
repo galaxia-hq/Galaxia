@@ -520,7 +520,7 @@ class FakeClient:
 
 class HookTest(unittest.TestCase):
     def run_hook(self, request, client):
-        hook = claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda gatherer: client), log=lambda h, l: None)
+        hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda gatherer: client), log=lambda h, l: None)
         return asyncio.run(hook(request))
 
     def test_messages_are_replaced_and_the_rest_kept(self):
@@ -712,7 +712,7 @@ class RepeatsTest(unittest.TestCase):
         self.hook = self.new_hook()
 
     def new_hook(self):
-        return claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda gatherer: self.client),
+        return claude_ag.ClaudeHook(ag_clients=AgClients(lambda gatherer: self.client),
                                               log=lambda h, line: self.lines.append(line))
 
     def call(self, messages, hook=None):
@@ -1057,7 +1057,7 @@ class GatewayTest(unittest.TestCase):
 
         def roles(model, **opts):
             client = FakeClient()
-            hook = claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda gatherer: client), log=lambda h, l: None, **opts)
+            hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda gatherer: client), log=lambda h, l: None, **opts)
             body = {"model": model, "tools": [{"name": "Bash"}], "messages": sent}
             req = SimpleNamespace(method="POST", path="/v1/messages", label="h",
                                   headers={"X-Claude-Code-Session-Id": "s"}, body=body)
@@ -1069,7 +1069,7 @@ class GatewayTest(unittest.TestCase):
         self.assertIn("system", roles("gemini-3.1-pro-preview", system_messages="keep"))   # forced
         self.assertNotIn("system", roles("claude-opus-5-5", system_messages="user"))
         with self.assertRaises(ValueError):
-            claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda gatherer: FakeClient()), system_messages="x")
+            claude_ag.ClaudeHook(ag_clients=AgClients(lambda gatherer: FakeClient()), system_messages="x")
 
     def test_the_launcher_passes_the_setting_only_when_set(self):
         from galaxia.agents.harnesses.claude import launcher as launch

@@ -109,7 +109,7 @@ def _store(group: str, actors: Sequence[Actor], cwd: str) -> None:
     from galaxia.agents.context.worker import serve
     from galaxia.agents.context.worker.__main__ import server_for
     from galaxia.agents.context.store import paths
-    from galaxia.agents.context.calls import records
+    from galaxia.agents.harnesses import records
 
     from galaxia.agents.context import home as ag_home
     os.makedirs(os.path.join(paths.TRACE_DIR, group))

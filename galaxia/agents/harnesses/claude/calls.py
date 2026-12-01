@@ -8,4 +8,4 @@ class ClaudeCalls(CallsBase):
     """Claude's calls part."""
 
     adaptor = "galaxia.agents.harnesses.claude.adaptor:ClaudeAdaptor"
-    hook = "galaxia.agents.harnesses.claude.hook:ClaudeContextManager"
+    hook = "galaxia.agents.harnesses.claude.hook:ClaudeHook"

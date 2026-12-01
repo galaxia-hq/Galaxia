@@ -13,7 +13,6 @@ The platform's modules, moved here as they were (stage 3):
     merges       the groups merged into another, kept in agent.db
     answers      the keys that answer what a harness asks in its terminal
     actions      the platform's own actions on an agent, kept in its group as events
-    migrating    a group's old tables copied into records, once
     config       ag's settings, its config.toml: read, written, and its model set by `ag model` (from the platform's
                  settings.py, stage 3's untangling)
 

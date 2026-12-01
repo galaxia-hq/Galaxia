@@ -558,12 +558,11 @@ class AgentPartsTest(unittest.TestCase):
 #: folder or tells a file's change: the app does (apps/file_activity/).
 FILES_READ_BY = {"galaxia.utils.files.readings": ("galaxia/agents/view/",), "galaxia.utils.files.who": ("galaxia/agents/view/",),
                  "galaxia.utils.files.shell": ("galaxia/agents/view/", "galaxia/agents/harnesses/")}
-#: Where the agent layer names the app's records: its view (reading them), the store's list of record types, ag's
-#: records' list -- and ag's copy of an older gatherer's `_touches` as records, which step 21's home move folds away.
+#: Where the agent layer names the app's records: its view (reading them), the store's list of record types, and the
+#: hooks' records' list.
 FILE_RECORDS_NAMED_IN = ("galaxia/agents/view/", "galaxia/agents/store/log.py", "galaxia/agents/model/event_types.py",
-                         "galaxia/agents/context/calls/records.py")
-FILES_STILL_MADE = {("galaxia/agents/context/calls/migrate.py", "galaxia.utils.files.touches")}
-AGENT_LAYER_PACKAGES = ("ag", os.path.join("galaxia", "agents"))
+                         "galaxia/agents/harnesses/records.py")
+AGENT_LAYER_PACKAGES = (os.path.join("galaxia", "agents"),)
 
 
 class AgentFilesTest(unittest.TestCase):
@@ -583,7 +582,7 @@ class AgentFilesTest(unittest.TestCase):
                     places = FILES_READ_BY.get(module)
                     if not (places and any(rel.startswith(p) for p in places)):
                         found.add((rel, module))
-        self.assertOnly(found, FILES_STILL_MADE)
+        self.assertOnly(found, set())
 
     def test_no_poller_nor_file_record_is_made_in_the_agent_layer(self):
         found = set()
@@ -601,7 +600,7 @@ class AgentFilesTest(unittest.TestCase):
                         found.add((rel, n.name))
                 if "file_touched" in text and not rel.startswith(FILE_RECORDS_NAMED_IN):
                     found.add((rel, "file_touched"))
-        self.assertOnly(found, {("galaxia/agents/context/calls/migrate.py", "file_touched")})
+        self.assertOnly(found, set())
 
 
 class UtilsTest(unittest.TestCase):

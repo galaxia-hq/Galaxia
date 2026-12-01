@@ -152,7 +152,7 @@ class HookTest(unittest.TestCase):
         return asyncio.run(hook(req))
 
     def hook(self, server):
-        return claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda g: server), log=lambda g, l: None)
+        return claude_ag.ClaudeHook(ag_clients=AgClients(lambda g: server), log=lambda g, l: None)
 
     def test_a_suggestion_gets_the_context_read_only_and_its_message_after_it(self):
         server = Server()

@@ -37,8 +37,8 @@ from galaxia.agents.harnesses.base import HOOK_PATH
 
 from .adaptor import CHANNEL
 from .call_ag import HUNG_UP, READ, call_ag, keep_read, read_of, report_measured
-from .records import Outbox, call_failed, derived, model_call, recap, reply_end, reply_parts, name
-from .session_files import SessionFiles
+from galaxia.agents.harnesses.records import Outbox, call_failed, derived, model_call, recap, reply_end, reply_parts, name
+from galaxia.agents.harnesses.session_files import SessionFiles
 
 
 PROC = "/proc"

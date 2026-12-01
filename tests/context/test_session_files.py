@@ -1,4 +1,4 @@
-"""ag's hook following the harness's own record of each session (galaxia/agents/context/calls/session_files.py):
+"""ag's hook following the harness's own record of each session (galaxia/agents/harnesses/session_files.py):
 what the record says, recorded as events of the session as it is written -- each the same event however often it is
 read -- and the launchers naming the harness's own folder in the hook server's URL, where the hook looks for it."""
 import asyncio
@@ -21,8 +21,8 @@ from galaxia.agents.harnesses.codex import record as codex_rules_record
 from galaxia.agents.harnesses.claude.launcher import base_url  # noqa: E402
 from galaxia.agents.harnesses.hook_servers import config_part  # noqa: E402
 from galaxia.agents.harnesses.codex.launcher import Plan  # noqa: E402
-from galaxia.agents.context.calls import records, session_files  # noqa: E402
-from galaxia.agents.context.calls.session_files import SessionFiles  # noqa: E402
+from galaxia.agents.harnesses import records, session_files  # noqa: E402
+from galaxia.agents.harnesses.session_files import SessionFiles  # noqa: E402
 
 SESSION = "0e1d2c3b-0000-4000-8000-000000000009"
 THREAD = "01a17625-344f-7ce2-8c1e-dd7931e0e2d9"

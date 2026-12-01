@@ -165,7 +165,7 @@ class HookTest(unittest.TestCase):
         return asyncio.run(hook(req))
 
     def hook(self, server):
-        return claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda g: server), log=lambda g, l: None)
+        return claude_ag.ClaudeHook(ag_clients=AgClients(lambda g: server), log=lambda g, l: None)
 
     def test_the_compaction_call_asks_the_gatherer_to_build(self):
         server = Server()

@@ -23,7 +23,6 @@ class AgentParts:
     fallback: Any = None                            # galaxia.agents.view.feed.Fallback, once watching
     follower: Any = None                            # galaxia.agents.state.follow.Follower, once watching: what each
     #                                                 read of the home takes its agents' states from
-    migrating: Any = None                           # an older group's tables being made new, once watching
     keeps_actions: bool = False                     # the reader's actions kept in the gatherers while this serves
     keeps_index: bool = False                       # the home's index kept in agent.db while this serves (home_index.py)
     #: the application's side (model/ports.py's Application), handed in by `build`: what coordination and groups read of

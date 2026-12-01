@@ -8,4 +8,4 @@ class CodexCalls(CallsBase):
     """Codex's calls part."""
 
     adaptor = "galaxia.agents.harnesses.codex.adaptor:CodexAdaptor"
-    hook = "galaxia.agents.harnesses.codex.hook:CodexContextManager"
+    hook = "galaxia.agents.harnesses.codex.hook:CodexHook"

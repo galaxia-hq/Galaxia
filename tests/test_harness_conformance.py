@@ -65,7 +65,7 @@ class ContractTest(unittest.TestCase):
         self.assertIs(registry.harness("claude"), harnesses.HARNESSES["claude"])
         from galaxia.agents.harnesses.claude import adaptor, hook
         self.assertIs(adaptor.HARNESS, harnesses.HARNESSES["claude"])       # the hook's and the adaptor's: the same
-        self.assertIs(hook.ClaudeContextManager.harness, harnesses.HARNESSES["claude"])
+        self.assertIs(hook.ClaudeHook.harness, harnesses.HARNESSES["claude"])
 
     def test_a_harness_of_the_user_s_own_is_named_by_its_settings(self):
         """No register(): the home's settings name it -- `class = "file.py:Class"`, or `file` and `class` -- so every

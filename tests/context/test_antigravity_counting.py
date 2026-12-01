@@ -305,7 +305,7 @@ class HookTest(Base):
     """The hook: counted before sending once near the budget, read again when over; counted after."""
 
     def hook(self, server, **options):
-        hook = agy_ag.AntigravityContextManager(ag_clients=AgClients(lambda g: server), log=lambda g, l: None,
+        hook = agy_ag.AntigravityHook(ag_clients=AgClients(lambda g: server), log=lambda g, l: None,
                                                 files="off", **options)
         hook.sessions = None                              # no record to follow here
         return hook

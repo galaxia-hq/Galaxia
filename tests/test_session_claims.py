@@ -174,7 +174,7 @@ class HookRefusalTest(unittest.TestCase):
             pass
 
     def call(self, client, process):
-        hook = claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda gatherer: client), log=lambda g, l: None)
+        hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda gatherer: client), log=lambda g, l: None)
         req = SimpleNamespace(method="POST", path="/v1/messages", label="g", headers={"X-Claude-Code-Session-Id": "sess"},
                               body={"model": "m", "tools": [{"name": "Bash"}],
                                     "messages": [{"role": "user", "content": [{"type": "text", "text": "hi"}]}]},

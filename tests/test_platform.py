@@ -42,8 +42,7 @@ from scripted import PREAMBLE, ScriptedLLM, agent, conversation, long_turn, user
 from test_platform_store import old_branch_rows  # noqa: E402
 import codex_items  # noqa: E402
 from replies import answered, insert, turn  # noqa: E402
-from galaxia.agents.context.calls import records  # noqa: E402
-from galaxia.agents.context.calls.migrate import shape_of  # noqa: E402
+from galaxia.agents.harnesses import records  # noqa: E402
 
 
 class HomeBase(unittest.TestCase):
@@ -500,23 +499,6 @@ class PartsTest(unittest.TestCase):
                                                   "input": {"content": "x" * (view_parts.TEXT_CHARS + 10)}}]}
         got = view_parts.parts("tool_call", json.dumps(long), None)[0]["input"]["content"]
         self.assertTrue(got.startswith("x" * view_parts.TEXT_CHARS) and got.endswith("(10 more characters)"))
-
-
-class HarnessTest(unittest.TestCase):
-    """Which harness an agent from before its hook recorded its calls ran on, from its events' shape: what copying an
-    older gatherer's tables into records records (migrate.py's `shape_of`)."""
-
-    def test_each_harness_s_events(self):
-        user = {"role": "user", "content": [{"type": "text", "text": "hi"}]}       # pi and Claude Code alike
-        cases = {
-            "codex": [{"type": "message", "role": "user", "content": [{"type": "input_text", "text": "hi"}]}],
-            "claude": [user, {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {}}]}],
-            "pi": [user, {"role": "assistant", "api": "google-generative-ai", "content": [{"type": "toolCall", "name": "read"}]}],
-            "opencode": [{"info": {"role": "user", "sessionID": "ses_1"}, "parts": []}],
-        }
-        for harness, payloads in cases.items():
-            self.assertEqual(shape_of(payloads), harness, harness)
-        self.assertIsNone(shape_of([user]))                 # a lone user message tells nothing
 
 
 def snapshot() -> dict:

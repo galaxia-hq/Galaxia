@@ -83,7 +83,7 @@ class CountTest(unittest.IsolatedAsyncioTestCase):
 
     def hook(self, client, **options):
         options.setdefault("count", "check")                # the check alone: no counting after the call
-        return claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda gatherer: client), log=lambda g, l: None,
+        return claude_ag.ClaudeHook(ag_clients=AgClients(lambda gatherer: client), log=lambda g, l: None,
                                               **options)
 
     async def test_far_under_the_budget_nothing_is_counted(self):

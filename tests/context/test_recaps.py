@@ -65,7 +65,7 @@ class Server:
 class HookTest(unittest.TestCase):
     def setUp(self):
         self.server = Server()
-        self.hook = claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda g: self.server), log=lambda g, l: None,
+        self.hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda g: self.server), log=lambda g, l: None,
                                                    count="off")
 
     def call(self, messages, answer=None, status=200, headers=None):

@@ -8,4 +8,4 @@ class AgyCalls(CallsBase):
     """Agy's calls part."""
 
     adaptor = "galaxia.agents.harnesses.agy.adaptor:AntigravityAdaptor"
-    hook = "galaxia.agents.harnesses.agy.hook:AntigravityContextManager"
+    hook = "galaxia.agents.harnesses.agy.hook:AntigravityHook"

@@ -17,7 +17,7 @@ from galaxia.agents.context.worker.__main__ import server_for  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.model.records import Typed  # noqa: E402
 from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
-from galaxia.agents.context.calls import records  # noqa: E402
+from galaxia.agents.harnesses import records  # noqa: E402
 import chat_backend  # noqa: E402
 from galaxia.agents.model import status as status_words
 from galaxia.agents.store import agent_records

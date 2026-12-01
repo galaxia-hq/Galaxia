@@ -317,7 +317,7 @@ class HookTest(unittest.IsolatedAsyncioTestCase):
                 pass
 
         server = Server()
-        hook = claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda g: server), log=lambda g, l: None)
+        hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda g: server), log=lambda g, l: None)
         req = SimpleNamespace(method="POST", path="/v1/messages", label="g", upstream=str(self.upstream.make_url("")).rstrip("/"),
                               headers={"X-Claude-Code-Session-Id": "s"}, limit=None, state={},
                               body={"model": "m", "system": SYSTEM, "tools": TOOLS, "messages": turn()})
@@ -360,7 +360,7 @@ class HookTest(unittest.IsolatedAsyncioTestCase):
                           {"role": "user", "content": "Thanks."}]
         for _ in range(2):                                     # a hook, then one started again
             server = Server()
-            hook = claude_ag.ClaudeContextManager(ag_clients=AgClients(lambda g: server), log=lambda g, l: None)
+            hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda g: server), log=lambda g, l: None)
             req = SimpleNamespace(method="POST", path="/v1/messages", label="g",
                                   upstream=str(self.upstream.make_url("")).rstrip("/"),
                                   headers={"X-Claude-Code-Session-Id": "s"}, limit=None, state={},
