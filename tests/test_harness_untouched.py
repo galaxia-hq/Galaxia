@@ -218,7 +218,7 @@ TOY = textwrap.dedent(r'''
     s = sessions.Sessions()                                      # started: headless, a turn by the fake ag
     sid = s.create("g", tmp, harness="toy").id
     s.send(sid, "hello")
-    row = lambda: next(x for x in s.list() if x["session_id"] == sid)
+    row = lambda: next(view_agents.session_of(x) for x in s.list() if x.agent.id == sid)
     end = time.time() + 15
     while time.time() < end and not (row()["turns"] == 1 and row()["pid"] is None):
         time.sleep(0.05)

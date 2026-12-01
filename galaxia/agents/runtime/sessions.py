@@ -120,7 +120,7 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
 from galaxia.agents import harnesses
-from galaxia.agents.model.agent import Agent
+from galaxia.agents.model.agent import Agent, Listed
 from galaxia.agents.model import roles
 from galaxia.agents.store import agents
 from galaxia.agents.runtime.errors import NotAtBox, SessionError  # noqa: F401 - the runtime's errors, by these names
@@ -153,10 +153,10 @@ def log_path(session_id: str) -> str:
     return own.agent_log_file(session_id)
 
 
-def stored() -> List[dict]:
-    """The agents the table has, newest first, as AgentAPI's `sessions` gives them (the model's Agent.session()): []
-    when there is none yet."""
-    return [a.session() for a in agents.every()]
+def stored() -> List[Listed]:
+    """The agents the table has, newest first, as the registry lists them but with nothing of the runtime's (`now`
+    None: none runs here): [] when there is none yet."""
+    return [Listed(a) for a in agents.every()]
 
 
 def _has_calls(group: str, session_id: str) -> bool:

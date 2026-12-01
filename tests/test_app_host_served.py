@@ -194,7 +194,7 @@ class StartTest(Hosted):
         self.assertEqual(sorted(crew.starters()), ["scribe"])            # of the apps found, the one that offers one
         with mock.patch.object(app_agents, "_name", lambda *a: None):
             row, made = crew._new_with_app("scribe", "g", self.root, "claude", None, "The paper")
-        self.assertEqual((made["root"], json.loads(row["role"])["app"]), (self.root, "scribe"))
+        self.assertEqual((made["root"], json.loads(row.said_role)["app"]), (self.root, "scribe"))
 
 
 class NativeLinkTest(Hosted):

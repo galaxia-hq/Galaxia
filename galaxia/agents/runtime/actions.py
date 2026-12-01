@@ -34,6 +34,7 @@ from galaxia.core.log import writer
 from galaxia.agents.store import groups as store_groups
 from galaxia.core import home
 from galaxia.agents.model import event_types
+from galaxia.agents.model.agent import Answered
 
 CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT = event_types.CHAT_SENT, event_types.ANSWER_GIVEN, event_types.TERMINAL_INPUT
 ASK_SETTLED = event_types.ASK_SETTLED     # a harness's fact (Facts), kept here for a permission answered here
@@ -123,12 +124,12 @@ def chat_sent(group: str, channel: str, text: str, at: Optional[float] = None, c
                                       **({"cid": cid} if cid else {}))])
 
 
-def answer_given(group: str, channel: str, sent: dict) -> None:
-    """`sent`: the answer as sessions.py's `answer` gives it -- {call, summary, expect, at}."""
-    record(group, channel, [_event(ANSWER_GIVEN, **{k: sent.get(k) for k in ("call", "summary", "expect")})])
+def answer_given(group: str, channel: str, sent: Answered) -> None:
+    """`sent`: the answer as the registry's `answer` gives it."""
+    record(group, channel, [_event(ANSWER_GIVEN, call=sent.call, summary=sent.summary, expect=sent.expect)])
 
 
-def ask_settled(group: Optional[str], channel: str, call: str, summary: Optional[str] = None) -> None:
+def ask_settled(group: Optional[str], channel: str, call: Optional[str], summary: Optional[str] = None) -> None:
     """A permission (`call`, its ask's key) answered here, its dialog seen closed: no longer asked."""
     record(group, channel, [_event(ASK_SETTLED, call=call, how="answered", result=None, by="platform",
                                    summary=summary)])

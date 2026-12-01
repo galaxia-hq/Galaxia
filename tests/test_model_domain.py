@@ -9,6 +9,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.model import agent, group, state  # noqa: E402
+from galaxia.agents.model.agent import Agent  # noqa: E402
 from galaxia.agents.model.state import MEMORY_FIELDS, AgentState, Memory, StatusCode  # noqa: E402
 from galaxia.agents.state import step as reducer  # noqa: E402
 from galaxia.agents.store import agents as kept_agents  # noqa: E402
@@ -21,20 +22,20 @@ KEPT_BEFORE = ("now", "row", "harness", "created", "events", "last_event", "even
 
 
 class AgentIdTest(unittest.TestCase):
-    ROWS = [{"session_id": "c5000000-aaaa", "started_as": None}, {"session_id": "1111-bbbb", "started_as": "thread-9"},
-            {"session_id": "c5111111-cccc", "started_as": None}]
+    ROWS = [Agent(id=i, group="g", harness="claude", cwd="/", permission_mode="auto", created_at="", started_as=s)
+            for i, s in (("c5000000-aaaa", None), ("1111-bbbb", "thread-9"), ("c5111111-cccc", None))]
 
     def test_a_whole_id_or_the_id_started_under_first(self):
-        self.assertEqual(kept_agents.named(self.ROWS, "1111-bbbb")[0]["session_id"], "1111-bbbb")
+        self.assertEqual(kept_agents.named(self.ROWS, "1111-bbbb")[0].id, "1111-bbbb")
         self.assertEqual(kept_agents.named(self.ROWS, "thread-9"), (self.ROWS[1], True))
         self.assertEqual(kept_agents.aliases(self.ROWS), {"thread-9": "1111-bbbb"})
 
     def test_then_a_whole_id_seen_in_the_log_then_a_start_naming_one_alone(self):
         self.assertEqual(kept_agents.named(self.ROWS, "c5", known={"c5"}), (None, True))     # the log's agent c5
         self.assertEqual(kept_agents.named(self.ROWS, "c5"), (None, False))                  # two start with it
-        self.assertEqual(kept_agents.named(self.ROWS, "c50")[0]["session_id"], "c5000000-aaaa")
+        self.assertEqual(kept_agents.named(self.ROWS, "c50")[0].id, "c5000000-aaaa")
         self.assertEqual(kept_agents.named(self.ROWS, "c50", start=False), (None, False))
-        self.assertEqual(kept_agents.named(self.ROWS, "thr")[0]["session_id"], "1111-bbbb")
+        self.assertEqual(kept_agents.named(self.ROWS, "thr")[0].id, "1111-bbbb")
 
 
 class GroupTest(unittest.TestCase):

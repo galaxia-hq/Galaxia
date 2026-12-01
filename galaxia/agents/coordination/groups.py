@@ -62,7 +62,7 @@ from typing import Any, Dict, Iterable, List, Optional
 
 from galaxia.agents.model import roles
 from galaxia.agents.model.ports import AgentsMoved, Application, AppInstance, GroupMade, GroupMerged
-from galaxia.agents.model.agent import Attachment
+from galaxia.agents.model.agent import Agent, Attachment
 from galaxia.agents.store import groups as store_groups
 from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.store import merged as merges
@@ -95,7 +95,7 @@ class GroupError(ValueError):
 def _app_agents(group: str) -> Dict[str, List[str]]:
     """The agents of `gatherer` an app started, by the instance their role names: {instance id: [channel]}."""
     out: Dict[str, List[str]] = {}
-    for s in sessions.stored():
+    for s in (listed.agent.session() for listed in sessions.stored()):   # (an attachment as a role says it: held)
         got = roles.role_of(s)
         if got is not None and s.get("gatherer") == group:
             out.setdefault(got[1], []).append(s["session_id"])
@@ -198,8 +198,8 @@ def _settings_from(group: str, made: str) -> None:
         pass
 
 
-def start_alone(started, group: str, cwd: str, harness: str, permission_mode: str = "auto",
-                model: Optional[str] = None) -> dict:
+def start_alone(started: Any, group: str, cwd: str, harness: str, permission_mode: str = "auto",
+                model: Optional[str] = None) -> Agent:
     """A new actor on its own from its start: a session of `harness` in `cwd` (`started`'s `create`), listed as its group
     of one and run under `gatherer`, a group of the home's -- ag runs every session in one (`launch_group`) -- with its
     `group` record, {group: self:<channel>, under: group, name: ""}, put in before its first call as the
@@ -213,8 +213,8 @@ def start_alone(started, group: str, cwd: str, harness: str, permission_mode: st
         raise GroupError("run `ag home merge` first to have an actor on its own")
     if store_groups.is_alone(group) or group not in store_groups.group_names():
         raise GroupError(f"no group {group!r} to run it under")
-    s = started.create(group, cwd, permission_mode, harness, model, alone=True).session()
-    channel = s["session_id"]
+    made = started.create(group, cwd, permission_mode, harness, model, alone=True)
+    channel = made.id
     event = {"type": GROUP, "id": f"{GROUP}:{channel}:{secrets.token_hex(6)}", "properties": {"channel": channel},
              "payload": {"group": ALONE + channel, "under": group, "name": ""}}
     try:
@@ -222,7 +222,7 @@ def start_alone(started, group: str, cwd: str, harness: str, permission_mode: st
     except (RuntimeError, OSError, ValueError) as exc:
         started.discard(channel)
         raise GroupError(f"ag couldn't record it ({exc}). Nothing was started.") from None
-    return s
+    return made
 
 
 class Groups:
@@ -402,7 +402,7 @@ class Groups:
         _check(group, to)
         if store_groups.is_alone(group) or store_groups.is_alone(to):
             raise GroupError("an actor on its own can only join a group by moving into it")
-        channels = _members(group) | {r["session_id"] for r in sessions.stored() if r.get("gatherer") == group}
+        channels = _members(group) | {r.agent.id for r in sessions.stored() if r.agent.group == group}
         return sorted(channels), self.application.app_instances(group)
 
     def merge_plan(self, group: str, to: str) -> dict:
@@ -470,7 +470,7 @@ class Groups:
             raise GroupError("it is on its own already")
         if channel not in _members(group):
             raise GroupError(f"{group} has no actor {channel}")
-        if any(r.get("session_id") == channel and r.get("role") == sessions.COORDINATOR for r in sessions.stored()):
+        if any(r.agent.id == channel and r.agent.said_role == sessions.COORDINATOR for r in sessions.stored()):
             raise GroupError("the coordinator agent stays with its group")
         items = self.actors(group, [channel])
         if [c for c in items if not c.startswith(APP)] != [channel]:

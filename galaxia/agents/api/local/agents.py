@@ -49,13 +49,14 @@ class AgentsCalls:
         would answer the dialog (its harness's `messages_answer_asks`: codex's): a question its turn waits on (a
         message's keys would pick its options), or the plan it asks whether to take (Enter would take it). None:
         nothing, or a harness whose dialogs a message waits for."""
-        row = next((x for x in self.parts.sessions.list() if x["session_id"] == agent), None)
-        rules = harnesses.get(row.get("harness")) if row is not None else None
-        if row is None or rules is None or not rules.messages_answer_asks or not row.get("terminal"):
+        row = next((x for x in self.parts.sessions.list() if x.agent.id == agent), None)
+        rules = harnesses.get(row.agent.harness) if row is not None else None
+        now = row.now if row is not None else None
+        if row is None or now is None or rules is None or not rules.messages_answer_asks or not now.terminal:
             return None
-        ask = view_status.asking_of(row["gatherer"], agent, row.get("cwd"), self.parts.follower)
-        if ask is None or ask.get("async") or (row.get("since") or 0) > (ask.get("at") or 0) \
-                or (row.get("typed") and row["typed"] >= (ask.get("at") or 0)):
+        ask = view_status.asking_of(row.agent.group, agent, row.agent.cwd, self.parts.follower)
+        if ask is None or ask.get("async") or (now.since or 0) > (ask.get("at") or 0) \
+                or (now.typed and now.typed >= (ask.get("at") or 0)):
             return None                              # answered as it works; or not shown there, or touched since
         return ask
 
@@ -75,14 +76,14 @@ class AgentsCalls:
             if spec.role == COORDINATOR:
                 if self.parts.coordination is None:
                     raise Refused("this platform runs no coordinator agents")
-                row = self.parts.coordination.start(spec.group, spec.cwd or None, spec.harness or None, spec.model,
-                                            alone=spec.alone)
+                made = self.parts.coordination.start(spec.group, spec.cwd or None, spec.harness or None, spec.model,
+                                                     alone=spec.alone)
             elif spec.alone:
-                row = groups.start_alone(started, spec.group, spec.cwd, harness, spec.permission_mode, spec.model)
+                made = groups.start_alone(started, spec.group, spec.cwd, harness, spec.permission_mode, spec.model)
             else:
-                row = started.create(spec.group, spec.cwd, spec.permission_mode, harness, spec.model,
-                                     role=spec.role).session()
-        return Started(agent=row["session_id"], v=self._version())
+                made = started.create(spec.group, spec.cwd, spec.permission_mode, harness, spec.model,
+                                      role=spec.role)
+        return Started(agent=made.id, v=self._version())
 
     def send(self, agent: AgentId, text: str, *, sender: Optional[str] = None, cid: Optional[str] = None,
              group: Optional[str] = None, cols: int = 120, rows: int = 32,
@@ -112,8 +113,8 @@ class AgentsCalls:
                 rules = harnesses.get(held.get("harness"))
                 raise Refused(f"{rules.label if rules else 'It'} is asking a question in the terminal. Answer it there "
                               "or press Esc to stop the turn.")
-            row = started.send(agent, text, cols, rows, fullscreen, cid)
-        return Sent(v=self._version(), queued=bool(row.get("queued")))
+            got = started.send(agent, text, cols, rows, fullscreen, cid)
+        return Sent(v=self._version(), queued=bool(got.now is not None and got.now.queued))
 
     def stop(self, agent: AgentId) -> Version:
         """Its turn cut off, its idle agent ended, or its terminal closed (sessions.py's `stop`)."""
@@ -127,12 +128,12 @@ class AgentsCalls:
         reported), else what its group's records say it asks (`asking_of`: a question, a plan, a permission).
         Refused once that is no longer open. Typed into the platform's terminal for it, with its dialog's keys
         (sessions.py's `answer`)."""
-        row = self.session(agent)
+        row = view_agents.session(self.parts.sessions, agent)
         ask = None
         if ask_id:
-            shown = view_status.shown_ask(row.get("shown"), row.get("harness"))
+            shown = view_status.shown_ask(row.now.shown if row.now is not None else None, row.agent.harness)
             ask = shown if shown and shown["id"] == ask_id else \
-                view_status.asking_of(row["gatherer"], agent, row.get("cwd"), self.parts.follower)
+                view_status.asking_of(row.agent.group, agent, row.agent.cwd, self.parts.follower)
         if not ask or (ask.get("id") or ask.get("call")) != ask_id:
             raise Refused("that question is no longer open")
         with _refused():
@@ -143,8 +144,8 @@ class AgentsCalls:
         """One that never started -- no process of it running, no conversation of it in its group (the view's
         `has_conversation`: an app's notes to an agent it started, which no model call has carried, are none) --
         forgotten: listed nowhere, nothing of it kept (sessions.py's `discard`). Every open page's list is told."""
-        row = self.session(agent)
-        if view_agents.has_conversation(row["gatherer"], agent):       # a history to keep
+        row = view_agents.session(self.parts.sessions, agent).agent
+        if view_agents.has_conversation(row.group, agent):       # a history to keep
             raise Refused("it already has a conversation. Close it instead.")
         with _refused():
             self.parts.sessions.discard(agent)
@@ -184,12 +185,12 @@ class AgentsCalls:
     # -- transitional (module doc) -------------------------------------------------------------------------------------
 
     def sessions(self) -> List[Dict[str, Any]]:
-        """Every session started from the platform, newest first (the view's agents.sessions)."""
-        return view_agents.sessions(self.parts.sessions)
+        """Every session started from the platform, newest first (the view's agents.sessions), as the wire has it."""
+        return [view_agents.session_of(s) for s in view_agents.sessions(self.parts.sessions)]
 
     def session(self, agent: AgentId) -> Dict[str, Any]:
         """The agent's session, as `sessions` lists it (the view's agents.session)."""
-        return view_agents.session(self.parts.sessions, agent)
+        return view_agents.session_of(view_agents.session(self.parts.sessions, agent))
 
     def home_records(self, group: str, agents: Sequence[AgentId]) -> List[Dict[str, Any]]:
         """Those agents of the group as the home lists them (the view's agents.home_records)."""

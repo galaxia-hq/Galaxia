@@ -35,7 +35,7 @@ from galaxia.agents.view import home as view_home
 from galaxia.core.log import writer  # noqa: E402
 from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.store import merged as merges  # noqa: E402
-from galaxia.agents.model.agent import Agent  # noqa: E402
+from galaxia.agents.model.agent import Agent, Listed  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from galaxia.agents.store import agents as agents_table  # noqa: E402
 from replies import insert  # noqa: E402
@@ -44,10 +44,16 @@ from test_platform_store import BRANCH_TABLES  # noqa: E402
 import test_home_db  # noqa: E402
 from galaxia.agents.api import Scope  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.view.agents import session_of  # noqa: E402
 
 REAL_INSERT = actions.insert                                      # GroupsTest's tests have it run here instead
 REAL_PUT = kept.put                                               # and the list's records too
 REFUSED = (FolderError, AgentAPIError, groups.GroupError)         # a change refused: the list's, or the agent layer's
+
+
+def stored():
+    """The agents the store keeps, each as AgentAPI's `session` says it (the wire's: `session_of`)."""
+    return [session_of(x) for x in sessions.stored()]
 
 
 class ListGroups:
@@ -216,7 +222,7 @@ class GroupsTest(unittest.TestCase):
                                        "payload": {"group": gatherer}}])
 
     def over(self, channel):
-        return next((r["gatherer"], kept.overs().get(channel)) for r in sessions.stored() if r["session_id"] == channel)
+        return next((r["gatherer"], kept.overs().get(channel)) for r in stored() if r["session_id"] == channel)
 
     def test_a_folder_s_coordinator_agent_goes_with_it_and_one_over_the_group_stays(self):
         top = folders.make("a", "Work")
@@ -429,7 +435,8 @@ class GroupsTest(unittest.TestCase):
         tasks.add("a", "c1", ["c3"])
         with self.assertRaises(REFUSED):
             self.groups.alone("a", "c1")
-        with unittest.mock.patch.object(groups.sessions, "stored", return_value=[{"session_id": "c3", "role": "coordinator"}]):
+        with unittest.mock.patch.object(groups.sessions, "stored", return_value=[Listed(Agent(
+                id="c3", group="a", harness="claude", cwd="/", permission_mode="auto", created_at="", role="coordinator"))]):
             with self.assertRaises(REFUSED):
                 self.groups.alone("a", "c3")
         with self.assertRaises(REFUSED):
@@ -468,8 +475,8 @@ class GroupsTest(unittest.TestCase):
         call is built with its own context alone, and it is listed on its own from the start."""
         started = self.sessions_here()
         s = groups.start_alone(started, "b", self.tmp.name, "claude")
-        sid = s["session_id"]
-        self.assertEqual((s["gatherer"], s["cwd"], s["harness"]), ("self:" + sid, os.path.abspath(self.tmp.name), "claude"))
+        sid = s.id
+        self.assertEqual((s.group, s.cwd, s.harness), ("self:" + sid, os.path.abspath(self.tmp.name), "claude"))
         [(via, [event])] = self.recorded                                   # one call to ag, as the group it runs under
         self.assertEqual((via, event["properties"]), ("b", {"channel": sid}))
         self.assertEqual(event["payload"], {"group": "self:" + sid, "under": "b", "name": ""})
@@ -493,12 +500,12 @@ class GroupsTest(unittest.TestCase):
                                     "permission_mode": "acceptEdits", "model": "sonnet", "alone": True})
         self.assertEqual(got.status_code, 200)
         sid = json.loads(got.body)["session_id"]
-        [row] = started.list()
+        [row] = map(session_of, started.list())
         self.assertEqual((row["gatherer"], row["harness"], row["permission_mode"], row["model"]),
                          ("self:" + sid, "claude", "acceptEdits", "sonnet"))
         got = routes.start(agents, {"gatherer": "b", "cwd": self.tmp.name, "harness": "claude",
                                     "permission_mode": "plan"})
-        row = next(r for r in started.list() if r["session_id"] == json.loads(got.body)["session_id"])
+        row = next(session_of(r) for r in started.list() if r.agent.id == json.loads(got.body)["session_id"])
         self.assertEqual((row["gatherer"], row["harness"], row["permission_mode"]), ("b", "claude", "plan"))   # in a group too
 
     def test_a_coordinator_agent_over_everything_is_a_group_of_one_reading_every_group(self):
@@ -529,7 +536,7 @@ class GroupsTest(unittest.TestCase):
 
     def test_forgotten_before_its_first_message_it_is_listed_nowhere(self):
         started = self.sessions_here()
-        sid = groups.start_alone(started, "a", self.tmp.name, "claude")["session_id"]
+        sid = groups.start_alone(started, "a", self.tmp.name, "claude").id
         started.discard(sid)
         self.assertEqual(placement.alone_names(), ["self:" + sid])              # its record stays: ag keeps every event
         self.assertNotIn("self:" + sid, [g["name"] for g in view_home.home(started.list())["gatherers"]])
@@ -548,11 +555,11 @@ class GroupsTest(unittest.TestCase):
         for harness in ("codex", "antigravity"):
             self.recorded.clear()
             s = groups.start_alone(started, "b", self.tmp.name, harness)
-            sid = s["session_id"]
+            sid = s.id
             [(via, [event])] = self.recorded
-            self.assertEqual((s["gatherer"], s["harness"], via, event["properties"]), ("self:" + sid, harness, "b",
-                                                                                       {"channel": sid}))
-            self.assertEqual(sessions.channel_of(Agent.from_session(s)), sid)
+            self.assertEqual((s.group, s.harness, via, event["properties"]), ("self:" + sid, harness, "b",
+                                                                               {"channel": sid}))
+            self.assertEqual(sessions.channel_of(s), sid)
 
     def test_refused_under_no_group(self):
         started = self.sessions_here()
@@ -641,7 +648,7 @@ class GroupsTest(unittest.TestCase):
             conn.close()
         self.groups.merge("a", "b")
         self.assertIn("c9", self.members("b"))                     # its record in before its first call
-        self.assertEqual(next(r["gatherer"] for r in sessions.stored() if r["session_id"] == "c9"), "b")
+        self.assertEqual(next(r["gatherer"] for r in stored() if r["session_id"] == "c9"), "b")
 
     def test_an_actor_on_its_own_that_left_a_merged_group_runs_under_the_group_it_went_into(self):
         self.groups.alone("a", "c1")
@@ -1070,7 +1077,7 @@ class GroupAppsTest(GroupsTest):
         self.host.attach(gatherer, inst.id, channel)
 
     def role(self, channel):
-        return next(app_agents.role_of(s) for s in sessions.stored() if s["session_id"] == channel)
+        return next(app_agents.role_of(s) for s in stored() if s["session_id"] == channel)
 
     def test_an_app_s_own_agent_and_its_window_go_together_whichever_is_dragged(self):
         news = self.host.open("news", "a", self.folder)

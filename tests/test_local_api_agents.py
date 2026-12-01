@@ -63,22 +63,22 @@ class StartTest(AgentsBase):
         self.assertEqual(self.api.sessions(), [])
 
     def test_on_its_own_it_is_started_by_groups(self):
-        row = self.s.create("g", self.work, "acceptEdits", "codex", "m1", alone=True).session()
+        row = self.s.create("g", self.work, "acceptEdits", "codex", "m1", alone=True)
         with unittest.mock.patch.object(groups, "start_alone", return_value=row) as alone:
             got = self.made(alone=True, harness="codex", permission_mode="acceptEdits", model="m1")
         alone.assert_called_once_with(self.s, "g", self.work, "codex", "acceptEdits", "m1")
-        self.assertEqual(got, row["session_id"])
+        self.assertEqual(got, row.id)
         refusal = groups.GroupError("no group 'g' to run it under")
         with unittest.mock.patch.object(groups, "start_alone", side_effect=refusal):
             with self.assertRaisesRegex(Refused, "no group 'g'"):
                 self.made(alone=True)
 
     def test_a_coordinator_is_started_in_its_group_or_on_its_own(self):
-        row = self.s.create("g", self.work, role=COORDINATOR).session()
+        row = self.s.create("g", self.work, role=COORDINATOR)
         self.coordination.start.return_value = row
         got = self.api.start(StartSpec(group="g", cwd="", harness="", role=COORDINATOR))
         self.coordination.start.assert_called_once_with("g", None, None, None, alone=False)
-        self.assertEqual(got.agent, row["session_id"])
+        self.assertEqual(got.agent, row.id)
         self.coordination.start.side_effect = crew_reach.CoordinationError("an actor on its own has no coordinator agent")
         with self.assertRaisesRegex(Refused, "no coordinator agent"):
             self.api.start(StartSpec(group="self:x", cwd=self.work, harness="codex", role=COORDINATOR, alone=True))

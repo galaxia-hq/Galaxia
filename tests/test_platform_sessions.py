@@ -43,6 +43,8 @@ from galaxia.agents.model.types import Contributions, ToolServer  # noqa: E402
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.base import Box  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
+from galaxia.agents.view.agents import session_of  # noqa: E402
+from galaxia.agents.model.agent import Agent, Listed  # noqa: E402
 import socket_mode  # noqa: E402
 
 # A fake `ag`: writes its arguments, then each message it is sent, to $FAKE_AG_LOG; answers each
@@ -88,6 +90,11 @@ FAKE_AG = textwrap.dedent("""
         print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}), flush=True)
         print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": "ok"}), flush=True)
 """)
+
+
+def stored():
+    """The agents the store keeps, each as AgentAPI's `session` says it (the wire's: `session_of`)."""
+    return [session_of(x) for x in sessions.stored()]
 
 
 def snapshot_home() -> dict:
@@ -184,7 +191,7 @@ class SessionsBase(unittest.TestCase):
         return list(self.holds)
 
     def session(self, sid):
-        return next(x for x in self.s.list() if x["session_id"] == sid)
+        return next(session_of(x) for x in self.s.list() if x.agent.id == sid)
 
     def term(self, sid, started=None):
         """The session's terminal (drivers/terminal.py's), while its runner has one: `started`'s (Sessions), else this
@@ -205,7 +212,7 @@ class TableTest(SessionsBase):
         rows = conn.execute("SELECT session_id, gatherer, harness, cwd, permission_mode, turns, status FROM sessions").fetchall()
         conn.close()
         self.assertEqual(rows, [(made.id, "g", "claude", self.work, "auto", 0, "stopped")])
-        self.assertEqual(sessions.stored()[0]["session_id"], made.id)
+        self.assertEqual(stored()[0]["session_id"], made.id)
 
     def test_what_it_refuses(self):
         for gatherer, cwd, mode in (("a b", self.work, "auto"), ("g", os.path.join(self.work, "none"), "auto"),
@@ -221,7 +228,7 @@ class TableTest(SessionsBase):
     def test_a_platform_restarted_finds_its_sessions_stopped(self):
         sid = self.s.create("g", self.work).id
         self.s._set(sid, status="running")
-        self.assertEqual([x["status"] for x in sessions.Sessions().list()], ["stopped"])
+        self.assertEqual([x.agent.status for x in sessions.Sessions().list()], ["stopped"])
 
 
 class AgentTest(SessionsBase):
@@ -248,12 +255,13 @@ class AgentTest(SessionsBase):
         with unittest.mock.patch.object(actions, "chat_sent") as kept, \
                 unittest.mock.patch.object(self.s, "_send", wraps=self.s._send) as typed:
             def seen(*a, **k):
-                self.assertEqual([x["text"] for x in self.s.listed(sid)["sent"]], ["hello"])   # kept before
-                return {"session_id": sid, "gatherer": "g"}
+                self.assertEqual([x["text"] for x in session_of(self.s.listed(sid))["sent"]], ["hello"])   # kept before
+                return Listed(Agent(id=sid, group="g", harness="claude", cwd="/", permission_mode="auto",
+                                    created_at=""))
             typed.side_effect = seen
             self.s.send(sid, "hello", cid="page-1")
         self.assertIn(("g", sid), rang)                                     # Chat's view has it at once
-        [x] = self.s.listed(sid)["sent"]
+        [x] = session_of(self.s.listed(sid))["sent"]
         self.assertEqual((x["cid"], x["text"]), ("page-1", "hello"))
         self.assertEqual(kept.call_args.args, ("g", sid, "hello", x["at"], "page-1"))
         self.assertEqual(self.session(sid)["sent"], [x])                    # in the home's row of it too
@@ -264,7 +272,7 @@ class AgentTest(SessionsBase):
                 unittest.mock.patch.object(actions, "chat_sent") as kept:
             with self.assertRaises(sessions.SessionError):
                 self.s.send(sid, "hello")
-        self.assertEqual(self.s.listed(sid)["sent"], [])
+        self.assertEqual(session_of(self.s.listed(sid))["sent"], [])
         kept.assert_not_called()
 
     def test_an_idle_agent_closed_from_the_page_ends_and_the_next_message_resumes_it(self):
@@ -316,7 +324,7 @@ class AgentTest(SessionsBase):
         os.environ["FAKE_AG_DELAY"] = "0.4"
         sid = self.s.create("g", self.work).id
         self.s.send(sid, "one")
-        self.assertEqual(self.s.send(sid, "two")["queued"], ["two"])      # the first turn still runs
+        self.assertEqual(session_of(self.s.send(sid, "two"))["queued"], ["two"])      # the first turn still runs
         self.until(lambda: self.session(sid)["turns"] == 2)
         got = self.logged()
         self.assertEqual(len([x for x in got if "argv" in x]), 1)            # one process
@@ -352,7 +360,7 @@ class AgentTest(SessionsBase):
         try:
             sid = s.create("g", self.work).id
             s.send(sid, "hello")
-            self.until(lambda: next(x for x in s.list() if x["session_id"] == sid)["turns"] == 1)
+            self.until(lambda: next(x.agent.turns for x in s.list() if x.agent.id == sid) == 1)
         finally:
             s.close()
         self.assertTrue(rung and all(r == ("g", sid) for r in rung))
@@ -645,7 +653,7 @@ class TerminalTest(SessionsBase):
             self.until(lambda: "[got ESC]" in self.screen(sid))
             self.assertEqual("".join(self.chunks()), "\x1b[200~hello\x1b[201~\r\x1b")
             self.assertEqual(next(boxes, "spent"), "spent")                 # it waited on every read of the box
-            row = self.s.listed(sid)
+            row = session_of(self.s.listed(sid))
         self.assertEqual((row["box"], row["stopped_at"] is not None), (Box.EMPTY, True))
 
     def test_a_stop_key_waits_for_the_box_no_longer_than_its_hold(self):
@@ -719,7 +727,7 @@ class TerminalTest(SessionsBase):
     def test_a_platform_restarted_finds_its_terminals_stopped(self):
         sid = self.s.create("g", self.work).id
         self.s._set(sid, status="terminal")
-        self.assertEqual([x["status"] for x in sessions.Sessions().list()], ["stopped"])
+        self.assertEqual([x.agent.status for x in sessions.Sessions().list()], ["stopped"])
 
 
 @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
@@ -813,7 +821,7 @@ class ChatTerminalTest(SessionsBase):
 
     def test_a_message_opens_its_terminal_with_the_message_as_its_first_prompt(self):
         sid = self.s.create("g", self.work).id
-        s = self.s.send(sid, "-p is not an option\nhere", 90, 25, fullscreen=True)
+        s = session_of(self.s.send(sid, "-p is not an option\nhere", 90, 25, fullscreen=True))
         self.assertEqual((s["terminal"], s["status"], s["fullscreen"]), (True, "terminal", True))
         self.until(lambda: "fake terminal" in self.screen(sid))
         self.assertIn("fake terminal 90x25 tty=True term=xterm-256color alt=None", self.screen(sid))
@@ -889,7 +897,7 @@ class ChatTerminalTest(SessionsBase):
         sid = self.s.create("g", self.work).id
         self.s.send(sid, "one")
         self.chat("terminal")
-        self.assertEqual(self.s.send(sid, "two")["queued"], ["two"])    # waits for the turn, in the agent
+        self.assertEqual(session_of(self.s.send(sid, "two"))["queued"], ["two"])    # waits for the turn, in the agent
         self.until(lambda: self.session(sid)["turns"] == 2)
         self.assertEqual([x["message"] for x in self.logged() if "message" in x], ["one", "two"])
         self.assertFalse(self.session(sid)["terminal"])
@@ -1116,7 +1124,7 @@ class KeptTest(SessionsBase):
         self.s.close()
         again = sessions.Sessions()
         for sid in (chat, term):
-            row = next(x for x in again.list() if x["session_id"] == sid)
+            row = next(session_of(x) for x in again.list() if x.agent.id == sid)
             self.assertEqual(row["status"], "stopped")
             self.assertGreaterEqual(row["kept"], before)
 
@@ -1132,7 +1140,7 @@ class KeptTest(SessionsBase):
     def test_a_platform_gone_without_closing_keeps_what_it_last_had_running(self):
         live, closed = (self.s.create("g", self.work).id for _ in range(2))
         self.s._set(live, status="terminal")
-        rows = {x["session_id"]: x for x in sessions.Sessions().list()}
+        rows = {x.agent.id: session_of(x) for x in sessions.Sessions().list()}
         self.assertGreater(rows[live]["kept"], 0)
         self.assertEqual(rows[closed]["kept"], 0)
 
@@ -1154,9 +1162,9 @@ class KeptTest(SessionsBase):
         conn.execute("INSERT INTO sessions VALUES ('x', 'g', 'claude', '/', 'auto', 'now', 1, 'idle', NULL)")
         conn.commit()
         conn.close()
-        self.assertEqual(sessions.stored()[0]["kept"], 0)       # read as it is: none kept
+        self.assertEqual(stored()[0]["kept"], 0)       # read as it is: none kept
         self.s = sessions.Sessions()
-        self.assertGreater(sessions.stored()[0]["kept"], 0)     # it was idle, with a process: kept
+        self.assertGreater(stored()[0]["kept"], 0)     # it was idle, with a process: kept
 
     def test_a_kept_session_whose_process_is_gone_shows_idle_until_used_again(self):
         def shown(last, kept):
@@ -1366,11 +1374,11 @@ class EndedTest(SessionsBase):
                           ("open", 1, "terminal", 0)])
         conn.commit()
         conn.close()
-        self.assertEqual({r["session_id"]: r["ended"] for r in sessions.stored()},
+        self.assertEqual({r["session_id"]: r["ended"] for r in stored()},
                          {"ran": 0, "never": 0, "kept": 0, "open": 0})   # read as it is: none
         before = time.time()
         self.s = sessions.Sessions()
-        ended = {r["session_id"]: r["ended"] for r in sessions.stored()}
+        ended = {r["session_id"]: r["ended"] for r in stored()}
         self.assertGreaterEqual(ended.pop("ran"), before)
         self.assertEqual(ended, {"never": 0, "kept": 0, "open": 0})
 
@@ -1408,7 +1416,7 @@ class DiscardTest(SessionsBase):
         conn.commit()
         conn.close()
         self.s.discard(sid)
-        self.assertEqual([x["session_id"] for x in self.s.list()], [other])
+        self.assertEqual([x.agent.id for x in self.s.list()], [other])
         rows = self.actor_rows()
         self.assertEqual(rows.pop("tasked"), sorted([("g", other), ("g", "app:notes")]))   # the task, two left
         self.assertEqual(rows, {t: [("g", other)] for t in ACTOR_TABLES if t != "tasked"})
@@ -1451,7 +1459,7 @@ class DiscardTest(SessionsBase):
         self.until(lambda: self.session(done)["status"] == "stopped")
         with self.assertRaises(sessions.SessionError):                      # it has had a turn
             self.s.discard(done)
-        self.assertEqual(sorted(x["session_id"] for x in self.s.list()), sorted([sid, done]))
+        self.assertEqual(sorted(x.agent.id for x in self.s.list()), sorted([sid, done]))
 
 
 class HomeTest(SessionsBase):
@@ -1802,7 +1810,7 @@ class EndpointTest(SessionsBase):
         with unittest.mock.patch.object(view_agents, 'has_conversation', return_value=True):   # its gatherer has its history
             code, said = self.post("/api/discard", {"session_id": kept})
         self.assertEqual((code, said["error"]), (400, "it already has a conversation. Close it instead."))
-        self.assertEqual([x["session_id"] for x in sessions.stored()], [kept])
+        self.assertEqual([x["session_id"] for x in stored()], [kept])
 
     def test_an_app_agent_its_app_told_of_the_user_before_its_first_call_is_closed_from_the_list(self):
         import contextlib
@@ -1836,7 +1844,7 @@ class EndpointTest(SessionsBase):
               for a in g["agents"] if a["channel"] == sid]
         self.assertEqual((a["events"], a["reads"], a["session"]["turns"]), (0, 0, 0))   # no call yet: in no group's
         self.assertEqual(self.post("/api/discard", {"session_id": sid}), (200, {}))      # read, so its x discards it
-        self.assertEqual([x["session_id"] for x in sessions.stored()], [])
+        self.assertEqual([x["session_id"] for x in stored()], [])
 
     def test_when_the_reader_last_looked_at_each_actor_is_the_same_for_every_platform_on_the_home(self):
         self.assertIsNone(json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))["seen"])   # none kept yet
@@ -1868,7 +1876,7 @@ class EndpointTest(SessionsBase):
         self.assertEqual(self.post("/api/sessions", {"gatherer": "g"}, {"Origin": "https://evil.example"})[0], 403)
         self.assertEqual(self.post("/api/sessions", {"gatherer": "g"}, {"Content-Type": "text/plain"})[0], 403)
         self.assertEqual(self.post("/api/sessions", {"gatherer": "g"}, {"Host": "rebound.example:80"})[0], 403)
-        self.assertEqual(sessions.stored(), [])
+        self.assertEqual(stored(), [])
 
     def test_reads_refused_to_a_rebound_name(self):
         """A page elsewhere whose name was rebound to this address reads nothing: not the apps, the home, a transcript,

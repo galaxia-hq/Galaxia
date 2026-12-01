@@ -37,6 +37,7 @@ import os
 from typing import Callable, Dict, Iterable, List, Optional, Sequence
 
 from galaxia.agents.coordination.errors import CoordinationError
+from galaxia.agents.model.agent import Agent
 from galaxia.agents.model.types import COORDINATOR, Scope
 from galaxia.agents.store import groups as store_groups, scopes as kept_scopes
 from galaxia.core import home as own
@@ -51,13 +52,12 @@ def unset(group: Optional[str]) -> Scope:
 
 
 class Scopes:
-    def __init__(self, rows: Sequence[dict], kept: Dict[str, Scope], group_of: Callable[[str], Optional[str]]):
-        coordinators = sorted((r for r in rows if r.get("role") == COORDINATOR),
-                              key=lambda r: r.get("created_at") or "")
-        self.coordinators = [r["session_id"] for r in coordinators]
-        self.rows = {r["session_id"]: r for r in coordinators}
+    def __init__(self, rows: Sequence[Agent], kept: Dict[str, Scope], group_of: Callable[[str], Optional[str]]):
+        coordinators = sorted((r for r in rows if r.said_role == COORDINATOR), key=lambda r: r.created_at or "")
+        self.coordinators = [r.id for r in coordinators]
+        self.rows = {r.id: r for r in coordinators}
         self.age = {sid: n for n, sid in enumerate(self.coordinators)}          # the older first
-        self.kept = {sid: kept[sid] if sid in kept else unset(self.rows[sid].get("gatherer"))
+        self.kept = {sid: kept[sid] if sid in kept else unset(self.rows[sid].group)
                      for sid in self.coordinators}
         self._group_of = group_of
         self._groups: Dict[str, Optional[str]] = {}
@@ -172,15 +172,14 @@ def coordinator_name(scope: Scope, group: str, titles: Dict[str, str]) -> str:
     return f"{base or 'Folder'} coordinator"
 
 
-def names(rows: Iterable[dict], titles: Dict[str, str]) -> Dict[str, str]:
-    """{session id: its name (`coordinator_name`)} of the coordinator agents among `rows` (sessions.py's), one over a
+def names(rows: Iterable[Agent], titles: Dict[str, str]) -> Dict[str, str]:
+    """{agent id: its name (`coordinator_name`)} of the coordinator agents among `rows` (the store's), one over a
     group named after its title of `titles` ({group: the user's title for it})."""
-    coordinators = [r for r in rows if r.get("role") == COORDINATOR]
+    coordinators = [r for r in rows if r.said_role == COORDINATOR]
     if not coordinators:
         return {}
     sc = Scopes(coordinators, kept_scopes.every(), lambda agent: None)
-    return {r["session_id"]: coordinator_name(sc.of(r["session_id"]), str(r.get("gatherer") or ""),
-                                              titles) for r in coordinators}
+    return {r.id: coordinator_name(sc.of(r.id), str(r.group or ""), titles) for r in coordinators}
 
 
 def instructions(group: str, channel: Optional[str] = None) -> str:

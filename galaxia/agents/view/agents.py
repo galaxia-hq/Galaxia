@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from galaxia.agents import harnesses as kinds
 from galaxia.agents.model.errors import NotFound
+from galaxia.agents.model.agent import Listed
 from galaxia.agents.model.types import AgentId, Harness
 from galaxia.agents.runtime import sessions as runtime
 from galaxia.agents.store import agent_records
@@ -34,17 +35,31 @@ from galaxia.utils.processes import recorded
 from galaxia.agents.harnesses import registry
 
 
-def sessions(registry) -> List[Dict[str, Any]]:
+def sessions(registry: Any) -> List[Listed]:
     """Every session started from the platform, newest first, as its table has it (the registry's `list`)."""
     return registry.list() if registry is not None else []
 
 
-def session(registry, agent: AgentId) -> Dict[str, Any]:
+def session(registry: Any, agent: AgentId) -> Listed:
     """The agent's session, as `sessions` lists it."""
-    row = next((x for x in sessions(registry) if x["session_id"] == agent), None)
+    row = next((x for x in sessions(registry) if x.agent.id == agent), None)
     if row is None:
         raise NotFound(f"no session {agent} started from the platform")
     return row
+
+
+def session_of(listed: Listed) -> Dict[str, Any]:
+    """An agent as AgentAPI's `session` and `sessions` give it (the wire's, until step 20c's phase 5 types it): its
+    row's fields under the table's names (Agent.session()), and -- the registry's, not the store's alone -- what the
+    runtime holds of it now."""
+    out = listed.agent.session()
+    now = listed.now
+    if now is not None:
+        out.update(queued=list(now.queued), terminal=now.terminal,
+                   answer=now.answer.said() if now.answer is not None else None, typed=now.typed,
+                   stopped_at=now.stopped_at, shown=now.shown, box=now.box, fullscreen=now.fullscreen, pid=now.pid,
+                   since=now.since, sent=[{"cid": m.cid, "text": m.text, "at": m.at} for m in now.sent])
+    return out
 
 
 def group_names() -> List[str]:

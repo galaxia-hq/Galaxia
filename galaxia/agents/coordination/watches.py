@@ -33,6 +33,7 @@ from typing import Dict, List, Optional
 from galaxia.agents.coordination import messages as messaging, reach as reaching, scopes
 from galaxia.agents.coordination.scopes import Scopes
 from galaxia.agents.model import status as status_words
+from galaxia.agents.model.agent import Agent
 from galaxia.agents.model.watch import Watch
 from galaxia.agents.runtime import sessions
 from galaxia.agents.store import agents as kept_agents, groups as store_groups, watches as kept_watches
@@ -93,7 +94,7 @@ class Watches:
         if not waiting:
             return []
         started = self.reacher.started.list()
-        now_as = kept_agents.aliases(started)       # a codex session: its thread's
+        now_as = kept_agents.aliases(r.agent for r in started)       # a codex session: its thread's
         by_group: Dict[str, Dict[str, dict]] = {}
         for g in {w.group for w in waiting}:
             channels = {now_as.get(w.target, w.target) for w in waiting if w.group == g}
@@ -103,7 +104,7 @@ class Watches:
                 continue
         told = []
         now_in = store_groups.now()           # the home's one database: where each actor is now (a move between groups)
-        watching = {r["session_id"]: r for r in started if r.get("role") == reaching.COORDINATOR}
+        watching = {r.agent.id: r.agent for r in started if r.agent.said_role == reaching.COORDINATOR}
         sc = self.reacher.scopes(started) if any(w.watcher in watching for w in waiting) else None
         for w in waiting:
             target = now_as.get(w.target, w.target)
@@ -157,19 +158,20 @@ class Watches:
             self._mark(w.id, outcome=f"moved, not told: {exc}"[:300])
         return True
 
-    def _left(self, w: Watch, row: dict, sc: Scopes, target_in: Optional[str], now: float) -> bool:
+    def _left(self, w: Watch, row: Agent, sc: Optional[Scopes], target_in: Optional[str], now: float) -> bool:
         """A coordinator agent's watch: the actor still in its scope, the watch goes on (looked at in the actor's group,
         should it have moved); left it, the watch ends -- the coordinator agent told only that. -> whether it was
         told."""
         g = target_in or w.group
-        started_as = next((r.get("started_as") for r in self.reacher.started.list() if r["session_id"] == w.target), None)
-        if sc.covers(sc.of(row["session_id"]), w.target, g, started_as):
+        started_as = next((r.agent.started_as for r in self.reacher.started.list() if r.agent.id == w.target), None)
+        assert sc is not None                   # (made where a watcher is a coordinator agent: `check`)
+        if sc.covers(sc.of(row.id), w.target, g, started_as):
             if g != w.group:
                 self._mark(w.id, group=g)
             return False
         self._mark(w.id, fired=now, outcome="moved")
         try:
-            self.deliver(row["gatherer"], self._watcher(w, row["gatherer"]),
+            self.deliver(row.group, self._watcher(w, row.group),
                           messaging.update(w.id, w.target, None,
                                                        "it left your scope, so this watch has ended", ""))
         except Exception as exc:  # noqa: BLE001 - one watcher's trouble is not the others'
@@ -181,10 +183,10 @@ class Watches:
         rows = self.reacher.started.list()
         watcher = next((x for x in self.reacher.records.group(g, rows) if x["channel"] == w.watcher), None)
         if watcher is None:
-            row, _ = kept_agents.named(rows, w.watcher, start=False)
+            row, _ = kept_agents.named([r.agent for r in rows], w.watcher, start=False)
             if row is None:
                 raise reaching.CoordinationError(f"no actor {w.watcher} to tell")
-            watcher = {"channel": row["session_id"], "session": row, "harness": row["harness"]}
+            watcher = {"channel": row.id, "session": row.session(), "harness": row.harness}
         return watcher
 
     def _tell(self, w: Watch, a: Optional[dict], status: Optional[str] = None) -> None:

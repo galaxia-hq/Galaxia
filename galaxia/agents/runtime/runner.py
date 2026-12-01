@@ -28,10 +28,10 @@ import shlex
 import subprocess
 import threading
 import time
-from typing import Any, Callable, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from galaxia.agents import harnesses
-from galaxia.agents.model.agent import Agent
+from galaxia.agents.model.agent import Agent, Answered, Listed, SentMessage
 from galaxia.agents.model.types import ToolServer
 from galaxia.agents.runtime import actions, answers, facts, launch, sessions
 from galaxia.agents.runtime.drivers import held
@@ -80,9 +80,9 @@ class Runner:
         self.lock = threading.RLock()
         self.terminal: Optional[Terminal] = None
         self.agent: Optional[HeadlessAgent] = None
-        self.answered: Optional[dict] = None     # the last answer typed from the page (`answer`)
+        self.answered: Optional[Answered] = None   # the last answer typed from the page (`answer`)
         self.rename_held: Optional[str] = None   # the command naming it, held for its turn's end (`rename`)
-        self.sent: List[dict] = []               # its latest messages from Chat ({cid, text, at}), kept as each came,
+        self.sent: List[SentMessage] = []        # its latest messages from Chat, kept as each came,
         #                                          before it was typed: Chat's view (agents.now's sent) knows them at once
         self.closing = False                     # the platform's end: commands refused
         self.ending: Tuple[Optional[Terminal], Optional[HeadlessAgent]] = (None, None)   # what it ended (`begin_close`)
@@ -185,7 +185,7 @@ class Runner:
         s = self.row()
         return getattr(s, field) if s is not None else None
 
-    def listed(self) -> dict:
+    def listed(self) -> Listed:
         """The session as the registry's `list` has it: what a command answers."""
         return self.registry.listed(self.session_id)
 
@@ -218,7 +218,7 @@ class Runner:
         self._changed(group)
         return taken
 
-    def send(self, text: str, cols: int, rows: int, fullscreen: bool) -> dict:
+    def send(self, text: str, cols: int, rows: int, fullscreen: bool) -> Listed:
         """The registry's `send`, its message not empty: typed into its terminal's message box, or its terminal opened
         with it, or a turn of its agent -- now, or after the one that runs."""
         sid = self.session_id
@@ -275,7 +275,7 @@ class Runner:
                 self._changed(s.group)         # it waits: shown as waiting
             return self.listed()
 
-    def stop(self) -> dict:
+    def stop(self) -> Listed:
         """The registry's `stop`: its terminal hung up, its end recorded before this returns; its agent's stdin closed,
         a turn of it cut off; one kept, or that ran, with no process, closed now."""
         sid = self.session_id
@@ -312,7 +312,7 @@ class Runner:
                 a.cut_off()
             return self.listed()
 
-    def discard(self) -> dict:
+    def discard(self) -> Agent:
         """The registry's `discard`: refused while a process of it runs or a message waits, and once it has had a turn;
         else its row, and the agent layer's rows of it as an actor, deleted. -> the row it had."""
         with self.lock:
@@ -351,7 +351,7 @@ class Runner:
             t.gone()
         return True
 
-    def open_terminal(self, cols: int, rows: int, fullscreen: bool = False, prompt: Optional[str] = None) -> dict:
+    def open_terminal(self, cols: int, rows: int, fullscreen: bool = False, prompt: Optional[str] = None) -> Listed:
         """The registry's `terminal`: its idle agent ended first (refused mid-turn, or where another process has the
         session open), then its terminal started -- or, open already, sized and the prompt typed in."""
         sid = self.session_id
@@ -434,7 +434,7 @@ class Runner:
             t.paste(command)
             return True
 
-    def answer(self, ask: dict, choice: dict) -> dict:
+    def answer(self, ask: Dict[str, Any], choice: Dict[str, Any]) -> Answered:
         """The registry's `answer`: what its terminal asks answered by its keys, typed in on a thread of their own."""
         if ask.get("kind") == sessions.DIALOG:
             return self._pick(ask, choice)
@@ -459,8 +459,8 @@ class Runner:
             if permission and shown is None:
                 raise SessionError("the terminal doesn't show the question. Answer it there.")
             keys = answers.keys(ask, choice, shown)      # AnswerError, a ValueError: a choice that does not fit
-            sent = {"call": ask.get("id") or ask.get("call"), "summary": answers.summary(ask, choice),
-                    "expect": answers.expected(ask, choice), "at": time.time()}
+            sent = Answered(call=ask.get("id") or ask.get("call"), summary=answers.summary(ask, choice),
+                            expect=answers.expected(ask, choice), at=time.time())
             self.answered = sent
             t.answering = True
             group = self._now("group")
@@ -470,7 +470,7 @@ class Runner:
         self._changed(group)
         return sent
 
-    def _pick(self, ask: dict, choice: dict) -> dict:
+    def _pick(self, ask: Dict[str, Any], choice: Dict[str, Any]) -> Answered:
         """A dialog only its terminal's screen shows answered by picking one of its options (the registry's `answer`)."""
         with self.lock:
             t = self.terminal
@@ -487,7 +487,7 @@ class Runner:
                 raise SessionError("the terminal no longer shows this. Answer it there.")
             place = choice.get("pick") if isinstance(choice, dict) else None
             keys = h.pick_keys(shown, place)         # AnswerError: no such option
-            sent = {"call": ask.get("id"), "summary": shown["options"][place], "expect": [], "at": time.time()}
+            sent = Answered(call=ask.get("id"), summary=shown["options"][place], expect=[], at=time.time())
             self.answered = sent
             t.answering = True
             t.restart = place in (shown.get("restarts") or [])

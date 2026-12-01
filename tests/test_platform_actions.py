@@ -14,6 +14,7 @@ from contextlib import redirect_stderr
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from galaxia.agents.model.agent import Answered  # noqa: E402
 from galaxia.agents.runtime import actions  # noqa: E402
 from application_layer.testing.apps import until  # noqa: E402
 from application_layer.testing.home import HomeBase  # noqa: E402
@@ -53,7 +54,7 @@ class ActionsTest(HomeBase):
     def test_in_the_background_in_the_order_taken(self):
         for n in range(5):
             actions.chat_sent("g", "s1", f"m{n}")
-        actions.answer_given("g", "s1", {"call": "toolu_1", "summary": "Blue", "expect": ["x"]})
+        actions.answer_given("g", "s1", Answered(call="toolu_1", summary="Blue", expect=["x"]))
         self.assertTrue(until(lambda: len(self.stored("answer_given")) == 1))
         self.assertEqual([p["text"] for _, p in self.stored("chat_sent")], [f"m{n}" for n in range(5)])
         self.assertEqual(self.stored("answer_given")[0][1]["summary"], "Blue")

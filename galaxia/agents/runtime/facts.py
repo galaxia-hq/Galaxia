@@ -23,7 +23,7 @@ import queue
 import sys
 import threading
 import time
-from typing import Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 from galaxia.agents.model.agent import Agent
 from galaxia.agents.runtime import actions
@@ -43,15 +43,25 @@ _writer: Optional[threading.Thread] = None
 _writer_lock = threading.Lock()
 
 
+def _made(agent: Agent) -> Dict[str, Any]:
+    """What a session's `session_made` says of it: its harness, folder, permission mode, model and role (as AgentAPI
+    says it), and `over` (none: the application's, kept apart since)."""
+    return {"harness": agent.harness, "cwd": agent.cwd, "permission_mode": agent.permission_mode, "model": agent.model,
+            "role": agent.said_role, "over": None}
+
+
+def _state(agent: Agent) -> Dict[str, Any]:
+    """What a session's `session_state` says of it: STATE_FIELDS, as its row has them."""
+    return {"status": agent.status, "turns": agent.turns, "last_error": agent.last_error, "kept": agent.kept,
+            "ended": agent.ended}
+
+
 def made(group: str, channel: str, agent: Agent, adopted: bool = False) -> None:
-    _put(group, channel, SESSION_MADE, adopted=adopted,
-         **{k: row.get(k) for k in ("harness", "cwd", "permission_mode", "model", "role", "over")
-            for row in [agent.session()]})
+    _put(group, channel, SESSION_MADE, adopted=adopted, **_made(agent))
 
 
 def state(group: str, channel: str, agent: Agent) -> None:
-    row = agent.session()
-    _put(group, channel, SESSION_STATE, **{k: row.get(k) for k in STATE_FIELDS})
+    _put(group, channel, SESSION_STATE, **_state(agent))
 
 
 def discarded(group: str, channel: str) -> None:
@@ -94,14 +104,13 @@ def keep_all_once(agents: Iterable[Agent]) -> int:
         conn.execute(f"INSERT INTO {KEPT_ALL} (at) VALUES (?)", (time.time(),))
     finally:
         conn.close()
-    by_group: Dict[str, List[dict]] = {}
-    for row in (a.session() for a in agents):
-        made = actions._event(SESSION_MADE, seq=next(_order), adopted=False,
-                              **{k: row.get(k) for k in ("harness", "cwd", "permission_mode", "model", "role", "over")})
-        now = actions._event(SESSION_STATE, seq=next(_order), **{k: row.get(k) for k in STATE_FIELDS})
+    by_group: Dict[str, List[Dict[str, Any]]] = {}
+    for a in agents:
+        made = actions._event(SESSION_MADE, seq=next(_order), adopted=False, **_made(a))
+        now = actions._event(SESSION_STATE, seq=next(_order), **_state(a))
         for event in (made, now):
-            event["properties"] = {"channel": row["session_id"]}
-        by_group.setdefault(row["gatherer"], []).extend((made, now))
+            event["properties"] = {"channel": a.id}
+        by_group.setdefault(a.group, []).extend((made, now))
     for group, events in by_group.items():
         try:
             actions.insert(group, events)

@@ -3,6 +3,7 @@ message goes in, the gatherer agent's role and instructions as its sessions are 
 (ag/cli/actors.py) and how the platform answers -- each message typed to its receiver as Chat sends one, here to the
 fake ag of test_platform_sessions -- and the watches that tell an actor when another's turn is over. The gatherer's
 actors are given by the test (`agents`), as the view would read them; one test reads them from a real gatherer."""
+import dataclasses
 import io
 import json
 import os
@@ -44,6 +45,8 @@ from galaxia.agents.view import files  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.api import Refused, Scope  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.view.agents import session_of  # noqa: E402
+from galaxia.agents.model.agent import Agent, Listed, Running  # noqa: E402
 from test_platform_sessions import FAKE_AG, SessionsBase  # noqa: E402
 import socket_mode  # noqa: E402
 
@@ -191,6 +194,7 @@ class CoordinationBase(SessionsBase):
         return coordinators.start(self.api, node, cwd or self.work)
 
     def _group_agents(self, g, rows, given=None):
+        rows = [session_of(r) for r in rows]
         return [{"channel": r["session_id"], "session": r, "harness": r["harness"], "cwd": r["cwd"],
                  "status": self.status.get(r["session_id"], status_words.IDLE), "last": time.time(),
                  "name": {"text": self.names[r["session_id"]]} if r["session_id"] in self.names else None,
@@ -281,7 +285,7 @@ class CoordinationTest(CoordinationBase):
     def test_none_is_started_by_a_message_and_one_the_user_started_gets_it(self):
         with self.assertRaisesRegex(crew_reach.CoordinationError, "No coordinator agent is over you: nothing was sent"):
             self.coordination.send(self.a, "coordinator", "B and I both edit page.html; B is " + self.b[:8])
-        self.assertEqual([r for r in self.s.list() if r.get("role")], [])             # none started for it
+        self.assertEqual([r for r in map(session_of, self.s.list()) if r.get("role")], [])             # none started for it
         row = self.start_crew("g")                                                    # the user's, from the page
         self.assertEqual((row["role"], row["cwd"], row["harness"], row["over"]), (sessions.COORDINATOR, self.work, "claude", None))
         got = self.coordination.send(self.a, "coordinator", "B and I both edit page.html; B is " + self.b[:8])
@@ -293,14 +297,14 @@ class CoordinationTest(CoordinationBase):
         sent = self.until(lambda: self.messages(row["session_id"]))
         self.assertEqual(crew_messages.opened(sent[0])["from"], "actor")
         self.assertEqual(self.start_crew("g")["session_id"], row["session_id"])        # one a node
-        self.assertEqual([r["session_id"] for r in self.s.list() if r.get("role")], [row["session_id"]])
+        self.assertEqual([r["session_id"] for r in map(session_of, self.s.list()) if r.get("role")], [row["session_id"]])
         with open(sessions.log_path(row["session_id"])) as fh:                       # its log names them, not writes them
             self.assertIn("'<the instructions of its role>'", fh.read())
 
     def test_an_actor_on_its_own_has_no_coordinator_agent(self):
         with self.assertRaisesRegex(Refused, "no coordinator agent"):
             self.start_crew("self:c9")
-        self.assertEqual([r for r in self.s.list() if r.get("role")], [])
+        self.assertEqual([r for r in map(session_of, self.s.list()) if r.get("role")], [])
 
     def test_the_gatherer_agents_messages_say_they_are_its(self):
         coordinator = self.start_crew("g")["session_id"]
@@ -322,7 +326,7 @@ class CoordinationTest(CoordinationBase):
         self.names[c] = "In other"
         got = self.coordination.new(self.a, "Take over the docs: README.md is half done.", like=c[:8])
         new = got["actor"]["channel"]
-        row = next(r for r in self.s.list() if r["session_id"] == new)
+        row = next(r for r in map(session_of, self.s.list()) if r["session_id"] == new)
         self.assertEqual((row["cwd"], row["permission_mode"], row["gatherer"]), (other, "acceptEdits", "g"))
         self.assertEqual(crew_messages.opened(self.until(lambda: self.messages(new))[0])["text"],
                          "Take over the docs: README.md is half done.")
@@ -334,7 +338,7 @@ class CoordinationTest(CoordinationBase):
         self.assertEqual((got["actor"]["folder"], folders.of("g")["filed"]), ("Paper/Figures", {new: folders.find("g", "Paper/Figures")}))
         with self.assertRaisesRegex(ValueError, "needs a name"):
             self.ask(self.a, "new", text="Draw more.", folder="Paper/ /x")
-        self.assertEqual(len([r for r in self.s.list() if r["gatherer"] == "g"]), 3)  # refused: none started
+        self.assertEqual(len([r for r in self.s.list() if r.agent.group == "g"]), 3)  # refused: none started
 
     def test_a_new_actors_name_is_recorded_in_its_channel_at_once_whatever_its_harness(self):
         """Codex picks its thread's id at its first call, but its session is kept under the platform's id from that call
@@ -382,7 +386,7 @@ class CoordinationTest(CoordinationBase):
         with unittest.mock.patch.object(app_agents, "_name") as name_it:
             got = self.coordination.new(self.a, "Tighten the introduction.", cwd=paper, name="Paper", scribe=True)
         new = got["actor"]["channel"]
-        row = next(r for r in self.s.list() if r["session_id"] == new)
+        row = next(r for r in map(session_of, self.s.list()) if r["session_id"] == new)
         role = json.loads(row["role"])
         self.assertEqual((role["app"], row["cwd"], row["harness"], row["gatherer"]),
                          ("scribe", os.path.realpath(paper), "claude", "g"))
@@ -572,7 +576,7 @@ class NodesTest(CoordinationBase):
 
     def test_each_is_named_after_the_folder_it_is_over(self):
         crews = {node: self.over(node) for node in ("all", f"groups:{self.research}", "group:g", f"folder:{self.latex}")}
-        names = scopes.names(self.s.list(), {"g": "Paper"})        # the groups' titles, as the application has them
+        names = scopes.names([r.agent for r in self.s.list()], {"g": "Paper"})        # the groups' titles, as the application has them
         self.assertEqual({node: names[sid] for node, sid in crews.items()},
                          {"all": "Everything coordinator", f"groups:{self.research}": "Research coordinator",
                           "group:g": "Paper coordinator", f"folder:{self.latex}": "LaTeX coordinator"})   # a group: its title
@@ -648,8 +652,9 @@ class NodesTest(CoordinationBase):
         with unittest.mock.patch.object(self.s, "stop") as stopped, \
                 unittest.mock.patch.object(store_groups, "runs_under", return_value="g"), \
                 unittest.mock.patch.object(sessions.home, "db_path", return_value=__file__):
-            with unittest.mock.patch.object(self.s, "list", return_value=[{**r, "pid": 1} if r["session_id"] == on_chat else r
-                                                                         for r in self.s.list()]):
+            with unittest.mock.patch.object(self.s, "list", return_value=[
+                    Listed(r.agent, dataclasses.replace(r.now or Running(), pid=1)) if r.agent.id == on_chat else r
+                    for r in self.s.list()]):
                 self.follow()                                                         # its scope: none now, it closed
                 self.follow()                                                         # once
         stopped.assert_called_once_with(on_chat)
@@ -869,7 +874,7 @@ class CommandTest(CoordinationBase):
             label = "Scribe" if flag == ["--scribe"] else "Quill"
             self.assertIn(f"{label}'s agent, with your message", out)
             new = re.match(r"Started actor (\S+) ", out).group(1)
-            row = next(r for r in self.s.list() if r["session_id"] == new)
+            row = next(r for r in map(session_of, self.s.list()) if r["session_id"] == new)
             self.assertEqual((json.loads(row["role"])["app"], row["cwd"]), (label.lower(), os.path.realpath(paper)))
             self.assertEqual(crew_messages.opened(self.until(lambda: self.messages(new))[0])["text"],
                              "Tighten the introduction.")
@@ -1016,8 +1021,9 @@ class RealGathererTest(unittest.TestCase):
                 "answer": None, "typed": None, "fullscreen": False, "pid": None, "since": None}
 
     def test_a_coordinator_agent_is_named_after_its_group_and_the_others_as_they_were(self):
-        got = {a["channel"]: a for a in view_home.group_agents("g", [self.row("c1", sessions.COORDINATOR),
-                                                                     self.row("new")])}
+        got = {a["channel"]: a for a in view_home.group_agents("g", [Listed(Agent.from_session(self.row(c, role)), Running())
+                                                                     for c, role in (("c1", sessions.COORDINATOR),
+                                                                                     ("new", None))])}
         self.assertEqual(set(got), {"c1", "c2", "new"})                           # one with no message yet too
         self.assertEqual((got["c1"]["role"], got["c1"]["name"]), (sessions.COORDINATOR, {"text": "g coordinator", "by": "platform"}))
         self.assertNotIn("role", got["c2"])

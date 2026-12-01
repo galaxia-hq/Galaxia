@@ -30,6 +30,7 @@ from galaxia.agents.coordination import messages as messaging, scopes
 from galaxia.agents.coordination.errors import CoordinationError  # noqa: F401 - named here for the rest
 from galaxia.agents.coordination.scopes import Scopes, alone as _alone
 from galaxia.agents.model import roles, status as status_words
+from galaxia.agents.model.agent import Agent, Listed
 from galaxia.agents.runtime import sessions
 from galaxia.agents.store import agents as kept_agents, groups as store_groups, scopes as kept_scopes
 from galaxia.agents.model.group import ALONE  # noqa: F401 - an agent on its own's group of one
@@ -48,7 +49,7 @@ class Reach(NamedTuple):
     agents: List[dict]              # what it can name: it first, then the others (module doc), each with its `group`
     coordinator: Optional[str]      # the asker's id, a coordinator agent's; None for an actor
     scopes: Scopes                  # every coordinator agent's scope
-    rows: List[dict]                # the platform's sessions
+    rows: List[Listed]              # the platform's sessions
     over: List[dict]                # the coordinator agents over it, the nearest first
     inside: List[dict]              # a coordinator agent's: those under it
 
@@ -129,17 +130,17 @@ class Reacher:
         got = roles.role_of(s)
         return got[0] if got and got[0] in self.application.apps() else None
 
-    def scopes(self, rows: Optional[List[dict]] = None) -> Scopes:
+    def scopes(self, rows: Optional[List[Listed]] = None) -> Scopes:
         """Every coordinator agent's scope, as the store keeps them, and an agent's group as the log has it now (the
         home's one database's records), else as its session's row does."""
-        rows = self.started.list() if rows is None else rows
-        now_in, by_row = store_groups.now(), {r["session_id"]: r["gatherer"] for r in rows}
-        started = kept_agents.aliases(rows)
+        kept = [r.agent for r in (self.started.list() if rows is None else rows)]
+        now_in, by_row = store_groups.now(), {a.id: a.group for a in kept}
+        started = kept_agents.aliases(kept)
 
         def group_of(agent: str) -> Optional[str]:
             agent = started.get(agent, agent)
             return now_in.get(agent) or by_row.get(agent)
-        return Scopes(rows, kept_scopes.every(), group_of)
+        return Scopes(kept, kept_scopes.every(), group_of)
 
     def asker(self, actor: str) -> Tuple[str, dict, List[dict]]:
         """(its group, the asker as an agent, the group's agents) for the actor whose id is `actor`: a whole id (or the
@@ -151,9 +152,9 @@ class Reacher:
                                     f"session it is (or set {sessions.ACTOR_VAR})")
         rows = self.started.list()
         now_in = store_groups.now()              # an agent's whole id first (one not run here: in its group), then
-        row, _ = kept_agents.named(rows, actor, now_in)   # its id's start, where it names one session alone
-        channel = row["session_id"] if row else actor
-        for g in [row["gatherer"]] if row else [now_in[actor]] if actor in now_in else store_groups.group_names():
+        row, _ = kept_agents.named([r.agent for r in rows], actor, now_in)   # its id's start, where it names one alone
+        channel = row.id if row else actor
+        for g in [row.group] if row else [now_in[actor]] if actor in now_in else store_groups.group_names():
             try:
                 agents = self.records.group(g, rows)
             except sqlite3.Error:
@@ -223,7 +224,7 @@ class Reacher:
             reach = [a for a in agents if not self.is_coordinator(a)]
             under = []
         mine_ids = {a["channel"] for a in reach}
-        by_id = {r["session_id"]: r for r in rows}
+        by_id = {r.agent.id: r.agent for r in rows}
         extra = [self.agent_of(by_id[c], rows, agents) for c in over + under if c not in mine_ids and c in by_id]
         reach = [a for a in reach if a["channel"] != me["channel"]] + [a for a in extra if a is not None]
         for a in reach + [me]:
@@ -234,18 +235,19 @@ class Reacher:
         return Reach(g, me, [me] + reach, me["channel"] if s.get("role") == COORDINATOR else None, sc, rows,
                      [found[c] for c in over if c in found], [found[c] for c in under if c in found])
 
-    def agent_of(self, row: dict, rows: List[dict], among: Optional[List[dict]] = None) -> Optional[dict]:
-        """The session `row` as an agent, with its group: one of `among`, else read from its group."""
-        found = next((a for a in among or [] if a["channel"] == row["session_id"]), None)
+    def agent_of(self, row: Agent, rows: List[Listed], among: Optional[List[dict]] = None) -> dict:
+        """The agent `row` (the store's) as the home lists it, with its group: one of `among`, else read from its
+        group (`rows`: the platform's sessions, as the home is read with them)."""
+        found = next((a for a in among or [] if a["channel"] == row.id), None)
         if found is not None:
             return found
         try:
-            got = next((a for a in self.records.group(row["gatherer"], rows) if a["channel"] == row["session_id"]), None)
+            got = next((a for a in self.records.group(row.group, rows) if a["channel"] == row.id), None)
         except sqlite3.Error:
             got = None
-        got = got or {"channel": row["session_id"], "session": row, "harness": row["harness"], "cwd": row["cwd"],
-                      "status": status_words.IDLE, "role": row.get("role")}
-        return {**got, "group": row["gatherer"]}
+        got = got or {"channel": row.id, "session": row.session(), "harness": row.harness, "cwd": row.cwd,
+                      "status": status_words.IDLE, "role": row.said_role}
+        return {**got, "group": row.group}
 
     def target(self, sc: Reach, ref: str) -> dict:
         """The agent `ref` names in the reach: a coordinator agent's alias, the nearest over the asker."""
@@ -320,10 +322,10 @@ class Reacher:
         if a is not None and not self.is_coordinator(a):
             return a["channel"], a.get("group") or sc.g, (a.get("session") or {}).get("started_as")
         where = dict(store_groups.now())
-        started = {r["session_id"]: r for r in sc.rows}
+        started = {r.agent.id: r.agent for r in sc.rows}
         for r in sc.rows:
-            where.setdefault(r["session_id"], r["gatherer"])
-        as_of = kept_agents.aliases(sc.rows)
+            where.setdefault(r.agent.id, r.agent.group)
+        as_of = kept_agents.aliases(started.values())
         ch = as_of.get(ref) or (ref if ref in where else None)
         if ch is None:
             some = sorted({c for c in where if c.startswith(ref)} | {as_of[k] for k in as_of if k.startswith(ref)})
@@ -334,4 +336,4 @@ class Reacher:
             raise CoordinationError(f"no actor {ref} in this home: give the other actor's id, as a file-change notice "
                                     "or `ag actors who <file>` names it")
         group = where.get(ch)
-        return ch, None if str(group or "").startswith(ALONE) else group, (started.get(ch) or {}).get("started_as")
+        return ch, None if str(group or "").startswith(ALONE) else group, started[ch].started_as if ch in started else None

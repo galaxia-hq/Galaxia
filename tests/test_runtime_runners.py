@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents.harnesses.base import Box  # noqa: E402
 from galaxia.agents.runtime import registry, runner, sessions  # noqa: E402
+from galaxia.agents.view.agents import session_of  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 
 
@@ -71,7 +72,7 @@ class SideBySideTest(RunnersBase):
             begun = time.time()
             self.assertTrue(self.s.lock.acquire(timeout=1))     # the registry's lock is not held meanwhile
             self.s.lock.release()
-            self.assertTrue(self.s.send(other, "second")["terminal"])    # another session's message: typed at once
+            self.assertTrue(session_of(self.s.send(other, "second"))["terminal"])    # another session's message: typed at once
             self.assertEqual(len(self.s.list()), 2)
             self.s.type(other, "x")
             self.assertLess(time.time() - begun, 3)
@@ -80,7 +81,7 @@ class SideBySideTest(RunnersBase):
             self.assertNotIn("first", self.typed())
             let_go.set()
             thread.join(10)
-        self.assertEqual(sent[0]["session_id"], stuck)
+        self.assertEqual(sent[0].agent.id, stuck)
         self.until(lambda: "\x1b[200~first\x1b[201~\r" in self.typed())
 
     def test_two_sessions_slow_steps_run_at_once(self):
@@ -97,7 +98,7 @@ class SideBySideTest(RunnersBase):
             sends = [self.in_thread(self.s.send, sid, "hi") for sid in (first, second)]
             for thread, _ in sends:
                 thread.join(10)
-        self.assertEqual([got[0]["session_id"] for _, got in sends], [first, second])
+        self.assertEqual([got[0].agent.id for _, got in sends], [first, second])
         self.until(lambda: all(self.session(sid)["turns"] == 1 for sid in (first, second)))
 
 

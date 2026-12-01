@@ -17,12 +17,12 @@ import sys
 import threading
 import time
 import uuid
-from typing import Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from galaxia.agents import harnesses
 from galaxia.agents.model import roles
 from galaxia.agents.model.ports import NO_CONTRIBUTIONS, ContributionsProvider
-from galaxia.agents.model.agent import Agent
+from galaxia.agents.model.agent import Agent, Answered, Listed, Running, SentMessage
 from galaxia.agents.runtime import actions, facts, launch, sessions
 from galaxia.agents.runtime.drivers import held
 from galaxia.agents.runtime.drivers.terminal import STOP_KEYS
@@ -162,33 +162,34 @@ class Sessions:
 
     # -- what the page reads: no runner waited for
 
-    def list(self) -> List[dict]:
-        """Every session the table has, newest first, each with `queued` (its messages waiting), `pid` (the
-        platform's process for it), `since` (when that started), `terminal` (whether that is a terminal) and
-        `fullscreen` (whether it runs Claude Code's full screen), `answer` (the last answer typed from the page,
-        `answer`), `typed` (when anything was last typed into its terminal) and `stopped_at` (when what was last typed
-        there was a key that stops a turn alone; None: something else was -- after its call before, its message taken
-        back is still in Claude Code's input box untouched: agent_records.py's `taken_back`'s `since`, `took_back`), `box` (since
-        that key, what its message box shows) and `sent` (its latest messages from Chat, {cid,
-        text, at}, as each came: `send`)."""
+    def list(self) -> List[Listed]:
+        """Every session the table has, newest first, each with what the runtime holds of it now (the model's
+        Running): `queued` (its messages waiting), `pid` (the platform's process for it), `since` (when that started),
+        `terminal` (whether that is a terminal) and `fullscreen` (whether it runs Claude Code's full screen), `answer`
+        (the last answer typed from the page, `answer`), `typed` (when anything was last typed into its terminal) and
+        `stopped_at` (when what was last typed there was a key that stops a turn alone; None: something else was --
+        after its call before, its message taken back is still in Claude Code's input box untouched:
+        agent_records.py's `taken_back`'s `since`, `took_back`), `box` (since that key, what its message box shows) and
+        `sent` (its latest messages from Chat, as each came: `send`)."""
         with self.lock:
             runners = dict(self.runners)
         return [self._listed(s, runners.get(s.id)) for s in agents.every()]
 
-    def listed(self, session_id: str) -> dict:
+    def listed(self, session_id: str) -> Listed:
         """The session as `list` has it."""
-        return next(x for x in self.list() if x["session_id"] == session_id)
+        return next(x for x in self.list() if x.agent.id == session_id)
 
     @staticmethod
-    def _listed(s: Agent, runner: Optional[Runner]) -> dict:
+    def _listed(s: Agent, runner: Optional[Runner]) -> Listed:
         a, t = (runner.agent, runner.terminal) if runner is not None else (None, None)
-        return {**s.session(), "queued": list(a.queue) if a else [], "terminal": t is not None,
-                "answer": runner.answered if runner is not None else None, "typed": t.typed if t else None,
-                "stopped_at": (t.stopped or None) if t else None, "shown": t.shown if t else None,
-                "box": t.box() if t is not None and t.stopped else None,
-                "fullscreen": bool(t and t.fullscreen), "pid": t.pid if t else a.pid if a else None,
-                "since": t.since if t else a.since if a else None,
-                "sent": list(runner.sent) if runner is not None else []}
+        return Listed(s, Running(
+            queued=list(a.queue) if a else [], terminal=t is not None,
+            answer=runner.answered if runner is not None else None, typed=t.typed if t else None,
+            stopped_at=(t.stopped or None) if t else None, shown=t.shown if t else None,
+            box=t.box() if t is not None and t.stopped else None,
+            fullscreen=bool(t and t.fullscreen), pid=t.pid if t else a.pid if a else None,
+            since=t.since if t else a.since if a else None,
+            sent=list(runner.sent) if runner is not None else []))
 
     def output(self, session_id: str, since: int, wait: float = 0.0):
         """What the session's terminal printed after byte `since`, waiting up to `wait` seconds for
@@ -257,7 +258,7 @@ class Sessions:
     # -- commands, each run by the session's runner: the answer waited for
 
     def send(self, session_id: str, text: str, cols: int = 120, rows: int = 32, fullscreen: bool = False,
-             cid: Optional[str] = None) -> dict:
+             cid: Optional[str] = None) -> Listed:
         """The message to the session: typed into its terminal, if one is open -- only into its message box, empty: refused
         (NotAtBox) while a dialog, a menu, a question or a permission it asks has the keys, or while something typed
         there is not sent (its driver's `at_box`); else, as `chat_mode` says, its
@@ -267,9 +268,9 @@ class Sessions:
         the message kept in its group as sent from Chat (actions.py's `chat_sent`). `cid`: the send's id,
         as the page that sent it knows it (one made here if none): kept with it, before it is typed (`sent`), and with
         `chat_sent` -- Chat's view tells the message it became by it."""
-        sent = {"cid": str(cid or f"chat:{uuid.uuid4().hex}")[:80], "text": (text or "").strip(), "at": time.time()}
+        sent = SentMessage(cid=str(cid or f"chat:{uuid.uuid4().hex}")[:80], text=(text or "").strip(), at=time.time())
         kept = None
-        if sent["text"] and not sent["text"].startswith("/"):
+        if sent.text and not sent.text.startswith("/"):
             row = self._row(session_id)
             if row is not None:                  # Chat's view has it at once
                 kept = self._runner(session_id)
@@ -285,10 +286,10 @@ class Sessions:
                     if sent in kept.sent:
                         kept.sent.remove(sent)
             raise
-        actions.chat_sent(got.get("gatherer"), got.get("session_id"), sent["text"], sent["at"], sent["cid"])
+        actions.chat_sent(got.agent.group, got.agent.id, sent.text, sent.at, sent.cid)
         return got
 
-    def _send(self, session_id: str, text: str, cols: int, rows: int, fullscreen: bool) -> dict:
+    def _send(self, session_id: str, text: str, cols: int, rows: int, fullscreen: bool) -> Listed:
         text = (text or "").strip()
         if not text:
             raise SessionError("the message is empty")
@@ -297,7 +298,7 @@ class Sessions:
             raise SessionError(f"no session {session_id} started from the platform")
         return runner.call(runner.send, text, cols, rows, fullscreen)
 
-    def stop(self, session_id: str) -> dict:
+    def stop(self, session_id: str) -> Listed:
         """The session's agent ended: its stdin closed, so it exits and the session shows Closed until
         the next message resumes it; a kept session with no process is closed so at once, and so is one that ran
         and has no process now (its end recorded now: `ended`), unless a process outside has it open. In the middle
@@ -347,7 +348,7 @@ class Sessions:
         return bool(done and put)
 
     def terminal(self, session_id: str, cols: int = 120, rows: int = 32, fullscreen: bool = False,
-                 prompt: Optional[str] = None) -> dict:
+                 prompt: Optional[str] = None) -> Listed:
         """The session opened in a terminal, `cols` x `rows`: its interactive Claude Code, started unless
         it runs already -- in its classic screen, or with `fullscreen` the screen its settings choose --
         with `prompt` its first message (typed into it, if it runs already). Its idle `-p` agent is ended
@@ -408,7 +409,7 @@ class Sessions:
                 typed.append(runner.session_id)
         return typed
 
-    def answer(self, session_id: str, ask: dict, choice: dict) -> dict:
+    def answer(self, session_id: str, ask: Dict[str, Any], choice: Dict[str, Any]) -> Answered:
         """What the session's terminal asks (the view's `asking_of`: a question, a plan to approve, a permission) answered
         with `choice` (answers.py): its keys typed into the terminal one at a time, ANSWER_GAP apart, as if picked
         there. Refused where the platform has no terminal for the session, or where something was typed into

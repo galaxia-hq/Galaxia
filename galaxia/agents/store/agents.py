@@ -20,7 +20,7 @@ Nothing else reads or writes this table (but `over`, above): the agent layer ask
 import json
 import sqlite3
 import time
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from galaxia.agents.model.agent import Agent, Attachment
 from galaxia.agents.model.roles import role_of  # pyright: ignore[reportUnknownVariableType] - held (roles.py)
@@ -203,27 +203,27 @@ def discard(conn: sqlite3.Connection, agent: Agent) -> None:
     scopes.forget(conn, agent.id)
 
 
-def aliases(rows: Iterable[Mapping[str, Any]]) -> Dict[str, str]:
-    """{the id an agent was started under: its id} of the sessions `rows` that have one (`started_as`: a codex
-    session's thread, as it was first named)."""
-    return {r["started_as"]: r["session_id"] for r in rows if r.get("started_as")}
+def aliases(agents: Iterable[Agent]) -> Dict[str, str]:
+    """{the id an agent was started under: its id} of the `agents` that have one (`started_as`: a codex session's
+    thread, as it was first named)."""
+    return {a.started_as: a.id for a in agents if a.started_as}
 
 
-def named(rows: Sequence[Mapping[str, Any]], ref: str, known: Iterable[str] = (),
-          start: bool = True) -> Tuple[Optional[Mapping[str, Any]], bool]:
-    """The session of `rows` (sessions as the registry lists them) the id `ref` names -- the one rule for every match of
-    an agent by its id (DESIGN.md, "Step 20c"): a whole id, or the id one was started under; else, `ref` a whole id
-    among `known` (agents seen in the log, not run here), none of the sessions; only then, `start`, the start of one
-    session's id (or of the id it was started under), where it names that one alone (`galaxia actors --as <start>`).
-    -> (the session, or None; whether `ref` was found whole -- among the rows or `known`)."""
-    whole = next((r for r in rows if ref in (r["session_id"], r.get("started_as"))), None)
+def named(agents: Sequence[Agent], ref: str, known: Iterable[str] = (),
+          start: bool = True) -> Tuple[Optional[Agent], bool]:
+    """The agent of `agents` (those the store keeps, as the registry lists them) the id `ref` names -- the one rule for
+    every match of an agent by its id (DESIGN.md, "Step 20c"): a whole id, or the id one was started under; else, `ref`
+    a whole id among `known` (agents seen in the log, not run here), none of the sessions; only then, `start`, the
+    start of one agent's id (or of the id it was started under), where it names that one alone (`galaxia actors --as
+    <start>`). -> (the agent, or None; whether `ref` was found whole -- among `agents` or `known`)."""
+    whole = next((a for a in agents if ref in (a.id, a.started_as)), None)
     if whole is not None:
         return whole, True
     if ref in set(known):
         return None, True
     if not start or not ref:
         return None, False
-    some = [r for r in rows if r["session_id"].startswith(ref) or (r.get("started_as") or "").startswith(ref)]
+    some = [a for a in agents if a.id.startswith(ref) or (a.started_as or "").startswith(ref)]
     return (some[0] if len(some) == 1 else None), False
 
 

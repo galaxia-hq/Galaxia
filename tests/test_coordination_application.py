@@ -194,7 +194,7 @@ class FakeSideGroupsTest(unittest.TestCase):
         self.assertEqual((got["apps"], got["joined"]), ([], {"x1": "y1"}))
         self.assertEqual(self.fake.told, [AgentsMoved(source="a", group="b", items=("c1",), agents=("c1",), apps=(),
                                                       replaced={"x1": "y1"}, own_agents={"x1": ("c1",)})])
-        [row] = [r for r in sessions.stored() if r["session_id"] == "c1"]
+        [row] = [r.agent.session() for r in sessions.stored() if r.agent.id == "c1"]
         self.assertEqual((row["gatherer"], roles.role_of(row)), ("b", ("news", "y1")))   # the agent layer's own rows
 
 
@@ -334,7 +334,7 @@ class RealSideTest(unittest.TestCase):
                          "VALUES ('c1', 'a', 'claude', '/', 'auto', 'now', 'idle')")
         conn.close()
         groups.Groups(NoApplication()).move("a", "b", ["c1", "c3"])
-        self.assertEqual([r["gatherer"] for r in sessions.stored()], ["b"])   # its session: the agent layer's
+        self.assertEqual([r.agent.group for r in sessions.stored()], ["b"])   # its session: the agent layer's
         self.assertEqual((self.rows("saved"), seen.stored(), tasks.stored()["a"]["tasked"]),
                          ([("a", "c1")], {"a": {"c1": 5.0}}, {"c1": tid, "c3": tid}))   # the application's: as they were
 

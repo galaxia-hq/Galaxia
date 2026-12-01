@@ -261,9 +261,9 @@ class GroupsCallsTest(unittest.TestCase):
         """A coordinator agent of `group` (on its own, run under it), made at `created`."""
         sid = f"k-{group}-{created}"
         self.registry.create(group, "/", role=COORDINATOR, alone=alone)
-        row = max(self.registry.list(), key=lambda r: r["created_at"])
+        row = max(self.registry.list(), key=lambda r: r.agent.created_at).agent
         kept._transaction((), lambda c: c.execute("UPDATE sessions SET session_id = ?, created_at = ? WHERE session_id = ?",
-                                                  (sid, created, row["session_id"])))
+                                                  (sid, created, row.id)))
         if alone:
             kept._transaction((), lambda c: c.execute("UPDATE sessions SET gatherer = ? WHERE session_id = ?",
                                                       ("self:" + sid, sid)))

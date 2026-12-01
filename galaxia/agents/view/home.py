@@ -35,6 +35,7 @@ from galaxia.agents import harnesses
 from galaxia.agents.coordination import scopes
 from galaxia.agents.model import status as status_words
 from galaxia.agents.model.errors import NotFound, Refused
+from galaxia.agents.model.agent import Listed
 from galaxia.agents.model.types import AgentId, AgentNow
 from galaxia.agents.runtime import answers, sessions
 from galaxia.agents.store import agent_records
@@ -96,7 +97,7 @@ def _hook_servers() -> List[dict]:
         return []
 
 
-def home(started: Optional[List[dict]] = None, kept: Optional["Kept"] = None,
+def home(started: Optional[List[Listed]] = None, kept: Optional["Kept"] = None,
          app_record_types: Sequence[str] = (), given: Given = NOTHING) -> dict:
     """Every group and its agents, each newest created first (`created`: its first event), and
     the hook servers ag started, and what each harness is (`harness_info`). With each group read, the records of
@@ -115,7 +116,7 @@ def home(started: Optional[List[dict]] = None, kept: Optional["Kept"] = None,
     theirs: Dict[str, set] = {}          # each group's sessions started here
     stored: Dict[str, Dict[str, dict]] = {}   # and its stored answers (`answers_given`)
     for s in started:
-        theirs.setdefault(s["gatherer"], set()).add(s["session_id"])
+        theirs.setdefault(s.agent.group, set()).add(s.agent.id)
     read = _Reading()
     try:
         place = read.placement()
@@ -266,7 +267,7 @@ class _Reading:
         self.opened.clear()
 
 
-def actors(group: str, channels: set, started: List[dict], given: Given = NOTHING) -> List[dict]:
+def actors(group: str, channels: set, started: List[Listed], given: Given = NOTHING) -> List[dict]:
     """The agents `channels` of `gatherer`, each as home() has it, with `started`'s sessions of them (sessions.py's
     `list`) -- read for them alone, so at a small part of its cost; nothing is watched from it from now on (home()'s
     wakes stay as they were). sqlite3.Error: the group's database could not be read."""
@@ -278,7 +279,7 @@ def actors(group: str, channels: set, started: List[dict], given: Given = NOTHIN
         if conn is not None:
             conn.close()
     g = [{"name": group, "agents": agents, "last": None}]
-    with_started(g, [s for s in started if s["gatherer"] == group and s["session_id"] in channels], now,
+    with_started(g, [s for s in started if s.agent.group == group and s.agent.id in channels], now,
                  reading=given)
     for a in g[0]["agents"]:                     # what home() would watch: not from here
         a.pop("wake", None)
@@ -286,7 +287,7 @@ def actors(group: str, channels: set, started: List[dict], given: Given = NOTHIN
     return g[0]["agents"]
 
 
-def agent_record(group: str, channel: str, started: List[dict], given: Given = NOTHING) -> Optional[dict]:
+def agent_record(group: str, channel: str, started: List[Listed], given: Given = NOTHING) -> Optional[dict]:
     """The agent's record as home() lists it -- `actors`' read of it alone, with `started`'s sessions of it -- or None:
     the group lists no such agent. What AgentAPI's agent_now makes its AgentNow of. sqlite3.Error: the group's
     database could not be read."""
@@ -314,7 +315,7 @@ def home_records(registry, group: str, agents: Sequence[AgentId], given: Given =
         raise Refused(f"{group}'s records were not read: {exc}") from exc
 
 
-def group_agents(group: str, started: List[dict], given: Given = NOTHING) -> List[dict]:
+def group_agents(group: str, started: List[Listed], given: Given = NOTHING) -> List[dict]:
     """Every agent of `gatherer`, each as home() has it, with `started`'s sessions of it (sessions.py's `list`) -- the
     group read alone; nothing is watched from it from now on (home()'s wakes stay as they were). [] for a group
     with no database yet but for its sessions started here. sqlite3.Error: its database could not be read."""
@@ -323,8 +324,8 @@ def group_agents(group: str, started: List[dict], given: Given = NOTHING) -> Lis
     named: Dict[str, Dict[str, dict]] = {}
     try:
         agents = indexed(conn, now, placement.members(conn, group)) if conn is not None else []
-        mine = [s for s in started if s["gatherer"] == group]
-        if conn is not None and {s["session_id"] for s in mine} - {a["channel"] for a in agents}:
+        mine = [s for s in started if s.agent.group == group]
+        if conn is not None and {s.agent.id for s in mine} - {a["channel"] for a in agents}:
             named[group] = view_agents.names_of(conn, agent_log.tables(conn))
     finally:
         if conn is not None:
@@ -368,7 +369,7 @@ class Kept:
         return home_index.of(conn).agents(conn, placement.members(conn, group), now)
 
 
-def with_started(groups: List[dict], started: List[dict], now: Optional[float] = None,
+def with_started(groups: List[dict], started: List[Listed], now: Optional[float] = None,
                   named: Optional[Dict[str, Dict[str, dict]]] = None, newest: bool = False,
                   stored: Optional[Dict[str, Dict[str, dict]]] = None, reading: Given = NOTHING) -> None:
     """Each session started here on its agent (`session`); one with no message yet listed all the same, with the name
@@ -379,38 +380,40 @@ def with_started(groups: List[dict], started: List[dict], now: Optional[float] =
     read for it (`_answer_given`)."""
     now = time.time() if now is None else now
     by_name = {g["name"]: g for g in groups}
-    coordinators = scopes.names(started, reading.titles() or {})    # each coordinator agent named after its scope:
+    coordinators = scopes.names([s.agent for s in started], reading.titles() or {})    # each coordinator agent named after its scope:
     #                                                               "Figures coordinator"; over a group, its title
-    for s in started:
-        g = by_name.get(s["gatherer"])
+    for listed in started:
+        s, now_held = listed.agent, listed.now
+        g = by_name.get(s.group)
         if g is None:                    # a new group: ag makes it on the session's first call -- or an actor's
             #                              group of one, started on its own before its record is in (groups.py's)
-            g = by_name[s["gatherer"]] = {"name": s["gatherer"], "policy": None, "agents": [], "last": None,
-                                          **({"alone": True} if str(s["gatherer"]).startswith(placement.ALONE) else {})}
+            g = by_name[s.group] = {"name": s.group, "policy": None, "agents": [], "last": None,
+                                    **({"alone": True} if str(s.group).startswith(placement.ALONE) else {})}
             groups.append(g)
-        a = next((x for x in g["agents"] if x["channel"] == s["session_id"]), None)
+        a = next((x for x in g["agents"] if x["channel"] == s.id), None)
         if a is None:
-            a = {"channel": s["session_id"], "events": 0, "last_event": None, "reads": 0, "last_read": None,
-                 "cwd": s["cwd"], "tasks": 0, "est_tokens": None, "real_tokens": None, "limit_tokens": None,
-                 "sent_tokens": None, "harness": s["harness"], "last_user_message": None, "recap": None,
-                 "name": ((named or {}).get(s["gatherer"]) or {}).get(s["session_id"]),
-                 "created": None, "last": agent_log.seconds(s["created_at"]), "building": False}
+            a = {"channel": s.id, "events": 0, "last_event": None, "reads": 0, "last_read": None,
+                 "cwd": s.cwd, "tasks": 0, "est_tokens": None, "real_tokens": None, "limit_tokens": None,
+                 "sent_tokens": None, "harness": s.harness, "last_user_message": None, "recap": None,
+                 "name": ((named or {}).get(s.group) or {}).get(s.id),
+                 "created": None, "last": agent_log.seconds(s.created_at), "building": False}
             g["agents"].append(a)
-        a["session"] = s
-        if s.get("role"):                        # a coordinator agent: named after its scope unless the reader named it
-            a["role"] = s["role"]
-            if s["role"] == sessions.COORDINATOR and (a.get("name") or {}).get("by") != "user":
-                a["name"] = {"text": coordinators.get(s["session_id"], scopes.COORDINATOR_NAME), "by": "platform"}
-        given = s.get("answer") or (stored[s["gatherer"]].get(a["channel"]) if stored and s["gatherer"] in stored
-                                    else agent_records.answer_given(s["gatherer"], a["channel"]))   # kept, should it restart
+        session = a["session"] = view_agents.session_of(listed)
+        role = session["role"]                   # (as AgentAPI says it: an attachment's, its JSON)
+        if role:                                 # a coordinator agent: named after its scope unless the reader named it
+            a["role"] = role
+            if role == sessions.COORDINATOR and (a.get("name") or {}).get("by") != "user":
+                a["name"] = {"text": coordinators.get(s.id, scopes.COORDINATOR_NAME), "by": "platform"}
+        given = session.get("answer") or (stored[s.group].get(a["channel"]) if stored and s.group in stored
+                                          else agent_records.answer_given(s.group, a["channel"]))   # kept, should it restart
         if given:                                # the last answer typed from the page: what the harness made of it
-            row = view_status.newest_row(s["gatherer"], a["channel"]) if newest else None
-            result = view_status.answer_result(s["gatherer"], a["channel"], given["call"], newest=row)
+            row = view_status.newest_row(s.group, a["channel"]) if newest else None
+            result = view_status.answer_result(s.group, a["channel"], given["call"], newest=row)
             a["answer"] = {**given, "result": view_parts.clip(result, view_status.ASK_CHARS) if result else None,
                            "recorded": answers.recorded(result, given.get("expect") or [])}
-        if a.get("holder") and paths.runs_under(a["holder"]["pid"], s.get("pid")):
+        if a.get("holder") and paths.runs_under(a["holder"]["pid"], now_held.pid if now_held is not None else None):
             a["holder"]["platform"] = True          # the platform's own agent or terminal (or a process under it)
-        a["created"] = min((x for x in (a["created"], agent_log.seconds(s["created_at"])) if x), default=None)
+        a["created"] = min((x for x in (a["created"], agent_log.seconds(s.created_at)) if x), default=None)
     view_status.with_states(groups, now, reading.follower)
     for g in groups:                  # newest created first, as `_agents` has them
         for a in g["agents"]:

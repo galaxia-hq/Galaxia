@@ -27,6 +27,7 @@ from galaxia.agents.view import home as view_home
 from galaxia.agents.view import status as view_status
 from galaxia.agents.runtime import answers, sessions  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
+from galaxia.agents.model.agent import Agent, Answered, Listed, Running  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 
 
@@ -264,6 +265,15 @@ class SettledTest(GathererBase):
         self.assertIsNone(self.settled())
         self.assertEqual(self.actor()["status"], status_words.ASKING)
 
+def listed(session):
+    """A session as the registry lists it, of its row as the wire says it (`session_of`'s inverse)."""
+    answer = session.get("answer")
+    return Listed(Agent.from_session(session), Running(
+        queued=list(session.get("queued") or []), terminal=bool(session.get("terminal")),
+        answer=Answered(**answer) if answer else None, typed=session.get("typed"), pid=session.get("pid"),
+        since=session.get("since"), fullscreen=bool(session.get("fullscreen"))))
+
+
 class RecordedTest(GathererBase):
     """An answer typed from the page, and what Claude Code's result for the call then says."""
 
@@ -271,7 +281,7 @@ class RecordedTest(GathererBase):
         session = {"session_id": "s1", "gatherer": "g", "cwd": "/", "harness": "claude", "permission_mode": "auto",
                    "created_at": "2026-01-01T00:00:00+00:00", "turns": 0, "status": "terminal", "last_error": None, "kept": 0,
                    "queued": [], "terminal": True, "fullscreen": False, "pid": None, "since": None, "answer": answer, "typed": None}
-        return next(a for g in view_home.home([session])["gatherers"] for a in g["agents"] if a["channel"] == "s1")
+        return next(a for g in view_home.home([listed(session)])["gatherers"] for a in g["agents"] if a["channel"] == "s1")
 
     def test_recorded_once_the_result_comes_and_only_if_it_holds_the_answer(self):
         a = ask(COLOR, PETS)
@@ -300,7 +310,8 @@ class RecordedTest(GathererBase):
                        "created_at": "2026-01-01T00:00:00+00:00", "turns": 0, "status": "terminal", "last_error": None,
                        "kept": 0, "queued": [], "terminal": True, "fullscreen": False, "pid": None, "since": None,
                        "answer": answer, "typed": None}
-            return next(a for g in view_home.home([session], kept)["gatherers"] for a in g["agents"] if a["channel"] == "s1")
+            return next(a for g in view_home.home([listed(session)], kept)["gatherers"] for a in g["agents"]
+                        if a["channel"] == "s1")
         sent = {"call": "t9", "summary": "Which color? → Blue", "expect": ['"Which color?"="Blue"'], "at": time.time()}
         self.add([call("t9", "AskUserQuestion", {"questions": ask(COLOR)["questions"]})])
         with unittest.mock.patch.object(agent_records, 'result_in',
@@ -389,10 +400,10 @@ class TypedTest(SessionsBase):
         sid = self.started()
         a = dict(ask(COLOR, PETS), at=time.time())                                       # asked in this terminal
         sent = self.s.answer(sid, a, {"answers": [{"options": [1]}, {"options": [0, 2]}]})
-        self.assertEqual((sent["call"], sent["expect"]), ("toolu_1", ['"Which color?"="Blue"', '"Which pets?"="Cat, Fish"']))
+        self.assertEqual((sent.call, sent.expect), ("toolu_1", ['"Which color?"="Blue"', '"Which pets?"="Cat, Fish"']))
         self.until(lambda: len(self.typed()) == 5)
         self.assertEqual(self.typed(), ["2", "1", "3", "\t", "1"])                       # five reads: one key each
-        self.assertEqual(self.session(sid)["answer"], sent)
+        self.assertEqual(self.session(sid)["answer"], sent.said())
 
     def test_refused_once_something_was_typed_since_it_asked(self):
         sid = self.started()

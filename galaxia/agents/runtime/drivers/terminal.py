@@ -23,12 +23,12 @@ import sqlite3
 import threading
 import time
 from datetime import datetime, timezone
-from typing import Callable, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses.base import AT_DENY, AT_OPTION, Box
 from galaxia.utils.terminal.screen import Screen
-from galaxia.agents.model.agent import Agent
+from galaxia.agents.model.agent import Agent, Answered
 
 from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.runtime.errors import NotAtBox, SessionError
@@ -570,7 +570,7 @@ class Terminal(ptys.Pty):
                 raise SessionError(f"its cursor is not on the option picked ({got and got['options'][got['cursor']]!r})")
             time.sleep(0.1)
 
-    def watch_closing(self, group: Optional[str], sent: dict, shown: Optional[dict] = None) -> None:
+    def watch_closing(self, group: Optional[str], sent: Answered, shown: Optional[Dict[str, Any]] = None) -> None:
         """Once a permission's keys are in: its dialog (`shown`) gone from its screen within CLOSE_SECONDS settles it --
         recorded in `gatherer` (actions.py's `ask_settled`), `sent` (the answer) marked `closed`, the page told. The tool
         it allowed may run long before its harness calls its model again, which settles it too. Its dialog still shown
@@ -584,8 +584,8 @@ class Terminal(ptys.Pty):
             if not drawn:
                 return
             if not same(self.dialog()):
-                sent["closed"] = time.time()
-                actions.ask_settled(group, self.session_id, sent["call"], sent.get("summary"))
+                sent.closed = time.time()
+                actions.ask_settled(group, self.session_id, sent.call, sent.summary)
                 self.on_change(group or "", self.session_id)
                 return
             time.sleep(0.2)

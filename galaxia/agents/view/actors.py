@@ -28,6 +28,7 @@ from typing import Callable, Dict, List, Optional
 from galaxia.agents.coordination import reach as reaching
 from galaxia.agents.coordination.reach import Reach
 from galaxia.agents.model import status as status_words
+from galaxia.agents.model.agent import Listed
 from galaxia.agents.store import db as store
 from galaxia.agents.view import calls as readings, events, files, home as view_home
 from galaxia.agents.model import event_types
@@ -180,10 +181,10 @@ class Records:
     def __init__(self, given: Callable[[], "view_home.Given"] = lambda: view_home.NOTHING):
         self.given = given
 
-    def group(self, group: str, rows: List[dict]) -> List[dict]:
+    def group(self, group: str, rows: List[Listed]) -> List[dict]:
         return view_home.group_agents(group, rows, self.given())
 
-    def of(self, group: str, channels, rows: List[dict]) -> List[dict]:
+    def of(self, group: str, channels, rows: List[Listed]) -> List[dict]:
         return view_home.actors(group, set(channels), rows, self.given())
 
     def latest(self, group: str, channel: str, cwd: Optional[str]) -> dict:

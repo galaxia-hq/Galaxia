@@ -135,9 +135,9 @@ class OrganizationCalls:
         if agent in sc.rows:
             over = sc.above(agent)
         else:
-            row = next((r for r in rows if agent in (r["session_id"], r.get("started_as"))), None)
-            group = sc.group_of(agent) or (row or {}).get("gatherer")
-            over = sc.over(row["session_id"] if row else agent, group, (row or {}).get("started_as"))
+            row = next((r.agent for r in rows if agent in (r.agent.id, r.agent.started_as)), None)
+            group = sc.group_of(agent) or (row.group if row is not None else None)
+            over = sc.over(row.id if row else agent, group, row.started_as if row is not None else None)
         return [Covering(coordinator=c, scope=sc.of(c)) for c in over]
 
     # -- transitional (module doc) --------------------------------------------------------------------------------------

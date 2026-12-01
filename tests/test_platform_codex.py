@@ -19,6 +19,7 @@ from galaxia.agents.runtime import actions, sessions  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
+from galaxia.agents.view.agents import session_of  # noqa: E402
 
 THREAD = "01a16f39-7f0a-7531-a545-d854579d7d68"
 # A fake `ag ... codex`: writes its arguments (and an exec's stdin) to $FAKE_AG_LOG. `exec` answers as
@@ -64,6 +65,11 @@ FAKE_AG = textwrap.dedent("""
 """) % {"thread": THREAD, "root": os.path.dirname(os.path.dirname(os.path.abspath(__file__)))}
 
 
+def stored():
+    """The agents the store keeps, each as AgentAPI's `session` says it (the wire's: `session_of`)."""
+    return [session_of(x) for x in sessions.stored()]
+
+
 class CodexBase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -105,7 +111,7 @@ class CodexBase(unittest.TestCase):
         self.fail("timed out")
 
     def session(self, sid):
-        return next((x for x in self.s.list() if x["session_id"] == sid), None)
+        return next((session_of(x) for x in self.s.list() if x.agent.id == sid), None)
 
 
 class CreateTest(CodexBase):
@@ -130,7 +136,7 @@ class CreateTest(CodexBase):
                      "DEFAULT 0, status TEXT NOT NULL, last_error TEXT)")
         conn.execute("INSERT INTO sessions VALUES ('old', 'g', 'claude', '/', 'auto', '2026-01-01', 1, 'stopped', NULL)")
         conn.commit(); conn.close()
-        self.assertEqual({k: sessions.stored()[0][k] for k in ("kept", "model", "started_as", "harness_id")},
+        self.assertEqual({k: stored()[0][k] for k in ("kept", "model", "started_as", "harness_id")},
                          {"kept": 0, "model": None, "started_as": None, "harness_id": None})
         sessions.Sessions()
         os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
@@ -246,7 +252,7 @@ class TerminalTest(CodexBase):
         out = self.until(lambda: (self.s.output(sid, 0) or (b"",))[0])
         self.assertIn(b"fake codex", out)
         self.until(lambda: sessions.own_id(Agent.from_session(self.session(sid))) == THREAD)      # its first call named its thread
-        self.assertEqual([x["session_id"] for x in self.s.list()], [sid])    # one session, never renamed
+        self.assertEqual([x.agent.id for x in self.s.list()], [sid])    # one session, never renamed
         self.s.stop(sid)
         self.assertEqual(self.session(sid)["status"], "stopped")
 
