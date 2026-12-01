@@ -526,6 +526,37 @@ class GroupsTest(unittest.TestCase):
         self.assertEqual((a["role"], a["over"], listed["self:" + sid].get("alone")), ("coordinator", "all", True))
         self.assertEqual(crews.start(self.agents, "all")["session_id"], sid)        # one a node
 
+    def test_a_coordinator_s_role_record_says_its_scope_whichever_marks_it_last(self):
+        """Its start's thread and `set_scope` both put in its role record (`_mark_roles`): the start's, having read the
+        scopes before the scope was set and held up there, writes nothing after the scope's record -- the record its
+        channel ends with names the groups its scope covers, which its policy shows it."""
+        def record(group, channel, events, wait=False):
+            self.insert(group, [{**e, "properties": {"channel": channel}} for e in events])
+        crew = self.agents.parts.coordination
+        read, go = threading.Event(), threading.Event()
+        scopes_now = coordination.Coordination.scopes
+
+        def held_up(this, rows=None):                                       # the start's thread: held after its read
+            got = scopes_now(this, rows)
+            if threading.current_thread().name == "ag-private":
+                read.set()
+                go.wait(10)
+            return got
+        with unittest.mock.patch.object(actions, "record", side_effect=record), \
+                unittest.mock.patch.object(coordination.Coordination, "scopes", held_up):
+            sid = crew.start("a", self.tmp.name, "claude", alone=True).id
+            self.assertTrue(read.wait(10))
+            marking = [t for t in threading.enumerate() if t.name == "ag-private"]
+            setting = threading.Thread(target=self.agents.set_scope, args=(sid, Scope(all=True, label="everything")))
+            setting.start()
+            setting.join(1.0)                                               # set (or waiting its turn to mark)
+            go.set()
+            for t in marking + [setting]:
+                t.join(10)
+        want = {"role": "coordinator", "private": True, "reads": ["a", "b"]}
+        self.assertEqual(coordination._role_in("self:" + sid, sid), want)
+        self.assertEqual(crew.marked[sid], want)
+
     def test_listed_on_its_own_while_its_record_is_still_being_written(self):
         started = self.sessions_here()
         sid = started.create("a", self.tmp.name, harness="claude", alone=True).id

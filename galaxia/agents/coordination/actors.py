@@ -84,6 +84,7 @@ class Coordination:
         self.lock = threading.RLock()
         self.stop = threading.Event()
         self.marked: Dict[str, Dict[str, Any]] = {}        # each coordinator agent's role record, as last put in (`_mark_roles`)
+        self.marking = threading.Lock()                    # one `_mark_roles` at a time: read, compared and put in whole
         self.thread: Optional[threading.Thread] = None
         self.records = records
         self.reacher = reaching.Reacher(started, self.application, records)   # who reaches whom
@@ -342,7 +343,16 @@ class Coordination:
         it, put in by ag (actions.py's `record`) once its group has a database -- the channel the session's id,
         whatever its harness (`ag --channel`) -- and again whenever what it should say changed (its scope set again, a
         group renamed or titled), never twice the same: what the channel holds is read once a platform's run, then kept
-        (`marked`). `rows`: those coordinator agents alone (their scopes just set); else every one."""
+        (`marked`). `rows`: those coordinator agents alone (their scopes just set); else every one.
+
+        One at a time (`marking`): what one reads of the scopes and of `marked`, and the record it puts in, are of one
+        moment -- else the start's thread (`start`), having read the scopes before `set_scope` set them, put its record
+        in after `set_scope`'s and the channel ended with a role record that reads none of the groups its scope covers,
+        until the next look (`_run`)."""
+        with self.marking:
+            self._mark_roles_now(rows)
+
+    def _mark_roles_now(self, rows: Optional[List[Agent]]) -> None:
         every = self.started.list()
         rows = [r for r in ([x.agent for x in every] if rows is None else rows) if r.said_role == reaching.COORDINATOR]
         if not rows:
