@@ -2814,9 +2814,17 @@ Turns stay in Chat's backend.
 
 | Where | What it sets |
 |---|---|
-| `ag/config.toml` | `[policies] default` (a new group's policy), `[policies.llm]` (the Gatherer's model), `[policies.available.*]` (the policy catalog, by class path), `[pollers]` (defaults and catalog), `[cli] gatherer`, `[cli.harnesses.<h>]` for each harness (launcher and adaptor class paths, `command`, `upstream`/`provider`, `port`, `log_dir`, `trace_root`, `system_messages`, `env`) |
-| `ag/gatherers/<g>/gatherer.toml` | each group's policy (fixed once read), pollers, policy options |
-| `ag/cli/harnesses.toml` | each harness's shipped defaults |
+| `ag/config.toml` | `[policies] default` (a new group's policy), `[policies.llm]` (the Gatherer's model), `[policies.available.*]` (the policy catalog, by class path), `[pollers]` (defaults and catalog), `[cli] gatherer`, `[cli.harnesses.<h>]` for each harness (`command`, `upstream`/`provider`, `port`, `log_dir`, `trace_root`, `system_messages`, `env`; a harness of the user's own its `class`; launcher and adaptor class paths refused since step 17), `[platform] trust_folders`, `chat` (the runtime's: an agent's terminal started with its folder trusted; what a message opens with no terminal open) |
+| `ag/gatherers/<g>/gatherer.toml` | each group's policy (fixed once read), pollers, policy options, context sources |
+| each harness class's `defaults` (its `launcher.py`; `ag/cli/harnesses.toml` before step 17) | each harness's shipped defaults, under its section |
+
+**Who reads them** (step 20c, phase 6): `config.toml` and every `gatherer.toml` are opened, parsed and written by
+`galaxia/agents/context/settings/` alone (`files.py` its one opener; tests/test_settings_files.py holds it so) -- ag's
+home, `ag`'s own settings, the launch path and the registry, the runtime (trust, chat, the harnesses a start offers),
+AgentAPI's `config` and its writes, the context sources, coordination, the view and the store each ask it. The context's
+settings (a group's, the policies, the context model) are typed there (`context.py`), the agent layer's own (`[platform]`,
+`[cli]`, each harness's section) in the model (`model/settings.py`). The platform reads `config.toml`'s text through
+AgentAPI's `config` only (`from_config`), as before.
 | environment | `AG_HOME`, `AG_LLM_MODEL` / `_URL` / `_KEY`, `AG_PI_*` / `AG_OPENCODE_*` (timeouts, compaction); internal: `AG_PYTHON`, `AG_COMMAND`, `AG_ACTOR`, `AG_PLATFORM`, `AG_JOB`, `AG_GATHERER`, `AG_ADAPTOR`, `AG_APPS_PATH`, `AG_CODEX_AG_ROLE` |
 | the platform | the Apps page's choices and apps' own settings (`app_settings.py`; `from_config` defaults one from a `config.toml` key), `app_schedules.json`, `app_ports.json`, `first_run.json` |
 
@@ -4091,6 +4099,103 @@ As built (step 20c, phase 5: part C, first landing -- the copies replaced by wha
     `ui.actors` (Notes: an actor's `status`, `role` "coordinator", `asking.questions` / `said`, `recap.at`), `agents.*`
     of the app protocol (`attached`, `send`, `start`), never AgentAPI; galaxia_app's `agents.state` answer is
     ActorState's shape, which the merge above keeps for apps.
+
+As built (step 20c, phase 6: settings read in one place):
+
+- *Where*: `galaxia/agents/context/settings/`, where step 21 puts the context's settings (ag's home moves into it) --
+  a group's settings and the policies are most of both files. Its `files.py` is the one module that opens
+  `config.toml` and a group's `gatherer.toml` -- reads, parses, writes (`harnesses.toml` named there too, a file no
+  longer: the harnesses' shipped defaults are each class's `defaults` since step 17); `context.py` types the
+  context's settings (GroupSettings, PolicyEntry, PollerEntry, ModelSettings -- ag's GroupConfig, PolicySpec,
+  PollerSpec are these now); `agents.py` reads the agent layer's sections, and the file whole for AgentAPI's `config`
+  and its writes; `text.py` the two in-place editors, moved as they were (ag's `set_keys`, AgentAPI's `set_key`);
+  `errors.py` the one ConfigError. The agent layer's own sections are typed in the model, `model/settings.py`
+  (AgentSettings: `[platform]`; StartSettings: `[cli]`; HarnessSection: `[cli.harnesses.<h>]`, its `over` the
+  harness's shipped defaults applied under it), chosen because every part reads them and the model is the part all may
+  import: the package imports of Galaxia the model alone (tests/test_settings_files.py), so the runtime, the harnesses,
+  coordination, the view and the store ask it with no cycle. The types use step 21's names (`context.policy`,
+  `context.model`, `start.group`, `agents.trust_folders`, `harnesses`), each mapped from today's key in one place
+  (context.py's and agents.py's KEYS); no section is renamed. pyright strict on the package.
+- *The readers, before -> after*, each now a thin call:
+  - `config.toml`, opened by 7 modules -> by `files.py` alone: ag's home (`config`, `set_llm`, `ensure`), ag's command
+    (`load`, `ensure`'s `[cli]`), the launch path (`entries`: also the registry's, the service's config problems, the
+    models' environment), AgentAPI's settings (runtime/config.py's `read`, `set_defaults`, `save_text`), the runtime's
+    trust (launch.py's `trusts_folders`), chat mode and the harnesses a start offers (sessions.py's `chat_mode`,
+    `available`), the test harness (application_layer/testing/home.py, through ag's home).
+  - `gatherer.toml`, 6 readers or writers (one a scan of its lines) -> by `files.py` alone: ag's home (`group`,
+    `write_group`, `new_group`) and its `gatherers` listing, the context sources (found.py's `group_config`; `on_in`
+    takes GroupSettings, or the file's table), coordination's copy on a split (`make_group_from`), the view's policy
+    (parsed now, no scan) and made time, the store's existence check (`group_names`), the test harness's write.
+  - `[cli.harnesses]`, 4 parsers -> agents.py: `harness_sections` (the launch path), `cli` (`ag`), `listed` (a
+    start's harnesses), `view` (AgentAPI's `config`) -- one module, each keeping its reader's leniency (none where
+    there is no file or no `[cli]`, an error where it is not TOML, the reader's own words).
+- *When each is read* -- as before, the package's doc says it: read anew at each call, a change applying with no
+  restart: `[platform] trust_folders` (each terminal start), `[platform] chat` (each message that opens an agent with
+  no terminal), each harness's section (each launch; a running agent keeps its own), which harnesses a start offers,
+  `[cli] gatherer` (each `ag` run), AgentAPI's `config`; read again when `config.toml`'s mtime changes: `[policies]`,
+  `[pollers]`, `[policies.llm]` (ag's home, a process's: the next context build, a new group); a group's
+  `gatherer.toml` at each model call (its options), its context sources every 2 s (asking.py's CONFIG_CHECK), the
+  view's group policy at each home read (its file read, parsed again only when its bytes changed: quicker than the
+  scan was). Need a restart: a harness of the user's own (`class`; the registry loads them once a process:
+  `galaxia restart --agents --context --hooks`), a policy's or the LLM's own module (`plugins/*.py`, `module:Class`,
+  loaded once a process: `galaxia restart --context`). Never applied: a group's policy once its reads were made by
+  one (refused, ConfigError, as before).
+- *One ConfigError*: ag's home's (ValueError), ag's command's (Exception) and the runtime's (ValueError, with
+  BadSetting) are the settings' `errors.py`'s, a ValueError, each old name that class (ag's command's one catcher
+  names it). *One NotWritten*: core's writer's (Exception) and ag's store's are core/log/writes.py's (RuntimeError;
+  their catchers name it, none catches RuntimeError around them). *Refused, not one*: the supervisor's, its
+  client's and the log service's are core's and the supervisor's own, which may import nothing of the agent layer,
+  and AgentAPI's is the wire's -- left as they are.
+- *Moved with it*: context/builds.py is runtime/builds.py, beside jobs.py's `ag home complete`: the runtime reads its
+  settings of the context's package, and the context imports none of the runtime (step 21's rule; NO_CYCLES).
+- *Held by* tests/test_settings_files.py: no module but the package names the files' paths (Codex's own config.toml,
+  in CODEX_HOME, named as not the home's; no writer left outside); `files.py` the package's one opener; the package
+  importing the model alone; and EVERY SETTING READ OLD AGAINST NEW -- each reader as origin/main had it, copied into
+  the test, against what it asks now -- on settings shaped as a home's and on the edges (no file, empty, not TOML, not
+  UTF-8, a folder in its place, sections missing, keys no one reads, sections of the wrong type, a harness named after
+  a command, a launcher named, a policy naming pollers or no class, an url and no key_env): 20 `config.toml` cases by
+  15 readers, 14 `gatherer.toml` cases by 8, the same value or the same error (its class and words), but two, said
+  there: the view's group policy of a file that is not TOML (the scan read "" of `policy = `; now none) or not UTF-8
+  (the scan raised, and the home read with it; now none). A policy of the user's own in `plugins/`, named in the
+  catalog and made a new group's default, still builds that group's manager. Changed with it: ag_tests'
+  test_layout.py and test_harness_kit.py allow ag's command and the harnesses to import the settings package (the
+  standard library and the model alone); test_local_api_history.py and test_platform_history.py import builds from
+  the runtime.
+- *The same as before*, old (origin/main 5b94cfc3) against new, on a new read-only copy of the live home (539 agents,
+  its config.toml and 8 groups' gatherer.toml): every setting, by every reader above, on the copy's own files: 55 of
+  55 the same (nothing printed of their values); every agent's status (closed 519, idle 20), its reach and
+  coordinators, GET /api/home but the home's path, what changed in the home after a write (12 parts), Chat's view of
+  the 40 sessions and their first pages: identical. The Python suite 2,003 (25 new) as on origin/main's 1,978 -- the
+  load's flakes TerminalTest and runtime_runners' CloseTest, and WatchTest (FSEvents in the tool's sandbox), on both
+  --; ag_tests 1,285 OK, the TypeScript plugins' 52 OK.
+- *Measured*, old then new, alternating, on the copy's settings (median microseconds): `[platform] trust_folders`
+  183 / 189 / 183 -> 184 / 185 / 184, `chat` 183 / 185 / 185 -> 180 / 182 / 177 (a terminal's start reads both: the
+  parse of config.toml, as before), the harnesses a start offers 285 / 286 / 294 -> 300 / 285 / 283, a launch's
+  harness sections 183 / 185 / 182 -> 185 / 187 / 180, AgentAPI's `config` 198 / 194 / 190 -> 198 / 194 / 190; a
+  group's manager made, as the context server makes one per request, 374 / 356 / 344 -> 363 / 351 / 338 (its
+  ModelSettings kept per parse of config.toml, not made at each of an LLM build's five asks: 3-6 us more before); ag's group read 24.4 -> 25.3 and
+  the context sources' 22.3 -> 23.1 (a call or two more: a microsecond of a request's millisecond); the view's group
+  policy 12.5 / 18.0 -> 11.6 / 16.1 (its file read each time, parsed again only when its bytes changed; first built
+  parsed each time, 12.4 -> 23.9); the context server per request, median of 35 a run, insert 1.75 / 1.81 / 2.12 -> 2.03 / 1.94 /
+  1.93 ms, read 1.18 / 1.33 / 1.46 -> 1.47 / 1.54 / 1.35, rewrite 3.29 / 3.50 / 3.52 -> 3.39 / 3.50 / 3.37 (and
+  another three runs: insert 1.74 / 1.69 / 2.47 -> 1.73 / 1.91 / 1.83, read 1.23 / 1.25 / 1.48 -> 1.25 / 1.32 / 1.28);
+  an agent's start to a usable pane, median of ten a run, 10.3 / 9.7 / 9.8 -> 9.5 / 10.7 / 10.5 ms and 12.0 / 10.1 /
+  10.4 -> 11.1 / 12.5 / 10.7; the home read with Kept, warm, median of seven, 38.3 / 39.2 / 39.7 -> 39.1 / 38.0 / 40.3 ms
+  and 40.3 / 44.2 / 40.8 -> 41.5 / 40.5 / 37.6 ms; Chat's view of the 40
+  sessions 33.5 -> 31.9 s. The machine shared with another worker's runs throughout: the home read with nothing
+  kept, through the platform, too noisy to say more than its CPU, 7.6 / 6.6 -> 7.1 / 7.1 s.
+- *Live update*: `galaxia restart --agents --context --hooks --web`, the supervisor and the log service unchanged
+  (neither imports what changed), no page reload or rebuild (AgentAPI 6, its wire as before; no TypeScript changed).
+  `ag` runs pick the new code up as they start. Rehearsed (scratchpad p6/rehearse/: phase 5's, and `[platform] chat`
+  edited by hand while everything ran, before the update and after it): `[platform] chat` set to headless,
+  terminal, headless in turn, a message each to a new agent with no terminal -- run headless, given a terminal,
+  run headless, as the file said at each send, with the old service and with the new, no restart; in the window the
+  old service started an agent and a coordinator agent, their terminals echoing; the restart (1.3 s) kept the
+  supervisor and the agent's process, its terminal echoing and resized; the sessions, the 13 agents' reach and the
+  Sidebar's home the same; a page's stream told of a new agent in 0.05-0.06 s; the edit guard by its old path
+  refusing as asked. An old process, the new tree
+  swapped in under it, launches every harness as before the swap (its context check through the new ag home and
+  settings) and imports every module it had not loaded (the settings package, runtime/builds.py among them).
 
 #### Step 21: ag's code into the agent layer, the plan
 
