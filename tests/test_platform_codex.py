@@ -85,7 +85,7 @@ class CodexBase(unittest.TestCase):
         self.env.start()
         os.makedirs(platform_home.HOME)                  # a message to codex exec; ChatTerminalTest: the default
         with open(os.path.join(platform_home.HOME, "config.toml"), "w") as fh:
-            fh.write('[platform]\nchat = "headless"\n')
+            fh.write('[agents]\nchat = "headless"\n')
         self.s = sessions.Sessions()
 
     def tearDown(self):

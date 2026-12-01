@@ -48,7 +48,7 @@ class SettingsBase(unittest.TestCase):
 
 
 class SetKeyTest(unittest.TestCase):
-    TEXT = ('[policies]\ndefault = "a"   # the policy # a new gatherer gets\n\n[policies.llm]\nmodel = "x/y"\n\n'
+    TEXT = ('[context]\npolicy = "a"   # the policy # a new gatherer gets\n\n[context.model]\nmodel = "x/y"\n\n'
             '[pollers]\n# default = ["old"]\ndefault = ["f"]  # its pollers\n')
 
     def test_a_value_is_replaced_and_its_comment_kept(self):
@@ -62,7 +62,7 @@ class SetKeyTest(unittest.TestCase):
                          ("b", [], "x/y"))
 
     def test_a_missing_key_or_section_is_added(self):
-        got = config.set_key(self.TEXT, "policies.llm", "api_base", 'http://h "q"')
+        got = config.set_key(self.TEXT, "context.model", "api_base", 'http://h "q"')
         got = config.set_key(got, "cli", "gatherer", "work")
         cfg = tomllib.loads(got)
         self.assertEqual((cfg["policies"]["llm"]["api_base"], cfg["cli"]["gatherer"]), ('http://h "q"', "work"))

@@ -29,7 +29,7 @@ with contextlib.redirect_stderr(io.StringIO()):
     build(os.environ["GALAXIA_HOME"], "g", cwd=tmp)
 work = os.path.join(tmp, "work"); os.makedirs(work)
 with open(os.path.join(os.environ["GALAXIA_HOME"], "config.toml"), "w") as fh:
-    fh.write('[platform]\nchat = "terminal"\n')
+    fh.write('[agents]\nchat = "terminal"\n')
 d = Platform(live_updates=True)
 try:
     sid = d.post("/api/sessions", {"gatherer": "g", "cwd": work, "harness": "claude"})["session_id"]

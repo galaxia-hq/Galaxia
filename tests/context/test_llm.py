@@ -1,5 +1,5 @@
 """The LLM the policies call (`galaxia.agents.context.llm.LiteLLMClient`), and how the
-home builds it from [policies.llm]. litellm is replaced by a fake: no call
+home builds it from [context.model]. litellm is replaced by a fake: no call
 leaves the machine."""
 
 import json
@@ -107,7 +107,7 @@ class HomeLLMTest(unittest.TestCase):
 
     def home(self, llm: str) -> Home:
         with open(os.path.join(self.root, "config.toml"), "w") as fh:
-            fh.write("[policies.llm]\n" + llm)
+            fh.write("[context.model]\n" + llm)
         return Home(self.root)
 
     def test_there_is_no_default_model(self):
@@ -143,14 +143,14 @@ class HomeLLMTest(unittest.TestCase):
 
 class SetKeysTest(unittest.TestCase):
     def test_a_key_is_replaced_and_keeps_its_comment(self):
-        out = set_keys(["[policies.llm]", 'model = "a"      # the model', "", "[pollers]"], "policies.llm",
+        out = set_keys(["[context.model]", 'model = "a"      # the model', "", "[pollers]"], "context.model",
                        {"model": "b/c"})
         self.assertEqual(out[1], 'model = "b/c"    # the model')
 
     def test_a_new_key_goes_after_the_table_s_last_key(self):
-        out = set_keys(["[policies.llm]", 'model = "a"', "# api_base = \"x\"", "", "[pollers]"], "policies.llm",
+        out = set_keys(["[context.model]", 'model = "a"', "# api_base = \"x\"", "", "[pollers]"], "context.model",
                        {"api_base": "http://h/v1"})
-        self.assertEqual(out[:3], ["[policies.llm]", 'model = "a"', 'api_base = "http://h/v1"'])
+        self.assertEqual(out[:3], ["[context.model]", 'model = "a"', 'api_base = "http://h/v1"'])
         self.assertIn("[pollers]", out)
 
     def test_empty_removes_and_none_leaves(self):
@@ -158,13 +158,13 @@ class SetKeysTest(unittest.TestCase):
         self.assertEqual(out, ["[t]", 'b = "2"'])
 
     def test_a_missing_table_goes_after_its_parent_s_keys(self):
-        out = set_keys(["[policies]", 'default = "x"', "", "[policies.available.x]", 'class = "a:B"'],
-                       "policies.llm", {"model": "m/n"})
-        self.assertEqual(out[:5], ["[policies]", 'default = "x"', "", "[policies.llm]", 'model = "m/n"'])
+        out = set_keys(["[policies]", 'default = "x"', "", "[context.policies.x]", 'class = "a:B"'],
+                       "context.model", {"model": "m/n"})
+        self.assertEqual(out[:5], ["[policies]", 'default = "x"', "", "[context.model]", 'model = "m/n"'])
 
     def test_other_tables_keys_of_the_same_name_are_untouched(self):
-        out = set_keys(["[a]", 'model = "x"', "[policies.llm]", 'model = "y"'], "policies.llm", {"model": "z"})
-        self.assertEqual(out, ["[a]", 'model = "x"', "[policies.llm]", 'model = "z"'])
+        out = set_keys(["[a]", 'model = "x"', "[context.model]", 'model = "y"'], "context.model", {"model": "z"})
+        self.assertEqual(out, ["[a]", 'model = "x"', "[context.model]", 'model = "z"'])
 
 
 class ModelCommandTest(unittest.TestCase):
@@ -221,7 +221,7 @@ class ModelCommandTest(unittest.TestCase):
     def test_a_file_that_would_not_parse_is_not_written(self):
         path = os.path.join(self.root, "config.toml")
         with open(path, "w") as fh:
-            fh.write("[policies.llm]\nmodel = \"a\"\n[policies.llm]\n")      # a duplicate table: already broken
+            fh.write("[context.model]\nmodel = \"a\"\n[context.model]\n")      # a duplicate table: already broken
         with self.assertRaises(ConfigError):
             Home(self.root).set_llm("b/c")
 
@@ -381,17 +381,17 @@ class CLIClientTest(unittest.TestCase):
 
     def test_the_home_builds_it_for_a_cli_model(self):
         with open(os.path.join(self.tmp.name, "config.toml"), "w") as fh:
-            fh.write('[policies.llm]\nmodel = "codex/gpt-5.5"\ncodex_command = "my-codex"\n')
+            fh.write('[context.model]\nmodel = "codex/gpt-5.5"\ncodex_command = "my-codex"\n')
         c = Home(self.tmp.name).llm()
         self.assertIsInstance(c, CLIClient)
         self.assertEqual((c.model, c.commands["codex"], c.home), ("codex/gpt-5.5", "my-codex", self.tmp.name))
 
     def test_policies_llm_may_name_any_implementation(self):
         with open(os.path.join(self.tmp.name, "config.toml"), "w") as fh:
-            fh.write('[policies.llm]\nmodel = "m"\nclass = "galaxia.agents.context.llm:CLIClient"\n')
+            fh.write('[context.model]\nmodel = "m"\nclass = "galaxia.agents.context.llm:CLIClient"\n')
         self.assertIsInstance(Home(self.tmp.name).llm(), CLIClient)
         with open(os.path.join(self.tmp.name, "config.toml"), "w") as fh:
-            fh.write('[policies.llm]\nmodel = "m"\nclass = "galaxia.agents.context.llm:NoSuchClient"\n')
+            fh.write('[context.model]\nmodel = "m"\nclass = "galaxia.agents.context.llm:NoSuchClient"\n')
         with self.assertRaises(ConfigError):
             Home(self.tmp.name).llm()
 

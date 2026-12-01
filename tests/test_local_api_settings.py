@@ -48,7 +48,7 @@ class ConfigTest(CallsBase):
         got = self.api.config()
         self.assertEqual(got, config.read())
         self.assertEqual((got["exists"], got["llm"]["model"], got["error"]), (False, "", ""))    # before ag ran here
-        self.config_file('[policies]\ndefault = "p"\n[policies.available.p]\n\n[policies.llm]\nmodel = "x/y"\n'
+        self.config_file('[context]\npolicy = "p"\n[context.policies.p]\n\n[context.model]\nmodel = "x/y"\n'
                          'key_env = "K"\n')
         got = self.api.config()
         self.assertEqual(got, config.read())

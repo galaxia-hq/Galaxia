@@ -242,7 +242,7 @@ class SupervisedTest(unittest.TestCase):
 
     def test_a_headless_agent_goes_on_through_a_restart_too(self):
         with open(os.path.join(self.home, "ag", "config.toml"), "a") as fh:
-            fh.write('\n[platform]\nchat = "headless"\n')
+            fh.write('\n[agents]\nchat = "headless"\n')
         self.start()
         sid = self.http("POST", "/api/sessions", {"gatherer": "g", "cwd": self.work, "harness": "claude"})["session_id"]
 

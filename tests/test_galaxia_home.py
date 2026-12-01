@@ -33,25 +33,26 @@ class HomeTest(unittest.TestCase):
 
 
 class LayoutTest(HomeTest):
-    def test_ag_s_home_is_its_ag_and_everything_galaxia_keeps_is_at_its_top(self):
+    def test_one_home_laid_out_as_step_21_s(self):
         h = self.home
-        self.assertEqual((where.home(), where.ag_home(), home.GALAXIA, home.HOME), (h, f"{h}/ag", h, f"{h}/ag"))
-        self.assertEqual(home.group_dir("g"), f"{h}/ag/gatherers/g")                        # ag's, in its ag/
+        self.assertEqual((where.home(), where.ag_home(), home.GALAXIA, home.HOME), (h, h, h, h))
+        self.assertEqual((home.group_file("g"), home.log_db(h), home.context_db(h)),
+                         (f"{h}/groups/g.toml", f"{h}/log.db", f"{h}/agents/context.db"))
         self.assertEqual((galaxia_home.home(), store.path(), galaxia_home.settings_file(), galaxia_home.address_file(),
                           galaxia_home.token_file(), galaxia_home.logs_folder()),
-                         (h, f"{h}/galaxia.db", f"{h}/app_settings.json", f"{h}/address.json", f"{h}/desktop-token",
-                          f"{h}/logs"))
+                         (h, f"{h}/galaxia.db", f"{h}/app_settings.json", f"{h}/run/address.json",
+                          f"{h}/run/desktop-token", f"{h}/logs"))
         self.assertEqual((finding.apps_dir(h), installing.data_path(h, "notes"), first_run.mark_path(h)),
                          (f"{h}/apps", f"{h}/apps/notes/data", f"{h}/first_run.json"))
         self.assertEqual((own.agent_folder(), agent_store.path(), own.coordinator_instructions_file()),
-                         (f"{h}/agent_layer", f"{h}/agent_layer/agent.db", f"{h}/agent_layer/gatherer_agent.md"))
-        self.assertEqual(wire.paths(h), {"socket": f"{h}/agent.sock", "lock": f"{h}/agent-daemon.lock",
-                                         "pid": f"{h}/agent-daemon.pid", "log": f"{h}/logs/agent-daemon.log"})
+                         (f"{h}/agents", f"{h}/agents/agents.db", f"{h}/agents/coordinator.md"))
+        self.assertEqual(wire.paths(h), {"socket": f"{h}/run/galaxia.sock", "lock": f"{h}/run/agents.lock",
+                                         "pid": f"{h}/run/agents.pid", "log": f"{h}/logs/agents.log"})
 
-    def test_the_agents_it_starts_are_told_both_homes(self):
+    def test_the_agents_it_starts_are_told_its_home(self):
         from galaxia.agents.runtime import sessions
-        env = sessions.agent_env({"PATH": "/bin", "GALAXIA_HOME": "/the/user/s/.ag"})
-        self.assertEqual((env["GALAXIA_HOME"], env["GALAXIA_HOME"]), (self.home, f"{self.home}/ag"))
+        env = sessions.agent_env({"PATH": "/bin", "GALAXIA_HOME": "/the/user/s/other"})
+        self.assertEqual(env["GALAXIA_HOME"], self.home)
 
     def test_the_home_read_names_galaxia_s_home(self):
         from galaxia.agents.view import home as view_home
@@ -77,47 +78,20 @@ class DefaultTest(unittest.TestCase):
 
 
 class PlatformNamedTest(HomeTest):
-    """The platform names itself in ag's home, where ag finds it (ag's platform.py: <ag home>/platform.json) --
-    `galaxia actors` and agapps outside an agent, `ag home merge`'s check that nothing uses the home -- and takes it back as
-    it stops; ag reads nothing of Galaxia's own files (address.json)."""
+    """The platform names where it listens in the home's run/address.json as it starts, and takes it back as it stops:
+    where `galaxia actors` and agapps outside an agent find it (an agent's GALAXIA_PLATFORM first)."""
 
-    def test_ag_finds_the_platform_galaxia_names_and_nothing_else(self):
-        from galaxia.agents.context.store import merge, paths
+    def test_galaxia_s_clients_find_the_platform_the_home_names(self):
         from galaxia.cli import actors
         from galaxia.cli.pylib import agapps
-        from application_layer.testing.home import point_at
-        self.addCleanup(setattr, paths, "TRACE_DIR", paths.TRACE_DIR)
-        self.addCleanup(setattr, paths, "GALAXIA_HOME", paths.HOME)
-        point_at(self.home)                                                     # ag's paths too (merge's)
         url = "http://127.0.0.1:54111"
-        with unittest.mock.patch.dict(os.environ, {"GALAXIA_HOME": where.ag_home()}):
+        with unittest.mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home}):
             os.environ.pop("GALAXIA_PLATFORM", None)
-            self.assertEqual(galaxia_home.write_address(url + "/"), os.path.join(self.home, "address.json"))
-            self.assertEqual((actors.platform_url(), agapps.platform(), merge.busy()), (None, None, []))   # its own
-            self.assertEqual(where.serving(url), os.path.join(self.home, "ag", "platform.json"))
-            self.addCleanup(where.stopped, url)
+            self.assertEqual((actors.platform_url(), agapps.platform()), (None, None))
+            self.assertEqual(galaxia_home.write_address(url + "/"), os.path.join(self.home, "run", "address.json"))
             self.assertEqual((actors.platform_url(), agapps.platform()), (url, url))
-            self.assertEqual(merge.busy(), [f"the platform at {url} (pid {os.getpid()})"])
             os.environ["GALAXIA_PLATFORM"] = "http://127.0.0.1:54112/"               # the one that runs the agent: first
             self.assertEqual((actors.platform_url(), agapps.platform()), ("http://127.0.0.1:54112",) * 2)
-            where.stopped(url)
-            self.assertFalse(os.path.exists(os.path.join(self.home, "ag", "platform.json")))
-
-    def test_a_platform_serving_names_itself_and_takes_it_back_as_it_stops(self):
-        from application_layer.server import server
-        with unittest.mock.patch.dict(os.environ, {"GALAXIA_APPS_INDEX": ""}):
-            httpd = server.serve("127.0.0.1", 0, live_updates=True)
-        try:
-            with open(os.path.join(self.home, "ag", "platform.json"), encoding="utf-8") as fh:
-                said = json.load(fh)
-            self.assertEqual((said["url"], said["pid"]), (httpd.url, os.getpid()))
-            with open(galaxia_home.address_file(), encoding="utf-8") as fh:
-                self.assertEqual(json.load(fh)["url"], httpd.url)
-        finally:
-            httpd.server_close()
-        self.assertFalse(os.path.exists(os.path.join(self.home, "ag", "platform.json")))
-        self.assertFalse(os.path.exists(galaxia_home.address_file()))
-
 
 if __name__ == "__main__":
     unittest.main()

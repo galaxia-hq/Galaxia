@@ -135,7 +135,8 @@ class ProactiveContextManagerConfig:
     # platform (`galaxia actors`, the envelopes the platform wraps them in), the receiver's to act on, not a request of the
     # user's. () = every one shown.
     unshared_openings: Tuple[str, ...] = ("Message from the coordinator agent", "Message from the gatherer agent", "Message from actor ",
-                                          "Update (you asked with `galaxia actors when`")
+                                          "Update (you asked with `galaxia actors when`",
+                                          "Update (you asked with `ag actors when`")   # (an update from before step 21)
 
     def __post_init__(self):
         held = self.section_budgets + self.keep_pinned_tokens

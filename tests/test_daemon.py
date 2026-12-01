@@ -70,7 +70,7 @@ class DaemonBase(unittest.TestCase):
             fh.write(FAKE_AG)
         self.log = os.path.join(self.tmp.name, "fake.log")
         with open(os.path.join(self.home, "ag", "config.toml"), "w") as fh:
-            fh.write('[platform]\nchat = "headless"\n')        # a message runs the agent headless: its process stays
+            fh.write('[agents]\nchat = "headless"\n')        # a message runs the agent headless: its process stays
         self.env = {**os.environ, "GALAXIA_HOME": self.home,
                     "GALAXIA_STUB_HARNESS": f"{PYTHON} {fake}", "FAKE_AG_LOG": self.log,
                     "GALAXIA_APPS_INDEX": "",                       # its platforms' first run: nothing to install

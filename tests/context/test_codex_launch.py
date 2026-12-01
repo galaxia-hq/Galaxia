@@ -53,7 +53,7 @@ class Plan(Home):
         work = codex.plan(["-p", "work", "exec"], {}, env)
         self.assertEqual((work.provider, work.upstream, work.path),
                          ("azure", "https://example.azure.com", "/openai/v1"))
-        self.assertEqual(codex.plan([], {"provider": "azure"}, env).provider, "azure")    # [cli.harnesses.codex]'s
+        self.assertEqual(codex.plan([], {"provider": "azure"}, env).provider, "azure")    # [harnesses.codex]'s
 
     def test_a_base_url_in_the_arguments_is_where_it_relays_and_is_taken_out(self):
         self.codex_config(GEMINI)
@@ -190,8 +190,8 @@ class Plan(Home):
         self.assertEqual(os.listdir(self.codex_home), ["config.toml"])
         with open(os.path.join(self.home, "config.toml")) as fh:                       # ag's own, in its home
             text = fh.read()
-        self.assertIn("[cli.harnesses.codex]", text)
-        self.assertIn("[policies.available.proactive_context_manager]", text)                              # beside the catalog           # ag's own, in its home
+        self.assertIn("[harnesses.codex]", text)
+        self.assertIn("[context.policies.proactive_context_manager]", text)                              # beside the catalog           # ag's own, in its home
 
 
 class Lifecycle(Home):

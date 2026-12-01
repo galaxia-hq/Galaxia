@@ -45,12 +45,14 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WIRE = "galaxia.agents.api.types"               # AgentAPI's wire types, generated: the view and api/local map to them
 
-AG = ("ag", "galaxia")
-AGENT_LAYER = ("agent_layer",)                       # the edit guard's old path alone (step 19b)
+AG = ("galaxia",)                                    # the agent layer, core, the supervisor, the utilities, the command
 APPLICATION = ("application_layer",)                 # the server, the installer, galaxia_app's folder, the harness
 # The application layer's packages: each folder of application_layer that holds Python.
-APPLICATION_PACKAGES = {"cli", "server", "installer", "interface", "sdk", "testing"}
-GALAXIA = AGENT_LAYER + APPLICATION
+APPLICATION_PACKAGES = {"server", "installer", "interface", "sdk", "testing"}
+GALAXIA = APPLICATION
+#: `galaxia`, the one command (galaxia/cli/): the one code that knows every layer (DESIGN.md, "Steps 16-21", 3.1) --
+#: its platform's commands start, stop and restart the platform (platform.py, supervised.py).
+COMMAND = os.path.join("galaxia", "cli")
 
 # Imports still allowed, (the importing file, the package it imports): none since step 19b (the agent layer is
 # galaxia/agents/ whole; ag starts no platform, the apps' pollers reach it through its entry points, `ag.pollers`).
@@ -63,9 +65,8 @@ APPLICATION_STILL_IMPORTS = set()
 APPLICATION_STILL_IMPORTS_AG = {
     # the harness builds a test's home with ag's own code -- its hooks' server, its adaptors, its paths and keys -- and
     # does `ag home insert` in the test's process (insert_here)
-    ("application_layer/testing/home.py", "ag"),
-    ("application_layer/testing/home.py", "galaxia"),          # the harnesses' adaptors (galaxia/agents/harnesses/)
-    ("application_layer/testing/apps.py", "ag"),
+    ("application_layer/testing/home.py", "galaxia"),          # the harnesses' adaptors, the context code
+    ("application_layer/testing/apps.py", "galaxia"),
 }
 # The one module of the application that opens the agent layer's database (step 19b, phase 4): the list's folders kept
 # where they were -- its tables of the folders above groups, `sessions.over` -- until step 21's home move; deleted then.
@@ -77,7 +78,7 @@ ROUTES_STILL_USE = set()
 # The Python packages at the top level: the application layer, ag (until step 21 moves it), galaxia (the agent layer,
 # core, the supervisor), the tests: Galaxia's and ag's (tests/context, its CI job of their own); and agent_layer/, which
 # holds one script: the edit guard's old path, which agents launched before step 19b run by it.
-TOP_LEVEL = {"ag", "galaxia", "agent_layer", "application_layer", "tests", "tests/context",
+TOP_LEVEL = {"galaxia", "application_layer", "tests", "tests/context",
              "apps"}            # the shipped apps: File activity's context source is Python (step 20)
 # Folders that hold no Python of the repository's: made by a tool (an install, a build), never committed.
 MADE = ("node_modules", "__pycache__", "build", "dist")
@@ -170,15 +171,17 @@ class LayersTest(unittest.TestCase):
         self.assertEqual(found - TOP_LEVEL, set(), f"Python at the top level besides {sorted(TOP_LEVEL)}: it goes into "
                                                    "one of them")
 
-    def test_ag_imports_nothing_of_galaxia(self):
-        self.assertOnly(_crossings(AG, GALAXIA), AG_STILL_IMPORTS)
+    def test_galaxia_imports_nothing_of_the_application_but_its_command(self):
+        """galaxia/ imports nothing of application_layer but `galaxia`, the one command (COMMAND), which knows every
+        layer."""
+        found = {(f, m) for f, m in _crossings(AG, GALAXIA) if not f.startswith(COMMAND + os.sep)}
+        self.assertOnly(found, AG_STILL_IMPORTS)
 
-    def test_agent_layer_holds_the_edit_guard_s_old_path_alone(self):
-        """agent_layer/ (step 19b): the edit guard's path for the agents launched before it, a script running the guard
-        where it is now -- nothing else, and nothing imports it."""
-        found = {os.path.relpath(p, ROOT) for p in _files("agent_layer")}
-        self.assertEqual(found, {os.path.join("agent_layer", "runtime", "edit_guard.py")})
-        self.assertFalse(os.path.exists(os.path.join(ROOT, "agent_layer", "__init__.py")))
+    def test_ag_is_gone(self):
+        """Step 21: ag's code is the agent layer's (galaxia/agents/context/) and the command's (galaxia/cli/); no ag/,
+        no agent_layer/ (the edit guard's old path, for agents from before step 19b: none outlives step 21's restart)."""
+        for gone in ("ag", "agent_layer", "ag_tests", "harness_kit"):
+            self.assertFalse(os.path.exists(os.path.join(ROOT, gone)), gone)
 
     def test_the_application_never_opens_the_agent_layer_s_own_folder(self):
         """The agent layer's data is its own (step 13): its folder of Galaxia's home, <home>/agent_layer/ -- its
@@ -249,7 +252,7 @@ class LayersTest(unittest.TestCase):
         found = set()
         for path in _files(os.path.join("galaxia", "core")):
             for module in _imported(path):
-                if _top(module) in GALAXIA + ("ag",) or module == "galaxia.agents" or module.startswith("galaxia.agents."):
+                if _top(module) in GALAXIA or module == "galaxia.agents" or module.startswith("galaxia.agents."):
                     found.add((os.path.relpath(path, ROOT), module))
         self.assertEqual(found, set())
 

@@ -91,14 +91,14 @@ def add_narrow(home: str) -> None:
     with open(os.path.join(home, "plugins", "narrow.py"), "w") as fh:
         fh.write(NARROW)
     with open(config.path(), "a") as fh:
-        fh.write('\n[policies.available.narrow]\nfile = "narrow.py"\nclass = "Narrow"\n')
+        fh.write('\n[context.policies.narrow]\nfile = "narrow.py"\nclass = "Narrow"\n')
 
 
 def set_entry(harness: str, key: str, value: str) -> None:
-    """In config.toml, `key = value` in [cli.harnesses.<harness>] (the line replaced, or added)."""
+    """In config.toml, `key = value` in [harnesses.<harness>] (the line replaced, or added)."""
     with open(config.path()) as fh:
         text = fh.read()
-    head = f"[cli.harnesses.{harness}]\n"
+    head = f"[harnesses.{harness}]\n"
     start = text.index(head) + len(head)
     end = text.find("\n[", start)
     end = len(text) if end < 0 else end
@@ -124,9 +124,9 @@ class WithPlugins(Home):
             self.addCleanup(sys.modules.pop, mod, None)
 
     def add_harness(self, name: str, cls: str = "echo_harness:Echo", **keys):
-        """[cli.harnesses.<name>] naming its class (none: `cls` ""), and any other keys given."""
+        """[harnesses.<name>] naming its class (none: `cls` ""), and any other keys given."""
         config.ensure()
-        lines = [f"[cli.harnesses.{name}]"] + ([f'class = "{cls}"'] if cls else [])
+        lines = [f"[harnesses.{name}]"] + ([f'class = "{cls}"'] if cls else [])
         lines += [f'{k} = "{v}"' for k, v in keys.items()]
         with open(config.path(), "a") as fh:
             fh.write("\n" + "\n".join(lines) + "\n")
@@ -216,11 +216,11 @@ class Harnesses(WithPlugins):
             self.add_harness(name)
             code, _, err = self.run_ag("--dry-run", "codex", "hi")          # any command: the config is refused
             self.assertEqual(code, 1, name)
-            self.assertIn(f"[cli.harnesses.{name}]: {name} is ag's own command", err)
+            self.assertIn(f"[harnesses.{name}]: {name} is ag's own command", err)
             with open(config.path()) as fh:
                 text = fh.read()
             with open(config.path(), "w") as fh:
-                fh.write(text.replace(f"[cli.harnesses.{name}]", "[cli.harnesses.renamed_" + name + "]"))
+                fh.write(text.replace(f"[harnesses.{name}]", "[harnesses.renamed_" + name + "]"))
 
     def test_the_home_s_gatherer_commands_at_the_top(self):
         # the home runs as its own process, on the terminal: what it made and its exit codes show it ran
@@ -258,12 +258,12 @@ class Harnesses(WithPlugins):
         set_entry("codex", "launcher", '"galaxia.agents.context.calls.harnesses.codex.setup.launch:CodexLauncher"')
         code, out, err = self.run_ag("--dry-run", "pi")
         self.assertEqual((code, out), (1, ""))
-        self.assertIn("[cli.harnesses.codex] launcher = 'galaxia.agents.context.calls.harnesses.codex.setup.launch:CodexLauncher' "
+        self.assertIn("[harnesses.codex] launcher = 'galaxia.agents.context.calls.harnesses.codex.setup.launch:CodexLauncher' "
                       f"names {os.path.join(launching.REPO, 'ag', 'integrations', 'harnesses', 'codex', 'setup', 'launch.py')}, "
                       "which does not exist", err)
         with self.assertRaises(launching.LaunchError) as raised:
             launching.launch("codex", Run([], [], {}, "g", self.tmp, dry_run=True), self.home)
-        self.assertIn("[cli.harnesses.codex] launcher", str(raised.exception))
+        self.assertIn("[harnesses.codex] launcher", str(raised.exception))
         with open(config.path()) as fh:
             text = fh.read()
         with open(config.path(), "w") as fh:
@@ -271,7 +271,7 @@ class Harnesses(WithPlugins):
         set_entry("pi", "adaptor", '"ag/integrations/harnesses/pi/adaptor/adaptor.ts:PiAdaptor"')
         code, _, err = self.run_ag("--dry-run", "pi")
         self.assertEqual(code, 1)
-        self.assertIn(f"[cli.harnesses.pi] adaptor = 'ag/integrations/harnesses/pi/adaptor/adaptor.ts:PiAdaptor' names "
+        self.assertIn(f"[harnesses.pi] adaptor = 'ag/integrations/harnesses/pi/adaptor/adaptor.ts:PiAdaptor' names "
                       f"{os.path.join(launching.REPO, 'ag', 'integrations', 'harnesses', 'pi', 'adaptor', 'adaptor.ts')}, "
                       "which does not exist", err)
 
@@ -436,7 +436,7 @@ BEFORE_17 = '''
 [cli]
 gatherer = "default"
 
-[cli.harnesses.codex]
+[harnesses.codex]
 launcher = "galaxia.agents.context.calls.harnesses.codex.setup.launch:CodexLauncher"
 adaptor = "galaxia.agents.context.calls.harnesses.codex.adaptor.adaptor:CodexAdaptor"
 command = ["codex"]
@@ -445,19 +445,19 @@ port = 4013
 log_dir = ""
 env = {}
 
-[cli.harnesses.pi]
+[harnesses.pi]
 launcher = "galaxia.agents.context.calls.harnesses.pi.setup.launch:PiLauncher"
 adaptor = "ag/integrations/harnesses/pi/adaptor/adaptor.ts:PiAdaptor"
 command = ["pi"]
 env = {}
 
-[cli.harnesses.opencode]
+[harnesses.opencode]
 launcher = "galaxia.agents.context.calls.harnesses.opencode.setup.launch:OpencodeLauncher"
 adaptor = "ag/integrations/harnesses/opencode/adaptor/adaptor.ts:OpencodeAdaptor"
 command = ["opencode"]
 env = {}
 
-[cli.harnesses.claude]
+[harnesses.claude]
 launcher = "galaxia.agents.context.calls.harnesses.claude.setup.launch:ClaudeLauncher"
 adaptor = "galaxia.agents.context.calls.harnesses.claude.adaptor.adaptor:ClaudeAdaptor"
 command = ["claude"]
@@ -468,7 +468,7 @@ trace_root = ""
 system_messages = ""
 env = {}
 
-[cli.harnesses.antigravity]
+[harnesses.antigravity]
 launcher = "galaxia.agents.context.calls.harnesses.antigravity.setup.launch:AntigravityLauncher"
 adaptor = "galaxia.agents.context.calls.harnesses.antigravity.adaptor.adaptor:AntigravityAdaptor"
 command = ["agy", "--model", "gemini-4-argon-high", "--dangerously-skip-permissions"]
@@ -478,12 +478,12 @@ env = { GEMINI_API_KEY = "not-a-key" }
 
 
 def rewritten(text: str) -> str:
-    """config.toml as the restart after step 17 rewrites it: in each [cli.harnesses.<h>] section the `launcher` and
+    """config.toml as the restart after step 17 rewrites it: in each [harnesses.<h>] section the `launcher` and
     `adaptor` lines taken out; every other line, and every other section, as it was."""
     out, harness = [], False
     for line in text.splitlines(keepends=True):
         if line.startswith("["):
-            harness = line.startswith("[cli.harnesses.")
+            harness = line.startswith("[harnesses.")
         if harness and re.match(r"^(launcher|adaptor)\s*=", line):
             continue
         out.append(line)
@@ -523,7 +523,7 @@ class RewrittenConfigTest(Home):
         for argv in (["--dry-run", "claude"], ["config"], ["actors"]):
             code, out, err = self.run_ag(*argv)
             self.assertEqual((code, out), (1, ""), argv)
-            self.assertIn("[cli.harnesses.codex] launcher = 'galaxia.agents.context.calls.harnesses.codex.setup.launch:CodexLauncher' "
+            self.assertIn("[harnesses.codex] launcher = 'galaxia.agents.context.calls.harnesses.codex.setup.launch:CodexLauncher' "
                           "names " + os.path.join(launching.REPO, "ag", "integrations", "harnesses", "codex", "setup",
                                                   "launch.py") + ", which does not exist", err)
 

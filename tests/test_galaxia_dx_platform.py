@@ -167,7 +167,7 @@ class ServerModulesTest(HomeBase):
                                                    "from_config": "platform.browser"},
                                                   {"name": "wake", "type": "boolean", "from_config": "platform.wake"}]})
         with open(os.path.join(self.ag_home, "config.toml"), "a") as fh:
-            fh.write('\n[platform]\nbrowser = "edge"\nwake = "often"\n')
+            fh.write('\n[agents]\nbrowser = "edge"\nwake = "often"\n')
         self.assertEqual(app_settings.values_of(m, config), {"browser": "edge", "wake": False})   # one it can't take: its default
         with open(os.path.join(self.ag_home, "config.toml"), "a") as fh:
             fh.write('\n[other]\nx = 1\n')

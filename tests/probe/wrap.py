@@ -1,5 +1,5 @@
 """The harness, run by ag's launcher, with its calls passed through a tap (tap.py) on their way to ag's hook server --
-the probe's `[cli.harnesses.<name>] command` (probe.py): `python wrap.py <harness> <args...>`.
+the probe's `[harnesses.<name>] command` (probe.py): `python wrap.py <harness> <args...>`.
 
 The hook server's address is where ag's launcher put it -- Claude Code's ANTHROPIC_BASE_URL, codex's `-c
 openai_base_url=...` argument -- and is changed to the tap's, which relays to it, path and all. One tap per hook

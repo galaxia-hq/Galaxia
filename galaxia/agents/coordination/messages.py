@@ -29,9 +29,9 @@ FROM_COORDINATOR = 'Message from the coordinator agent{over} (answer it with: ga
 FROM_ACTOR = 'Message from actor {id}{name} (answer it with: galaxia actors send {id} "..."):'
 ENVELOPE = re.compile(r'^Message from (the (?:gatherer|coordinator) agent(?: over (everything|"(?:[^"\\]|\\.)*"))?|'
                       r'actor ([\w-]+)(?:, ("(?:[^"\\]|\\.)*"))?)'
-                      r'(?: \(answer it with: (?:galaxia actors send ([\w-]+) )?[^\n]*?\))?:\s+([\s\S]*)$')
+                      r'(?: \(answer it with: (?:(?:galaxia|ag) actors send ([\w-]+) )?[^\n]*?\))?:\s+([\s\S]*)$')
 UPDATE_HEAD = "Update (you asked with `galaxia actors when`, watch {n}): actor {id}{name} is done: {how}."
-UPDATE = re.compile(r'^Update \(you asked with `galaxia actors when`, watch (\d+)\): actor ([\w-]+)(?: \(("(?:[^"\\]|\\.)*")\))?'
+UPDATE = re.compile(r'^Update \(you asked with `(?:galaxia|ag) actors when`, watch (\d+)\): actor ([\w-]+)(?: \(("(?:[^"\\]|\\.)*")\))?'
                     r' is done: ([^\n]*?)\.(?:\s+([\s\S]*))?$')
 
 

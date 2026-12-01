@@ -103,7 +103,7 @@ def config(harness: str, home: str) -> None:
     command = tomllib.loads(text)["cli"]["harnesses"][harness]["command"]
     section = re.search(rf"(?ms)^\[cli\.harnesses\.{harness}\]\n.*?(?=^\[|\Z)", text)
     if section is None:
-        raise SystemExit(f"no [cli.harnesses.{harness}] in ~/.galaxia/config.toml")
+        raise SystemExit(f"no [harnesses.{harness}] in ~/.galaxia/config.toml")
     wrapped = json.dumps([sys.executable, os.path.join(HERE, "wrap.py"), *command])
     body = re.sub(r"(?m)^command\s*=.*$", lambda _: f"command = {wrapped}", section.group(0), count=1)
     body = re.sub(r"(?m)^(launcher|adaptor)\s*=.*\n", "", body)     # a harness's class is found by its name (step 17)

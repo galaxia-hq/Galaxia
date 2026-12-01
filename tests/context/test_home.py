@@ -75,23 +75,19 @@ class RegistryTest(HomeBase):
         self.assertTrue(os.path.isdir(self.h.plugins))
         policies = self.h.policies()
         self.assertEqual(sorted(policies), ["proactive_context_manager"])
-        self.assertEqual(self.h.default_pollers(), ["file_changes"])                  # a policy has none
-        self.assertEqual(list(self.h.pollers()), ["file_changes"])
+        self.assertEqual(self.h.default_pollers(), ["file_activity"])                 # a new group's context sources
+        self.assertEqual(list(self.h.pollers()), [])                                   # no poller since step 21
         self.assertEqual(self.h.default_policy(), "proactive_context_manager")
         self.assertEqual(self.h.problems(), [])
 
     def test_plugins_and_variants(self):
         self.plugin("mine.py", MINE)
         self.config('''
-            [pollers.available.tickets]
-            file = "tickets.py"
-            class = "TicketPoller"
-
-            [policies.available.pcm_small]
+            [context.policies.pcm_small]
             class = "galaxia.agents.context.policies.proactive_context_manager:ProactiveContextManager"
             options = { min_context_tokens = 5 }
 
-            [policies.available.mine]
+            [context.policies.mine]
             file = "mine.py"
             class = "Everything"
             options = { depth = 2 }
@@ -100,7 +96,7 @@ class RegistryTest(HomeBase):
         policies, pollers = self.h.policies(), self.h.pollers()
         self.assertEqual((policies["pcm_small"].origin, policies["mine"].origin),
                          ("galaxia.agents.context.policies.proactive_context_manager:ProactiveContextManager", "mine.py:Everything"))
-        self.assertEqual(sorted(pollers), ["file_changes", "tickets"])          # names alone: nothing loaded (step 20)
+        self.assertEqual(pollers, {})                                            # none since step 21
         small = self.h.build_policy(policies["pcm_small"], {})
         self.assertEqual((small.name, small.config.min_context_tokens), ("proactive_context_manager", 5))
         self.assertEqual((small.jobs.factory, small.jobs.paths[-1]), ("galaxia.agents.context.home:manager", self.h.plugins))
@@ -110,54 +106,38 @@ class RegistryTest(HomeBase):
 
     def test_problems_are_named(self):
         self.config('''
-            [pollers]
-            default = ["file_changes", "missing"]
+            [groups]
+            context_sources = "file_activity"
 
-            [pollers.available.file_changes]
-            class = "ag.ag_pollers.file_changes:FileChangePoller"
-            args = { root = "{cwd}" }
-
-            [pollers.available.ghost]
-            file = "nope.py"
-            class = "Ghost"
-
-            [pollers.available.odd]
-            class = "ag.ag_pollers:NoSuchPoller"
-
-            [policies.available.pcm]
-            class = "galaxia.agents.context.policies.proactive_context_manager:ProactiveContextManager"
+            [context.policies.odd]
+            class = "galaxia.agents.context.policies:NoSuchPolicy"
         ''', replace=True)
         problems = "\n".join(self.h.problems())
-        self.assertNotIn("nope.py", problems)                                    # a poller's class: never loaded now
-        self.assertIn("[pollers] default names missing", problems)
+        self.assertIn("[groups] context_sources is not a list", problems)
+        self.assertIn("NoSuchPolicy", problems)
 
     def test_a_policy_names_no_pollers(self):
         self.config('''
-            [policies.available.pcm]
+            [context.policies.pcm]
             class = "galaxia.agents.context.policies.proactive_context_manager:ProactiveContextManager"
             pollers = ["file_changes"]
         ''', replace=True)
         with self.assertRaisesRegex(ConfigError, "a policy has none"):
             self.h.policies()
 
-    def test_a_new_gatherer_gets_the_default_pollers_whatever_its_policy(self):
+    def test_a_new_group_gets_the_default_context_sources_whatever_its_policy(self):
         self.config('''
-            [policies]
-            default = "proactive_context_manager"
-            [policies.available.proactive_context_manager]
-            class = "galaxia.agents.context.policies.proactive_context_manager:ProactiveContextManager"
-            [pollers]
-            default = ["file_changes"]
-            [pollers.available.file_changes]
-            class = "ag.ag_pollers.file_changes:FileChangePoller"
-            args = { root = "{cwd}" }
+            [context]
+            policy = "proactive_context_manager"
+            [groups]
+            context_sources = ["file_activity"]
         ''', replace=True)
         cfg = self.h.group("fresh")
-        self.assertEqual((cfg.policy, cfg.pollers), ("proactive_context_manager", ["file_changes"]))   # not filtered by the policy
+        self.assertEqual((cfg.policy, cfg.context_sources), ("proactive_context_manager", ["file_activity"]))
 
     def test_bad_options_are_refused(self):
         self.config('''
-            [policies.available.pcm]
+            [context.policies.pcm]
             class = "galaxia.agents.context.policies.proactive_context_manager:ProactiveContextManager"
             options = { no_such_field = 1 }
         ''', replace=True)
@@ -189,7 +169,7 @@ class GathererTest(HomeBase):
         manager.read("demo", 1, channel_id="t")                            # read with the default
         self.plugin("mine.py", MINE)                                       # a policy of another name
         self.config('''
-            [policies.available.other]
+            [context.policies.other]
             file = "mine.py"
             class = "Everything"
         ''')

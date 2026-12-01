@@ -83,8 +83,8 @@ class ContractTest(unittest.TestCase):
                             return []
                 '''))
             with open(os.path.join(home, "config.toml"), "w") as fh:
-                fh.write('[cli.harnesses.mine]\nfile = "mine.py"\nclass = "Mine"\n\n'
-                         '[cli.harnesses.yours]\nclass = "mine.py:Mine"\n')
+                fh.write('[harnesses.mine]\nfile = "mine.py"\nclass = "Mine"\n\n'
+                         '[harnesses.yours]\nclass = "mine.py:Mine"\n')
             got = registry.load(home)
             self.assertEqual([n for n in got if n not in harnesses.HARNESSES], ["mine", "yours"])
             plugin = registry.get("mine", home)

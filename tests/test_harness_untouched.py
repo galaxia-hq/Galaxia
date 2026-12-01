@@ -187,7 +187,7 @@ TOY_HARNESS = textwrap.dedent(r'''
 ''')
 
 
-#: A harness of the test's own (TOY_HARNESS), named by the home's settings -- [cli.harnesses.toy] class (DESIGN.md,
+#: A harness of the test's own (TOY_HARNESS), named by the home's settings -- [harnesses.toy] class (DESIGN.md,
 #: "Step 20c": the registry from settings) -- as one in a package of its own would be, then listed, started headless
 #: (a fake ag stands in for it) and drawn, all by the platform as it is.
 TOY = textwrap.dedent(r'''
@@ -200,7 +200,7 @@ TOY = textwrap.dedent(r'''
     os.chmod(cli, 0o755)
     os.makedirs(os.path.join(tmp, "ag"), exist_ok=True)
     with open(os.path.join(tmp, "ag", "config.toml"), "w") as fh:     # the harness named in the home's settings
-        fh.write(f'[platform]\nchat = "headless"\n\n[cli.harnesses.toy]\nclass = "{tmp}/toy_harness.py:Toy"\n'
+        fh.write(f'[agents]\nchat = "headless"\n\n[harnesses.toy]\nclass = "{tmp}/toy_harness.py:Toy"\n'
                  f'command = ["{cli}"]\n')
     from galaxia.agents.view import agents as view_agents, parts as view_parts   # only now: as they load with the harness there
     from galaxia.agents.view import calls as readings

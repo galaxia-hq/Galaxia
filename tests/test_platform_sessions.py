@@ -144,7 +144,7 @@ class SessionsBase(unittest.TestCase):
             return
         os.makedirs(platform_home.HOME, exist_ok=True)
         with open(path, "w") as fh:
-            fh.write(f'{self.catalog}[platform]\nchat = "{mode}"\n')
+            fh.write(f'{self.catalog}[agents]\nchat = "{mode}"\n')
 
     def keeps_log(self, group="g"):
         """`group`'s log made, in a home ag's own code writes in -- what the agent layer writes there in its process
@@ -750,7 +750,7 @@ class ChatTerminalTest(SessionsBase):
         self.assertEqual(sessions.chat_mode(), "terminal")              # no config.toml
         self.chat("headless")
         self.assertEqual(sessions.chat_mode(), "headless")
-        for text in ('[platform]\nchat = "tmux"\n', "[cli]\n", "[platform\n"):   # none of them, none said, not TOML
+        for text in ('[agents]\nchat = "tmux"\n', "[cli]\n", "[platform\n"):   # none of them, none said, not TOML
             with open(os.path.join(platform_home.HOME, "config.toml"), "w") as fh:
                 fh.write(text)
             self.assertEqual(sessions.chat_mode(), "terminal", text)
@@ -846,7 +846,7 @@ class ChatTerminalTest(SessionsBase):
                 return json.load(fh)["projects"].get(os.path.realpath(self.work))
         os.makedirs(platform_home.HOME, exist_ok=True)
         with open(os.path.join(platform_home.HOME, "config.toml"), "w") as fh:
-            fh.write("[platform]\ntrust_folders = false\n")
+            fh.write("[agents]\ntrust_folders = false\n")
         self.assertFalse(sessions.trusts_folders())
         sid = self.s.create("g", self.work).id
         self.s.terminal(sid)
@@ -1522,15 +1522,15 @@ class AvailableTest(SessionsBase):
             os.chmod(os.path.join(bin_dir, name), 0o755)
         env = {"PATH": bin_dir}
         self.assertEqual(sessions.available(env), ["claude"])          # no config.toml: the shipped commands
-        self.config('[cli.harnesses.claude]\ncommand = ["claude"]\n[cli.harnesses.codex]\ncommand = ["my-codex"]\n')
+        self.config('[harnesses.claude]\ncommand = ["claude"]\n[harnesses.codex]\ncommand = ["my-codex"]\n')
         self.assertEqual(sessions.available(env), ["claude", "codex"])
-        self.config('[cli.harnesses.codex]\ncommand = "my-codex"\n')      # claude has no entry: ag cannot run it
+        self.config('[harnesses.codex]\ncommand = "my-codex"\n')      # claude has no entry: ag cannot run it
         self.assertEqual(sessions.available(env), ["codex"])
-        self.config('[cli.harnesses.codex]\ncommand = ["my-codex"]\nenv = { PATH = "/nowhere" }\n')
+        self.config('[harnesses.codex]\ncommand = ["my-codex"]\nenv = { PATH = "/nowhere" }\n')
         self.assertEqual(sessions.available(env), [])                   # its own PATH has none
-        self.config('[policies]\ndefault = "p"\n')                      # no [cli] yet: ag writes the shipped ones
+        self.config('[context]\npolicy = "p"\n')                      # no [cli] yet: ag writes the shipped ones
         self.assertEqual(sessions.available(env), ["claude"])
-        self.config('[cli]\ngatherer = "default"\n')                    # a [cli] with none
+        self.config('[start]\ngroup = "default"\n')                    # a [cli] with none
         self.assertEqual(sessions.available(env), [])
         self.config("[cli\n")
         self.assertEqual(sessions.available(env), [])

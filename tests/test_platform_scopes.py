@@ -77,7 +77,7 @@ class ScopesTest(unittest.TestCase):
             with open(os.path.join(paths.TRACE_DIR, g + ".toml"), "w") as fh:
                 fh.write('policy = "proactive_context_manager"\n')
         with open(os.path.join(paths.HOME, "config.toml"), "w") as fh:
-            fh.write(TEMPLATE + '\n[platform]\nchat = "headless"\n')
+            fh.write(TEMPLATE + '\n[agents]\nchat = "headless"\n')
         open(paths.home_db(), "w").close()                              # the home's one database
         m = Manager(ProactiveContextManager(codex_items.FORMAT, ScriptedLLM(), options={"min_context_tokens": 0}))
         items = codex_items.CodexItems(m)
