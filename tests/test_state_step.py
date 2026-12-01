@@ -10,7 +10,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.model.event import Event  # noqa: E402
-from galaxia.agents.model.types import AskKind, StatusCode  # noqa: E402
+from galaxia.agents.model.state import AskKind, StatusCode  # noqa: E402
 from galaxia.agents.store import agent_records
 from galaxia.agents.harnesses import registry  # noqa: E402 - each harness's info, handed to the reducer as the follower does
 from galaxia.agents.state import step as reducer  # noqa: E402
@@ -103,7 +103,7 @@ class TurnTest(unittest.TestCase):
         ch.call()
         state = ch.answered()
         self.assertEqual(state.status, StatusCode.IDLE)                  # its answer ended the turn
-        turn = state.memory.turn                                       # (the reducer's own: no ActorState's)
+        turn = state.memory.turn                                       # (the reducer's own: not what its state says)
         self.assertEqual((turn["n"], turn["calls"]), (1, 2))
         self.assertIsNotNone(turn["ended"])
         self.assertEqual(ch.stored("agent_message").status, StatusCode.IDLE)   # stored whole by the next call

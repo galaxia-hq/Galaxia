@@ -10,7 +10,7 @@ still to come.
 from typing import List, Optional
 
 from galaxia.agents.harnesses import registry
-from galaxia.agents.model.types import ActorState, Change
+from galaxia.agents.api.types import AgentNow, Change
 from galaxia.agents.state.follow import Follower
 from galaxia.agents.view import status
 
@@ -20,7 +20,7 @@ from .parts import AgentParts
 class FeedsCalls:
     parts: AgentParts
 
-    def state(self, agent: str) -> ActorState:
+    def state(self, agent: str) -> AgentNow:
         return status.state(self._follower(), agent)
 
     def changes(self, since: Optional[int] = None) -> List[Change]:

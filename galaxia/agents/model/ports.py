@@ -21,17 +21,18 @@ agent layer keeps it in its parts, and coordination and groups use it. Standard 
 A refusal the application answers -- no app started, say -- is AgentAPI's own error (errors.py's Refused): the
 application turns its own refusals into it at its edge.
 
-Over the agent layer's socket (galaxia/agents/api/callbacks.py), each call is the agent layer's call back to the
-application, its values in JSON as types.py makes them: the dataclasses here are types.py's Base (`to_dict`,
-`from_dict`), and each GroupChange names itself by its TAG, so that the other side knows which it is.
+These are the agent layer's own (the domain's): the application gives and takes AgentAPI's wire types of the same
+names (galaxia/agents/api/types.py, generated), which api/local maps to and from these (its ports.py) -- in this
+process, and over the agent layer's socket (galaxia/agents/api/callbacks.py), each call the agent layer's call back to
+the application, its values in JSON. Each GroupChange names itself by its TAG, so that the other side knows which it
+is.
 """
 
 from dataclasses import dataclass, field
 from typing import Any, ClassVar, Dict, List, Mapping, Optional, Protocol, Tuple, Union
 
 from .errors import Refused
-from .plain import Base, new_dict
-from .types import Contributions, ToolServer
+from .plain import Base, new_dict, new_list
 
 
 @dataclass(frozen=True)
@@ -87,11 +88,9 @@ class AgentsMoved(Base):
     agents: Tuple[str, ...]     # the agents among them
     apps: Tuple[str, ...]       # the app instances that went with them, `group`'s now (by id)
     #: instances not moved but closed, each for `group`'s own one of its app (a group has one at most): {closed: kept}
-    #: -- the agents that moved and used the closed one work with the kept one from now on
+    #: -- the agents that moved and used the closed one work with the kept one from now on (an instance's own agents
+    #: the platform's app host points at the kept one itself)
     replaced: Mapping[str, str] = field(default_factory=new_dict)
-    #: (no longer filled since step 20c's phase 5: the platform's app host keeps an instance's own agents, and points
-    #: those of one closed at the kept one itself; gone at AgentAPI's next protocol)
-    own_agents: Mapping[str, Tuple[str, ...]] = field(default_factory=new_dict)
 
 
 @dataclass(frozen=True)
@@ -104,7 +103,6 @@ class GroupMerged(Base):
     agents: Tuple[str, ...]
     apps: Tuple[str, ...]
     replaced: Mapping[str, str] = field(default_factory=new_dict)
-    own_agents: Mapping[str, Tuple[str, ...]] = field(default_factory=new_dict)     # (AgentsMoved's: no longer filled)
 
 
 GroupChange = Union[GroupMade, AgentsMoved, GroupMerged]
@@ -224,11 +222,44 @@ class NoApplication:
 
 # ---------------------------------------------------------------- launch contributions
 
+@dataclass
+class ToolServer(Base):
+    name: str
+    url: str                                   # an MCP server; the agent layer adds the agent's token to its calls
+    instead: str = ""                          # what an agent whose harness takes no MCP server is told instead: how
+                                               # to reach the same tools another way (its shell's commands)
+
+
+@dataclass
+class Hook(Base):
+    when: str                                  # e.g. "pre_tool_use"; EDIT (below)
+    url: str = ""                              # called with what the harness says of it (an edit's: below)
+    command: str = ""                          # or run, what the harness says of it on its stdin (an edit's guard,
+                                               # which may refuse the edit)
+
+
+@dataclass
+class PollerSpec(Base):
+    name: str
+    module: str                                # "package.module:Class", loaded as ag loads its plugins
+    args: Dict[str, Any] = field(default_factory=new_dict)
+
+
+@dataclass
+class Contributions(Base):
+    """What the application layer gives the agents it starts: its tools, its hooks, what their instructions say of it,
+    and its pollers for ag."""
+    tools: List[ToolServer] = field(default_factory=new_list)
+    hooks: List[Hook] = field(default_factory=new_list)
+    instructions: str = ""
+    pollers: List[PollerSpec] = field(default_factory=new_list)
+
+
 # What the application gives each agent it starts (DESIGN.md, "Two layers", rule 3: the agent layer reaches the
 # application only through what it is given, its contributions), asked of a provider the application hands in when it
 # builds the agent side (`build(..., contributions=...)`) -- the runtime asks it as it launches an agent:
 #
-#     launch(session)           what the session's agent is given at launch (types.py's Contributions): the
+#     launch(session)           what the session's agent is given at launch (Contributions, above): the
 #                               application's tool servers, what its harness runs before its own file edits (a Hook whose
 #                               `when` is EDIT), and what its instructions say of them
 #     listed(session, server)   when one of those tool servers last listed its tools (epoch seconds), else None: a

@@ -43,7 +43,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Kind
 from galaxia.agents.model.errors import Invalid, NotFound
-from galaxia.agents.model.types import AppEvent, Event, EventPage
+from galaxia.agents.api.types import AppEvent, Event, EventPage
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, log as agent_log
 from galaxia.agents.view import parts as view_parts, reads as view_reads

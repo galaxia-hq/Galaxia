@@ -27,8 +27,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from galaxia.agents import service as agent_daemon  # noqa: E402
 from galaxia.agents.api import (AgentAPIError, Contributions, NotFound, Refused, Ring, ToolServer, callbacks, client,
                                 wire)
-from galaxia.agents.model.ports import AgentsMoved, App, AppInstance, GroupChange, GroupMade  # noqa: E402
-from galaxia.agents.model.types import plain, typed  # noqa: E402
+from galaxia.agents.api import AgentsMoved, App, AppInstance, GroupChange, GroupMade  # noqa: E402
+from galaxia.agents.model.plain import plain, typed  # noqa: E402
 from galaxia.agents.runtime import launch  # noqa: E402
 from test_platform_sessions import FAKE_AG  # noqa: E402
 
@@ -617,7 +617,7 @@ class CallsBackTest(unittest.TestCase):
             self.application.start_app_agent("docwriter", "g", "/w", "claude", None, None)
         self.assertIsNone(self.application.give_title("g", "Green"))          # queued, in order
         moved = AgentsMoved(source="g", group="h", items=("a1", "app:i1"), agents=("a1",), apps=("i1",),
-                            replaced={"i2": "i3"}, own_agents={"i2": ("a1",)})
+                            replaced={"i2": "i3"})
         self.application.groups_changed(moved)
         self.assertEqual(len(self.daemon.queued), 2)
         app = _Application()
@@ -751,8 +751,7 @@ class WireTest(unittest.TestCase):
             self.a.call("s", "echo", {})
 
     def test_the_group_changes_go_tagged_and_come_back_as_themselves(self):
-        moved = AgentsMoved(source="g", group="h", items=("a1",), agents=("a1",), apps=(), replaced={"i": "j"},
-                            own_agents={"i": ("a1",)})
+        moved = AgentsMoved(source="g", group="h", items=("a1",), agents=("a1",), apps=(), replaced={"i": "j"})
         sent = json.loads(json.dumps(plain(moved)))
         self.assertEqual(sent["tag"], "agents_moved")
         self.assertEqual(typed(GroupChange, sent), moved)

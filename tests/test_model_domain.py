@@ -71,12 +71,18 @@ class AgentStateTest(unittest.TestCase):
         self.assertTrue(reducer.of_this_reducer(memory))
         self.assertFalse(reducer.of_this_reducer({k: v for k, v in memory.items() if k != "said_lately"}))
 
-    def test_the_reducer_s_state_is_the_domain_s_and_answers_the_wire_s(self):
+    def test_the_reducer_s_state_is_the_domain_s_and_the_view_answers_the_wire_s(self):
         from test_state_step import event
+        from galaxia.agents.api import types as wire
+        from galaxia.agents.model.state import SAYS, says
+        from galaxia.agents.view import status
         s = reducer.step(None, event("user_message", 1, 5.0, "a1", text="hi"))
         self.assertIsInstance(s, AgentState)
-        self.assertEqual(reducer.public(s).to_dict()["agent"], "a1")
-        self.assertNotIn("memory", reducer.public(s).to_dict())
+        self.assertEqual(list(says(s)), list(SAYS))
+        self.assertEqual(says(s)["agent"], "a1")
+        made = status.now_of_state("a1", s, 5.0, "g", lambda: None)
+        self.assertIsInstance(made, wire.AgentNow)
+        self.assertEqual((made.agent, made.group, made.code, made.v, made.recap), ("a1", "g", s.status, s.v, s.recap))
 
 
 if __name__ == "__main__":

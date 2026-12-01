@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import operations as store  # noqa: E402
 from galaxia.utils.processes import peer, recorded  # noqa: E402
-from galaxia.agents.model.types import StatusCode  # noqa: E402
+from galaxia.agents.model.state import StatusCode  # noqa: E402
 from galaxia.agents.model import status as status_words
 from galaxia.agents.view import home as view_home
 from galaxia.agents.view import status as view_status

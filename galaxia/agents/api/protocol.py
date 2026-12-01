@@ -3,8 +3,7 @@ data/agent_api.json, definition.py -- and generated from it (calls.py, `python -
 here, as the application has always imported it.
 
 In-process (local/); and, the agent layer in its own process, the same calls as JSON lines over the home's agent.sock,
-each value turned into JSON by types.py. A query answering `Dict[str, Any]` answers what today's code does, and gets a
-type of its own in types.py as its implementation moves into the agent layer (DESIGN.md, stage 3).
+each value turned into JSON by model/plain.py, its types the wire's (types.py, generated from the data).
 
 Every command answers the Version its effect appears at in `changes` (`start`, `send`, `rename` and `set_model` in a
 type of their own, with it). Errors are errors.py's.

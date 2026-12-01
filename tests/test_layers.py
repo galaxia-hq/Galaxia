@@ -43,6 +43,7 @@ import os
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WIRE = "galaxia.agents.api.types"               # AgentAPI's wire types, generated: the view and api/local map to them
 
 AG = ("ag", "galaxia")
 AGENT_LAYER = ("agent_layer",)                       # the edit guard's old path alone (step 19b)
@@ -265,14 +266,27 @@ class LayersTest(unittest.TestCase):
 
     def test_no_part_of_the_agent_layer_imports_its_api(self):
         """AgentAPI (galaxia/agents/api) is the agent layer's boundary: the application imports it, the agent service
-        serves it (service.py), and no part of the agent layer imports it -- the model holds what they share."""
+        serves it (service.py), and no part of the agent layer imports it -- the model holds what they share -- but the
+        view, which makes the wire's types of the domain's (WIRE: that module alone)."""
         found = set()
+        view = os.path.join("galaxia", "agents", "view") + os.sep
         for path in _files(os.path.join("galaxia", "agents")):
             rel = os.path.relpath(path, ROOT)
             if rel.startswith(os.path.join("galaxia", "agents", "api") + os.sep) or \
                     rel == os.path.join("galaxia", "agents", "service.py"):
                 continue
-            found |= {(rel, m) for m in _imported(path) if m == "galaxia.agents.api" or m.startswith("galaxia.agents.api.")}
+            found |= {(rel, m) for m in _imported(path) if (m == "galaxia.agents.api" or m.startswith("galaxia.agents.api."))
+                      and not (rel.startswith(view) and m == WIRE)}
+        self.assertEqual(found, set())
+
+    def test_the_view_and_api_local_alone_import_the_wire(self):
+        """The wire's types (api/types.py, generated from AgentAPI's data: DESIGN.md, "Step 20c") are made of the
+        domain's, and the domain's of them, by the view and api/local alone -- the rest of api/ declares and carries
+        them -- so the doing side, the model and the agent service name none of them."""
+        allowed = (os.path.join("galaxia", "agents", "view") + os.sep, os.path.join("galaxia", "agents", "api") + os.sep)
+        found = {(os.path.relpath(path, ROOT), m) for path in _files(os.path.join("galaxia", "agents"))
+                 if not os.path.relpath(path, ROOT).startswith(allowed)
+                 for m in _imported(path) if m == WIRE or m.startswith(WIRE + ".")}
         self.assertEqual(found, set())
 
     def test_the_supervisor_imports_nothing_of_galaxia(self):

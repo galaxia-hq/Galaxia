@@ -23,6 +23,7 @@ from wsproto import ConnectionType, WSConnection  # noqa: E402
 from wsproto.events import AcceptConnection, CloseConnection, RejectConnection, Request, TextMessage  # noqa: E402
 
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.api.local.ports import ApplicationPort  # noqa: E402
 from galaxia.agents.coordination import actors as coordination  # noqa: E402
 from galaxia.agents.view import actors as view_actors  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
@@ -189,7 +190,8 @@ class StartTest(Hosted):
         saved = tool_gateway.HOST
         tool_gateway.HOST = self.host
         self.addCleanup(setattr, tool_gateway, "HOST", saved)
-        crew = coordination.Coordination(self.started, watch=False, application=application_side.ApplicationSide(),
+        crew = coordination.Coordination(self.started, watch=False,
+                                         application=ApplicationPort(application_side.ApplicationSide()),
                                          records=view_actors.Records())
         self.assertEqual(sorted(crew.starters()), ["scribe"])            # of the apps found, the one that offers one
         with mock.patch.object(app_agents, "_name", lambda *a: None):

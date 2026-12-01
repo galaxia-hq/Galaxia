@@ -59,6 +59,7 @@ export default tseslint.config(
       `${PANELS}/src/core/api/types.gen.ts`,
       "apps/*/backend/dist/",
       `${PAGE}/src/core/model/schema.gen.ts`,
+      "frontend/packages/ui/src/home/types.gen.ts",
       "{ag,ag_tests,agent_layer,application_layer,galaxia,tests}/",
     ],
   },
@@ -84,9 +85,9 @@ export default tseslint.config(
       ],
     },
   },
-  // what is generated (a *.gen.ts: the protocol's definition.gen.ts, from the interface's definition) is as long as
-  // what it is made from
-  { files: ["frontend/**/*.gen.ts"], rules: { "max-lines": "off" } },
+  // what is generated (a *.gen.ts: the protocol's definition.gen.ts, from the interface's definition; Chat's backend's
+  // agent_api.gen.ts, from AgentAPI's data) is as long as what it is made from
+  { files: ["frontend/**/*.gen.ts", "apps/*/backend/src/**/*.gen.ts"], rules: { "max-lines": "off" } },
   // the boundaries between the packages: every one's modules, the desktop app's and the apps' panels' and backends' too
   {
     files: ["frontend/**/*.{ts,tsx,cts,mts,js,mjs,cjs}", `${PANELS}/**/*.{ts,tsx,cts,mts,js,mjs,cjs}`, BACKENDS],

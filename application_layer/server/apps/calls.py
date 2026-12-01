@@ -226,20 +226,73 @@ def _list(c: _Ctx, a: dict) -> list:
     return out
 
 
-def _plain(x: Any) -> Any:
-    if x is None:
-        return None
-    from galaxia.agents.api import plain
-    return plain(x)
-
-
 def _state(c: _Ctx, channel: str, summary: Any = None) -> dict:
-    s = c.agents.state(channel)
-    status = _value(s.status)
+    """What an agent is doing, as agents.state answers it (galaxia_interface's {status, turn_over, asking, failing,
+    stopped, name}): `state_of` AgentAPI's `state`, and its name as the home lists it."""
+    s = state_of(c.agents.state(channel))
     if summary is None:                                     # (with no instance: wherever the home lists it)
         summary = _summaries(c).get(channel) if c.inst is not None else _listed(c, channel)
-    return {"status": status, "turn_over": status not in ("running", "starting"), "asking": _plain(s.asking),
-            "failing": _plain(s.failing), "stopped": s.stopped, "name": _name(summary)}
+    return {**s, "name": _name(summary)}
+
+
+def state_of(now: Any) -> dict:
+    """agents.state's answer but its name, of AgentAPI's AgentNow of an agent's state alone (its `state`): its state's
+    own code, its turn over unless it starts or runs, what it asks and its calls failing as `_asking` and `_failing` say
+    them, how its turn was cut off (`cut_off`: "esc", "closed") -- what agents.state answered of the agent layer's
+    ActorState before AgentAPI's protocol 7 (step 20c), the same."""
+    status = _value(now.code)
+    return {"status": status, "turn_over": status not in ("running", "starting"), "asking": _asking(now.asking),
+            "failing": _failing(status, now.failing, now.stop), "stopped": now.cut_off}
+
+
+ASK_KINDS = ("question", "plan", "permission", "menu")      # what agents.state says an agent asks
+ASK_CHARS = 2000                                            # the most of its words agents.state says
+
+
+def _clip(value: Any, chars: int) -> str:
+    text = value if isinstance(value, str) else "" if value is None else str(value)
+    return text if len(text) <= chars else text[:chars] + "…"
+
+
+def _asking(view: Any) -> Optional[dict]:
+    """What agents.state says an agent asks -- {id, kind (ASK_KINDS), text, options: [{id, label}]} -- of AgentAPI's
+    view of it (AskView): a dialog its terminal shows, a menu as it starts or else a permission, in its question's
+    words or its title; a permission in what it is for, or its tool; a plan, in its words; a question, in its first
+    question's words, with that question's options by their labels (the first 20) -- its words cut to ASK_CHARS (a
+    dialog's as its screen shows them)."""
+    if not view:
+        return None
+    kind = view.get("kind")
+    if kind == "dialog":
+        options = [o if isinstance(o, str) else str(o.get("label") if isinstance(o, dict) else o)
+                   for o in view.get("options") or []]
+        return {"id": str(view.get("id") or ""), "kind": "menu" if view.get("menu") else "permission",
+                "text": view.get("said") or view.get("title") or "",
+                "options": [{"id": str(n), "label": label} for n, label in enumerate(options)]}
+    options: List[Any] = []
+    if kind == "permission":
+        said = view.get("said") or view.get("tool") or ""
+    elif kind == "plan":
+        said = view.get("plan") or ""
+    else:
+        first = (view.get("questions") or [{}])[0]
+        said = first.get("question") or ""
+        options = [str(o.get("label")) for o in first.get("options") or []][:20]
+        kind = kind if kind in ASK_KINDS else "question"
+    return {"id": str(view.get("id") or ""), "kind": kind, "text": _clip(said, ASK_CHARS),
+            "options": [{"id": str(n), "label": label} for n, label in enumerate(options)]}
+
+
+def _failing(status: str, failing: Any, stop: Any) -> Optional[dict]:
+    """agents.state's {error, retry_at} of an agent's calls failing (AgentAPI's FailingNow) -- while it is at work, or
+    asks, or starts -- or of its error (its turn stopped by one: its record's `stop`, else its calls'); None else."""
+    if failing and status not in ("error", "idle", "stopped", "closed"):
+        error = failing.get("error")
+    elif status == "error":
+        error = (stop.get("error") if stop else None) or (failing.get("error") if failing else None)
+    else:
+        return None
+    return {"error": str(error or ""), "retry_at": None}
 
 
 def _states(c: _Ctx, a: dict) -> Streamed:
@@ -351,7 +404,7 @@ def _at_work(c: _Ctx, channel: str, row: dict) -> bool:
     """Whether the agent works or asks (its state), or a message sent to its terminal (`row`: its session's, as the
     runtime lists it) opened a turn its state does not have yet -- as Chat's own Esc is sent (apps/chat's esc.ts)."""
     try:
-        if _value(c.agents.state(channel).status) in ("running", "asking"):
+        if _value(c.agents.state(channel).code) in ("running", "asking"):
             return True
     except AgentAPIError:
         pass

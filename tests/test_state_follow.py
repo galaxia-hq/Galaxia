@@ -26,7 +26,7 @@ from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
 from ag.integrations.tools.ag_orchestrator import records  # noqa: E402
 from galaxia.agents.api import NotFound  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from galaxia.agents.model.types import StatusCode  # noqa: E402
+from galaxia.agents.model.state import StatusCode  # noqa: E402
 from galaxia.agents.model import status as status_words
 from galaxia.agents.store import agent_records
 from galaxia.agents.view import home as view_home
@@ -108,8 +108,8 @@ class HomeTest(unittest.TestCase):
         now = time.time()
         follower.catch_up(now)
         listed = {a: x["status"] for a, x in self.agents().items()}
-        return {a: (follower.state(a).status.value, word) for a, word in listed.items()
-                if status_words.WORDS[follower.state(a).status.value] != word}
+        return {a: (follower.tracked(a).status.value, word) for a, word in listed.items()
+                if status_words.WORDS[follower.tracked(a).status.value] != word}
 
     def some_agents(self):
         """One agent of each kind: its turn over, at work, asking, stopped (Esc), failing, with a task in the
@@ -142,18 +142,18 @@ class FollowTest(HomeTest):
         self.some_agents()
         follower = follow.Follower(keep=False)
         self.assertEqual(self.disagreements(follower), {})
-        self.assertEqual({a: follower.state(a).status for a in self.WANT}, self.WANT)
+        self.assertEqual({a: follower.tracked(a).status for a in self.WANT}, self.WANT)
         self.assertEqual({a: x["status"] for a, x in self.agents().items()},
                          {a: status_words.WORDS[code.value] for a, code in self.WANT.items()})
         self.assertEqual(self.agents()["stopped"]["stopped"]["kind"], "interrupted")    # STOPPED: idle, as it stopped
-        self.assertEqual(follower.state("asking").asking.text, "Which file?")
-        self.assertEqual(follower.state("failing").failing.error, "rate_limit_error: slow down")
+        self.assertEqual(follower.tracked("asking").asking.text, "Which file?")
+        self.assertEqual(follower.tracked("failing").failing.error, "rate_limit_error: slow down")
         read = self.turn("unnamed", [user("count the rows"), said(TEXT), user("and the columns?"), said(TEXT),
                                      user("and the header?")], named=False)
         self.record("unnamed", records.call_failed(read - 1, agent_records.HUNG_UP, "the harness hung up", "text"),
                     records.call_failed(read, agent_records.HUNG_UP, "the harness hung up", "text"))
         self.assertEqual(self.disagreements(follower), {})                # the newest call's read: hung up
-        self.assertEqual(follower.state("unnamed").status, StatusCode.STOPPED)
+        self.assertEqual(follower.tracked("unnamed").status, StatusCode.STOPPED)
 
     def test_a_snapshot_resumed_reads_only_what_came_after_and_says_the_same(self):
         read = self.turn("a", [user("count the rows")])
@@ -195,14 +195,14 @@ class FollowTest(HomeTest):
             resumed.catch_up()
         self.assertEqual(read_after.call_args_list[0].args[1], 0)            # from its start
         self.assertGreater(min(c.v for c in resumed.changes(None)), max(c.v for c in first.changes(None)))
-        self.assertEqual({a: resumed.state(a).status for a in self.WANT}, self.WANT)
+        self.assertEqual({a: resumed.tracked(a).status for a in self.WANT}, self.WANT)
 
     def test_changes_come_by_version(self):
         self.some_agents()
         follower = follow.Follower(keep=False)
         follower.catch_up()
         every = follower.changes(None)
-        self.assertEqual({c.id for c in every}, set(self.WANT))
+        self.assertEqual({c.agent for c in every}, set(self.WANT))
         self.assertEqual([c.v for c in every], sorted(c.v for c in every))
         self.assertEqual(len({c.v for c in every}), len(every))
         since = every[-1].v
@@ -210,7 +210,7 @@ class FollowTest(HomeTest):
         self.reply("working", "m9", [{"type": "text", "text": "There are 42 rows."}], "end_turn")
         follower.catch_up()
         got = follower.changes(since)
-        self.assertEqual([(c.id, c.set["status"]) for c in got], [("working", "idle")])
+        self.assertEqual([(c.agent, c.state.status.value) for c in got], [("working", "idle")])
         self.assertGreater(got[0].v, since)
 
     def test_a_change_is_never_below_the_hubs_count(self):
@@ -230,7 +230,7 @@ class FollowTest(HomeTest):
         self.turn("new", [user("count the rows")])
         follower.catch_up()
         self.assertEqual(set(follower.where), {"new"})
-        self.assertIsNone(follower.state("over"))
+        self.assertIsNone(follower.tracked("over"))
 
     def test_a_ring_of_the_hub_wakes_it(self):
         hub = feed.Hub()
@@ -239,14 +239,14 @@ class FollowTest(HomeTest):
         self.turn("a", [user("count the rows")])
         hub.ring("g", "a")
         end = time.time() + 10
-        while follower.state("a") is None and time.time() < end:
+        while follower.tracked("a") is None and time.time() < end:
             time.sleep(0.02)
-        self.assertEqual(follower.state("a").status, StatusCode.RUNNING)
+        self.assertEqual(follower.tracked("a").status, StatusCode.RUNNING)
         follower.close()
         self.assertEqual(follow.Follower(keep=True).agents(), {})          # (not loaded until it reads)
         resumed = follow.Follower(keep=True)
         resumed.catch_up()
-        self.assertEqual(resumed.state("a").status, StatusCode.RUNNING)    # kept as it stopped
+        self.assertEqual(resumed.tracked("a").status, StatusCode.RUNNING)    # kept as it stopped
 
 
 class LifecycleTest(HomeTest):
@@ -324,13 +324,47 @@ class ApiTest(HomeTest):
     def test_state_and_changes_answer_from_the_follower(self):
         self.some_agents()
         api = LocalAgentAPI(AgentParts(sessions=None, hub=None))
-        self.assertEqual(api.state("asking").status, StatusCode.ASKING)
+        now = api.state("asking")                                        # its AgentNow, of its state alone
+        self.assertEqual((now.code, now.status, now.asking["id"], now.queued), (StatusCode.ASKING, "asking", "toolu_q", []))
         with self.assertRaises(NotFound):
             api.state("nobody")
-        since = max(c.v for c in api.changes(None))
+        every = api.changes(None)
+        self.assertEqual({c.id: c.set["v"] for c in every}, {c.id: c.v for c in every})
+        since = max(c.v for c in every)
         self.fact("asking", Facts.ASK_SETTLED, call="toolu_q", how="answered", result="a.csv")
         got = api.changes(since)
-        self.assertEqual([(c.id, c.set["status"], c.set["asking"]) for c in got], [("asking", "running", None)])
+        self.assertEqual([(c.id, c.set["code"], c.set["asking"]) for c in got], [("asking", "running", None)])
+
+    def test_an_app_s_agents_state_says_what_the_reducer_s_state_says(self):
+        """agents.state's answer (apps/calls.py's `state_of` of AgentAPI's `state`) is what it was made of the reducer's
+        state before AgentAPI's protocol 7 -- whatever an agent asks: a question (its first one's options, by their
+        labels, one given as itself, one with none), a permission (what it is for, else its tool), a plan, each cut as
+        the reducer cuts them."""
+        from application_layer.server.apps import calls
+        from test_harness_conformance import said_before
+        self.some_agents()
+        long = "Which of these? " + "x" * 5000
+        for channel, payload in (
+                ("question", {"call": "toolu_a", "kind": "question", "questions": [
+                    {"question": long, "options": [{"label": "a.csv", "description": "the first"}, "b.csv", {}]},
+                    {"question": "And then?", "options": [{"label": "no"}]}]}),
+                ("permission", {"call": "perm-1", "kind": "permission", "tool": "Bash", "said": "Run " + "y" * 4500,
+                                "tool_call": "toolu_b", "input": {"command": "make"}}),
+                ("tool", {"call": "perm-2", "kind": "permission", "tool": "Write", "tool_call": "toolu_c"}),
+                ("plan", {"call": "toolu_p", "kind": "plan", "plan": "1. read\n" + "z" * 25000}),
+                ("other", {"call": "toolu_o", "kind": "elicitation", "questions": [{"title": "Name?"}]})):
+            read = self.turn(channel, [user("go on")])
+            self.reply(channel, f"m-{channel}", [TEXT, CALL], "tool_use", read)
+            self.fact(channel, Facts.ASKED, **payload)
+        api = LocalAgentAPI(AgentParts(sessions=None, hub=None))
+        agents = [*FollowTest.WANT, "question", "permission", "tool", "plan", "other"]
+        got = {a: calls.state_of(api.state(a)) for a in agents}
+        follower = api._follower()
+        self.assertEqual(got, {a: said_before(follower.tracked(a)) for a in agents})
+        self.assertEqual({a: (got[a]["asking"] or {}).get("kind") for a in agents if got[a]["asking"]},
+                         {"asking": "question", "question": "question", "permission": "permission",
+                          "tool": "permission", "plan": "plan", "other": "question"})
+        self.assertTrue(got["failing"]["failing"] and got["stopped"]["stopped"] == "esc")
 
 
 if __name__ == "__main__":

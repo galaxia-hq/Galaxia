@@ -1,6 +1,7 @@
 """galaxia.agents.api, described as data (galaxia/agents/api/data/agent_api.json, definition.py): the data well formed, every
-type it names described; what is generated of it (calls.py, types.py) current; what is written by hand -- LocalAgentAPI's
-calls, the model's types.py's and ports.py's types, errors.py's errors, the services' interfaces -- what the data says;
+type it names described; what is generated of it (calls.py, types.py: every type of the wire) current and what the data
+says; what is written by hand -- LocalAgentAPI's calls, errors.py's errors, the services' interfaces -- what the data
+says, and the model's records the view and api/local map to and from the wire's of the same names field for field;
 the calls the ones DESIGN.md's tables name, no more, no fewer. And its types turn into JSON and back unchanged (as they
 go over the agent layer's socket), its errors too; and every read's answer, on a home of recorded sessions, is what the
 data says it answers (definition.check: AnswersTest)."""
@@ -18,7 +19,8 @@ import unittest
 from galaxia.agents import api
 from galaxia.agents.model import errors, ports
 from galaxia.agents.api import calls, definition, generate
-from galaxia.agents.model import types as t
+from galaxia.agents.api import types as t
+from galaxia.agents.model.plain import plain, typed
 
 try:
     import jsonschema
@@ -85,12 +87,18 @@ def _all_calls():
 class TypesTest(unittest.TestCase):
     def test_every_value_comes_back_from_json_as_it_was(self):
         values = [
-            t.ActorState(agent="a1", v=7, status=t.StatusCode.ASKING,
-                         asking=t.Ask(id="q1", kind=t.AskKind.QUESTION, text="Which file?",
-                                      options=[t.Option("1", "a.py"), t.Option("2", "b.py")]),
-                         failing=t.Failing("overloaded", retry_at=12.5), queued=["and then the docs"],
-                         background=[t.BackgroundTask("b1", "npm test")], context=t.ContextSize(51000, 200000), recap="tests"),
-            t.ActorState(agent="a2", v=1, status=t.StatusCode.IDLE),
+            t.AgentNow(agent="a1", group="g", status="asking", code=t.StatusCode.ASKING, turn_over=False,
+                       asking={"id": "q1", "kind": "question", "harness": "claude", "async": False, "at": 3.0,
+                               "call": "q1", "questions": [{"id": None, "header": None, "question": "Which file?",
+                                                            "multiSelect": False, "options": [{"label": "a.py",
+                                                                                               "description": None}]}]},
+                       failing={"at": 2.0, "first": 1.0, "attempts": 2, "status": 529, "error": "overloaded",
+                                "retrying": True},
+                       background=[{"id": "b1", "kind": "bash", "label": "npm test", "started": 1.0, "output": None,
+                                    "event": None, "event_at": None, "written": None, "active": 1.0}],
+                       queued=["and then the docs"], terminal=t.AgentTerminal(open=True, box="empty"), v=7,
+                       context=t.ContextSize(51000, 200000), recap="tests"),
+            t.AgentNow(agent="a2", group="g", status="idle", code=t.StatusCode.IDLE, v=1),
             t.AgentSummary(agent="a1", group="g", name=None, harness="claude", model=None, cwd="/w", role=None,
                            created=1.0, status=t.StatusCode.RUNNING),
             t.StartSpec(group="g", cwd="/w", harness="codex", driver=t.Driver.HEADLESS, message="hi",
@@ -122,7 +130,7 @@ class TypesTest(unittest.TestCase):
         for kind, value in ((bytes, b"\x1b[1mhi\xff"), (typing.Tuple[str, bytes], ("image/png", b"\x89PNG")),
                             (printed, (b"", 3, True, None)), (typing.List[t.Ring], [t.Ring(v=1, group="g")])):
             with self.subTest(str(kind)):
-                self.assertEqual(t.typed(kind, json.loads(json.dumps(t.plain(value)))), value)
+                self.assertEqual(typed(kind, json.loads(json.dumps(plain(value)))), value)
 
     def test_status_codes_are_the_agent_layers_only(self):
         self.assertEqual([s.value for s in t.StatusCode],
@@ -221,7 +229,7 @@ class HeldToTheDataTest(unittest.TestCase):
             self.assertEqual(p.default is not inspect.Parameter.empty, "default" in d, f"{at}: a default")
             if "default" in d:
                 given = list(p.default) if isinstance(p.default, tuple) else p.default
-                self.assertEqual(t.plain(given), d["default"], at)
+                self.assertEqual(plain(given), d["default"], at)
             self.assertEqual(_said(hints[p.name]), _plain(d["type"]), at)
         answer = hints.get("return", type(None))
         if call.get("feed"):
@@ -260,19 +268,17 @@ class HeldToTheDataTest(unittest.TestCase):
                     self.assertSignature(fn, DATA["services"][name]["calls"][call], f"{name}.{call}")
 
     def test_the_types_are_the_data_s(self):
-        """Every dataclass and enum types.py and ports.py name (the model's: theirs, or the domain's they name) described,
-        each as the data says: a record's fields in order, their types and defaults, its tag; an enum's values; an alias,
+        """Every dataclass and enum of the wire (the api's types.py, generated) described, each as the data says: a
+        record's fields in order, their types and defaults, its tag, whether it is frozen; an enum's values; an alias,
         what it names; a union, its records."""
-        modules = (t, ports)
-        written = {name: kind for m in modules for name, kind in vars(m).items()
-                   if isinstance(kind, type) and kind.__module__.startswith("galaxia.agents.model.")
+        written = {name: kind for name, kind in vars(t).items()
+                   if isinstance(kind, type) and kind.__module__ == t.__name__
                    and (dataclasses.is_dataclass(kind) or issubclass(kind, enum.Enum))}
-        unions = {"GroupChange": ports.GroupChange}
-        aliases = {"AgentId": t.AgentId, "Version": t.Version}
-        generated = DICT_RECORDS | {n for n, k in DATA["types"].items() if "alias" in k and n not in aliases}
-        self.assertEqual(set(DATA["types"]), set(written) | set(unions) | set(aliases) | generated)
+        unions = {"GroupChange": t.GroupChange}
+        aliases = {n: getattr(t, n) for n, k in DATA["types"].items() if "alias" in k}
+        self.assertEqual(set(DATA["types"]), set(written) | set(unions) | set(aliases) | DICT_RECORDS)
         for name, described in DATA["types"].items():
-            if name in generated:                         # (the api's types.py: generate.py's, `--check`ed)
+            if name in DICT_RECORDS:                      # (test_the_dict_records_are_the_data_s)
                 continue
             with self.subTest(name):
                 if "alias" in described:
@@ -289,13 +295,26 @@ class HeldToTheDataTest(unittest.TestCase):
                     for f, d in zip(fields, described["fields"]):
                         self.assertEqual(_said(hints[f.name]), _plain(d["type"]), f.name)
                         if f.default is not dataclasses.MISSING:
-                            self.assertEqual(t.plain(f.default), d.get("default", "(none)"), f.name)
+                            self.assertEqual(plain(f.default), d.get("default", "(none)"), f.name)
                         elif f.default_factory is not dataclasses.MISSING:
-                            self.assertEqual(t.plain(f.default_factory()), d.get("default", "(none)"), f.name)
+                            self.assertEqual(plain(f.default_factory()), d.get("default", "(none)"), f.name)
                         else:
                             self.assertNotIn("default", d, f.name)
                     self.assertEqual(getattr(kind, "TAG", None), described.get("tag"))
                     self.assertEqual(kind.__dataclass_params__.frozen, bool(described.get("frozen")))
+
+    def test_the_model_s_records_cross_the_wire_whole(self):
+        """The model's records the view and api/local map to and from the wire's of the same names (api/local/ports.py,
+        organization.py's scopes): the same fields, in the same order, so the mapping (`plain`, then `typed`) loses
+        nothing."""
+        from galaxia.agents.model import scope
+        for domain in (ports.App, ports.AppInstance, ports.AppAgent, ports.GroupMade, ports.AgentsMoved,
+                       ports.GroupMerged, ports.Contributions, ports.ToolServer, ports.Hook, ports.PollerSpec,
+                       scope.Scope, scope.Covering):
+            with self.subTest(domain.__name__):
+                wire = getattr(t, domain.__name__)
+                self.assertEqual([f.name for f in dataclasses.fields(domain)], [f.name for f in dataclasses.fields(wire)])
+                self.assertEqual(getattr(domain, "TAG", None), getattr(wire, "TAG", None))
 
     def test_the_errors_are_the_data_s(self):
         written = {c.kind: c for c in (errors.AgentAPIError, errors.NotFound, errors.Refused, errors.Gone,
@@ -404,7 +423,7 @@ class AnswersTest(unittest.TestCase):
         cls.tmp.cleanup()
 
     def assertAnswers(self, call, *args, **kwargs):
-        got = t.plain(getattr(self.api, call)(*args, **kwargs))
+        got = plain(getattr(self.api, call)(*args, **kwargs))
         said = DATA["calls"][call].get("returns", "null")
         self.assertEqual(definition.check(json.loads(json.dumps(got)), said), [], call)
         return got

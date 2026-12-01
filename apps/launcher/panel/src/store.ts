@@ -3,24 +3,14 @@
 // the actor the list has selected, this browser's start pick), what is typed, the choices made on this tab's page (none: as they start), why
 // nothing started, and what it is doing.
 import { create } from "zustand";
-import type { Place, StartActor, StartApp, StartGroup, StartHome } from "@galaxia/ui/start-rules";
+import type { Place, StartApp, StartHome } from "@galaxia/ui/start-rules";
 
-/** The home as the Launcher follows it (home.watch's topics: home.ts's TOPICS). */
-export interface LauncherHome extends StartHome {
-  gatherers: (StartGroup & { agents: StartActor[] })[];
-  harness_info?: Record<string, { runs?: boolean; mcp?: boolean; label?: string; mark?: string } | undefined>;
-  /** every open instance of an app (the home's `instances`): by id */
-  instances?: Record<string, { id: string; app: string; gatherer: string } | undefined>;
-}
+/** The home as the Launcher follows it (home.watch's topics: home.ts's TOPICS): the server's (generated, through
+ * @galaxia/ui's start rules), its groups always, the rest as followed -- the open instances of apps among them. */
+export type LauncherHome = StartHome;
 
-/** An app found, as apps.list lists it. */
-export interface AppFound extends StartApp {
-  description?: string;
-  mark?: boolean | string | null;
-  failed?: string | null;
-  first_party?: boolean;
-  slot?: string;
-}
+/** An app found, as apps.list lists it (the server's AppListed, as far as it is known). */
+export type AppFound = StartApp;
 
 /** The new tab the page has the panel draw (layout.new_tab's item). */
 export interface NewTab {

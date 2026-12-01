@@ -7,7 +7,7 @@ hand (`--check`, and tests/test_agent_api.py, fail when it is stale). What the d
     Calls              every call served -- AgentAPI's and the transitional ones (DESIGN.md) -- a method each that hands
                        its name and its arguments, by name, to `_call`: the loopback's and the socket client's
     CALLS              {name: Call}: each call served, its parameters and its answer as Python takes them: what a call's
-                       arguments and answer are made their types again by (types.py's `typed`), each side of the wire
+                       arguments and answer are made their types again by (model/plain.py's `typed`), each side of the wire
     CALLBACKS          {service: {call: Call}}: what the daemon calls of the services the application registers
                        (callbacks.py), AWAY each one's rule while no application is connected, TOLD the events the
                        application tells of a service
@@ -16,18 +16,15 @@ hand (`--check`, and tests/test_agent_api.py, fail when it is stale). What the d
 
 from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence, Tuple, Union
 
-from galaxia.agents.model.ports import App, AppAgent, AppInstance, GroupChange
-from galaxia.agents.model.types import (ActorState, AgentId, AgentNow, AgentSummary, AppEvent, Change, Contributions,
-                                        Covering, Event, EventPage, Harness, ModelSet, Renamed, Ring, Scope, Sent,
-                                        StartSpec, Started, ToolServer, Version)
-
 from .definition import Call, Param
-from .types import (ActorShown, ActorsAnswer, AgentDetail, AgentHistory, AgentRecord, Config, EventInParts, Failed,
-                    Found, GroupEvents, GroupNamed, GroupTasks, HomeRead, JobNow, Json, MergePlan, Models, MovePlan,
-                    Moved, Picked, PolicyAnswer, ReadByKind, ReadItems, Regrouped, Saving, SessionRow, Snapshot,
-                    StartOptions, StoredEvent, Transcript, Writer)
+from .types import (ActorShown, ActorsAnswer, AgentDetail, AgentHistory, AgentId, AgentNow, AgentRecord, AgentSummary,
+                    App, AppAgent, AppEvent, AppInstance, Change, Config, Contributions, Covering, Event, EventInParts,
+                    EventPage, Failed, Found, GroupChange, GroupEvents, GroupNamed, GroupTasks, Harness, HomeRead,
+                    JobNow, Json, MergePlan, ModelSet, Models, MovePlan, Moved, Picked, PolicyAnswer, ReadByKind,
+                    ReadItems, Regrouped, Renamed, Ring, Saving, Scope, Sent, SessionRow, Snapshot, StartOptions,
+                    StartSpec, Started, StoredEvent, ToolServer, Transcript, Version, Writer)
 
-PROTOCOL_VERSION = 6
+PROTOCOL_VERSION = 7
 
 
 class AgentAPI(Protocol):
@@ -74,9 +71,10 @@ class AgentAPI(Protocol):
         """The agents, as a list shows them: `group`'s (None: every group's), the closed ones with `closed`, a page of
         them at a time (`page`). (Not served yet.)"""
 
-    def state(self, agent: AgentId) -> ActorState:
-        """What the agent is doing now (`state`'s reducer over ag's log), at the version it was at. NotFound: no such
-        agent."""
+    def state(self, agent: AgentId) -> AgentNow:
+        """What the agent is doing now (`state`'s reducer over the log), at the version it was at: its AgentNow, of its
+        state alone -- no read of the home, so what is seen of its process and the runtime's row are not in it
+        (`agent_now` has them). NotFound: no such agent."""
 
     def agent_now(self, agent: AgentId, *, group: str) -> AgentNow:
         """What is the agent's now and not an event (`AgentNow`): its record as the home lists it, read for it alone
@@ -257,9 +255,9 @@ class AgentAPI(Protocol):
     # -- Feeds
 
     def changes(self, since: Optional[Version] = None) -> List[Change]:
-        """The agents whose state changed after version `since`, each as it is now, oldest change first (one discarded
-        as a deletion); `since` None: every agent listed, a snapshot. A list for now; a feed, every change then each as
-        it comes, once the application follows it (DESIGN.md's plan)."""
+        """The agents whose state changed after version `since`, each as it is now (its AgentNow, as `state` answers
+        it), oldest change first (one discarded as a deletion); `since` None: every agent listed, a snapshot. A list for
+        now; a feed, every change then each as it comes, once the application follows it (DESIGN.md's plan)."""
 
     def new_events(self, *, after: int, group: Optional[str] = None) -> Iterator[Event]:
         """Each event of ag's log after row `after` (of `group`, None: every group's), then each as it is written: a
@@ -305,9 +303,10 @@ class Calls:
         """Its name, here and inside its harness: what came of it there."""
         return self._call("rename", {"agent": agent, "name": name, "group": group, "harness": harness, "cwd": cwd})
 
-    def state(self, agent: AgentId) -> ActorState:
-        """What the agent is doing now (`state`'s reducer over ag's log), at the version it was at. NotFound: no such
-        agent."""
+    def state(self, agent: AgentId) -> AgentNow:
+        """What the agent is doing now (`state`'s reducer over the log), at the version it was at: its AgentNow, of its
+        state alone -- no read of the home, so what is seen of its process and the runtime's row are not in it
+        (`agent_now` has them). NotFound: no such agent."""
         return self._call("state", {"agent": agent})
 
     def agent_now(self, agent: AgentId, *, group: str) -> AgentNow:
@@ -501,9 +500,9 @@ class Calls:
         return self._call("save_config", {"text": text, "version": version})
 
     def changes(self, since: Optional[Version] = None) -> List[Change]:
-        """The agents whose state changed after version `since`, each as it is now, oldest change first (one discarded
-        as a deletion); `since` None: every agent listed, a snapshot. A list for now; a feed, every change then each as
-        it comes, once the application follows it (DESIGN.md's plan)."""
+        """The agents whose state changed after version `since`, each as it is now (its AgentNow, as `state` answers
+        it), oldest change first (one discarded as a deletion); `since` None: every agent listed, a snapshot. A list for
+        now; a feed, every change then each as it comes, once the application follows it (DESIGN.md's plan)."""
         return self._call("changes", {"since": since})
 
     def actors_op(self, actor: str, op: str, body: Dict[str, Any]) -> Union[ActorShown, ActorsAnswer]:
@@ -590,12 +589,6 @@ class Calls:
         (`self:<id>`), the group it left: ag keeps a log for the home's groups alone."""
         return self._call("runs_under", {"group": group})
 
-    def set_role(self, agent: AgentId, role: Optional[str]) -> Version:
-        """The role of an agent the platform started (sessions.py's `set_role`): the agent layer's own (coordinator), or
-        none -- an app's own agent's is the platform's to record since step 20c's phase 5 (refused); gone at AgentAPI's
-        next protocol."""
-        return self._call("set_role", {"agent": agent, "role": role})
-
     def writers(self, directories: Sequence[str], since: float) -> Dict[str, List[Writer]]:
         """The agents that changed a file under any of the directories since `since` (seconds), by the file's path from
         its directory: [{gatherer, channel, at, how}], each agent's latest change, the latest first (files.py's
@@ -679,7 +672,7 @@ CALLS: Dict[str, Call] = {
     ), Renamed),
     "state": Call("state", (
         Param("agent", AgentId),
-    ), ActorState),
+    ), AgentNow),
     "agent_now": Call("agent_now", (
         Param("agent", AgentId),
         Param("group", str, keyword=True),
@@ -904,10 +897,6 @@ CALLS: Dict[str, Call] = {
     "runs_under": Call("runs_under", (
         Param("group", str),
     ), str),
-    "set_role": Call("set_role", (
-        Param("agent", AgentId),
-        Param("role", Optional[str]),
-    ), Version),
     "writers": Call("writers", (
         Param("directories", Sequence[str]),
         Param("since", float),

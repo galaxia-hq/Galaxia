@@ -39,7 +39,7 @@ from galaxia.agents.state import step as reducer  # noqa: E402
 from galaxia.agents.view.feed import Hub  # noqa: E402
 from galaxia.agents.api import Invalid, Refused  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from galaxia.agents.model.types import Contributions, ToolServer  # noqa: E402
+from galaxia.agents.model.ports import Contributions, ToolServer  # noqa: E402
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.base import Box  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402

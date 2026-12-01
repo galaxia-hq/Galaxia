@@ -472,7 +472,7 @@ class Daemon:
         """`call` of the application's `service` (callbacks.py), made of the newest application connected; with none,
         or should it go away before it answers, as the call's rule says."""
         from galaxia.agents.api import Refused, callbacks, wire
-        from galaxia.agents.model.types import typed
+        from galaxia.agents.model.plain import typed
         known = callbacks.SERVICES[service]
         declared = callbacks.declared(service, call)
         arguments = declared.bind(args, kwargs)
@@ -500,7 +500,7 @@ class Daemon:
 
     def _away(self, service: str, call: str, arguments: Dict[str, Any], rule: str, kind: Any) -> Any:
         from galaxia.agents.api import Refused, callbacks
-        from galaxia.agents.model.types import typed
+        from galaxia.agents.model.plain import plain, typed
         known = callbacks.SERVICES[service]
         if rule == callbacks.QUEUE:
             with self.lock:
@@ -513,11 +513,11 @@ class Daemon:
                 got = self.last.get(self._key(service, call, arguments), MISSING)
             if got is not MISSING:
                 return typed(kind, got)
-            return getattr(known.absent, call)(**arguments)
+            return typed(kind, plain(getattr(known.absent, call)(**arguments)))   # (the wire's, as an application's)
         if rule == callbacks.REFUSE:
             raise Refused(f"no application is connected to the agent layer's daemon to {call.replace('_', ' ')}")
         say(f"{service}.{call}: no application connected: as with none")
-        return getattr(known.absent, call)(**arguments)
+        return typed(kind, plain(getattr(known.absent, call)(**arguments)))
 
     @staticmethod
     def _key(service: str, call: str, arguments: Dict[str, Any]) -> Tuple[str, str, str]:
@@ -543,8 +543,10 @@ def build(live_updates: bool, contributions=None, application=None):
     alone), and reads agents from the view (its Records: the home's records, each read given the state follower once
     it runs and the application's titles of groups). Nothing is started that follows ag: `start_watching` does. The
     daemon builds one (Daemon's `run`); a platform with the agent layer in its own process does (api/client.py's
-    in-process mode, through api/local's `build`)."""
+    in-process mode, through api/local's `build`). What the application gives and takes is AgentAPI's wire types,
+    the parts the domain's: each mapped as it crosses (api/local/ports.py)."""
     from galaxia.agents.api.local import AgentParts, LocalAgentAPI
+    from galaxia.agents.api.local.ports import ApplicationPort, ContributionsPort
     from galaxia.agents.api.local.rings import RingsHub
     from galaxia.agents.coordination import actors as coordination, scopes
     from galaxia.agents.model.ports import NoApplication
@@ -554,7 +556,8 @@ def build(live_updates: bool, contributions=None, application=None):
     hub.on_llm = calls.changed
     known = view_home.Kept() if live_updates else None                # told what changes in place
     hub.on_change = known.changed if known else None                  # by ag's notifications
-    application = application if application is not None else NoApplication()
+    application = ApplicationPort(application) if application is not None else NoApplication()
+    contributions = ContributionsPort(contributions) if contributions is not None else None   # (ports.py: the domain's)
     started = sessions.Sessions(on_change=hub.ring,                   # a session's state: its group's streams
                                 contributions=contributions,
                                 on_discarded=application.agent_discarded,   # the application's own rows of it

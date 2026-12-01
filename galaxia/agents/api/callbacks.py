@@ -32,7 +32,7 @@ from galaxia.agents.model.ports import Application, NoApplication
 from .calls import AWAY, CALLBACKS, TOLD, Call
 from galaxia.agents.model.ports import NO_CONTRIBUTIONS, ContributionsProvider
 from galaxia.agents.model.errors import AgentAPIError
-from galaxia.agents.model.types import typed
+from galaxia.agents.model.plain import typed
 
 QUEUE, LAST, NOTHING, REFUSE, DAEMON = "queue", "last", "nothing", "refuse", "daemon"
 

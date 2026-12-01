@@ -1,5 +1,6 @@
-// The page's types of what the server answers (src/core/model/schema.gen.ts: those the page reads, PAGE_READS; and
-// Chat's panel's and the Sidebar's copies, whole), generated from the
+// The page's types of what the server answers (src/core/model/schema.gen.ts: those the page reads, PAGE_READS; Chat's
+// panel's and the Sidebar's copies, whole; and @galaxia/ui's, the home and what it holds, HOME_READS -- what its rules,
+// and the Groups, Monitor, Launcher and Notifications panels, read the home by), generated from the
 // server's OpenAPI schema --
 // FastAPI's, from each route's parameters and `response_model` (application_layer/server/models.py): `python -m application_layer.server
 // --openapi`, no server started -- by openapi-typescript, and formatted as Prettier formats the rest. The page names
@@ -26,6 +27,12 @@ const OUTS = [
   path.join(ROOT, "apps/chat/panel/src/core/api/types.gen.ts"),
   path.join(ROOT, "apps/sidebar/panel/src/core/api/types.gen.ts"),
 ];
+// the home's, for @galaxia/ui (frontend/packages/ui: its home rules' types, home/types.ts, and the panels that read the
+// home through it -- Groups, the Monitor, the Launcher, Notifications)
+const HOME_OUT = path.join(ROOT, "frontend/packages/ui/src/home/types.gen.ts");
+/** The schemas @galaxia/ui's copy holds: the home (home.watch's, /api/home) and an app found (apps.list's), with what
+ * they refer to. */
+const HOME_READS = ["Home", "AppListed"];
 const HEAD = `// What the platform's routes answer, generated from the server's OpenAPI schema (application_layer/server/models.py) by
 // scripts/gen-types.mjs: \`pnpm gen:types\` writes it again, and CI fails when it is stale. Not edited by hand: the page
 // names these types through ./types.ts.
@@ -91,9 +98,10 @@ const full = schema();
 const texts = new Map([
   [OUT, await generated(only(full, PAGE_READS))],
   ...(await Promise.all(OUTS.slice(1).map(async (out) => [out, await generated(full)]))),
+  [HOME_OUT, await generated(only(full, HOME_READS))],
 ]);
 if (process.argv.includes("--check")) {
-  for (const out of OUTS) {
+  for (const out of texts.keys()) {
     const text = texts.get(out);
     const there = fs.existsSync(out) ? fs.readFileSync(out, "utf8") : "";
     if (there !== text) {
@@ -104,5 +112,5 @@ if (process.argv.includes("--check")) {
     }
   }
 } else {
-  for (const out of OUTS) fs.writeFileSync(out, texts.get(out));
+  for (const out of texts.keys()) fs.writeFileSync(out, texts.get(out));
 }

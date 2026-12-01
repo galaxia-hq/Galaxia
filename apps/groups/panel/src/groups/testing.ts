@@ -4,24 +4,13 @@
 import { vi } from "vitest";
 import type { Follow, GroupsCalls, GroupsHost } from "./host";
 import { setGroupsHost } from "./host";
+import { actorOf, gathererOf } from "@galaxia/ui/home/testing";
 import type { Actor, AppItem, AppManifest, Gatherer, Home } from "./model/types";
 
-export const actor = (channel: string, more: Partial<Actor> = {}): Actor => ({
-  channel,
-  harness: "claude",
-  name: null,
-  status: "idle",
-  last: 100,
-  last_user_message: `Asked ${channel}`,
-  avatar: null,
-  ...more,
-});
-export const gatherer = (name: string, agents: Actor[], more: Partial<Gatherer> = {}): Gatherer => ({
-  name,
-  agents,
-  last: 1000,
-  ...more,
-});
+export const actor = (channel: string, more: Partial<Actor> = {}): Actor =>
+  actorOf(channel, { harness: "claude", last: 100, last_user_message: `Asked ${channel}`, ...more });
+export const gatherer = (name: string, agents: Actor[], more: Partial<Gatherer> = {}): Gatherer =>
+  gathererOf(name, agents, { last: 1000, ...more });
 /** A home of `gatherers`, merged, seen as of every actor's last activity. */
 export function homeOf(home: Partial<Home> & { gatherers: Gatherer[] }): Home {
   const seen: Record<string, Record<string, number>> = {};

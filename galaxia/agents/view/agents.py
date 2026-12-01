@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional, Sequence
 from galaxia.agents import harnesses as kinds
 from galaxia.agents.model.errors import NotFound
 from galaxia.agents.model.agent import NOTHING_RUNNING, Listed
-from galaxia.agents.model.types import AgentId, Harness
+from galaxia.agents.api.types import AgentId, Harness
 from galaxia.agents.runtime import sessions as runtime
 from galaxia.agents.store import db as store, groups as store_groups, home_reads
 from galaxia.core import home as paths

@@ -27,6 +27,7 @@
     "./home/keys": "./src/home/keys.ts",
     "./home/session": "./src/home/session.ts",
     "./home/types": "./src/home/types.ts",
+    "./home/testing": "./src/home/testing.ts",
     "./home/status": "./src/home/status.ts",
     "./home/tree": "./src/home/tree.ts",
     "./home/groups": "./src/home/groups.ts",

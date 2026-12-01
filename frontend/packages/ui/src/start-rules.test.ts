@@ -26,12 +26,13 @@ import {
   type StartApp,
   type StartHome,
 } from "./start-rules";
+import { harnessInfoOf, sessionOf } from "./home/testing";
 
 const actor = (channel: string, cwd: string | null, last: number, session: string | null = null): StartActor => ({
   channel,
   cwd,
   last,
-  ...(session ? { session: { cwd: session } } : {}),
+  ...(session ? { session: sessionOf({ cwd: session }) } : {}),
 });
 
 describe("directories", () => {
@@ -69,7 +70,7 @@ describe("start buttons", () => {
   it("open an app with its agent as the reader chose, where a harness can give it its tools", () => {
     // opened with its agent unless the reader said not (app_settings.py), where it offers one
     const app = (over: Partial<StartApp>): StartApp => ({ name: "x", label: "X", opens_with_agent: true, ...over });
-    const offered = { offered: true };
+    const offered = { offered: true, name: "{app}" };
     expect(withAgentChosen(app({ agent: offered }))).toBe(true);
     expect(withAgentChosen(app({ agent: offered, opens_with_agent: false }))).toBe(false);
     expect(withAgentChosen(app({}))).toBe(false);
@@ -103,7 +104,10 @@ function home(over: Partial<StartHome> = {}): StartHome {
     cwd: "/h",
     home_dir: "/h",
     harnesses: ["claude", "pi"],
-    harness_info: { claude: { runs: true, mcp: true, label: "Claude Code" }, pi: { label: "Pi" } },
+    harness_info: {
+      claude: harnessInfoOf({ runs: true, mcp: true, label: "Claude Code" }),
+      pi: harnessInfoOf({ runs: false, label: "Pi" }),
+    },
     ...over,
   };
 }
@@ -168,7 +172,7 @@ describe("places", () => {
     expect(latestStart(h)).toBeNull();
     const started = (channel: string, at: string, more: Partial<StartActor> = {}): StartActor => ({
       ...actor(channel, "/h/demo", 1),
-      session: { cwd: "/h/demo", harness: "claude", created_at: at },
+      session: sessionOf({ cwd: "/h/demo", harness: "claude", created_at: at }),
       ...more,
     });
     h.gatherers[0].agents.push(started("e", "2026-03-01T00:00:00Z"));
