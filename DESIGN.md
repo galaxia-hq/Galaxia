@@ -3889,6 +3889,79 @@ As built (step 20c, phase 4: no dicts past the store -- landing 4, the store's a
   0.04-0.05 s; the edit guard by its old path refusing as asked; an old process, the new tree swapped in under it,
   launches every harness as before the swap and imports every module it had not loaded.
 
+As built (step 20c, phase 5: part A, the wire typed, no shape changed):
+
+- *Every answer a type of the data*: agent_api.json describes what each of AgentAPI's 75 calls answers -- none
+  `object` any more. A new kind of record, a DICT RECORD (`"dict": true`): a JSON object read as the object it is, its
+  fields in the order its answer gives them, a field that is sometimes left out marked `"optional": true` (never null
+  unless its type says so: `since`, `holder`, `watch`'s neighbours, a session's runtime fields, an ask's kinds) and
+  `"extra"` the type of any other key an older form names by an app (`ag actors`' `<app>: true`); and one new
+  expression, `{"either": [...]}`, one of several told apart by their shape (a read's record, or its Failed
+  `{error}`). 94 dict records: the home (HomeRead, GroupRecord, AgentRecord and its parts -- Name, Recap, Holder,
+  AnswerNow, StateWords, Stopped, FailingNow, AskView, TaskRunning, TakenBack, SessionRow, Shown, SentShown --
+  AppRecord, HarnessInfo and its says, HookServer), an agent over time (AgentDetail, ReadSizes, Item, TypedText,
+  AgentTask, BuildRun, TaskCheck, Llm*, Usage), the history reads (Transcript, AgentHistory, EventInParts, Part,
+  ToolCall, StoredEvent, GroupEvents, Found, GroupTasks, BuildState, Picked, ReadItems, ReadByKind), the organization
+  calls and plans (GroupNamed, Moved, Regrouped, MovePlan, MergePlan), settings (Config, Models, StartOptions), JobNow,
+  Saving, Writer, `ag actors`' answers (ActorsAnswer, ActorShown, WatchShown, ...) and Snapshot; AgentNow's, Event's,
+  AgentTerminal's and PollerSpec's object fields typed with them; aliases Json (a JSON value of any kind: a payload, a
+  body cut from an event), PolicyAnswer (what the group's policy says came of a build: the policy's own object) and
+  CallFiles (a call's reading of files, Chat's backend's to read). `app_events` answers AppEvent, Event's fields with
+  its time as the log stored it, ISO text -- as it always went (the data said a number).
+- *What is left untyped*: two answers name a free value -- `build` a PolicyAnswer, `event_body` a Json -- and 46
+  fields hold JSON as stored or given (payloads, a tool call's input and view, a policy's settings of a harness, mixed
+  kinds: an HTTP status that is a number or a word).
+- *Generated*: generate.py writes the dict records into api/types.py as TypedDicts (typing_extensions' where it is
+  there, Pydantic's for Python 3.11), the aliases beside them; calls.py imports them. At run time they are dicts, so
+  nothing a caller gets changes. definition.py's `check(value, expr)` holds a JSON value to a type: every field there
+  but those left out, none it does not name.
+- *Held to it*: tests/test_agent_api.py's AnswersTest calls every read on the browser tests' home (two recorded
+  sessions) and checks each answer as the wire carries it; CheckTest the check itself; the dict records and aliases
+  the generated module's (`--check`). On a read-only copy of the live home (539 agents), every read's answer --
+  6,140 of them: each agent's session, covering, now, records, `ag actors list` and `coordinators`; 40 sessions'
+  detail, events, transcript, history, bodies, parts, reads; each group's events, tasks, finds, app events; the home,
+  with and without app records -- is what its call declares.
+- *The home read on read models* (phase 4's item left over): the store's home_reads.py holds the view's SQL --
+  `agents_of`, `process_of` (`_called_from`, `_holders`), `names_of`, `app_records`, `has_conversation`, `read_sent`,
+  `running_builds` -- each answering a typed record (AgentRead, Process, HolderRead, NameRead, RecapRead,
+  AppRecordRead); home_index.py's `_agent` makes the same AgentRead; with_started and status.py's with_state fill the
+  view's records.py Entry (its session, role, answer, status fields, wake); the wire's record is made once, at the end
+  (records.py's `wire`), its keys in the order they always came -- the process's `since` before its holder where its
+  newest call named the process, after it where only the holder is known; one started here with no event yet in its
+  own order. store/ stays strict.
+- *Found as it was built*: the test of a process ending with no word (test_platform_live's KeptTest) patches the
+  utility's `recorded.alive`; home_reads.py at first took the function once, as it loaded, and so asked the real one --
+  the home's index and the SQL read then disagreed (the suite's CHECK mode, GALAXIA_HOME_INDEX_CHECK, caught it):
+  asked as it is now, at each call. And `with_started` looked each session's record up by scanning its group's records
+  (a session's -- 539 of them -- times its group's agents, now through a property): a lookup by id now, made once a
+  group.
+- *The same as before*, old (origin/main e85262dc) against new, on a read-only copy of the live home (VACUUM INTO, 539
+  agents, 801,370 events; watches disarmed, the stand-in AG_COMMAND, an APFS clone each): THE WIRE'S BYTES of every
+  read call -- 6,140 answers, 963 MB, each json.dumps of `plain` as wire.py writes it, the clock held at one moment --
+  identical but for what is not the code's: the time of a session's `kept` the comparison's own platform set as it
+  started (its own clock, each run), `writers`' order of ties (40 answers: the same as sets; a set's order, the
+  process's hash seed), and agy's models (its CLI's list changed between the runs); the browser tests' home and its
+  merged form, with `snapshot`, identical but for a record each run's platform wrote as it started. Every agent's
+  status (closed 519, idle 20), its `ag actors list --all` and `coordinators`, GET /api/home but the home's path, what
+  changed in the home (12 groups), Chat's view of the 40 sessions and AgentAPI's first page of each one's events:
+  identical. The Python suite 1,974 (five new) as on origin/main's 1,969 -- WatchTest (FSEvents in the tool's sandbox)
+  alone failing on origin/main --; ag_tests 1,285 OK, the TypeScript plugins' 52 OK, Chat's backend 35 OK.
+- *Measured*, old then new, alternating, the machine shared: the home read with Kept (the agent service's: its index
+  read on, the states given again), warm, median of seven, 38.1 / 34.9 -> 36.0 / 40.2 ms, and again under the suite's
+  load 40.6 / 41.3 / 41.7 -> 43.6 / 38.3 / 40.7 ms (CPU 40.4 / 41.2 / 40.0 -> 39.4 / 38.3 / 40.4 ms), its first read
+  9.1-12.6 s both; the home read with nothing kept, through the platform, warm, median of five, 8.3 / 2.9 -> 4.0 /
+  6.1 s, CPU 3.6 / 2.4 -> 2.6 / 3.3 s (sqlite's reads of each clone); the listing 0.49 / 0.48 -> 0.47 / 0.48 ms; the reducer
+  5.93 / 5.92 -> 5.90 / 5.72 us an event; an agent's start to a usable pane, median of ten a run, 18.1 / 20.7 / 20.7 ->
+  19.9 / 19.2 / 21.2 ms; Chat's view of the 40 sessions 20.4 -> 18.9 s.
+- *Live update*: `galaxia restart --agents --context --hooks --web` (update-platform.sh --agents --context --hooks), the
+  supervisor unchanged, no page reload, no rebuild needed (AgentAPI 6: its wire as before; no TypeScript changed).
+  Rehearsed as phase 4's: in the window the old service started an agent and a coordinator agent, their terminals
+  echoing; the restart (0.89 s) kept the supervisor and the agent's process, its terminal echoing and resized; the
+  sessions, the agents' reach and the Sidebar's home the same; a page's stream told of a new agent in 0.05 s; the edit
+  guard by its old path refusing as asked. An old process, the new tree swapped in under it, launches every harness as
+  before the swap and imports every module it had not loaded (api/types.py, store/home_reads.py, view/records.py among
+  them).
+
 #### Step 21: ag's code into the agent layer, the plan
 
 Decided by the user on 2026-11-30, part of step 21's release. The agreed layout (19b) has the context server, the
