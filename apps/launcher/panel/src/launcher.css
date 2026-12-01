@@ -253,7 +253,10 @@ body {
   background: var(--wash);
   outline: none;
 }
-.br-menu button > :is(svg, .badge) {
+/* (a harness's mark: its svg in a .mark of display: contents -- a grid item all the same, sized here too, else WebKit
+   draws it as wide as the menu) */
+.br-menu button > :is(svg, .badge),
+.br-menu button > .mark > svg {
   width: 16px;
   height: 16px;
   display: block;

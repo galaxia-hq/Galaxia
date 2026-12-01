@@ -183,6 +183,26 @@ test("with the list widened, the work area narrow: the page and its drop-downs n
   await menusInside(page);
 });
 
+test("the On drop-down's harnesses each by its mark, a 16px badge (WebKit drew one as wide as the menu)", async ({
+  page,
+}) => {
+  await longHome(page);
+  await newTab(page, { width: 1300, height: 900 });
+  await launcher(page).locator('.nt-chip[data-pop="nt:on"]').click();
+  const menu = launcher(page).locator(".nt-menu[role=menu]");
+  await expect(menu.locator("button")).toHaveCount(2);
+  const marks = await menu.evaluate((m) =>
+    [...m.querySelectorAll("button")].map((b) => {
+      const r = b.querySelector("svg")!.getBoundingClientRect();
+      return [Math.round(r.width), Math.round(r.height)];
+    }),
+  );
+  expect(marks).toEqual([
+    [16, 16],
+    [16, 16],
+  ]);
+});
+
 test("a long draft and many apps in a short window: the page scrolls to its end", async ({ page }) => {
   await longHome(page, { apps: 40 });
   await newTab(page, { width: 1100, height: 440 });
