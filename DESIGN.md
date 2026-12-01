@@ -14,17 +14,19 @@ into the agent layer and core ("Steps 16-21: one repo, the plan").
 One name for each concept of the agent layer (step 20c: the inventory's glossary, the user's decisions of 2026-11-30).
 Code, internal docs and AgentAPI use these words; what the user and agents see keeps its own ("actor" in the Sidebar,
 Chat and `galaxia actors`; "gatherer" in the settings, folders, columns, variables and flags step 21's home move
-renames).
+renames). A term's type, where it has one, is the model's (galaxia/agents/model/agent.py): `AgentId`, `GroupId` (plain
+`str`), `HarnessName` (a NewType of `str`), `Role` and `RunPhase` (str enums, their words what the store, the log and
+AgentAPI's wire say: step 21's harness type cleanup).
 
 | Term | What it is | Not called |
 |---|---|---|
 | **agent** | A harness session the agent layer runs, or has seen in the log. | actor (but in what users see), session (as an agent), channel (as an agent), crew |
 | **agent id** (`AgentId`) | The id an agent is kept under in the log: its `channel` property. | session_id, channel_key (outside the store's columns) |
 | **harness session** | The harness's own id for the session (Claude Code's session, codex's thread, agy's conversation). | harness_id, started_as (outside the store) |
-| **group** | The agents that share context. An agent alone is a group of one, `self:<its id>`. | gatherer (but in the policy interface's public names: `gatherer_id`, `GathererStore`, `Gatherers`) |
+| **group** (`GroupId`, its name) | The agents that share context. An agent alone is a group of one, `self:<its id>`. | gatherer (but in the policy interface's public names: `gatherer_id`, `GathererStore`, `Gatherers`) |
 | **group title** | The user's words for a group: the platform's. | title (alone) |
 | **coordinator** | An agent with the coordinator role. | gatherer agent, crew, manager |
-| **role** | What an agent is for besides its messages: coordinator, or none. | (an attachment in `role`) |
+| **role** (`Role`) | What an agent is for besides its messages: coordinator (`Role.COORDINATOR`), or none (None). | (an attachment in `role`) |
 | **scope** | Whom a coordinator coordinates: all, groups, agents, and the platform's label for it. | over, node (the platform's) |
 | **attachment** | The platform's: an app instance an agent may use (its task's, or its group's), and the one an app's own agent was started for. The agent layer has none. | role JSON, app/key |
 | **watch** | An agent's request to be told when another stops working (`galaxia actors when`). | when |
@@ -40,7 +42,7 @@ renames).
 | **context job** / **model job** | The worker's background work / a `complete` call to the group's context model. | job (alone) |
 | **task** | The platform's: agents and app instances worked on together. | — |
 | **background task** | Work a harness started and went on without. | Task (AgentAPI's `types.Task`), Background |
-| **harness** | A kind of agent program Galaxia runs (Claude Code, Codex, Antigravity, pi, opencode): one plugin, its info and its parts (step 20c). | harness_kit, rules, kinds, facts |
+| **harness** (`HarnessName`, its name) | A kind of agent program Galaxia runs (Claude Code, Codex, Antigravity, pi, opencode): one plugin, its info and its parts (step 20c). An agent's is never empty: the store gives the default (`DEFAULT_HARNESS`, Claude Code) to one nothing recorded a harness for, and StartSpec to a start that names none. | harness_kit, rules, kinds, facts |
 | **hook** | A harness's proxy hook in a hook server. | context manager (as a hook: its class names stay until step 21, which hook servers are started by) |
 | **policy** | A context-management plugin (`ag_interface`, `context/interface/` from step 21). | context manager (as a policy) |
 | **context manager** | The service that runs a group's policy: the manager and its worker. | the Gatherer (as a service) |
@@ -49,7 +51,7 @@ renames).
 | **settings** | `config.toml` and a group's `gatherer.toml` (`groups/<g>.toml` from step 21), parsed by `settings/` alone (step 20c's phase 6). | config, entry, section |
 | **home** | Galaxia's home folder: core's. | AG_HOME, ag home (outside step 21's move) |
 | **status** | What the reducer says an agent is doing (`StatusCode`). | code, the runtime's status |
-| **run phase** | The runtime's phase of an agent's process: starting, running, idle, terminal, stopped, failed. | status (the runtime's) |
+| **run phase** (`RunPhase`, `Agent.status`) | The runtime's phase of an agent's process: starting, running, idle, terminal, stopped, failed. | status (the runtime's) |
 | **ask** | What an agent waits on the user for: a question, a plan, a permission, a menu. | asking, dialog, shown |
 | **agent state** | The reducer's state of one agent. | Tracked, memory |
 | **terminal** | The pty an agent runs in, and its screen. | — |
@@ -4516,6 +4518,11 @@ by galaxia-switch/step21-switch.sh, beside the checkout):
 - *Left* (not done in this release's branch: each a change of its own, to land before the switch or with a later
   full restart):
   - szeighami/ag archived: the user's.
+  - galaxia/agents/harnesses/<h>/launch.py (five), kept by step 20c for an agent service of before to import in the
+    window before its restart: dead now (step 21 is a full restart), two of them (claude's, agy's) importing a facts
+    module that is gone; nothing imports them (found by the fourth worker, left: outside its brief).
+  - The logo's menu still says "AG" (the hook servers' heading) and "ag's model and settings": the page's words from
+    before the command's rename (seen in Settings' screenshots, left as they are drawn).
 - *Finished* (the release's second worker, on the same branch): the tests follow the change, the faults they found
   fixed, the suites never run on the branch run, the apps' repositories ready for both commands, Chat's views as quick
   as on main, the tooling safe; what is still left below.
@@ -4685,6 +4692,112 @@ by galaxia-switch/step21-switch.sh, beside the checkout):
       0.07 / 0.14 / 0.07, reach of 541 agents 646 / 643 / 608, contexts of 10 groups 109 / 83 / 113, Chat's 40 views
       43 / 37 / 42; the old platform up in 39 s; an agent of before messaged after the switch: its terminal again in
       1 s.
+- *The release's fourth worker* (on the same branch; main merged in three times, to b6f8bea4, 3a125ca0 and 5ed28244,
+  without conflicts: none of main's fixes touched a file step 21 moved):
+  - *The two Chromium specs the third worker left*, at their causes. Both pass on main's browser home and fail on main
+    the same way once that home is one database (tests/web_home.py --merged): step 21's one log makes every home what a
+    merged home was on main (the user's own among them), which main's tests' home was not. (1)
+    gatherer-folders.spec.ts:24: a group's row was draggable on any merged home (the Sidebar's list/model.ts), so in a
+    home of one group it could be dragged with nowhere to drop it. Now draggable where it has somewhere to go
+    (`hasWhereTo`): a folder of gatherers, or in the one log another group shown to merge it into or place it in, or out
+    of the one it is placed in -- as on main for a home with a database per group and for a merged home of several;
+    list/model.test.ts says each case and fails without it. (2) list.spec.ts:53: the head on the one log has an actor on
+    its own and, where a harness runs here, the coordinator agent over everything beside the new folder, as merged homes
+    have on main; the spec measures each of its buttons (4px between the two that make something new, list.css's
+    margins, then 8px). At the list's narrowest (200px) that head overflowed and its fold went under the page's hide
+    button -- on main's merged homes too: its title now gives way, cut short (list.css). A folder of gatherers' line has
+    the coordinator agent's start, as on main's merged homes (Menus.tsx's GfActs): the spec says so. Neither expectation
+    names the coordinator agent's buttons, which CI's runners (no harness on their PATH) do not draw. Settings' menu has
+    "Manage groups" on a merged home (home-drawn.ts), so on every home now: its screenshots, Linux's and macOS's,
+    written again and looked at.
+  - *The harness type cleanup* (the user's decision of 2026-12-01: a default harness kept, Claude Code, for an agent
+    whose harness nothing recorded):
+    - *The types*, the model's (model/agent.py; the glossary says them): `HarnessName = NewType("HarnessName", str)`,
+      `GroupId = str` beside `AgentId`, `Role` (COORDINATOR; None for none) and `RunPhase` (starting, running, idle,
+      terminal, stopped, failed: every phase the runtime sets, the store's `status` column -- the glossary's run phase,
+      not the reducer's status), both `enum.StrEnum`, so their words are what the store's columns, the log's records
+      (the runtime's facts) and AgentAPI's wire say, as before (str(), f-strings and json.dumps give the word; a `(str,
+      Enum)` gives "RunPhase.IDLE" to str() and f-strings from Python 3.11). DEFAULT_HARNESS stays the model's, a
+      HarnessName. Agent's `group` and `started_in` are GroupIds, `harness` a HarnessName, `status` a RunPhase, `role`
+      an Optional[Role]; `session()` says them as words. HarnessName also for HomeAgent's, AgentRead's, the reducer's
+      Memory's and Asked's harness, the registry's `get` and `info`, `harnesses.get`, the Lookup the reducer is handed,
+      the runtime's `create`, `start_alone`, coordination's `start`, `_alone` and `_new_with_app`, saves' `plan` and
+      `save`, the store's `harness_in` and `agent_harness`, the terminal driver's copy; GroupId for every `group`
+      parameter of the agent layer's hand-written parts (model, store, coordination, runtime, state, view, api/local,
+      service.py: 47 files) -- the wire's generated modules and the context side's (the policy interface's names) keep
+      `str`.
+    - *The default given once for an agent of before, by the store*: store/agents.py's `harness_of` -- the harness its
+      row or its log records, the default where neither names one -- makes the Agent of a row (`_agent`) and of the log
+      (agent_records.py's `agent_harness`, which the runtime's adoption reads), so `Agent.harness` is never empty, and
+      is the one place a reader of the log asks for the rules a channel's events are read by where nothing recorded a
+      harness (the view's parts, events, watched and status, the reducer's `_info`, coordination's new actor like one of
+      the log). What the log records is still handed out as it is: the wire's `harness` of a record is null where the
+      log names none, as before. (The runtime's adoption keeps its rule for a recorded harness that runs in no terminal
+      here: the default, as before.)
+    - *A start that names none, by StartSpec*: its `harness` the wire's new alias HarnessName, its default the data's,
+      "claude" (agent_api.json; api/types.py, calls.py and Chat's agent_api.gen.ts generated again; no protocol bump:
+      the bytes are a string as before). The platform's makers (organize.py, app_agents.py twice,
+      folders/coordinators.py, apps/calls.py) leave it out where nothing names one -- they passed "" -- and History's
+      save leaves `save_for_harness`'s `harness` out the same way (its default the same). The runtime's `create` takes
+      it by keyword, no default of its own.
+    - *`harness_or_default` gone*, from its 11 callers: api/local/agents.py (the start: the spec's), coordination/
+      actors.py (a new actor: the store's `harness_of` of what is named or known), runtime/answers.py and runner.py (an
+      ask's harness is its agent's: `Asked.of(said, agent.harness)` at AgentAPI's edge), runtime/launch.py twice (the
+      Agent's), runtime/saves.py (the wire's, defaulted there), state/step.py, view/parts.py, events.py, watched.py and
+      status.py (the store's `harness_of`); tests/test_model_domain.py holds that the model has none.
+    - *The wire, old against new* (the branch before this change, dae54685, and after it, 57e2214f), on a fresh
+      read-only copy of the live home moved to step 21's layout by move.py (VACUUM INTO and APFS clones, watches
+      disarmed, an APFS clone each, the clock held as each call runs): every read call's answer as the wire carries it
+      (json.dumps of `plain`) -- 6,240 answers, 968 MB: each agent's session, covering, now, state, records, `galaxia
+      actors list` and `coordinators`; each group's events, tasks, finds, app events; the home with and without app
+      records; 40 sessions' detail, events, transcript, history, bodies, parts, reads -- byte for byte the same, but 27
+      sessions' `kept`, the time each run's own platform marked an agent the live home ran kept as it started (the noise
+      every comparison has had). The old side's process ended part way through once (at 4,477 answers, nothing said):
+      its run was resumed from there, the answers before taken as given.
+    - *Checked*: pyright clean (the same parts, strict where they were); the Python suite as before (WatchTest alone
+      failing: FSEvents in the tool's sandbox; 3,243 tests); tests/test_model_domain.py's new HarnessTest and EnumsTest
+      (the store's default for a row naming none, a start's for a spec naming none, the enums' words in a session, in
+      JSON and in an f-string); the Chromium specs of the list, folders of gatherers and Settings on macOS.
+  - *CI's jobs on step21, run here as .github/workflows/tests.yml runs them* (GitHub cannot run them now: a billing
+    block): each job's steps as the workflow has them, on a copy of the worktree (its tracked and unignored files), the
+    Linux ones in Docker -- Playwright's image of the lockfile's version (mcr.microsoft.com/playwright:v1.64.1-noble:
+    Ubuntu 24.04, its browsers), Node 22 and a CPython 3.11 of python-build-standalone (setup-python's), 4 CPUs, DejaVu
+    fonts as GitHub's runner has -- the macOS one here, on a fresh Python 3.11 venv with no harness on PATH (scratchpad
+    s21d/ci: dkr.sh, in-container.sh, local-context.sh). *python*: 3,243 tests, one error -- test_platform_app_host's
+    PanelToolTest in its tearDown, "Directory not empty" (a late write in the home as it is removed: the tearDown flake
+    ci-flaky-tests knows), passing 8 of 8 run again in the image; the whole job again on the fixes (f87cb9e1): 3,243
+    tests OK (3 skipped). *context*: Ubuntu 1,248 tests OK and the TypeScript plugins' 52; macOS the same (1 skipped).
+    *frontend*: gen_types failed -- Chat's and the Sidebar's types.gen.ts stale on the branch since step 21's command
+    rename (the routes' docs say `galaxia actors`, `galaxia apps`, `galaxia groups`): generated again, then every step
+    OK (types, kit, app SDK, typecheck, lint, format, unit tests, build, panels' lint), and again after main's last
+    merge. *desktop*: OK. *browser* (Chromium, Firefox, WebKit, one after the other): 353 / 351 / 351 passed, failing
+    gatherer-folders.spec and list.spec in all three (the coordinator agent's buttons, which CI's runners, no harness on
+    their PATH, do not draw: the specs fixed above) and settings.spec's menu screenshot in Chromium (Manage groups:
+    written again); the whole job again on the fixes (f87cb9e1): Chromium 356 passed (1 skipped), Firefox 353, WebKit
+    353 (4 skipped each), none failing, none flaky; and once main's last merge was in (the Sidebar's press,
+    list-hide.spec), those two specs with the list's and the folders of gatherers' in all three engines: 18 passed in
+    each.
+  - *Rehearsed again* (scratchpad s21c/rehearse.sh, guarded, as before: a fresh copy of the live home, the live
+    checkout's commit 9eacadaf with two stub agents in terminals, then step21-switch.sh --to 459733e3 -- this worker's
+    code, before main's last merge and the screenshots -- and its --back, the apps from bare clones of their step21
+    branches, GitHub left alone): the move's split 10.1 s (its dry run 28.3 s), every app updated to its step21 commit;
+    the platform down 94 s, all 152 s; back: down 41 s, all 58 s; the old platform up in 67 s; an agent of before
+    messaged after the switch: its terminal again in 1 s. Old against new: every agent's status 542 of 542, Chat's view
+    of the 40 sessions 40 of 40, the context side's tables the same, the list's folders the same (9 folders in 3 groups,
+    100 filed, 5 coordinator agents, 1 scope; what kept.py reads, old and new, and the move's own reading, dry run and
+    run, the same), the columns 2 -> 0 and 8 -> 0; reach 541 of 542 -- the one the first agent asked, a stub of the
+    rehearsal's in the largest group, its first `galaxia actors list` after the platform started timing out (the
+    collector's 60 s) under the machine's load, and timing out the same way on the way back, on the old code: no change
+    of the reach, which AgentAPI's answers above show byte for byte; events the same but the two agents' ends; the
+    settings the same but the pollers' names (file_changes -> file_activity); a model call's context the same for 3 of
+    10 groups, the others but the policy's guide (the log's file, `galaxia actors`); the home the same but the apps'
+    version, the two agents' ends and four groups' policy (None -> proactive_context_manager), as both rehearsals before
+    found. Old against back: the same (contexts 10 of 10, Chat 40 of 40, settings, folders, context tables) but the two
+    agents' ends, the four groups' policy and that timeout. Seconds, old / new / back (the machine shared with CI's
+    browser and Python jobs in Docker and the AgentAPI comparison): the home 0.09 / 0.11 / 0.56, status 0.05 / 0.07 /
+    0.07, reach of 542 agents 962 / 1,624 / 927, contexts of 10 groups 305 / 352 / 109, Chat's 40 views 68 / 93 / 45 --
+    `galaxia actors`' answers through AgentAPI, timed side by side above on the same copy, 0.835 / 0.825 s each
+    (median), old / new. Nothing left running, the copies deleted.
 - *The home move* (galaxia-switch/home-move/move.py, outside the repository; section 5): checks (stopped, the migration
   reader done: _migrated "records" and "stays"), the split (the context side's 16 tables, their view and triggers copied
   into agents/context.db with their sqlite_sequence, rows counted both sides, then dropped from the file, which becomes
