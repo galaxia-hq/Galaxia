@@ -26,7 +26,7 @@ renames).
 | **coordinator** | An agent with the coordinator role. | gatherer agent, crew, manager |
 | **role** | What an agent is for besides its messages: coordinator, or none. | (an attachment in `role`) |
 | **scope** | Whom a coordinator coordinates: all, groups, agents, and the platform's label for it. | over, node (the platform's) |
-| **attachment** | The app instance an agent works with. | role JSON, app/key |
+| **attachment** | The platform's: an app instance an agent may use (its task's, or its group's), and the one an app's own agent was started for. The agent layer has none. | role JSON, app/key |
 | **watch** | An agent's request to be told when another stops working (`galaxia actors when`). | when |
 | **event** | One row of the log, read: its row, type, time, agent, payload, text, properties. | row, entry, item (as rows) |
 | **record** | An event that is not the conversation: a hook's, a harness's record's, the runtime's, coordination's, the platform's. | fact (but a harness's record's: `Facts`) |
@@ -3479,8 +3479,7 @@ each a `Protocol` in `harnesses/contract.py`, versioned like the policy interfac
   `HarnessInfo`; the platform's interfaces in `model/ports.py`. The reducer's state is the domain's `AgentState`, no
   longer a subclass of the wire `ActorState` holding a 37-key dict.
 - **One source of truth each:** an agent's role is the store's record, and the `role` log event the policy reads is
-  written from it; an attachment is the store's record, and the app host's `app_attached` / `app_detached` records are
-  written from it, or read through AgentAPI; group membership is the log's `group` events (19b), and which groups exist
+  written from it; attachments are the platform's alone (decided by the user 2026-12-01, below); group membership is the log's `group` events (19b), and which groups exist
   one answer, the store's.
 - **The store returns domain types only.** `store/home.py` and `own.py` go to core's home paths, `placement.py` to the
   view (a cache of it).
@@ -3506,8 +3505,26 @@ each a `Protocol` in `harnesses/contract.py`, versioned like the policy interfac
 3. The harness plugin: the contract, the parts, each harness's files and tests split by part, the registry, the
    conformance test.
 4. No dicts past the store, part by part, with pyright.
-5. Wire types typed, merged and generated; the platform's and Chat's copies replaced (the protocol change).
+5. Wire types typed, merged and generated; the platform's and Chat's copies replaced (the protocol change); with it,
+   attachments out of the agent layer (below).
 6. Settings in one place.
+
+**Attachments: the platform's (decided by the user, 2026-12-01).** Phase 2 found two relations under one name. (1) *May
+use*: the agents an app instance's tools are open to -- the app host's `app_attached` / `app_detached` records, several
+agents an instance; and access itself is the platform's already, checked at every tool call (`access.py`'s `why`: the
+same task, a group-wide app, or the group's coordinator; `tool_gateway.py`, `app_host.call`). (2) *Started for*: an app's
+own agent (DocWriter's, Paper news's picker), at most one an instance -- today the agent layer's, the store's `role`
+JSON `{"app", "key"}`, used only to label the agent in `galaxia actors` (`reach.py`'s `app_of`) and to re-point it when
+groups merge and one group's instance is closed for the other's (`coordination/groups.py`'s `_give_roles`). (2) is
+something the agent layer keeps for apps, against the rule that nothing in it is designed for apps, so it moves:
+- the app host records an instance's own agent (beside its attachments), and the re-pointing on a merge is its own,
+  where it already closes the folded instance (`app_regrouped`, `_folds`);
+- `galaxia actors` gets an agent's app label from the platform, as it gets folders (19b);
+- the agent layer keeps `role` as coordinator or none: `Agent.attached`, `model/roles.py`'s attachment, `StartSpec`'s
+  role naming an app, `runtime/registry.py`'s attach and the store's role JSON go; old rows' role JSON is read once,
+  by the home move (step 21), into the app host's records;
+- access does not change: an app's own agent may use its instance because the platform puts them in one task
+  (`app_agents.py`, `task_links.link`), or the app is its group's, never through the agent layer's role.
 
 Checked as 19b was: the Python suite, AgentAPI conformance, Chat's replay tests, the harnesses' conformance test,
 old-vs-new comparisons on a read-only copy of the home (every agent's status, reach, coordinators, the home read, Chat's
@@ -3603,7 +3620,8 @@ As built (step 20c, phase 2: model/ the domain, one source each):
   name; the wire and protocol 6 the same).
 - *Stopped on, for the user* (the plan and the code disagree):
   - *An attachment, one source*: the store keeps one `attached` an agent, but an app instance attaches several agents
-    (the app host's instances, each with its agents): one field cannot say that. Left as it is.
+    (the app host's instances, each with its agents): one field cannot say that. Left as it is. Decided: attachments
+    are the platform's, moved in phase 5 ("Attachments: the platform's").
   - *An agent's harness, one field set by the store*: an agent started in a terminal (`ag claude`) has no store row,
     only its log -- a single stored field means making rows for those, which changes the sessions the registry lists.
     Done short of that: the default applied in one place, and an adopted agent's row given its log's harness.
