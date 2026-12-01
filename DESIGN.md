@@ -4330,7 +4330,8 @@ As built (step 20c, phase 6: settings read in one place):
   coordinators, GET /api/home but the home's path, what changed in the home after a write (12 parts), Chat's view of
   the 40 sessions and their first pages: identical. The Python suite 2,003 (25 new) as on origin/main's 1,978 -- the
   load's flakes TerminalTest and runtime_runners' CloseTest, and WatchTest (FSEvents in the tool's sandbox), on both
-  --; ag_tests 1,285 OK, the TypeScript plugins' 52 OK.
+  --, and merged with origin/main e420a5d6, 2,007 as its 1,982 (the same flakes on both); ag_tests 1,285 OK, the
+  TypeScript plugins' 52 OK.
 - *Measured*, old then new, alternating, on the copy's settings (median microseconds): `[platform] trust_folders`
   183 / 189 / 183 -> 184 / 185 / 184, `chat` 183 / 185 / 185 -> 180 / 182 / 177 (a terminal's start reads both: the
   parse of config.toml, as before), the harnesses a start offers 285 / 286 / 294 -> 300 / 285 / 283, a launch's
@@ -4357,7 +4358,8 @@ As built (step 20c, phase 6: settings read in one place):
   old service started an agent and a coordinator agent, their terminals echoing; the restart (1.3 s) kept the
   supervisor and the agent's process, its terminal echoing and resized; the sessions, the 13 agents' reach and the
   Sidebar's home the same; a page's stream told of a new agent in 0.05-0.06 s; the edit guard by its old path
-  refusing as asked. An old process, the new tree
+  refusing as asked. Again from origin/main e420a5d6 (AgentAPI 7) to this landing merged with it: the same, the
+  restart 1.07 s, the stream 0.04-0.06 s. An old process, the new tree
   swapped in under it, launches every harness as before the swap (its context check through the new ag home and
   settings) and imports every module it had not loaded (the settings package, runtime/builds.py among them).
 
