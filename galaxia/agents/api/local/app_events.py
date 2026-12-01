@@ -8,19 +8,16 @@ agents until the stage that removes them:
 
     runs_under(group)             the group ag runs a group's writes under (stage 3)
     has_calls(agent, group=)      whether the agent has made a model call (stage 4)
-    set_role(agent, role)         the role of an app's own agent: the app and instance it is of (stage 5)
     group_names()                 the home's groups (stage 3)
     writers(directories, since)   the agents that changed files under the directories since then (stage 6)
 """
 
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from galaxia.agents.model.errors import NotFound
 from galaxia.agents.api.types import AgentId, AppEvent, Version
 from galaxia.agents.view import agents as view_agents, events as view_events, files
 
 from .parts import AgentParts
-from .today import today_errors
 
 
 
@@ -47,15 +44,6 @@ class AppEventsCalls:
     def has_calls(self, agent: AgentId, *, group: str) -> bool:
         """Whether the agent has made a model call (the view's agents.has_calls)."""
         return view_agents.has_calls(group, agent)
-
-    def set_role(self, agent: AgentId, role: Optional[str]) -> Version:
-        """The role of an agent the platform started (sessions.py's `set_role`): the agent layer's own, or none --
-        Refused for an app's (its own agent's: the platform's to record since step 20c's phase 5)."""
-        if self.parts.sessions is None:
-            raise NotFound(f"no session {agent} started from the platform")
-        with today_errors():
-            self.parts.sessions.set_role(agent, role)
-        return self._version()
 
     def group_names(self) -> List[str]:
         """The home's groups, by name (the view's agents.group_names)."""

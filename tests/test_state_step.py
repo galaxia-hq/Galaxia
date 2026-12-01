@@ -103,7 +103,7 @@ class TurnTest(unittest.TestCase):
         ch.call()
         state = ch.answered()
         self.assertEqual(state.status, StatusCode.IDLE)                  # its answer ended the turn
-        turn = state.memory.turn                                       # (the reducer's own: no ActorState's)
+        turn = state.memory.turn                                       # (the reducer's own: not what its state says)
         self.assertEqual((turn["n"], turn["calls"]), (1, 2))
         self.assertIsNotNone(turn["ended"])
         self.assertEqual(ch.stored("agent_message").status, StatusCode.IDLE)   # stored whole by the next call

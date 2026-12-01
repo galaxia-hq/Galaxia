@@ -288,7 +288,8 @@ step; "now" what changed.
 | `job`, `stop_job` | job's id; wait | dict, nothing | yes | |
 | `output_after` | terminal, since, wait | (bytes, end, reset, exit code) or None | no: bytes | bytes as base64 |
 | `move_plan`, `merge_plan` | groups, agents | dict | yes | step 19b, phase 4: no folder in them |
-| `runs_under`, `has_calls`, `set_role`, `group_names` | group, or agent and group or role | text, bool, `v`, [text] | yes | |
+| `runs_under`, `has_calls`, `group_names` | group, or agent and group | text, bool, [text] | yes | |
+| `set_role(agent, role)` | agent, role | `v` | yes | gone, step 20c phase 5 (AgentAPI 7): an app's own agent is the platform's to record, the agent layer's role coordinator or none |
 | `writers` | directories, since | {path: [dict]} | yes | |
 | `has_log`, `merged` | group, or nothing | bool | new | gone, step 19: the home's paths, core's (galaxia/core/home.py's `log_db`), read by the platform itself; before, step 13a: what the apps' host read of ag's files itself (home_kit's `db_path`, `merged`): whether a group has its log yet, to write its records held till then; whether the home's groups are in its one database, to name a context event's group |
 | `start_watching`, `serve_at`, `listening`, `shutdown` | (url) | nothing, text | yes | `shutdown` also ends every feed |
@@ -5399,7 +5400,6 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `merge_plan` | What `merge_groups` would do, nothing done: how many move, the apps that go (the Sidebar's groups.merge_plan, the platform adding the folder it would make) | stage 6 |
 | `runs_under(group)` | The group ag runs a group's writes under: an agent on its own's, the group it left (the apps' host, for its own writer) | stage 3 |
 | `has_calls(agent)` | Whether an agent has made a model call yet (an app's agent named once it has; an agent told of an app it may use) | stage 4 |
-| `set_role(agent, role)` | The version at which an app's agent has the role of the app that took its instance over | stage 5 |
 | `group_names()` | The home's groups by name, whose apps' records are read (the Apps page, the apps' schedules) | stage 3 |
 | `writers(directories, since)` | The agents that changed files under some folders lately, each file's latest first (the Files app's list) | stage 6 |
 | `rings(since)` | The changes rung on the agent layer's hub after a version, then each as it comes (`Ring`: the group, the agent, what, the version): what the application's own hub, which its streams and apps wait on, is rung with | stage 6 |

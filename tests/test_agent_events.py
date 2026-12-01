@@ -3,6 +3,7 @@ a page from a cursor, a range, some types, from its latest turns on; every event
 between pages; each body past the preview cut, where told, and fetched whole by `event_body`; the events withdrawn and
 the model calls beside them; the first read of a long session its latest turns' rows, whatever else the database
 holds -- and `agent_now`, the agent's record as the home lists it, through JSON as over the socket."""
+import dataclasses
 import json
 import os
 import shutil
@@ -14,12 +15,12 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe"))
 
-from galaxia.agents.api.types import AgentNow, EventPage, StatusCode  # noqa: E402
+from galaxia.agents.api.types import AgentNow, ContextSize, EventPage, StatusCode  # noqa: E402
 from galaxia.agents.model import status as status_words
 from galaxia.agents.store import agent_records
 from galaxia.agents.view import parts as view_parts
 from galaxia.agents.view import events  # noqa: E402
-from galaxia.agents.view import home as view_home  # noqa: E402
+from galaxia.agents.view import records as view_records  # noqa: E402
 from application_layer.testing import HomeBase  # noqa: E402
 
 
@@ -309,7 +310,8 @@ class AgentNowTest(HomeBase):
             with self.subTest(channel):
                 got = self.api.agent_now(channel, group="g")
                 self.assertIsInstance(got, AgentNow)
-                self.assertEqual(got, view_home.now_of("g", record))
+                self.assertEqual(dataclasses.replace(got, v=0, context=ContextSize(), recap=None),
+                                 view_records.now_of("g", record))           # (its state's own: of the Entry)
                 self.assertEqual(got.status, record["status"])
                 self.assertEqual(status_words.WORDS[got.code.value], got.status)     # its own code, the page's word of it
                 self.assertEqual(record["state"]["code"], got.code.value)
@@ -318,7 +320,7 @@ class AgentNowTest(HomeBase):
             self.api.agent_now("nope", group="g")
 
     def test_a_record_from_before_records_carried_the_state(self):
-        got = view_home.now_of("g", {"channel": "c9", "status": "asking", "session": {
+        got = view_records.now_of("g", {"channel": "c9", "status": "asking", "session": {
             "queued": ["next"], "terminal": True, "box": "holds", "stopped_at": 5.0, "ended": 0}})
         self.assertEqual((got.code, got.queued, got.terminal.open, got.terminal.box, got.terminal.stopped_at),
                          (StatusCode.ASKING, ["next"], True, "holds", 5.0))

@@ -261,7 +261,7 @@ try:
 except ImportError:                                  # (the agent layer alone: the standard library's)
     from typing import NotRequired, TypedDict
 
-from galaxia.agents.model.plain import Base, new_dict, new_list
+from galaxia.agents.model.plain import Base   # (its one name: a process of an older tree loading this finds it)
 '''
 
 
@@ -333,7 +333,7 @@ def _field_default(f: Dict[str, Any], types: Dict[str, Any], frozen: bool) -> st
     if isinstance(value, list):
         if value:
             raise SystemExit(f"generate: a list's default must be empty ({f['name']})")
-        return " = ()" if frozen else " = field(default_factory=new_list)"
+        return " = ()" if frozen else " = field(default_factory=list)"
     if isinstance(value, dict):
         record = types.get(kind) if isinstance(kind, str) else None
         if record is not None and "fields" in record and not record.get("dict"):
@@ -343,7 +343,7 @@ def _field_default(f: Dict[str, Any], types: Dict[str, Any], frozen: bool) -> st
             return f" = field(default_factory={kind})"
         if value:
             raise SystemExit(f"generate: a map's default must be empty ({f['name']})")
-        return " = field(default_factory=new_dict)"
+        return " = field(default_factory=dict)"
     if isinstance(value, str) and isinstance(kind, str) and "enum" in types.get(kind, {}):
         return f" = {kind}.{_member(value)}"
     return f" = {_q(value) if isinstance(value, str) else repr(value)}"      # (a number as JSON wrote it: 0.0 a float)

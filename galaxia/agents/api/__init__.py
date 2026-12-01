@@ -10,18 +10,17 @@ from galaxia.agents.model.plain import plain
 from galaxia.agents.model.ports import EDIT, Application
 
 from .protocol import PROTOCOL_VERSION, AgentAPI
-from .types import (ActorState, AgentId, AgentNow, AgentsMoved, AgentSummary, App, AppAgent, AppInstance, Ask,
-                    AskKind, BackgroundTask, Change, ContextSize, Contributions, Covering, Driver, Event, Failing,
-                    GroupChange, GroupMade, GroupMerged, Harness, Hook, ModelSet, Option, PollerSpec, Renamed, Ring,
-                    Scope, Sent, StartSpec, Started, StatusCode, ToolServer, Version)
+from .types import (AgentId, AgentNow, AgentsMoved, AgentSummary, App, AppAgent, AppInstance, Change, ContextSize,
+                    Contributions, Covering, Driver, Event, GroupChange, GroupMade, GroupMerged, Harness, Hook,
+                    ModelSet, PollerSpec, Renamed, Ring, Scope, Sent, StartSpec, Started, StatusCode, ToolServer,
+                    Version)
 
 __all__ = [
     "AgentAPI", "PROTOCOL_VERSION",
     "AgentAPIError", "NotFound", "Refused", "Gone", "Invalid",
-    "ActorState", "AgentId", "AgentNow", "AgentSummary", "Ask", "AskKind", "Change", "ContextSize", "Contributions",
-    "Covering", "Driver", "Event", "Failing", "Harness", "Hook", "ModelSet", "Option",
-    "PollerSpec", "Renamed", "Ring", "Scope", "Sent", "StartSpec", "Started", "StatusCode", "BackgroundTask",
-    "ToolServer",
+    "AgentId", "AgentNow", "AgentSummary", "Change", "ContextSize", "Contributions", "Covering", "Driver", "Event",
+    "Harness", "Hook", "ModelSet", "PollerSpec", "Renamed", "Ring", "Scope", "Sent", "StartSpec", "Started",
+    "StatusCode", "ToolServer",
     "Version", "COORDINATOR", "EDIT", "plain",
     "Application", "App", "AppAgent", "AppInstance", "GroupChange", "GroupMade", "AgentsMoved", "GroupMerged",
 ]

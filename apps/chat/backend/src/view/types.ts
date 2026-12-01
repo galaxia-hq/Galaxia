@@ -28,8 +28,9 @@ export interface PageAsk {
   cwd?: string;
 }
 
-/** What is the agent's own now (agents.now: AgentAPI's AgentNow, generated). */
-export type AgentNow = Now;
+/** What is the agent's own now (agents.now: AgentAPI's AgentNow, generated -- its fields but its state's version, context
+ * and recap, which the platform's agents.now leaves out). */
+export type AgentNow = Omit<Now, "v" | "context" | "recap">;
 
 /** Where the events come from: the system tier's calls (production), or a test's or the differential's own. */
 export interface Source {

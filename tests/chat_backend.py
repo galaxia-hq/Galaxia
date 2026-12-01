@@ -35,7 +35,7 @@ from galaxia.agents.view import agents as view_agents
 from galaxia.agents.view import status as view_status
 from galaxia.agents.view.records import Entry, wire
 from galaxia.agents.view import events
-from galaxia.agents.view import home as view_home
+from galaxia.agents.view import records as view_records
 from galaxia.agents.store import db as store
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -57,12 +57,21 @@ def agent_now(conn, channel: str, session: Optional[dict], at: float, group: str
     if conn is None:
         a = Entry(read=AgentRead(channel=channel, harness=(session or {}).get("harness")), session=session)
         view_status.with_state(a, None, at, lambda: None, row)
-        return view_home.now_of(group, wire(a)).to_dict()
+        return _now(group, a)
     process = home_reads.process_of(conn, channel)
     a = Entry(read=AgentRead(channel=channel, harness=agent_records.harness_in(conn, channel), alive=process.alive,
                              since=process.since), session=session)
     view_status.with_state(a, state, at, lambda: conn, row)
-    return view_home.now_of(group, wire(a)).to_dict()
+    return _now(group, a)
+
+
+def _now(group: str, e) -> dict:
+    """agents.now's answer of the agent's Entry (application_layer/server/apps/pane.py's `record_now`): its AgentNow's
+    fields but its state's version, context and recap."""
+    got = view_records.now_of(group, wire(e)).to_dict()
+    for key in ("v", "context", "recap"):
+        del got[key]
+    return got
 
 
 def page(conn, channel: str, a: dict) -> dict:

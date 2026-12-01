@@ -88,11 +88,9 @@ class AgentsMoved(Base):
     agents: Tuple[str, ...]     # the agents among them
     apps: Tuple[str, ...]       # the app instances that went with them, `group`'s now (by id)
     #: instances not moved but closed, each for `group`'s own one of its app (a group has one at most): {closed: kept}
-    #: -- the agents that moved and used the closed one work with the kept one from now on
+    #: -- the agents that moved and used the closed one work with the kept one from now on (an instance's own agents
+    #: the platform's app host points at the kept one itself)
     replaced: Mapping[str, str] = field(default_factory=new_dict)
-    #: (no longer filled since step 20c's phase 5: the platform's app host keeps an instance's own agents, and points
-    #: those of one closed at the kept one itself; gone at AgentAPI's next protocol)
-    own_agents: Mapping[str, Tuple[str, ...]] = field(default_factory=new_dict)
 
 
 @dataclass(frozen=True)
@@ -105,7 +103,6 @@ class GroupMerged(Base):
     agents: Tuple[str, ...]
     apps: Tuple[str, ...]
     replaced: Mapping[str, str] = field(default_factory=new_dict)
-    own_agents: Mapping[str, Tuple[str, ...]] = field(default_factory=new_dict)     # (AgentsMoved's: no longer filled)
 
 
 GroupChange = Union[GroupMade, AgentsMoved, GroupMerged]

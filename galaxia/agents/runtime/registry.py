@@ -131,15 +131,6 @@ class Sessions:
                 facts.state(row.group, session_id, row)
         self.stopped_at_start = []
 
-    def set_role(self, session_id: str, role: Optional[str]) -> None:
-        """The agent's role (roles.py's `parse`): the agent layer's own, or none -- an app's own agent's is the
-        platform's to record (AgentAPI's transitional `set_role`, until step 20c's protocol change takes it away)."""
-        try:
-            own = roles.parse(role)
-        except ValueError as exc:
-            raise SessionError(str(exc)) from None
-        self._set(session_id, role=own)
-
     def _set(self, session_id: str, **values) -> None:
         row = agents.change(session_id, **values)
         if row is not None:

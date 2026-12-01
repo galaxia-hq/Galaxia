@@ -33,16 +33,13 @@ class ManifestTest(unittest.TestCase):
 
 
 class Agents:
-    """AgentAPI's transitional calls adopt_all makes: the sessions' rows, read, and an agent's role, set."""
+    """AgentAPI's transitional calls adopt_all makes: the sessions' rows, read."""
 
     def __init__(self, rows):
         self.rows = rows
 
     def sessions(self):
         return [dict(r) for r in self.rows]
-
-    def set_role(self, agent, role):
-        next(r for r in self.rows if r["session_id"] == agent)["role"] = role
 
 
 class TakenOverTest(HomeBase):

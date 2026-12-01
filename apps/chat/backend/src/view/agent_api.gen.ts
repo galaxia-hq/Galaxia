@@ -14,57 +14,13 @@ export type Version = number;
  */
 export type StatusCode = "starting" | "running" | "background" | "asking" | "idle" | "stopped" | "failed" | "error" | "closed";
 
-/** What an agent asks the person. */
-export type AskKind = "question" | "plan" | "permission" | "menu";
-
 /** What holds an agent's process. */
 export type Driver = "terminal" | "headless";
-
-/** One of the options an Ask offers: its id, which an answer names, and its words. */
-export interface Option {
-  id: string;
-  label: string;
-}
-
-/** What an agent is waiting on the person for: a question, a plan, a permission, a menu. */
-export interface Ask {
-  id: string;
-  kind: AskKind;
-  text: string;
-  options: Option[];
-}
-
-/** Why an agent's model calls fail now, and when it tries again. */
-export interface Failing {
-  error: string;
-  retry_at: number | null;
-}
-
-/** A task an agent started that runs in the background. */
-export interface BackgroundTask {
-  id: string;
-  text: string;
-}
 
 /** How much of its model's context an agent's conversation takes: its tokens, of the model's limit. */
 export interface ContextSize {
   tokens: number;
   limit: number | null;
-}
-
-/** What one agent is doing now, and the version it was at. */
-export interface ActorState {
-  agent: AgentId;
-  v: Version;
-  status: StatusCode;
-  asking: Ask | null;
-  failing: Failing | null;
-  stopped: string | null;
-  /** messages waiting for its turn to end */
-  queued: string[];
-  background: BackgroundTask[];
-  context: ContextSize;
-  recap: string | null;
 }
 
 /** An agent as a list shows it. */
@@ -95,12 +51,13 @@ export interface AgentTerminal {
   typed: number | null;
 }
 
-/** What is the agent's now and not an event, as the home lists it (`agent_now`: the view's home.py `now_of` of the
- * home's record): its status in the page's words and its state's own code, how its turn stopped or was cut off, what it
- * waits on the person for, its tasks that run, what Esc took back -- the reducer's, read with the runtime's row and
- * what is seen of its process and terminal (step.py's `as_read`), the one the Sidebar shows -- and the runtime's: its
- * queue for the agent's terminal, the sends from Chat as each came, when its process ended, and what its terminal
- * shows.
+/** What is an agent's now and not an event: its status in the page's words and its state's own code, how its turn
+ * stopped or was cut off, what it waits on the person for, its tasks that run, what Esc took back -- the reducer's, at
+ * the version it was at (`v`), with its context's size and its recap -- and the runtime's: its queue for the agent's
+ * terminal, the sends from Chat as each came, when its process ended, and what its terminal shows. `agent_now` answers
+ * it as the home lists the agent (the view's home.py `now_of`): its state read with the runtime's row and what is seen
+ * of its process and terminal (step.py's `as_read`), the one the Sidebar shows; `state` and the `changes` feed, of its
+ * state alone (the view's status.py `now_of_state`): of the log, at the state's version, the runtime's fields empty.
  */
 export interface AgentNow {
   agent: AgentId;
@@ -138,6 +95,12 @@ export interface AgentNow {
   esc_takes_back: boolean;
   /** the messages its harness holds for its turn's end go with its process (harness_kit's queue_ends_with_process) */
   queue_ends_with_process: boolean;
+  /** the version its state was at, in the `changes` feed (0: its state not read) */
+  v: Version;
+  /** how much of its model's context its conversation takes */
+  context: ContextSize;
+  /** what its harness last said it did while the user was away, cut to a line (its state's) */
+  recap: string | null;
 }
 
 /** A harness an agent can run on here (`harnesses`): one the home can start -- ag's config.toml has an entry for it
@@ -260,6 +223,7 @@ export interface Change {
   /** "agent", "group", "job" */
   kind: string;
   id: string;
+  /** what it is now: an agent's, its AgentNow */
   set: Record<string, unknown>;
   deleted: boolean;
 }
@@ -433,10 +397,6 @@ export interface AgentsMoved {
    * the agents that moved and used the closed one work with the kept one from now on
    */
   replaced: Record<string, string>;
-  /** no longer filled since step 20c's phase 5: the platform's app host keeps an instance's own agents and points those
-   * of one closed at the kept one itself; gone at AgentAPI's next protocol
-   */
-  own_agents: Record<string, string[]>;
 }
 
 /** The group `source` merged into `group`: every agent of it `group`'s, its apps moved or closed for `group`'s own one
@@ -449,10 +409,6 @@ export interface GroupMerged {
   agents: string[];
   apps: string[];
   replaced: Record<string, string>;
-  /** no longer filled since step 20c's phase 5: the platform's app host keeps an instance's own agents and points those
-   * of one closed at the kept one itself; gone at AgentAPI's next protocol
-   */
-  own_agents: Record<string, string[]>;
 }
 
 /** what a change of groups did, told with the application's `groups_changed`: one of these, each naming itself by its

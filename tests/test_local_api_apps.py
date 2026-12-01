@@ -276,17 +276,11 @@ class TransitionalTest(unittest.TestCase):
         self.assertFalse(hasattr(here(), "insert") or hasattr(here(), "has_log") or hasattr(here(), "merged"))
 
     def test_an_agent_s_role_is_the_agent_layer_s_own_never_an_app_s(self):
-        with self.assertRaises(NotFound):                               # no sessions started here
-            here().set_role("c1", "{}")
-        started = unittest.mock.Mock()
-        api = LocalAgentAPI(AgentParts(sessions=started, hub=types.SimpleNamespace(version=7)))
-        self.assertEqual(api.set_role("c1", "coordinator"), 7)
-        started.set_role.assert_called_once_with("c1", "coordinator")
         from galaxia.agents.runtime import registry
         from galaxia.agents.model import roles
         with self.assertRaisesRegex(ValueError, "the platform's to record"):     # (an app's own agent: the platform's)
             roles.parse(app_agents.role("files", "ab" * 8))
-        self.assertTrue(hasattr(registry.Sessions, "set_role"))
+        self.assertFalse(hasattr(here(), "set_role") or hasattr(registry.Sessions, "set_role"))   # (protocol 7: gone)
 
 
 class SendTest(AgentsBase):

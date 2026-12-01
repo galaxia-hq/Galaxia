@@ -7,12 +7,17 @@ AgentRecord), made once, at the end (`wire`), its keys in the order they always 
     Entry           an agent as the home lists it
     wire(entry)     its AgentRecord (the JSON the home's read, `home_records` and the platform's home carry)
     wire_all(groups)   every group's agents made wire records, in place
+    now_of(group, record), now_of_entry(group, entry)
+                    its AgentNow (AgentAPI's): of its record, or of the Entry -- with its state's version, context
+                    and recap
 """
 
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
+from galaxia.agents.api.types import AgentNow, AgentTerminal, ContextSize, StatusCode
 from galaxia.agents.model.plain import new_list
+from galaxia.agents.model.state import AgentState
 from galaxia.agents.store.home_reads import AgentRead
 
 
@@ -21,7 +26,8 @@ class Entry:
     """An agent as the home lists it (module doc): `read`, the store's; `session`, its session as AgentAPI's `session`
     says it (None: not started here); `role`, its session's role where it has one; `answer`, the last answer typed from
     the page, with what came of it; then its status fields, as status.py's `with_state` sets them (`state`, the state's
-    own words of them); `wake`, when the clock alone changes it (the home's to watch, never on the wire)."""
+    own words of them); `wake`, when the clock alone changes it (the home's to watch, never on the wire); `said`, its
+    state as read (AgentNow's version, context and recap: never on the home's wire)."""
     read: AgentRead
     session: Optional[Dict[str, Any]] = None
     role: Optional[str] = None
@@ -38,6 +44,7 @@ class Entry:
     wake: Optional[float] = None
     chattable: bool = False
     stated: bool = False                         # its status fields set (`with_state`): on the wire from then on
+    said: Optional[AgentState] = None            # its state as `with_state` read it (step.py's `as_read`)
 
     @property
     def channel(self) -> str:
@@ -101,3 +108,39 @@ def wire_all(groups: List[Dict[str, Any]]) -> None:
     """Every group's agents -- Entries -- made their wire records, in place."""
     for g in groups:
         g["agents"] = [wire(e) for e in g["agents"]]
+
+
+#: The state's own code of a status in the page's words, for a record from before records carried it (`now_of`).
+_CODES = {"running": "running", "background": "background", "asking": "asking", "idle": "idle", "error": "error",
+          "closed": "closed"}
+
+
+def now_of(group: str, record: Dict[str, Any], said: Optional[AgentState] = None) -> AgentNow:
+    """The agent's record as the home lists it (its `status` and the rest, its `state` -- the state's own words -- and
+    its `session`, the runtime's row) as AgentAPI's AgentNow; with its state's version, context and recap where `said`
+    (its state as read) is given."""
+    state: Dict[str, Any] = record.get("state") or {}
+    s: Dict[str, Any] = record.get("session") or {}
+    queued: List[Any] = s.get("queued") or []
+    status = str(record.get("status") or "idle")
+    return AgentNow(agent=str(record["channel"]), group=group, status=status,
+                    code=StatusCode(state.get("code") or _CODES.get(status, "idle")),
+                    turn_over=bool(record.get("turn_over", True)), running=bool(record.get("running")),
+                    stopped=record.get("stopped"), cut_off=state.get("cut_off"), cut=state.get("cut"),
+                    stop=state.get("stop"), failing=record.get("failing"), asking=record.get("asking"),
+                    background=list(record.get("background") or []), taken_back=record.get("taken_back"),
+                    queued=[str(q) for q in queued], sent=list(s.get("sent") or []),
+                    ended=float(s.get("ended") or 0.0),
+                    terminal=AgentTerminal(open=bool(s.get("terminal")), shown=s.get("shown"), box=s.get("box"),
+                                           stopped_at=s.get("stopped_at"), typed=s.get("typed")),
+                    harness=record.get("harness") or None, esc_takes_back=bool(state.get("takes_back")),
+                    queue_ends_with_process=bool(state.get("queue_ends")),
+                    v=said.v if said is not None else 0,
+                    context=ContextSize(tokens=said.context.tokens, limit=said.context.limit) if said is not None
+                    else ContextSize(),
+                    recap=said.recap if said is not None else None)
+
+
+def now_of_entry(group: str, e: Entry) -> AgentNow:
+    """The agent's AgentNow, of its Entry: its record's (`now_of` of `wire`), with its state as read."""
+    return now_of(group, wire(e), e.said)

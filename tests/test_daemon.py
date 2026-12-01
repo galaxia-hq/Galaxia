@@ -617,7 +617,7 @@ class CallsBackTest(unittest.TestCase):
             self.application.start_app_agent("docwriter", "g", "/w", "claude", None, None)
         self.assertIsNone(self.application.give_title("g", "Green"))          # queued, in order
         moved = AgentsMoved(source="g", group="h", items=("a1", "app:i1"), agents=("a1",), apps=("i1",),
-                            replaced={"i2": "i3"}, own_agents={"i2": ("a1",)})
+                            replaced={"i2": "i3"})
         self.application.groups_changed(moved)
         self.assertEqual(len(self.daemon.queued), 2)
         app = _Application()
@@ -751,8 +751,7 @@ class WireTest(unittest.TestCase):
             self.a.call("s", "echo", {})
 
     def test_the_group_changes_go_tagged_and_come_back_as_themselves(self):
-        moved = AgentsMoved(source="g", group="h", items=("a1",), agents=("a1",), apps=(), replaced={"i": "j"},
-                            own_agents={"i": ("a1",)})
+        moved = AgentsMoved(source="g", group="h", items=("a1",), agents=("a1",), apps=(), replaced={"i": "j"})
         sent = json.loads(json.dumps(plain(moved)))
         self.assertEqual(sent["tag"], "agents_moved")
         self.assertEqual(typed(GroupChange, sent), moved)

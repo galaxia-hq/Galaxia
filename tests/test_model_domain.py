@@ -80,9 +80,9 @@ class AgentStateTest(unittest.TestCase):
         self.assertIsInstance(s, AgentState)
         self.assertEqual(list(says(s)), list(SAYS))
         self.assertEqual(says(s)["agent"], "a1")
-        made = status.actor_state(s)
-        self.assertIsInstance(made, wire.ActorState)
-        self.assertEqual(made.to_dict(), says(s))
+        made = status.now_of_state("a1", s, 5.0, "g", lambda: None)
+        self.assertIsInstance(made, wire.AgentNow)
+        self.assertEqual((made.agent, made.group, made.code, made.v, made.recap), ("a1", "g", s.status, s.v, s.recap))
 
 
 if __name__ == "__main__":

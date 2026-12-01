@@ -26,7 +26,7 @@ try:
 except ImportError:                                  # (the agent layer alone: the standard library's)
     from typing import NotRequired, TypedDict
 
-from galaxia.agents.model.plain import Base, new_dict, new_list
+from galaxia.agents.model.plain import Base   # (its one name: a process of an older tree loading this finds it)
 
 
 #: A JSON number as the answer gave it, whole or not (json.dumps writes each as it is: 0 is not 0.0)
@@ -80,15 +80,6 @@ class StatusCode(str, enum.Enum):
     """closed: no process, and none wanted"""
 
 
-class AskKind(str, enum.Enum):
-    """What an agent asks the person."""
-    QUESTION = "question"
-    PLAN = "plan"
-    PERMISSION = "permission"
-    MENU = "menu"
-    """a menu its terminal shows as it starts"""
-
-
 class Driver(str, enum.Enum):
     """What holds an agent's process."""
     TERMINAL = "terminal"
@@ -98,56 +89,10 @@ class Driver(str, enum.Enum):
 
 
 @dataclass
-class Option(Base):
-    """One of the options an Ask offers: its id, which an answer names, and its words."""
-    id: str
-    label: str
-
-
-@dataclass
-class Ask(Base):
-    """What an agent is waiting on the person for: a question, a plan, a permission, a menu."""
-    id: str
-    kind: AskKind
-    text: str
-    options: List[Option] = field(default_factory=new_list)
-
-
-@dataclass
-class Failing(Base):
-    """Why an agent's model calls fail now, and when it tries again."""
-    error: str
-    retry_at: Optional[float] = None
-
-
-@dataclass
-class BackgroundTask(Base):
-    """A task an agent started that runs in the background."""
-    id: str
-    text: str
-
-
-@dataclass
 class ContextSize(Base):
     """How much of its model's context an agent's conversation takes: its tokens, of the model's limit."""
     tokens: int = 0
     limit: Optional[int] = None
-
-
-@dataclass
-class ActorState(Base):
-    """What one agent is doing now, and the version it was at."""
-    agent: AgentId
-    v: Version
-    status: StatusCode
-    asking: Optional[Ask] = None
-    failing: Optional[Failing] = None
-    stopped: Optional[str] = None
-    queued: List[str] = field(default_factory=new_list)
-    """messages waiting for its turn to end"""
-    background: List[BackgroundTask] = field(default_factory=new_list)
-    context: ContextSize = field(default_factory=ContextSize)
-    recap: Optional[str] = None
 
 
 @dataclass
@@ -290,12 +235,14 @@ class SentShown(TypedDict):
 
 @dataclass
 class AgentNow(Base):
-    """What is the agent's now and not an event, as the home lists it (`agent_now`: the view's home.py `now_of` of the
-    home's record): its status in the page's words and its state's own code, how its turn stopped or was cut off, what
-    it waits on the person for, its tasks that run, what Esc took back -- the reducer's, read with the runtime's row and
-    what is seen of its process and terminal (step.py's `as_read`), the one the Sidebar shows -- and the runtime's: its
-    queue for the agent's terminal, the sends from Chat as each came, when its process ended, and what its terminal
-    shows."""
+    """What is an agent's now and not an event: its status in the page's words and its state's own code, how its turn
+    stopped or was cut off, what it waits on the person for, its tasks that run, what Esc took back -- the reducer's, at
+    the version it was at (`v`), with its context's size and its recap -- and the runtime's: its queue for the agent's
+    terminal, the sends from Chat as each came, when its process ended, and what its terminal shows. `agent_now` answers
+    it as the home lists the agent (the view's home.py `now_of`): its state read with the runtime's row and what is seen
+    of its process and terminal (step.py's `as_read`), the one the Sidebar shows; `state` and the `changes` feed, of its
+    state alone (the view's status.py `now_of_state`): of the log, at the state's version, the runtime's fields empty.
+    """
     agent: AgentId
     group: str
     status: str
@@ -315,12 +262,12 @@ class AgentNow(Base):
     """how its harness's record says the turn stopped, where that ended it: {how, at, error, status}"""
     failing: Optional[FailingNow] = None
     asking: Optional[AskView] = None
-    background: List[TaskRunning] = field(default_factory=new_list)
+    background: List[TaskRunning] = field(default_factory=list)
     taken_back: Optional[TakenBackNow] = None
     """the message Esc took back into its harness's box: {text, at, since}"""
-    queued: List[str] = field(default_factory=new_list)
+    queued: List[str] = field(default_factory=list)
     """the runtime's queue for its terminal"""
-    sent: List[SentShown] = field(default_factory=new_list)
+    sent: List[SentShown] = field(default_factory=list)
     """the messages sent from Chat, as the runtime had each: {cid, text, at}"""
     ended: float = 0.0
     """when the runtime's process for it last ended (0: never)"""
@@ -331,6 +278,12 @@ class AgentNow(Base):
     """its harness puts a message Esc stopped before any of its answer back in its box (harness_kit's esc_takes_back)"""
     queue_ends_with_process: bool = False
     """the messages its harness holds for its turn's end go with its process (harness_kit's queue_ends_with_process)"""
+    v: Version = 0
+    """the version its state was at, in the `changes` feed (0: its state not read)"""
+    context: ContextSize = field(default_factory=ContextSize)
+    """how much of its model's context its conversation takes"""
+    recap: Optional[str] = None
+    """what its harness last said it did while the user was away, cut to a line (its state's)"""
 
 
 @dataclass
@@ -379,17 +332,17 @@ class PollerSpec(Base):
     name: str
     module: str
     """"package.module:Class", loaded as ag loads its plugins"""
-    args: Dict[str, Json] = field(default_factory=new_dict)
+    args: Dict[str, Json] = field(default_factory=dict)
 
 
 @dataclass
 class Contributions(Base):
     """What the application layer gives the agents it starts: its tools, its hooks, what their instructions say of it,
     and its pollers for ag."""
-    tools: List[ToolServer] = field(default_factory=new_list)
-    hooks: List[Hook] = field(default_factory=new_list)
+    tools: List[ToolServer] = field(default_factory=list)
+    hooks: List[Hook] = field(default_factory=list)
     instructions: str = ""
-    pollers: List[PollerSpec] = field(default_factory=new_list)
+    pollers: List[PollerSpec] = field(default_factory=list)
 
 
 @dataclass
@@ -457,7 +410,8 @@ class Change(Base):
     kind: str
     """"agent", "group", "job\""""
     id: str
-    set: Dict[str, Any] = field(default_factory=new_dict)
+    set: Dict[str, Any] = field(default_factory=dict)
+    """what it is now: an agent's, its AgentNow"""
     deleted: bool = False
 
 
@@ -542,14 +496,14 @@ class Event(Base):
     agent: Optional[AgentId]
     text: Optional[str]
     payload: Json = None
-    properties: Dict[str, Json] = field(default_factory=new_dict)
+    properties: Dict[str, Json] = field(default_factory=dict)
     """kept beside it by ag: its channel, an app's own, ..."""
-    parts: List[Part] = field(default_factory=new_list)
+    parts: List[Part] = field(default_factory=list)
     """a conversation's event as its harness's rules read it (the view's parts.py `parts`): each {kind: text, thinking,
     call, result or note, ...}; none for a record, or where not read (`app_events`)"""
-    cut: List[Cut] = field(default_factory=new_list)
+    cut: List[Cut] = field(default_factory=list)
     """where `events` cut its bodies to a preview: fetched whole by `event_body`"""
-    reading: Reading = field(default_factory=new_dict)
+    reading: Reading = field(default_factory=dict)
     """what the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's {ags,
     changed, trees} (readings.py's touch_reading); {} for none"""
 
@@ -586,8 +540,8 @@ class EventPage(Base):
     more: bool = False
     newest: int = 0
     remade: bool = False
-    withdrawn: List[Withdrawn] = field(default_factory=new_list)
-    reads: List[Read] = field(default_factory=new_list)
+    withdrawn: List[Withdrawn] = field(default_factory=list)
+    reads: List[Read] = field(default_factory=list)
     reads_next: int = 0
     reads_more: bool = False
 
@@ -608,8 +562,8 @@ class Scope(Base):
     """Whom a coordinator agent coordinates: every agent of the home's groups (`all`), the agents of some groups
     (`groups`), some agents (`agents`, by id) -- `label` the application's name for it, which agents are told."""
     all: bool = False
-    groups: List[str] = field(default_factory=new_list)
-    agents: List[AgentId] = field(default_factory=new_list)
+    groups: List[str] = field(default_factory=list)
+    agents: List[AgentId] = field(default_factory=list)
     label: str = ""
 
 
@@ -688,12 +642,9 @@ class AgentsMoved(Base):
     """the agents among them"""
     apps: Tuple[str, ...]
     """the app instances that went with them, `group`'s now (by id)"""
-    replaced: Dict[str, str] = field(default_factory=new_dict)
+    replaced: Dict[str, str] = field(default_factory=dict)
     """instances not moved but closed, each for `group`'s own one of its app (a group has one at most): {closed: kept}
     -- the agents that moved and used the closed one work with the kept one from now on"""
-    own_agents: Dict[str, Tuple[str, ...]] = field(default_factory=new_dict)
-    """no longer filled since step 20c's phase 5: the platform's app host keeps an instance's own agents and points
-    those of one closed at the kept one itself; gone at AgentAPI's next protocol"""
 
 
 @dataclass(frozen=True)
@@ -705,10 +656,7 @@ class GroupMerged(Base):
     group: str
     agents: Tuple[str, ...]
     apps: Tuple[str, ...]
-    replaced: Dict[str, str] = field(default_factory=new_dict)
-    own_agents: Dict[str, Tuple[str, ...]] = field(default_factory=new_dict)
-    """no longer filled since step 20c's phase 5: the platform's app host keeps an instance's own agents and points
-    those of one closed at the kept one itself; gone at AgentAPI's next protocol"""
+    replaced: Dict[str, str] = field(default_factory=dict)
 
 
 class Name(TypedDict):
@@ -1587,14 +1535,14 @@ class AppEvent(Base):
     agent: Optional[AgentId]
     text: Optional[str]
     payload: Json = None
-    properties: Dict[str, Json] = field(default_factory=new_dict)
+    properties: Dict[str, Json] = field(default_factory=dict)
     """kept beside it by ag: its channel, an app's own, ..."""
-    parts: List[Part] = field(default_factory=new_list)
+    parts: List[Part] = field(default_factory=list)
     """a conversation's event as its harness's rules read it (the view's parts.py `parts`): each {kind: text, thinking,
     call, result or note, ...}; none for a record, or where not read (`app_events`)"""
-    cut: List[Cut] = field(default_factory=new_list)
+    cut: List[Cut] = field(default_factory=list)
     """where `events` cut its bodies to a preview: fetched whole by `event_body`"""
-    reading: Reading = field(default_factory=new_dict)
+    reading: Reading = field(default_factory=dict)
     """what the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's {ags,
     changed, trees} (readings.py's touch_reading); {} for none"""
 

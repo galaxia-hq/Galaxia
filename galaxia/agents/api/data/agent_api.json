@@ -1,6 +1,6 @@
 {
  "$schema": "./agent_api.schema.json",
- "protocol": 6,
+ "protocol": 7,
  "groups": {
   "agents": "Agents",
   "terminal": "An agent's terminal",
@@ -83,24 +83,6 @@
     }
    ]
   },
-  "AskKind": {
-   "doc": "What an agent asks the person.",
-   "enum": [
-    {
-     "value": "question"
-    },
-    {
-     "value": "plan"
-    },
-    {
-     "value": "permission"
-    },
-    {
-     "value": "menu",
-     "doc": "a menu its terminal shows as it starts"
-    }
-   ]
-  },
   "Driver": {
    "doc": "What holds an agent's process.",
    "enum": [
@@ -111,72 +93,6 @@
     {
      "value": "headless",
      "doc": "the harness's programmatic mode"
-    }
-   ]
-  },
-  "Option": {
-   "doc": "One of the options an Ask offers: its id, which an answer names, and its words.",
-   "fields": [
-    {
-     "name": "id",
-     "type": "string"
-    },
-    {
-     "name": "label",
-     "type": "string"
-    }
-   ]
-  },
-  "Ask": {
-   "doc": "What an agent is waiting on the person for: a question, a plan, a permission, a menu.",
-   "fields": [
-    {
-     "name": "id",
-     "type": "string"
-    },
-    {
-     "name": "kind",
-     "type": "AskKind"
-    },
-    {
-     "name": "text",
-     "type": "string"
-    },
-    {
-     "name": "options",
-     "type": {
-      "list": "Option"
-     },
-     "default": []
-    }
-   ]
-  },
-  "Failing": {
-   "doc": "Why an agent's model calls fail now, and when it tries again.",
-   "fields": [
-    {
-     "name": "error",
-     "type": "string"
-    },
-    {
-     "name": "retry_at",
-     "type": {
-      "optional": "number"
-     },
-     "default": null
-    }
-   ]
-  },
-  "BackgroundTask": {
-   "doc": "A task an agent started that runs in the background.",
-   "fields": [
-    {
-     "name": "id",
-     "type": "string"
-    },
-    {
-     "name": "text",
-     "type": "string"
     }
    ]
   },
@@ -192,74 +108,6 @@
      "name": "limit",
      "type": {
       "optional": "integer"
-     },
-     "default": null
-    }
-   ]
-  },
-  "ActorState": {
-   "doc": "What one agent is doing now, and the version it was at.",
-   "fields": [
-    {
-     "name": "agent",
-     "type": "AgentId"
-    },
-    {
-     "name": "v",
-     "type": "Version"
-    },
-    {
-     "name": "status",
-     "type": "StatusCode"
-    },
-    {
-     "name": "asking",
-     "type": {
-      "optional": "Ask"
-     },
-     "default": null
-    },
-    {
-     "name": "failing",
-     "type": {
-      "optional": "Failing"
-     },
-     "default": null
-    },
-    {
-     "name": "stopped",
-     "type": {
-      "optional": "string"
-     },
-     "default": null
-    },
-    {
-     "name": "queued",
-     "type": {
-      "list": "string"
-     },
-     "default": [],
-     "doc": "messages waiting for its turn to end"
-    },
-    {
-     "name": "background",
-     "type": {
-      "list": "BackgroundTask"
-     },
-     "default": []
-    },
-    {
-     "name": "context",
-     "type": "ContextSize",
-     "default": {
-      "tokens": 0,
-      "limit": null
-     }
-    },
-    {
-     "name": "recap",
-     "type": {
-      "optional": "string"
      },
      "default": null
     }
@@ -371,7 +219,7 @@
    ]
   },
   "AgentNow": {
-   "doc": "What is the agent's now and not an event, as the home lists it (`agent_now`: the view's home.py `now_of` of the home's record): its status in the page's words and its state's own code, how its turn stopped or was cut off, what it waits on the person for, its tasks that run, what Esc took back -- the reducer's, read with the runtime's row and what is seen of its process and terminal (step.py's `as_read`), the one the Sidebar shows -- and the runtime's: its queue for the agent's terminal, the sends from Chat as each came, when its process ended, and what its terminal shows.",
+   "doc": "What is an agent's now and not an event: its status in the page's words and its state's own code, how its turn stopped or was cut off, what it waits on the person for, its tasks that run, what Esc took back -- the reducer's, at the version it was at (`v`), with its context's size and its recap -- and the runtime's: its queue for the agent's terminal, the sends from Chat as each came, when its process ended, and what its terminal shows. `agent_now` answers it as the home lists the agent (the view's home.py `now_of`): its state read with the runtime's row and what is seen of its process and terminal (step.py's `as_read`), the one the Sidebar shows; `state` and the `changes` feed, of its state alone (the view's status.py `now_of_state`): of the log, at the state's version, the runtime's fields empty.",
    "fields": [
     {
      "name": "agent",
@@ -515,6 +363,29 @@
      "type": "boolean",
      "default": false,
      "doc": "the messages its harness holds for its turn's end go with its process (harness_kit's queue_ends_with_process)"
+    },
+    {
+     "name": "v",
+     "type": "Version",
+     "default": 0,
+     "doc": "the version its state was at, in the `changes` feed (0: its state not read)"
+    },
+    {
+     "name": "context",
+     "type": "ContextSize",
+     "default": {
+      "tokens": 0,
+      "limit": null
+     },
+     "doc": "how much of its model's context its conversation takes"
+    },
+    {
+     "name": "recap",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "doc": "what its harness last said it did while the user was away, cut to a line (its state's)"
     }
    ]
   },
@@ -812,7 +683,8 @@
     {
      "name": "set",
      "type": "object",
-     "default": {}
+     "default": {},
+     "doc": "what it is now: an agent's, its AgentNow"
     },
     {
      "name": "deleted",
@@ -1235,16 +1107,6 @@
      },
      "default": {},
      "doc": "instances not moved but closed, each for `group`'s own one of its app (a group has one at most): {closed: kept} -- the agents that moved and used the closed one work with the kept one from now on"
-    },
-    {
-     "name": "own_agents",
-     "type": {
-      "map": {
-       "list": "string"
-      }
-     },
-     "default": {},
-     "doc": "no longer filled since step 20c's phase 5: the platform's app host keeps an instance's own agents and points those of one closed at the kept one itself; gone at AgentAPI's next protocol"
     }
    ]
   },
@@ -1279,16 +1141,6 @@
       "map": "string"
      },
      "default": {}
-    },
-    {
-     "name": "own_agents",
-     "type": {
-      "map": {
-       "list": "string"
-      }
-     },
-     "default": {},
-     "doc": "no longer filled since step 20c's phase 5: the platform's app host keeps an instance's own agents and points those of one closed at the kept one itself; gone at AgentAPI's next protocol"
     }
    ]
   },
@@ -5138,14 +4990,14 @@
   },
   "state": {
    "group": "agents",
-   "doc": "What the agent is doing now (`state`'s reducer over ag's log), at the version it was at. NotFound: no such agent.",
+   "doc": "What the agent is doing now (`state`'s reducer over the log), at the version it was at: its AgentNow, of its state alone -- no read of the home, so what is seen of its process and the runtime's row are not in it (`agent_now` has them). NotFound: no such agent.",
    "params": [
     {
      "name": "agent",
      "type": "AgentId"
     }
    ],
-   "returns": "ActorState"
+   "returns": "AgentNow"
   },
   "agent_now": {
    "group": "agents",
@@ -6034,7 +5886,7 @@
   },
   "changes": {
    "group": "feeds",
-   "doc": "The agents whose state changed after version `since`, each as it is now, oldest change first (one discarded as a deletion); `since` None: every agent listed, a snapshot. A list for now; a feed, every change then each as it comes, once the application follows it (DESIGN.md's plan).",
+   "doc": "The agents whose state changed after version `since`, each as it is now (its AgentNow, as `state` answers it), oldest change first (one discarded as a deletion); `since` None: every agent listed, a snapshot. A list for now; a feed, every change then each as it comes, once the application follows it (DESIGN.md's plan).",
    "params": [
     {
      "name": "since",
@@ -6390,24 +6242,6 @@
     }
    ],
    "returns": "string"
-  },
-  "set_role": {
-   "group": "app_events",
-   "transitional": "stage 5",
-   "doc": "The role of an agent the platform started (sessions.py's `set_role`): the agent layer's own (coordinator), or none -- an app's own agent's is the platform's to record since step 20c's phase 5 (refused); gone at AgentAPI's next protocol.",
-   "params": [
-    {
-     "name": "agent",
-     "type": "AgentId"
-    },
-    {
-     "name": "role",
-     "type": {
-      "optional": "string"
-     }
-    }
-   ],
-   "returns": "Version"
   },
   "writers": {
    "group": "app_events",

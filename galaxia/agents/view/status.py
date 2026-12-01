@@ -2,11 +2,12 @@
 it, and the feed of its changes; what is an agent's own now that is not an event, in the home's words; and what it
 asks the user.
 
-    state(follower, agent)              AgentAPI's ActorState of it: working, asking (and what), idle, stopped; its
-                                        queue, its background tasks, its context; NotFound for one the follower has
-                                        not seen
+    state(follower, agent)              its AgentNow, of its state alone (`now_of_state`): working, asking (and
+                                        what), idle, stopped, failing; its background tasks; its version, context and
+                                        recap; NotFound for one the follower has not seen
     changes(follower, since)            the agents changed after a version, each with the version it changed at
-                                        (AgentAPI's Change)
+                                        (AgentAPI's Change: an agent's AgentNow, as `state` makes it)
+    now_of_state(agent, state, now, group, database)   an agent's AgentNow of its state alone
     with_states(groups, now)            each agent of the home's groups given its status fields (`with_state`)
     asking_of(group, channel), ask_view(fact, harness), shown_ask(shown, harness)
                                         what it asks: as its hook recorded it, read whole; a dialog its terminal shows
@@ -33,6 +34,7 @@ import json
 import sqlite3
 import threading
 import time
+import weakref
 import zlib
 from typing import Callable, Dict, List, Mapping, Optional, Tuple
 
@@ -41,34 +43,76 @@ from galaxia.agents.harnesses import registry
 from galaxia.agents.model import status as status_words
 from galaxia.agents.model.agent import Listed
 from galaxia.agents.model.errors import NotFound
-from galaxia.agents.api.types import ActorState, AgentId, Change
-from galaxia.agents.model.state import AgentState, says
+from galaxia.agents.api.types import AgentId, AgentNow, Change
+from galaxia.agents.model.state import AgentState
 from galaxia.agents.runtime import sessions
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, log as agent_log
 from galaxia.core import home as paths
 from galaxia.agents.view import parts as view_parts
-from galaxia.agents.view.records import Entry
+from galaxia.agents.store.home_reads import AgentRead
+from galaxia.agents.view.records import Entry, now_of_entry
 from galaxia.agents.model.agent import harness_or_default
 
 
-def state(follower, agent: AgentId) -> ActorState:
-    follower.catch_up()
+def state(follower, agent: AgentId) -> AgentNow:
+    now = time.time()
+    follower.catch_up(now)
     got = follower.tracked(agent)
     if got is None:
         raise NotFound(f"no agent {agent}")
-    return actor_state(got)
+    return _alone(follower, agent, got, now)
 
 
 def changes(follower, since: Optional[int] = None) -> List[Change]:
-    follower.catch_up()
-    return [Change(v=c.v, kind="agent", id=c.agent, set=says(c.state)) if c.state is not None
-            else Change(v=c.v, kind="agent", id=c.agent, deleted=True) for c in follower.changes(since)]
+    now = time.time()
+    follower.catch_up(now)
+    return [Change(v=c.v, kind="agent", id=c.agent, set=_alone(follower, c.agent, c.state, now).to_dict())
+            if c.state is not None else Change(v=c.v, kind="agent", id=c.agent, deleted=True)
+            for c in follower.changes(since)]
 
 
-def actor_state(s: AgentState) -> ActorState:
-    """The reducer's state of an agent, what it says, as AgentAPI's ActorState."""
-    return ActorState.from_dict(says(s))
+#: Where the home placed its agents (placement.py's), by the follower's last row read of the home's one database then:
+#: read again only once the follower has read a row since -- a `group` record among them, perhaps.
+_PLACED: "weakref.WeakKeyDictionary[object, Tuple[int, Dict[str, Optional[str]]]]" = weakref.WeakKeyDictionary()
+
+
+def _alone(follower, agent: AgentId, state: AgentState, now: float) -> AgentNow:
+    """`now_of_state` of an agent the follower has: its group the one whose database its state is read from (its
+    source), else where the home places it (in the home's one database: `_PLACED`), that database opened only if
+    asked."""
+    source = follower.source(agent)
+    if source:
+        group = source
+    else:
+        row, kept = follower.at_row(source or ""), _PLACED.get(follower)
+        if kept is None or kept[0] != row:
+            from galaxia.agents.view import placement
+            kept = _PLACED[follower] = (row, placement.now().groups)
+        group = kept[1].get(agent) or ""
+    opened: List[Optional[sqlite3.Connection]] = []
+
+    def database() -> Optional[sqlite3.Connection]:
+        if not opened:
+            opened.append(store.group_db(source or group))
+        return opened[0]
+    try:
+        return now_of_state(agent, state, now, group, database)
+    finally:
+        if opened and opened[0] is not None:
+            opened[0].close()
+
+
+def now_of_state(agent: AgentId, state: AgentState, now: float, group: str,
+                 database: Callable[[], Optional[sqlite3.Connection]]) -> AgentNow:
+    """The agent's AgentNow of its state alone (`state`, `changes`): its status fields as `with_state` makes them of the
+    state read at `now` with nothing seen outside the log -- no process, no runtime row: the state as the follower has
+    it, at its version -- what it asks read whole from `database` (only while it asks), and the message Esc took back
+    where its harness puts one back (only once cut); the runtime's fields empty; its harness the one its calls named
+    (the state's)."""
+    e = Entry(read=AgentRead(channel=agent, harness=state.memory.harness or None))
+    with_state(e, state, now, database)
+    return now_of_entry(group, e)
 
 
 ASK_CHARS = 4000               # the most of a question's words `ask_view` returns
@@ -151,7 +195,7 @@ def with_state(e: Entry, state, now: float, database: Callable[[], Optional[sqli
                      "written": t.get("written"), "active": t.get("active")} for key, t in why.tasks]
     e.running = bool(a.building) or e.status in (status_words.RUNNING, status_words.BACKGROUND)
     e.taken_back, wake = None, got.due
-    e.stated = True
+    e.stated, e.said = True, got
     h = harnesses.get(harness_or_default(a.harness))
     conn = database() if why.cut is not None and h and h.esc_takes_back else None
     if conn is not None:

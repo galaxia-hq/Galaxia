@@ -12,6 +12,7 @@ state stepped on, and kept (DESIGN.md, "Decisions": `state` keeps a snapshot and
                              its callbacks, run after each catch-up
       close()                the thread stopped, the snapshot kept
       tracked(agent)         its state, with what the reducer remembers (the model's AgentState; None: not known)
+      source(agent)          the source its state is read from (None: not known)
       changes(since)         the agents changed after version `since` (None: every one), each its state now, by version
                              (the model's StateChanged)
       at_row(source)         the last row read of a database
@@ -207,6 +208,12 @@ class Follower:
             key = self.where.get(agent)
             s = self.states.get(key) if key else None
             return s if s is not None and reducer.listed(s) else None
+
+    def source(self, agent: str) -> Optional[str]:
+        """The source its state is read from (None: not known): a group's own database, or "" for the home's one."""
+        with self.lock:
+            key = self.where.get(agent)
+            return key[0] if key else None
 
     def agents(self) -> Dict[Key, reducer.AgentState]:
         with self.lock:
