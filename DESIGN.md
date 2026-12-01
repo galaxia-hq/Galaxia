@@ -4510,25 +4510,74 @@ by galaxia-switch/step21-switch.sh, beside the checkout):
   file in a scratch home's plugins/ and once a package pip-installed apart (a wheel), named only in config.toml and a
   group's file, builds a model call's context end to end through the log service and the context server; nothing of
   the context side but its policies names a policy.
-- *Not done here*: the `gatherer` columns of agents.db and galaxia.db (3 + 11 tables, about 160 SQL statements in the
-  agent layer and the platform) keep their name -- a rename of its own, with the home move adding RENAME COLUMN; the
-  folder tables (agents.db's folders, filed, gatherer_folders, gatherers_filed) stay where the one adapter
-  (folders/kept.py) reads them -- only `sessions.over` moved, into galaxia.db's coordinator_over, and the app columns
-  dropped (19b's "Data" move of the rest left for the adapter's removal); the apps' own repositories: galaxia-latex
-  (app.toml and backend.py tell agents `ag apps call`; runs.py's NOT_PASSED names AG_ACTOR, AG_PLATFORM) and
-  galaxia-terminal (shell.py's AGENT names AG_ACTOR, AG_PLATFORM) need the new names; szeighami/ag archived: the
-  user's.
-- *Left, before the release can land* (the branch's Python suite at 168b404f: 3,231 tests, 366 failing, every one a test
-  not yet following the change, none of the rehearsal's checks): tests/test_settings_files.py (184: its phase 6 old-vs-new
-  of every setting, the old readers on the old sections against the new on the old files -- to be the home move's
-  rewrite against the new readers), context.test_cli (22: ag's own command's tests, its [cli] sections and --gatherer),
-  test_platform_groups (15), test_platform_codex (10), context.test_server (9: the `group` record a one-log home writes
-  first shifts their row ids), test_local_api_settings (8), test_state_follow, test_runtime_ag (bin/galaxia), test_platform_live,
-  context.test_llm (6 each), test_platform_settings (5), test_layers (5), and 2-4 each in some 20 more; the TypeScript
-  plugins' 52 pass. Not run yet: AgentAPI conformance, the harnesses' conformance, Chat's replay and backend tests, the
-  Chromium specs, the eight app repositories' tests, pyright (tests/test_types.py ran with the suite).
-- *Measured, to look into*: Chat's view of the 40 sessions 23.6 s (old) -> 35.4 s (new) on the copy, both while the
-  platform ran -- the readers now attach agents/context.db to every connection of the log and list both schemas' tables.
+- *Left* (not done in this release's branch: each a change of its own, to land before the switch or with a later
+  full restart):
+  - the `gatherer` columns of agents.db (sessions, watches, merged_groups) and galaxia.db (avatars, hiding, saved,
+    seen, tasked, tasks, tasks_grouped, titles; and the folder tables below) -- 76 SQL literals in 17 modules, and the
+    rows read by name (a session's row is a dict keyed `gatherer` across the agent layer and AgentAPI's wire, which
+    keep the word: a SELECT names `group_name AS gatherer` where a row becomes such a dict), the stores' merge and
+    discard statements (`WHERE gatherer = ?`, their GROUP_COLUMN rule) and the tests' crafted tables; the home move
+    adds `ALTER TABLE ... RENAME COLUMN gatherer TO group_name` for each, on both files;
+  - the folder tables out of agents.db (19b's "Data"): `folders`, `filed`, `gatherer_folders`, `gatherers_filed` into
+    galaxia.db, and the log's `folder`/`filed` records and the `folder` field of `group` records as rows (each item's
+    latest) -- an actor's place a row of `filed` (its group, its folder; none: its group's top), an app's instance and
+    a group placed in another's folder a row keyed by the item (`app:<id>`, `group:<name>`, the folder null at a group's
+    top: it still names the group an app shows under, or that a placed group is in), and a group's `changed` (when its
+    folders last changed: the home's version of it) a row per group; then folders/kept.py answers from galaxia.db
+    through the platform's store (its `records()`/`put()` kept as the internal shapes groups.py writes), its
+    `merged()` branches and `copy_in` gone, and tests/test_layers.py's STILL_OPENS empty. The live home: 15 folder
+    records, 3 filed, 100 `group` records with a folder, agents.db's two tables of the folders above groups;
+  - szeighami/ag archived: the user's.
+- *Finished* (the release's second worker, on the same branch): the tests follow the change, the faults they found
+  fixed, the suites never run on the branch run, the apps' repositories ready for both commands, Chat's views as quick
+  as on main, the tooling safe; what is still left below.
+  - *The Python suite*: 3,240 tests, the same results as origin/main's (failures only the known load flakes, each
+    passing alone). The tests now speak step 21's names (--group, [start]/[harnesses]/[context]/[groups], the agent's
+    own `galaxia`, agents/logs/, run/) and its one log: a channel's `group` record is its first row; a group with no
+    records reads the log (no "no database for gatherer"); a home with no log is where a write is refused; the tests'
+    two databases read as tests/joined.py opens them; ag's in-terminal launch through the command's `run_here`.
+    tests/test_settings_files.py: the old readers on the settings as they were (tests/settings_before.py: main's own
+    templates, a group's gatherer.toml as ag wrote it) against the new readers on the same settings as the home move
+    rewrites them (its output kept there as data; GALAXIA_HOME_MOVE naming move.py checks it against the script);
+    the old values said in step 21's names first, what still differs listed with why (MOVED_EXPECTED).
+  - *Faults the tests found, fixed*: (1) the context side never wrote through the log service -- its `service()`
+    compared the service's socket with the one of the home's parent folder (ag's home was <home>/ag), took itself for
+    another home's process, attached the log read-write and wrote events beside the service; (2) file activity took
+    the user's whole home folder for Galaxia's (the view's `ags` passed the home's parent): every change under it was
+    no call's unless a call said it wrote the file; (3) a declare through the log service made the read log's index
+    before the context side's tables had the new property's column ("no such column: p_channel" on a new home): the
+    properties followed first (schema.follow); (4) `galaxia --group G <harness>` took G for the command; (5) the
+    context model's CLI client kept GALAXIA_* (it dropped AG_* alone); (6) the agent service's fallback no longer
+    watched the home's databases, which the context side's feed counts on for a change no one told: log.db and
+    agents/context.db, with their -wal, compared again; (7) the settings view offered no context source and
+    set_defaults took any name: those there are offered, an unknown one refused, as an unknown poller was; (8) the
+    page read envelopes and watch updates by `ag actors ...` alone; (9) `galaxia config insert` into no group made one
+    (it asked for the group's database, which the one log always is): refused by the group's settings file. Smaller:
+    the hook client's log in agents/logs/; the read log's move finds the one context database; the help, a refusal
+    and `galaxia home`/`status` named --gatherer, [cli.harnesses], ag's home; coordinator_over declared by a module
+    the platform's store loads (coordinator_over.py).
+  - *Chat's views, 23.6 s -> 35.4 s, found*: not the attach (one connection, the same plans) -- the home move's
+    ANALYZE. The home's databases never had statistics, and the queries are written for the planner without them; with
+    them, a conversation's page (core's query library's `span`) took the rowid's range over the whole log in place of
+    the channel's index (fetchall 0.34 s -> 6.05 s for the same 175 calls). The move runs no ANALYZE now. Chat's view
+    of the 40 sessions on the live home's copy, old code on the old layout then new on the moved one, alternately, the
+    machine shared (load 4.4): 15.99, 14.93, 14.88, 14.53 s -> 14.23, 14.06, 14.67, 14.57 s.
+  - *The apps*: galaxia-latex (its instructions and its refusal name `galaxia apps call ...`, and `ag apps call` on an
+    older platform; runs.py keeps GALAXIA_AGENT/PLATFORM and AG_ACTOR/PLATFORM from a build, which gets
+    GALAXIA_PREVIEW_* beside AG_PREVIEW_*), galaxia-terminal (GALAXIA_AGENT/PLATFORM dropped beside AG_*; its test of
+    the homes for either platform), galaxia-slack (GALAXIA_SLACK_* tokens first, AG_SLACK_* else; "Galaxia connects"),
+    every README (`galaxia apps install`, GALAXIA_APPS_PATH): each works on the old platform and the new (their tests
+    on both), on each repository's main; step21-switch.sh updates every app installed from git once the new platform
+    answers (`galaxia apps update <app> --yes`).
+  - *The tooling*: the scratch scripts of p4b/, p5/, p5c/, p6/, step20c/ (76) source scratchpad/guard.sh first: the
+    shell's AG_*/GALAXIA_* dropped, the homes a scratch one's (`guard_home` refuses the live ones), every process the
+    script started -- marked in its environment, or its folder in its command line -- stopped on any exit (a trap).
+    step21-switch.sh and update-platform.sh name the home outright (GALAXIA_HOME=<the home>, never the shell's);
+    the switch stops the platform it started if it fails after; update-platform.sh updates a home laid out as before
+    step 21 as before (it refused it), to anything but step 21's commit. move.py: no ANALYZE; the settings checked as
+    UTF-8 TOML before anything changes; a group file listing its context sources keeps them (its pollers dropped: a
+    second key made it no TOML); a built-in policy's options kept, its class line dropped; a config with no [pollers]
+    gives a new group none (`[groups] context_sources = []`), as before; [pollers] default read as TOML.
 - *The home move* (galaxia-switch/home-move/move.py, outside the repository; section 5): checks (stopped, the migration
   reader done: _migrated "records" and "stays"), the split (the context side's 16 tables, their view and triggers copied
   into agents/context.db with their sqlite_sequence, rows counted both sides, then dropped from the file, which becomes
