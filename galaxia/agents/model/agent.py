@@ -38,7 +38,7 @@ def harness_or_default(name: Optional[str]) -> str:
 
 
 #: What ties a process to an agent the agent layer runs, in its environment: who the agent is (the id it was started
-#: under) and where the platform that delivers its messages listens -- set in every agent's (`ag actors` and `agapps`
+#: under) and where the platform that delivers its messages listens -- set in every agent's (`galaxia actors` and `agapps`
 #: read them)
 ACTOR_VAR, PLATFORM_VAR = "GALAXIA_AGENT", "GALAXIA_PLATFORM"
 

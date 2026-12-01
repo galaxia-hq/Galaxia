@@ -51,7 +51,7 @@ class CLIClient(LLM):
                  home: Optional[str] = None, log_dir: Optional[str] = None, log_prompts: bool = False):
         """
         Args:
-            claude_command, codex_command: the executables ([policies.llm]
+            claude_command, codex_command: the executables ([context.model]
                 claude_command / codex_command), found on PATH.
             home: Galaxia's home, to know its hook servers (GALAXIA_HOME, else ~/.galaxia);
                 each call logged is told to its context server.
@@ -86,7 +86,7 @@ class CLIClient(LLM):
         usage, error, text = None, None, ""
         try:
             if not model:
-                raise ValueError("no model: set [policies.llm] model (or GALAXIA_LLM_MODEL), e.g. claude-code/sonnet")
+                raise ValueError("no model: set [context.model] model (or GALAXIA_LLM_MODEL), e.g. claude-code/sonnet")
             cli, name = self.split(model)
             path = self.executable(cli)
             if not path:

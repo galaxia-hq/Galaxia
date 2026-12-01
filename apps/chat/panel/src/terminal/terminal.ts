@@ -3,7 +3,7 @@
 // (mount.tsx, TerminalView.tsx). Showing a session in the view opens its terminal, once each time the session is chosen:
 // one that exits or fails to open is not opened again until asked (a button). Once open it has the session -- the Chat
 // view's message box types into it -- until it is closed (the list's close button) or exits. A message sent while none
-// is open opens it too (unless the home's config says `[platform] chat = "headless"`), the message its first. Added
+// is open opens it too (unless the home's config says `[agents] chat = "headless"`), the message its first. Added
 // among the panes' views through Chat's part of the page's core (core/features/chat.ts).
 import type { Home } from "../core/api/types";
 import { chat, shell } from "../core/features";

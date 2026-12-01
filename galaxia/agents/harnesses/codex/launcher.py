@@ -20,7 +20,7 @@ was. Nothing is written to the codex home.
 
 The provider, as codex resolves it: with `--oss`, `--local-provider`, then `oss_provider` (`-c`, the
 profile's, codex's config.toml's); otherwise `-c model_provider=...` in the arguments, then ag's
-[cli.harnesses.codex] provider, then the profile's (`-p`/`--profile`, or codex's `profile`), then
+[harnesses.codex] provider, then the profile's (`-p`/`--profile`, or codex's `profile`), then
 codex's `model_provider`, else "openai". Codex's config.toml is $CODEX_HOME/config.toml (CODEX_HOME
 from the harness's `env`, the environment, or ~/.codex); a project's .codex/config.toml is not read.
 
@@ -311,7 +311,7 @@ def plan(args: List[str], settings: Dict[str, Any], env: Dict[str, str]) -> Plan
     if not base_url:
         if not table:
             raise LaunchError(f"codex's provider {provider!r} is not defined in {cfg_path} "
-                             f"(or in the arguments); set [cli.harnesses.codex] provider in config.toml if codex is started "
+                             f"(or in the arguments); set [harnesses.codex] provider in config.toml if codex is started "
                              f"by a wrapper that names it")
         raise LaunchError(f"codex's provider {provider!r} has no base_url in {cfg_path}")
 

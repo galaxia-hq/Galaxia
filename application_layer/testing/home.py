@@ -36,7 +36,7 @@ AT = 1790874000                 # 2026-10-01 17:00 UTC: when the sessions were s
 NOW = AT + 3600                 # an hour after: when the browser tests run, as their page's clock and the platform's say
 GATHERER = "demo"               # the browser tests' group
 CWD = "/w/demo"
-#: The executable the home's model runs ([policies.llm] claude_command, codex_command): none on any PATH, so the
+#: The executable the home's model runs ([context.model] claude_command, codex_command): none on any PATH, so the
 #: Gatherer's calls (History's task builds, records) fail at once, as on a machine with neither CLI -- never the
 #: user's own `claude` or `codex`, which would spend their subscription and answer when the network does.
 NO_MODEL_CLI = "galaxia-tests-run-no-model"
@@ -90,7 +90,7 @@ def build(home: str, group: str = GATHERER, actors: Sequence[Actor] = ACTORS, cw
     # A model set, as `ag model` sets it (else the page opens its settings by itself, to ask for one) -- its CLIs never
     # found (NO_MODEL_CLI), so no test reaches a real model; written by the agent layer's settings, through ag's home.
     from galaxia.agents.context import home as ag_home
-    ag_home.set_table_keys(ag_home.Home(paths.HOME).config_path, "policies.llm", {
+    ag_home.set_table_keys(ag_home.Home(paths.HOME).config_path, "context.model", {
         "model": "claude-code/sonnet", "claude_command": NO_MODEL_CLI, "codex_command": NO_MODEL_CLI})
     _avatars()
     return home

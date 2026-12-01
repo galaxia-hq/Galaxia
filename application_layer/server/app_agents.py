@@ -1,6 +1,6 @@
 """Apps that start an agent of their own (DESIGN.md, "Apps: the platform"; a manifest's `[agent] start`): DocWriter, say, whose
 menu entry makes a new instance in a folder and a new actor there to work with the user in it. Both ways in -- the page's
-"+ ⋯" menu (/api/apps/start, api/apps.py) and the gatherer agent's `ag actors new --<app>` (coordination's actors.py) -- come
+"+ ⋯" menu (/api/apps/start, api/apps.py) and the gatherer agent's `galaxia actors new --<app>` (coordination's actors.py) -- come
 here, so they make the same thing. Each reaches agents through AgentAPI (`agents`, the server's):
 
     start(agents, host, app, gatherer, cwd, harness, model=None, name=None)

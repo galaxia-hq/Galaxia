@@ -29,7 +29,7 @@ class Scope(Base):
 
 @dataclass
 class Covering(Base):
-    """A coordinator agent whose scope covers an agent (`covering`): its id and its scope, its label what `ag actors`
+    """A coordinator agent whose scope covers an agent (`covering`): its id and its scope, its label what `galaxia actors`
     shows."""
     coordinator: AgentId
     scope: Scope

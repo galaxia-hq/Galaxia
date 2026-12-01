@@ -709,8 +709,8 @@ class GatewayTest(GatewayBase):
         said = tool_gateway.instructions("g")
         self.assertIn("## Notes (notes)\nKeep notes with notes_add.", said)
         self.assertIn("- Notes (notes): Notes -- used by every agent of the group", said)   # every app installed
-        self.assertNotIn("ag apps", said)
-        self.assertIn("ag apps call", tool_gateway.instructions("g", cli=True))
+        self.assertNotIn("galaxia apps", said)
+        self.assertIn("galaxia apps call", tool_gateway.instructions("g", cli=True))
         self.assertIn("`import agapps`", said)                                    # the same from the agent's Python
 
     def test_every_app_installed_is_on_in_every_group_whatever_its_gatherer_toml_says(self):
@@ -726,7 +726,7 @@ class GatewayTest(GatewayBase):
         codex = launched(self.rows[1])
         self.assertEqual(codex, ["-c", 'mcp_servers.ag-apps.url="http://127.0.0.1:4999/mcp/tmp-2"'])  # as it started
         agy = " ".join(launched(self.rows[2]))
-        self.assertIn("ag apps call", agy)                                             # no MCP: its shell
+        self.assertIn("galaxia apps call", agy)                                             # no MCP: its shell
         self.assertIn("Keep notes with notes_add.", agy)
         self.assertTrue(served(self.rows[0]))
         self.assertFalse(served(self.rows[2]))
@@ -911,7 +911,7 @@ class GatewayTest(GatewayBase):
 
 @socket_mode.in_process("the sessions' rows, faked (Sessions.list)")
 class GatewayServedTest(GatewayBase):
-    """The apps' MCP server at /mcp/<actor>, and `ag apps` reaching the same through the platform."""
+    """The apps' MCP server at /mcp/<actor>, and `galaxia apps` reaching the same through the platform."""
 
     def setUp(self):
         super().setUp()
@@ -1046,7 +1046,7 @@ class GatewayServedTest(GatewayBase):
 
     def test_what_agapps_makes_of_a_result_s_parts(self):
         from galaxia.cli import actors
-        self.assertEqual(agapps.ACTOR_VARS, actors.ACTOR_VARS)                    # who asks: as `ag actors` says
+        self.assertEqual(agapps.ACTOR_VARS, actors.ACTOR_VARS)                    # who asks: as `galaxia actors` says
         self.assertEqual(agapps._part({"type": "text", "text": '{"a": [1]}'}), {"a": [1]})         # JSON, parsed
         self.assertEqual(agapps._part({"type": "text", "text": "[not json"}), "[not json")
         self.assertEqual(agapps._part({"type": "text", "text": "- [ ] a line"}), "- [ ] a line")

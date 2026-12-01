@@ -1,5 +1,5 @@
 """Who an agent reaches (DESIGN.md, "Step 19b": coordination): the asker found by its id, the agents it can name, and
-the coordinator agents over and under it -- what every `ag actors` answer starts from (coordination/README: actors.py's
+the coordinator agents over and under it -- what every `galaxia actors` answer starts from (coordination/README: actors.py's
 actions, watches.py's watches, and the view's reads, view/actors.py, are given one Reacher).
 
     Reacher(started, application, records)
@@ -11,7 +11,7 @@ actions, watches.py's watches, and the view's reads, view/actors.py, are given o
         find(group, ref, agents), target(reach, ref), locate(reach, ref), nearest(reach, with_)
                                  the agent a reference names: an id or its start, a name, `coordinator`; in any group
                                  of the home; the coordinator agent of the smallest scope over the asker and others
-        shown(agent, me, saved)  an agent as `ag actors` shows it
+        shown(agent, me, saved)  an agent as `galaxia actors` shows it
         scopes(rows)             every coordinator agent's scope (scopes.py's Scopes), each agent's group as the log
                                  has it now
 
@@ -151,10 +151,10 @@ class Reacher:
     def asker(self, actor: str) -> Tuple[str, HomeAgent, List[HomeAgent]]:
         """(its group, the asker as an agent, the group's agents) for the actor whose id is `actor`: a whole id (or the
         one it was started under) among the sessions, then a whole id among the groups' agents (one not run here: in
-        its group), and only then an id's start (`ag actors --as <start>`) -- as `find` and `locate` take them."""
+        its group), and only then an id's start (`galaxia actors --as <start>`) -- as `find` and `locate` take them."""
         actor = (actor or "").strip()
         if not actor:
-            raise CoordinationError("which actor asks? Run `ag actors` from an actor's shell: its harness says which "
+            raise CoordinationError("which actor asks? Run `galaxia actors` from an actor's shell: its harness says which "
                                     f"session it is (or set {sessions.ACTOR_VAR})")
         rows = self.started.list()
         now_in = store_groups.now()              # an agent's whole id first (one not run here: in its group), then
@@ -180,7 +180,7 @@ class Reacher:
         an id or its start, the id it was started under, or a name."""
         ref = (ref or "").strip()
         if not ref:
-            raise CoordinationError("which actor? Give its id (`ag actors` lists them), or `coordinator` for the "
+            raise CoordinationError("which actor? Give its id (`galaxia actors` lists them), or `coordinator` for the "
                                     "coordinator agent over you")
         if ref.lower() in messaging.ALIASES:
             return next((a for a in agents if a.coordinator), None)
@@ -271,7 +271,7 @@ class Reacher:
 
     def shown(self, a: HomeAgent, me: Optional[HomeAgent] = None,
               saved: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
-        """An actor as `ag actors` shows it -- by its whole id: a codex thread's opens with the time it was made, so
+        """An actor as `galaxia actors` shows it -- by its whole id: a codex thread's opens with the time it was made, so
         codex actors started within a minute share their first characters (a command takes any start of an id that
         names one actor). With `saved` -- its group's (_saved) -- whether it is saved, and its folder: none here (the
         list's folders are the application's, which fills it in, as it names an app's own agent's app: the platform's
@@ -341,6 +341,6 @@ class Reacher:
             ch = some[0] if some else None
         if ch is None:
             raise CoordinationError(f"no actor {ref} in this home: give the other actor's id, as a file-change notice "
-                                    "or `ag actors who <file>` names it")
+                                    "or `galaxia actors who <file>` names it")
         group = where.get(ch)
         return ch, None if str(group or "").startswith(ALONE) else group, started[ch].started_as if ch in started else None

@@ -16,7 +16,7 @@ from . import config, usage
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the directory that holds ag/
 GROUP_NAME = re.compile(r"^[A-Za-z0-9._-]+$")
-#: `--gatherer .` (or `[cli] gatherer = "."`): no shared group, one per harness session, named as the harness names it.
+#: `--gatherer .` (or `[start] group = "."`): no shared group, one per harness session, named as the harness names it.
 PER_SESSION = "."
 
 
@@ -36,7 +36,7 @@ def parse(argv: List[str]):
     while i < len(argv):
         a = argv[i]
         name, eq, value = a.partition("=")
-        if name in ("--gatherer", "--group", "--policy", "--poller", "--channel"):
+        if name in ("--group", "--policy", "--poller", "--channel"):
             if not eq:
                 if i + 1 >= len(argv):
                     raise AgError(f"{name} takes a value")
@@ -136,7 +136,7 @@ def launch(harness: str, args: List[str], opts, settings) -> int:
         return 0
     program = shutil.which(out.argv[0], path=out.env.get("PATH"))
     if not program:
-        raise AgError(f"no {out.argv[0]} to run; install {harness} or set [cli.harnesses.{harness}] command "
+        raise AgError(f"no {out.argv[0]} to run; install {harness} or set [harnesses.{harness}] command "
                       f"in {config.path()}")
     migrations(opts["quiet"])
     if os.name == "nt":
@@ -161,11 +161,11 @@ def run_child(argv: List[str], env: Dict[str, str]) -> int:
 
 def show_config(settings) -> int:
     print(f"home:       {config.home()}")
-    print(f"config:     {config.path()}  ([cli]: ag's; [policies], [pollers]: `ag home list`)")
+    print(f"config:     {config.path()}  ([cli]: ag's; [policies], [pollers]: `galaxia config list`)")
     group = settings["defaults"].get("gatherer") or config.DEFAULT_GROUP
     print(f"gatherer:   {'(one per harness session)' if group == PER_SESSION else group}")
     for harness, entry in settings["harnesses"].items():
-        print(f"\n[cli.harnesses.{harness}]")
+        print(f"\n[harnesses.{harness}]")
         for line in launching.describe(harness, config.home(), entry):
             print(f"  {line}")
     return 0
@@ -277,7 +277,10 @@ def _migrate_module():
     return sys.modules[name]
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def run_here(argv: Optional[List[str]] = None) -> int:
+    """ag's own command before step 21, in this process: a harness run in this terminal, with the context manager set
+    up in it (its launch's own `exec`), and its settings, status and stop -- what `galaxia config` shows, and what the
+    tests run a harness's launch through. `galaxia` itself is `main`."""
     argv = sys.argv[1:] if argv is None else argv
     try:
         if not argv:                                                    # `ag` alone: what it does
@@ -317,3 +320,87 @@ def main(argv: Optional[List[str]] = None) -> int:
     except (AgError, config.ConfigError) as exc:
         say(str(exc))
         return 1
+
+
+# ---------------------------------------------------------------- `galaxia`, the one command
+
+PLATFORM_COMMANDS = ("start", "stop", "restart", "status", "home")
+CLIENT_COMMANDS = ("actors", "apps", "tasks", "groups")
+
+
+def _platform_env() -> None:
+    """GALAXIA_PLATFORM: an agent's own (its platform's), else the platform serving this home as its run/address.json
+    names it (galaxia/core/home.py's `platform_running`)."""
+    if os.environ.get("GALAXIA_PLATFORM"):
+        return
+    from galaxia.core import home as homes
+    said = homes.platform_running(config.home())
+    if said:
+        os.environ["GALAXIA_PLATFORM"] = said["url"]
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    """`galaxia` (galaxia/cli/__init__.py's doc): the platform's commands (platform.py), its clients' (actors, apps,
+    tasks, groups), the settings (config), and a harness's agent started and attached to this terminal (attach.py)."""
+    from . import platform
+    argv = list(sys.argv[1:] if argv is None else argv)
+    home, rest, wrong = platform._home_first(argv)
+    if wrong:
+        return platform._error(wrong)
+    if home:
+        os.environ["GALAXIA_HOME"] = os.path.abspath(os.path.expanduser(home))
+    first = next((a for a in rest if not a.startswith("-")), None)
+    if not rest or rest[0] in ("-h", "--help", "help"):
+        print(usage.help_text(USAGE))
+        return 0
+    if first is None or first in PLATFORM_COMMANDS or rest[0].startswith("--") and first in ("start",):
+        return platform.main(argv)
+    if rest[0].startswith("-") and first not in CLIENT_COMMANDS + ("config", "attach"):
+        opts_end = rest.index(first)
+        if all(a in ("--no-open", "--open", "--port") or a.isdigit() for a in rest[:opts_end]) and first not in \
+                _harness_names():
+            return platform.main(argv)                  # `galaxia --no-open --port N`: start's options alone
+    cmd, args = first, rest[rest.index(first) + 1:]
+    try:
+        if cmd in CLIENT_COMMANDS:
+            _platform_env()
+            if cmd == "actors":
+                from . import actors
+                return actors.main(args)
+            if cmd == "groups":
+                from . import groups
+                return groups.main(args)
+            from . import apps
+            if cmd == "tasks":
+                return apps.tasks_main(args)
+            if not args:
+                args = ["list", "--all"]
+            return apps.main(args)
+        if cmd == "config":
+            if not args:
+                return run_here(["config"])
+            sub = {"groups": "gatherers"}.get(args[0], args[0])
+            return home_cli([sub, *args[1:]]).returncode
+        if cmd == "attach":
+            from . import attach
+            return attach.main(args)
+        if cmd in _harness_names():
+            opts, _cmd, _rest = parse(rest)              # its options (--group, --channel) before the harness
+            from . import attach
+            settings = config.load()
+            group = opts["gatherer"] or settings["defaults"].get("gatherer") or config.DEFAULT_GROUP
+            agent = attach.start(cmd, args, None if group == PER_SESSION else group, os.getcwd())
+            print(f"galaxia: {cmd} started: {agent}, in group {group}", file=sys.stderr)
+            return attach.attach(agent)
+    except (AgError, config.ConfigError) as exc:
+        print(f"galaxia: {exc}", file=sys.stderr)
+        return 1
+    return platform._error(f"no command {cmd!r} (galaxia --help)")
+
+
+def _harness_names() -> List[str]:
+    try:
+        return list(config.load()["harnesses"])
+    except Exception:  # noqa: BLE001 - no settings yet: the built-in harnesses
+        from galaxia.agents import harnesses
+        return list(harnesses.HARNESSES)

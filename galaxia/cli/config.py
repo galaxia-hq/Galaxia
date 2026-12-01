@@ -2,7 +2,7 @@
 harness is launched.
 
     [cli]                   ag's own: the group runs file into
-    [cli.harnesses.<name>]  each harness ag can run: its settings, over its
+    [harnesses.<name>]  each harness ag can run: its settings, over its
                             class's defaults (a built-in harness's class found by
                             its name, galaxia/agents/harnesses/<harness>/; a harness of
                             your own named by `class`: galaxia/agents/harnesses/launching.py)
@@ -27,14 +27,13 @@ from galaxia.agents.context.settings import files as settings_files
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the directory that holds ag/
 
 HEADER = '''
-# ================================================================ cli
-# ag, the command line: how `ag <harness>` launches each harness. Added by ag
-# with the defaults written out; edit freely.
+# ================================================================ start and harnesses
+# How Galaxia starts each harness: added with the defaults written out; edit freely.
 
-# The gatherer every run files into ("." for one per harness session); `ag --gatherer NAME`
-# (or `--gatherer .`) overrides it for one run.
-[cli]
-gatherer = "default"
+# The group `galaxia <harness>` starts an agent in ("." for one of its own); `galaxia <harness> --group NAME`
+# (or `--group .`) overrides it for one start.
+[start]
+group = "default"
 '''
 
 #: The group a run files into when neither --gatherer nor [cli] group names one
@@ -42,7 +41,7 @@ gatherer = "default"
 DEFAULT_GROUP = "default"
 #: ag's own defaults; a harness's settings default to its class's `defaults`.
 DEFAULTS: Dict[str, Any] = {"gatherer": DEFAULT_GROUP}
-#: What [cli.harnesses] says above the harnesses, as ag writes them.
+#: What [harnesses] says above the harnesses, as ag writes them.
 HARNESSES_HEADER = """
 # The harnesses ag can run: each section a harness's settings, over its class's
 # defaults (a built-in harness's class is found by its name). A harness of your
@@ -59,8 +58,8 @@ ENVIRONMENT = (
     ("GALAXIA_HOME", "", "~/.galaxia", "The home directory: settings, gatherers, logs."),
     ("GALAXIA_PYTHON", "", "python3", "The Python that runs the Gatherer's server. The Claude Code and Codex "
                                  "proxies default to the Python they run in."),
-    ("GALAXIA_LLM_MODEL", "", "[policies.llm] model", "The Gatherer's model."),
-    ("GALAXIA_LLM_URL", "", "[policies.llm] api_base", "Where the Gatherer's LiteLLM calls go."),
+    ("GALAXIA_LLM_MODEL", "", "[context.model] model", "The Gatherer's model."),
+    ("GALAXIA_LLM_URL", "", "[context.model] api_base", "Where the Gatherer's LiteLLM calls go."),
     ("GALAXIA_LLM_KEY", "", "the variable key_env names", "The API key for those calls."),
     ("GALAXIA_GROUP", "", "", "The gatherer, for the Pi extension and the OpenCode plugin when run without "
                             "`ag`. Ignored under `ag`: use `--gatherer`."),
@@ -68,9 +67,9 @@ ENVIRONMENT = (
                                     "`\"path.ts:Export\"`."),
     ("GALAXIA_JOB", "", "set by the worker", "The job a worker runs (gatherer, job, id, properties), as JSON: each "
                                         "of its model calls' logs names it, for a platform to show."),
-    ("GALAXIA_AGENT", "", "set by the platform", "The actor `ag actors` asks as, where its harness does not say "
+    ("GALAXIA_AGENT", "", "set by the platform", "The actor `galaxia actors` asks as, where its harness does not say "
                                              "(CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID)."),
-    ("GALAXIA_PLATFORM", "", "set by the platform", "The platform `ag actors`, `ag apps`, `ag tasks` and `ag groups` "
+    ("GALAXIA_PLATFORM", "", "set by the platform", "The platform `galaxia actors`, `galaxia apps`, `galaxia tasks` and `galaxia groups` "
                                                 "ask: the one that runs the actor, else the one serving the home "
                                                 "(<home>/platform.json: galaxia/agents/context/platform.py)."),
 )

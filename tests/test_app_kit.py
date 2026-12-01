@@ -237,7 +237,7 @@ class PanelKitTest(unittest.TestCase):
 
 class SeparateTest(unittest.TestCase):
     def test_the_installer_imports_the_standard_library_the_interface_and_galaxia_app_only(self):
-        """ag's catalog of pollers finds apps with it (installer/finding.py), as `ag apps` and the server do: it
+        """ag's catalog of pollers finds apps with it (installer/finding.py), as `galaxia apps` and the server do: it
         imports nothing of any host."""
         root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "application_layer",
                             "installer")

@@ -5,11 +5,11 @@ pollers, its policy's options, its context sources. Read from the files by files
 
 Named as step 21's home move will name them, read from today's keys here (KEYS):
 
-    PolicyEntry      a policy the catalog names ([policies.available.<name>]): its class, by "module:Class" or `file`
+    PolicyEntry      a policy the catalog names ([context.policies.<name>]): its class, by "module:Class" or `file`
                      (in plugins/) or `module` with "Class", and its options (ag's PolicySpec)
     PollerEntry      a poller the catalog names ([pollers.available.<name>]): a name alone since step 20 (ag's
                      PollerSpec)
-    ModelSettings    the context model ([policies.llm], step 21's [context.model]): the model, where its calls go, the
+    ModelSettings    the context model ([context.model], step 21's [context.model]): the model, where its calls go, the
                      variable that holds its key, an LLM class of the user's own, whether prompts are logged, and the
                      keys offered to the LLM's constructor
     GroupSettings    a group's gatherer.toml (step 21's groups/<g>.toml): its policy, pollers, options and context
@@ -37,18 +37,20 @@ from .text import set_keys, toml_value
 #: Today's keys of the context's settings, by the names step 21's home move gives them (3.11): the one place they are
 #: mapped.
 KEYS = {
-    "context": "policies",                  # [context]          <- [policies]
-    "context.policy": "policies.default",   # its `policy`       <- [policies] default: a new group's policy
-    "context.model": "policies.llm",        # [context.model]    <- [policies.llm]: the context model
-    "context.policies": "policies.available",   # the policy catalog <- [policies.available.<name>]
-    "groups.pollers": "pollers.default",    # a new group's pollers (step 21: `context_sources`) <- [pollers] default
-    "pollers": "pollers.available",         # the poller catalog: names alone since step 20 <- [pollers.available]
+    "context": "context",                   # [context]
+    "context.policy": "context.policy",     # its `policy`: a new group's policy
+    "context.model": "context.model",       # [context.model]: the context model
+    "context.policies": "context.policies",     # the policy catalog: the user's own ([context.policies.<name>])
+    "groups.context_sources": "groups.context_sources",   # a new group's context sources
 }
+#: The policies that come with Galaxia, by name: no class path in the settings names them (3.11).
+BUILT_IN = {"proactive_context_manager": ("galaxia.agents.context.policies.proactive_context_manager",
+                                          "ProactiveContextManager")}
 #: The policy a group gets where [policies] names no default.
 DEFAULT_POLICY = "proactive_context_manager"
 #: Models of a coding agent's CLI, run on its login: CLIClient's (galaxia/agents/context/llm/cli_client.py).
 CLI_MODELS = ("claude-code", "codex")
-#: [policies.llm]'s own keys; any other is offered to the LLM's constructor.
+#: [context.model]'s own keys; any other is offered to the LLM's constructor.
 LLM_KEYS = ("model", "api_base", "key_env", "url", "class", "file", "module", "log_prompts")
 
 
@@ -94,7 +96,7 @@ class GroupSettings:
 
 @dataclass(frozen=True)
 class ModelSettings:
-    """The context model, [policies.llm] (module doc): `table` as written; its settings read of it as ag's home reads
+    """The context model, [context.model] (module doc): `table` as written; its settings read of it as ag's home reads
     them."""
     table: Dict[str, Any]
 
@@ -140,10 +142,12 @@ def section(cfg: Dict[str, Any], kind: str) -> Dict[str, Any]:
 
 
 def available(cfg: Dict[str, Any], kind: str) -> Dict[str, Any]:
-    """[<kind>.available]: the catalog."""
-    got: Any = section(cfg, kind).get("available") or {}
+    """[context.policies]: the catalog of the user's own policies (`kind` "policies"); none of pollers (step 21)."""
+    if kind != "policies":
+        return {}
+    got: Any = section(cfg, "context").get("policies") or {}
     if not isinstance(got, dict):
-        raise ConfigError(f"[{kind}.available] is not a table")
+        raise ConfigError("[context.policies] is not a table")
     return cast(Dict[str, Any], got)
 
 
@@ -161,50 +165,55 @@ def class_of(entry: Dict[str, Any], what: str) -> Tuple[Optional[str], Optional[
 
 
 def policies(cfg: Dict[str, Any]) -> Dict[str, PolicyEntry]:
-    """Every policy the catalog names ([policies.available]): nothing else is known -- the harness knows no policy of
-    its own."""
-    found: Dict[str, PolicyEntry] = {}
+    """Every policy there is: the built-in ones by name (BUILT_IN), and the user's own the catalog names
+    ([context.policies.<name>]: a file in plugins/ and its class, or "module:Class"), one of the same name in its
+    place."""
+    found: Dict[str, PolicyEntry] = {name: PolicyEntry(name, module=module, cls=cls)
+                                     for name, (module, cls) in BUILT_IN.items()}
     for name, entry in available(cfg, "policies").items():
         if not isinstance(entry, dict):
-            raise ConfigError(f"[policies.available.{name}] is not a table")
+            raise ConfigError(f"[context.policies.{name}] is not a table")
         table = cast(Dict[str, Any], entry)
         if "pollers" in table:
-            raise ConfigError(f"[policies.available.{name}] names pollers: a policy has none; "
-                              f"a gatherer's are [pollers] default, --poller, or its gatherer.toml")
-        file, module, cls = class_of(table, f"[policies.available.{name}]")
+            raise ConfigError(f"[context.policies.{name}] names pollers: a policy has none; "
+                              f"a group's context sources are [groups] context_sources, or its own file's")
+        if "class" not in table and name in BUILT_IN:   # a built-in one's options alone
+            module, cls = BUILT_IN[name]
+            found[name] = PolicyEntry(name, module=module, cls=cls, options=dict(table.get("options") or {}))
+            continue
+        file, module, cls = class_of(table, f"[context.policies.{name}]")
         found[name] = PolicyEntry(name, file=file, module=module, cls=cls, options=dict(table.get("options") or {}))
     return found
 
 
 def pollers(cfg: Dict[str, Any]) -> Dict[str, PollerEntry]:
-    """Every poller the catalog names ([pollers.available]): names alone since step 20 -- what a group's `pollers` may
-    list; nothing of them is loaded or built."""
-    found: Dict[str, PollerEntry] = {}
-    for name, entry in available(cfg, "pollers").items():
-        if not isinstance(entry, dict):
-            raise ConfigError(f"[pollers.available.{name}] is not a table")
-        table = cast(Dict[str, Any], entry)
-        found[name] = PollerEntry(name, file=table.get("file"), module=table.get("module"), cls=table.get("class"),
-                                  args=dict(table.get("args") or {}))
-    return found
+    """No poller since step 21: context sources took their place (a group's `context_sources`)."""
+    return {}
 
 
 def default_pollers(cfg: Dict[str, Any]) -> List[str]:
-    """[pollers] default: the pollers a new group gets, whatever its policy."""
-    names: Any = section(cfg, "pollers").get("default") or []
+    """[groups] context_sources: the context sources a new group has on (default: every first-party one on by its
+    `default`, where the file says none)."""
+    names: Any = section(cfg, "groups").get("context_sources")
+    if names is None:
+        return list(DEFAULT_SOURCES)
     if not isinstance(names, list) or not all(isinstance(n, str) for n in cast(List[Any], names)):
-        raise ConfigError("[pollers] default is not a list of poller names")
+        raise ConfigError("[groups] context_sources is not a list of context sources' names")
     return list(cast(List[str], names))
 
 
+#: The context sources a new group has on where [groups] says none: the file activity app's (apps/file_activity/).
+DEFAULT_SOURCES = ("file_activity",)
+
+
 def default_policy(cfg: Dict[str, Any]) -> str:
-    """[policies] default: the policy a new group gets."""
-    return str(section(cfg, "policies").get("default") or DEFAULT_POLICY)
+    """[context] policy: the policy a new group gets."""
+    return str(section(cfg, "context").get("policy") or DEFAULT_POLICY)
 
 
 def model(cfg: Dict[str, Any]) -> ModelSettings:
-    """[policies.llm], the context model."""
-    return ModelSettings(section(cfg, "policies").get("llm") or {})
+    """[context.model], the context model."""
+    return ModelSettings(section(cfg, "context").get("model") or {})
 
 
 # ---------------------------------------------------------------- ag's home's config.toml
@@ -222,9 +231,9 @@ def config_cached(path: str) -> files.Cached:
 
 
 def set_llm_keys(path: str, values: Dict[str, Optional[str]]) -> None:
-    """[policies.llm]'s keys set as `set_keys` takes them, the rest of the file kept: ConfigError where it would then not
+    """[context.model]'s keys set as `set_keys` takes them, the rest of the file kept: ConfigError where it would then not
     parse (and it is not written)."""
-    source = "\n".join(set_keys(files.lines(path), "policies.llm", values)) + "\n"
+    source = "\n".join(set_keys(files.lines(path), "context.model", values)) + "\n"
     problem = files.problem(source)
     if problem:
         raise ConfigError(f"{path}: not written, it would not parse: {problem}")
@@ -331,10 +340,11 @@ def group_is_file(folder: str) -> bool:
 
 
 def group_toml(cfg: GroupSettings) -> str:
-    lines = [f"# The gatherer {cfg.name}: its policy (fixed once it has been read), and its",
-             "# pollers (change them any time). Made from ~/.galaxia/config.toml.",
-             f"policy = {toml_value(cfg.policy)}", f"pollers = {toml_value(cfg.pollers)}", "", "[options]",
-             "# this gatherer's overrides of the policy's options"]
+    sources = cfg.context_sources if cfg.context_sources is not None else cfg.pollers
+    lines = [f"# The group {cfg.name}: its policy (fixed once it has been read), and its",
+             "# context sources (change them any time). Made from config.toml's [context] and [groups].",
+             f"policy = {toml_value(cfg.policy)}", f"context_sources = {toml_value(list(sources))}", "", "[options]",
+             "# this group's overrides of the policy's options"]
     lines += [f"{k} = {toml_value(v)}" for k, v in cfg.options.items()]
     return "\n".join(lines) + "\n"
 
@@ -351,4 +361,5 @@ def make_group_from(folder: str, made_folder: str, name: str, made: str) -> None
     source = files.text(files.group_file(folder))
     if source is None:
         raise FileNotFoundError(files.group_file(folder))
-    files.write(files.group_file(made_folder), source.replace(f"The gatherer {name}:", f"The gatherer {made}:", 1))
+    files.write(files.group_file(made_folder), source.replace(f"The group {name}:", f"The group {made}:", 1)
+                .replace(f"The gatherer {name}:", f"The group {made}:", 1))

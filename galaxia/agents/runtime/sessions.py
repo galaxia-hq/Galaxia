@@ -66,7 +66,7 @@ terminal has the session, and a message sent from any view is typed into it -- p
 until it is closed (`stop`) or exits. Unix only: it needs `pty` (TERMINALS).
 
 Which a message OPENS, when the session has no terminal open, is the home's config.toml's to say
-(`chat_mode`): `[platform] chat = "terminal"`, the default, opens its terminal, the message given as its
+(`chat_mode`): `[agents] chat = "terminal"`, the default, opens its terminal, the message given as its
 first prompt (after `--`, so it is never read as an option), so the session is always seen in its own UI;
 `chat = "headless"` sends it to the `-p` agent above. Either way, a turn the agent is running takes
 the message after it, in the agent.
@@ -335,7 +335,7 @@ def hold(group: str, session_id: str, pid: int, yields: bool) -> Optional[bool]:
 
 def available(environ: Optional[Dict[str, str]] = None) -> List[str]:
     """The harnesses a new session can run on here, of HARNESSES: those ag's config.toml has an entry for
-    ([cli.harnesses.<name>]; every one, before ag first wrote its [cli]) whose command is on the PATH --
+    ([harnesses.<name>]; every one, before ag first wrote its [cli]) whose command is on the PATH --
     the agent's, or the one the entry's own env sets."""
     sections = home_settings.listed(home.HOME, HARNESSES)
     if sections is None:                          # unreadable, or not TOML: ag runs none
@@ -360,7 +360,7 @@ def available(environ: Optional[Dict[str, str]] = None) -> List[str]:
 
 def chat_mode() -> str:
     """What a message opens for a session with no terminal open, of CHAT_MODES: the home's config.toml's
-    `[platform] chat`; "terminal" when it says none (or none of them), or cannot be read -- and always
+    `[agents] chat`; "terminal" when it says none (or none of them), or cannot be read -- and always
     "headless" where there are no terminals (TERMINALS)."""
     if not TERMINALS:
         return "headless"

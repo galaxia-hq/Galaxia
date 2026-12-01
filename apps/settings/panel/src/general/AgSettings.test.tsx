@@ -14,7 +14,7 @@ const SETTINGS: Settings = {
   exists: true,
   error: "",
   version: "v1",
-  text: '[policies.llm]\nmodel = ""\n',
+  text: '[context.model]\nmodel = ""\n',
   llm: { model: "", api_base: "", key_env: "" },
   env: {},
   policies: { available: ["proactive_context_manager", "pcm_small"], default: "proactive_context_manager" },

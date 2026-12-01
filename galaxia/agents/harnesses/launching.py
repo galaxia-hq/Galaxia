@@ -3,7 +3,7 @@
 
     launch(name, run, home)       the harness `name`'s class (the registry's `instance`: a built-in one by its name, a
                                   harness of the user's own by its `class`; the stub's launcher in its place where
-                                  GALAXIA_STUB_HARNESS is set), its settings ([cli.harnesses.<name>] over the class's defaults: `settings`),
+                                  GALAXIA_STUB_HARNESS is set), its settings ([harnesses.<name>] over the class's defaults: `settings`),
                                   what the group's policy takes checked against what its adaptor and the group's
                                   pollers send it (`contract_problems`), then the class's own launch -- its hook server
                                   started if none is listening, the command and environment for the run -- and the
@@ -91,7 +91,7 @@ def config_path(home: str) -> str:
 
 
 def entries(home: str) -> Optional[Dict[str, dict]]:
-    """[cli.harnesses] of the home's config.toml, {name: its section}, as the settings read it (agents.py's
+    """[harnesses] of the home's config.toml, {name: its section}, as the settings read it (agents.py's
     `harness_sections`); None where it has no [cli] yet (none written: every built-in harness with its defaults).
     LaunchError for a file that cannot be read as TOML."""
     try:
@@ -119,7 +119,7 @@ def check_entry(name: str, entry: Dict[str, Any], path: str = home_settings.CONF
             continue
         named = _named_file(str(entry[key]))
         there = os.path.exists(named) or os.path.exists(os.path.join(named[:-3], "__init__.py"))
-        raise LaunchError(f"{path}: [cli.harnesses.{name}] {key} = {entry[key]!r} names {named}, "
+        raise LaunchError(f"{path}: [harnesses.{name}] {key} = {entry[key]!r} names {named}, "
                           f"{'which is not read' if there else 'which does not exist'}: a harness's launcher and "
                           f"adaptor are its class's (galaxia/agents/harnesses/<harness>/), found by its name; take the "
                           f"key out (a harness of your own is named by `class = \"file.py:Class\"`)")
@@ -185,7 +185,7 @@ def settings(h: Harness, entry: Optional[Dict[str, Any]], name: str = "",
     check_entry(name or h.name, entry, path)
     out = HarnessSection(name or h.name, entry).over(h.defaults)
     if "env" in out and not isinstance(out["env"], dict):
-        raise LaunchError(f"{path}: [cli.harnesses.{name or h.name}] env is not a table")
+        raise LaunchError(f"{path}: [harnesses.{name or h.name}] env is not a table")
     return out
 
 
@@ -316,8 +316,8 @@ def contract_problems(adaptor: str, group: Optional[str], home: str, policy: Opt
                 mismatched.append(f"{source} does not set {', '.join(missing)}, which {name} requires")
     problems = problems + mismatched
     if problems:
-        where = {"default": "the pollers are [pollers] default: choose others with --poller (or --no-pollers), or change it",
-                 "gatherer": f"the pollers are the gatherer's: edit its gatherer.toml (`ag home show {group}`)",
+        where = {"default": "the pollers are [groups] context_sources: choose others with --poller (or --no-pollers), or change it",
+                 "gatherer": f"the pollers are the gatherer's: edit its gatherer.toml (`galaxia config show {group}`)",
                  "given": "the pollers are the ones --poller named"}.get(asked.get("pollers_from"), "")
         problems = [f"the policy {asked['policy']} does not take what this run would send it:",
                     *(f"  {p}" + ("" if p in mismatched else f"   (not among {asked['policy']}'s event types)")
@@ -411,7 +411,7 @@ def launch(name: str, run: Run, home: str, entry: Optional[Dict[str, Any]] = Non
     warnings: List[str] = []
     stand_in = getattr(h, "stand_in", False)              # the stub's: nothing real runs, nothing to check
     if not h.adaptor and not stand_in:
-        raise LaunchError(f"[cli.harnesses.{name}]: its class, {type(h).__name__}, names no adaptor")
+        raise LaunchError(f"[harnesses.{name}]: its class, {type(h).__name__}, names no adaptor")
     run.adaptor = resolve_adaptor(h.adaptor) if h.adaptor else ""
     if check and not stand_in:
         problems = contract_problems(run.adaptor, run.group, home, policy, pollers, no_pollers, warn=warnings.append)
@@ -421,11 +421,11 @@ def launch(name: str, run: Run, home: str, entry: Optional[Dict[str, Any]] = Non
     env["PYTHONPATH"] = with_pylib(env.get("PYTHONPATH"))
     if env.pop("GALAXIA_GROUP", None):
         # The harness's setup falls back on it; launched here, the group is the run's alone.
-        notes.append("GALAXIA_GROUP is ignored here (it is not passed on): use --gatherer, or [cli] gatherer")
+        notes.append("GALAXIA_GROUP is ignored here (it is not passed on): use --gatherer, or [start] group")
     run.env = env
     run.command = [os.path.expanduser(str(c)) for c in section["command"]]
     if not run.command:
-        raise LaunchError(f"[cli.harnesses.{name}] command is empty in {path}")
+        raise LaunchError(f"[harnesses.{name}] command is empty in {path}")
     out = h.launch(run, section, home)
     if not run.channel and out.session and run.group and h.picks_session_id:
         kept = paired_channel(home, run.group, out.session)     # a session a platform kept under its own id,
@@ -443,7 +443,7 @@ def launch(name: str, run: Run, home: str, entry: Optional[Dict[str, Any]] = Non
 
 
 def describe(name: str, home: str, entry: Optional[Dict[str, Any]] = None) -> List[str]:
-    """For `ag config`: a harness's class, settings and what they resolve to, a line each; a problem as its line."""
+    """For `galaxia config`: a harness's class, settings and what they resolve to, a line each; a problem as its line."""
     try:
         from .registry import instance
         h = instance(name, entry, home, stand_in=False)
@@ -477,7 +477,7 @@ def template_section(h: Harness) -> str:
         if isinstance(v, dict):
             return "{" + ", ".join(f"{k} = {value(x)}" for k, x in v.items()) + "}"
         return json.dumps(str(v))
-    lines = [f"[cli.harnesses.{h.name}]"]
+    lines = [f"[harnesses.{h.name}]"]
     for key, v in h.defaults.items():
         line = f"{key:<8} = {value(v)}"
         note = h.setting_notes.get(key)

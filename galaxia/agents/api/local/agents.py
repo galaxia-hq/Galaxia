@@ -7,7 +7,7 @@ Transitional calls (DESIGN.md's table), what today's routes and modules read unt
     sessions(), session(agent)         today's rows of the sessions started from the platform (stage 5)
     home_records(group, agents)        today's records of some agents of a group, as the home lists them (stage 4)
     put_away(agent, unused_since)      the platform's process for an agent left unused ended, kept to resume (stage 5)
-    actors_op(actor, op, body)         what an agent's `ag actors <op>` asks, done by coordination's actors.py, its reads by the view's actors.py -- but
+    actors_op(actor, op, body)         what an agent's `galaxia actors <op>` asks, done by coordination's actors.py, its reads by the view's actors.py -- but
                                        what the list's folders are, the application's (`folders`, `folder`, `move`,
                                        `save`, `unsave`, `alone`), which asks `reach` and `find` for its answers
 """
@@ -96,7 +96,7 @@ class AgentsCalls:
         whether to take its plan (the Server's `dialog`: codex's), the message is what to change instead ("No, stay in
         Plan mode", then the message). Refused while it waits on a question there, and while its terminal's message box
         cannot take it (its `box` in the details).
-        Today's code tells no agent who a message is from but coordination's own (`ag actors send`): a message with
+        Today's code tells no agent who a message is from but coordination's own (`galaxia actors send`): a message with
         a `sender` -- an app's, to an agent of its own (app_agents.py) -- is typed as the person's would be. It is never
         what to change of a plan: refused while the terminal asks anything, as its message box cannot take it then."""
         started = self.parts.sessions
@@ -206,7 +206,7 @@ class AgentsCalls:
         return self.parts.sessions.put_away(agent, unused_since)
 
     def actors_op(self, actor: str, op: str, body: Dict[str, Any]) -> Dict[str, Any]:
-        """What the agent `actor`'s `ag actors <op>` asked, `body` its options: coordination's answer (its reads the view's)."""
+        """What the agent `actor`'s `galaxia actors <op>` asked, `body` its options: coordination's answer (its reads the view's)."""
         coordination = self.parts.coordination
         if coordination is None:
             raise Refused("this platform runs no coordination")
@@ -246,6 +246,6 @@ class AgentsCalls:
                 return view_actors.reach_of(coordination, actor)
             if op == "find":
                 return view_actors.find(coordination, actor, text("ref"), bool(body.get("ownable")))
-            raise reaching.CoordinationError(f"no `ag actors {op}`: one of list, coordinators, show, who, send, "
+            raise reaching.CoordinationError(f"no `galaxia actors {op}`: one of list, coordinators, show, who, send, "
                                                  "new, when, watches, unwatch, save, unsave, folders, folder, move, "
                                                  "alone")

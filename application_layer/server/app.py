@@ -25,7 +25,7 @@ ROUTERS = (page.router, home.router, stream.router, agent.router, files.router, 
            terminal.router, ws.router,
            page_socket.router,                        # the page's own connection: the compositor's `galaxia`
            apps_api.router,                           # the apps' host (app_host.py)
-           app_catalog.router)                        # `ag apps`: installed, installing, uninstalling
+           app_catalog.router)                        # `galaxia apps`: installed, installing, uninstalling
 WEBSOCKETS = "wsproto" if importlib.util.find_spec("wsproto") else "none"   # without it, the page's streams are its own
                                                                            # connections (api/ws.py)
 WRITES = ("POST", "PUT", "PATCH", "DELETE")

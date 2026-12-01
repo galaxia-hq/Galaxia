@@ -277,7 +277,7 @@ class ActorsOpTest(AgentsBase):
         self.assertEqual(self.coordination.new.call_count, 1)
 
     def test_refused_as_coordination_refuses(self):
-        with self.assertRaisesRegex(Refused, "no `ag actors nope`"):
+        with self.assertRaisesRegex(Refused, "no `galaxia actors nope`"):
             self.api.actors_op("a1", "nope", {})
         with unittest.mock.patch.object(view_actors, "listed",
                                         side_effect=crew_reach.CoordinationError("no actor a1 in this platform's home")), \

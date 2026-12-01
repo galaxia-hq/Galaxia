@@ -224,9 +224,9 @@ class Harnesses(WithPlugins):
 
     def test_the_home_s_gatherer_commands_at_the_top(self):
         # the home runs as its own process, on the terminal: what it made and its exit codes show it ran
-        self.assertEqual(self.run_ag("new", "made", "--no-pollers")[0], 0)      # ag home new
+        self.assertEqual(self.run_ag("new", "made", "--no-pollers")[0], 0)      # galaxia config new
         self.assertTrue(os.path.exists(os.path.join(self.home, "groups", "made" + ".toml")))
-        self.assertEqual(self.run_ag("new", "made")[0], 1)                       # exists, as ag home new says
+        self.assertEqual(self.run_ag("new", "made")[0], 1)                       # exists, as galaxia config new says
         self.assertEqual((self.run_ag("gatherers")[0], self.run_ag("show", "made")[0]), (0, 0))
         self.assertIn("made", main.home_cli(["gatherers"], capture=True).stdout)
 

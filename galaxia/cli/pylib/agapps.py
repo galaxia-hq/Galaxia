@@ -1,5 +1,5 @@
 """agapps: the platform's apps, from an agent's own Python -- the same tools its harness gives it (MCP's `<app>_<tool>`)
-and `ag apps call` runs, called from a script, so it can loop over them and keep what it reads out of its context.
+and `galaxia apps call` runs, called from a script, so it can loop over them and keep what it reads out of its context.
 
     import agapps
     agapps.installed()                       # every app installed, and who may use it
@@ -7,7 +7,7 @@ and `ag apps call` runs, called from a script, so it can loop over them and keep
     agapps.about("<app>")                    # an app's instructions and its tools, with what each takes
     app = agapps.app("<app>")                # an app, by its name
     got = app.read(page="To dos")            # its tool `read`: <app>_read, with these arguments as keywords
-    agapps.tasks()                           # the platform's folders, tasks, actors and apps (`ag tasks`)
+    agapps.tasks()                           # the platform's folders, tasks, actors and apps (`galaxia tasks`)
     agapps.call("<app>_read", {"page": "To dos"})   # any tool, by its full name
 
 Every call goes to the platform that runs you, which checks it as it checks a tool call: you may use an app's instance

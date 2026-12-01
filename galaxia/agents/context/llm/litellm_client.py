@@ -63,7 +63,7 @@ class LiteLLMClient(LLM):
         started = time.time()
         usage, error, text = None, None, ""
         if not model:
-            error = "no model: set [policies.llm] model (or GALAXIA_LLM_MODEL), e.g. gemini/gemini-3.8-flash"
+            error = "no model: set [context.model] model (or GALAXIA_LLM_MODEL), e.g. gemini/gemini-3.8-flash"
             self._log(purpose, model, effort, usage, 0.0, error, text, system, prompt)
             return text
         try:

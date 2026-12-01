@@ -321,7 +321,7 @@ def merge(agents, gatherer: str, to: str, into: Optional[int], titles: Dict[str,
 
 
 def own(agents, gatherer: str, folder: int) -> dict:
-    """The folder `folder` of `gatherer` given a group of its own, where it is (the list's folder menu, `ag groups
+    """The folder `folder` of `gatherer` given a group of its own, where it is (the list's folder menu, `galaxia groups
     folder ... own`): `split` -- a new group named after it, its actors and folders in it, the rest of their tasks
     with them, `gatherer`'s settings -- then that group placed where the folder was (`place`). -> split's, with {in,
     folder}: where it is. FolderError: as `split`'s."""
@@ -334,7 +334,7 @@ def own(agents, gatherer: str, folder: int) -> dict:
 
 def above(agents, gatherer: str, titles: Dict[str, str]) -> dict:
     """The group `gatherer`, placed in a folder of another group, made part of that group again (its folder's menu,
-    `ag groups folder ... parent`): merged into it (`merge`), a folder of it where it was. -> merge's. FolderError:
+    `galaxia groups folder ... parent`): merged into it (`merge`), a folder of it where it was. -> merge's. FolderError:
     placed nowhere, an actor on its own (it joins by a move), or as `merge`'s."""
     p = places(agents).get(gatherer)
     if is_alone(gatherer):

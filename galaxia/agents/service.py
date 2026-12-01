@@ -36,7 +36,7 @@ through a module's global: each is given what it reads of the others (coordinati
 runtime what a coordinator agent is told, each read of the home the state follower and the application's titles).
 
 What it answers itself, of AgentAPI's: `start_watching` (it follows ag from its start: nothing more), `serve_at` (where
-the newest application that said so serves: where agents' `ag actors` reach it) and `shutdown` (refused: it stops as
+the newest application that said so serves: where agents' `galaxia actors` reach it) and `shutdown` (refused: it stops as
 above). And, of its own service "daemon": `leave`, the connection asking no longer counted, how many others are
 left answered (a platform that stops the daemon with it, as the tests' do, stops it only when none is); `version`,
 how far its `rings` have gone (the tests' `testing.version`).
@@ -422,7 +422,7 @@ class Daemon:
             return next((c for c in reversed(self.applications) if not c.link.closed.is_set()), None)
 
     def _platform_url(self) -> None:
-        """Where agents' `ag actors` reach the platform: the newest application's that said where it serves (none
+        """Where agents' `galaxia actors` reach the platform: the newest application's that said where it serves (none
         left: the last one's, where a platform started again would serve)."""
         with self.lock:
             urls = [c.url for c in self.applications if c.url]

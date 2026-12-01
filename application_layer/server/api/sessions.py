@@ -1,5 +1,5 @@
 """The agents started from the page: started, sent messages, stopped, discarded; a question its terminal asks
-answered; what actors' `ag actors` ask -- each through AgentAPI (galaxia/agents/api/local/agents.py, DESIGN.md's stage 2),
+answered; what actors' `galaxia actors` ask -- each through AgentAPI (galaxia/agents/api/local/agents.py, DESIGN.md's stage 2),
 answered as the page reads it: a session's row as the platform's table has it (`session`). A coordinator agent is
 started by the system tier's agents.coordinator alone (apps/organize.py's `coordinator`)."""
 
@@ -85,7 +85,7 @@ def answer_ask(agents: Agents, body: Body) -> Response:
 
 @router.post("/api/actors/{op:path}")
 def actors(srv: Parts, agents: Agents, op: str, body: Body) -> Response:
-    """{actor, ...}: what an actor's `ag actors <op>` asks (the agent layer's coordination; `actor`, its id) -> what it answers; an
+    """{actor, ...}: what an actor's `galaxia actors <op>` asks (the agent layer's coordination; `actor`, its id) -> what it answers; an
     error's text for the command to print (400).
 
     list {all?}, coordinators, show {ref}, who {path}, send {ref, text, with?} (with: the actors of a conflict, for

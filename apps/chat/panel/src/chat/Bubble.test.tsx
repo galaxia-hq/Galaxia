@@ -96,7 +96,7 @@ describe("Bubble", () => {
 
   it("names a coordinator agent after its folder: its own name, else the folder its message says it is over", () => {
     const text =
-      'Message from the coordinator agent over "paper/Figures" (answer it with: ag actors send ff-1 "..."):\n\nWait.';
+      'Message from the coordinator agent over "paper/Figures" (answer it with: galaxia actors send ff-1 "..."):\n\nWait.';
     const named: Actor = actorOf("ff-1", {
       role: "coordinator",
       over: "folder:3",
@@ -130,8 +130,8 @@ describe("Bubble", () => {
       "Started actor ffff0000",
     ]);
     expect(bubbles.map((b) => b.getAttribute("title"))).toEqual([
-      "Sent with `ag actors send`",
-      "Sent with `ag actors send`",
+      "Sent with `galaxia actors send`",
+      "Sent with `galaxia actors send`",
       "A new actor, started with this message",
     ]);
     expect(bubbles[0].className).toBe("fl-sent crew crew-fold");

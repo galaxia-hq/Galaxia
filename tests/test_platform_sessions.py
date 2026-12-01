@@ -237,7 +237,7 @@ class AgentTest(SessionsBase):
         self.s.send(sid, "hello")
         self.until(lambda: self.session(sid)["turns"] == 1)
         run, said = self.logged()
-        self.assertEqual(run["argv"][:3], ["--gatherer", "g", "claude"])
+        self.assertEqual(run["argv"][:3], ["--group", "g", "claude"])
         for flag, value in (("--session-id", sid), ("--permission-mode", "acceptEdits"), ("--input-format", "stream-json"),
                             ("--output-format", "stream-json"), ("--permission-prompts", "none")):
             self.assertEqual(run["argv"][run["argv"].index(flag) + 1], value)
@@ -287,7 +287,7 @@ class AgentTest(SessionsBase):
         self.assertIsNone(self.session(sid)["last_error"])
         self.s.send(sid, "two")
         self.until(lambda: self.session(sid)["turns"] == 2)
-        runs = [x["argv"] for x in self.logged() if "argv" in x and x["argv"][:1] == ["--gatherer"]]
+        runs = [x["argv"] for x in self.logged() if "argv" in x and x["argv"][:1] == ["--group"]]
         self.assertEqual(len(runs), 2)
         self.assertEqual(runs[1][runs[1].index("--resume") + 1], sid)
 
@@ -317,7 +317,7 @@ class AgentTest(SessionsBase):
         os.environ["FAKE_AG_DELAY"] = "0"
         self.s.send(sid, "three")
         self.until(lambda: self.session(sid)["turns"] == 1)
-        runs = [x["argv"] for x in self.logged() if "argv" in x and x["argv"][:1] == ["--gatherer"]]
+        runs = [x["argv"] for x in self.logged() if "argv" in x and x["argv"][:1] == ["--group"]]
         self.assertEqual(runs[1][runs[1].index("--session-id") + 1], sid)
 
     def test_one_agent_takes_every_turn_and_a_message_waits_for_the_turn(self):
@@ -435,7 +435,7 @@ class TerminalTest(SessionsBase):
         self.assertIn("fake terminal 100x30 tty=True term=xterm-256color alt=1", self.screen(sid))     # Claude Code's classic screen
         run = self.logged()[0]
         self.assertNotIn("-p", run["argv"])
-        self.assertEqual(run["argv"][:3], ["--gatherer", "g", "claude"])   # its class's launch: notes in its log, not its screen
+        self.assertEqual(run["argv"][:3], ["--group", "g", "claude"])   # its class's launch: notes in its log, not its screen
         self.assertEqual(run["argv"][-2:], ["--session-id", sid])
         self.assertEqual(os.path.realpath(run["cwd"]), os.path.realpath(self.work))   # macOS: /var is /private/var
         self.assertEqual(self.session(sid)["status"], "terminal")
@@ -826,7 +826,7 @@ class ChatTerminalTest(SessionsBase):
         self.until(lambda: "fake terminal" in self.screen(sid))
         self.assertIn("fake terminal 90x25 tty=True term=xterm-256color alt=None", self.screen(sid))
         [argv] = self.argvs()
-        self.assertEqual(argv[:3], ["--gatherer", "g", "claude"])
+        self.assertEqual(argv[:3], ["--group", "g", "claude"])
         self.assertEqual(argv[-4:], ["--session-id", sid, "--", "-p is not an option\nhere"])   # after --: the prompt
         self.assertIsNone(self.agent(sid))                             # no agent with no screen
         with open(sessions.log_path(sid)) as fh:
@@ -858,7 +858,7 @@ class ChatTerminalTest(SessionsBase):
         self.s.terminal(sid)
         self.until(lambda: len(self.argvs()) == 2)
         self.assertEqual(trusted(), {"hasTrustDialogAccepted": True})
-        self.assertEqual(self.argvs()[1][:3], ["--gatherer", "g", "claude"])   # nothing added to its command
+        self.assertEqual(self.argvs()[1][:3], ["--group", "g", "claude"])   # nothing added to its command
         os.remove(settings)                                              # it could not: started all the same, and said
         self.s.stop(sid)
         self.s.terminal(sid)
@@ -1568,7 +1568,7 @@ class EndpointTest(SessionsBase):
         self.assertIn("auto", home["permission_modes"])
 
     def test_groups_are_read_and_changed_by_name_through_the_api(self):
-        code, got = self.post("/api/groups/manage", {"op": "list"})                  # `ag groups`
+        code, got = self.post("/api/groups/manage", {"op": "list"})                  # `galaxia groups`
         self.assertEqual((code, got["said"][0], got["done"]), (200, "Groups: each shares context within itself only.", False))
         for body in ({"gatherer": "g", "to": "h", "do": "place"}, {"gatherer": "g", "folder": 1, "do": "own"},
                      {"gatherer": "g", "do": "above"}):                             # a database per gatherer: refused

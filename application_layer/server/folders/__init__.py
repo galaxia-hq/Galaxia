@@ -12,9 +12,9 @@ after every change.
     coordinators.py  which coordinator agent is over which node, starting one, and the scopes set (`follow`)
     groups.py        changes of groups as the list makes them: AgentAPI's moves, merges and splits, the folders after
     calls.py         the Sidebar's organize calls (the system tier's groups.*, folders.*) and their routes
-    actors.py        what `ag actors folders | folder | move | save | unsave | alone` asks, and the folders in the answers
+    actors.py        what `galaxia actors folders | folder | move | save | unsave | alone` asks, and the folders in the answers
                      of the rest; platform_ls
-    manage.py        what `ag groups` asks
+    manage.py        what `galaxia groups` asks
     home.py          the folders' part of the home the page reads
 
 Every change is made whole (`changing`): a home read that overlapped one reads again (server.py's `read_home`, by

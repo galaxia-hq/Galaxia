@@ -2,7 +2,7 @@
 started; and `WorkerJobs`, the `galaxia.agents.context.interface.Jobs` a policy is given to start
 one without knowing how.
 
-    python3 -m galaxia.agents.context.worker.jobs --factory MODULE:CALLABLE --gatherer S \\
+    python3 -m galaxia.agents.context.worker.jobs --factory MODULE:CALLABLE --group S \\
         --job NAME --id N [--properties JSON] [--path DIR ...]
 
 A read must return quickly, but analysing a long history takes minutes of
@@ -47,7 +47,7 @@ def command(gatherer_id: str, properties: Optional[Dict[str, Any]], job: str, jo
     `properties`, getting the policy from `factory` ("module:callable"),
     with each of `paths` on sys.path."""
     cmd = [sys.executable, "-m", "galaxia.agents.context.worker.jobs",
-           "--factory", factory, "--gatherer", gatherer_id, "--job", job, "--id", str(job_id)]
+           "--factory", factory, "--group", gatherer_id, "--job", job, "--id", str(job_id)]
     if properties:
         cmd += ["--properties", json.dumps(properties)]
     for path in paths:
@@ -96,7 +96,7 @@ def unwrap(manager):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python3 -m galaxia.agents.context.worker.jobs")
     ap.add_argument("--factory", required=True)
-    ap.add_argument("--gatherer", required=True)
+    ap.add_argument("--group", dest="gatherer", required=True)
     ap.add_argument("--job", required=True, help="the policy method to run")
     ap.add_argument("--id", type=int, required=True, help="what it runs on: a build id, or a row id")
     ap.add_argument("--properties", type=json.loads, default={}, help="the job's properties, as a JSON object")

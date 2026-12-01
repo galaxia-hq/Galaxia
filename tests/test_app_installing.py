@@ -163,7 +163,7 @@ class FromGitTest(InstallingBase):
     def test_an_app_of_the_index_is_staged_by_its_name(self):
         with open(self.index, "w") as fh:
             fh.write(f'[[apps]]\nname = "pager"\nlabel = "Pager"\nsource = "{self.url}"\n')
-        st = installing.stage(self.home, "pager")                              # `ag apps install pager`
+        st = installing.stage(self.home, "pager")                              # `galaxia apps install pager`
         self.assertEqual((st.manifest.name, st.source["source"]), ("pager", self.url))
 
     def test_what_counts_as_a_git_url(self):

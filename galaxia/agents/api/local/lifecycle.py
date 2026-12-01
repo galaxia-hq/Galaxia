@@ -7,7 +7,7 @@ pages are sent patches (stage 6). Each answers what JSON holds: nothing live -- 
     start_watching()         ag followed: its notifications, the fallback check, an older group's tables, `state`
                              (galaxia/agents/state/follow.py: what the home's statuses are read from), the first read
                              -- the parts made and started by the agent service (service.py's `start_watching`)
-    serve_at(url)            where agents' `ag actors` reach the platform
+    serve_at(url)            where agents' `galaxia actors` reach the platform
     listening()              how the home's changes are known, as the platform says when it starts
     shutdown()               everything of the agent side stopped, its feeds ended (service.py's `shutdown`)
     home_agents(app_record_types)

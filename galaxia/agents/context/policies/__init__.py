@@ -24,5 +24,5 @@ the event types it works from, grouped, resolved to the group's ids.
 
 To add a policy, add a package (here, or anywhere importable) with a
 galaxia.agents.context.interface.Policy subclass, and name it in the catalog of config.toml:
-`[policies.available.<name>] class = "module:Class"`.
+`[context.policies.<name>] class = "module:Class"`.
 """

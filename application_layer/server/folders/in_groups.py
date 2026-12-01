@@ -9,11 +9,11 @@ The tree, as `of(group)` and `stored()` give it -- {folders: [{id, parent, name,
     id          its number (never used again)
     parent      the folder it is in; None: the group's top level
     name        unique among the folders beside it, whatever its case; never holding "/", which joins a folder's
-                name to those it is in into its PATH (`Harnesses/Codex`), as `ag actors` names a folder
+                name to those it is in into its PATH (`Harnesses/Codex`), as `galaxia actors` names a folder
     closed      when it was CLOSED (ISO, UTC; None: open) -- by `close`, with every folder in it, at once
     filed       each actor in a folder (none: at its group's top), by the channel it was filed as: its own, or the id
                 the platform started it under (a Codex session's from before `ag --channel`, renamed to its
-                thread's) -- the page and `ag actors` find it by either, as they find saved.py's bookmark
+                thread's) -- the page and `galaxia actors` find it by either, as they find saved.py's bookmark
 
 A change is made on a connection holding the tree as tables (kept.py's `change_in_group`: `folders`, `filed`), in one
 transaction. Saving an actor (saved.py's bookmark) is apart from this: saved or not, an actor is in its folder; a saved
@@ -301,7 +301,7 @@ def close(group: str, fid: int, agents, home: dict, saved, overs: Dict[str, str]
     return left
 
 
-# ---- folders by path, as `ag actors` names them
+# ---- folders by path, as `galaxia actors` names them
 
 def path(tree: dict, fid: Optional[int]) -> Optional[str]:
     """The folder `fid`'s path in `of()`'s `tree` (`Harnesses/Codex`); None for none, or no such folder."""

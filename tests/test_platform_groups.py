@@ -794,7 +794,7 @@ class GroupsTest(unittest.TestCase):
 
 
 class GroupAdminTest(unittest.TestCase):
-    """`ag groups` (group_admin.py): groups `a` (c1, c3) and `b` (c2), changed by name, each change said first --
+    """`galaxia groups` (group_admin.py): groups `a` (c1, c3) and `b` (c2), changed by name, each change said first --
     GroupsTest's home, without its tests."""
 
     setUp, insert, members, made = GroupsTest.setUp, GroupsTest.insert, GroupsTest.members, GroupsTest.made

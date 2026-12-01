@@ -22,8 +22,8 @@ PLATFORM = os.path.join(ROOT, "application_layer", "server")
 #: Where stage 3 moved part of the platform's code: the agent layer's packages, and the home's kit both layers use.
 MOVED_TO = ("galaxia/agents/state", "galaxia/agents/runtime", "galaxia/agents/coordination", "galaxia/agents/store",
             "galaxia/agents/view")
-#: Galaxia's commands an agent runs, in ag (ag/: a dependency in steps 14-15, back in since step 16): `ag actors`,
-#: `ag apps`, and agapps.
+#: Galaxia's commands an agent runs, in ag (ag/: a dependency in steps 14-15, back in since step 16): `galaxia actors`,
+#: `galaxia apps`, and agapps.
 CLI = ("galaxia/cli/actors.py", "galaxia/cli/apps.py", "galaxia/cli/pylib/agapps.py")
 #: What agents are told by the host: the coordinator agent's instructions, and the guide every actor is given (ag's).
 TOLD = ("galaxia/agents/coordination/coordinator.md", "galaxia/agents/context/policies/proactive_context_manager/core/prompts.py")
@@ -139,7 +139,7 @@ def page_files() -> list:
     return out
 
 
-#: What agents are told that names an app: an app's flag of `ag actors new`, or its label.
+#: What agents are told that names an app: an app's flag of `galaxia actors new`, or its label.
 _TOLD_NAMED = re.compile(r"--(?:%s)\b|\b(?:DocWriter|LaTeX [Ee]ditor|Paper news|the Editor|Notes app|Files app|Slack)\b"
                          % "|".join(APPS))
 
@@ -161,8 +161,8 @@ class OnlyTheAppsNameAnAppTest(unittest.TestCase):
     def test_galaxia_s_commands_name_no_app(self):
         found = [f"{name}:{line}: {what}" for name in CLI for line, what, text in python_names(os.path.join(ROOT, name))
                  if not _allowed(name, text)]
-        self.assertEqual(found, [], "an app named in a command of Galaxia's: `ag actors new --<app>` for any app that "
-                                    "offers an agent, `ag apps call <app>_<tool>` for its tools")
+        self.assertEqual(found, [], "an app named in a command of Galaxia's: `galaxia actors new --<app>` for any app that "
+                                    "offers an agent, `galaxia apps call <app>_<tool>` for its tools")
 
     def test_the_page_and_the_desktop_app_name_no_app(self):
         found = [f"{name}:{line}: {what}" for name in page_files() for line, what, text in ts_names(os.path.join(ROOT, name))]

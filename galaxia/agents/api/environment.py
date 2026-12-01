@@ -2,7 +2,7 @@
 starts a process of its own from inside an agent's shell (`galaxia restart`), to leave out.
 
     ACTOR_VAR, PLATFORM_VAR    who the agent is (the id the agent layer started it under) and where the platform that
-                                delivers its messages listens: set in every agent's (`ag actors` and `agapps` read them)
+                                delivers its messages listens: set in every agent's (`galaxia actors` and `agapps` read them)
     without_agent(environ)      an environment less what ties it to an agent
 
 Standard library only, but for `without_agent`, which asks the runtime.

@@ -1,4 +1,4 @@
-"""What `ag groups` asks of the platform (POST /api/groups/manage, galaxia/cli/groups.py): the home's groups read, and
+"""What `galaxia groups` asks of the platform (POST /api/groups/manage, galaxia/cli/groups.py): the home's groups read, and
 changed by name, with the rules of the list's own drags and switches (folders/groups.py, the Notes design "Groups:
 folders, defaults and Manage groups"): the platform's, as the list's folders are. A folder takes its parent's group or has its own; an actor has its folder's group or is
 on its own. Each change is said first, in words -- who starts and stops sharing context with whom -- then done, unless
@@ -26,7 +26,7 @@ The groups and their agents are read through AgentAPI (`home_agents`), and chang
 the groups' titles are the platform's own (titles.py). A change done sets the coordinator agents' scopes after it
 (coordinators.py's `follow`), and rings every open page's list.
 
-    answer(agents, body, ring)               the answer to one `ag groups` command; FolderError, said as its error"""
+    answer(agents, body, ring)               the answer to one `galaxia groups` command; FolderError, said as its error"""
 
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -109,7 +109,7 @@ class _Home:
         found = [n for n in names if n == ref] or [n for n in names if n.lower() == ref.lower()] or \
             [n for n in names if self.title(n).lower() == ref.lower()]
         if not found:
-            raise GroupError(f"no group {ref!r}: `ag groups` lists them")
+            raise GroupError(f"no group {ref!r}: `galaxia groups` lists them")
         if len(found) > 1:
             raise GroupError(f"{ref!r} names several groups: {', '.join(found)}")
         return found[0]
@@ -278,7 +278,7 @@ def actor(h: _Home, ref: str, to: str, dry_run: bool) -> dict:
     p = h.places.get(group)
     if p is None:
         raise GroupError(f"{who} is at the list's top, in no folder: drag it into a folder, or move it into a group "
-                         "(`ag actors move ... --group`)")
+                         "(`galaxia actors move ... --group`)")
     said = [f"{who} joins {h.title(p['in'])} ({_plural(len(h.actors(p['in'])), 'actor')}), its folder's group: it shares "
             "context with them from then on, and rebuilds its context at its next call."]
     if dry_run:
@@ -320,7 +320,7 @@ def rename(h: _Home, ref: str, title: str, dry_run: bool) -> dict:
 
 
 def manage(agents, body: dict) -> dict:
-    """The answer to one `ag groups` command (module doc)."""
+    """The answer to one `galaxia groups` command (module doc)."""
     op, dry = str(body.get("op") or "list"), bool(body.get("dry_run"))
     h = _Home(agents)
     if op == "list":

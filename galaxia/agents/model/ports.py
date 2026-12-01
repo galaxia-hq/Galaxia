@@ -38,10 +38,10 @@ from .plain import Base, new_dict, new_list
 @dataclass(frozen=True)
 class App(Base):
     """An app the application runs."""
-    name: str                   # what an agent's role and `ag actors new --<name>` call it
+    name: str                   # what an agent's role and `galaxia actors new --<name>` call it
     label: str                  # what the user calls it (its manifest's label)
-    starts_agent: bool          # it starts an agent of its own: one `ag actors new --<name>` may ask for
-    about: str = ""             # what it is, in its own words (its manifest's description): `ag actors apps`
+    starts_agent: bool          # it starts an agent of its own: one `galaxia actors new --<name>` may ask for
+    about: str = ""             # what it is, in its own words (its manifest's description): `galaxia actors apps`
 
 
 @dataclass(frozen=True)
@@ -119,7 +119,7 @@ class Application(Protocol):
         ...
 
     def give_title(self, group: str, title: str) -> None:
-        """The group called `title` by the user from now on, as an agent's `ag groups rename` asks ("" takes it back)."""
+        """The group called `title` by the user from now on, as an agent's `galaxia groups rename` asks ("" takes it back)."""
         ...
 
     def saved(self, group: str) -> Dict[str, str]:

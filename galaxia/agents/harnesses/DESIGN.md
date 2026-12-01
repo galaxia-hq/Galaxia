@@ -94,7 +94,7 @@ class Harness(ABC):
 
 `command` is the harness's own options for a session in a terminal (after `ag ... <name>`), `trust` what makes it start
 in a folder without first asking there whether to trust it (Codex: an option for the run; Claude Code: its settings
-file's entry, written under its own lock; the platform's `[platform] trust_folders = false` leaves them asking),
+file's entry, written under its own lock; the platform's `[agents] trust_folders = false` leaves them asking),
 `models` the models it
 lists (Codex's catalog), and `answer_keys` / `answer_expected` / `answer_summary` how a question or plan it asks in its
 terminal is answered by keys, what it then records, and the answer in a line -- each harness's dialogs described beside
@@ -261,7 +261,7 @@ in making_ag both readings agreed, but for 15 ToolSearch results, which touch no
 | `chat_sent` | text | `data.typed`: pending (`chat`) until a message of its words is queued, sent or stored, at most 60 s -- not a "/" command, which the harness runs itself; the page that sent it shows it pending until the harness has it |
 | `answer_given` | call, summary, expect | `data._with_started`: the answer and whether it was recorded, past a restart |
 | `terminal_input` | | `sessions.answer`'s check that nothing was typed since a question was asked: one per burst of keys (2 s quiet) |
-| `actor_message` | kind, to, to_name, text | `files.files`' `sent`: a message the actor sent another of its gatherer (`ag actors send`; `new`, a new actor started with it), shown in its turn in Chat; the receiver has it as a message of its conversation, in its envelope (coordination.py) |
+| `actor_message` | kind, to, to_name, text | `files.files`' `sent`: a message the actor sent another of its gatherer (`galaxia actors send`; `new`, a new actor started with it), shown in its turn in Chat; the receiver has it as a message of its conversation, in its envelope (coordination.py) |
 
 **After merging:** the hook servers must restart (`ag stop`, then any session's next run) for a session's record to
 be followed. Until then the platform sees no facts for it -- no queued messages, questions settled in the terminal,

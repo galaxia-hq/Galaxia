@@ -13,7 +13,7 @@ top of Galaxia's home (application_layer/server/galaxia_home.py: the layout), an
     reading()        this process told ag it reads the home's databases, as a platform does: never opening them as ag
                      does, so that moving one to a newer layout does not wait for it (ag's migrate.reader)
     serving(url)     this process named the platform serving ag's home, at `url`, where ag finds it (ag's platform.py:
-                     <ag home>/platform.json -- `ag actors`, agapps outside an agent, `ag home merge`'s check)
+                     <ag home>/platform.json -- `galaxia actors`, agapps outside an agent, `ag home merge`'s check)
     stopped(url)     that taken back, as the platform stops
 """
 

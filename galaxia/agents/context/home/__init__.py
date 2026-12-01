@@ -1,60 +1,41 @@
-"""The context manager's home, `~/.galaxia` (GALAXIA_HOME moves it): every policy and
-poller it knows, and each group's choice of them.
+"""The context manager's home: Galaxia's (GALAXIA_HOME, else ~/.galaxia) -- every policy it knows, and each group's
+choice of one.
 
-    ~/.galaxia/config.toml               this home's settings: [policies] and [pollers] (used
-                                    here: the catalog, the default policy, the LLM the
-                                    policies call) and [cli] (ag's; ignored here) -- this
-                                    file and each gatherer.toml read, parsed and written by
-                                    the settings alone (galaxia/agents/context/settings/)
-    ~/.galaxia/plugins/                  your Python files, with your policies and pollers
-    ~/.galaxia/gatherers/<name>/             one directory per group:
-        gatherer.toml                       its policy, that policy's options, its pollers
-        context.db                      its database
-    ~/.galaxia/logs/                     every log: gatherers/<name>/server.log (what each request
-                                    came to), worker.log, the servers' output, llm/
-    ~/.galaxia/hook_server/              ag's (the command line's): the hook servers it started
+    <home>/config.toml              the home's settings: [context] (the policy a new group gets, the context model the
+                                    policies call, the user's own policies), [groups] (a new group's context sources),
+                                    and the agent layer's own ([start], [harnesses], [agents]) -- this file and each
+                                    group's read, parsed and written by the settings alone
+                                    (galaxia/agents/context/settings/)
+    <home>/plugins/                 your Python files, with your policies
+    <home>/groups/<name>.toml       a group's settings: its policy, that policy's options, its context sources
+    <home>/log.db, agents/context.db  the log (every group's events) and the context side's own tables
+    <home>/agents/logs/             the context side's logs: groups/<name>/server.log (what each request came to),
+                                    worker.log, the hook servers', llm/ (the context model's calls)
 
-The CATALOG (`config.toml`, made on first use with the policies and pollers
-this clone ships) names each policy and poller available:
+The POLICIES: the built-in ones by name (proactive_context_manager), and the user's own the settings name:
 
-    [policies]
-    default = "proactive_context_manager"   the policy a new group gets
-    [policies.llm]                      the LLM the policies call: model ("provider/model"
-                                        through LiteLLM, or claude-code/<model>, codex/<model>
-                                        on that CLI's login), api_base, key_env, class;
-                                        log_prompts (keep each call's system text and prompt)
+    [context]
+    policy = "proactive_context_manager"   the policy a new group gets
+    [context.model]                     the LLM the policies call: model ("provider/model" through LiteLLM, or
+                                        claude-code/<model>, codex/<model> on that CLI's login), api_base, key_env,
+                                        class; log_prompts (keep each call's system text and prompt)
+    [context.policies.mine]             your own: a class (or factory) in plugins/, built with whichever of
+    file = "mine.py"                    format=, llm=, options=, tokenizer=, jobs= it takes -- or any importable
+    class = "MyPolicy"                  "module:Class"; the same class with other options is a variant
+    [groups]
+    context_sources = ["file_activity"]   the context sources a new group has on
 
-    [policies.available.proactive_context_manager]   a policy: its class, "module:Class"
-    class = "galaxia.agents.context.policies.proactive_context_manager:ProactiveContextManager"
-    options = {}                        (galaxia.agents.context.policies' own, or any importable one; another
-                                        entry naming the same class, with other options, is a variant)
-
-    [policies.available.mine]           your own: a class (or factory) in plugins/, built with
-    file = "mine.py"                    whichever of format=, llm=, options=, tokenizer=, jobs=
-    class = "MyPolicy"                  it takes -- the harness knows no policy but by the catalog
-
-    [pollers]
-    default = ["file_changes"]          the pollers a new group gets -- names alone since step 20: a group
-                                        that lists any has the context sources on by default (the file activity
-                                        app's files_changed, which took the file poller's place); none, none
-                                        (galaxia/agents/context/sources/found.py). Nothing is built of them; step 21
-                                        makes them `context_sources`
-
-    [pollers.available.file_changes]    a name the catalog knows (its class, kept as it was written, never loaded)
-
-A GATHERER's `gatherer.toml` is made the first time the group is seen,
-from `[policies] default` and `[pollers] default`, and read from then on:
+A GROUP's file is made the first time the group is seen, from `[context] policy` and `[groups] context_sources`, and
+read from then on:
 
     policy = "proactive_context_manager"
-    pollers = ["file_changes"]
+    context_sources = ["file_activity"]
     [options]                           this group's overrides of the policy's options
 
-Its pollers may be changed at any time (the file is re-read when it
-changes). Its policy may not change, once the group has been read with another:
-a different policy is a different contract and different tables in the
-same database, so that is refused -- start a new group.
+Its context sources may be changed at any time (the file is re-read when it changes). Its policy may not change, once
+the group has been read with another: a different policy is a different contract and different tables, so that is
+refused -- start a new group.
 """
-
 import importlib
 import importlib.util
 import inspect
@@ -71,82 +52,55 @@ from ..store import paths
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-TEMPLATE = '''# This home's settings, by who reads them:
-#   [policies], [pollers]   the context manager: which policies and pollers are
-#                           available, the policy a new gatherer gets, the LLM
-#                           the policies call
-#   [cli]                   ag, the command line: how it launches each harness
-#                           (added by ag the first time it runs)
-#   [platform]             a platform that runs on this home, if any: its own
-#                           settings, as its documentation says (ag reads none)
+TEMPLATE = '''# This home's settings, by who reads them (Galaxia's agent layer, galaxia/agents/context/settings/):
+#   [context]               the context manager: the policy a new group gets, the context model the
+#                           policies call, the user's own policies
+#   [groups]                what a new group gets besides its policy: its context sources
+#   [start], [harnesses]    how Galaxia starts each harness (added the first time `galaxia` runs)
+#   [agents]                how the agent layer runs agents: folders trusted, what a message opens
 #
-# The policies and pollers below are a CATALOG -- what is AVAILABLE, not what
-# runs. What a gatherer runs is its own gatherers/<name>/gatherer.toml, made when
-# the gatherer is first seen:
-#   - its policy: `ag --gatherer NAME --policy P` (or `ag home new NAME
-#     --policy P`), else [policies] default -- fixed once the gatherer has been
-#     read with it;
-#   - its pollers: `--poller X ...`, else [pollers] default -- edit
-#     gatherer.toml to change them at any time.
-# Policies and pollers are chosen apart and know nothing of each other: any
-# pair runs so long as every event type the pollers output is one of the
-# policy's (ag refuses a run otherwise).
-# `ag home list` shows the catalog as it resolves; `ag home show NAME` a gatherer.
+# What a group runs is its own groups/<name>.toml, made when the group is first seen: its policy
+# (`galaxia <harness> --group NAME --policy P`, else [context] policy -- fixed once the group has been
+# read with it) and its context sources (else [groups] context_sources -- edit its file to change them).
+# The built-in policies are named, never a class path: proactive_context_manager.
+# `galaxia config list` shows the policies as they resolve; `galaxia config show NAME` a group.
 
-# ================================================================ policies
+# ================================================================ context
 
-[policies]
-default = "proactive_context_manager"   # the policy a new gatherer gets when none is named
+[context]
+policy = "proactive_context_manager"    # the policy a new group gets when none is named
 
-# The LLM the policies call. `model` is a coding agent on its own login,
+# The model the policies call. `model` is a coding agent on its own login,
 # claude-code/<model> or codex/<model>, or any other "provider/model" through LiteLLM,
 # e.g. "gemini/gemini-3.8-flash". `api_base` and `key_env` are for LiteLLM only; without
 # `key_env`, the key is the provider's own variable, e.g. GEMINI_API_KEY.
-[policies.llm]
+[context.model]
 model = ""                              # required: no default (GALAXIA_LLM_MODEL)
 # api_base = "http://127.0.0.1:4011/v1" # a LiteLLM proxy, or any OpenAI-compatible endpoint (GALAXIA_LLM_URL)
 # key_env = "LITELLM_KEY"               # the variable holding the key (GALAXIA_LLM_KEY)
 
-# ---------------------------------------------------------------- available policies
-# Every policy a gatherer may run.
-
+# ---------------------------------------------------------------- your own policies
 # Earlier history as sections, built in the background; file-change notices; the user's
-# requests to the other channels, shown during a task.
-[policies.available.proactive_context_manager]
-class = "galaxia.agents.context.policies.proactive_context_manager:ProactiveContextManager"
-
-# A variant: the same class, other options. Its budgets must add up to less than its
+# requests to the other channels, shown during a task: proactive_context_manager, built in.
+#
+# A variant: the built-in policy with other options. Its budgets must add up to less than its
 # max_context_tokens; the rest is headroom before the next build.
-# [policies.available.pcm_small]
+# [context.policies.pcm_small]
 # class = "galaxia.agents.context.policies.proactive_context_manager:ProactiveContextManager"
-# [policies.available.pcm_small.options]
+# [context.policies.pcm_small.options]
 # max_context_tokens = 100000
-# all_task_tokens = 30000
-# parallel_index_tokens = 15000
-# keep_temporal_relevant_tokens = 7500
-# keep_task_relevant_tokens = 7500
-# keep_previous_task_tokens = 7500
-# keep_so_far_tokens = 7500
-# keep_pinned_tokens = 5000
-
+#
 # Your own: a Policy subclass (or a factory) in plugins/mine.py, built with whichever of
-# format=, llm=, options= it takes.
-# [policies.available.mine]
+# format=, llm=, options=, tokenizer=, jobs= it takes -- or any importable "module:Class".
+# [context.policies.mine]
 # file = "mine.py"
 # class = "MyPolicy"
 # options = {}
 
-# ================================================================ pollers
+# ================================================================ groups
 
-[pollers]
-default = ["file_changes"]              # the pollers a new gatherer gets, whatever its policy
-
-# ---------------------------------------------------------------- available pollers
-# Every poller a gatherer may list: where its events come from outside the conversation.
-
-# The files a conversation names that changed on disk, as environment_update events: since step 20 the file activity
-# app's context source (files_changed), on in every gatherer whose `pollers` lists any -- a name, nothing is built.
-[pollers.available.file_changes]
+[groups]
+context_sources = ["file_activity"]     # the context sources a new group has on
 '''
 
 
@@ -169,9 +123,9 @@ write_whole = settings_files.write_whole
 
 #: Models of a coding agent's CLI, run on its login: CLIClient's (galaxia/agents/context/llm/cli_client.py).
 CLI_MODELS = settings.CLI_MODELS
-#: [policies.llm]'s own keys; any other is offered to the LLM's constructor.
+#: [context.model]'s own keys; any other is offered to the LLM's constructor.
 LLM_KEYS = settings.LLM_KEYS
-#: [policies.llm]'s settings, as the docs list them: (key, for which models, default, what it
+#: [context.model]'s settings, as the docs list them: (key, for which models, default, what it
 #: does, the environment variable that overrides it).
 LLM_SETTINGS = (
     ("model", "all", "none", "The model: claude-code/<model> or codex/<model> for a coding agent on its "
@@ -211,7 +165,7 @@ class Home:
         self.config_path = settings.config_file(self.root)
         self.plugins = os.path.join(self.root, "plugins")
         self._loaded = group_settings.config_cached(self.config_path)   # its parse, read again when it changes
-        self._model: Optional[Tuple[dict, settings.ModelSettings]] = None   # [policies.llm] typed, of that parse
+        self._model: Optional[Tuple[dict, settings.ModelSettings]] = None   # [context.model] typed, of that parse
         self._modules: Dict[str, Any] = {}
         self._lock = threading.RLock()                    # the server's lanes share the home: its loads
 
@@ -238,7 +192,7 @@ class Home:
         return group_settings.available(self.config(), kind)
 
     def model_settings(self) -> settings.ModelSettings:
-        """[policies.llm]: the context model's settings -- made again when config.toml was read again (`config`'s parse
+        """[context.model]: the context model's settings -- made again when config.toml was read again (`config`'s parse
         a new one), else the ones made of it already: an LLM's build asks them a few times."""
         cfg = self.config()
         made = self._model
@@ -254,7 +208,7 @@ class Home:
     _where = staticmethod(group_settings.class_of)
 
     def policies(self) -> Dict[str, PolicySpec]:
-        """Every policy the catalog names ([policies.available]): nothing else
+        """Every policy the catalog names ([context.policies]): nothing else
         is known -- the harness knows no policy of its own."""
         return group_settings.policies(self.config())
 
@@ -264,7 +218,7 @@ class Home:
         return group_settings.pollers(self.config())
 
     def default_pollers(self) -> List[str]:
-        """[pollers] default: the pollers a new gatherer gets, whatever its policy."""
+        """[groups] context_sources: the pollers a new gatherer gets, whatever its policy."""
         return group_settings.default_pollers(self.config())
 
     def default_policy(self) -> str:
@@ -312,20 +266,20 @@ class Home:
     # ---- building
 
     def llm_class(self):
-        """The LLM implementation [policies.llm] names (`class`, as a policy's:
+        """The LLM implementation [context.model] names (`class`, as a policy's:
         "module:Class", or `file`/`module` with "Class"); without one,
         CLIClient for a coding agent's CLI (claude-code/..., codex/...), else
         LiteLLMClient."""
         from galaxia.agents.context.llm import CLIClient, LiteLLMClient
         cfg = self.model_settings()
         if cfg.own_class:
-            return self._load(*self._where(cfg.table, "[policies.llm]"), "[policies.llm]")
+            return self._load(*self._where(cfg.table, "[context.model]"), "[context.model]")
         return CLIClient if self.model().partition("/")[0] in CLI_MODELS else LiteLLMClient
 
     def llm(self):
         """The LLM the policies call: llm_class(), built with whichever of these
         its constructor takes -- api_base, api_key, log_dir, log_prompts, home,
-        and [policies.llm]'s other keys (e.g. claude_command) -- and the model
+        and [context.model]'s other keys (e.g. claude_command) -- and the model
         a policy's calls default to set on it.
 
         Raises:
@@ -347,7 +301,7 @@ class Home:
             takes_all = any(p.kind is p.VAR_KEYWORD for p in params.values())
             client = cls(**{k: v for k, v in offered.items() if takes_all or k in params})
         except Exception as exc:  # noqa: BLE001
-            raise ConfigError(f"[policies.llm]: {getattr(cls, '__name__', cls)} could not be built: {exc!r}") from exc
+            raise ConfigError(f"[context.model]: {getattr(cls, '__name__', cls)} could not be built: {exc!r}") from exc
         client.model = self.model()                          # the model a policy's calls default to
         return client
 
@@ -358,7 +312,7 @@ class Home:
         return self.api_base_of(os.environ.get("GALAXIA_LLM_URL") or self.model_settings().api_base)
 
     def model(self) -> str:
-        """The model the policies call: GALAXIA_LLM_MODEL, else [policies.llm] model; "" when
+        """The model the policies call: GALAXIA_LLM_MODEL, else [context.model] model; "" when
         neither is set -- there is no default, and every call then fails (logged)."""
         return os.environ.get("GALAXIA_LLM_MODEL") or self.model_settings().model
 
@@ -375,7 +329,7 @@ class Home:
 
     def set_llm(self, model: Optional[str] = None, api_base: Optional[str] = None,
                 key_env: Optional[str] = None) -> dict:
-        """Write [policies.llm] in config.toml: each of `model`, `api_base`,
+        """Write [context.model] in config.toml: each of `model`, `api_base`,
         `key_env` that is given (None: left as it is; "": removed). Only those
         lines change -- the rest of the file, comments included, stays. An
         older config's `url` becomes `api_base` (unless one is given) and goes.
@@ -444,8 +398,8 @@ class Home:
             policy = self.default_policy()
             spec = self.policies().get(policy)
             if spec is None:
-                raise ConfigError(f"[policies] default = {policy!r} is not a known policy")
-            self.write_group(GroupConfig(group, policy, self.default_pollers(), {}, path))
+                raise ConfigError(f"[context] policy = {policy!r} is not a known policy")
+            self.write_group(GroupConfig(group, policy, [], {}, path, self.default_pollers()))
         return group_settings.group(path, group, self.default_policy)
 
     def write_group(self, cfg: GroupConfig) -> None:
@@ -453,8 +407,8 @@ class Home:
 
     def new_group(self, group: str, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
                      force: bool = False, none: bool = False) -> str:
-        """A group's config made ahead of use (`ag home new`): with `policy`, else the default, and `pollers`, else
-        [pollers] default (`none`: no pollers) -> its path. ConfigError: it exists (unless `force`), or names a policy
+        """A group's config made ahead of use (`galaxia config new`): with `policy`, else the default, and `pollers`, else
+        [groups] context_sources (`none`: no pollers) -> its path. ConfigError: it exists (unless `force`), or names a policy
         or a poller the home does not know."""
         path = self.group_path(group)
         if settings_files.exists(path) and not force:
@@ -462,11 +416,8 @@ class Home:
         policy = policy or self.default_policy()
         if self.policies().get(policy) is None:
             raise ConfigError(f"no policy {policy!r}; `list` shows them")
-        chosen = [] if none else (list(pollers) if pollers else self.default_pollers())
-        unknown = [p for p in chosen if p not in self.pollers()]
-        if unknown:
-            raise ConfigError(f"no poller {', '.join(unknown)}; `list` shows them")
-        self.write_group(GroupConfig(group, policy, chosen, {}, path))
+        chosen = [] if none else (list(pollers) if pollers else self.default_pollers())   # its context sources
+        self.write_group(GroupConfig(group, policy, [], {}, path, chosen))
         return path
 
     def locked_policy(self, group: str) -> Optional[str]:
@@ -513,13 +464,11 @@ class Home:
             except ConfigError as exc:
                 out.append(str(exc))
         try:
-            unknown = [p for p in self.default_pollers() if p not in pollers]
+            self.default_pollers()
         except ConfigError as exc:
-            unknown, out = [], out + [str(exc)]
-        if unknown:
-            out.append(f"[pollers] default names {', '.join(unknown)}, which [pollers.available] does not")
+            out.append(str(exc))
         if self.default_policy() not in policies:
-            out.append(f"[policies] default = {self.default_policy()!r} is not a known policy")
+            out.append(f"[context] policy = {self.default_policy()!r} is not a known policy")
         return out
 
 

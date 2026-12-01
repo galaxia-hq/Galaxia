@@ -38,7 +38,7 @@ class SettingsCalls:
         return ag_config.read()
 
     def set_model(self, model: str, *, api_base: Optional[str] = None, key_env: Optional[str] = None) -> ModelSet:
-        """[policies.llm] set by `ag model`, which makes config.toml if there is none: what ag says the model runs on.
+        """[context.model] set by `ag model`, which makes config.toml if there is none: what ag says the model runs on.
         `api_base` / `key_env` None: left as they are; "": removed. Invalid: no model named. Refused: ag could not be
         run, or would not set it (its words)."""
         model = (model or "").strip()
@@ -50,7 +50,7 @@ class SettingsCalls:
 
     def set_defaults(self, version: str, *, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
                      gatherer: Optional[str] = None) -> Dict[str, Any]:
-        """(`gatherer`: AgentAPI's name for the group, its wire's until a protocol renames it.) What a new group gets -- [policies] default, [pollers] default -- and [cli] group, each given set in
+        """(`gatherer`: AgentAPI's name for the group, its wire's until a protocol renames it.) What a new group gets -- [context] policy, [groups] context_sources -- and [cli] group, each given set in
         config.toml as it was read (`version`), the rest of the file kept: config.toml as `config` answers it. Invalid:
         a policy or poller it does not have, a group's name ag would not take. Refused: there is no config.toml yet,
         or it changed since it was read."""

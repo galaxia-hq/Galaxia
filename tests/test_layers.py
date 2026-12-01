@@ -388,7 +388,7 @@ FOLDERS_STILL_NAMED = {
     # (the agent layer's catalog of event types names them, PLATFORM_RECORDS)
     (os.path.join(AGENTS, "model", "event_types.py"), "folder"),
     (os.path.join(AGENTS, "model", "event_types.py"), "filed"),
-    # the field `ag actors list` and `show` give each actor, None here: the platform fills it (folders/actors.py)
+    # the field `galaxia actors list` and `show` give each actor, None here: the platform fills it (folders/actors.py)
     (os.path.join(AGENTS, "coordination", "reach.py"), "folder"),
 }
 #: galaxia/utils/ (DESIGN.md, "Utilities: `galaxia/utils/`, the plan"): the plain libraries of no layer. A utility

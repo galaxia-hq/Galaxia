@@ -1,4 +1,4 @@
-"""The watches (`ag actors when`), its one owner: table `watches` of the agent layer's database (db.py), one row per
+"""The watches (`galaxia actors when`), its one owner: table `watches` of the agent layer's database (db.py), one row per
 watch, typed in and out (the model's Watch):
 
     id            its number

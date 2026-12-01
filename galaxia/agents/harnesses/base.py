@@ -664,7 +664,7 @@ class LauncherBase:
         return {}
     # ---- how it is started: its settings, its adaptor and hook, its launch (launching.py: the one launch path)
 
-    #: Its settings, as [cli.harnesses.<name>] in config.toml sets them over these (launching.py's `settings`): its
+    #: Its settings, as [harnesses.<name>] in config.toml sets them over these (launching.py's `settings`): its
     #: command, the environment it alone runs in, and its launch's own (a hook server's port, its upstream, ...).
     defaults: Dict[str, Any] = {"command": [], "env": {}}
     #: What each of its settings is, a line each: the comments of its section as config.toml is first written.
@@ -681,7 +681,7 @@ class LauncherBase:
         from .launching import LaunchError
         raise LaunchError(f"{self.label or self.name} cannot be started here: it has no launch")
     def describe(self, settings: Dict[str, Any], env: Dict[str, str]) -> List[str]:
-        """For `ag config`: what its settings resolve to."""
+        """For `galaxia config`: what its settings resolve to."""
         return []
     # ---- run in a terminal: started, and what it asks there answered
 

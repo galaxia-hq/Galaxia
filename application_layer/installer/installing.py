@@ -1,5 +1,5 @@
 """Installing and uninstalling apps (DESIGN.md, "Apps from outside"): what the platform's Apps page, a new home's first
-run and `galaxia apps install` (an agent's `ag apps install`) do, apart from any host. An app found is installed and on
+run and `galaxia apps install` (an agent's `galaxia apps install`) do, apart from any host. An app found is installed and on
 in every group (finding.py); these change what is found. A home's apps are in its <home>/apps/ (finding's `apps_dir`),
 the home Galaxia's.
 

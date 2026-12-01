@@ -133,7 +133,7 @@ class Policy(ABC):
     | argument | what it is |
     |---|---|
     | `format` | Makes the policy's own messages: `format.make_section(text, name)` returns an `ag` message, `{"type": "ag", "name", "text"}`, which each harness shows its own way. |
-    | `llm` | The LLM client set in `[policies.llm]`; its model is `llm.model`. |
+    | `llm` | The LLM client set in `[context.model]`; its model is `llm.model`. |
     | `options` | A dict: the catalog entry's `options`, then the gatherer's `[options]`. |
     | `tokenizer` | Counts tokens: `tokenizer.count(text)`. Also set as `self.tokenizer` when not taken. |
     | `jobs` | Starts background work: `jobs.start(gatherer, properties, "build", job_id)` calls `policy.build(gatherer, properties, job_id)` in a worker process, with the same policy built from the home. The job opens the gatherer with `self.gatherers.open(gatherer)`. A job that raises is logged; whatever its failure should leave behind (a claim released, a result recorded), the job records itself before raising. |
@@ -186,7 +186,7 @@ class Policy(ABC):
     Registered in config.toml, and used by a gatherer:
 
     ```toml
-    [policies.available.other_requests]
+    [context.policies.other_requests]
     file = "other_requests.py"
     class = "OtherRequests"
     options = { show = 3 }

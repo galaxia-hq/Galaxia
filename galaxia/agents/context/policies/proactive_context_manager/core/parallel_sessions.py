@@ -8,7 +8,7 @@ One in another group is seen neither by its requests, as parallel messages or in
 into the sections, nor counts for a join (`get_hidden_sessions`). One whose latest `role` record (ROLE: the platform's, for a
 coordinator agent) says `private` is seen by no other channel, though it sees theirs -- and one whose record lists
 groups it `reads` (a coordinator agent over several groups, in a group of its own) sees theirs too, as its own. Nor is a message the
-actors send one another (`ag actors`, typed into the receiver's conversation as its user's), known by its opening
+actors send one another (`galaxia actors`, typed into the receiver's conversation as its user's), known by its opening
 (`unshared_openings`): it is the receiver's to act on, not a request of the user's (`is_user_request`).
 
 When a channel's group changes -- a `group` record moves it, or another channel into or out of its group, since its

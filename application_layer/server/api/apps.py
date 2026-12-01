@@ -19,7 +19,7 @@ On the platform's origin, for its page:
                                                  notice clicked) for the panel on connection `conn` (panel_socket.py)
 
 For agents (tool_gateway.py): POST /mcp/<actor>, the apps' MCP server; POST /api/apps/agent {actor} and
-/api/apps/agent/call {actor, tool, args}, what `ag apps` asks.
+/api/apps/agent/call {actor, tool, args}, what `galaxia apps` asks.
 
 An app in its own process asks the host over its own stdin and stdout (galaxia_interface's protocol: apps/process.py),
 not over HTTP.
@@ -269,7 +269,7 @@ async def apps_mcp(agents: Agents, actor: str, request: Request) -> Response:
 
 @router.post("/api/apps/agent")
 def apps_agent(srv: Parts, agents: Agents, body: Body) -> Response:
-    """What `ag apps` lists for an actor: its gatherer's apps, their tools and instructions, and its instances."""
+    """What `galaxia apps` lists for an actor: its gatherer's apps, their tools and instructions, and its instances."""
     try:
         (actor,) = _need(body, "actor")
         _host(srv)
@@ -374,7 +374,7 @@ def apps_guard(srv: Parts, gatherer: str, channel: str, body: Body) -> Response:
 
 @router.post("/api/apps/agent/call")
 def apps_agent_call(srv: Parts, agents: Agents, body: Body) -> Response:
-    """A tool called by an actor through `ag apps call`: MCP's result, as its MCP server would give it."""
+    """A tool called by an actor through `galaxia apps call`: MCP's result, as its MCP server would give it."""
     try:
         actor, tool = _need(body, "actor", "tool")
         _host(srv)

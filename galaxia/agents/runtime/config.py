@@ -2,10 +2,10 @@
 is run as a command (the context code's, launch.py's `home_command`). Read (`read`: AgentAPI's `config`) and written here, as the
 application's Settings page shows and edits them through AgentAPI:
 
-    [policies.llm]      the context model: set through `ag model`, as from the command line (`set_model`: AgentAPI's
+    [context.model]      the context model: set through `ag model`, as from the command line (`set_model`: AgentAPI's
                         `set_model`)
-    [policies] default  the policy a new group gets       (`set_defaults`: AgentAPI's `set_defaults`)
-    [pollers] default   the pollers a new group gets
+    [context] policy  the policy a new group gets       (`set_defaults`: AgentAPI's `set_defaults`)
+    [groups] context_sources   the pollers a new group gets
     [cli] group      the group `ag <harness>` files into when none is named
     the rest            the catalog of policies and pollers, and each harness's launcher: shown,
                         and edited as the file itself      (`save_text`: AgentAPI's `save_config`)
@@ -56,7 +56,7 @@ def read() -> Dict[str, Any]:
 
 def set_defaults(version: str, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
                  group: Optional[str] = None) -> Dict[str, Any]:
-    """[policies] default, [pollers] default, [cli] gatherer: each given set, the rest of the file kept."""
+    """[context] policy, [groups] context_sources, [start] group: each given set, the rest of the file kept."""
     home_settings.set_defaults(path(), version, policy, pollers, group)
     return read()
 
@@ -68,7 +68,7 @@ def save_text(text: str, version: str) -> Dict[str, Any]:
 
 
 def set_model(model: str, api_base: Optional[str] = None, key_env: Optional[str] = None) -> str:
-    """[policies.llm] set by the context code's `model` (`ag model`'s) -- which makes config.toml if there is none --
+    """[context.model] set by the context code's `model` (`ag model`'s) -- which makes config.toml if there is none --
     run on this Python (launch.py's `home_command`), in its agents' environment (`agent_env`): what it says the model
     now runs on. `api_base` / `key_env` None: left as they are; "": removed. ConfigError: it could not be run, or would
     not set it (its words)."""

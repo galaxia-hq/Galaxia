@@ -8,7 +8,7 @@
                                                         make a group's config ahead of use
     python -m galaxia.agents.context.home model [NAME] [--api-base URL] [--key-env VAR]
                                                         the LLM the policies call: shown, or set in
-                                                        config.toml ([policies.llm]) for every group
+                                                        config.toml ([context.model]) for every group
     python -m galaxia.agents.context.home contract [--gatherer S] [--policy P] [--poller X ... | --no-pollers]
                                                         what a run would take, as JSON: the policy,
                                                         its event types, each poller's outputs
@@ -153,19 +153,15 @@ def cmd_new(h, group: str, policy, pollers, force: bool, none: bool = False) -> 
 def contract(h, group, policy, pollers, none: bool = False) -> dict:
     """What a run takes: the policy -- the group's, if it exists, else
     `policy` or the default -- its event types (with their properties), and
-    its pollers' names (`pollers`, else the group's, else [pollers] default): nothing is built of them since
+    its pollers' names (`pollers`, else the group's, else [groups] context_sources): nothing is built of them since
     step 20 (a context source's events are checked against its own manifest), so none outputs anything here."""
     cfg = h.group(group, create=False) if group and os.path.exists(h.group_path(group)) else None
     policy = policy or (cfg.policy if cfg else h.default_policy())
     spec = h.policies().get(policy)
     if spec is None:
         raise ConfigError(f"no policy {policy!r}; `list` shows them")
-    names = [] if none else (list(pollers) if pollers else (list(cfg.pollers) if cfg else h.default_pollers()))
-    source = "given" if (none or pollers) else ("gatherer" if cfg else "default")
-    known = h.pollers()
-    unknown = [p for p in names if p not in known]
-    if unknown:
-        raise ConfigError(f"no poller {', '.join(unknown)}; `list` shows them")
+    names: list = []                                  # no poller since step 21: a context source's events are
+    source = "given" if (none or pollers) else ("gatherer" if cfg else "default")   # its manifest's
     return {"policy": policy,
             "event_types": [{"name": t.name, "properties": [{"name": p.name, "required": p.required,
                                                              "identifies": p.identifies}
@@ -173,11 +169,11 @@ def contract(h, group, policy, pollers, none: bool = False) -> dict:
                             for t in h.policy_class(spec).event_types],
             "pollers": {name: [] for name in names},
             "poller_properties": {name: [] for name in names},
-            "pollers_from": source,                                   # given, the group's, or [pollers] default
+            "pollers_from": source,                                   # given, the group's, or [groups] context_sources
             "model": h.model(),                                       # the LLM's; "": none set
             "llm_problem": h.llm_problem()}                           # why it cannot run here; "": none
 def cmd_model(h, model, api_base, key_env) -> int:
-    """[policies.llm]: set what is given (a flag left out stays; "" removes it), then
+    """[context.model]: set what is given (a flag left out stays; "" removes it), then
     show it, and what overrides it from the environment."""
     if model is not None and not model.strip():
         print("the model cannot be empty: name one, e.g. gemini/gemini-3.8-flash", file=sys.stderr)
@@ -252,7 +248,7 @@ def cmd_hold(group: str, session: str, pid: int, yields: bool) -> int:
 
 
 def cmd_complete(h, purpose: str, system: str, effort: str, timeout: float, as_json: bool) -> int:
-    """The context model, [policies.llm]'s, asked once with the prompt on stdin, the call logged
+    """The context model, [context.model]'s, asked once with the prompt on stdin, the call logged
     with the policies' own (and put to the job GALAXIA_JOB names). A client never raises: a failed call
     answers "", and its error is read back from the call's own record in the log."""
     prompt = sys.stdin.read()
@@ -413,7 +409,7 @@ def main(argv=None) -> int:
     mod.add_argument("--api-base", help='send every call to this server ("": the provider\'s own API)')
     mod.add_argument("--key-env", help='read the key from this variable ("": the provider\'s own)')
     con = sub.add_parser("contract")
-    con.add_argument("--gatherer")
+    con.add_argument("--group", dest="gatherer")
     con.add_argument("--policy")
     con.add_argument("--poller", action="append", default=[])
     con.add_argument("--no-pollers", action="store_true")

@@ -995,7 +995,7 @@ What went another way, and why:
 **B3. The apps behind one list.** Built. `apps.py`'s `APPS` lists DocWriter and the Browser, each an `App` giving
 what the shared code asks of it -- found there by name (`named`), by its page's path (`under`) or by its actor's
 session (`of`):
-- `name` (its role's key, its routes' first part, its flag in `ag actors new`) and `label`;
+- `name` (its role's key, its routes' first part, its flag in `galaxia actors new`) and `label`;
 - `start(sessions)`: its running part, one per platform (`Server.apps`, by name), which `create(gatherer, cwd, harness,
   model)`s a new one and its actor, `name_actor(key, name)`s it and `close()`s; `served_at(origin)`;
 - `available(running)`, and `home(running)`, what the home says of it (`home_fields`, which `models.Home` adds);
@@ -1014,7 +1014,7 @@ What went another way, and why:
 - **`create` is the running part's**, not the `App`'s: an app's documents, Chrome and tools live in it
   (`docwriter.DocWriters`, `browser.Browsers`), made once per server by `start`; the routers and `coordination.py`
   reach it in `Server.apps`.
-- **`ag actors new`'s flags are the apps' names**: `Coordination.new(..., **app)` takes `docwriter=True` or
+- **`galaxia actors new`'s flags are the apps' names**: `Coordination.new(..., **app)` takes `docwriter=True` or
   `browser=True` as before, and `/api/actors/new` passes each app's flag. Its errors for flags that do not go together
   are now said the same for every app: "a Browser's actor works in its folder, not on a branch: --browser or --branch,
   not both" (was "--browser alone"), "an actor is one app's at most: --docwriter alone or --browser alone" (was "a
@@ -1073,7 +1073,7 @@ Not built now. Each becomes a change in one place, given the steps above:
 |---|---|
 | Another app like DocWriter | A folder in `frontend/compositor/src/apps/` and its entry in `APPS`; a module and its entry in `apps.py`; its router. Rule 3 shows anything missed. |
 | Apps from outside the repo | A public `agPlatform.app(...)` beside `chatView`, and Python entry points adding to `apps.py`'s list. |
-| `ag actors new --app <name>` | One flag over `apps.py`'s list, with `--docwriter` and `--browser` kept as aliases. |
+| `galaxia actors new --app <name>` | One flag over `apps.py`'s list, with `--docwriter` and `--browser` kept as aliases. |
 | Dragging panels anywhere | `layout/` only: the `layout` slice becomes a tree of splits and tabs drawn by [dockview](https://github.com/mathuo/dockview) (`dockview-react`; no dependencies, drag to dock, saved layouts, MIT). Its docs require `renderer: 'always'` for panels holding iframes, which matches rule 4. |
 | Saved or preset arrangements | The `layout` slice, saved and loaded. |
 | Shiki for code | `core/ui/Code` only. |

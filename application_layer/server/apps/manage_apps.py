@@ -1,7 +1,7 @@
 """The calls of `manage_apps`, the system tier's (definition.SYSTEM; DESIGN.md, "The end": Settings, with the app
 manager in it): the apps installed, installing, updating and uninstalling them, each app's choices and settings, and the
 user's answer to an agent's request -- each answered by what answered the Apps page's routes (api/app_catalog.py's,
-those `ag apps` asks kept; the page's alone -- the updates, a Retry, the user's answer -- removed with it):
+those `galaxia apps` asks kept; the page's alone -- the updates, a Retry, the user's answer -- removed with it):
 app_catalog.py (the installer's installing.py does the work on disk),
 app_settings.py and app_policy.py, app_requests.py.
 

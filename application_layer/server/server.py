@@ -263,7 +263,7 @@ class Server:
             print(f"platform: the folders' tables not made yet: {exc}", file=sys.stderr, flush=True)
         if live_updates:                                              # every coordinator agent's scope, as the
             coordinators.follow_at_start(self.agent_api)              # folders have it now
-        if live_updates:                     # where actors' `ag actors` reach it: its own, told; any other, by the file
+        if live_updates:                     # where actors' `galaxia actors` reach it: its own, told; any other, by the file
             host = self.server_address[0]
             self.url = f"http://{'127.0.0.1' if host in ('', '0.0.0.0', '::') else host}:{self.server_port}"
             self.agent_api.serve_at(self.url)

@@ -90,7 +90,7 @@ context = true                    # what it says put in its agents' context
 
 More keys, as other apps use them (`tests/apps/scribe/` and `tests/apps/shelf/` show each):
 
-- `[agent] offered = true`: the app starts an agent of its own. The menu lists it as "Notepad…", and `ag actors new
+- `[agent] offered = true`: the app starts an agent of its own. The menu lists it as "Notepad…", and `galaxia actors new
   --notepad` starts one.
 - `mark = "mark.svg"`: its icon, shown on that agent's avatar.
 - `[[schedules]]`: work its backend does on its own, at set times.

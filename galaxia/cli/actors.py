@@ -1,39 +1,39 @@
-"""`ag actors`: the other actors of this session's group, and the coordinator agents over them -- asked of the
+"""`galaxia actors`: the other actors of this session's group, and the coordinator agents over them -- asked of the
 platform that runs them (the platform GALAXIA_PLATFORM names), over its local API (POST /api/actors/<op>).
 
-    ag actors [--all]                   the actors of the group that are not closed (--all: every one): each one's
+    galaxia actors [--all]                   the actors of the group that are not closed (--all: every one): each one's
                                         id, name, status, harness, directory, what it was last asked and its recap; and
                                         the coordinator agents over this one, the nearest first (a coordinator agent's:
                                         the actors under its folder)
-    ag actors coordinators              the coordinator agents over this actor, the nearest first (a coordinator
+    galaxia actors coordinators              the coordinator agents over this actor, the nearest first (a coordinator
                                         agent's: and those over folders inside its own)
-    ag actors show <actor>              one actor: that, what it said last, the files its latest turn changed
-    ag actors who <file>                which actors changed the file in the last day, the latest first (one of another
+    galaxia actors show <actor>              one actor: that, what it said last, the files its latest turn changed
+    galaxia actors who <file>                which actors changed the file in the last day, the latest first (one of another
                                         group by its id and group alone)
-    ag actors send <actor> <message>    a message to the actor (- for the message: read from stdin), which it gets in
+    galaxia actors send <actor> <message>    a message to the actor (- for the message: read from stdin), which it gets in
                                         its conversation now -- as a new turn, or in the one it is running -- saying who
                                         it is from. `coordinator`: the coordinator agent of the nearest folder that holds
                                         this actor and those given --with <actor> (any group's); none: nothing sent
-    ag actors new [--like A] [--cwd D] [--harness H] [--model M] [--name N] [--folder F] [--group G] [--<app>] <message>
+    galaxia actors new [--like A] [--cwd D] [--harness H] [--model M] [--name N] [--folder F] [--group G] [--<app>] <message>
                                         a new actor in the group, started with the message: in D, on H and M, as given,
                                         else as actor A has them, else as this one; in the platform's list, in folder F
                                         (a path, made if new). --<app> (or --app <app>): the agent of a new instance of
                                         an app that starts one of its own, working with the user in that app, in the
                                         platform, on D.
-    ag actors apps                      the apps that start an agent of their own (`new --<app>`): each one's name and
+    galaxia actors apps                      the apps that start an agent of their own (`new --<app>`): each one's name and
                                         what it is
-    ag actors when <actor> [--note T]   an update in this actor's conversation once the actor is done (with T, said back)
-    ag actors watches | unwatch <n>     what this actor asked to be told and has not been; one of them dropped
-    ag actors save <actor> [--folder F | --no-folder]
+    galaxia actors when <actor> [--note T]   an update in this actor's conversation once the actor is done (with T, said back)
+    galaxia actors watches | unwatch <n>     what this actor asked to be told and has not been; one of them dropped
+    galaxia actors save <actor> [--folder F | --no-folder]
                                         the actor saved for later, as the bookmark in the platform's list saves one;
                                         put in folder F too (made if new), or at the group's top (--no-folder)
-    ag actors unsave <actor>            no longer saved (it stays in its folder)
-    ag actors folders                   the group's folders, as the platform's list has them: the actors in each,
+    galaxia actors unsave <actor>            no longer saved (it stays in its folder)
+    galaxia actors folders                   the group's folders, as the platform's list has them: the actors in each,
                                         the folders in each, and the actors at the group's top
-    ag actors folder new <F> | rename <F> <name> | move <F> <G|top> | delete <F>
+    galaxia actors folder new <F> | rename <F> <name> | move <F> <G|top> | delete <F>
                                         a folder made (empty), renamed, put in folder G (or at the top), or deleted
                                         (what was in it moved up into the folder it was in)
-    ag actors move <actor>... <F|top>   actors put in folder F (made if new), or at the group's top
+    galaxia actors move <actor>... <F|top>   actors put in folder F (made if new), or at the group's top
 
 A folder is named by its path: its name after those of the folders it is in, joined by "/" (`Harnesses/Codex`) -- a
 coordinator agent's, from its folder down (above groups, starting with the group's name). Folders only organise the
@@ -92,7 +92,7 @@ def platform_url(env=None) -> Optional[str]:
 
 
 def ask(url: str, op: str, body: dict, api: str = "actors") -> dict:
-    """The platform's answer to `op` (of /api/<api>/: `ag actors`'s, or `ag apps`'s); ActorsError with its error's
+    """The platform's answer to `op` (of /api/<api>/: `galaxia actors`'s, or `galaxia apps`'s); ActorsError with its error's
     text."""
     req = urllib.request.Request(f"{url}/api/{api}/{op}", data=json.dumps(body).encode("utf-8"), method="POST",
                                  headers={"Content-Type": "application/json"})
@@ -115,7 +115,7 @@ def ask(url: str, op: str, body: dict, api: str = "actors") -> dict:
 
 
 def parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="ag actors", description="The other actors of this session's group, and the "
+    ap = argparse.ArgumentParser(prog="galaxia actors", description="The other actors of this session's group, and the "
                                  "coordinator agent that coordinates them.")
     ap.add_argument("--as", dest="who", help="ask as this actor (its id), not the session the command runs in")
     ap.add_argument("--json", action="store_true", help="print the answer as JSON")
@@ -144,7 +144,7 @@ def parser() -> argparse.ArgumentParser:
     new.add_argument("--group", help="a coordinator agent's over several groups: the group it starts in")
     new.add_argument("--app", metavar="APP",
                      help="the agent of a new instance of this app, which starts one of its own: it works with the "
-                          "user in the app, in the platform, on the directory (`ag actors apps` lists such apps; "
+                          "user in the app, in the platform, on the directory (`galaxia actors apps` lists such apps; "
                           "--<app> is the same)")
     new.add_argument("message", nargs="+", help="its first message (- reads it from stdin)")
     when = sub.add_parser("when", help="an update in your conversation once an actor is done")
@@ -187,7 +187,7 @@ def _words(parts: List[str]) -> str:
 
 
 def app_flag(argv: List[str]) -> tuple:
-    """`ag actors new`'s --<app> (an app that starts an agent of its own, by its name: which apps do, the platform
+    """`galaxia actors new`'s --<app> (an app that starts an agent of its own, by its name: which apps do, the platform
     knows, so any name is passed on and it says if none is one) taken out of `argv` -> (the rest, the app's name or
     None). An app's name: lower case letters, digits and _."""
     valued = {"--like", "--cwd", "--harness", "--model", "--name", "--folder", "--group", "--app", "--as"}
@@ -242,7 +242,7 @@ def main(argv: List[str]) -> int:
                          **({"group": opts.group} if getattr(opts, "group", None) else {})})
         if op == "move":
             if len(opts.actors) < 2:
-                raise ActorsError("move which actors where? `ag actors move <actor>... <folder|top>`")
+                raise ActorsError("move which actors where? `galaxia actors move <actor>... <folder|top>`")
             body.update({"refs": opts.actors[:-1], "folder": opts.actors[-1], **({"group": opts.group} if opts.group else {})})
         if op == "who":
             body["path"] = os.path.abspath(os.path.expanduser(opts.file))
@@ -265,7 +265,7 @@ def main(argv: List[str]) -> int:
             body["watch"] = opts.watch
         got = ask(url, op, body)
     except ActorsError as exc:
-        print(f"ag actors: {exc}", file=sys.stderr)
+        print(f"galaxia actors: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(got, indent=2) if opts.json else shown(op, got))
     return 0
@@ -370,7 +370,7 @@ def shown(op: str, got: dict) -> str:
         apps = got.get("apps") or []
         if not apps:
             return "No app here starts an agent of its own."
-        return "\n".join(["Apps that start an agent of their own (`ag actors new --<app>`):"]
+        return "\n".join(["Apps that start an agent of their own (`galaxia actors new --<app>`):"]
                          + [f"- --{x['name']}: {x.get('label') or x['name']}" + (f", {x['about']}" if x.get("about") else "")
                             for x in apps])
     if op == "new":
@@ -409,7 +409,7 @@ def shown(op: str, got: dict) -> str:
         return "\n".join([f"Now {where}:"] + [f"- {_who({**a, 'folder': None})}" for a in got["actors"]])
     if op == "alone":
         return (f"{_who({**got['actor'], 'folder': None})} works on its own now: it shares context with no other actor, "
-                "and no other actor with it. Move it into a group (`ag actors move ... --group`) to bring it back.")
+                "and no other actor with it. Move it into a group (`galaxia actors move ... --group`) to bring it back.")
     if op in ("folders", "folder"):
         lines = []
         if op == "folder":

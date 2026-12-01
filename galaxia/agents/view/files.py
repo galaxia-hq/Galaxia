@@ -4,7 +4,7 @@ readings.py):
 
     image(group, row, call)     the image a call's result holds, as stored in its event
     writers(directories, since)    across the groups, who changed which files lately: what the Files app lists beside
-                                   each file (AgentAPI's `writers`), and `ag actors who` (actors.py's `who`)
+                                   each file (AgentAPI's `writers`), and `galaxia actors who` (actors.py's `who`)
 """
 import base64
 import binascii

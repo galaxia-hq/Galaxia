@@ -2,7 +2,7 @@
 model's records) -- nothing else of the agent layer reads or writes them -- and where the home's files are.
 
     agents   the agents this layer started (table `sessions`): the model's Agent
-    watches  what agents asked to be told of others (`ag actors when`): the model's Watch
+    watches  what agents asked to be told of others (`galaxia actors when`): the model's Watch
     scopes   whom each coordinator agent coordinates, as the application set it: the model's Scope
     groups   a group's members: the log's `group` records, the one record of them (read, never kept beside them);
              the home's groups by name; a change of groups made whole

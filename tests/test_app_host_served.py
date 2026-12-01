@@ -161,14 +161,14 @@ class GuardScriptTest(unittest.TestCase):
 
 class StartTest(Hosted):
     """An app's own agent, and a new instance of it, from the page's menu or the coordinator agent's
-    `ag actors new --<app>`."""
+    `galaxia actors new --<app>`."""
 
     def setUp(self):
         super().setUp()
         self.started = sessions.Sessions()
         self.addCleanup(self.started.close)
         self.agents = LocalAgentAPI(AgentParts(sessions=self.started, hub=feed.Hub()))
-        self.host.agent_api = self.agents               # as the server's host has it: `ag actors new` starts by it
+        self.host.agent_api = self.agents               # as the server's host has it: `galaxia actors new` starts by it
 
     def test_its_agent_is_a_session_on_its_folder_attached_to_it_and_named_after_it(self):
         named = queue.Queue()

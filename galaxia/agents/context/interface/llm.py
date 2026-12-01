@@ -1,7 +1,7 @@
 """The model a context manager may call: text in, text out.
 
 Any class implementing `LLM` can be the one the policies call: the home builds
-the one [policies.llm] names (`class`), by default LiteLLMClient, or CLIClient
+the one [context.model] names (`class`), by default LiteLLMClient, or CLIClient
 for a model of a coding agent's CLI (galaxia/agents/context/llm/)."""
 
 from abc import ABC, abstractmethod
@@ -10,7 +10,7 @@ from typing import Optional
 
 class LLM(ABC):
     #: The model a policy's calls default to (its per-task models fall back on it):
-    #: set by whoever builds the client -- the home, from [policies.llm] model.
+    #: set by whoever builds the client -- the home, from [context.model] model.
     model: str = ""
 
     @abstractmethod

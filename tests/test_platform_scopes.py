@@ -1,6 +1,6 @@
 """Whom coordinator agents coordinate, black box (DESIGN.md, step 19b's "Folders out"): a platform served on a home of
 the test's own, the list made with the Sidebar's organize calls (the system tier's folders.*, groups.*,
-agents.coordinator) and every agent asking `ag actors` (its route, as galaxia/cli/actors.py asks it; the command itself
+agents.coordinator) and every agent asking `galaxia actors` (its route, as galaxia/cli/actors.py asks it; the command itself
 too). Groups a (c1 in Editor, c3 in Editor/LaTeX, c4 at its top), b (c2) and c (c5) in the home's one database, a and b
 in the folder of groups Research; coordinator agents over LaTeX, Editor, a, Research, everything and c.
 
@@ -104,7 +104,7 @@ class ScopesTest(unittest.TestCase):
         for name, node in CREWS:
             self.ids[name] = self.call("agents.coordinator", over=nodes.get(node, node), cwd=self.work)["session_id"]
 
-    # ---- what the Sidebar and `ag actors` ask
+    # ---- what the Sidebar and `galaxia actors` ask
 
     def call(self, which, **args):
         """A system tier call of the Sidebar's (organize.py's), as the system tier makes it."""
@@ -112,7 +112,7 @@ class ScopesTest(unittest.TestCase):
         return organize.CALLS[which](ctx, args)
 
     def ask(self, who, op, **body):
-        """`ag actors <op>` asked by `who` (a name here, or an actor's channel), through the platform's route."""
+        """`galaxia actors <op>` asked by `who` (a name here, or an actor's channel), through the platform's route."""
         body = {"actor": self.ids.get(who, who), **body}
         req = urllib.request.Request(f"{self.url}/api/actors/{op}", json.dumps(body).encode(),
                                      {"Content-Type": "application/json"})
@@ -141,7 +141,7 @@ class ScopesTest(unittest.TestCase):
                 sorted(a["id"] for a in crews.get("under") or []))
 
     def sent(self, who, *withs):
-        """Whom `ag actors send coordinator --with <withs>` reaches, or what it says nothing was sent for."""
+        """Whom `galaxia actors send coordinator --with <withs>` reaches, or what it says nothing was sent for."""
         got = self.ask(who, "send", ref="coordinator", text="We both edit x.py", **{"with": list(withs)})
         return got.get("error") or got["to"]["id"]
 
@@ -189,7 +189,7 @@ class ScopesTest(unittest.TestCase):
 
     def test_the_wider_one_is_the_later_of_those_over_an_actor(self):
         """Two coordinator agents that tell an actor different things: it does as the one over the wider scope says
-        (ag's guide), which `ag actors` names after the nearer -- and a conflict passed up goes to it."""
+        (ag's guide), which `galaxia actors` names after the nearer -- and a conflict passed up goes to it."""
         _, over, _ = self.reach("c1")
         self.assertEqual(over, ["k_editor", "k_a", "k_research", "k_all"])
         self.assertEqual(self.sent("k_editor"), "k_a")                       # passed up: to the wider
@@ -249,7 +249,7 @@ class ScopesTest(unittest.TestCase):
     def test_an_asker_s_whole_id_comes_before_a_session_s_id_starting_with_it(self):
         """An agent of the log alone (c5: never run here) asks as itself, though a session's id starts with its id (a
         uuid of hex: c5... about once in 250 coordinator agents) -- a whole id first, then the groups' agents' whole
-        ids, and an id's start (`ag actors --as <start>`) only then."""
+        ids, and an id's start (`galaxia actors --as <start>`) only then."""
         made = uuid.UUID("c5" + "0" * 30)
         with unittest.mock.patch.object(registry, "uuid", types.SimpleNamespace(uuid4=lambda: made)):
             sid = self.call("agents.coordinator", over="group:b", cwd=self.work)["session_id"]

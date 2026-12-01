@@ -661,7 +661,7 @@ class UserMessage(Model):
 
 
 class SentMessage(Model):
-    """A message the actor sent another (files.py's `sent`: `ag actors send`, or a new actor started with it)."""
+    """A message the actor sent another (files.py's `sent`: `galaxia actors send`, or a new actor started with it)."""
 
     text: str
     kind: Optional[str]

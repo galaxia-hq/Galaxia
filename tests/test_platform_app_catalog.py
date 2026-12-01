@@ -1,4 +1,4 @@
-"""The app manager's server side (app_catalog.py; api/app_catalog.py's routes for `ag apps`, the system tier's
+"""The app manager's server side (app_catalog.py; api/app_catalog.py's routes for `galaxia apps`, the system tier's
 manage_apps for Settings: apps/manage_apps.py): what is installed and what it costs agents, an
 app installed from a folder and updated, uninstalled with its windows put aside and back when it is installed again,
 and the apps of Galaxia's index to install, one retried in the background as a home's first run installs it -- each
@@ -197,7 +197,7 @@ class CatalogTest(HostBase):
         self.assertIn("pager", self.on())
         self.assertEqual(told[-1][:2] + told[-1][3:], ("g", "c1", "approved"))
         self.assertIn("The user approved: Pager is installed.", told[-1][2])
-        self.assertEqual(self.api("GET", f"/api/apps/requests/{rid}")[1]["state"], "approved")   # as `ag apps` waits
+        self.assertEqual(self.api("GET", f"/api/apps/requests/{rid}")[1]["state"], "approved")   # as `galaxia apps` waits
         self.assertEqual(self.api("GET", "/api/apps/requests")[1]["requests"], [])
         rid = self.api("POST", "/api/apps/uninstall", {"name": "pager", "actor": "c1"})[1]["waiting"]["id"]
         self.assertEqual(self.system("apps.decide", {"id": rid, "approve": False})[1]["state"], "declined")

@@ -1,4 +1,4 @@
-"""What agents do to one another through the platform (DESIGN.md, "Step 19b": coordination's actions): `ag actors`,
+"""What agents do to one another through the platform (DESIGN.md, "Step 19b": coordination's actions): `galaxia actors`,
 run in an agent's shell, asks the platform (api/sessions.py's /api/actors/<op>), which asks AgentAPI's `actors_op`:
 
     send      a message to an actor, typed into its terminal as a message of its conversation, as Chat sends one
@@ -96,12 +96,12 @@ class Coordination:
     # ---- what the application keeps (module doc)
 
     def starters(self) -> Dict[str, Any]:
-        """The apps the application runs that start an agent of their own, by name (its side's `apps`): what `ag actors
+        """The apps the application runs that start an agent of their own, by name (its side's `apps`): what `galaxia actors
         new --<name>` may ask for."""
         return {n: a for n, a in self.application.apps().items() if a.starts_agent}
 
     def apps_offering(self) -> Dict[str, Any]:
-        """`ag actors apps`: the apps whose own agent `ag actors new --<name>` starts -- each its name, label and what
+        """`galaxia actors apps`: the apps whose own agent `galaxia actors new --<name>` starts -- each its name, label and what
         it is (none installed: none)."""
         return {"apps": [{"name": n, "label": a.label, "about": a.about} for n, a in sorted(self.starters().items())]}
 
@@ -202,7 +202,7 @@ class Coordination:
             group: Optional[str] = None, **app: bool) -> Dict[str, Any]:
         """A new actor (module doc), in the asker's group -- a coordinator agent's on its own: `group`, one its scope
         covers whole (CoordinationError for none). `app`, {<name>: True}: the actor of a new one of that app (an app that
-        starts an agent of its own: `starters`), as `ag actors new --<name>` asks. Where in the list it goes is the
+        starts an agent of its own: `starters`), as `galaxia actors new --<name>` asks. Where in the list it goes is the
         application's (it files it, as asked)."""
         starters = self.starters()                        # the apps that start an agent of their own
         sc = self.reacher.reach(actor)
@@ -213,7 +213,7 @@ class Coordination:
         if len(asked) > 1:
             raise reaching.CoordinationError("an actor is one app's at most: " + " or ".join(f"--{n} alone" for n in asked))
         if asked and asked[0] not in found:               # an app this platform's host has none of (or no host)
-            raise reaching.CoordinationError(f"no app named {asked[0]} here starts an agent of its own: `ag actors apps` lists "
+            raise reaching.CoordinationError(f"no app named {asked[0]} here starts an agent of its own: `galaxia actors apps` lists "
                                     f"those that do")
         chosen = [found[n] for n in asked]
         g = self._group_for(sc, group)
@@ -274,7 +274,7 @@ class Coordination:
         row = next(r.agent for r in self.started.list() if r.agent.id == got.agent)
         return row, {"key": got.instance, "root": got.directory}
 
-    # ---- for the application's own answers to `ag actors` (the list's folders: module doc)
+    # ---- for the application's own answers to `galaxia actors` (the list's folders: module doc)
 
     def _rang(self, group: str) -> None:
         """The pages told: what the list shows besides its actors' data changed (feed.py's "list")."""

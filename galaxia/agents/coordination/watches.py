@@ -1,4 +1,4 @@
-"""What agents asked to be told of others (`ag actors when`, `watches`, `unwatch`), and the telling (DESIGN.md, "Step
+"""What agents asked to be told of others (`galaxia actors when`, `watches`, `unwatch`), and the telling (DESIGN.md, "Step
 19b": coordination). The watches are the store's (galaxia/agents/store/watches.py, typed as the model's Watch), one per
 watch:
 
@@ -82,7 +82,7 @@ class Watches:
         try:
             n = int(n)
         except (TypeError, ValueError):
-            raise reaching.CoordinationError("which watch? Its number, as `ag actors watches` lists it") from None
+            raise reaching.CoordinationError("which watch? Its number, as `galaxia actors watches` lists it") from None
         if not kept_watches.drop(n, me.id):
             raise reaching.CoordinationError(f"you have no watch {n} waiting")
         return {"dropped": n}

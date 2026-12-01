@@ -8,7 +8,7 @@ from typing import Optional
 
 @dataclass(frozen=True)
 class Watch:
-    id: int                        # its number, as `ag actors watches` lists it
+    id: int                        # its number, as `galaxia actors watches` lists it
     group: str                     # the watcher's group when it asked
     watcher: str                   # who asked
     target: str                    # whom it watches

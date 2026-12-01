@@ -16,7 +16,7 @@ runtime's table (sessions.py).
     launched(s, args, env, pid)          the harness's class's launch of them, for the process it will run as: the
                                          command and environment it is exec'd with (drivers/later.py)
     own_ag(), ag_folder()                this Python's own ag, where its installation has one, and the folder of it
-                                         alone that an agent finds first on its PATH (`ag actors`, until step 21)
+                                         alone that an agent finds first on its PATH (`galaxia actors`, until step 21)
     home_command()                       the context code's own command line, for what is not run in this process
                                          until the context server has a socket of its own (step 18): a build, the
                                          context model asked, its model set
@@ -51,7 +51,7 @@ from galaxia.agents.model.agent import harness_or_default
 from galaxia.agents.harnesses import registry
 
 #: What tells a command an actor runs which actor runs it, and which platform delivers its messages (coordination's reach.py,
-#: `ag actors`): set in every session the platform starts (`actor_env`), as each harness also says (its own session's
+#: `galaxia actors`): set in every session the platform starts (`actor_env`), as each harness also says (its own session's
 #: variable: Claude Code's CLAUDE_CODE_SESSION_ID, codex's CODEX_THREAD_ID). Named in the model (agent.py), for the
 #: application to leave out of a process it starts from an agent's shell (galaxia/agents/api/environment.py).
 PLATFORM: Optional[str] = None                # this platform's address, as its server said it (`serve_at`)
@@ -68,6 +68,8 @@ HOOKED = tuple(sorted({v for h in registry.load().values() for v in h.hooked_env
 #: agent's (nor its lifeline: an agent's `galaxia start` is no process of the supervisor's).
 SUPERVISOR_OWN = ("GALAXIA_SUPERVISOR", "GALAXIA_SUPERVISOR_TOKEN", "GALAXIA_SUPERVISOR_PID")
 OWN_AG = ("-P", "-m", "galaxia.cli")
+#: The command an agent runs, its script's name in the agent layer's bin/ (`ag_folder`): Galaxia's one command.
+COMMAND = "galaxia"
 #: The context code's command line (`home_command`): ag's home, on this Python, with no working directory on its path.
 HOME = ("-P", "-m", "galaxia.agents.context.home")
 _OWN: Dict[str, Optional[Dict[str, str]]] = {}      # this Python -> its own ag (`own_ag`), asked once
@@ -80,7 +82,7 @@ try:
     s = u.find_spec("galaxia.cli")
 except ImportError:
     s = None
-d = (m.packages_distributions().get("ag") or [""])[0]
+d = (m.packages_distributions().get("galaxia") or [""])[0]
 try:
     v = m.version(d) if d else ""
 except m.PackageNotFoundError:
@@ -92,7 +94,7 @@ print(json.dumps({"package": os.path.dirname(os.path.dirname(s.origin)), "distri
 
 def serve_at(url: Optional[str]) -> None:
     """Where this platform serves, from now on (PLATFORM): what every agent launched after is told (PLATFORM_VAR), so its
-    `ag actors` reaches it -- AgentAPI's `serve_at`, as the newest application that said so serves."""
+    `galaxia actors` reaches it -- AgentAPI's `serve_at`, as the newest application that said so serves."""
     global PLATFORM
     PLATFORM = url
 
@@ -141,9 +143,9 @@ def ag_folder() -> Optional[str]:
     if os.name == "nt":
         return None
     folder = bin_folder()
-    path = os.path.join(folder, "ag")
+    path = os.path.join(folder, COMMAND)
     script = ("#!/bin/sh\n"
-              "# ag as Galaxia runs it -- its own Python's -- first on its agents' PATH\n"
+              "# `galaxia` as Galaxia runs it -- its own Python's -- first on its agents' PATH\n"
               "# (galaxia/agents/runtime/launch.py's `ag_folder`); written by the agent layer.\n"
               f"exec {shlex.join([sys.executable, *OWN_AG])} \"$@\"\n")
     try:
@@ -155,7 +157,7 @@ def ag_folder() -> Optional[str]:
     written = None
     try:
         os.makedirs(folder, exist_ok=True)
-        handle, written = tempfile.mkstemp(prefix=".ag-", dir=folder)    # each its own: launches may run at once
+        handle, written = tempfile.mkstemp(prefix=".galaxia-", dir=folder)    # each its own: launches may run at once
         with os.fdopen(handle, "w", encoding="utf-8") as fh:
             fh.write(script)
         os.chmod(written, 0o755)
@@ -164,7 +166,7 @@ def ag_folder() -> Optional[str]:
         if written:
             with contextlib.suppress(OSError):
                 os.remove(written)
-        _say_once(f"could not write {path} ({exc}): `ag` in an agent's shell is the PATH's")
+        _say_once(f"could not write {path} ({exc}): `galaxia` in an agent's shell is the PATH's")
         return None
     return folder
 
@@ -175,10 +177,10 @@ def _another_ag(folder: str, own: str) -> bool:
     Python's own ag is from (Galaxia's checkout, installed editable, which the daemon's PYTHONPATH names) -- or the
     modules an ag gives an agent's own Python (its galaxia/cli/pylib: agapps), which would come before those of this ag (ag
     puts its own last)."""
-    if os.path.realpath(os.path.join(folder, "ag")) == os.path.realpath(own):
+    if os.path.realpath(os.path.join(folder, "galaxia")) == os.path.realpath(own):
         return False
     return any(os.path.isfile(os.path.join(folder, *part)) for part in
-               (("ag", "__init__.py"), ("harness_kit", "__init__.py"), ("agapps.py",)))
+               (("galaxia", "cli", "__init__.py"), ("ag", "__init__.py"), ("harness_kit", "__init__.py"), ("agapps.py",)))
 
 
 def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
@@ -229,7 +231,7 @@ def actor_env(s: Agent, env: Dict[str, str]) -> Dict[str, str]:
 
 
 def entry_env(harness: str) -> Dict[str, str]:
-    """The environment config.toml sets for `harness` alone ([cli.harnesses.<name>] env: agy's GEMINI_API_KEY), {}
+    """The environment config.toml sets for `harness` alone ([harnesses.<name>] env: agy's GEMINI_API_KEY), {}
     where it sets none (or cannot be read): what the harness lists its models with, as its launch runs it."""
     try:
         entry = (launching.entries(home.HOME) or {}).get(harness)
@@ -310,7 +312,7 @@ def contributed_args(given: Contributions, s: Agent) -> List[str]:
 
 def trusts_folders() -> bool:
     """Whether a session's terminal starts with its folder trusted, so its harness does not first ask there whether to
-    trust it (harness_kit's `trust`): the home's config.toml's `[platform] trust_folders`, true unless it says false
+    trust it (harness_kit's `trust`): the home's config.toml's `[agents] trust_folders`, true unless it says false
     (or the file cannot be read) -- as the settings read it, anew each time."""
     return home_settings.agents(home.HOME).trust_folders
 

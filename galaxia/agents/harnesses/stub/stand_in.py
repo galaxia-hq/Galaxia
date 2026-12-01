@@ -1,6 +1,6 @@
 """The stub's stand-in for a harness (stub/__init__.py): what runs where GALAXIA_STUB_HARNESS=1, given
 
-    stand_in.py --gatherer <group> [--channel <channel>] <harness> <its arguments>
+    stand_in.py --group <group> [--channel <channel>] <harness> <its arguments>
 
 It starts nothing and reaches nothing: it says what it was given -- a JSON line {argv, cwd, harness, at} on
 $GALAXIA_STUB_LOG, if set, then each message or what is typed -- and behaves as its harness enough for the platform:
@@ -24,12 +24,12 @@ import uuid
 
 def main(argv):
     args, group, channel = list(argv), None, None
-    while args and args[0] in ("--gatherer", "--channel", "--quiet"):
+    while args and args[0] in ("--group", "--channel", "--quiet"):
         flag = args.pop(0)
         if flag == "--quiet":
             continue
         value = args.pop(0) if args else None
-        group, channel = (value, channel) if flag == "--gatherer" else (group, value)
+        group, channel = (value, channel) if flag == "--group" else (group, value)
     harness = args.pop(0) if args else "claude"
     log_path = os.environ.get("GALAXIA_STUB_LOG")
     log = open(log_path, "a", encoding="utf-8") if log_path else None

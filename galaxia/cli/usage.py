@@ -4,7 +4,7 @@ them (docs_build/hooks.py)."""
 
 #: (option, what it does), in the order `ag --help` and the docs list them.
 OPTIONS = (
-    ("--group NAME", "Join the named group (a gatherer), created if it does not exist. Overrides `[cli] gatherer`. "
+    ("--group NAME", "Join the named group (a gatherer), created if it does not exist. Overrides `[start] group`. "
                      "--gatherer NAME is the same."),
     ("--gatherer .", "Give each session a new gatherer of its own, named after the session."),
     ("--policy P", "Create the gatherer with policy `P`. Refused if it exists with another policy."),
@@ -22,22 +22,22 @@ COMMANDS = (
     ("ag", "Show this help."),
     ("ag <harness> [args]", "Run the harness with the Gatherer."),
     ("ag model [NAME] [--api-base URL] [--key-env VAR]", "Show or set the LLM the Gatherer calls."),
-    ("ag config", "Show where the settings are, and what each harness resolves to."),
+    ("galaxia config", "Show where the settings are, and what each harness resolves to."),
     ("ag status / ag stop [--force]", "List / stop the proxies `ag` started. Sessions that call "
                                      "through them have their calls refused until `ag` starts a harness again, so "
                                      "from an actor's shell `ag stop` leaves its own alone unless --force."),
-    ("ag actors [show|who|send|new|when ...]", "From an actor's shell: the other actors of its gatherer, a message to one "
-                                               "or to the gatherer agent (`ag actors --help`)."),
-    ("ag apps [list|help|mine|call ...]", "The apps: every one installed, an app's instructions and tools, the instances "
-                                          "this actor may use, and a call of one (`ag apps --help`)."),
-    ("ag tasks [path]", "From an actor's shell: the platform's folders, tasks, actors and apps, walked like a "
+    ("galaxia actors [show|who|send|new|when ...]", "From an actor's shell: the other actors of its gatherer, a message to one "
+                                               "or to the gatherer agent (`galaxia actors --help`)."),
+    ("galaxia apps [list|help|mine|call ...]", "The apps: every one installed, an app's instructions and tools, the instances "
+                                          "this actor may use, and a call of one (`galaxia apps --help`)."),
+    ("galaxia tasks [path]", "From an actor's shell: the platform's folders, tasks, actors and apps, walked like a "
                         "directory."),
-    ("ag groups [show|folder|actor|merge|rename ...]", "The home's groups, who shares context with whom, and changes "
-                                                        "to them, each said first (`ag groups --help`)."),
+    ("galaxia groups [show|folder|actor|merge|rename ...]", "The home's groups, who shares context with whom, and changes "
+                                                        "to them, each said first (`galaxia groups --help`)."),
     ("ag gatherers", "List every gatherer: its policy, pollers, events and last activity."),
     ("ag show <gatherer>", "Show a gatherer's resolved settings."),
     ("ag new <gatherer> [--policy P] [--poller X ... | --no-pollers]", "Create a gatherer ahead of use."),
-    ("ag home list", "List every available policy and poller, and any problem."),
+    ("galaxia config list", "List every available policy and poller, and any problem."),
     ("ag home path", "Print the home directory."),
 )
 

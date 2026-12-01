@@ -1,5 +1,5 @@
-"""Coordination: agents reaching one another (DESIGN.md, "Step 19b": coordination) -- the actions of `ag actors`, run in
-an agent's shell, and the groups. What only reads -- `ag actors list | coordinators | show | who` -- is the view's
+"""Coordination: agents reaching one another (DESIGN.md, "Step 19b": coordination) -- the actions of `galaxia actors`, run in
+an agent's shell, and the groups. What only reads -- `galaxia actors list | coordinators | show | who` -- is the view's
 (galaxia/agents/view/actors.py), on the same Reacher.
 
     reach       who an agent reaches: the asker found, its group's agents, the coordinator agents over and under it

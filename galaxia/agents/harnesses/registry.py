@@ -1,7 +1,7 @@
 """The harnesses, one plugin each, per process (DESIGN.md, "Step 20c": the harness one plugin): built from settings in
 every process that reads harnesses -- the agent service, a hook server, the context worker, the edit guard -- the
 built-in ones by name (galaxia/agents/harnesses/<folder>/: each one's class, its parts together), the user's own by its
-settings' `class` ([cli.harnesses.<name>] class = "module:Class", or "file.py:Class" relative to the home, or
+settings' `class` ([harnesses.<name>] class = "module:Class", or "file.py:Class" relative to the home, or
 `file` = "file.py" and `class` = "Class": launching.py's `class_spec`). There is no
 `register()`: a harness of the user's own is named in its settings, so every process that reads them finds it.
 
@@ -120,10 +120,10 @@ def instance(name: str, entry: Optional[Dict[str, Any]] = None, home: str = "", 
     if spec:
         cls = _load_class(spec, home)
         if not (isinstance(cls, type) and issubclass(cls, Harness)):
-            raise LaunchError(f"[cli.harnesses.{name}] class {spec!r} is not a Harness")
+            raise LaunchError(f"[harnesses.{name}] class {spec!r} is not a Harness")
         h = cls()
         h.name = h.name or name
     if h is None:
         raise LaunchError(f"no harness {name!r}: a built-in one ({', '.join(HARNESSES)}), or one of your own named by "
-                          f"[cli.harnesses.{name}] class")
+                          f"[harnesses.{name}] class")
     return stub.standing_in(h) if stand_in and stub.on() else h

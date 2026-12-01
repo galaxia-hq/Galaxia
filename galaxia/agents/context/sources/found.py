@@ -143,7 +143,7 @@ def on_in(config: Union[None, GroupSettings, Dict[str, Any]], sources: Dict[str,
     """The names of `sources` on in a group whose settings are `config` (None: it has none yet; a dict: its file's
     table as written), in their names' order: those it lists as `context_sources`, where it does; else the first party
     ones on by `default` -- where it lists pollers (it ran ag's file poller, which they take the place of) or has no
-    gatherer.toml yet (a new group gets [pollers] default's); none where its gatherer.toml lists no poller or says
+    gatherer.toml yet (a new group gets [groups] context_sources's); none where its gatherer.toml lists no poller or says
     nothing of them (it had none)."""
     if isinstance(config, dict):
         config = group_settings.group_of(cast(Dict[str, Any], config))

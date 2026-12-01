@@ -1001,8 +1001,8 @@ class PrivateTest(Base):
 
     def test_messages_the_actors_send_one_another_are_not_shown_to_the_others(self):
         self.put(PREAMBLE + conversation(3))
-        self.put([user('Message from the gatherer agent (answer it with: ag actors send gatherer "..."):\n\nStop editing x.py.', "g1"),
-                  user("<pasted_content id=\"ab12\">\nMessage from actor 1a2b3c4d (answer it with: ag actors send 1a2b3c4d \"...\"):\n\n"
+        self.put([user('Message from the gatherer agent (answer it with: galaxia actors send gatherer "..."):\n\nStop editing x.py.', "g1"),
+                  user("<pasted_content id=\"ab12\">\nMessage from actor 1a2b3c4d (answer it with: galaxia actors send 1a2b3c4d \"...\"):\n\n"
                        "I own x.py\n</pasted_content id=\"ab12\">", "g2"),
                   user("an ordinary request", "u1")], "c2")
         self.put([user("mine", 99)])

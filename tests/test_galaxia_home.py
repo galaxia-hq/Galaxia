@@ -78,7 +78,7 @@ class DefaultTest(unittest.TestCase):
 
 class PlatformNamedTest(HomeTest):
     """The platform names itself in ag's home, where ag finds it (ag's platform.py: <ag home>/platform.json) --
-    `ag actors` and agapps outside an agent, `ag home merge`'s check that nothing uses the home -- and takes it back as
+    `galaxia actors` and agapps outside an agent, `ag home merge`'s check that nothing uses the home -- and takes it back as
     it stops; ag reads nothing of Galaxia's own files (address.json)."""
 
     def test_ag_finds_the_platform_galaxia_names_and_nothing_else(self):

@@ -132,10 +132,10 @@ class ProactiveContextManagerConfig:
 
     # A user message of another channel that opens a line, in its first characters, with one of these is not
     # shown to this one (core/parallel_sessions.py's `is_user_request`): a message the actors of the group sent each other through the
-    # platform (`ag actors`, the envelopes the platform wraps them in), the receiver's to act on, not a request of the
+    # platform (`galaxia actors`, the envelopes the platform wraps them in), the receiver's to act on, not a request of the
     # user's. () = every one shown.
     unshared_openings: Tuple[str, ...] = ("Message from the coordinator agent", "Message from the gatherer agent", "Message from actor ",
-                                          "Update (you asked with `ag actors when`")
+                                          "Update (you asked with `galaxia actors when`")
 
     def __post_init__(self):
         held = self.section_budgets + self.keep_pinned_tokens

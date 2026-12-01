@@ -1,6 +1,6 @@
 """The tool gateway (DESIGN.md, "Apps: the platform"): the apps' tools for every agent, through one MCP server each --
 /mcp/<actor>, given to every session at launch whose harness takes one (the agent layer's to say: Claude Code, codex)
--- and the same calls through `ag apps` in the agent's shell, for any harness (galaxia/cli/apps.py).
+-- and the same calls through `galaxia apps` in the agent's shell, for any harness (galaxia/cli/apps.py).
 
 Who may use an app's instance is access.py's, asked at every call: the agents in the instance's task, or every agent
 of its group (an app whose manifest says `access = "group"`), or the group's coordinator agent. What an agent is given
@@ -13,7 +13,7 @@ by name when it starts is only what it may use then.
                                  apps_call, platform_ls), and the offered apps' own, as MCP lists them: `<app>_<tool>`,
                                  each with the host's `instance` argument
     instructions(gatherer, ...)  what every agent is told of the apps: the MCP server's `instructions` (Claude Code adds
-                                 them to its system prompt), and `ag apps`'s list -- every app installed, and who may
+                                 them to its system prompt), and `galaxia apps`'s list -- every app installed, and who may
                                  use it; the "group" apps' own words. A "task" app's own words are the agent's own
                                  instructions (`contributions`), when it may use one as it starts
     call(actor, name, args)      a tool called by an actor: one of AG_TOOLS, else an app's, to the instance it may use
@@ -21,7 +21,7 @@ by name when it starts is only what it may use then.
                                  again)
     contributions(session)       what a session's agent is given for them at launch (the agent layer makes its
                                  harness's options of it): the MCP server -- and, for a harness that takes none
-                                 (Antigravity), instructions naming `ag apps` instead; the "task" apps' instructions;
+                                 (Antigravity), instructions naming `galaxia apps` instead; the "task" apps' instructions;
                                  and, for one asking `edit_guard`, the guard on its own edit tools (an EDIT hook
                                  asking /api/apps/guard, which the agent layer runs); nothing if no app is installed
     PROVIDER                     what the agent layer asks for them as it launches an agent
@@ -55,8 +55,8 @@ ABOUT = ("The apps of this platform: each a panel the user may have open beside 
          "apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) "
          "and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness "
          "may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list).")
-CLI = ("Run them in your shell, where they reach the platform on this machine: `ag apps list`, `ag apps help <app>`, "
-       "`ag apps mine`, `ag apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `ag tasks [path]`.")
+CLI = ("Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, "
+       "`galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`.")
 PYTHON = ("From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` "
           "(on PYTHONPATH in your shell): `agapps.app(\"<app>\").<tool>(...)` calls <app>_<tool>, checked as any call "
           "is, and returns its text, or its JSON parsed; `help(agapps)` says the rest.")
@@ -167,7 +167,7 @@ def tools(gatherer: str, channels: Tuple[str, ...] = (), head: bool = False) -> 
 def instructions(gatherer: str, cli: bool = False, channels: Tuple[str, ...] = (), head: bool = False) -> str:
     """What every agent is told of the apps (module doc): how they are used, every app installed and who may use it,
     and the "group" apps' own words, each under its name -- for `head`, the gatherer's own agent, every app's.
-    `cli`: with how to reach them through `ag apps`, for a harness given no MCP server. "" with no app installed."""
+    `cli`: with how to reach them through `galaxia apps`, for a harness given no MCP server. "" with no app installed."""
     apps = on(gatherer)
     if not apps:
         return ""
@@ -184,7 +184,7 @@ def instructions(gatherer: str, cli: bool = False, channels: Tuple[str, ...] = (
 def contributions(s: dict) -> Contributions:
     """What the session `s` (a row of sessions' table) is given for the apps at launch, which the agent layer makes its
     harness's options of (sessions.py's `contributed_args`): the apps' MCP server, at /mcp/<actor> -- what it is told
-    instead, where its harness takes none: how to reach them through `ag apps`; as its instructions, the "task" apps'
+    instead, where its harness takes none: how to reach them through `galaxia apps`; as its instructions, the "task" apps'
     it may use one of now (a gatherer agent, which has instructions of its own, is not given them as its own); for one
     asking `edit_guard`, the guard on its harness's own edit tools: an EDIT hook whose url is /api/apps/guard
     (api/apps.py's `apps_guard`), which the agent layer runs as its harness takes one (galaxia/agents/api/
@@ -400,7 +400,7 @@ def apps_mine(row: dict) -> str:
 
 
 def listed(rows: List[dict], actor: str) -> dict:
-    """What `ag apps` shows an actor: its gatherer's apps it is given, each with its tools and instructions, the
+    """What `galaxia apps` shows an actor: its gatherer's apps it is given, each with its tools and instructions, the
     instances of each it may use now (`usable`) -- and every app installed, as apps_list says it (`installed`)."""
     row = row_of(rows, actor)
     head = lead(row)

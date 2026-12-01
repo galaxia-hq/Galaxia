@@ -281,7 +281,7 @@ export function bashOutput(t: Turn) {
   };
 }
 
-/** A message the actor sent another (files.py's `sent`: `ag actors send`, or a new actor started with it), in its
+/** A message the actor sent another (files.py's `sent`: `galaxia actors send`, or a new actor started with it), in its
  * turn: with its receiver's avatar and name. */
 export function SentBubble({ m }: { m: SentMessage }) {
   const { feed, host } = useChat();
@@ -295,7 +295,7 @@ export function SentBubble({ m }: { m: SentMessage }) {
   return (
     <div
       className={"fl-sent crew" + fold.cls}
-      title={m.kind === "new" ? "A new actor, started with this message" : "Sent with `ag actors send`"}
+      title={m.kind === "new" ? "A new actor, started with this message" : "Sent with `galaxia actors send`"}
     >
       <Html node={host.crewFace(to, coordinator)} />
       <span className="crew-body">

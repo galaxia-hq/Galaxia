@@ -200,7 +200,7 @@ class FakeSideGroupsTest(unittest.TestCase):
 
 
 class FakeSideCoordinationTest(test_platform_coordination.CoordinationBase):
-    """`ag actors` with a fake application's side: two actors of gatherer g started here, A and B (CoordinationBase's)."""
+    """`galaxia actors` with a fake application's side: two actors of gatherer g started here, A and B (CoordinationBase's)."""
 
     def setUp(self):
         super().setUp()

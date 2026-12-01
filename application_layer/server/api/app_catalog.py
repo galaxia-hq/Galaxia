@@ -1,4 +1,4 @@
-"""The app manager's routes for `ag apps install|uninstall|update|list --all` (app_catalog.py; the installer's
+"""The app manager's routes for `galaxia apps install|uninstall|update|list --all` (app_catalog.py; the installer's
 installing.py): what is installed, can't load, or can be installed, and installing, updating and uninstalling -- and the
 test harness's way to set an app's settings. The Settings app makes the same through the system tier's `manage_apps`
 (apps/manage_apps.py), which also has what the page alone asked: the updates, a Retry, the user's answer to an agent.
@@ -16,11 +16,11 @@ test harness's way to set an app's settings. The Settings app makes the same thr
                                                  of its own [[settings]], each checked against its type, the app told
                                                  (its settings_changed) -> {agent?, on_task?, settings?}
 
-With `actor` -- `ag apps` run in an agent's shell, which says who asks -- install and uninstall only ask the user
+With `actor` -- `galaxia apps` run in an agent's shell, which says who asks -- install and uninstall only ask the user
 (app_requests.py): {waiting: the request}, done once the user approves it in the platform (Settings: apps.decide):
 
     GET  /api/apps/requests                      {requests}: those waiting
-    GET  /api/apps/requests/<id>                 one, as its agent's `ag apps` waits on it
+    GET  /api/apps/requests/<id>                 one, as its agent's `galaxia apps` waits on it
 
 An app installed or uninstalled is found again at once (app_host's `find`): its panel opens, or no longer, anywhere;
 agents get its tools, or lose them, when their terminal next starts."""
@@ -116,5 +116,5 @@ def apps_requests(srv: Parts) -> Response:
 
 @router.get("/api/apps/requests/{rid}", dependencies=[Depends(local_only)])
 def apps_request(srv: Parts, rid: str) -> Response:
-    """One request, as its agent's `ag apps` waits on it."""
+    """One request, as its agent's `galaxia apps` waits on it."""
     return _run(lambda: app_requests.get(rid))

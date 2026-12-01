@@ -1,4 +1,4 @@
-"""An agent's status in the home's words (the page's, the Sidebar's, `ag actors`'): what the home lists of each agent
+"""An agent's status in the home's words (the page's, the Sidebar's, `galaxia actors`'): what the home lists of each agent
 (`status`), what coordination compares with, and the word for each of the reducer's statuses (StatusCode, WORDS)."""
 
 

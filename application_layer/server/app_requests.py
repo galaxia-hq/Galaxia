@@ -1,11 +1,11 @@
-"""An AGENT'S ASKING to install, update or uninstall an app -- `ag apps install|update|uninstall` run in an agent's shell,
+"""An AGENT'S ASKING to install, update or uninstall an app -- `galaxia apps install|update|uninstall` run in an agent's shell,
 which says who asks (galaxia/cli/apps.py: `actor`) -- kept until the user approves or declines it in the platform: an app
-installed runs its code on the user's computer, unsandboxed, so only the user installs one. The Apps page, and `ag apps`
+installed runs its code on the user's computer, unsandboxed, so only the user installs one. The Apps page, and `galaxia apps`
 run in the user's own terminal (no agent's), install at once as before.
 
     ask(host, rows, actor, op, args)   the request kept, and the page told (home's `app_requests`, read again) -> it
     pending()                          those waiting, oldest first, as the page shows them
-    get(rid)                           one, as its asker's `ag apps` waits on it
+    get(rid)                           one, as its asker's `galaxia apps` waits on it
     settle(host, rid, approve)         the user's answer: approved, done as the Apps page does it (app_catalog.py);
                                        declined, a staged app discarded -- either way the agent told in its conversation,
                                        a message from "Apps" (app_host.py's `tell_agent`)
@@ -103,7 +103,7 @@ def settle(host, rid: str, approve: bool) -> dict:
             host.tell_agent(r["gatherer"], r["actor"], f"Your request to {r['op']} {label}: {r['said']}",
                             {"request": r["id"], "op": r["op"], "state": r["state"], "group": r["gatherer"],
                              "app": (r.get("about") or {}).get("name") or ""})
-        except Exception:  # noqa: BLE001 - its `ag apps` reads the answer all the same
+        except Exception:  # noqa: BLE001 - its `galaxia apps` reads the answer all the same
             pass
     _ring()
     return dict(r)

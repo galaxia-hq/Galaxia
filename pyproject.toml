@@ -46,8 +46,7 @@ dev = [                          # what the checks need beside the platform's: t
 Source = "https://github.com/szeighami/Galaxia"
 
 [project.scripts]
-galaxia = "galaxia.cli.platform:main"   # the platform's command: start (the server), stop, restart, status, apps, ...
-ag = "galaxia.cli.main:main"                  # run a harness with the context manager (until step 21: `galaxia` alone)
+galaxia = "galaxia.cli.main:main"   # Galaxia's one command: the platform (start, stop, restart, status), its clients (actors, apps, tasks, groups), config, a harness attached
 
 
 [tool.pyright]
@@ -95,7 +94,6 @@ exclude = ["application_layer.server.art", "application_layer.server.art.*", "*.
 [tool.setuptools.package-data]
 # what runs from the installed package besides Python: ag's command and the harness-side code the TypeScript plugins
 # import; each harness's mark, and Pi's and OpenCode's TypeScript plugins, and the event types' copy they import
-"galaxia.cli" = ["ag"]
 "galaxia.agents.context" = ["client/*.ts", "calls/*.ts"]
 "galaxia.agents.harnesses" = ["*/mark.svg", "*/*.ts", "*.ts", "DESIGN.md"]
 # what a coordinator agent is told (galaxia/agents/coordination/coordinator.md), and AgentAPI as data

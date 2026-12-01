@@ -578,13 +578,13 @@ class Covering(Base):
 class App(Base):
     """An app the application runs."""
     name: str
-    """what an agent's role and `ag actors new --<name>` call it"""
+    """what an agent's role and `galaxia actors new --<name>` call it"""
     label: str
     """what the user calls it (its manifest's label)"""
     starts_agent: bool
-    """it starts an agent of its own: one `ag actors new --<name>` may ask for"""
+    """it starts an agent of its own: one `galaxia actors new --<name>` may ask for"""
     about: str = ""
-    """what it is, in its own words (its manifest's description): `ag actors apps`"""
+    """what it is, in its own words (its manifest's description): `galaxia actors apps`"""
 
 
 @dataclass(frozen=True)
@@ -1423,13 +1423,13 @@ class Writer(TypedDict):
 
 
 class AppShown(TypedDict):
-    """The app an agent is the own agent of, as `ag actors` names it."""
+    """The app an agent is the own agent of, as `galaxia actors` names it."""
     name: str
     label: str
 
 
 class ActorShown(TypedDict):
-    """An agent as `ag actors` shows it (coordination's reach.py `shown`): its id, name, status, harness, directory,
+    """An agent as `galaxia actors` shows it (coordination's reach.py `shown`): its id, name, status, harness, directory,
     what it was asked, its recap, when last active, whether it is the asker, a coordinator agent; where its group's
     saved ones are read, whether it is saved and its folder (the platform's to fill); an app's own agent's app (and, its
     older form, `<app>: true`); the group it is in; and as some answers add: a change of a file's (`who`), what it said
@@ -1463,7 +1463,7 @@ class ActorShown(TypedDict):
 
 
 class WatchShown(TypedDict):
-    """A watch an agent keeps (`ag actors watches`): its number, note, when made, whom it watches."""
+    """A watch an agent keeps (`galaxia actors watches`): its number, note, when made, whom it watches."""
     watch: int
     note: Optional[str]
     created: Optional[Number]
@@ -1471,7 +1471,7 @@ class WatchShown(TypedDict):
 
 
 class AppStarter(TypedDict):
-    """An app that starts an agent of its own (`ag actors apps`)."""
+    """An app that starts an agent of its own (`galaxia actors apps`)."""
     name: str
     label: str
     about: Optional[str]
@@ -1484,7 +1484,7 @@ class SentTo(TypedDict):
 
 
 class ActorsAnswer(TypedDict):
-    """What `ag actors <op>` answers (`actors_op`), its fields by op: list -- gatherer, you, node, actors, over, closed;
+    """What `galaxia actors <op>` answers (`actors_op`), its fields by op: list -- gatherer, you, node, actors, over, closed;
     coordinators -- you, node, over, under; show and find -- the agent shown; who -- path, actors; send -- sent, to,
     session; new -- started, actor, an app's agent's app (and its older form, `<app>:` what the app made); apps -- apps;
     when -- watch, target, note; watches -- watches; unwatch -- dropped; reach -- gatherer, you, coordinator, label,

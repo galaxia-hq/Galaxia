@@ -101,10 +101,10 @@ class OnAHomeTest(HomeBase):
         self.assertIn(f"platform:      {url} (pid {proc.pid})", got.stdout)
         with open(os.path.join(self.ag_home, "platform.json"), encoding="utf-8") as fh:
             self.assertEqual({k: v for k, v in json.load(fh).items() if k != "started"}, {"url": url, "pid": proc.pid})
-        got = galaxia("apps", "list")                                             # `ag apps list --all`, on this home
+        got = galaxia("apps", "list")                                             # `galaxia apps list --all`, on this home
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertIn("Settings", got.stdout)
-        got = galaxia("tasks", "--as", "c1")                       # `ag tasks`, as an actor of the home: the platform
+        got = galaxia("tasks", "--as", "c1")                       # `galaxia tasks`, as an actor of the home: the platform
         self.assertIn("c1: not an actor this", got.stdout + got.stderr)  # asked, which runs none of them (it answers)
         got = galaxia("stop")
         self.assertEqual(got.returncode, 0, got.stderr)

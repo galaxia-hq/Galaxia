@@ -282,7 +282,7 @@ class ToyHarnessTest(unittest.TestCase):
             sid = out["started"]["argv"][out["started"]["argv"].index("--session") + 1]
         self.assertEqual(out["listed"], {"runnable": True, "available": ["toy"], "info": {"label": "Toy", "runs": True}})
         self.assertEqual(out["own"], {"folder": True, "env": True, "memory": "memory/notes.md"})
-        self.assertEqual(out["started"], {"argv": ["--gatherer", "g", "toy", "run", "--session", sid, "-"], "stdin": "hello",
+        self.assertEqual(out["started"], {"argv": ["--group", "g", "toy", "run", "--session", sid, "-"], "stdin": "hello",
                                           "turns": 1, "status": "stopped", "error": None})
         self.assertEqual(out["drawn"]["parts"], [
             {"kind": "text", "role": "user", "text": "q", "name": None, "view": None},

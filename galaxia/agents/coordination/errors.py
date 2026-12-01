@@ -1,4 +1,4 @@
-"""What coordination refuses (DESIGN.md, "Step 19b": coordination): an agent's `ag actors` asked what cannot be done,
+"""What coordination refuses (DESIGN.md, "Step 19b": coordination): an agent's `galaxia actors` asked what cannot be done,
 its command printing the text. Every module of coordination raises it; reach.py names it for the rest."""
 
 from galaxia.agents.runtime.errors import SessionError

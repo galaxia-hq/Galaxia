@@ -29,7 +29,7 @@ VERSION = "1"
 
 
 class Launcher(Protocol):
-    defaults: Dict[str, Any]                  # its settings' defaults ([cli.harnesses.<name>]), and their notes:
+    defaults: Dict[str, Any]                  # its settings' defaults ([harnesses.<name>]), and their notes:
     setting_notes: Dict[str, str]
     environment: Tuple[Tuple[str, str, str], ...]   # the variables it reads, their defaults and what each does
     hooked_env: Tuple[str, ...]

@@ -11,7 +11,7 @@ KEYS, the one place that maps them):
                       (the runtime's CHAT_MODES; anything else: the runtime's default)
     StartSettings     [cli] (step 21: [start]): `group`, the group `galaxia <harness>` files a run into when none is
                       named (today's key `gatherer`; "." one per session)
-    HarnessSection    [cli.harnesses.<name>] (step 21: [harnesses.<name>]): one harness's section as written -- its
+    HarnessSection    [harnesses.<name>] (step 21: [harnesses.<name>]): one harness's section as written -- its
                       launcher's options and, for a harness of the user's own, its class -- over which the harness's
                       class's shipped defaults apply (launching.py's `settings`)
 """

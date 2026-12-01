@@ -18,11 +18,11 @@ already, each mapped from today's key in one place (context.py's and agents.py's
 
 When each is read -- unchanged by this package, each reader as before:
     read anew at each call, a change applying at once: an agent's start (its folder trusted, `[platform]
-        trust_folders`), what a message opens (`[platform] chat`), the harnesses a start offers and a launch's
-        harness ([cli.harnesses]), `ag`'s own run, AgentAPI's `config`, the context sources' group settings (every
+        trust_folders`), what a message opens (`[agents] chat`), the harnesses a start offers and a launch's
+        harness ([harnesses]), `ag`'s own run, AgentAPI's `config`, the context sources' group settings (every
         CONFIG_CHECK seconds: asking.py)
     read again when its mtime changed (a stat at each call): config.toml's context sections ([policies], [pollers],
-        [policies.llm]: ag's home, per process); the view's group policy is read at each home read, parsed again
+        [context.model]: ag's home, per process); the view's group policy is read at each home read, parsed again
         when its bytes changed
     read again at each model call: a group's gatherer.toml (its policy fixed once its reads were made by one)
     read once a process: harnesses of the user's own (`class`: the registry, per home), a policy's or the LLM's

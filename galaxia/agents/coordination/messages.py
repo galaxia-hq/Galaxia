@@ -1,5 +1,5 @@
 """The envelope a message between agents goes in, and a watch's news (DESIGN.md, "Step 19b": coordination): written
-for the receiver, and read back -- by `ag actors` (what an actor was last asked) and by Chat's backend, which knows a
+for the receiver, and read back -- by `galaxia actors` (what an actor was last asked) and by Chat's backend, which knows a
 message by its envelope (the same patterns).
 
     envelope(sender, text)     `text` as the receiver gets it: its first line who it is from and how to answer, a
@@ -25,13 +25,13 @@ ALIASES = ("gatherer", "gatherer-agent", "coordinator")   # what `send`, `show` 
 # coordinator agents had nodes said it ("the coordinator agent", "the coordinator agent", answered to `coordinator`). A
 # watch's news (`update`) is no one's message: its first line says which watch and what became of the actor watched,
 # then what it was asked and said last, and the watcher's note (UPDATE reads it back).
-FROM_COORDINATOR = 'Message from the coordinator agent{over} (answer it with: ag actors send {id} "..."):'
-FROM_ACTOR = 'Message from actor {id}{name} (answer it with: ag actors send {id} "..."):'
+FROM_COORDINATOR = 'Message from the coordinator agent{over} (answer it with: galaxia actors send {id} "..."):'
+FROM_ACTOR = 'Message from actor {id}{name} (answer it with: galaxia actors send {id} "..."):'
 ENVELOPE = re.compile(r'^Message from (the (?:gatherer|coordinator) agent(?: over (everything|"(?:[^"\\]|\\.)*"))?|'
                       r'actor ([\w-]+)(?:, ("(?:[^"\\]|\\.)*"))?)'
-                      r'(?: \(answer it with: (?:ag actors send ([\w-]+) )?[^\n]*?\))?:\s+([\s\S]*)$')
-UPDATE_HEAD = "Update (you asked with `ag actors when`, watch {n}): actor {id}{name} is done: {how}."
-UPDATE = re.compile(r'^Update \(you asked with `ag actors when`, watch (\d+)\): actor ([\w-]+)(?: \(("(?:[^"\\]|\\.)*")\))?'
+                      r'(?: \(answer it with: (?:galaxia actors send ([\w-]+) )?[^\n]*?\))?:\s+([\s\S]*)$')
+UPDATE_HEAD = "Update (you asked with `galaxia actors when`, watch {n}): actor {id}{name} is done: {how}."
+UPDATE = re.compile(r'^Update \(you asked with `galaxia actors when`, watch (\d+)\): actor ([\w-]+)(?: \(("(?:[^"\\]|\\.)*")\))?'
                     r' is done: ([^\n]*?)\.(?:\s+([\s\S]*))?$')
 
 

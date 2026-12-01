@@ -21,9 +21,9 @@ command (or among start's, stop's, restart's, status's and home's own options) -
     galaxia apps [list] | install <folder | git URL | name> | uninstall <name> [--data] | update <name> [--yes]
                         the apps: every one installed, those that couldn't load and those to install; installing,
                         uninstalling and updating one, each said and asked first (--yes: not) -- through the running
-                        platform, as its Apps page does (ag's `ag apps`, its client of the Apps page's routes)
+                        platform, as its Apps page does (ag's `galaxia apps`, its client of the Apps page's routes)
     galaxia actors | tasks | groups ...
-                        ag's own client commands (`ag actors`, `ag tasks`, `ag groups`: each its --help) on this home
+                        ag's own client commands (`galaxia actors`, `galaxia tasks`, `galaxia groups`: each its --help) on this home
                         -- GALAXIA_HOME its ag/, GALAXIA_PLATFORM the platform's address -- so that they work from a terminal
                         outside an agent (`--as <actor>`: asking as that actor)
     galaxia home        Galaxia's home, and ag's in it

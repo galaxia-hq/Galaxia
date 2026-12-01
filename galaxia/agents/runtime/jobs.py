@@ -1,5 +1,5 @@
 """The group's model asked, in the background, as a job (AgentAPI's `complete`, `job`, `stop_job`): the prompt the
-caller made given to the model ag's policies name ([policies.llm]), through ag's command (`ag home complete`) as the
+caller made given to the model ag's policies name ([context.model]), through ag's command (`ag home complete`) as the
 runtime runs ag for everything else, never imported -- the call logged with the group's others, and put to the group,
 and to one of its agents where the caller names one. What becomes of its answer is the caller's.
 

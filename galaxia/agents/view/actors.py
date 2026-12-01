@@ -1,5 +1,5 @@
-"""What an agent asks of the others that only reads (the view, DESIGN.md "Step 19b"): `ag actors list | coordinators |
-show | who`, and, for the application's own answers to `ag actors` (the list's folders), whom an asker reaches and the
+"""What an agent asks of the others that only reads (the view, DESIGN.md "Step 19b"): `galaxia actors list | coordinators |
+show | who`, and, for the application's own answers to `galaxia actors` (the list's folders), whom an asker reaches and the
 agent a name names for it -- each a function of the agent layer's coordination (`coordination`: actors.py's Coordination), whose
 Reacher says who reaches whom (coordination/reach.py).
 

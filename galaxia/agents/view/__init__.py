@@ -18,7 +18,7 @@ General facts only: turns and bubbles, the History view's layout, avatars and fo
                per database, from where it last read; records.py: an agent's record typed as the read fills it --
                the store's home_reads.py AgentRead, its session, its status -- and made the wire's once, at the end)
     reads      an agent's model calls (the read log): each read's size and contents, its usage, its own events as items
-    actors     `ag actors list | coordinators | show | who`: what an agent asks of the others that only reads
+    actors     `galaxia actors list | coordinators | show | who`: what an agent asks of the others that only reads
     feed       knowing when the home changed, the moment it does: the hub every change is rung on, which the platform's
                streams wait on, and what rings it (the log service's feed, ag's notifications, a check of the files)
     replay     `python -m galaxia.agents.view.replay`: the home's statuses now, and the reducer's snapshot against a

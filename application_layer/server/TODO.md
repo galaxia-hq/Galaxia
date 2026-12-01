@@ -571,7 +571,7 @@ its own): the pointer's shape, tooltips, a drop-down's list and a date or color 
 Chrome, the choice set back in the page), the right-click menu where the page has none, a find bar on Cmd+F where the
 page takes it not; the page's file chooser is the user's own (the files sent to the platform, kept a day in
 <home>/dashboard/uploads), files dropped on the view are dropped on the page, a download done is a click from its
-folder. The gatherer agent starts one with `ag actors new --browser`. The agent's 18 tools (snapshot, click,
+folder. The gatherer agent starts one with `galaxia actors new --browser`. The agent's 18 tools (snapshot, click,
 type, ...) are an MCP server of the platform's, run on the tab with or without a page open; what it does now is
 outlined on the user's screen.
 

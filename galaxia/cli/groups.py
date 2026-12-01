@@ -1,19 +1,19 @@
-"""`ag groups`: the home's groups, and who shares context with whom -- read, and changed by name with the rules of the
-platform list's own drags and switches -- asked of the platform (GALAXIA_PLATFORM's, as for `ag actors`) over its local API
-(POST /api/groups/manage), as `ag actors` asks it. For the user, from any shell; a coordinator agent uses it only when
+"""`galaxia groups`: the home's groups, and who shares context with whom -- read, and changed by name with the rules of the
+platform list's own drags and switches -- asked of the platform (GALAXIA_PLATFORM's, as for `galaxia actors`) over its local API
+(POST /api/groups/manage), as `galaxia actors` asks it. For the user, from any shell; a coordinator agent uses it only when
 the user asks it to.
 
-    ag groups [list]                            every group: where it is, how many actors it has, and the groups and
+    galaxia groups [list]                            every group: where it is, how many actors it has, and the groups and
                                                 actors on their own inside its folders
-    ag groups show <group>                      one group: its folders, its actors, what is inside it
-    ag groups folder <path> own|parent          the folder given a group of its own where it is (own), or a group
+    galaxia groups show <group>                      one group: its folders, its actors, what is inside it
+    galaxia groups folder <path> own|parent          the folder given a group of its own where it is (own), or a group
                                                 inside another group's folder made part of that group again (parent)
-    ag groups actor <actor> alone|folder        the actor on its own, staying in its folder (alone), or back in its
+    galaxia groups actor <actor> alone|folder        the actor on its own, staying in its folder (alone), or back in its
                                                 folder's group (folder)
-    ag groups merge <group> <into> [--folder <path>] [--keep]
+    galaxia groups merge <group> <into> [--folder <path>] [--keep]
                                                 the group made a folder of <into> (in its folder <path>), its actors
                                                 joining; --keep: put there keeping its own group, a group inside it
-    ag groups rename <group> <title>            its title: no one's context changes
+    galaxia groups rename <group> <title>            its title: no one's context changes
 
 A folder has its parent's group or its own; an actor has its folder's group or is on its own. Each change says first who
 starts and stops sharing context with whom, then is made; `--dry-run` only says it. A path is a group's name or title,
@@ -30,7 +30,7 @@ from . import actors, config
 
 
 def parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="ag groups", description="The home's groups: who shares context with whom.")
+    ap = argparse.ArgumentParser(prog="galaxia groups", description="The home's groups: who shares context with whom.")
     ap.add_argument("--json", action="store_true", help="print the answer as JSON")
     ap.add_argument("--dry-run", action="store_true", help="say what a change would do, and change nothing")
     sub = ap.add_subparsers(dest="op")
@@ -50,7 +50,7 @@ def parser() -> argparse.ArgumentParser:
     rename = sub.add_parser("rename", help="a group's title")
     rename.add_argument("group")
     rename.add_argument("title")
-    for change in (folder, actor, merge, rename):          # after the command too: `ag groups folder P own --dry-run`
+    for change in (folder, actor, merge, rename):          # after the command too: `galaxia groups folder P own --dry-run`
         change.add_argument("--dry-run", action="store_true", default=argparse.SUPPRESS,
                             help="say what it would do, and change nothing")
     return ap
@@ -71,7 +71,7 @@ def main(argv: List[str]) -> int:
                                      "platform")
         got = actors.ask(url, "manage", body, api="groups")
     except actors.ActorsError as exc:
-        print(f"ag groups: {exc}", file=sys.stderr)
+        print(f"galaxia groups: {exc}", file=sys.stderr)
         return 1
     if opts.json:
         print(json.dumps(got, indent=2))

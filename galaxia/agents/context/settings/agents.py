@@ -9,7 +9,7 @@ harness (`harness_sections`), `ag`'s own run (`cli`), AgentAPI's `config`.
 Named as step 21's home move will name the sections, read from today's keys here (KEYS).
 
     agents(home)                 [platform]: AgentSettings -- its defaults where the file cannot be read or is not TOML
-    harness_sections(home)       [cli.harnesses], {name: HarnessSection} -- None where there is no file or no [cli]
+    harness_sections(home)       [harnesses], {name: HarnessSection} -- None where there is no file or no [cli]
                                  (every built-in harness, its defaults); ConfigError where it cannot be read, is not
                                  TOML, or is not a table of tables
     listed(home, names)          of `names`, the harnesses whose section there is, {name: HarnessSection} -- every one,
@@ -40,8 +40,8 @@ KEYS = {
     "agents.trust_folders": "platform.trust_folders",
     "agents.chat": "platform.chat",
     "start": "cli",                             # [start]                <- [cli]
-    "start.group": "cli.gatherer",              # its `group`            <- [cli] gatherer
-    "harnesses": "cli.harnesses",               # [harnesses.<name>]     <- [cli.harnesses.<name>]
+    "start.group": "cli.gatherer",              # its `group`            <- [start] group
+    "harnesses": "cli.harnesses",               # [harnesses.<name>]     <- [harnesses.<name>]
 }
 #: The group names the agent layer takes ("." one per session).
 GROUP_NAME = re.compile(r"[A-Za-z0-9._-]+")
@@ -52,7 +52,7 @@ def agents(home: str) -> AgentSettings:
         cfg = files.load(files.config_file(home))
     except (OSError, ValueError):
         return AgentSettings()
-    return AgentSettings.of(cfg.get("platform"))
+    return AgentSettings.of(cfg.get("agents"))
 
 
 def _tables(value: Any) -> bool:
@@ -62,28 +62,29 @@ def _tables(value: Any) -> bool:
 def harness_sections(home: str) -> Optional[Dict[str, HarnessSection]]:
     path = files.config_file(home)
     try:
-        cli_ = files.load(path).get("cli")
+        cfg = files.load(path)
     except FileNotFoundError:
         return None
     except (OSError, ValueError) as exc:
         raise ConfigError(f"{path}: {exc}") from exc
-    if not isinstance(cli_, dict):
+    if "harnesses" not in cfg and "start" not in cfg:
         return None
-    harnesses: Any = cast(Dict[str, Any], cli_).get("harnesses") or {}
+    harnesses: Any = cfg.get("harnesses") or {}
     if not _tables(harnesses):
-        raise ConfigError(f"{path}: [cli.harnesses] is not a table of tables")
+        raise ConfigError(f"{path}: [harnesses] is not a table of tables")
     return {name: HarnessSection(name, dict(entry)) for name, entry in cast(Dict[str, Dict[str, Any]], harnesses).items()}
 
 
 def listed(home: str, names: Sequence[str]) -> Optional[Dict[str, HarnessSection]]:
     try:
-        cli_ = files.load(files.config_file(home)).get("cli")
+        cfg: Any = files.load(files.config_file(home))
     except FileNotFoundError:
-        cli_ = None
+        cfg = None
     except (OSError, ValueError):
         return None
-    entries: Any = {name: cast(Dict[str, Any], {}) for name in names} if not isinstance(cli_, dict) \
-        else cast(Dict[str, Any], cli_).get("harnesses")
+    entries: Any = {name: cast(Dict[str, Any], {}) for name in names} \
+        if not isinstance(cfg, dict) or not ("harnesses" in cfg or "start" in cfg) \
+        else cast(Dict[str, Any], cfg).get("harnesses")
     out: Dict[str, HarnessSection] = {}
     for name in names:
         entry = cast(Dict[str, Any], entries).get(name) if isinstance(entries, dict) else None
@@ -103,18 +104,20 @@ def _read(path: str) -> Dict[str, Any]:
 
 
 def cli_written(path: str) -> bool:
-    return "cli" in _read(path)
+    got = _read(path)
+    return "start" in got or "harnesses" in got
 
 
 def cli(path: str) -> Tuple[StartSettings, Dict[str, HarnessSection]]:
-    cli_: Any = _read(path).get("cli") or {}
-    if not isinstance(cli_, dict):
-        raise ConfigError(f"{path}: [cli] is not a table")
-    table = cast(Dict[str, Any], cli_)
-    harnesses: Any = table.get("harnesses") or {}
+    cfg = _read(path)
+    start_: Any = cfg.get("start") or {}
+    if not isinstance(start_, dict):
+        raise ConfigError(f"{path}: [start] is not a table")
+    table = cast(Dict[str, Any], start_)
+    harnesses: Any = cfg.get("harnesses") or {}
     if not _tables(harnesses):
-        raise ConfigError(f"{path}: [cli.harnesses] is not a table of tables")
-    start = StartSettings(table["gatherer"]) if "gatherer" in table else StartSettings()
+        raise ConfigError(f"{path}: [harnesses] is not a table of tables")
+    start = StartSettings(table["group"]) if "group" in table else StartSettings()
     return start, {name: HarnessSection(name, dict(entry)) for name, entry in cast(Dict[str, Dict[str, Any]], harnesses).items()}
 
 
@@ -142,20 +145,22 @@ def view(path: str, env: Dict[str, str]) -> Dict[str, Any]:
         cfg = files.parse(source or "")
     except files.NotToml as exc:
         cfg, out["error"] = {}, str(exc)
-    pol, pol_ = _table(cfg, "policies"), _table(cfg, "pollers")
-    llm = _table(pol, "llm")
+    ctx, groups = _table(cfg, "context"), _table(cfg, "groups")
+    llm = _table(ctx, "model")
     out["llm"] = {"model": str(llm.get("model") or ""),
                   "api_base": str(llm.get("api_base") or llm.get("url") or ""),
                   "key_env": str(llm.get("key_env") or "")}
-    out["policies"] = {"default": str(pol.get("default") or ""), "available": sorted(_table(pol, "available"))}
-    pollers: Any = pol_.get("default")
-    out["pollers"] = {"default": [str(p) for p in cast(List[Any], pollers)] if isinstance(pollers, list) else [],
-                      "available": sorted(_table(pol_, "available"))}
-    cli_ = _table(cfg, "cli")
-    out["cli"] = {"gatherer": str(cli_.get("gatherer") or ""),
+    from .context import BUILT_IN
+    out["policies"] = {"default": str(ctx.get("policy") or ""),
+                       "available": sorted(set(BUILT_IN) | set(_table(ctx, "policies")))}
+    sources: Any = groups.get("context_sources")         # (AgentAPI's wire names them as the pollers were: its words)
+    out["pollers"] = {"default": [str(p) for p in cast(List[Any], sources)] if isinstance(sources, list) else [],
+                      "available": []}
+    start_ = _table(cfg, "start")
+    out["cli"] = {"gatherer": str(start_.get("group") or ""),
                   "harnesses": {name: {k: v for k, v in cast(Dict[str, Any], entry).items()
                                        if isinstance(v, (str, int, float, bool, list))}
-                                for name, entry in _table(cli_, "harnesses").items() if isinstance(entry, dict)}}
+                                for name, entry in _table(cfg, "harnesses").items() if isinstance(entry, dict)}}
     return out
 
 
@@ -171,7 +176,7 @@ def _write(path: str, source: str, at: str) -> None:
 
 def set_defaults(path: str, at: str, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
                  group: Optional[str] = None) -> None:
-    """[policies] default, [pollers] default, [cli] gatherer: each given set, the rest of the file kept."""
+    """[context] policy, [groups] context_sources, [start] group: each given set, the rest of the file kept."""
     source = files.text(path)
     if source is None:
         raise ConfigError("there is no config.toml yet. Set the model first or run ag once.")
@@ -179,18 +184,15 @@ def set_defaults(path: str, at: str, policy: Optional[str] = None, pollers: Opti
     source = now["text"]
     if policy is not None:
         if policy not in now["policies"]["available"]:
-            raise BadSetting(f"no policy {policy!r} among [policies.available]")
-        source = set_key(source, "policies", "default", policy)
-    if pollers is not None:
-        unknown = [p for p in pollers if p not in now["pollers"]["available"]]
-        if unknown:
-            raise BadSetting(f"no poller {', '.join(unknown)} among [pollers.available]")
-        source = set_key(source, "pollers", "default", list(pollers))
+            raise BadSetting(f"no policy {policy!r}: the built-in ones, or [context.policies]")
+        source = set_key(source, "context", "policy", policy)
+    if pollers is not None:                              # (AgentAPI's `pollers`: a new group's context sources)
+        source = set_key(source, "groups", "context_sources", list(pollers))
     if group is not None:
         group = group.strip()
         if group != "." and not GROUP_NAME.fullmatch(group):
             raise BadSetting("a gatherer name can only contain letters, digits, '.', '_' and '-' (or \".\" for one per session)")
-        source = set_key(source, "cli", "gatherer", group)
+        source = set_key(source, "start", "group", group)
     _write(path, source, at)
 
 

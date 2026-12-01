@@ -77,7 +77,7 @@ export function askSplit(d: Drag): void {
 }
 // ---- a group dropped into another (groups.py's `merge`): made a folder of it, named after it, everything in it
 // The group `name` dropped into folder `id` of group `g` (null: its top): merged at once, as the default rule has it --
-// a folder of `g` takes `g`'s group (kept a group of its own there: Manage groups, `ag groups merge --keep`). The group
+// a folder of `g` takes `g`'s group (kept a group of its own there: Manage groups, `galaxia groups merge --keep`). The group
 // it went into shown open, and the folder it became.
 export async function askMerge(name: string, g: Gatherer, id: number | null): Promise<void> {
   const from = named(name);
