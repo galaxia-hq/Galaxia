@@ -3726,6 +3726,62 @@ As built (step 20c, phase 4: no dicts past the store -- landing 1, pyright and m
   same; a page's stream told of a new agent in 0.04-0.05 s. And an old process, the new tree swapped in under it,
   launches every harness as before the swap.
 
+As built (step 20c, phase 4: no dicts past the store -- landing 2, the runtime's listing and coordination; the rest, the plan):
+
+- *The runtime's listing*: the registry's `list`, its runners' commands and `sessions.stored` answer the model's
+  `Listed` -- the store's Agent and, where the runtime is asked, `Running` (its queue, terminal, process, the last
+  answer typed (`Answered`), the sends from Chat (`SentMessage`)). The wire is the view's: view/agents.py's
+  `session_of` makes AgentAPI's `session` and `sessions` of one, field for field as before, and the home's records
+  carry it. The store's one id lookup (`agents.named`, `aliases`) takes Agents. A coordinator is one by its role as
+  AgentAPI says it (`Agent.said_role`: an app's attachment takes its place), as before; the runtime's facts are made of
+  the Agent's fields.
+- *Coordination*: the view's Records (a Protocol coordination names) hands it the home's agents as the model's
+  `HomeAgent` (model/home_agent.py: its id, its row where started here, harness, folder, status, name, what it was
+  asked, recap, latest activity; the group it was found in, a coordinator's label, whether it asks) and an agent's
+  latest turn as `LatestTurn`; its reach, finds, sends, starts and watches read them and say `ag actors`' answers as
+  before. pyright: coordination/ strict -- but groups.py, standard (its agents' roles give and read an app's
+  attachment: held).
+- *Dict-field reads* (concepts.md Appendix C's 13 keys, outside tests), origin/main 209f05d5 -> now: coordination
+  138 -> 5, view 123 -> 86, store 31 -> 24, api/local 16 -> 3, runtime 12 -> 7, state 38 -> 38, model 13 -> 13,
+  context 6 -> 6 (harnesses' 60, format parsing, left out as before). Left in coordination: the attachment's
+  (groups.py's `_app_agents`) and the envelope's text read back (messages.py, reach.py's `unwrapped`); in model: the
+  wire's (`AgentNow.from_record`, `Agent.from_session`, which the platform and the tests make values of) and
+  roles.py (held). pyright now: model/, store/, coordination/ checked, strict (but the two held files, standard).
+- *An app's own agent, left as it was* (the platform's from phase 5: "Attachments: the platform's"): model/agent.py's
+  `attached` / Attachment, model/roles.py (`role_of`, `parse`), the store's role JSON split (store/agents.py's `_split`)
+  and `attach`, coordination/groups.py's `_give_roles` / `_own_agents` / `_app_agents` (`_app_agents` given the store's
+  agents as the wire says them, `Agent.session()`, its code as it was), reach.py's `app_of` (given its row as the wire
+  says it), runtime/registry.py's `attach` and `set_role` -- not typed strictly: going.
+- *Not done: the plan for the rest of phase 4*, each a landing as these:
+  - state: the reducer's events typed (tail.py's dicts as the model's Event, `read_id`, `answer_id`, `hand_back` its
+    properties -- measured against its 6 us an event); the runtime's row given to `as_read` as a Listed (the view
+    keeping each record's Listed beside it; the recorded runs' and test_state_step's partial rows made Listed); the
+    Memory's nested dicts (calls, asks, tasks, queue, session, turn) dataclasses, a snapshot's JSON unchanged.
+  - view: the home read on read models (agents_of's and home_index.py's records made by the store, with_started and
+    with_states filling them, the wire dict made once at the end); agent_records' answers typed (its replies, the
+    answers given, what the user typed, the reads withdrawn, what Esc took back); the view's SQL (agents_of,
+    has_conversation, process_of, names_of, app_records) the store's. The home read's time the measure.
+  - runtime: the asks and choices typed at AgentAPI's edge; the supervisor's listings (held.py), jobs; pyright
+    standard first (44 errors on origin/main: Optional narrowing; the held and pty drivers needing one Protocol).
+  - context/, api/local/, service.py; each part into `[tool.pyright]` as it passes.
+- *The same as before*, old (origin/main 237520ce) against new, on the live home's copy (539 agents): every agent's
+  status, its reach and coordinators, GET /api/home but its path, what changed after a write, Chat's view of the 40
+  sessions and their first pages: identical (but the database's newest row, rows the comparisons' own platforms put in
+  their clones). The Python suite 1,966 OK; ag_tests 1,285 OK; Chat's backend 35 OK. The tests that read the runtime's
+  rows read the wire through `session_of`, and their stand-ins of the registry list Listed (tests/session_rows.py).
+- *Measured*, old then new, alternating: the listing and its wire for 539 agents (the Python of it, the home read's
+  part) 0.47 -> 0.48 ms -- first built 0.93 ms, a Running each, now one shared for an agent the runtime runs nothing
+  for; the home read, warm, median of five, 6.55 / 10.22 -> 6.58 / 10.66 s, its CPU 3.07 / 3.63 -> 3.11 / 3.63 s
+  (the noisier runs before: 3.7-12.3 s on either, sqlite's reads of each tree's own clone); an agent's start to a usable pane, median of ten a
+  run, 19.3 / 20.3 / 21.1 -> 19.5 / 20.9 / 20.4 ms; Chat's view of the 40 sessions 22 -> 20 s; the reducer, untouched,
+  6.0 -> 6.0 us an event.
+- *Live update*: `galaxia restart --agents --context --hooks --web`, no page reload (AgentAPI 6: its wire as before).
+  Rehearsed as landing 1's: in the window the old service started an agent and a coordinator agent, their terminals
+  echoing; the restart (1.22 s) kept the supervisor and the agent's process; the sessions, the ten agents' reach and the
+  Sidebar's home the same; a page's stream told of a new agent in 0.04-0.05 s; the edit guard by its old path
+  refusing as asked. An old process, the new tree swapped in under it, launches every harness as before the swap and
+  imports every module of galaxia/agents it had not loaded.
+
 #### Step 21: ag's code into the agent layer, the plan
 
 Decided by the user on 2026-11-30, part of step 21's release. The agreed layout (19b) has the context server, the
