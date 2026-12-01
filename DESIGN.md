@@ -4316,6 +4316,15 @@ agent's start.
   actors folder move <path> ... --group <g>` move the actors it reaches, and a folder under its node, into any other
   group of the home (only when the user asks, its instructions say), and `ag groups` changes any group by name, as
   any process can. Anything else a coordinator does that its scope does not bound: still to check.
+- **Who calls an app is not proven either.** The tool gateway takes the caller from the address it gave the agent at
+  launch (`/mcp/<its id>`), and access (`access.py`: same task, a group-wide app, the group's coordinator) is checked
+  for that id: a process that knows another agent's id -- a coordinator's included -- can call as it.
+  *To do later (the user, 2026-12-01)*: prove who is calling, at the tool gateway and for `galaxia actors` alike --
+  a secret per agent, made at its start, given to it at launch (the MCP server's header, an environment variable for
+  the command) and checked at every call; or the kernel's word on which process opened the connection
+  (`galaxia/utils/processes`), matched to the agent's process tree. To weigh: what each costs per call, what it proves
+  against (another agent, mistaken or misled, naming an id; not a program running as the user, which can read what the
+  user's processes hold), and headless agents and agents' child processes.
 
 As built (step 19b, phases 1-2: the model and the store):
 
