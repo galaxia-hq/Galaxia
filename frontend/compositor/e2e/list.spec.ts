@@ -47,15 +47,16 @@ test("folds to a rail of avatars, and opens again", async ({ page }) => {
 });
 
 // The head's buttons together, as the page's own list had them: the Sidebar's (a new folder, an actor on its own and the
-// coordinator agent over everything -- the home's one log's -- then fold: in its frame) and the column's hide button (the
-// page's, over the frame's corner: features/layout/side.ts) right after its fold -- 16px in from the column's right, the
-// head's 8px between its buttons up to fold (4px between the two that make something new: a folder, an actor on its own),
-// its buttons' 2px between fold and hide; over the rail, fold and hide side by side in its middle. The list at its
-// narrowest and its widest; the rail too.
+// coordinator agent over everything -- the home's one log's, the last where a harness runs here -- then fold: in its
+// frame) and the column's hide button (the page's, over the frame's corner: features/layout/side.ts) right after its
+// fold -- 16px in from the column's right, the head's 8px between its buttons up to fold (4px between the two that make
+// something new: a folder, an actor on its own), its buttons' 2px between fold and hide; over the rail, fold and hide
+// side by side in its middle. The list at its narrowest and its widest; the rail too.
 test("the head's buttons sit together: the column's hide right after the Sidebar's fold, in the list and over the rail, narrow or wide", async ({
   page,
 }) => {
   const column = page.locator(".layout > .side");
+  const apart = (gaps: number[]) => [gaps[0], [...new Set(gaps.slice(1))]];
   const edges = async (l: Locator) => {
     const b = (await l.boundingBox())!;
     return { left: Math.round(b.x), right: Math.round(b.x + b.width), top: Math.round(b.y), w: Math.round(b.width) };
@@ -72,7 +73,11 @@ test("the head's buttons sit together: the column's hide right after the Sidebar
     const lefts = [...(await Promise.all(before.map(edges))), fold];
     return {
       widths: [fold.w, hide.w],
-      gaps: [before.length ? lefts.slice(1).map((b, i) => b.left - lefts[i].right) : null, hide.left - fold.right],
+      // the first gap, then each other one (one each: none differs), up to fold; then fold's to hide
+      gaps: [
+        before.length ? apart(lefts.slice(1).map((b, i) => b.left - lefts[i].right)) : null,
+        hide.left - fold.right,
+      ],
       tops: hide.top - fold.top,
       ends: [fold.left - c.left, inner - hide.right],
     };
@@ -105,7 +110,7 @@ test("the head's buttons sit together: the column's hide right after the Sidebar
         },
         { message: `the list at ${w ?? 320}px` },
       )
-      .toEqual({ widths: [28, 28], gaps: [[4, 8, 8], 2], tops: 0, ends: 16 });
+      .toEqual({ widths: [28, 28], gaps: [[4, [8]], 2], tops: 0, ends: 16 });
   }
   await widths(null, null);
   await side(page).locator("#agents .lb-fold").click();
