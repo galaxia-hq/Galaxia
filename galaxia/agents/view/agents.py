@@ -24,7 +24,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from galaxia.agents import harnesses as kinds
 from galaxia.agents.model.errors import NotFound
-from galaxia.agents.model.agent import Listed
+from galaxia.agents.model.agent import NOTHING_RUNNING, Listed
 from galaxia.agents.model.types import AgentId, Harness
 from galaxia.agents.runtime import sessions as runtime
 from galaxia.agents.store import agent_records
@@ -54,7 +54,10 @@ def session_of(listed: Listed) -> Dict[str, Any]:
     runtime holds of it now."""
     out = listed.agent.session()
     now = listed.now
-    if now is not None:
+    if now is NOTHING_RUNNING:                  # (most: the runtime runs nothing for it)
+        out.update(queued=[], terminal=False, answer=None, typed=None, stopped_at=None, shown=None, box=None,
+                   fullscreen=False, pid=None, since=None, sent=[])
+    elif now is not None:
         out.update(queued=list(now.queued), terminal=now.terminal,
                    answer=now.answer.said() if now.answer is not None else None, typed=now.typed,
                    stopped_at=now.stopped_at, shown=now.shown, box=now.box, fullscreen=now.fullscreen, pid=now.pid,

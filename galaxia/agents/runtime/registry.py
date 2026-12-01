@@ -22,7 +22,7 @@ from typing import Any, Callable, Dict, List, Optional
 from galaxia.agents import harnesses
 from galaxia.agents.model import roles
 from galaxia.agents.model.ports import NO_CONTRIBUTIONS, ContributionsProvider
-from galaxia.agents.model.agent import Agent, Answered, Listed, Running, SentMessage
+from galaxia.agents.model.agent import NOTHING_RUNNING, Agent, Answered, Listed, Running, SentMessage
 from galaxia.agents.runtime import actions, facts, launch, sessions
 from galaxia.agents.runtime.drivers import held
 from galaxia.agents.runtime.drivers.terminal import STOP_KEYS
@@ -181,15 +181,17 @@ class Sessions:
 
     @staticmethod
     def _listed(s: Agent, runner: Optional[Runner]) -> Listed:
-        a, t = (runner.agent, runner.terminal) if runner is not None else (None, None)
+        if runner is None:                       # (most: no command came for it since the platform started)
+            return Listed(s, NOTHING_RUNNING)
+        a, t = runner.agent, runner.terminal
         return Listed(s, Running(
             queued=list(a.queue) if a else [], terminal=t is not None,
-            answer=runner.answered if runner is not None else None, typed=t.typed if t else None,
+            answer=runner.answered, typed=t.typed if t else None,
             stopped_at=(t.stopped or None) if t else None, shown=t.shown if t else None,
             box=t.box() if t is not None and t.stopped else None,
             fullscreen=bool(t and t.fullscreen), pid=t.pid if t else a.pid if a else None,
             since=t.since if t else a.since if a else None,
-            sent=list(runner.sent) if runner is not None else []))
+            sent=list(runner.sent)))
 
     def output(self, session_id: str, since: int, wait: float = 0.0):
         """What the session's terminal printed after byte `since`, waiting up to `wait` seconds for

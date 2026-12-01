@@ -164,6 +164,10 @@ class Running:
     sent: List[SentMessage] = field(default_factory=new_list)
 
 
+#: What the runtime holds of an agent it runs nothing for: nothing (one, shared -- never changed).
+NOTHING_RUNNING = Running()
+
+
 @dataclass
 class Listed:
     """An agent as the runtime lists it: the store's Agent, and what the runtime holds of it now (`now`; None: the
