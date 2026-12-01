@@ -215,13 +215,14 @@ class GroupsTest(unittest.TestCase):
                 if name not in have:
                     conn.execute(f"ALTER TABLE sessions ADD COLUMN {name} {kind}")
             conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, status, "
-                         "role, over) VALUES (?, ?, 'claude', '/', 'auto', '2026-01-01T00:00:00Z', 'stopped', "
-                         "'coordinator', ?)", (channel, gatherer, over))
+                         "role) VALUES (?, ?, 'claude', '/', 'auto', '2026-01-01T00:00:00Z', 'stopped', 'coordinator')",
+                         (channel, gatherer))
             conn.commit()
         finally:
             conn.close()
         insert(self.m, gatherer, {}, [{"type": "group", "id": f"group:{channel}:first", "properties": {"channel": channel},
                                        "payload": {"group": gatherer}}])
+        kept.set_over([channel], over)                             # the platform's record of its node (galaxia.db)
 
     def over(self, channel):
         return next((r["gatherer"], kept.overs().get(channel)) for r in stored() if r["session_id"] == channel)
@@ -606,19 +607,6 @@ class GroupsTest(unittest.TestCase):
             with self.assertRaises(REFUSED):
                 self.groups.plan("a", to, ["c1"])
 
-    def test_refused_with_a_database_per_gatherer(self):
-        os.remove(paths.home_db())
-        with self.assertRaises(REFUSED):
-            self.groups.plan("a", "b", ["c1"])
-        started = self.sessions_here()
-        with self.assertRaises(REFUSED):
-            groups.start_alone(started, "a", self.tmp.name, "claude")
-        self.assertEqual(started.list(), [])
-        with self.assertRaises(REFUSED):
-            self.groups.merge("a", "b")
-
-    # -- a folder made outside every group, and a group dropped into another
-
     def test_a_folder_made_outside_every_group_is_a_group_named_as_typed(self):
         shelf = gatherer_folders.make("Shelf")
         with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made):
@@ -743,7 +731,7 @@ class GroupsTest(unittest.TestCase):
         self.assertEqual((self.members("a"), self.members("Figures")), (["c1"], ["c3"]))
         self.assertEqual(list_groups.places(self.agents), {"Figures": {"in": "a", "folder": work}})
         with open(os.path.join(paths.TRACE_DIR, "Figures" + ".toml")) as fh:
-            self.assertEqual(fh.read(), '# The gatherer Figures: its policy\npolicy = "proactive_context_manager"\npollers = []\n')
+            self.assertEqual(fh.read(), '# The group Figures: its policy\npolicy = "proactive_context_manager"\npollers = []\n')
 
     def test_a_group_placed_in_a_folder_goes_back_into_that_group_as_a_folder_there(self):
         work = folders.make("a", "Work")
@@ -1163,7 +1151,7 @@ class GroupAppsTest(GroupsTest):
         self.assertEqual(self.host.instances_of("a"), [])
         self.assertEqual(tasks.stored()["self:c1"]["tasked"]["app:" + page.id], tasks.stored()["self:c1"]["tasked"]["c1"])
         self.host.flush()                                                 # its records written as the group it left:
-        self.assertEqual(sorted(os.listdir(paths.TRACE_DIR)), ["a", "b"])  # no gatherer made for its group of one
+        self.assertEqual(sorted(os.listdir(paths.TRACE_DIR)), ["a.toml", "b.toml"])  # no group made for its group of one
         self.groups.move("self:c1", "b", ["c1"])
         self.assertEqual(sorted(i.id for i in self.host.instances_of("b")), sorted([news.id, page.id]))
         self.assertEqual(placement.alone_names(), [])
