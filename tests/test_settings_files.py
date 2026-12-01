@@ -1,12 +1,15 @@
 """The home's settings read in one place (DESIGN.md, "Step 20c": settings read in one place): config.toml and each group's
-gatherer.toml opened by the settings package alone (galaxia/agents/context/settings/), which imports of Galaxia only the
-model; and every setting read as the readers read it before -- each reader as it was on origin/main before phase 6
-(5b94cfc3), copied here as OLD_*, against what it asks the settings now -- on settings shaped as a home's and on the
-edge cases: no file, a file that is not TOML (or not UTF-8, or a folder), a section missing, keys no one reads, a
-section of the wrong type. The same value, or the same error (its class and words), each; where they differ, said
-why (EXPECTED)."""
+file opened by the settings package alone (galaxia/agents/context/settings/), which imports of Galaxia only the model;
+and every setting read as the readers read it before -- each reader as it was on origin/main before phase 6 (5b94cfc3),
+copied here as OLD_*, on the settings as they were (their sections before step 21: settings_before.py), against what
+the settings read now on the same settings as step 21's one-time home move rewrites them (settings_before.py's MOVED_*,
+its output kept as data; GALAXIA_HOME_MOVE naming galaxia-switch's move.py has them made by it and checked) -- on
+settings shaped as a home's and on the edge cases: no file, a file that is not TOML (or not UTF-8, or a folder), a
+section missing, keys no one reads, a section of the wrong type. The same value, or the same error (its class and
+words), each; where they differ, said why (EXPECTED, MOVED_EXPECTED)."""
 
 import ast
+import importlib.util
 import os
 import sys
 import tempfile
@@ -30,6 +33,7 @@ from galaxia.agents.runtime import launch, sessions  # noqa: E402
 from galaxia.agents.store import groups as store_groups  # noqa: E402
 from galaxia.agents.view import home as view_home  # noqa: E402
 from galaxia.core import home as core_home  # noqa: E402
+import settings_before  # noqa: E402
 
 SETTINGS = os.path.join("galaxia", "agents", "context", "settings")
 #: The files' names: a module that names one names its path (os.path.join(..., "config.toml")).
@@ -255,7 +259,7 @@ class OLD_Home:                                                  # galaxia/agent
 
     def config(self):
         if not os.path.exists(self.config_path):
-            ag_home.write_whole(self.config_path, ag_home.TEMPLATE)
+            ag_home.write_whole(self.config_path, settings_before.OLD_TEMPLATE)
         with open(self.config_path, "rb") as fh:
             try:
                 return tomllib.load(fh)
@@ -388,8 +392,8 @@ def OLD_view_made(folder: str):
 #: config.toml as a home has it: the context's catalog as ag's home writes it, ag's [cli] with every harness as ag
 #: writes it, a harness of the user's own, [platform] -- and keys and a section no one reads.
 def _home_config() -> str:
-    return (ag_home.TEMPLATE.replace('model = ""', 'model = "gemini/gemini-3.8-flash"\napi_base = "http://127.0.0.1:4011/v1/responses"\nkey_env = "THE_KEY"\nclaude_command = "claude"')
-            + cli_config.template()
+    return (settings_before.OLD_TEMPLATE.replace('model = ""', 'model = "gemini/gemini-3.8-flash"\napi_base = "http://127.0.0.1:4011/v1/responses"\nkey_env = "THE_KEY"\nclaude_command = "claude"')
+            + settings_before.OLD_CLI_TEMPLATE
             + '\n[cli.harnesses.mine]\nclass = "plugins/mine.py:Mine"\ncommand = "mine"\nenv = { MINE_KEY = "x" }\n'
             + '\n[platform]\nchat = "headless"\ntrust_folders = false\nunread = 1\n\n[mystery]\nwhat = "no one reads it"\n')
 
@@ -403,7 +407,7 @@ CONFIGS = {
     "not TOML": lambda: "[policies\ndefault = = 1\n",
     "not UTF-8": lambda: b"[platform]\nchat = \"\xff\xfe\"\n",
     "a folder": lambda: FOLDER,
-    "the template alone": lambda: ag_home.TEMPLATE,
+    "the template alone": lambda: settings_before.OLD_TEMPLATE,
     "[cli] alone": lambda: '[cli]\ngatherer = "work"\n',
     "no [cli.harnesses]": lambda: '[cli]\ngatherer = "."\n[platform]\nchat = "terminal"\n',
     "unknown keys": lambda: ('[policies]\ndefault = "p"\nwho = 1\n[policies.available.p]\nclass = "m:P"\nextra = 2\n'
@@ -421,6 +425,42 @@ CONFIGS = {
     "[pollers] default not names": lambda: '[pollers]\ndefault = [1]\n',
     "an url, no key_env": lambda: '[policies.llm]\nmodel = "x/y"\nurl = "http://h/v1/responses/"\nclass = "m:L"\nlog_prompts = true\n',
 }
+
+
+def _move_script():
+    """galaxia-switch's home move (move.py), where GALAXIA_HOME_MOVE names it: its rewrites, not the data kept of them."""
+    path = os.environ.get("GALAXIA_HOME_MOVE")
+    if not path:
+        return None
+    spec = importlib.util.spec_from_file_location("home_move", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+MOVE = _move_script()
+
+
+def _moved(text, rewrite: str, kept: dict, case: str):
+    """`text` as the home move rewrites it: its script's (MOVE) where it is named, checked against what is kept of it
+    (settings_before.py), else what is kept. None, FOLDER: as they are; bytes: the move reads only UTF-8 (move.py
+    refuses a home whose settings are not, before it changes anything) -- kept as written."""
+    if text is None or text is FOLDER or isinstance(text, bytes):
+        return kept.get(case, text) if isinstance(text, bytes) else text
+    if MOVE is not None:
+        made = getattr(MOVE, rewrite)(text)
+        if kept.get(case) != made:
+            raise AssertionError(f"{case}: move.py's {rewrite} differs from settings_before.py's: write it there again")
+        return made
+    return kept[case]
+
+
+def moved_config(case: str):
+    return _moved(CONFIGS[case](), "rewrite_config", settings_before.MOVED_CONFIGS, case)
+
+
+def moved_group(case: str):
+    return _moved(GROUPS[case](), "rewrite_group", settings_before.MOVED_GROUPS, case)
 
 
 def _write(path: str, text) -> None:
@@ -452,6 +492,115 @@ def _norm(value: Any, home: str) -> Any:
     return value
 
 
+# ---------------------------------------------------------------- what step 21 renames (3.11), as the old readers say it
+
+#: The sections' names, old -> new (the home move's), longest first.
+SECTION_NAMES = (("cli.harnesses", "harnesses"), ("policies.available", "context.policies"),
+                 ("policies.llm", "context.model"), ("policies", "context"), ("cli", "start"), ("platform", "agents"))
+MODULE_NAMES = (("ag.ag_policies", "galaxia.agents.context.policies"), ("ag.ag_tools.llm", "galaxia.agents.context.llm"))
+BUILT_IN = group_settings.BUILT_IN
+
+
+def renamed_words(value):
+    """An old reader's result with what it names in step 21's names: its sections' (in its words: `[cli.harnesses.x]`),
+    the modules', a group's file's path (groups/<g>/gatherer.toml -> groups/<g>.toml) -- at any depth."""
+    import re as _re
+    if isinstance(value, str):
+        for old, new in SECTION_NAMES:
+            value = _re.sub(r"\[" + _re.escape(old) + r"(?=[.\]])", "[" + new, value)
+        for old, new in MODULE_NAMES:
+            value = value.replace(old, new)
+        return _re.sub(r"groups/([^/]+)/gatherer\.toml", r"groups/\1.toml", value)
+    if isinstance(value, (list, tuple)):
+        return type(value)(renamed_words(v) for v in value)
+    if isinstance(value, dict):
+        return {renamed_words(k): renamed_words(v) for k, v in value.items()}
+    return value
+
+
+def sources_for(pollers) -> list:
+    """A list of pollers as the context sources the move puts in its place (move.py's SOURCE_FOR_POLLERS)."""
+    return ["file_activity"] if pollers else []
+
+
+def renamed_config(cfg) -> dict:
+    """config.toml's parse as the move rewrites the file: its sections renamed, [policies] default -> [context] policy,
+    [cli] gatherer -> [start] group, the built-in policy's class dropped, [pollers] -> [groups] context_sources."""
+    if not isinstance(cfg, dict):
+        return cfg
+    out = {k: v for k, v in cfg.items() if k not in ("policies", "pollers", "cli", "platform")}
+    pol, cli = cfg.get("policies"), cfg.get("cli")
+    if "policies" in cfg:
+        ctx = dict(pol) if isinstance(pol, dict) else pol
+        if isinstance(ctx, dict):
+            if "default" in ctx:
+                ctx["policy"] = ctx.pop("default")
+            if "llm" in ctx:
+                ctx["model"] = ctx.pop("llm")
+            if "available" in ctx:
+                av = ctx.pop("available")
+                if isinstance(av, dict):
+                    av = {n: ({k: v for k, v in e.items() if k != "class"} if n in BUILT_IN and isinstance(e, dict)
+                              else e) for n, e in av.items()}
+                    av = {n: e for n, e in av.items() if not (n in BUILT_IN and e == {})}   # its class alone: none
+                if av != {}:
+                    ctx["policies"] = renamed_words(av)
+        out["context"] = ctx
+    if "pollers" in cfg:
+        p = cfg["pollers"]
+        if isinstance(p, dict):
+            out["groups"] = {"context_sources": sources_for(p.get("default"))}
+        else:
+            out["pollers"] = p
+    elif "groups" not in cfg:
+        out["groups"] = {"context_sources": []}                 # no [pollers]: a new group had none
+    if "cli" in cfg:
+        if isinstance(cli, dict):
+            start = {("group" if k == "gatherer" else k): v for k, v in cli.items() if k != "harnesses"}
+            if start:
+                out["start"] = start
+            if "harnesses" in cli:
+                out["harnesses"] = cli["harnesses"]
+        else:
+            out["start"] = cli
+    if "platform" in cfg:
+        out["agents"] = cfg["platform"]
+    return out
+
+
+#: How each setting's old value is said in step 21's names (`renamed_words` for every one, after these).
+RENAMED = {
+    "ag's home's config": lambda v: renamed_config(v),
+    "ag's home's pollers": lambda v: {},                                    # none since step 21: context sources
+    "ag's home's default_pollers": lambda v: sources_for(v),              # (no [pollers]: [groups] says none)
+    "ag's home's policies": lambda v: {**{n: (n, None, m, c, {}) for n, (m, c) in BUILT_IN.items()},
+                                       **{n: (n, f, mod, c, {**o}) for n, (n, f, mod, c, o) in v.items()}},
+    "ag's group": lambda v: (v[0], v[1], sources_for(v[2]), v[3], v[4]),   # its pollers as its context sources
+    "AgentAPI's config": lambda v: {**{k: x for k, x in v.items() if k not in ("text", "version")},
+                                    "pollers": {"default": sources_for(v["pollers"]["default"]),
+                                                "available": ["file_activity"]},   # the sources there are
+                                    "policies": {"default": v["policies"]["default"],
+                                                 "available": sorted(set(BUILT_IN) | set(v["policies"]["available"]))}},
+}
+
+
+def said_now(what: str, got):
+    """An old reader's result (`_result`'s), as step 21 names what it says."""
+    if got[0] == "value" and what in RENAMED:
+        try:
+            got = ("value", RENAMED[what](got[1]))
+        except (KeyError, TypeError, AttributeError, ValueError):
+            pass
+    return renamed_words(got)
+
+
+def said_new(what: str, got):
+    """A new reader's result, compared as its old one is (`said_now`): AgentAPI's config without its file's text."""
+    if got[0] == "value" and what == "AgentAPI's config":
+        return ("value", {k: x for k, x in got[1].items() if k not in ("text", "version")})
+    return got
+
+
 class EveryConfigSettingTest(unittest.TestCase):
     """Each reader of config.toml, old against new, on every case."""
 
@@ -467,7 +616,7 @@ class EveryConfigSettingTest(unittest.TestCase):
 
     def home(self, case: str, which: str) -> str:
         root = tempfile.mkdtemp(prefix=case.replace(" ", "_") + "." + which + ".", dir=self.tmp.name)
-        _write(os.path.join(root, "config.toml"), CONFIGS[case]())
+        _write(os.path.join(root, "config.toml"), CONFIGS[case]() if which == "old" else moved_config(case))
         return root
 
     def check(self, what, old, new):
@@ -476,7 +625,12 @@ class EveryConfigSettingTest(unittest.TestCase):
         for case in CONFIGS:
             with self.subTest(case=case, setting=what):
                 a, b = self.home(case, "old"), self.home(case, "new")
-                self.assertEqual(_norm(_result(lambda: new(b)), b), _norm(_result(lambda: old(a)), a))
+                o = said_now(what, _norm(_result(lambda: old(a)), a))
+                n = said_new(what, _norm(_result(lambda: new(b)), b))
+                if (what, case) in MOVED_EXPECTED:
+                    self.assertNotEqual(n, o, f"{what}, {case}: now the same -- take it off MOVED_EXPECTED")
+                    continue
+                self.assertEqual(n, o)
 
     def test_trust_folders(self):
         self.check("[platform] trust_folders", OLD_trusts_folders,
@@ -543,8 +697,7 @@ def _new_home(h, what):
 # ---------------------------------------------------------------- a group's gatherer.toml
 
 GROUPS = {
-    "as ag writes it": lambda: group_settings.group_toml(group_settings.GroupSettings(
-        "g", "proactive_context_manager", ["file_changes"], {"min_context_tokens": 7}, "")),
+    "as ag writes it": lambda: settings_before.OLD_GROUP_AS_WRITTEN,
     "no file": lambda: None,
     "empty": lambda: "",
     "not TOML": lambda: "policy = \n[options\n",
@@ -562,6 +715,25 @@ GROUPS = {
 #: Where the new read differs from the old, and why: the view's group policy was a scan of the file's lines (the
 #: inventory's "one of them scanning lines"), now the settings' parse -- the same on a file ag wrote, and wherever
 #: the policy is a plain quoted word (every group of the live home's copy); it differed where the scan misread.
+#: Where the old setting, said in step 21's names, still differs from the new, and why: settings no reader could use,
+#: which the home move's line-by-line rewrite cannot carry as written (a section written as a key, `policies.llm =
+#: "x"`; [pollers] not a table, or its default not a list of names -- [pollers] goes whole, its error with it), and
+#: words that changed.
+_MALFORMED = "a malformed file: what no reader could use before, the move rewrites by its sections' headers alone"
+MOVED_EXPECTED: Dict[tuple, str] = {
+    **{(setting, "wrong types"): _MALFORMED for setting in (
+        "[cli] and its harnesses (ag's load)", "ag's home's config", "ag's home's pollers", "ag's home's default_pollers",
+        "ag's home's model", "ag's home's api_base", "ag's home's llm_settings", "[cli.harnesses] (launching's entries)",
+        "the context sources on", "the context sources on (found's group_config)")},
+    **{(setting, "wrong types 2"): _MALFORMED for setting in (
+        "AgentAPI's config", "ag's home's config", "ag's home's policies", "ag's home's default_pollers")},
+    ("ag's home's pollers", "a poller not a table"): "no pollers since step 21: a catalog's error goes with it",
+    ("ag's home's default_pollers", "[pollers] default not names"): "[pollers] goes whole: its error with it",
+    ("ag's home's policies", "a policy with pollers"): "the refusal's words: a group's context sources, not pollers",
+    ("ag's group", "context sources"): "a file listing its context sources: they are the group's (the old reader's "
+                                       "tuple named its pollers, which said nothing then)",
+    ("ag's group", "pollers a word"): "a group's pollers not a list: no reader took it as one; the move leaves the line",
+}
 EXPECTED = {
     ("view's policy", "not TOML"): "a file that is not TOML names no policy (the scan read 'policy = ' as '')",
     ("view's policy", "not UTF-8"): "a file that is not UTF-8 names no policy (the scan raised UnicodeDecodeError: the "
@@ -579,10 +751,14 @@ class EveryGroupSettingTest(unittest.TestCase):
         self.fresh()
 
     def fresh(self):
-        """A home of its own for each check: ag's, its config.toml the template."""
-        self.root = os.path.join(tempfile.mkdtemp(dir=self.tmp.name), "ag")
-        os.makedirs(os.path.join(self.root, "groups"))
-        _write(os.path.join(self.root, "config.toml"), ag_home.TEMPLATE)
+        """Two homes of their own for each check: ag's as it was (old_root: its config.toml the template, a group's
+        settings its folder's gatherer.toml) and step 21's (root: config.toml the template, a group's settings
+        groups/<name>.toml, as the home move left it)."""
+        top = tempfile.mkdtemp(dir=self.tmp.name)
+        self.old_root, self.root = os.path.join(top, "ag"), os.path.join(top, "galaxia")
+        for root, template in ((self.old_root, settings_before.OLD_TEMPLATE), (self.root, ag_home.TEMPLATE)):
+            os.makedirs(os.path.join(root, "groups"))
+            _write(os.path.join(root, "config.toml"), template)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -592,11 +768,22 @@ class EveryGroupSettingTest(unittest.TestCase):
         for case, text in GROUPS.items():
             with self.subTest(case=case, setting=what):
                 name = case.replace(" ", "_")
-                folder = os.path.join(self.root, "groups", name)
+                folder = os.path.join(self.old_root, "groups", name)
                 os.makedirs(folder, exist_ok=True)
                 _write(os.path.join(folder, "gatherer.toml"), text())
+                moved = os.path.join(self.root, "groups", name)                 # (its file: <name>.toml)
+                _write(moved + ".toml", moved_group(case))
+                if os.path.exists(os.path.join(folder, "gatherer.toml")):    # its times kept, as the move keeps them
+                    st = os.stat(os.path.join(folder, "gatherer.toml"))
+                    os.utime(moved + ".toml", ns=(st.st_atime_ns, st.st_mtime_ns))
+                with paths.at(self.old_root):
+                    o = _result(lambda: old(name, folder))
                 with paths.at(self.root):
-                    o, n = _result(lambda: old(name, folder)), _result(lambda: new(name, folder))
+                    n = _result(lambda: new(name, moved))
+                o, n = said_now(what, _norm(o, self.old_root)), _norm(n, self.root)
+                if (what, case) in MOVED_EXPECTED:
+                    self.assertNotEqual(n, o, f"{what}, {case}: now the same -- take it off MOVED_EXPECTED")
+                    continue
                 if (what, case) in EXPECTED:
                     self.assertNotEqual(n, o, f"{what}, {case}: now the same -- take it off EXPECTED")
                     continue
@@ -605,14 +792,14 @@ class EveryGroupSettingTest(unittest.TestCase):
     def test_ag_s_home(self):
         def new(name, folder):
             g = ag_home.Home(self.root).group(name, create=False)
-            return (g.name, g.policy, g.pollers, g.options, g.path)
-        self.check("ag's group", lambda name, folder: OLD_Home(self.root).group(name), new)
+            return (g.name, g.policy, list(g.context_sources or []), g.options, g.path)
+        self.check("ag's group", lambda name, folder: OLD_Home(self.old_root).group(name), new)
 
     def test_the_context_sources_on(self):
         class S:
             def __init__(self, default):
                 self.default = default
-        sources = {"files_changed": S(True), "other": S(False), "third": S(True)}
+        sources = {"file_activity": S(True), "other": S(False)}     # (the first-party one on by default, and another)
         self.check("the context sources on", lambda name, folder: OLD_on_in(OLD_group_config(folder), sources),
                    lambda name, folder: found.on_in(group_settings.group_read(folder), sources))
 
@@ -620,8 +807,8 @@ class EveryGroupSettingTest(unittest.TestCase):
         class S:
             default = True
         self.check("the context sources on (found's group_config)",
-                   lambda name, folder: OLD_on_in(OLD_group_config(folder), {"a": S()}),
-                   lambda name, folder: found.on_in(found.group_config(name), {"a": S()}))
+                   lambda name, folder: OLD_on_in(OLD_group_config(folder), {"file_activity": S()}),
+                   lambda name, folder: found.on_in(found.group_config(name), {"file_activity": S()}))
 
     def test_the_view_s_policy(self):
         self.check("view's policy", lambda name, folder: OLD_view_policy(folder),
@@ -632,8 +819,7 @@ class EveryGroupSettingTest(unittest.TestCase):
         """Kept by the file's version, the view's group policy shows a change at once: rewritten in place, the same
         size, replaced whole, removed."""
         folder = os.path.join(self.root, "groups", "follows")
-        os.makedirs(folder)
-        path = os.path.join(folder, "gatherer.toml")
+        path = folder + ".toml"                                            # (its file: groups/<name>.toml)
         seen = []
         for text in ('policy = "a"\n', 'policy = "b"\n', None, 'policy = "cc"\n', ""):
             if text is None:
@@ -660,15 +846,11 @@ class EveryGroupSettingTest(unittest.TestCase):
     def test_the_store_lists_them(self):
         with unittest.mock.patch.object(core_home, "groups_dir", lambda: os.path.join(self.root, "groups")), \
                 unittest.mock.patch.object(store_groups.merges, "stored", lambda: []):
-            for case, text in GROUPS.items():
-                folder = os.path.join(self.root, "groups", case.replace(" ", "_"))
-                os.makedirs(folder, exist_ok=True)
-                _write(os.path.join(folder, "gatherer.toml"), text())
-            os.makedirs(os.path.join(self.root, "groups", "a_database_alone"))
+            for case in GROUPS:                                           # as the move leaves them: <name>.toml
+                _write(os.path.join(self.root, "groups", case.replace(" ", "_") + ".toml"), moved_group(case))
+            os.makedirs(os.path.join(self.root, "groups", "a_folder_alone"))     # nothing of a group's
             open(os.path.join(self.root, "log.db"), "w").close()
-            old = sorted(n for n in os.listdir(os.path.join(self.root, "groups"))
-                         if any(os.path.exists(os.path.join(self.root, "groups", n, f))
-                                for f in ("context.db", "gatherer.toml")))
+            old = sorted(case.replace(" ", "_") for case in GROUPS if GROUPS[case]() is not None)   # each that had a file
             self.assertEqual(store_groups.group_names(), old)
 
 
@@ -679,16 +861,16 @@ class WritesTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             a, b = os.path.join(tmp, "a"), os.path.join(tmp, "b")
             os.makedirs(a), os.makedirs(b)
-            cfg = group_settings.GroupSettings("a", "p", ["f"], {"x": 1, "y": "z"}, os.path.join(a, "gatherer.toml"))
+            cfg = group_settings.GroupSettings("a", "p", [], {"x": 1, "y": "z"}, a + ".toml", context_sources=["f"])
             group_settings.write_group(cfg)
-            text = open(os.path.join(a, "gatherer.toml"), encoding="utf-8").read()
-            self.assertEqual(text, "# The gatherer a: its policy (fixed once it has been read), and its\n"
-                                   "# pollers (change them any time). Made from ~/.galaxia/config.toml.\n"
-                                   'policy = "p"\npollers = ["f"]\n\n[options]\n'
-                                   "# this gatherer's overrides of the policy's options\nx = 1\ny = \"z\"\n")
+            text = open(a + ".toml", encoding="utf-8").read()                    # groups/<name>.toml (step 21)
+            self.assertEqual(text, "# The group a: its policy (fixed once it has been read), and its\n"
+                                   "# context sources (change them any time). Made from config.toml's [context] and "
+                                   "[groups].\n"
+                                   'policy = "p"\ncontext_sources = ["f"]\n\n[options]\n'
+                                   "# this group's overrides of the policy's options\nx = 1\ny = \"z\"\n")
             group_settings.make_group_from(a, b, "a", "b")
-            self.assertEqual(open(os.path.join(b, "gatherer.toml"), encoding="utf-8").read(),
-                             text.replace("The gatherer a:", "The gatherer b:"))
+            self.assertEqual(open(b + ".toml", encoding="utf-8").read(), text.replace("The group a:", "The group b:"))
             with self.assertRaises(OSError):
                 group_settings.make_group_from(os.path.join(tmp, "none"), b, "none", "b")
 
@@ -700,7 +882,7 @@ class WritesTest(unittest.TestCase):
             self.assertEqual(got, {"model": "x/y", "api_base": "http://h"})
             self.assertEqual(h.model(), "x/y")
             with open(h.config_path, "a", encoding="utf-8") as fh:
-                fh.write("[policies.llm.broken\n")
+                fh.write("[context.model.broken\n")
             with self.assertRaisesRegex(ag_home.ConfigError, "Expected"):     # as before: the file read, not TOML
                 h.set_llm("z/w")
 
@@ -735,15 +917,15 @@ class PluginPolicyTest(unittest.TestCase):
             with open(os.path.join(h.plugins, "mine.py"), "w", encoding="utf-8") as fh:
                 fh.write(MINE)
             text = open(h.config_path, encoding="utf-8").read().replace(
-                'default = "proactive_context_manager"', 'default = "mine"')
+                'policy = "proactive_context_manager"', 'policy = "mine"', 1)
             with open(h.config_path, "w", encoding="utf-8") as fh:
-                fh.write(text + '\n[policies.available.mine]\nfile = "mine.py"\nclass = "Everything"\n'
+                fh.write(text + '\n[context.policies.mine]\nfile = "mine.py"\nclass = "Everything"\n'
                                 'options = { depth = 2 }\n')
             with paths.at(root):
                 manager = h.manager("g")
                 self.assertEqual((manager.policy.name, manager.policy.options), ("everything", {"depth": 2}))
                 self.assertEqual(h.group("g").policy, "mine")                       # the group's file, made of them
-                self.assertEqual(found.group_config("g").ran_pollers, True)        # [pollers] default's, written
+                self.assertEqual(found.group_config("g").context_sources, ["file_activity"])   # [groups]', written
 
 
 class OneErrorTest(unittest.TestCase):
