@@ -3962,6 +3962,71 @@ As built (step 20c, phase 5: part A, the wire typed, no shape changed):
   before the swap and imports every module it had not loaded (api/types.py, store/home_reads.py, view/records.py among
   them).
 
+As built (step 20c, phase 5: part B, attachments the platform's):
+
+- *An app's own agent, the app host's record*: application_layer/server/own_agents.py, a table of the platform's own
+  database (`own_agents`: agent, app, instance), beside the host's attachments -- whom an instance was STARTED FOR, at
+  most one an instance, where the attachments say who may USE it. Written as an app starts one (app_agents.py's `start`,
+  the Messenger's `start` for an app's own `start_agent`); StartSpec carries no role for it.
+- *What reads it*: the page, which shows such an agent by its role {"app", "key"} as before -- the platform says it now,
+  in the home's records and their sessions (views/home.py's `assembled`: `in_home`) and in the sessions its routes give
+  (`said`); `galaxia actors`, which names it by its app (folders/actors.py's `labelled`, wherever an actor's view is in
+  an answer: `app` {name, label} and the older `<app>: true`), as it names folders; a move between groups, which takes
+  an app's own agent with its instance and the instance with it (the agent layer's Groups reads it of the application's
+  side: AppInstance's `own_agents`, a field added with its default, so the wire takes it both ways); and a merge or a
+  move that closes an instance for the other group's own one of its app, whose own agent becomes the kept one's
+  (application_side.py's `_join`, where the host folds instances already -- the notices' `own_agents` no longer filled).
+- *The agent layer's role, coordinator or none*: gone are model/agent.py's Attachment, Agent.attached and `said_role`,
+  roles.py's attachment (`role`, `role_of`: the platform's now, own_agents.py), StartSpec's app roles (refused: a role
+  is roles.py's `parse`'s, coordinator or none), the registry's `attached` and `set_role` for apps (the transitional
+  call refuses an app's), the store's `_split` and `attach`, coordination's `_give_roles`, `_own_agents` and
+  `_app_agents`, reach.py's `app_of` and `label`. coordination/groups.py strict, model/roles.py strict.
+- *Rows from before, and why the platform takes them in* (the brief's choice): the agent layer's table keeps the
+  attachments it split out at phase 2 (`app`, `app_instance`) and, in a home older still, a role kept as JSON. Taken in
+  by the platform as its web server starts, before its first home read (app_agents.py's `taken_in`: folders/kept.py's
+  `app_agents` reads them through the one adapter, and own_agents.py's `taken_in` puts in each agent it keeps none of)
+  -- not a read-only translation kept in the agent layer: the agent layer then knows nothing of apps at all (19b's
+  principle), there is no transitional AgentAPI call to add and take away again, and the one adapter already reads the
+  agent layer's leftovers this way (`sessions.over`) until step 21's home move drops them. The columns stay, read by
+  nobody else; the 68 app agents of the live home's copy (58 Browser, 4 DocWriter, 4 LaTeX, 1 Paper news, 1 Slack) are
+  all taken in.
+- *Access unchanged*: an app's own agent uses its instance through its task or its group (access.py's `why`), never a
+  role; tests/test_app_host_served.py's OwnAgentsTest: an agent kept by its row's columns and one kept by an older role
+  JSON, taken in at the platform's start, attached, in their app's task (Scribe) or using the group's (Shelf), shown by
+  their roles in the home, and no record taken twice; `galaxia actors` naming one by its app. A merge with a folded
+  instance re-points its own agent (tests/test_coordination_application.py's RealSideTest, test_platform_groups's
+  GroupAppsTest).
+- *Found as it was built*: the test harness's `adopt_actors` (application_layer/testing: POST /_test/adopt), which the
+  app repositories' tests call with an older actor's row and its role JSON (DocWriter's, the Browser's): it takes each
+  row's role in as the platform's start does, so their tests pass unchanged (run here against this tree: DocWriter's
+  adopt test and the Browser's hosted tests, 17 OK).
+- *The same as before*, old (part A, origin/main a3d0419d) against new, on the live home's copy: the wire's bytes of
+  4,791 read answers (the run's first 4,791 of 6,140: every agent's and every group's, 30 of the 40 sessions' history
+  reads -- code this part does not touch), 4,638 identical and the 153 others each the same once an app's own agent's
+  role is taken out of the old one (680 roles: `session`, `sessions`, `home_records`, `home_agents` -- the agent
+  layer no longer says them; the home's path besides); every agent's status, its `ag actors list --all` and
+  `coordinators`, GET /api/home but its path -- the 68 app agents' roles there as before, the platform's now --, what
+  changed in the home, Chat's view of the 40 sessions and their first pages: identical. The Python suite 1,978 (four
+  new) as on origin/main -- WatchTest (FSEvents in the tool's sandbox) --; ag_tests 1,285 OK, the TypeScript plugins' 52
+  OK, Chat's backend 35 OK; the Chromium specs of app agents, groups and their apps, Chat and the Sidebar (17 files, 62
+  tests) passed.
+- *Measured*, old then new, alternating: the home read with Kept, warm, median of seven, 39.8 / 40.6 / 39.0 -> 41.5 /
+  41.1 / 38.8 ms (CPU 38.8 / 39.2 / 38.9 -> 39.8 / 40.2 / 38.7 ms); with nothing kept, through the platform, 14.4 / 7.9
+  -> 8.2 / 17.9 s (CPU 4.6 / 4.0 -> 3.3 / 5.0 s: the clones' sqlite reads, under the other runs' load); the listing
+  0.46 / 0.49 -> 0.47 / 0.46 ms; the reducer 5.90 / 6.06 -> 5.88 / 5.73 us an event; an agent's start to a usable pane,
+  median of ten a run, 14.6 / 15.5 / 14.5 -> 14.2 / 11.5 / 13.5 ms; Chat's view of the 40 sessions 19.1 -> 19.3 s.
+- *Live update*: `galaxia restart --agents --context --hooks --web` (update-platform.sh --agents --context --hooks), the
+  supervisor unchanged, no page reload or rebuild (AgentAPI 6: AppInstance's `own_agents` a field with its default
+  either way, the notices' kept and empty). In the second between the agent service's restart and the platform's, the
+  old platform's home shows an app's own agent without its role (the page's app mark) and an app start there is
+  refused (its StartSpec still names the app's role); the new platform takes the rows from before in as it starts.
+  Rehearsed (scratchpad p5/rehearse/rehearse_b.py: phase 4's, an agent of the old platform's made an app's own agent the
+  old way, its row's `app` and `app_instance`): the restart (0.99 s) kept the supervisor and the agent's process, its
+  terminal echoing and resized; the sessions, every agent's reach and the Sidebar's home the same; the app's agent's
+  role the same in the home, its session there and /api/sessions before and after (the agent layer's own sessions no
+  longer saying it); a page's stream told of a new agent in 0.05 s. An old process, the new tree swapped in under it,
+  launches every harness as before and imports every module it had not loaded.
+
 #### Step 21: ag's code into the agent layer, the plan
 
 Decided by the user on 2026-11-30, part of step 21's release. The agreed layout (19b) has the context server, the
