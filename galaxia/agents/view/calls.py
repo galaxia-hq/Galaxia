@@ -57,7 +57,7 @@ HARNESS_FOLDERS = _harness_folders()
 def ags(path: str) -> bool:
     """Whether `path` is in a folder whose changes are no call's unless a call says it writes the file (the library's
     rule, rules.json): Galaxia's home -- the one this view's store is in -- ~/.claude, ~/.codex."""
-    return readings.ags(path, os.path.dirname(paths.HOME))
+    return readings.ags(path, paths.HOME)
 
 
 def under(path: str, roots) -> bool:

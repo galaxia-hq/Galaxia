@@ -142,8 +142,8 @@ class InstructionsTest(unittest.TestCase):
             with open(scopes.INSTRUCTIONS) as fh:
                 self.assertIn("{over}", fh.read())
             self.assertIn('You are a coordinator agent, over "g"', scopes.instructions("g"))
-            os.makedirs(os.path.join(tmp, "agent_layer"))                             # the agent layer's own folder
-            with open(os.path.join(tmp, "agent_layer", "gatherer_agent.md"), "w") as fh:
+            os.makedirs(os.path.join(tmp, "agents"))                                  # the agent layer's own folder
+            with open(os.path.join(tmp, "agents", "coordinator.md"), "w") as fh:
                 fh.write("Coordinate {gatherer}.")
             self.assertEqual(scopes.instructions("t1"), "Coordinate t1.")       # read anew: no restart
 

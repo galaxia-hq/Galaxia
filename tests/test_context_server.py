@@ -145,7 +145,7 @@ class ContextServerTest(unittest.TestCase):
                           self.home)
         self.assertIsInstance(got, dict)
         self.assertNotIn("error", got)
-        self.assertIn("error", context.ask({"op": "build", "gatherer": "none-such", "properties": {}}, self.home))
+        self.assertNotIn("error", context.ask({"op": "build", "gatherer": "none-such", "properties": {}}, self.home))   # one log
         self.assertIsNone(context.ask({"op": "build", "gatherer": "g", "properties": {}}, self.tmp))   # another's
 
     def test_a_gap_is_logged_in_the_read_log(self):

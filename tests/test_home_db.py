@@ -288,25 +288,19 @@ class FirstGroupTest(scripted.ServerHome):
         self.put("a", "c1", scripted.DEV, scripted.user("q", 1))
         self.assertEqual(self.groups(), [("c1", "self:c1")])             # never in `a`, not even before it
 
-    def test_none_while_each_gatherer_has_a_database_of_its_own(self):
-        os.remove(paths.home_db())
-        self.put("a", "c1", scripted.DEV)
-        conn = joined(paths.db_path("a"))
-        try:
-            self.assertEqual(conn.execute("SELECT count(*) FROM event_types WHERE name = 'group'").fetchone()[0], 0)
-        finally:
-            conn.close()
-
 
 class MigrationsTest(unittest.TestCase):
-    """ag's migrations of a file an older ag wrote find the home's one database: every gatherer's, by any one name."""
+    """ag's migrations of a file an older ag wrote find the context side's one database: every group's, by any one
+    name."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
+        os.makedirs(os.path.join(self.tmp.name, "groups"))
         for g in ("a", "b"):
-            os.makedirs(os.path.join(self.tmp.name, "groups", g))
-        conn = sqlite3.connect(os.path.join(self.tmp.name, "context.db"))
+            open(os.path.join(self.tmp.name, "groups", g + ".toml"), "w").close()
+        os.makedirs(os.path.join(self.tmp.name, "agents"))
+        conn = sqlite3.connect(os.path.join(self.tmp.name, "agents", "context.db"))   # the context side's (step 21)
         conn.execute("CREATE TABLE _read_items (x)")                  # a read log one row per item: due to move
         conn.commit()
         conn.close()

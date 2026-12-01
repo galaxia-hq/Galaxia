@@ -40,7 +40,7 @@ class AgThroughTheServiceTest(ServiceBase):
     def setUp(self):
         super().setUp()
         from galaxia.agents.context.store import paths
-        ag = os.path.join(self.home, "ag")
+        ag = self.home                                          # the context side's home: Galaxia's (step 21)
         patches = [mock.patch.dict(os.environ, {log_client.ENV: self.path}),
                    mock.patch.object(paths, "HOME", ag), mock.patch.object(paths, "TRACE_DIR",
                                                                               os.path.join(ag, "groups"))]
@@ -52,7 +52,7 @@ class AgThroughTheServiceTest(ServiceBase):
 
     def manager(self):
         from galaxia.agents.context.home import home as ag_home
-        m = ag_home(os.path.join(self.home, "ag")).manager("g")
+        m = ag_home(self.home).manager("g")
         m.init("g")
         return m
 
@@ -99,7 +99,7 @@ class AgThroughTheServiceTest(ServiceBase):
     def test_the_agent_layer_s_writer_tries_again_while_the_service_restarts(self):
         from galaxia.core.log import writer
         from galaxia.core import home as hk
-        with mock.patch.object(hk, "HOME", os.path.join(self.home, "ag")):
+        with mock.patch.multiple(hk, HOME=self.home, GALAXIA=self.home):
             self.manager()
             self._stop()
             later = threading.Timer(0.6, lambda: setattr(self, "proc", start_service(self.home)))
@@ -145,21 +145,16 @@ class PlatformWritesTest(ServiceBase):
             time.sleep(0.02)
         self.assertEqual([c["tag"] for c in seen if c["kind"] == "rows"], [{"gatherer": "g"}] * 2)
 
-    def test_with_no_service_written_here_and_the_doorbell_rung(self):
+    def test_with_no_service_written_here(self):
+        """No log service: the platform writes the log itself (a test's home; the doorbell that rang for it is gone
+        since step 21 -- the agent service's fallback finds the write by the file)."""
         from application_layer.server.events_log import EventsLog
         self.call("open", db=self.db, create=True)
         self._stop()
-        listeners = os.path.join(self.home, "ag", "listeners")
-        os.makedirs(listeners, exist_ok=True)
-        sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-        sock.bind(os.path.join(listeners, "t.sock"))
-        sock.settimeout(5)
-        self.addCleanup(sock.close)
         rows = EventsLog(self.home).insert("g", [{"type": "x.y", "payload": {}}], {"channel": "c1"})
         self.assertEqual(rows, [1])
-        msg = json.loads(sock.recv(65536))
-        self.assertEqual((msg["gatherer"], msg["what"], msg["row"], msg["properties"]), ("g", "events", 1,
-                                                                                       {"channel": "c1"}))
+        with query.reading(self.db) as conn:
+            self.assertEqual([r["p_channel"] for r in query.rows(conn, types=["x.y"])], ["c1"])
 
 
 if __name__ == "__main__":

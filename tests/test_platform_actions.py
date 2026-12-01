@@ -66,16 +66,19 @@ class ActionsTest(HomeBase):
                 actions.terminal_input("g", "s1", at)
         self.assertEqual(len(record.call_args_list), 2)                   # at 100 and at 105: a quiet spell between
 
-    def test_a_new_gatherer_s_first_action_waits_for_its_database(self):
-        """Kept once the session's first call made its database: tried again till then, the action not held up."""
-        from galaxia.agents.context.home import home as ag_home
-        with unittest.mock.patch.object(actions, "AGAIN_SECONDS", 0.05):
-            actions.record("fresh", "s1", [actions._event(actions.CHAT_SENT, text="first")])
-            until(lambda: False, 0.3)                                               # tried, and again
-            self.assertFalse(os.path.exists(db_path("fresh")))                    # none made for it
-            ag_home().manager("fresh").init("fresh")                               # as ag's first call makes it
-            self.assertTrue(until(lambda: self.stored("chat_sent", "fresh")))
+    def test_a_new_group_s_first_action_is_kept_at_once(self):
+        """The home's one log (step 21): a new group's first action is kept at once -- no database of its own to wait
+        for."""
+        actions.record("fresh", "s1", [actions._event(actions.CHAT_SENT, text="first")])
+        self.assertTrue(until(lambda: self.stored("chat_sent", "fresh")))
         self.assertEqual(self.stored("chat_sent", "fresh")[0][1]["text"], "first")
+
+    def nowhere(self):
+        """A home with no log yet: a folder of its own, the platform's home while it is held."""
+        from galaxia.core import home
+        empty = os.path.join(self.tmp.name, "empty")
+        os.makedirs(empty, exist_ok=True)
+        return unittest.mock.patch.multiple(home, HOME=empty, GALAXIA=empty)
 
     def test_one_whose_home_went_is_tried_no_more(self):
         """Its home gone (a test's, removed; one the agent layer no longer keeps to): given up at once, so what is
@@ -94,7 +97,7 @@ class ActionsTest(HomeBase):
 
     def test_what_is_never_kept_is_a_line_in_the_log(self):
         said = io.StringIO()
-        with unittest.mock.patch.object(actions, "NEW_GROUP_SECONDS", 0), redirect_stderr(said):
+        with self.nowhere(), unittest.mock.patch.object(actions, "NEW_GROUP_SECONDS", 0), redirect_stderr(said):
             actions.record("nowhere", "s1", [actions._event(actions.CHAT_SENT, text="lost")], wait=True)
         self.assertIn("chat_sent not kept for s1: no database for gatherer nowhere", said.getvalue())
 
@@ -104,7 +107,7 @@ class ActionsTest(HomeBase):
         self.assertEqual((len(rows), self.stored("chat_sent")), (1, [("s2", {"at": 1.0, "text": "kept"})]))
         self.assertEqual(actions.insert("g", [{"type": "chat_sent", "id": "e1", "payload": {},
                                                "properties": {"channel": "s2"}}]), [None])   # stored already
-        with self.assertRaisesRegex(RuntimeError, "no database for gatherer nowhere"):
+        with self.nowhere(), self.assertRaisesRegex(RuntimeError, "no database for gatherer nowhere"):
             actions.insert("nowhere", [{"type": "x", "payload": {}}])
         with self.assertRaisesRegex(RuntimeError, "not an event"):
             actions.insert("g", [{"type": "", "payload": {}}])

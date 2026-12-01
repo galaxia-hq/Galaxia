@@ -309,8 +309,8 @@ class Described:
             self.assertEqual(set(self.stream(at)), {"agent", "home"})
         self.assertTrue(read and turned)                 # a call's context, and a turn's files, among them
         self.get(f"/api/event?gatherer={gatherer}&row_id=1")
-        for path in ("/api/agent", "/api/transcript", "/api/history"):
-            self.assertIn("error", self.get(f"{path}?gatherer=nope&channel=c1&from=1"))
+        for path in ("/api/agent", "/api/transcript", "/api/history"):         # one log: any group's name reads it
+            self.assertNotIn("error", self.get(f"{path}?gatherer=nope&channel=c1&from=1"))
         self.get(f"/api/apps?gatherer={gatherer}")
         self.get("/api/apps")
         catalog = self.get("/api/apps/catalog")

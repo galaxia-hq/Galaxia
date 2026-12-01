@@ -81,11 +81,7 @@ def register_types(conn: sqlite3.Connection, event_types: List[EventType]) -> Di
     if log.service() is not None:
         ids = log.call("declare", db=log.file_of(conn), types=[_type(t) for t in event_types],
                        also=list(CONTEXT_PROPERTY_TABLES))["types"]
-        from .schema import read_log_current, reads_index_current
-        if not reads_index_current(conn) or not read_log_current(conn):
-            with writing(conn):
-                reads_index(conn, property_names(conn))
-                read_log(conn)
+        follow(conn)                                 # the properties it declared: the context side's columns, its index
         return ids
     with writing(conn):
         ids = events.declare(conn, [_type(t) for t in event_types], CONTEXT_PROPERTY_TABLES)

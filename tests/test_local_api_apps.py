@@ -125,7 +125,8 @@ class AppEventsTest(HostBase):
         self.assertEqual(api.app_events("g", ["notes.added"], agent="c2"), [])
         self.assertEqual(api.app_events("g", ["notes.added"], properties={"nothing_kept": "x"}), [])
         self.assertEqual(api.app_events("g", ["no.such"]), [])
-        self.assertEqual(api.app_events("nowhere", ["notes.added"]), [])
+        self.assertEqual(len(api.app_events("nowhere", ["notes.added"])), 3)   # one log, no `group` record yet: every
+        # channel is any group's (a crafted home's: a real one's first event in a channel is its group's record)
         with self.assertRaises(Invalid):
             api.app_events("g", ["notes.added"], properties={"a b": "x"})
 
@@ -166,11 +167,7 @@ class InsertTest(HomeBase):
     def test_its_events_in_the_agent_s_channel_with_their_properties_their_types_declared(self):
         declared = EventTypeSpec("app_attached", [PropertySpec("app", required=True),
                                                   PropertySpec("instance"), PropertySpec("channel", identifies=True)])
-        rung = []
-        from galaxia.core.log import doorbell
-        real = doorbell.ring
-        with unittest.mock.patch.object(store_groups, "runs_under", lambda g: "g" if g == "self:c1" else g), \
-                unittest.mock.patch.object(doorbell, "ring", lambda *a, **k: rung.append(a) or real(*a, **k)):
+        with unittest.mock.patch.object(store_groups, "runs_under", lambda g: "g" if g == "self:c1" else g):
             rows = insert("self:c1", [{"type": "app_attached", "payload": {"n": 1}},
                                       {"type": "app_attached", "payload": {"n": 2}, "properties": {"by": "x"}}],
                           agent="c1", properties={"app": "notes", "instance": "i1"}, types=[declared])
@@ -180,7 +177,6 @@ class InsertTest(HomeBase):
                           for r in got], [(1, "c1", "notes", "i1"), (2, "c1", "notes", "i1")])  # the group it left
         self.assertEqual({k: v for k, v in self.declared("app_attached").items() if k != "by"},   # ag's EventType
                          {"app": (1, 0), "instance": (0, 0), "channel": (0, 1)})                 # of the spec
-        self.assertEqual({(a[1], a[2], a[4]) for a in rung}, {("g", "events", got[-1]["row_id"])})   # after it
         read = here().app_events("g", ["app_attached"], properties={"app": "notes"})
         self.assertEqual([e.properties.get("by") for e in read], [None, "x"])  # an event's own property, declared
 
@@ -193,9 +189,10 @@ class InsertTest(HomeBase):
 
     def test_ag_s_refusal_in_its_own_words(self):
         from galaxia.core.log import writer
-        with self.assertRaisesRegex(writer.NoLog, "no database for gatherer nowhere"):
-            insert("nowhere", [{"type": "x.y", "payload": {}}])
-        self.assertFalse(os.path.exists(os.path.join(self.home, "groups", "nowhere")))   # none made of it
+        with tempfile.TemporaryDirectory() as empty, \
+                self.assertRaisesRegex(writer.NoLog, "no database for gatherer nowhere"):     # a home with no log yet
+            writer.insert(empty, "nowhere", [{"type": "x.y", "payload": {}}])
+        self.assertFalse(os.path.exists(os.path.join(self.home, "groups", "nowhere.toml")))   # none made of it
         with self.assertRaisesRegex(writer.NotWritten, "not an event"):
             insert("g", [{"type": "", "payload": {}}])
         with self.assertRaisesRegex(writer.NotWritten, "declares no property"):
@@ -271,9 +268,7 @@ class TransitionalTest(unittest.TestCase):
             self.assertEqual((log.has_log("g"), log.one_log()), (False, False))
             os.makedirs(os.path.join(tmp, "groups", "g"))
             open(os.path.join(tmp, "log.db"), "w").close()
-            self.assertEqual((log.has_log("g"), log.has_log("h"), log.one_log()), (True, False, False))
-            open(os.path.join(tmp, "log.db"), "w").close()           # `ag home merge`
-            self.assertEqual((log.has_log("h"), log.one_log()), (True, True))
+            self.assertEqual((log.has_log("g"), log.has_log("h"), log.one_log()), (True, True, True))   # one log
         self.assertFalse(hasattr(here(), "insert") or hasattr(here(), "has_log") or hasattr(here(), "merged"))
 
     def test_an_agent_s_role_is_the_agent_layer_s_own_never_an_app_s(self):

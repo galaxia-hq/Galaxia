@@ -60,7 +60,7 @@ class AgentReadsTest(HomeBase):
         kept = local_api(CallLog([]))                                                          # the Server's, as it has it
         self.assertEqual(kept.detail("c1", group="g"), view_reads.agent("g", "c1", []))
         self.assertEqual(kept.detail("c1", group="g")["llm"]["total"]["calls"], 0)
-        self.assertEqual(self.agents.detail("c1", group="nope"), {"error": "no database for gatherer 'nope'"})
+        self.assertNotIn("error", self.agents.detail("c1", group="nope"))   # one log: any group's name reads it
 
     def test_a_read_item_by_item_or_by_kind(self):
         last = self.reads[-1]
@@ -89,7 +89,7 @@ class GroupHistoryTest(HistoryBase):
         light = api.group_events("g", agent="c1", after=4, limit=2, preview=4)
         self.assertEqual([(e["row_id"], e["text"]) for e in light["events"]], [(5, "Depl"), (7, "now ")])
         self.assertTrue(light["more"])
-        self.assertEqual(api.group_events("nope"), {"error": "no database for gatherer 'nope'"})
+        self.assertEqual(api.group_events("nope"), {"events": [], "more": False})   # one log: a group with no records
         self.assertEqual(api.tasks("g"), view_tasks.tasks("g"))
         self.assertEqual([t["name"] for t in api.tasks("g", agent="c1")["tasks"]], ["Deploy", "Roll back"])
         self.assertEqual(api.tasks("g", agent="c2"), {"tasks": [], "builds": {"c2": {"since": 1}}})
@@ -116,8 +116,7 @@ class GroupHistoryTest(HistoryBase):
         for picked in ([], [[1, 10 ** 9]], ["x"], [[90, 99]]):
             with self.subTest(picked=picked), self.assertRaises(Refused):
                 self.agents.picked_events("g", picked)
-        with self.assertRaises(Refused):
-            self.agents.stored_events("nope", [1])
+        self.assertEqual(len(self.agents.stored_events("nope", [1])), 1)   # one log: any group's name reads it
 
     def test_a_build_is_ag_s_and_what_it_says_came_of_it(self):
         class Done:

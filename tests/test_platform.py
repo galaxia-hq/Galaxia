@@ -165,7 +165,7 @@ class DataTest(HomeBase):
                 return conn
             with unittest.mock.patch.object(dstore, "group_db", traced):
                 view_home.home()
-            conn = joined(paths.db_path("g"))
+            conn = connect("g")                                 # as the home reads it: the context side's attached
             try:
                 return sum(any(d.split(" USING")[0] in ("SCAN events", "SCAN e", "SCAN e2")
                                for *_, d in conn.execute("EXPLAIN QUERY PLAN " + sql))
@@ -176,7 +176,10 @@ class DataTest(HomeBase):
         items = codex_items.CodexItems(self.m)
         for c in ("c3", "c4", "c5"):
             items.insert("g", PREAMBLE[0], channel_id=c)
-        self.assertEqual(scans(), two)
+        # never more with more agents (fewer, here: a crafted home's log with no `group` record has its channels read
+        # whole for the one group's members -- groups.py's `_read` -- until a record is written; a real home's first
+        # event of a channel is its group's record)
+        self.assertLessEqual(scans(), two)
 
     def test_an_agent_over_time(self):
         a = view_reads.agent("g", "c1", [])
@@ -375,7 +378,8 @@ class DataTest(HomeBase):
         self.assertEqual(since["items"], [{"row_id": None, "type": "agent_message", "at": since["items"][0]["at"],
                                            "parts": [{"kind": "text", "role": "assistant", "text": "Done."}]}])
         self.assertNotIn(None, [i["row_id"] for i in view_events.transcript("g", "c1", before=rows[-1])["items"]])
-        self.assertIn("error", view_events.transcript("nope", "c1"))
+        self.assertEqual(view_events.transcript("nope", "c1")["items"],                 # one log: the channel's,
+                         view_events.transcript("g", "c1")["items"])                      # whatever group is named
 
     def test_the_gatherer_s_calls_go_to_the_agent_by_job_or_by_time(self):
         build = view_reads.agent("g", "c1", [])["builds"][0]
@@ -730,14 +734,14 @@ class CommandTest(HomeBase):
         self.assertEqual(refused.exception.code, 2)
 
     def test_galaxia_is_the_platform_s_own_command(self):
-        """`galaxia`, the console script Galaxia installs, is the platform's command (application_layer/cli: `galaxia
-        start` the server's main, `python -m application_layer.server`); `ag`, the other, is ag's (its package, ag/,
-        Galaxia's since step 16, until step 21), which starts no platform."""
+        """`galaxia`, the console script Galaxia installs, is its one command (galaxia/cli/main.py: `galaxia start` the
+        server's main, `python -m application_layer.server`; actors, apps, a harness's agent, ...); no `ag` since step
+        21."""
         import tomllib
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         with open(os.path.join(root, "pyproject.toml"), "rb") as fh:
             scripts = tomllib.load(fh)["project"]["scripts"]
-        self.assertEqual(scripts, {"galaxia": "galaxia.cli.platform:main", "ag": "galaxia.cli.main:main"})
+        self.assertEqual(scripts, {"galaxia": "galaxia.cli.main:main"})
 
     def run_platform(self, *args):
         """application_layer.server's main on this home, its server stopped at once: (its exit code, the URLs it opened).

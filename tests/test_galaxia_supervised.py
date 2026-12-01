@@ -189,7 +189,7 @@ class SupervisedTest(unittest.TestCase):
         self.assertEqual(self.agent_pid(sid), pid)                      # the same process: never ended
         session = next(s for s in self.http("GET", "/api/sessions") if s["session_id"] == sid)
         self.assertEqual(session["status"], "terminal")
-        with open(os.path.join(self.home, "agent_layer", "logs", f"{sid}.log")) as fh:
+        with open(os.path.join(self.home, "agents", "logs", f"{sid}.log")) as fh:
             log = fh.read()
         self.assertIn("taken back after the agent service restarted", log)
         self.assertNotIn("terminal exited", log)
@@ -241,7 +241,7 @@ class SupervisedTest(unittest.TestCase):
         self.assertFalse(os.path.exists(homes.supervisor_socket(self.home)))
 
     def test_a_headless_agent_goes_on_through_a_restart_too(self):
-        with open(os.path.join(self.home, "ag", "config.toml"), "a") as fh:
+        with open(os.path.join(self.home, "config.toml"), "a") as fh:
             fh.write('\n[agents]\nchat = "headless"\n')
         self.start()
         sid = self.http("POST", "/api/sessions", {"gatherer": "g", "cwd": self.work, "harness": "claude"})["session_id"]

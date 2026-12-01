@@ -50,10 +50,10 @@ class OnAHomeTest(HomeBase):
         super().setUp()
         self.extra = {"GALAXIA_APPS_INDEX": "", "GALAXIA_AGENT_API": "in-process"}  # no first run's installs
 
-    def test_home_names_galaxia_s_home_and_ag_s_in_it(self):
+    def test_home_names_galaxia_s_home(self):
         got = galaxia("--home", self.home, "home")
-        self.assertEqual([line.split("\t")[0] for line in got.stdout.splitlines()], [self.home, self.ag_home])
-        got = galaxia("home", env={"GALAXIA_HOME": self.home, "GALAXIA_HOME": "/the/user/s/.ag"})     # never GALAXIA_HOME
+        self.assertEqual([line.split("\t")[0] for line in got.stdout.splitlines()], [self.home])    # one home (step 21)
+        got = galaxia("home", env={"GALAXIA_HOME": self.home, "AG_HOME": "/the/user/s/.ag"})     # never AG_HOME
         self.assertEqual(got.stdout.split("\t")[0], self.home)
 
     def test_with_none_running_status_says_so_stop_has_none_and_ag_s_commands_are_not_run(self):
@@ -99,8 +99,8 @@ class OnAHomeTest(HomeBase):
         got = galaxia("status")
         self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
         self.assertIn(f"platform:      {url} (pid {proc.pid})", got.stdout)
-        with open(os.path.join(self.ag_home, "platform.json"), encoding="utf-8") as fh:
-            self.assertEqual({k: v for k, v in json.load(fh).items() if k != "started"}, {"url": url, "pid": proc.pid})
+        with open(galaxia_home.address_file(), encoding="utf-8") as fh:        # run/address.json: by which it is found
+            self.assertEqual({k: v for k, v in json.load(fh).items() if k in ("url", "pid")}, {"url": url, "pid": proc.pid})
         got = galaxia("apps", "list")                                             # `galaxia apps list --all`, on this home
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertIn("Settings", got.stdout)
@@ -110,7 +110,6 @@ class OnAHomeTest(HomeBase):
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertIn(f"stopped the platform at {url} (pid {proc.pid})", got.stderr)
         self.assertEqual(proc.wait(30), 0)                                         # as Ctrl-C stops it
-        self.assertFalse(os.path.exists(os.path.join(self.ag_home, "platform.json")))
         self.assertFalse(os.path.exists(galaxia_home.address_file()))
 
 

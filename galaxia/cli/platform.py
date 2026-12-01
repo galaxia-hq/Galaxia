@@ -166,7 +166,7 @@ def status() -> int:
     old, problem = platform()
     daemon = wire.running(where.home())
     platform_said = f"{old['url']} (pid {old['pid']})" if old else problem or "not running"
-    print(f"home:          {where.home()} (ag's: {where.ag_home()})")
+    print(f"home:          {where.home()}")
     print(f"platform:      {platform_said}")
     held = supervised.status(where.home())
     if held is None:
@@ -198,7 +198,6 @@ def status() -> int:
 def show_home() -> int:
     from galaxia.agents.api import where
     print(f"{where.home()}\tGalaxia's home")
-    print(f"{where.ag_home()}\tag's home in it")
     return 0
 
 

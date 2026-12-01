@@ -63,13 +63,13 @@ class DaemonBase(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(prefix="ag-daemon-")
         self.home = os.path.join(self.tmp.name, "home")              # Galaxia's, ag's in its ag/
         self.work = os.path.join(self.tmp.name, "work")
-        os.makedirs(os.path.join(self.home, "ag"))
+        os.makedirs(self.home)
         os.makedirs(self.work)
         fake = os.path.join(self.tmp.name, "fake_ag.py")
         with open(fake, "w") as fh:
             fh.write(FAKE_AG)
         self.log = os.path.join(self.tmp.name, "fake.log")
-        with open(os.path.join(self.home, "ag", "config.toml"), "w") as fh:
+        with open(os.path.join(self.home, "config.toml"), "w") as fh:
             fh.write('[agents]\nchat = "headless"\n')        # a message runs the agent headless: its process stays
         self.env = {**os.environ, "GALAXIA_HOME": self.home,
                     "GALAXIA_STUB_HARNESS": f"{PYTHON} {fake}", "FAKE_AG_LOG": self.log,
@@ -246,14 +246,14 @@ class OwnAgTest(DaemonBase):
         decoy = os.path.join(self.tmp.name, "decoy")
         ran = os.path.join(self.tmp.name, "decoy.log")
         os.makedirs(decoy)
-        with open(os.path.join(decoy, "ag"), "w") as fh:
+        with open(os.path.join(decoy, "galaxia"), "w") as fh:                     # another `galaxia` first on the PATH
             fh.write(f'#!/bin/sh\necho "$@" >> "{ran}"\nexit 7\n')
-        os.chmod(os.path.join(decoy, "ag"), 0o755)
+        os.chmod(os.path.join(decoy, "galaxia"), 0o755)
         env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home,
                                            "PATH": decoy + os.pathsep + os.environ.get("PATH", "")})
         env.start()
         self.addCleanup(env.stop)
-        os.remove(os.path.join(self.home, "ag", "config.toml"))          # ag's own, with its policies, made by it
+        os.remove(os.path.join(self.home, "config.toml"))                # the context's own, with its policies, made by it
         api = client.SocketAgentAPI(self.home, {}, live_updates=False)
         self.addCleanup(api.shutdown)
         self.assertEqual(api.make_group("work")["group"], "work")          # what `ag new work` does, in the daemon
@@ -273,7 +273,7 @@ class OwnAgTest(DaemonBase):
         env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home})
         env.start()
         self.addCleanup(env.stop)
-        os.remove(os.path.join(self.home, "ag", "config.toml"))          # ag's own, with its policies, made by it
+        os.remove(os.path.join(self.home, "config.toml"))                # the context's own, with its policies, made by it
         was = os.getcwd()
         os.chdir(other)                                                   # the daemon started here, in this folder
         try:
@@ -304,7 +304,7 @@ class LongHomeTest(DaemonBase):
         where = wire.paths(self.home)
         self.assertEqual(os.path.dirname(where["socket"]), tempfile.gettempdir())
         self.assertLess(len(os.fsencode(where["socket"])), wire.SOCKET_MAX)
-        self.assertEqual((where["lock"], where["pid"]), (f"{self.home}/agent-daemon.lock", f"{self.home}/agent-daemon.pid"))
+        self.assertEqual((where["lock"], where["pid"]), (f"{self.home}/run/agents.lock", f"{self.home}/run/agents.pid"))
         short = os.path.join(self.tmp.name, "short")
         os.symlink(self.folder, short)                      # another spelling of the home: the same socket
         self.assertEqual(wire.paths(os.path.join(short, "home"))["socket"], where["socket"])
@@ -313,7 +313,7 @@ class LongHomeTest(DaemonBase):
         daemon = wire.running(self.home)
         self.assertIsNotNone(daemon)
         self.assertTrue(os.path.exists(where["socket"]))
-        self.assertFalse(os.path.exists(os.path.join(self.home, wire.SOCKET)))
+        self.assertFalse(os.path.exists(os.path.join(self.home, "run", "galaxia.sock")))   # too long: in the temporary folder
         code, made = self.post(url, "/api/sessions", {"gatherer": "g", "cwd": self.work})    # through the daemon
         self.assertEqual(code, 200, made)
         self.assertIn(made["session_id"], [s["session_id"] for s in self.get(url, "/api/sessions")])

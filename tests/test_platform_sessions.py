@@ -208,7 +208,7 @@ class SessionsBase(unittest.TestCase):
 class TableTest(SessionsBase):
     def test_a_new_session_is_a_row(self):
         made = self.s.create("g", self.work)
-        conn = sqlite3.connect(os.path.join(platform_home.GALAXIA, "agent_layer", "agent.db"))   # its own
+        conn = sqlite3.connect(platform_home.agent_database())                                    # its own
         rows = conn.execute("SELECT session_id, gatherer, harness, cwd, permission_mode, turns, status FROM sessions").fetchall()
         conn.close()
         self.assertEqual(rows, [(made.id, "g", "claude", self.work, "auto", 0, "stopped")])
@@ -1492,7 +1492,7 @@ class GathererTest(SessionsBase):
         g = next(x for x in view_home.home([])["gatherers"] if x["name"] == "fresh")
         self.assertEqual((g["policy"], g["agents"]), ("proactive_context_manager", []))
         with open(platform_home.group_file("fresh")) as fh:
-            self.assertIn('pollers = ["file_changes"]', fh.read())       # [pollers] default
+            self.assertIn('context_sources = ["file_activity"]', fh.read())       # [groups] context_sources
 
     def test_what_it_refuses(self):
         sessions.new_group("fresh")

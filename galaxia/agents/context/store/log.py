@@ -25,15 +25,15 @@ NotWritten = writes.NotWritten
 
 
 def service() -> Optional[client.Client]:
-    """The log service's client, where GALAXIA_LOG_SOCKET names one and it is the one of the home ag's is in (Galaxia's
-    home holds ag's as its ag/: galaxia/core/home.py's `log_socket`) -- a process writing another home's files (an
-    agent's shell's `ag` for a home of its own) writes them itself -- else None."""
+    """The log service's client, where GALAXIA_LOG_SOCKET names one and it is the one of this side's home (since step
+    21 Galaxia's home itself: galaxia/core/home.py's `log_socket`) -- a process writing another home's files (an
+    agent's shell's command for a home of its own) writes them itself -- else None."""
     given = client.socket_of()
     if not given:
         return None
     from galaxia.core import home as homes
     from . import paths
-    if given != homes.log_socket(os.path.dirname(paths.HOME)):
+    if given != homes.log_socket(paths.HOME):
         return None
     return client.shared(given)
 
