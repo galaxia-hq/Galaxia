@@ -42,7 +42,7 @@ class ContextServerTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="gx-ctx-")
         self.home = os.path.join(self.tmp, "h")
-        self.saved = {k: os.environ.get(k) for k in ("GALAXIA_HOME", "GALAXIA_HOME", context_server.ENV)}
+        self.saved = {k: os.environ.get(k) for k in ("GALAXIA_HOME", context_server.ENV)}
         build(self.home, "g", cwd=self.tmp)
         add_group("g2", (), cwd=self.tmp)
         os.environ.update(GALAXIA_HOME=self.home)

@@ -1,5 +1,5 @@
 """Galaxia's own home (DESIGN.md, "As built (Galaxia's own home)"; application_layer/server/galaxia_home.py: its
-layout): GALAXIA_HOME, else ~/.galaxia, or the one pointed at -- never GALAXIA_HOME nor ~/.galaxia -- ag's home its ag/, and
+layout): GALAXIA_HOME, else ~/.galaxia, or the one pointed at -- never AG_HOME nor ~/.ag -- one home since step 21, and
 everything Galaxia keeps at its top: the application's database and files, the apps, the agent layer's own folder, the
 daemon's files; the agents it starts told both; and the platform named where ag finds it, <home>/ag/platform.json, as it
 serves."""
@@ -64,7 +64,7 @@ class DefaultTest(unittest.TestCase):
         """Galaxia's home and ag's, as a process started in `env` has them (HOME a folder of the test's: ~ is it)."""
         user = tempfile.mkdtemp()
         self.addCleanup(lambda: __import__("shutil").rmtree(user, ignore_errors=True))
-        env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_HOME", "GALAXIA_HOME")} | env | {"HOME": user}
+        env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_HOME", "AG_HOME")} | env | {"HOME": user}
         got = subprocess.run([sys.executable, "-c", "from galaxia.agents.api import where; "
                               "print(where.home()); print(where.ag_home())"],
                              cwd=ROOT, env={**env, "PYTHONPATH": ROOT}, capture_output=True, text=True, timeout=60)

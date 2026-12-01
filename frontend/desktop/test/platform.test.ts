@@ -36,10 +36,10 @@ function script(name: string, body: string): string {
 }
 
 describe("homeOf", () => {
-  test("the one given, else GALAXIA_HOME, else ~/.galaxia, made absolute -- never GALAXIA_HOME", () => {
+  test("the one given, else GALAXIA_HOME, else ~/.galaxia, made absolute -- never AG_HOME", () => {
     assert.equal(homeOf({}, "/x/home"), "/x/home");
-    assert.equal(homeOf({ GALAXIA_HOME: "/y/home", GALAXIA_HOME: "/z/ag" }), "/y/home");
-    assert.equal(homeOf({ GALAXIA_HOME: "/z/ag" }), path.join(os.homedir(), ".galaxia"));
+    assert.equal(homeOf({ GALAXIA_HOME: "/y/home", AG_HOME: "/z/ag" }), "/y/home");
+    assert.equal(homeOf({ AG_HOME: "/z/ag" }), path.join(os.homedir(), ".galaxia"));
     assert.equal(homeOf({ GALAXIA_HOME: "~/h/../h2" }), path.join(os.homedir(), "h2"));
   });
 });
