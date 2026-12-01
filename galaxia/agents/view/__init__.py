@@ -15,7 +15,8 @@ General facts only: turns and bubbles, the History view's layout, avatars and fo
     files      across agents: who changed which files lately; an image a call's result holds
     terminal   an agent's terminal output after a byte, waiting for more
     home       the home's agents at once, with their status and groups: one snapshot (home_index.py: kept up to date
-               per database, from where it last read)
+               per database, from where it last read; records.py: an agent's record typed as the read fills it --
+               the store's home_reads.py AgentRead, its session, its status -- and made the wire's once, at the end)
     reads      an agent's model calls (the read log): each read's size and contents, its usage, its own events as items
     actors     `ag actors list | coordinators | show | who`: what an agent asks of the others that only reads
     feed       knowing when the home changed, the moment it does: the hub every change is rung on, which the platform's

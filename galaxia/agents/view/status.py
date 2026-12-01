@@ -45,6 +45,7 @@ from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, log as agent_log
 from galaxia.core import home as paths
 from galaxia.agents.view import parts as view_parts
+from galaxia.agents.view.records import Entry
 from galaxia.agents.model.agent import harness_or_default
 
 
@@ -69,17 +70,17 @@ ERROR_CHARS = 2000             # the most of an error's words it returns
 def with_states(groups: List[dict], now: float, follower=None, listed: Optional[Mapping[str, Listed]] = None) -> None:
     """Each agent's status, as the reducer has it (galaxia/agents/state: its state read now, with its session's row --
     `listed`, the runtime's Listed of each agent that has a `session`, by its id -- and what is seen of its process and
-    terminal -- step.py's `as_read`), in the words the page reads (`_with_state`). The states of each database's agents
-    read once."""
+    terminal -- step.py's `as_read`), in the words the page reads (`with_state`): each group's `agents` the home's
+    records of them (records.py's Entry). The states of each database's agents read once."""
     from galaxia.agents.state import follow
     merged = paths.merged()
-    by_source: Dict[str, List[Tuple[str, dict]]] = {}
+    by_source: Dict[str, List[Tuple[str, Entry]]] = {}
     for g in groups:
         for a in g["agents"]:
             by_source.setdefault(agent_log.HOME_SOURCE if merged else g["name"], []).append((g["name"], a))
     for source, agents in by_source.items():
         try:
-            states = follow.states(source, {a["channel"] for _, a in agents}, now, follower, registry.info)
+            states = follow.states(source, {a.channel for _, a in agents}, now, follower, registry.info)
         except Exception as exc:  # noqa: BLE001 - the home read all the same, its statuses as nothing of them read
             states = {}
             agent_log.say(f"the statuses of {source or 'the home'}'s agents not read: {exc!r}")
@@ -92,66 +93,68 @@ def with_states(groups: List[dict], now: float, follower=None, listed: Optional[
             return opened[0]
         try:
             for _, a in agents:
-                row = (listed or {}).get(a["channel"]) if a.get("session") is not None else None
-                with_state(a, states.get(a["channel"]), now, database, row)
+                row = (listed or {}).get(a.channel) if a.session is not None else None
+                with_state(a, states.get(a.channel), now, database, row)
         finally:
             if opened and opened[0] is not None:
                 opened[0].close()
 
 
-def with_state(a: dict, state, now: float, database: Callable[[], Optional[sqlite3.Connection]],
+def with_state(e: Entry, state, now: float, database: Callable[[], Optional[sqlite3.Connection]],
                listed: Optional[Listed] = None) -> None:
-    """The agent's status fields from its state (galaxia/agents/state/step.py's; None: nothing of it read): `status` (in
-    the page's words, WORDS), `turn_over`, `stopped` (how its turn stopped: {kind "interrupted" or "error", at, text,
-    status}), `failing` (its calls failing: {at, first, attempts, status, error, retrying}), `asking` (what it waits
-    on the user for, as `ask_view` or `shown_ask` has it), `background` (its tasks that still run, each with `active`,
-    its last sign of life), `running` (at work, or a build running for it), `taken_back` (the message Esc took back,
-    `taken_back`'s), `wake` (when the clock alone changes it); and `state`, the state's own words of what the status
-    came of (AgentAPI's AgentNow: Chat's view takes them from here, not a reducer of its own) -- {code (its StatusCode),
-    cut_off (how its turn was cut off: "esc", "closed"), cut (when its newest call was hung up on, as its turn ran),
-    stop (how its record says the turn stopped, where that ended it), takes_back (its harness puts a message Esc stopped
-    before any of its answer back in its box: `esc_takes_back`), queue_ends (the messages its harness holds go with
-    its process: `queue_ends_with_process`)} -- of the harness its calls named, None where none did. `listed`: the
-    runtime's row of its session (its `session`'s, the model's Listed; None: none)."""
+    """The agent's status fields from its state (galaxia/agents/state/step.py's; None: nothing of it read), on its record
+    (records.py's Entry): `status` (in the page's words, WORDS), `turn_over`, `stopped` (how its turn stopped: {kind
+    "interrupted" or "error", at, text, status}), `failing` (its calls failing: {at, first, attempts, status, error,
+    retrying}), `asking` (what it waits on the user for, as `ask_view` or `shown_ask` has it), `background` (its tasks
+    that still run, each with `active`, its last sign of life), `running` (at work, or a build running for it),
+    `taken_back` (the message Esc took back, `taken_back`'s), `wake` (when the clock alone changes it); and `state`, the
+    state's own words of what the status came of (AgentAPI's AgentNow: Chat's view takes them from here, not a reducer of
+    its own) -- {code (its StatusCode), cut_off (how its turn was cut off: "esc", "closed"), cut (when its newest call was
+    hung up on, as its turn ran), stop (how its record says the turn stopped, where that ended it), takes_back (its
+    harness puts a message Esc stopped before any of its answer back in its box: `esc_takes_back`), queue_ends (the
+    messages its harness holds go with its process: `queue_ends_with_process`)} -- of the harness its calls named, None
+    where none did. `listed`: the runtime's row of its session (its `session`'s, the model's Listed; None: none)."""
     from galaxia.agents.state import step as reducer
+    a = e.read
     held = listed.now if listed is not None else None
-    outside = reducer.Outside(alive=a.get("alive"), since=a.get("since"),
+    outside = reducer.Outside(alive=a.alive, since=a.since,
                               dialog=shown_ask(held.shown if held is not None else None, listed.agent.harness, now)
                               if listed is not None else None,
                               queued=bool(held is not None and held.queued))
-    got, why = reducer.as_read(state, a["channel"], now, listed, outside, registry.info)
-    a["status"] = status_words.WORDS[got.status.value]
-    runs_on = harnesses.get(a.get("harness") or "")             # (its harness's, where its calls named one)
-    a["state"] = {"code": got.status.value, "cut_off": got.stopped, "cut": why.cut,
-                  "stop": dict(why.stop) if why.stop else None,
-                  "takes_back": bool(runs_on and runs_on.esc_takes_back),
-                  "queue_ends": bool(runs_on and runs_on.queue_ends_with_process)}
-    a["turn_over"] = why.turn_over
+    got, why = reducer.as_read(state, a.channel, now, listed, outside, registry.info)
+    e.status = status_words.WORDS[got.status.value]
+    runs_on = harnesses.get(a.harness or "")             # (its harness's, where its calls named one)
+    e.state = {"code": got.status.value, "cut_off": got.stopped, "cut": why.cut,
+               "stop": dict(why.stop) if why.stop else None,
+               "takes_back": bool(runs_on and runs_on.esc_takes_back),
+               "queue_ends": bool(runs_on and runs_on.queue_ends_with_process)}
+    e.turn_over = why.turn_over
     stop = why.stop
-    a["stopped"] = {"kind": stop["how"], "at": stop["at"], "text": stop["error"], "status": stop["status"]} \
+    e.stopped = {"kind": stop["how"], "at": stop["at"], "text": stop["error"], "status": stop["status"]} \
         if stop and stop["how"] in ("error", "interrupted") else None
-    if why.cut is not None and not (a["stopped"] and a["stopped"]["kind"] == "interrupted"):
-        a["stopped"] = {"kind": "interrupted", "at": why.cut}   # its coming changes the actor, and the page's Chat
-        #                                                          loads the turn it marks again
-    a["failing"] = dict(why.trouble) if why.trouble else None
-    a["asking"] = ask_of(why.ask, a.get("harness"), database)
-    a["background"] = [{"id": key, "kind": t.get("kind"), "label": t.get("label"), "started": t.get("started"),
-                        "output": t.get("output"), "event": t.get("event"), "event_at": t.get("event_at"),
-                        "written": t.get("written"), "active": t.get("active")} for key, t in why.tasks]
-    a["running"] = bool(a.get("building")) or a["status"] in (status_words.RUNNING, status_words.BACKGROUND)
-    a["taken_back"], wake = None, got.due
-    h = harnesses.get(harness_or_default(a.get("harness")))
+    if why.cut is not None and not (e.stopped and e.stopped["kind"] == "interrupted"):
+        e.stopped = {"kind": "interrupted", "at": why.cut}   # its coming changes the actor, and the page's Chat
+        #                                                      loads the turn it marks again
+    e.failing = dict(why.trouble) if why.trouble else None
+    e.asking = ask_of(why.ask, a.harness, database)
+    e.background = [{"id": key, "kind": t.get("kind"), "label": t.get("label"), "started": t.get("started"),
+                     "output": t.get("output"), "event": t.get("event"), "event_at": t.get("event_at"),
+                     "written": t.get("written"), "active": t.get("active")} for key, t in why.tasks]
+    e.running = bool(a.building) or e.status in (status_words.RUNNING, status_words.BACKGROUND)
+    e.taken_back, wake = None, got.due
+    e.stated = True
+    h = harnesses.get(harness_or_default(a.harness))
     conn = database() if why.cut is not None and h and h.esc_takes_back else None
     if conn is not None:
         try:
-            back_then, back = agent_records.taken_back(conn, a["channel"], agent_log.tables(conn),
-                                                       agent_records.record_of(conn, a["channel"]), now)
-            a["taken_back"] = back_then.to_dict() if back_then is not None else None
+            back_then, back = agent_records.taken_back(conn, a.channel, agent_log.tables(conn),
+                                                       agent_records.record_of(conn, a.channel), now)
+            e.taken_back = back_then.to_dict() if back_then is not None else None
         except sqlite3.Error:
             back = None
         wake = min(x for x in (wake, back) if x) if (wake or back) else None
     if wake:
-        a["wake"] = wake
+        e.wake = wake
 
 
 def ask_of(ask: Optional[dict], harness: Optional[str],
@@ -176,17 +179,18 @@ def ask_of(ask: Optional[dict], harness: Optional[str],
     return ask_view({**f, "kind": f.get("kind") or ask.get("kind") or "question", "async": not ask.get("wait")}, harness)
 
 
-def chattable(a: dict) -> bool:
+def chattable(e: Entry) -> bool:
     """Whether the page may message the agent: a session of a harness the platform runs (sessions.py's
     HARNESSES), with a directory to resume it in, that no other process has open (its `holder`, else the
     process its last call named) -- the platform's own agent or terminal aside, and any process under it
     (codex's real codex, under its wrapper)."""
-    if a.get("harness") not in (*sessions.HARNESSES, None) or not (a.get("cwd") or a.get("session")):
+    a = e.read
+    if a.harness not in (*sessions.HARNESSES, None) or not (a.cwd or e.session):
         return False
-    held = a.get("holder")
-    if held:
-        return bool(held.get("platform"))
-    return a.get("alive") is not True or bool(a.get("session") and paths.runs_under(a.get("pid"), a["session"].get("pid")))
+    held = a.holder
+    if held is not None:
+        return held.platform
+    return a.alive is not True or bool(e.session and paths.runs_under(a.pid, e.session.get("pid")))
 
 
 def ask_view(f: Optional[dict], harness: Optional[str] = None) -> Optional[dict]:

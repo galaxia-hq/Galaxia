@@ -4,6 +4,7 @@ database. Each read of the index is the SQL read of every agent (`_agents`) to t
 writes to random actors, and what a read costs is what was written since: as many rows folded in as were written, none
 when nothing was."""
 import contextlib
+import dataclasses
 import io
 import json
 import os
@@ -24,6 +25,7 @@ from galaxia.agents.view import agents as view_agents
 from galaxia.agents.view import home as view_home
 from galaxia.agents.view import home_index  # noqa: E402
 from galaxia.agents.store import db as store  # noqa: E402
+from galaxia.agents.store import home_reads  # noqa: E402
 
 
 class BigHomeTest(unittest.TestCase):
@@ -62,9 +64,8 @@ class BigHomeTest(unittest.TestCase):
             with unittest.mock.patch.object(home_index.Index, "_event", autospec=True,
                                             side_effect=home_index.Index._event) as folded:
                 mine = home_index.of(conn).agents(conn, only, time.time())
-            for a in mine:
-                a.pop("watch", None)
-            return mine, view_agents.agents_of(conn, time.time(), only), folded.call_count
+            mine = [dataclasses.replace(a, watch=None) for a in mine]
+            return mine, home_reads.agents_of(conn, time.time(), only), folded.call_count
         finally:
             conn.close()
 
@@ -109,7 +110,7 @@ class BigHomeTest(unittest.TestCase):
         some = set(self.made["long"] + self.made["channels"][-3:])
         mine, theirs, _ = self.read(some)
         self.assertEqual(mine, theirs)
-        self.assertEqual({a["channel"] for a in mine}, some)
+        self.assertEqual({a.channel for a in mine}, some)
 
     def test_a_read_of_the_home_written_to_and_read_by_another_meanwhile_reads_on(self):
         """A read of the home that opened its database, then waited while rows were written and another read caught

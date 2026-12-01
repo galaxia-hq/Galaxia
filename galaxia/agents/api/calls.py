@@ -14,14 +14,18 @@ hand (`--check`, and tests/test_agent_api.py, fail when it is stale). What the d
     DAEMON             {call: Call}: the daemon's own calls, which the application asks besides AgentAPI's
 """
 
-from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence, Tuple, Union
 
 from galaxia.agents.model.ports import App, AppAgent, AppInstance, GroupChange
-from galaxia.agents.model.types import (ActorState, AgentId, AgentNow, AgentSummary, Change, Contributions, Covering,
-                                        Event, EventPage, Harness, ModelSet, Renamed, Ring, Scope, Sent, StartSpec,
-                                        Started, ToolServer, Version)
+from galaxia.agents.model.types import (ActorState, AgentId, AgentNow, AgentSummary, AppEvent, Change, Contributions,
+                                        Covering, Event, EventPage, Harness, ModelSet, Renamed, Ring, Scope, Sent,
+                                        StartSpec, Started, ToolServer, Version)
 
 from .definition import Call, Param
+from .types import (ActorShown, ActorsAnswer, AgentDetail, AgentHistory, AgentRecord, Config, EventInParts, Failed,
+                    Found, GroupEvents, GroupNamed, GroupTasks, HomeRead, JobNow, Json, MergePlan, Models, MovePlan,
+                    Moved, Picked, PolicyAnswer, ReadByKind, ReadItems, Regrouped, Saving, SessionRow, Snapshot,
+                    StartOptions, StoredEvent, Transcript, Writer)
 
 PROTOCOL_VERSION = 6
 
@@ -79,14 +83,14 @@ class AgentAPI(Protocol):
         (the view's home.py `actors`) -- the status the Sidebar shows -- and the runtime's queue and terminal. NotFound:
         the home lists no such agent of the group."""
 
-    def detail(self, agent: AgentId, *, group: str) -> Dict[str, Any]:
+    def detail(self, agent: AgentId, *, group: str) -> Union[AgentDetail, Failed]:
         """Its model calls and the context each was given. `group`: as the history calls' -- the group the caller names
         the agent under, whose log holds it."""
 
     def harnesses(self) -> List[Harness]:
         """The harnesses an agent can run on here, and what is known of each: the default first."""
 
-    def models(self, harness: str) -> Dict[str, Any]:
+    def models(self, harness: str) -> Models:
         """The models a new agent of the harness can run on: {models: [{slug, name, description}], default}."""
 
     # -- An agent's terminal
@@ -108,24 +112,24 @@ class AgentAPI(Protocol):
 
     # -- Organization
 
-    def make_group(self, name: str, *, as_title: bool = False) -> Dict[str, Any]:
+    def make_group(self, name: str, *, as_title: bool = False) -> GroupNamed:
         """A new group -> {group: its name, title}. `as_title`: `name` is what the reader calls it, the group named
         after it as ag takes a name."""
 
     def rename_group(self, name: str, to: str) -> Version:
         """The group called `to` from now on. (Not served yet.)"""
 
-    def merge_groups(self, source: str, into: str) -> Dict[str, Any]:
+    def merge_groups(self, source: str, into: str) -> Regrouped:
         """Every agent of the group `source` moved into `into`, its log joined to the other's, everything of it going
         too -> what moved."""
 
     def split_group(self, group: str, agents: Sequence[AgentId], into: Optional[str], *, settings: bool = False
-                    ) -> Dict[str, Any]:
+                    ) -> Regrouped:
         """The agents of `group` made a group of their own, named after `into` (as `make_group`'s `as_title`), the rest
         of their tasks with them -- `settings`: given `group`'s settings -- or, `into` None, one agent on its own ->
         what moved."""
 
-    def move(self, agents: Sequence[AgentId], group: str, *, source: Optional[str] = None) -> Dict[str, Any]:
+    def move(self, agents: Sequence[AgentId], group: str, *, source: Optional[str] = None) -> Moved:
         """The agents of the group `source` moved to `group`, each with the rest of its task -> what moved."""
 
     def set_scope(self, coordinator: AgentId, scope: Scope) -> Version:
@@ -156,7 +160,7 @@ class AgentAPI(Protocol):
         directory `cwd`, each call's reading of files too (`files` in its parts, a file touch's `reading`). `calls`: the
         file touches of these calls alone, wherever they were stored. `group`: as the history calls'."""
 
-    def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: str) -> Any:
+    def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: str) -> Json:
         """One body of the agent's event of row `row`, whole: the value at `path` in it (a Cut's), as `events` has it
         with nothing cut. NotFound: no such event of the agent, or nothing there."""
 
@@ -164,33 +168,33 @@ class AgentAPI(Protocol):
         """One event of ag's log, by its row. NotFound: none. (Not served yet.)"""
 
     def transcript(self, agent: AgentId, *, group: str, after: Optional[int] = None, before: Optional[int] = None
-                   ) -> Dict[str, Any]:
+                   ) -> Union[Transcript, Failed]:
         """data.transcript: its conversation, after row `after` or before row `before`."""
 
-    def read(self, read_id: int, *, group: str) -> Dict[str, Any]:
+    def read(self, read_id: int, *, group: str) -> Union[ReadItems, Failed]:
         """What one model call was given: each item, in order."""
 
     def group_events(self, group: str, *, agent: Optional[AgentId] = None, after: int = 0, limit: int = 5000,
-                     preview: int = 300) -> Dict[str, Any]:
+                     preview: int = 300) -> Union[GroupEvents, Failed]:
         """A group's events after row `after` (the agent's alone, with one), light, oldest first, `limit` at most (the
         view's group.events): {events: [{row_id, channel, type, tokens, at, text}], more (there are others after)}, each
         one's `text` the first `preview` characters of its words, its spaces made one -- a user message's as ag cleaned
         it, its harness's wrapper taken off; a tool call's line. {error}: no database, or nothing stored yet."""
 
-    def tasks(self, group: str, *, agent: Optional[AgentId] = None) -> Dict[str, Any]:
+    def tasks(self, group: str, *, agent: Optional[AgentId] = None) -> Union[GroupTasks, Failed]:
         """What ag's context made of a group's history (the agent's alone, with one; the view's tasks.tasks): {tasks:
         [{channel, index, name, description, first_row, last_row, tokens}], builds: {agent: {since, build_id, status,
         reason, started, finished, error}}} -- each agent's tasks, and its latest build of its own with how many user
         messages it has after the last row that went through."""
 
     def find(self, group: str, query: str, *, agent: Optional[AgentId] = None, around: int = 90, limit: int = 2000
-             ) -> Dict[str, Any]:
+             ) -> Union[Found, Failed]:
         """The group's events (the agent's alone, with one) whose words hold the query, any case, oldest first, `limit`
         at most (the view's group.find): {hits: [{row_id, text, before, after}], more (there are others)}, `text` the
         words around the first match, `around` characters either side (its stored JSON's, where only that holds it),
         `before` and `after` whether its words go on past it. {error}: no database."""
 
-    def picked_events(self, group: str, rows: Sequence[Any]) -> Dict[str, Any]:
+    def picked_events(self, group: str, rows: Sequence[Any]) -> Union[Picked, Failed]:
         """The events of picked rows (each a row, or a [first, last] run of them) that are the group's agents', whole,
         oldest first, each in parts as `event_parts` reads one (the view's group.picked): {rows (the rows picked, as
         runs), events: [{row_id, channel, type, tokens, at, parts}], agents: {agent: {cwd (its newest model call's),
@@ -200,7 +204,7 @@ class AgentAPI(Protocol):
     def image(self, row: int, call_id: str, *, group: str) -> Tuple[str, bytes]:
         """The image a call's result holds: its media type and its bytes. NotFound: none."""
 
-    def build(self, agent: AgentId, *, group: str) -> Dict[str, Any]:
+    def build(self, agent: AgentId, *, group: str) -> PolicyAnswer:
         """The agent's group's policy asked to build its history now: what the policy says came of it (ag's {started},
         {running}, {few}, {failed}; {} for a policy that does not build). The build is in the log."""
 
@@ -210,7 +214,7 @@ class AgentAPI(Protocol):
         logged as `purpose` and put to `agent` too where one is named: a job's id, its result in `changes`."""
 
     def save_for_harness(self, kind: str, made: Dict[str, Any], target: str, *, directory: str = "",
-                         harness: Optional[str] = None, version: str = "") -> Dict[str, Any]:
+                         harness: Optional[str] = None, version: str = "") -> Saving:
         """What the group's model made of picked history -- an AGENTS.md ("agents"), memories ("memory"), a skill
         ("skill"): `made` {output, memories, name} -- saved where `harness` reads it, its paths and formats the
         harness's: `target` "dir" (the sessions of `directory`) or "user" (every one of this user's). Without `version`,
@@ -221,13 +225,13 @@ class AgentAPI(Protocol):
 
     def app_events(self, group: str, types: Sequence[str], *, after: int = 0, agent: Optional[AgentId] = None,
                    agents: Optional[Sequence[AgentId]] = None, properties: Optional[Dict[str, str]] = None,
-                   limit: Optional[int] = None) -> List[Event]:
+                   limit: Optional[int] = None) -> List[AppEvent]:
         """The group's events of `types` after row `after`, oldest first, `limit` at most: in `agent`'s channel, in one
         of `agents`', and with `properties` beside them (an app's instance's: {app, instance}), as many as are given."""
 
     # -- Settings, identity
 
-    def config(self) -> Dict[str, Any]:
+    def config(self) -> Config:
         """ag's settings (its config.toml): the model its policies call, its policies, its pollers."""
 
     def set_model(self, model: str, *, api_base: Optional[str] = None, key_env: Optional[str] = None) -> ModelSet:
@@ -235,12 +239,12 @@ class AgentAPI(Protocol):
         they are; "": none): what ag says it now runs on."""
 
     def set_defaults(self, version: str, *, policy: Optional[str] = None, pollers: Optional[Sequence[str]] = None,
-                     gatherer: Optional[str] = None) -> Dict[str, Any]:
+                     gatherer: Optional[str] = None) -> Config:
         """What a new group gets -- its policy, its pollers -- and the group ag files a harness it starts into when none
         is named, each given set in ag's settings as they were read (`version`, as `config` answers it): ag's settings
         now. Invalid: one ag does not take. Refused: no settings yet, or they changed since they were read."""
 
-    def save_config(self, text: str, version: str) -> Dict[str, Any]:
+    def save_config(self, text: str, version: str) -> Config:
         """ag's settings, its config.toml, replaced by `text`, as the reader edited the one they read (`version`): as
         `config` answers them. Invalid: it does not parse. Refused: it changed since it was read."""
 
@@ -312,7 +316,7 @@ class Calls:
         the home lists no such agent of the group."""
         return self._call("agent_now", {"agent": agent, "group": group})
 
-    def detail(self, agent: AgentId, *, group: str) -> Dict[str, Any]:
+    def detail(self, agent: AgentId, *, group: str) -> Union[AgentDetail, Failed]:
         """Its model calls and the context each was given. `group`: as the history calls' -- the group the caller names
         the agent under, whose log holds it."""
         return self._call("detail", {"agent": agent, "group": group})
@@ -321,7 +325,7 @@ class Calls:
         """The harnesses an agent can run on here, and what is known of each: the default first."""
         return self._call("harnesses", {})
 
-    def models(self, harness: str) -> Dict[str, Any]:
+    def models(self, harness: str) -> Models:
         """The models a new agent of the harness can run on: {models: [{slug, name, description}], default}."""
         return self._call("models", {"harness": harness})
 
@@ -341,24 +345,24 @@ class Calls:
         """Its process told its new size (sessions.py's `resize`)."""
         return self._call("resize", {"terminal": terminal, "cols": cols, "rows": rows})
 
-    def make_group(self, name: str, *, as_title: bool = False) -> Dict[str, Any]:
+    def make_group(self, name: str, *, as_title: bool = False) -> GroupNamed:
         """A new group -> {group: its name, title}. `as_title`: `name` is what the reader calls it, the group named
         after it as ag takes a name."""
         return self._call("make_group", {"name": name, "as_title": as_title})
 
-    def merge_groups(self, source: str, into: str) -> Dict[str, Any]:
+    def merge_groups(self, source: str, into: str) -> Regrouped:
         """Every agent of the group `source` moved into `into`, its log joined to the other's, everything of it going
         too -> what moved."""
         return self._call("merge_groups", {"source": source, "into": into})
 
     def split_group(self, group: str, agents: Sequence[AgentId], into: Optional[str], *, settings: bool = False
-                    ) -> Dict[str, Any]:
+                    ) -> Regrouped:
         """The agents of `group` made a group of their own, named after `into` (as `make_group`'s `as_title`), the rest
         of their tasks with them -- `settings`: given `group`'s settings -- or, `into` None, one agent on its own ->
         what moved."""
         return self._call("split_group", {"group": group, "agents": agents, "into": into, "settings": settings})
 
-    def move(self, agents: Sequence[AgentId], group: str, *, source: Optional[str] = None) -> Dict[str, Any]:
+    def move(self, agents: Sequence[AgentId], group: str, *, source: Optional[str] = None) -> Moved:
         """The agents of the group `source` moved to `group`, each with the rest of its task -> what moved."""
         return self._call("move", {"agents": agents, "group": group, "source": source})
 
@@ -394,22 +398,22 @@ class Calls:
                                      "skip": skip, "turns": turns, "limit": limit, "preview": preview, "stored": stored,
                                      "reads_after": reads_after, "cwd": cwd, "calls": calls})
 
-    def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: str) -> Any:
+    def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: str) -> Json:
         """One body of the agent's event of row `row`, whole: the value at `path` in it (a Cut's), as `events` has it
         with nothing cut. NotFound: no such event of the agent, or nothing there."""
         return self._call("event_body", {"agent": agent, "row": row, "path": path, "group": group})
 
     def transcript(self, agent: AgentId, *, group: str, after: Optional[int] = None, before: Optional[int] = None
-                   ) -> Dict[str, Any]:
+                   ) -> Union[Transcript, Failed]:
         """data.transcript: its conversation, after row `after` or before row `before`."""
         return self._call("transcript", {"agent": agent, "group": group, "after": after, "before": before})
 
-    def read(self, read_id: int, *, group: str) -> Dict[str, Any]:
+    def read(self, read_id: int, *, group: str) -> Union[ReadItems, Failed]:
         """What one model call was given: each item, in order."""
         return self._call("read", {"read_id": read_id, "group": group})
 
     def group_events(self, group: str, *, agent: Optional[AgentId] = None, after: int = 0, limit: int = 5000,
-                     preview: int = 300) -> Dict[str, Any]:
+                     preview: int = 300) -> Union[GroupEvents, Failed]:
         """A group's events after row `after` (the agent's alone, with one), light, oldest first, `limit` at most (the
         view's group.events): {events: [{row_id, channel, type, tokens, at, text}], more (there are others after)}, each
         one's `text` the first `preview` characters of its words, its spaces made one -- a user message's as ag cleaned
@@ -417,7 +421,7 @@ class Calls:
         return self._call("group_events", {"group": group, "agent": agent, "after": after, "limit": limit,
                                            "preview": preview})
 
-    def tasks(self, group: str, *, agent: Optional[AgentId] = None) -> Dict[str, Any]:
+    def tasks(self, group: str, *, agent: Optional[AgentId] = None) -> Union[GroupTasks, Failed]:
         """What ag's context made of a group's history (the agent's alone, with one; the view's tasks.tasks): {tasks:
         [{channel, index, name, description, first_row, last_row, tokens}], builds: {agent: {since, build_id, status,
         reason, started, finished, error}}} -- each agent's tasks, and its latest build of its own with how many user
@@ -425,14 +429,14 @@ class Calls:
         return self._call("tasks", {"group": group, "agent": agent})
 
     def find(self, group: str, query: str, *, agent: Optional[AgentId] = None, around: int = 90, limit: int = 2000
-             ) -> Dict[str, Any]:
+             ) -> Union[Found, Failed]:
         """The group's events (the agent's alone, with one) whose words hold the query, any case, oldest first, `limit`
         at most (the view's group.find): {hits: [{row_id, text, before, after}], more (there are others)}, `text` the
         words around the first match, `around` characters either side (its stored JSON's, where only that holds it),
         `before` and `after` whether its words go on past it. {error}: no database."""
         return self._call("find", {"group": group, "query": query, "agent": agent, "around": around, "limit": limit})
 
-    def picked_events(self, group: str, rows: Sequence[Any]) -> Dict[str, Any]:
+    def picked_events(self, group: str, rows: Sequence[Any]) -> Union[Picked, Failed]:
         """The events of picked rows (each a row, or a [first, last] run of them) that are the group's agents', whole,
         oldest first, each in parts as `event_parts` reads one (the view's group.picked): {rows (the rows picked, as
         runs), events: [{row_id, channel, type, tokens, at, parts}], agents: {agent: {cwd (its newest model call's),
@@ -444,7 +448,7 @@ class Calls:
         """The image a call's result holds: its media type and its bytes. NotFound: none."""
         return self._call("image", {"row": row, "call_id": call_id, "group": group})
 
-    def build(self, agent: AgentId, *, group: str) -> Dict[str, Any]:
+    def build(self, agent: AgentId, *, group: str) -> PolicyAnswer:
         """The agent's group's policy asked to build its history now: what the policy says came of it (ag's {started},
         {running}, {few}, {failed}; {} for a policy that does not build). The build is in the log."""
         return self._call("build", {"agent": agent, "group": group})
@@ -457,7 +461,7 @@ class Calls:
                                        "agent": agent})
 
     def save_for_harness(self, kind: str, made: Dict[str, Any], target: str, *, directory: str = "",
-                         harness: Optional[str] = None, version: str = "") -> Dict[str, Any]:
+                         harness: Optional[str] = None, version: str = "") -> Saving:
         """What the group's model made of picked history -- an AGENTS.md ("agents"), memories ("memory"), a skill
         ("skill"): `made` {output, memories, name} -- saved where `harness` reads it, its paths and formats the
         harness's: `target` "dir" (the sessions of `directory`) or "user" (every one of this user's). Without `version`,
@@ -468,13 +472,13 @@ class Calls:
 
     def app_events(self, group: str, types: Sequence[str], *, after: int = 0, agent: Optional[AgentId] = None,
                    agents: Optional[Sequence[AgentId]] = None, properties: Optional[Dict[str, str]] = None,
-                   limit: Optional[int] = None) -> List[Event]:
+                   limit: Optional[int] = None) -> List[AppEvent]:
         """The group's events of `types` after row `after`, oldest first, `limit` at most: in `agent`'s channel, in one
         of `agents`', and with `properties` beside them (an app's instance's: {app, instance}), as many as are given."""
         return self._call("app_events", {"group": group, "types": types, "after": after, "agent": agent,
                                          "agents": agents, "properties": properties, "limit": limit})
 
-    def config(self) -> Dict[str, Any]:
+    def config(self) -> Config:
         """ag's settings (its config.toml): the model its policies call, its policies, its pollers."""
         return self._call("config", {})
 
@@ -484,14 +488,14 @@ class Calls:
         return self._call("set_model", {"model": model, "api_base": api_base, "key_env": key_env})
 
     def set_defaults(self, version: str, *, policy: Optional[str] = None, pollers: Optional[Sequence[str]] = None,
-                     gatherer: Optional[str] = None) -> Dict[str, Any]:
+                     gatherer: Optional[str] = None) -> Config:
         """What a new group gets -- its policy, its pollers -- and the group ag files a harness it starts into when none
         is named, each given set in ag's settings as they were read (`version`, as `config` answers it): ag's settings
         now. Invalid: one ag does not take. Refused: no settings yet, or they changed since they were read."""
         return self._call("set_defaults", {"version": version, "policy": policy, "pollers": pollers,
                                            "gatherer": gatherer})
 
-    def save_config(self, text: str, version: str) -> Dict[str, Any]:
+    def save_config(self, text: str, version: str) -> Config:
         """ag's settings, its config.toml, replaced by `text`, as the reader edited the one they read (`version`): as
         `config` answers them. Invalid: it does not parse. Refused: it changed since it was read."""
         return self._call("save_config", {"text": text, "version": version})
@@ -502,12 +506,12 @@ class Calls:
         it comes, once the application follows it (DESIGN.md's plan)."""
         return self._call("changes", {"since": since})
 
-    def actors_op(self, actor: str, op: str, body: Dict[str, Any]) -> Dict[str, Any]:
+    def actors_op(self, actor: str, op: str, body: Dict[str, Any]) -> Union[ActorShown, ActorsAnswer]:
         """What the agent `actor`'s `ag actors <op>` asked, `body` its options: coordination's answer (its reads the
         view's: actors.py)."""
         return self._call("actors_op", {"actor": actor, "op": op, "body": body})
 
-    def home_records(self, group: str, agents: Sequence[AgentId]) -> List[Dict[str, Any]]:
+    def home_records(self, group: str, agents: Sequence[AgentId]) -> List[AgentRecord]:
         """The records of those agents of the group, each with its session, as the home lists them (the view's home.py
         `actors`): read for them alone."""
         return self._call("home_records", {"group": group, "agents": agents})
@@ -518,11 +522,11 @@ class Calls:
         `put_away`): whether it was."""
         return self._call("put_away", {"agent": agent, "unused_since": unused_since})
 
-    def session(self, agent: AgentId) -> Dict[str, Any]:
+    def session(self, agent: AgentId) -> SessionRow:
         """The agent's session, as `sessions` lists it."""
         return self._call("session", {"agent": agent})
 
-    def sessions(self) -> List[Dict[str, Any]]:
+    def sessions(self) -> List[SessionRow]:
         """Every session started from the platform, newest first, as its table has it (sessions.py's `list`)."""
         return self._call("sessions", {})
 
@@ -534,33 +538,33 @@ class Calls:
         its process (sessions.py's `redraw`), as what is kept may not hold all of it."""
         return self._call("output_after", {"terminal": terminal, "since": since, "wait": wait})
 
-    def merge_plan(self, source: str, into: str) -> Dict[str, Any]:
+    def merge_plan(self, source: str, into: str) -> MergePlan:
         """What `merge_groups` would do, nothing done, for the page to ask first (groups.py's `merge_plan`): {from, to,
         actors, before, apps}."""
         return self._call("merge_plan", {"source": source, "into": into})
 
-    def move_plan(self, agents: Sequence[AgentId], group: str, *, source: Optional[str] = None) -> Dict[str, Any]:
+    def move_plan(self, agents: Sequence[AgentId], group: str, *, source: Optional[str] = None) -> MovePlan:
         """What `move` would do, nothing done, for the page to ask first (groups.py's `plan`): {actors, from, to,
         before, after, apps}."""
         return self._call("move_plan", {"agents": agents, "group": group, "source": source})
 
     def agent_history(self, agent: str, first_row: int, last_row: Optional[int] = None, *, group: str
-                      ) -> Dict[str, Any]:
+                      ) -> Union[AgentHistory, Failed]:
         """data.history: the agent's own events from row `first_row` (to `last_row`), each clipped; to its newest, what
         its model answered that no call has stored yet."""
         return self._call("agent_history", {"agent": agent, "first_row": first_row, "last_row": last_row, "group": group
                                             })
 
-    def event_parts(self, row: int, *, group: str) -> Dict[str, Any]:
+    def event_parts(self, row: int, *, group: str) -> Union[EventInParts, Failed]:
         """One event as the transcript shows it, in parts (the view's parts.event_parts)."""
         return self._call("event_parts", {"row": row, "group": group})
 
-    def job(self, job_id: str, *, wait: float = 0) -> Dict[str, Any]:
+    def job(self, job_id: str, *, wait: float = 0) -> JobNow:
         """A `complete` job as it is once it is over, or `wait` seconds have passed (0: now): {id, group, purpose,
         agent, prompt_tokens, running, model, output, error, finished}. NotFound: no such job, or one over long ago."""
         return self._call("job", {"job_id": job_id, "wait": wait})
 
-    def read_by_kind(self, read_id: int, *, group: str) -> Dict[str, Any]:
+    def read_by_kind(self, read_id: int, *, group: str) -> Union[ReadByKind, Failed]:
         """data.read: what the read put in the context, by kind -- each group's and each name's tokens and items."""
         return self._call("read_by_kind", {"read_id": read_id, "group": group})
 
@@ -568,7 +572,7 @@ class Calls:
         """A `complete` job's process stopped, if it runs: its answer says so ("stopped")."""
         return self._call("stop_job", {"job_id": job_id})
 
-    def stored_events(self, group: str, rows: Sequence[Any]) -> List[Dict[str, Any]]:
+    def stored_events(self, group: str, rows: Sequence[Any]) -> List[StoredEvent]:
         """The events `rows` as stored, each payload parsed (the view's group.stored)."""
         return self._call("stored_events", {"group": group, "rows": rows})
 
@@ -591,13 +595,13 @@ class Calls:
         instance it is of, once another app took the instance over."""
         return self._call("set_role", {"agent": agent, "role": role})
 
-    def writers(self, directories: Sequence[str], since: float) -> Dict[str, List[Dict[str, Any]]]:
+    def writers(self, directories: Sequence[str], since: float) -> Dict[str, List[Writer]]:
         """The agents that changed a file under any of the directories since `since` (seconds), by the file's path from
         its directory: [{gatherer, channel, at, how}], each agent's latest change, the latest first (files.py's
         `writers`)."""
         return self._call("writers", {"directories": directories, "since": since})
 
-    def home_agents(self, app_record_types: Sequence[str] = ()) -> Dict[str, Any]:
+    def home_agents(self, app_record_types: Sequence[str] = ()) -> HomeRead:
         """Every group and its agents (the view's home.py `home`), as the agent layer reads them, with no change of
         groups half made (the store's groups.py `settled`: one being made waited for, up to SETTLE_SECONDS): what the
         application folds its own records into, which a change of groups brings along once it has told the application.
@@ -625,12 +629,12 @@ class Calls:
         own: its connection ended, the daemon left running"""
         return self._call("shutdown", {})
 
-    def snapshot(self, app_record_types: Sequence[str] = ()) -> Optional[Dict[str, Any]]:
+    def snapshot(self, app_record_types: Sequence[str] = ()) -> Optional[Snapshot]:
         """The agents' part of a page with no server (the view's home.py `snapshot`): `home_agents`, every agent over
         time, its last read's contents. The application folds in its own (application_layer/server/views/home.py)."""
         return self._call("snapshot", {"app_record_types": app_record_types})
 
-    def start_options(self) -> Dict[str, Any]:
+    def start_options(self) -> StartOptions:
         """What a new agent can start with: permission modes, terminals, harnesses"""
         return self._call("start_options", {})
 
@@ -682,11 +686,11 @@ CALLS: Dict[str, Call] = {
     "detail": Call("detail", (
         Param("agent", AgentId),
         Param("group", str, keyword=True),
-    ), Dict[str, Any]),
+    ), Union[AgentDetail, Failed]),
     "harnesses": Call("harnesses", (), List[Harness]),
     "models": Call("models", (
         Param("harness", str),
-    ), Dict[str, Any]),
+    ), Models),
     "open_terminal": Call("open_terminal", (
         Param("agent", AgentId),
         Param("cols", int),
@@ -706,22 +710,22 @@ CALLS: Dict[str, Call] = {
     "make_group": Call("make_group", (
         Param("name", str),
         Param("as_title", bool, False, keyword=True),
-    ), Dict[str, Any]),
+    ), GroupNamed),
     "merge_groups": Call("merge_groups", (
         Param("source", str),
         Param("into", str),
-    ), Dict[str, Any]),
+    ), Regrouped),
     "split_group": Call("split_group", (
         Param("group", str),
         Param("agents", Sequence[AgentId]),
         Param("into", Optional[str]),
         Param("settings", bool, False, keyword=True),
-    ), Dict[str, Any]),
+    ), Regrouped),
     "move": Call("move", (
         Param("agents", Sequence[AgentId]),
         Param("group", str),
         Param("source", Optional[str], None, keyword=True),
-    ), Dict[str, Any]),
+    ), Moved),
     "set_scope": Call("set_scope", (
         Param("coordinator", AgentId),
         Param("scope", Scope),
@@ -750,39 +754,39 @@ CALLS: Dict[str, Call] = {
         Param("row", int),
         Param("path", Sequence[Any]),
         Param("group", str, keyword=True),
-    ), Any),
+    ), Json),
     "transcript": Call("transcript", (
         Param("agent", AgentId),
         Param("group", str, keyword=True),
         Param("after", Optional[int], None, keyword=True),
         Param("before", Optional[int], None, keyword=True),
-    ), Dict[str, Any]),
+    ), Union[Transcript, Failed]),
     "read": Call("read", (
         Param("read_id", int),
         Param("group", str, keyword=True),
-    ), Dict[str, Any]),
+    ), Union[ReadItems, Failed]),
     "group_events": Call("group_events", (
         Param("group", str),
         Param("agent", Optional[AgentId], None, keyword=True),
         Param("after", int, 0, keyword=True),
         Param("limit", int, 5000, keyword=True),
         Param("preview", int, 300, keyword=True),
-    ), Dict[str, Any]),
+    ), Union[GroupEvents, Failed]),
     "tasks": Call("tasks", (
         Param("group", str),
         Param("agent", Optional[AgentId], None, keyword=True),
-    ), Dict[str, Any]),
+    ), Union[GroupTasks, Failed]),
     "find": Call("find", (
         Param("group", str),
         Param("query", str),
         Param("agent", Optional[AgentId], None, keyword=True),
         Param("around", int, 90, keyword=True),
         Param("limit", int, 2000, keyword=True),
-    ), Dict[str, Any]),
+    ), Union[Found, Failed]),
     "picked_events": Call("picked_events", (
         Param("group", str),
         Param("rows", Sequence[Any]),
-    ), Dict[str, Any]),
+    ), Union[Picked, Failed]),
     "image": Call("image", (
         Param("row", int),
         Param("call_id", str),
@@ -791,7 +795,7 @@ CALLS: Dict[str, Call] = {
     "build": Call("build", (
         Param("agent", AgentId),
         Param("group", str, keyword=True),
-    ), Dict[str, Any]),
+    ), PolicyAnswer),
     "complete": Call("complete", (
         Param("group", str),
         Param("prompt", str),
@@ -806,7 +810,7 @@ CALLS: Dict[str, Call] = {
         Param("directory", str, "", keyword=True),
         Param("harness", Optional[str], None, keyword=True),
         Param("version", str, "", keyword=True),
-    ), Dict[str, Any]),
+    ), Saving),
     "app_events": Call("app_events", (
         Param("group", str),
         Param("types", Sequence[str]),
@@ -815,8 +819,8 @@ CALLS: Dict[str, Call] = {
         Param("agents", Optional[Sequence[AgentId]], None, keyword=True),
         Param("properties", Optional[Dict[str, str]], None, keyword=True),
         Param("limit", Optional[int], None, keyword=True),
-    ), List[Event]),
-    "config": Call("config", (), Dict[str, Any]),
+    ), List[AppEvent]),
+    "config": Call("config", (), Config),
     "set_model": Call("set_model", (
         Param("model", str),
         Param("api_base", Optional[str], None, keyword=True),
@@ -827,11 +831,11 @@ CALLS: Dict[str, Call] = {
         Param("policy", Optional[str], None, keyword=True),
         Param("pollers", Optional[Sequence[str]], None, keyword=True),
         Param("gatherer", Optional[str], None, keyword=True),
-    ), Dict[str, Any]),
+    ), Config),
     "save_config": Call("save_config", (
         Param("text", str),
         Param("version", str),
-    ), Dict[str, Any]),
+    ), Config),
     "changes": Call("changes", (
         Param("since", Optional[Version], None),
     ), List[Change]),
@@ -839,19 +843,19 @@ CALLS: Dict[str, Call] = {
         Param("actor", str),
         Param("op", str),
         Param("body", Dict[str, Any]),
-    ), Dict[str, Any]),
+    ), Union[ActorShown, ActorsAnswer]),
     "home_records": Call("home_records", (
         Param("group", str),
         Param("agents", Sequence[AgentId]),
-    ), List[Dict[str, Any]]),
+    ), List[AgentRecord]),
     "put_away": Call("put_away", (
         Param("agent", AgentId),
         Param("unused_since", float),
     ), bool),
     "session": Call("session", (
         Param("agent", AgentId),
-    ), Dict[str, Any]),
-    "sessions": Call("sessions", (), List[Dict[str, Any]]),
+    ), SessionRow),
+    "sessions": Call("sessions", (), List[SessionRow]),
     "output_after": Call("output_after", (
         Param("terminal", str),
         Param("since", int),
@@ -860,37 +864,37 @@ CALLS: Dict[str, Call] = {
     "merge_plan": Call("merge_plan", (
         Param("source", str),
         Param("into", str),
-    ), Dict[str, Any]),
+    ), MergePlan),
     "move_plan": Call("move_plan", (
         Param("agents", Sequence[AgentId]),
         Param("group", str),
         Param("source", Optional[str], None, keyword=True),
-    ), Dict[str, Any]),
+    ), MovePlan),
     "agent_history": Call("agent_history", (
         Param("agent", str),
         Param("first_row", int),
         Param("last_row", Optional[int], None),
         Param("group", str, keyword=True),
-    ), Dict[str, Any]),
+    ), Union[AgentHistory, Failed]),
     "event_parts": Call("event_parts", (
         Param("row", int),
         Param("group", str, keyword=True),
-    ), Dict[str, Any]),
+    ), Union[EventInParts, Failed]),
     "job": Call("job", (
         Param("job_id", str),
         Param("wait", float, 0, keyword=True),
-    ), Dict[str, Any]),
+    ), JobNow),
     "read_by_kind": Call("read_by_kind", (
         Param("read_id", int),
         Param("group", str, keyword=True),
-    ), Dict[str, Any]),
+    ), Union[ReadByKind, Failed]),
     "stop_job": Call("stop_job", (
         Param("job_id", str),
     ), None),
     "stored_events": Call("stored_events", (
         Param("group", str),
         Param("rows", Sequence[Any]),
-    ), List[Dict[str, Any]]),
+    ), List[StoredEvent]),
     "group_names": Call("group_names", (), List[str]),
     "has_calls": Call("has_calls", (
         Param("agent", AgentId),
@@ -906,10 +910,10 @@ CALLS: Dict[str, Call] = {
     "writers": Call("writers", (
         Param("directories", Sequence[str]),
         Param("since", float),
-    ), Dict[str, List[Dict[str, Any]]]),
+    ), Dict[str, List[Writer]]),
     "home_agents": Call("home_agents", (
         Param("app_record_types", Sequence[str], ()),
-    ), Dict[str, Any]),
+    ), HomeRead),
     "listening": Call("listening", (), str),
     "rings": Call("rings", (
         Param("since", Optional[Version], None),
@@ -920,8 +924,8 @@ CALLS: Dict[str, Call] = {
     "shutdown": Call("shutdown", (), None),
     "snapshot": Call("snapshot", (
         Param("app_record_types", Sequence[str], ()),
-    ), Optional[Dict[str, Any]]),
-    "start_options": Call("start_options", (), Dict[str, Any]),
+    ), Optional[Snapshot]),
+    "start_options": Call("start_options", (), StartOptions),
     "start_watching": Call("start_watching", (), None),
 }
 

@@ -38,6 +38,7 @@ that ends with no word is noticed by the processes the home reads watch (feed.py
 The snapshot: two tables of agent.db, each database's marks and each of its channels, by the database's file under the
 home (`context.db`, `gatherers/<g>/context.db`), written at most every SAVE_SECONDS where KEEP, in one transaction."""
 
+import dataclasses
 import json
 import os
 import threading
@@ -48,8 +49,8 @@ from galaxia.agents import harnesses
 from galaxia.core import home as paths
 from galaxia.agents.store import db as store
 
-from galaxia.agents.store import log as agent_log
-from galaxia.agents.view import agents as view_agents
+from galaxia.agents.store import home_reads, log as agent_log
+from galaxia.agents.store.home_reads import AgentRead, HolderRead, NameRead, Process, RecapRead
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 from galaxia.utils.processes import recorded
 from galaxia.agents.model import event_types
@@ -229,7 +230,7 @@ class Index:
 
     # ---- catching up
 
-    def agents(self, conn, only: Optional[Iterable[str]], now: float) -> List[dict]:
+    def agents(self, conn, only: Optional[Iterable[str]], now: float) -> List[AgentRead]:
         """The agents of `only` (None: every channel), each as `_agents` has it, newest created first; with `watch`
         where its process is seen running (home()'s: feed.py's `watch_processes`). sqlite3.Error: the database could
         not be read (what was caught up before kept)."""
@@ -244,7 +245,7 @@ class Index:
             if begun and conn.in_transaction:
                 conn.rollback()
 
-    def _agents(self, conn, only: Optional[Iterable[str]], now: float) -> List[dict]:
+    def _agents(self, conn, only: Optional[Iterable[str]], now: float) -> List[AgentRead]:
         with self.lock:
             if not self.loaded:
                 self.loaded = True
@@ -254,7 +255,7 @@ class Index:
             if CHECK or now != self.caught_now:            # once for a read of the home: each group's at that moment
                 self.catch_up(conn)
                 self.holders = self._holders(conn, agent_log.tables(conn))
-                self.building = view_agents.running_builds(conn)
+                self.building = home_reads.running_builds(conn)
                 self.reads_by_channel = agent_log.CHANNEL in agent_log.columns(conn, "_reads")
                 self.caught_now = now
             wanted = None if only is None else set(only)
@@ -265,7 +266,7 @@ class Index:
                     self.save()
                 except Exception as exc:  # noqa: BLE001 - kept the next time
                     agent_log.say(f"the home's index of {self.path} not kept: {exc!r}")
-        out.sort(key=lambda a: a["created"] or 0, reverse=True)
+        out.sort(key=lambda a: a.created or 0, reverse=True)
         if CHECK:
             self._check(conn, wanted, out, now)
         return out
@@ -432,46 +433,47 @@ class Index:
             self.ended.add((pid, started))
         return alive
 
-    def _agent(self, conn, ch: str, c: dict) -> dict:
+    def _agent(self, conn, ch: str, c: dict) -> AgentRead:
         if c["read"] and c["sent"] is None:          # its newest read's sizes, read once for it
             self._sizes(conn, c)
-        a = {"channel": ch, "events": c["n"], "created": agent_log.seconds(c["first"]), "last_event": agent_log.seconds(c["last"]),
-             "reads": 0, "last_read": None, "cwd": None, "tasks": 0, "est_tokens": None, "real_tokens": None,
-             "limit_tokens": None, "sent_tokens": None, "pid": None, "alive": None}
+        a = AgentRead(channel=ch, events=c["n"], created=agent_log.seconds(c["first"]),
+                      last_event=agent_log.seconds(c["last"]))
         watch = None
         if self.reads_by_channel:
             if c["reads"]:
-                a.update(reads=c["reads"], last_read=agent_log.seconds(c["read_at"]))
+                a.reads, a.last_read = c["reads"], agent_log.seconds(c["read_at"])
             if c["read"]:
-                a.update(c["sizes"], cwd=c["cwd"], sent_tokens=c["sent"])
+                for k, v in c["sizes"].items():
+                    setattr(a, k, v)
+                a.cwd, a.sent_tokens = c["cwd"], c["sent"]
             if c["pid"] is not None:
                 since = next((f[2] for f in c["firsts"] if f[0] == c["pid"] and f[1] == c["pstart"]), None)
                 alive = self._alive(c["pid"], c["pstart"])
-                a.update(pid=c["pid"], alive=alive, since=agent_log.seconds(since) if c["pstart"] is not None else None)
+                a.took(Process(pid=c["pid"], alive=alive, called=True,
+                               since=agent_log.seconds(since) if c["pstart"] is not None else None))
                 if alive:
                     watch = (c["pid"], c["pstart"])
         held = self.holders.get(ch)
         if held is not None:
             pid, started, by, opened, alive = held
-            a.update(holder={"pid": pid, "by": by}, pid=pid, alive=True, since=agent_log.seconds(opened))
+            a.took(Process(pid=pid, alive=True, since=agent_log.seconds(opened), holder=HolderRead(pid=pid, by=by)))
             watch = (pid, started) if alive else None
         if ch in self.tasks:
-            a["tasks"] = self.tasks[ch]
+            a.tasks = self.tasks[ch]
         harness = c["harness"][1] if c["harness"] else None
-        a["harness"] = harness
+        a.harness = harness
         said, said_at = self._said(conn, c, harness)
-        a["last_user_message"] = said
-        a["recap"] = {"text": " ".join((c["recap"][1] or "").split())[:600], "at": agent_log.seconds(c["recap"][2])} \
+        a.last_user_message = said
+        a.recap = RecapRead(text=" ".join((c["recap"][1] or "").split())[:600], at=agent_log.seconds(c["recap"][2])) \
             if c["recap"] else None
         user, other = c["uname"], c["oname"]
-        a["name"] = {"text": user[2], "by": user[3]} if user and user[2] else \
-            ({"text": other[2], "by": other[3]} if other else None)
+        a.name = NameRead(text=user[2], by=user[3]) if user and user[2] else \
+            (NameRead(text=other[2], by=other[3]) if other else None)
         answered = agent_log.seconds(c["ans"]) or None if c["ans"] else None
-        a["last"] = max(a["last_read"] or 0, answered or 0) or (None if a["reads"] else a["last_event"])
-        a["building"] = ch in self.building
-        a["said_at"] = said_at
-        if watch is not None:
-            a["watch"] = watch
+        a.last = max(a.last_read or 0, answered or 0) or (None if a.reads else a.last_event)
+        a.building = ch in self.building
+        a.said_at = said_at
+        a.watch = watch
         return a
 
     def _sizes(self, conn, c: dict) -> None:
@@ -483,7 +485,7 @@ class Index:
             return
         c["sizes"] = {k: got[k] for k in sizes}
         c["cwd"] = got["p_cwd"] if "p_cwd" in cols else None
-        c["sent"] = view_agents.read_sent(conn, c["read"])
+        c["sent"] = home_reads.read_sent(conn, c["read"])
 
     def _said(self, conn, c: dict, harness: Optional[str]) -> Tuple[Optional[str], Optional[float]]:
         """(the newest user message not withdrawn, as the user typed it, clipped; when ag stored it)."""
@@ -517,11 +519,12 @@ class Index:
         kept = [r for r, text in got if HAND_BACK not in (text or "").lower() and r not in self.withdrawn]
         return sorted(kept)[-USERS_KEPT:]
 
-    def _check(self, conn, wanted, out: List[dict], now: float) -> None:
-        mine = [{k: v for k, v in a.items() if k != "watch"} for a in out]
-        theirs = view_agents.agents_of(conn, now, wanted)
+    def _check(self, conn, wanted, out: List[AgentRead], now: float) -> None:
+        mine = [dataclasses.replace(a, watch=None) for a in out]
+        theirs = home_reads.agents_of(conn, now, wanted)
         if mine != theirs:
-            diff = [(a.get("channel"), {k: (a.get(k), b.get(k)) for k in set(a) | set(b) if a.get(k) != b.get(k)})
+            diff = [(a.channel, {f.name: (getattr(a, f.name), getattr(b, f.name)) for f in dataclasses.fields(a)
+                                 if getattr(a, f.name) != getattr(b, f.name)})
                     for a, b in zip(mine, theirs) if a != b]
             raise AssertionError(f"the home's index differs from _agents: {diff[:5]} "
                                  f"({len(mine)} and {len(theirs)} agents)")

@@ -57,7 +57,7 @@
   "$defs": {
     "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
     "type": {
-      "description": "A type expression: a primitive (string, integer, number, boolean, null, any, bytes, object) or a type's name; or {list}, {tuple}, {map} (keys text), {optional}",
+      "description": "A type expression: a primitive (string, integer, number, boolean, null, any, bytes, object) or a type's name; or {list}, {tuple}, {map} (keys text), {optional} (or null), {either} (one of them, told apart by its shape)",
       "oneOf": [
         {"type": "string", "pattern": "^([a-z]+|[A-Z][A-Za-z0-9]*)$"},
         {"type": "object", "required": ["list"], "additionalProperties": false,
@@ -67,7 +67,9 @@
         {"type": "object", "required": ["map"], "additionalProperties": false,
          "properties": {"map": {"$ref": "#/$defs/type"}}},
         {"type": "object", "required": ["optional"], "additionalProperties": false,
-         "properties": {"optional": {"$ref": "#/$defs/type"}}}
+         "properties": {"optional": {"$ref": "#/$defs/type"}}},
+        {"type": "object", "required": ["either"], "additionalProperties": false,
+         "properties": {"either": {"type": "array", "minItems": 2, "items": {"$ref": "#/$defs/type"}}}}
       ]
     },
     "type_definition": {
@@ -85,6 +87,8 @@
           "doc": {"type": "string"},
           "tag": {"type": "string", "description": "the record's `tag`, a member of a union: what it names itself by"},
           "frozen": {"type": "boolean", "description": "a value of it is not changed once made (Python: a frozen dataclass)"},
+          "extra": {"$ref": "#/$defs/type", "description": "a dict record's: the type of any key it may have besides its fields (an older form's, named by an app)"},
+          "dict": {"type": "boolean", "description": "a JSON object read as the object it is, not made a value of a class (Python: a dict, a TypedDict generated into types.py): its fields in the order its answer gives them, those marked `optional` sometimes left out"},
           "fields": {"type": "array", "items": {"$ref": "#/$defs/field"}}}},
         {"required": ["union"], "additionalProperties": false, "properties": {
           "doc": {"type": "string"},
@@ -96,9 +100,10 @@
       "required": ["name", "type"],
       "additionalProperties": false,
       "properties": {
-        "name": {"$ref": "#/$defs/name"},
+        "name": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "description": "the key it goes by (a dict record's as its answer has it: `multiSelect`)"},
         "type": {"$ref": "#/$defs/type"},
         "default": {"description": "its value when none is given, as JSON has it; none: it is always given"},
+        "optional": {"type": "boolean", "description": "a dict record's: sometimes left out (never null, unless its type says so)"},
         "doc": {"type": "string"}
       }
     },

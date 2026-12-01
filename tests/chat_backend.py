@@ -29,8 +29,11 @@ from galaxia.agents.harnesses import registry
 from galaxia.agents.model.types import AgentNow, EventPage
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import log as agent_log
+from galaxia.agents.store import home_reads
+from galaxia.agents.store.home_reads import AgentRead
 from galaxia.agents.view import agents as view_agents
 from galaxia.agents.view import status as view_status
+from galaxia.agents.view.records import Entry, wire
 from galaxia.agents.view import events
 from galaxia.agents.store import db as store
 
@@ -51,14 +54,14 @@ def agent_now(conn, channel: str, session: Optional[dict], at: float, group: str
     from session_rows import listed
     row = listed(session) if session else None          # (the runtime's row, as the registry lists it)
     if conn is None:
-        a = {"channel": channel, "session": session, "harness": (session or {}).get("harness")}
+        a = Entry(read=AgentRead(channel=channel, harness=(session or {}).get("harness")), session=session)
         view_status.with_state(a, None, at, lambda: None, row)
-        return AgentNow.from_record(group, a).to_dict()
-    process = view_agents.process_of(conn, channel)
-    a = {"channel": channel, "session": session, "harness": agent_records.harness_in(conn, channel),
-         "alive": process.get("alive"), "since": process.get("since")}
+        return AgentNow.from_record(group, wire(a)).to_dict()
+    process = home_reads.process_of(conn, channel)
+    a = Entry(read=AgentRead(channel=channel, harness=agent_records.harness_in(conn, channel), alive=process.alive,
+                             since=process.since), session=session)
     view_status.with_state(a, state, at, lambda: conn, row)
-    return AgentNow.from_record(group, a).to_dict()
+    return AgentNow.from_record(group, wire(a)).to_dict()
 
 
 def page(conn, channel: str, a: dict) -> dict:

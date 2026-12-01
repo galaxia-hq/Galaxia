@@ -16,7 +16,7 @@ agents until the stage that removes them:
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from galaxia.agents.model.errors import NotFound
-from galaxia.agents.model.types import AgentId, Event, Version
+from galaxia.agents.model.types import AgentId, AppEvent, Version
 from galaxia.agents.view import agents as view_agents, events as view_events, files
 
 from .parts import AgentParts
@@ -31,7 +31,7 @@ class AppEventsCalls:
 
     def app_events(self, group: str, types: Sequence[str], *, after: int = 0, agent: Optional[AgentId] = None,
                    agents: Optional[Sequence[AgentId]] = None, properties: Optional[Dict[str, str]] = None,
-                   limit: Optional[int] = None) -> List[Event]:
+                   limit: Optional[int] = None) -> List[AppEvent]:
         """The group's events of `types`, each with every property ag keeps beside it (the view's
         events.app_events)."""
         return view_events.app_events(group, types, after=after, agent=agent, agents=agents, properties=properties,

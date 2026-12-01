@@ -1176,7 +1176,8 @@ class GroupAppsTest(GroupsTest):
             self.host.flush()
             conn = store.group_db(group)
             try:
-                return list(views_home.open_notices(view_agents.app_records(conn, group, views_home.NOTICE_RECORDS)))
+                return list(views_home.open_notices([r.wire() for r in view_agents.app_records(
+                    conn, group, views_home.NOTICE_RECORDS)]))
             finally:
                 conn.close()
 

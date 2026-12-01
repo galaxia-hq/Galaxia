@@ -267,8 +267,10 @@ class TerminalTest(CodexBase):
 
 class DataTest(CodexBase):
     def test_a_codex_session_with_a_directory_can_be_messaged(self):
-        self.assertTrue(view_status.chattable({"harness": "codex", "cwd": "/w"}))
-        self.assertFalse(view_status.chattable({"harness": "pi", "cwd": "/w"}))
+        from galaxia.agents.store.home_reads import AgentRead
+        from galaxia.agents.view.records import Entry
+        self.assertTrue(view_status.chattable(Entry(read=AgentRead(channel="c", harness="codex", cwd="/w"))))
+        self.assertFalse(view_status.chattable(Entry(read=AgentRead(channel="c", harness="pi", cwd="/w"))))
 
     @unittest.skipUnless(os.path.isdir("/proc"), "needs /proc")
     def test_the_platform_s_own_terminal_is_its_own_though_codex_calls_from_a_child(self):

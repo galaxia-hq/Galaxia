@@ -125,8 +125,8 @@ class AskTest(unittest.TestCase):
             view_home.with_started(g, [listed({"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "codex", "pid": 1,
                                            "created_at": "2026-11-17T00:00:00+00:00", "status": status, "kept": 0,
                                            "shown": shown})])
-            a = g[0]["agents"][0]
-            return a["status"], (a.get("asking") or {}).get("title")
+            a = g[0]["agents"][0]                     # (the read's Entry: records.py's)
+            return a.status, (a.asking or {}).get("title")
         self.assertEqual(status({**menu(), "since": time.time() - 5}), (status_words.ASKING, menu()["title"]))
         self.assertEqual(status(None), (status_words.IDLE, None))
         self.assertEqual(status({**menu(), "since": time.time()}), (status_words.IDLE, None))     # not a moment yet
@@ -143,7 +143,7 @@ class AskTest(unittest.TestCase):
             view_home.with_started(g, [listed({"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "codex", "pid": 1,
                                            "created_at": "2026-11-17T00:00:00+00:00", "status": "terminal", "kept": 0,
                                            "terminal": True, **session})], now=now)
-            return g[0]["agents"][0]["status"]
+            return g[0]["agents"][0].status           # (the read's Entry: records.py's)
         sent = [{"cid": "c1", "text": "hi", "at": now - 3}]
         late = [{"cid": "c1", "text": "hi", "at": now - 20}]
         self.assertEqual(status(sent=sent), status_words.RUNNING)

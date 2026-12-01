@@ -343,7 +343,7 @@
     {
      "name": "shown",
      "type": {
-      "optional": "object"
+      "optional": "Shown"
      },
      "default": null
     },
@@ -405,7 +405,7 @@
     {
      "name": "stopped",
      "type": {
-      "optional": "object"
+      "optional": "Stopped"
      },
      "default": null,
      "doc": "how its turn stopped short: {kind (interrupted, error), at, text, status}"
@@ -429,7 +429,7 @@
     {
      "name": "stop",
      "type": {
-      "optional": "object"
+      "optional": "TurnStop"
      },
      "default": null,
      "doc": "how its harness's record says the turn stopped, where that ended it: {how, at, error, status}"
@@ -437,28 +437,28 @@
     {
      "name": "failing",
      "type": {
-      "optional": "object"
+      "optional": "FailingNow"
      },
      "default": null
     },
     {
      "name": "asking",
      "type": {
-      "optional": "object"
+      "optional": "AskView"
      },
      "default": null
     },
     {
      "name": "background",
      "type": {
-      "list": "object"
+      "list": "TaskRunning"
      },
      "default": []
     },
     {
      "name": "taken_back",
      "type": {
-      "optional": "object"
+      "optional": "TakenBack"
      },
      "default": null,
      "doc": "the message Esc took back into its harness's box: {text, at, since}"
@@ -474,7 +474,7 @@
     {
      "name": "sent",
      "type": {
-      "list": "object"
+      "list": "SentShown"
      },
      "default": [],
      "doc": "the messages sent from Chat, as the runtime had each: {cid, text, at}"
@@ -607,7 +607,9 @@
     },
     {
      "name": "args",
-     "type": "object",
+     "type": {
+      "map": "Json"
+     },
      "default": {}
     }
    ]
@@ -850,19 +852,21 @@
     },
     {
      "name": "payload",
-     "type": "any",
+     "type": "Json",
      "default": null
     },
     {
      "name": "properties",
-     "type": "object",
+     "type": {
+      "map": "Json"
+     },
      "default": {},
      "doc": "kept beside it by ag: its channel, an app's own, ..."
     },
     {
      "name": "parts",
      "type": {
-      "list": "object"
+      "list": "Part"
      },
      "default": [],
      "doc": "a conversation's event as its harness's rules read it (the view's parts.py `parts`): each {kind: text, thinking, call, result or note, ...}; none for a record, or where not read (`app_events`)"
@@ -877,7 +881,7 @@
     },
     {
      "name": "reading",
-     "type": "object",
+     "type": "Reading",
      "default": {},
      "doc": "what the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's {ags, changed, trees} (readings.py's touch_reading); {} for none"
     }
@@ -889,7 +893,7 @@
     {
      "name": "path",
      "type": {
-      "list": "any"
+      "list": "Json"
      }
     },
     {
@@ -1286,6 +1290,3634 @@
     "AgentsMoved",
     "GroupMerged"
    ]
+  },
+  "Json": {
+   "doc": "a JSON value of any kind, as it was stored or given: an event's payload, a tool call's input, a body cut from an event",
+   "alias": "any"
+  },
+  "Name": {
+   "doc": "An agent's name (the view's agents.py `names_of`): the reader's (`by` \"user\"), else its harness's own, or the platform's.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "text",
+     "type": "string"
+    },
+    {
+     "name": "by",
+     "type": {
+      "optional": "string"
+     }
+    }
+   ]
+  },
+  "Recap": {
+   "doc": "What its harness said it did while the user was away (its recap), cut to a line.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "text",
+     "type": "string"
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "number"
+     }
+    }
+   ]
+  },
+  "Holder": {
+   "doc": "The process that has its session open (ag's launcher, its calls).",
+   "dict": true,
+   "fields": [
+    {
+     "name": "pid",
+     "type": "integer"
+    },
+    {
+     "name": "by",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "platform",
+     "type": "boolean",
+     "optional": true,
+     "doc": "the platform's own terminal, or a process under it"
+    }
+   ]
+  },
+  "AskOption": {
+   "doc": "An option of a question, as its harness recorded it.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "label",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "description",
+     "type": {
+      "optional": "string"
+     }
+    }
+   ]
+  },
+  "AskQuestion": {
+   "doc": "A question of an ask: its title, words, whether several options may be picked, the options.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "id",
+     "type": "any"
+    },
+    {
+     "name": "header",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "question",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "multiSelect",
+     "type": "boolean"
+    },
+    {
+     "name": "options",
+     "type": {
+      "list": "AskOption"
+     }
+    }
+   ]
+  },
+  "AskView": {
+   "doc": "What an agent waits on the user for, for the page (the view's status.py `ask_view`, `shown_ask`): a question or questions, a plan to approve, a permission before a tool runs (the call as its harness shows it), or a dialog only its terminal's screen shows (a menu as it starts, or a permission no hook reported), with its options as the screen lists them.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "id",
+     "type": {
+      "optional": "string"
+     },
+     "doc": "what an answer names it by: a permission's own key, else the call's"
+    },
+    {
+     "name": "kind",
+     "type": "string",
+     "doc": "question, plan, permission, dialog"
+    },
+    {
+     "name": "harness",
+     "type": {
+      "optional": "string"
+     },
+     "doc": "whose dialog answers it"
+    },
+    {
+     "name": "async",
+     "type": "boolean",
+     "doc": "asked as it goes on working: its turn does not wait on the answer"
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "number"
+     },
+     "doc": "when it asked"
+    },
+    {
+     "name": "call",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "questions",
+     "type": {
+      "list": "AskQuestion"
+     },
+     "optional": true,
+     "doc": "a question's"
+    },
+    {
+     "name": "plan",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true,
+     "doc": "a plan's"
+    },
+    {
+     "name": "tool",
+     "type": "string",
+     "optional": true,
+     "doc": "a permission's call: its tool, what it is for, its input and how its harness shows the call"
+    },
+    {
+     "name": "said",
+     "type": "string",
+     "optional": true
+    },
+    {
+     "name": "input",
+     "type": "object",
+     "optional": true
+    },
+    {
+     "name": "view",
+     "type": "object",
+     "optional": true
+    },
+    {
+     "name": "agent",
+     "type": "any",
+     "optional": true,
+     "doc": "the subagent asking; None: the session"
+    },
+    {
+     "name": "title",
+     "type": "string",
+     "optional": true,
+     "doc": "a dialog's: its title, lines and options, the one its cursor is on; a menu shown as it starts; the options its harness ends after to update itself"
+    },
+    {
+     "name": "lines",
+     "type": {
+      "list": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "options",
+     "type": {
+      "list": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "cursor",
+     "type": {
+      "optional": "integer"
+     },
+     "optional": true
+    },
+    {
+     "name": "menu",
+     "type": "boolean",
+     "optional": true
+    },
+    {
+     "name": "restarts",
+     "type": {
+      "list": "integer"
+     },
+     "optional": true
+    }
+   ]
+  },
+  "AnswerShown": {
+   "doc": "The last answer typed from the page to what an agent asked, as the runtime says it (the model's Answered's `said`): the call answered, the answer in a few words, what its harness's result for the call will hold, when; and once a permission's dialog was seen closed, when.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "call",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "summary",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "expect",
+     "type": {
+      "list": "any"
+     }
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "closed",
+     "type": "number",
+     "optional": true
+    }
+   ]
+  },
+  "AnswerNow": {
+   "doc": "The last answer typed from the page to what an agent asked, with what its harness made of it: its result for the call (clipped; None: none yet) and whether that holds what was picked (None: not known yet).",
+   "dict": true,
+   "fields": [
+    {
+     "name": "call",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "summary",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "expect",
+     "type": {
+      "list": "any"
+     }
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "closed",
+     "type": "number",
+     "optional": true
+    },
+    {
+     "name": "result",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "recorded",
+     "type": {
+      "optional": "boolean"
+     }
+    }
+   ]
+  },
+  "Stopped": {
+   "doc": "How a turn stopped short (the view's status.py `with_state`): interrupted (Esc), on an error it gave up on -- when, its words, its HTTP status -- or cut off at a time alone.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "kind",
+     "type": "string",
+     "doc": "interrupted, error"
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "text",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "status",
+     "type": "any",
+     "optional": true,
+     "doc": "the error's HTTP status, or its harness's word for it"
+    }
+   ]
+  },
+  "FailingNow": {
+   "doc": "Its model calls failing, retried (the reducer's `trouble`): since when, how often, the latest's error, whether it is retried.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "at",
+     "type": "number"
+    },
+    {
+     "name": "first",
+     "type": "number"
+    },
+    {
+     "name": "attempts",
+     "type": "integer"
+    },
+    {
+     "name": "status",
+     "type": "any"
+    },
+    {
+     "name": "error",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "retrying",
+     "type": "boolean"
+    }
+   ]
+  },
+  "TaskRunning": {
+   "doc": "A task its harness runs in the background (the reducer's), with its last sign of life.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "id",
+     "type": "string"
+    },
+    {
+     "name": "kind",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "label",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "started",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "output",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "event",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "event_at",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "written",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "active",
+     "type": {
+      "optional": "number"
+     }
+    }
+   ]
+  },
+  "TakenBack": {
+   "doc": "The message its harness put back in its box, stopped (Esc) before any of its answer came: its words, when, and when ag read the call before.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "text",
+     "type": "string"
+    },
+    {
+     "name": "at",
+     "type": "number"
+    },
+    {
+     "name": "since",
+     "type": {
+      "optional": "number"
+     }
+    }
+   ]
+  },
+  "TurnStop": {
+   "doc": "How its harness's record says the turn stopped, where that ended it (the reducer's `stop`): how, when, its error and HTTP status.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "how",
+     "type": "string"
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "error",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "status",
+     "type": "any"
+    }
+   ]
+  },
+  "StateWords": {
+   "doc": "The state's own words of what an agent's status came of (the view's status.py `with_state`): its StatusCode, how its turn was cut off, when its newest call was hung up on, how its record says its turn stopped, and two facts of its harness.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "code",
+     "type": "StatusCode"
+    },
+    {
+     "name": "cut_off",
+     "type": {
+      "optional": "string"
+     },
+     "doc": "\"esc\", \"closed\""
+    },
+    {
+     "name": "cut",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "stop",
+     "type": {
+      "optional": "TurnStop"
+     }
+    },
+    {
+     "name": "takes_back",
+     "type": "boolean",
+     "doc": "its harness puts a message Esc stopped before any answer back in its box"
+    },
+    {
+     "name": "queue_ends",
+     "type": "boolean",
+     "doc": "the messages its harness holds for its turn's end go with its process"
+    }
+   ]
+  },
+  "Shown": {
+   "doc": "A dialog an agent's terminal shows that no hook reported (its driver's, as seen): its title, question, lines, options, the one its cursor is on, whether it is a menu shown as it starts, since when, and the options its harness ends after to update itself.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "title",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "question",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "lines",
+     "type": {
+      "list": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "options",
+     "type": {
+      "list": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "cursor",
+     "type": {
+      "optional": "integer"
+     },
+     "optional": true
+    },
+    {
+     "name": "menu",
+     "type": "boolean",
+     "optional": true
+    },
+    {
+     "name": "since",
+     "type": {
+      "optional": "number"
+     },
+     "optional": true
+    },
+    {
+     "name": "restarts",
+     "type": {
+      "list": "integer"
+     },
+     "optional": true
+    }
+   ]
+  },
+  "SentShown": {
+   "doc": "A message sent from Chat, as the runtime keeps it until its harness has it: its send's id, words, when.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "cid",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "text",
+     "type": "string"
+    },
+    {
+     "name": "at",
+     "type": "number"
+    }
+   ]
+  },
+  "SessionRow": {
+   "doc": "An agent started from the platform, as AgentAPI's `session` and `sessions` give it (the view's agents.py `session_of`): its row under the table's names -- its role as AgentAPI says it, an app's attachment as its JSON -- and, where a runtime runs, what it holds of it now.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "session_id",
+     "type": "AgentId"
+    },
+    {
+     "name": "gatherer",
+     "type": "string",
+     "doc": "its group now"
+    },
+    {
+     "name": "harness",
+     "type": "string"
+    },
+    {
+     "name": "cwd",
+     "type": "string"
+    },
+    {
+     "name": "permission_mode",
+     "type": "string"
+    },
+    {
+     "name": "created_at",
+     "type": "string",
+     "doc": "ISO, UTC"
+    },
+    {
+     "name": "turns",
+     "type": "integer"
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "doc": "what the runtime last did with it: starting, running, idle, terminal, stopped, failed"
+    },
+    {
+     "name": "last_error",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "kept",
+     "type": "number",
+     "doc": "when it was closed and kept to open again (0: not)"
+    },
+    {
+     "name": "model",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "started_as",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "ended",
+     "type": "number",
+     "doc": "when its process last ended (0: it runs, or never ran)"
+    },
+    {
+     "name": "role",
+     "type": {
+      "optional": "string"
+     },
+     "doc": "\"coordinator\", or an app's attachment as JSON {app, key}"
+    },
+    {
+     "name": "harness_id",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "queued",
+     "type": {
+      "list": "string"
+     },
+     "optional": true,
+     "doc": "the runtime's: its messages waiting for its turn's end"
+    },
+    {
+     "name": "terminal",
+     "type": "boolean",
+     "optional": true,
+     "doc": "a terminal runs it"
+    },
+    {
+     "name": "answer",
+     "type": {
+      "optional": "AnswerShown"
+     },
+     "optional": true
+    },
+    {
+     "name": "typed",
+     "type": {
+      "optional": "number"
+     },
+     "optional": true,
+     "doc": "when anything was last typed into its terminal"
+    },
+    {
+     "name": "stopped_at",
+     "type": {
+      "optional": "number"
+     },
+     "optional": true,
+     "doc": "when a key that stops a turn was typed there"
+    },
+    {
+     "name": "shown",
+     "type": {
+      "optional": "Shown"
+     },
+     "optional": true
+    },
+    {
+     "name": "box",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true,
+     "doc": "what its message box shows since that key: empty, holds"
+    },
+    {
+     "name": "fullscreen",
+     "type": "boolean",
+     "optional": true
+    },
+    {
+     "name": "pid",
+     "type": {
+      "optional": "integer"
+     },
+     "optional": true
+    },
+    {
+     "name": "since",
+     "type": {
+      "optional": "number"
+     },
+     "optional": true,
+     "doc": "when its process started"
+    },
+    {
+     "name": "sent",
+     "type": {
+      "list": "SentShown"
+     },
+     "optional": true
+    }
+   ]
+  },
+  "AgentRecord": {
+   "doc": "An agent as the home lists it (the view's home.py: agents.py's `agents_of`, or the home's index, with the sessions started here and every agent's status): its events and model calls and their sizes, its process, its name, harness and last message; its session, if the platform started it; its status and what it came of. One started here with no event yet is listed all the same, without what only its events say (`pid`, `alive`, `said_at`).",
+   "dict": true,
+   "fields": [
+    {
+     "name": "channel",
+     "type": "AgentId"
+    },
+    {
+     "name": "events",
+     "type": "integer",
+     "doc": "its events of the conversation"
+    },
+    {
+     "name": "created",
+     "type": {
+      "optional": "number"
+     },
+     "doc": "its first event"
+    },
+    {
+     "name": "last_event",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "reads",
+     "type": "integer",
+     "doc": "its model calls"
+    },
+    {
+     "name": "last_read",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "cwd",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "tasks",
+     "type": "integer"
+    },
+    {
+     "name": "est_tokens",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "real_tokens",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "limit_tokens",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "sent_tokens",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "pid",
+     "type": {
+      "optional": "integer"
+     },
+     "optional": true,
+     "doc": "the process of its newest call that named one, or that holds it open"
+    },
+    {
+     "name": "alive",
+     "type": {
+      "optional": "boolean"
+     },
+     "optional": true
+    },
+    {
+     "name": "since",
+     "type": {
+      "optional": "number"
+     },
+     "optional": true,
+     "doc": "when that process began having it"
+    },
+    {
+     "name": "holder",
+     "type": "Holder",
+     "optional": true
+    },
+    {
+     "name": "harness",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "last_user_message",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "recap",
+     "type": {
+      "optional": "Recap"
+     }
+    },
+    {
+     "name": "name",
+     "type": {
+      "optional": "Name"
+     }
+    },
+    {
+     "name": "last",
+     "type": {
+      "optional": "number"
+     },
+     "doc": "its latest activity"
+    },
+    {
+     "name": "building",
+     "type": "boolean"
+    },
+    {
+     "name": "said_at",
+     "type": {
+      "optional": "number"
+     },
+     "optional": true,
+     "doc": "when its newest message was stored"
+    },
+    {
+     "name": "session",
+     "type": "SessionRow",
+     "optional": true
+    },
+    {
+     "name": "role",
+     "type": "string",
+     "optional": true,
+     "doc": "its session's role: a coordinator agent's, or an app's agent's (its JSON)"
+    },
+    {
+     "name": "answer",
+     "type": "AnswerNow",
+     "optional": true
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "doc": "the page's word: running, background, asking, idle, error, closed"
+    },
+    {
+     "name": "state",
+     "type": "StateWords"
+    },
+    {
+     "name": "turn_over",
+     "type": "boolean"
+    },
+    {
+     "name": "stopped",
+     "type": {
+      "optional": "Stopped"
+     }
+    },
+    {
+     "name": "failing",
+     "type": {
+      "optional": "FailingNow"
+     }
+    },
+    {
+     "name": "asking",
+     "type": {
+      "optional": "AskView"
+     }
+    },
+    {
+     "name": "background",
+     "type": {
+      "list": "TaskRunning"
+     }
+    },
+    {
+     "name": "running",
+     "type": "boolean",
+     "doc": "at work, or a build running for it"
+    },
+    {
+     "name": "taken_back",
+     "type": {
+      "optional": "TakenBack"
+     }
+    },
+    {
+     "name": "chattable",
+     "type": "boolean",
+     "doc": "the page may message it"
+    }
+   ]
+  },
+  "AppRecord": {
+   "doc": "A record the app host kept of one of a group's app instances (the view's agents.py `app_records`): its type, app, instance and payload.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "type",
+     "type": "string"
+    },
+    {
+     "name": "app",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "instance",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "payload",
+     "type": "Json"
+    }
+   ]
+  },
+  "GroupRecord": {
+   "doc": "A group and its agents, as the home lists it: newest created first; when it was made (its first event, else its config's time), last active, last changed; the records its app instances' host kept, where asked for.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "policy",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "error",
+     "type": "string",
+     "optional": true,
+     "doc": "its database could not be read"
+    },
+    {
+     "name": "agents",
+     "type": {
+      "list": "AgentRecord"
+     }
+    },
+    {
+     "name": "app_records",
+     "type": {
+      "list": "AppRecord"
+     },
+     "optional": true
+    },
+    {
+     "name": "last",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "alone",
+     "type": "boolean",
+     "optional": true,
+     "doc": "an agent on its own: a group of one"
+    },
+    {
+     "name": "changed",
+     "type": "number",
+     "optional": true,
+     "doc": "when what it holds last changed"
+    },
+    {
+     "name": "created",
+     "type": {
+      "optional": "number"
+     }
+    }
+   ]
+  },
+  "HookServer": {
+   "doc": "A hook server ag started that still runs.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "port",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "pid",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "upstream",
+     "type": {
+      "optional": "string"
+     }
+    }
+   ]
+  },
+  "PlanChoice": {
+   "doc": "A way to take a plan its harness proposed.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "id",
+     "type": "string"
+    },
+    {
+     "name": "label",
+     "type": "string"
+    },
+    {
+     "name": "title",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "primary",
+     "type": "boolean"
+    }
+   ]
+  },
+  "PlanChange": {
+   "doc": "How a reader asks for a change to the plan.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "label",
+     "type": "string"
+    },
+    {
+     "name": "title",
+     "type": {
+      "optional": "string"
+     }
+    }
+   ]
+  },
+  "AskSays": {
+   "doc": "How a reader answers what a harness asks: its words, the ways to take a plan.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "plan_verb",
+     "type": "string"
+    },
+    {
+     "name": "plan_choices",
+     "type": {
+      "list": "PlanChoice"
+     }
+    },
+    {
+     "name": "plan_change",
+     "type": "PlanChange"
+    },
+    {
+     "name": "own_answer",
+     "type": "string"
+    }
+   ]
+  },
+  "StoppedSays": {
+   "doc": "A harness's words for a turn stopped short: the mark before them, an interruption, an error (with its HTTP status, `{status}`, when known), and other reasons, by their names.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "lead",
+     "type": "string"
+    },
+    {
+     "name": "interrupted",
+     "type": "string"
+    },
+    {
+     "name": "error",
+     "type": "string"
+    },
+    {
+     "name": "error_status",
+     "type": "string",
+     "optional": true
+    },
+    {
+     "name": "reasons",
+     "type": {
+      "map": "string"
+     },
+     "optional": true
+    }
+   ]
+  },
+  "ReplyBlock": {
+   "doc": "A block its model writes in a reply that its terminal draws apart (a proposed plan, say).",
+   "dict": true,
+   "fields": [
+    {
+     "name": "open",
+     "type": "string"
+    },
+    {
+     "name": "close",
+     "type": "string"
+    },
+    {
+     "name": "title",
+     "type": "string"
+    }
+   ]
+  },
+  "SaveKind": {
+   "doc": "What History can save where a harness reads it, of one kind: where, and whether the user may save it (true), else why not.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "where",
+     "type": "string"
+    },
+    {
+     "name": "user",
+     "type": "any",
+     "doc": "true, or why the user saves it elsewhere"
+    }
+   ]
+  },
+  "HarnessInfo": {
+   "doc": "What the page shows of a harness (its plugin's info): its label and mark, what it can do, how it words a stop or a question, where it keeps memory, what History saves for it.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "label",
+     "type": "string"
+    },
+    {
+     "name": "mark",
+     "type": {
+      "optional": "string"
+     },
+     "doc": "an SVG"
+    },
+    {
+     "name": "runs",
+     "type": "boolean",
+     "doc": "a session can be started on it from here"
+    },
+    {
+     "name": "fullscreen",
+     "type": "boolean"
+    },
+    {
+     "name": "stopped",
+     "type": "StoppedSays"
+    },
+    {
+     "name": "ask_says",
+     "type": "AskSays"
+    },
+    {
+     "name": "asks_shown_again",
+     "type": "boolean",
+     "doc": "a terminal opened again asks again what it asked before"
+    },
+    {
+     "name": "reply_block",
+     "type": {
+      "optional": "ReplyBlock"
+     }
+    },
+    {
+     "name": "mcp",
+     "type": "boolean",
+     "doc": "a run of it can be given an MCP server's tools"
+    },
+    {
+     "name": "memory_folder",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "saves",
+     "type": {
+      "map": "SaveKind"
+     }
+    }
+   ]
+  },
+  "HomeRead": {
+   "doc": "Every group and its agents, at once (the view's home.py `home`): the hook servers ag started, what each harness is, the harness taken for an agent that names none.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "home",
+     "type": "string"
+    },
+    {
+     "name": "merged",
+     "type": "boolean",
+     "doc": "the home's one database"
+    },
+    {
+     "name": "now",
+     "type": "number"
+    },
+    {
+     "name": "running_seconds",
+     "type": "number"
+    },
+    {
+     "name": "gatherers",
+     "type": {
+      "list": "GroupRecord"
+     }
+    },
+    {
+     "name": "hook_servers",
+     "type": {
+      "list": "HookServer"
+     }
+    },
+    {
+     "name": "harness_info",
+     "type": {
+      "map": "HarnessInfo"
+     }
+    },
+    {
+     "name": "harness_default",
+     "type": "string"
+    }
+   ]
+  },
+  "Failed": {
+   "doc": "A read's answer where it has none to give: the group has no database yet, or nothing is stored.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "error",
+     "type": "string"
+    }
+   ]
+  },
+  "Item": {
+   "doc": "An item of a context (the view's reads.py `context`), or one the next call will carry: an event, ag's made item, a preamble's part -- its kind's group, its size and text (`clipped`: how much more there is).",
+   "dict": true,
+   "fields": [
+    {
+     "name": "position",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "tokens",
+     "type": "integer"
+    },
+    {
+     "name": "row_id",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "made_id",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "clipped",
+     "type": "integer"
+    },
+    {
+     "name": "text",
+     "type": "string"
+    }
+   ]
+  },
+  "ReadSizes": {
+   "doc": "A model call ag answered (a read) and its sizes.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "read_id",
+     "type": "integer"
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "row_id",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "basis",
+     "type": "any"
+    },
+    {
+     "name": "recorded_tokens",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "est_tokens",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "real_tokens",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "limit_tokens",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "sent_tokens",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "preamble_tokens",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "tasks",
+     "type": "integer",
+     "doc": "the tasks begun by then"
+    },
+    {
+     "name": "rebuild",
+     "type": "boolean"
+    }
+   ]
+  },
+  "TypedText": {
+   "doc": "What the user wrote to the session as it worked, or sent between turns (the store's agent_records.py `typed`).",
+   "dict": true,
+   "fields": [
+    {
+     "name": "text",
+     "type": "string"
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "sent",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "joins",
+     "type": "boolean"
+    },
+    {
+     "name": "chat",
+     "type": "boolean",
+     "optional": true
+    }
+   ]
+  },
+  "AgentTask": {
+   "doc": "A task ag made of the agent's history.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "index",
+     "type": "integer"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "description",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "first_row",
+     "type": "integer"
+    },
+    {
+     "name": "last_row",
+     "type": "integer"
+    },
+    {
+     "name": "tokens",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "started",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "ended",
+     "type": {
+      "optional": "number"
+     }
+    }
+   ]
+  },
+  "BuildRun": {
+   "doc": "A build of the agent's history (an analysis): why it started, how long it took, how it ended.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "build_id",
+     "type": "integer"
+    },
+    {
+     "name": "status",
+     "type": "string"
+    },
+    {
+     "name": "started",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "finished",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "through_row",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "error",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "reason",
+     "type": {
+      "optional": "string"
+     }
+    }
+   ]
+  },
+  "TaskCheck": {
+   "doc": "A check of whether a message began a new task.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "row_id",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "asked",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "decided",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "new_task",
+     "type": {
+      "optional": "boolean"
+     }
+    },
+    {
+     "name": "why",
+     "type": {
+      "optional": "string"
+     }
+    }
+   ]
+  },
+  "LlmRow": {
+   "doc": "ag's own model calls for the agent, for one purpose.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "purpose",
+     "type": "string"
+    },
+    {
+     "name": "calls",
+     "type": "integer"
+    },
+    {
+     "name": "tokens_in",
+     "type": "integer"
+    },
+    {
+     "name": "tokens_out",
+     "type": "integer"
+    },
+    {
+     "name": "seconds",
+     "type": "number"
+    },
+    {
+     "name": "errors",
+     "type": "integer"
+    },
+    {
+     "name": "cost",
+     "type": "number"
+    },
+    {
+     "name": "unpriced",
+     "type": "integer"
+    },
+    {
+     "name": "models",
+     "type": {
+      "list": "string"
+     }
+    }
+   ]
+  },
+  "LlmTotal": {
+   "doc": "ag's own model calls for the agent, all told.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "calls",
+     "type": "integer"
+    },
+    {
+     "name": "tokens_in",
+     "type": "integer"
+    },
+    {
+     "name": "tokens_out",
+     "type": "integer"
+    },
+    {
+     "name": "errors",
+     "type": "integer"
+    },
+    {
+     "name": "cost",
+     "type": "number"
+    },
+    {
+     "name": "unpriced",
+     "type": "integer"
+    }
+   ]
+  },
+  "LlmCall": {
+   "doc": "One of ag's own model calls for the agent.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "purpose",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "started",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "seconds",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "tokens_in",
+     "type": "integer"
+    },
+    {
+     "name": "tokens_out",
+     "type": "integer"
+    }
+   ]
+  },
+  "Llm": {
+   "doc": "ag's own model calls for the agent, by what they were for.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "by_purpose",
+     "type": {
+      "list": "LlmRow"
+     }
+    },
+    {
+     "name": "total",
+     "type": "LlmTotal"
+    },
+    {
+     "name": "calls",
+     "type": {
+      "list": "LlmCall"
+     }
+    }
+   ]
+  },
+  "UsageEntry": {
+   "doc": "One kind of what all calls sent, added up.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "items",
+     "type": "integer"
+    },
+    {
+     "name": "tokens",
+     "type": "integer"
+    }
+   ]
+  },
+  "Usage": {
+   "doc": "Every item every call of the agent sent, added up by kind (the view's reads.py `_usage`).",
+   "dict": true,
+   "fields": [
+    {
+     "name": "tokens",
+     "type": "integer"
+    },
+    {
+     "name": "entries",
+     "type": {
+      "list": "UsageEntry"
+     }
+    },
+    {
+     "name": "not_counted",
+     "type": "integer"
+    },
+    {
+     "name": "calls",
+     "type": "integer"
+    },
+    {
+     "name": "real_tokens",
+     "type": "integer"
+    },
+    {
+     "name": "real_calls",
+     "type": "integer"
+    }
+   ]
+  },
+  "AgentDetail": {
+   "doc": "One agent over time (`detail`; the view's reads.py `agent`): its calls and their sizes, what is pending, what the user typed, its tasks, builds and checks, ag's own model calls for it, what all its calls sent.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "gatherer",
+     "type": "string"
+    },
+    {
+     "name": "channel",
+     "type": "AgentId"
+    },
+    {
+     "name": "harness",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "reads",
+     "type": {
+      "list": "ReadSizes"
+     }
+    },
+    {
+     "name": "pending",
+     "type": {
+      "list": "Item"
+     }
+    },
+    {
+     "name": "typed",
+     "type": {
+      "list": "TypedText"
+     }
+    },
+    {
+     "name": "after_read",
+     "type": {
+      "list": "Item"
+     },
+     "doc": "what the channel has since its latest call: the next call will carry it"
+    },
+    {
+     "name": "tasks",
+     "type": {
+      "list": "AgentTask"
+     }
+    },
+    {
+     "name": "builds",
+     "type": {
+      "list": "BuildRun"
+     }
+    },
+    {
+     "name": "checks",
+     "type": {
+      "list": "TaskCheck"
+     }
+    },
+    {
+     "name": "rebuilds",
+     "type": "integer"
+    },
+    {
+     "name": "llm",
+     "type": "Llm"
+    },
+    {
+     "name": "usage",
+     "type": "Usage"
+    },
+    {
+     "name": "llm_attributed_by_time",
+     "type": "integer"
+    }
+   ]
+  },
+  "ReadItems": {
+   "doc": "The context a call sent (`read`; the view's reads.py `context`), in order; what the harness sent besides its messages (`preamble`).",
+   "dict": true,
+   "fields": [
+    {
+     "name": "read_id",
+     "type": "integer"
+    },
+    {
+     "name": "cut",
+     "type": "any"
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "basis",
+     "type": "any"
+    },
+    {
+     "name": "real_tokens",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "tokens",
+     "type": "integer"
+    },
+    {
+     "name": "preamble",
+     "type": {
+      "list": "Item"
+     }
+    },
+    {
+     "name": "not_counted",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "items",
+     "type": {
+      "list": "Item"
+     }
+    }
+   ]
+  },
+  "KindSize": {
+   "doc": "The items of one kind a read put in its context, and their size.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "tokens",
+     "type": "integer"
+    },
+    {
+     "name": "items",
+     "type": "integer"
+    }
+   ]
+  },
+  "GroupSize": {
+   "doc": "The items of one group of kinds a read put in its context, by kind.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "tokens",
+     "type": "integer"
+    },
+    {
+     "name": "items",
+     "type": "integer"
+    },
+    {
+     "name": "by_name",
+     "type": {
+      "list": "KindSize"
+     }
+    }
+   ]
+  },
+  "ReadByKind": {
+   "doc": "What a read put in its context, by kind (`read_by_kind`; the view's reads.py `read`).",
+   "dict": true,
+   "fields": [
+    {
+     "name": "read_id",
+     "type": "integer"
+    },
+    {
+     "name": "cut",
+     "type": "any"
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "real_tokens",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "groups",
+     "type": {
+      "list": "GroupSize"
+     }
+    }
+   ]
+  },
+  "HistoryItem": {
+   "doc": "An event of an agent's own history (the view's reads.py `history`): its type (`name`), size, time and text (`clipped`: how much more there is); after its newest, what is pending, as a context lists it.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "row_id",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "tokens",
+     "type": "integer"
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "clipped",
+     "type": "integer"
+    },
+    {
+     "name": "text",
+     "type": "string"
+    },
+    {
+     "name": "position",
+     "type": {
+      "optional": "integer"
+     },
+     "optional": true
+    },
+    {
+     "name": "group",
+     "type": "string",
+     "optional": true
+    },
+    {
+     "name": "made_id",
+     "type": {
+      "optional": "integer"
+     },
+     "optional": true
+    }
+   ]
+  },
+  "AgentHistory": {
+   "doc": "An agent's own events from a row (`agent_history`); `more` counts the rest.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "first_row",
+     "type": "integer"
+    },
+    {
+     "name": "last_row",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "items",
+     "type": {
+      "list": "HistoryItem"
+     }
+    },
+    {
+     "name": "more",
+     "type": "integer"
+    }
+   ]
+  },
+  "ToolCall": {
+   "doc": "A call a script makes (codex's code mode), as its harness's rules read it.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "name",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "input",
+     "type": "Json"
+    },
+    {
+     "name": "action",
+     "type": "any"
+    },
+    {
+     "name": "view",
+     "type": "object"
+    }
+   ]
+  },
+  "PartSaid": {
+   "doc": "What its harness's rules read of a note: its kind, and the detail of it.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "kind",
+     "type": "string"
+    },
+    {
+     "name": "detail",
+     "type": "object"
+    }
+   ]
+  },
+  "Spawned": {
+   "doc": "The agent a result says a call spawned: its id, name, and whether it runs on after.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "id",
+     "type": "string"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "later",
+     "type": "boolean"
+    }
+   ]
+  },
+  "Part": {
+   "doc": "A part of an event, as its harness's rules read it, whatever harness wrote it (the view's parts.py `parts`), by `kind`: \"text\" (`role`: user, assistant, system), \"thinking\" (\"\" when encrypted), \"call\" (`id`, `name`, `input`; what it does and how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), \"result\" (its call's `id`, `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`, `took`), \"note\" (`name`, `text`; what its harness's rules read of it: `said`) -- and what the agent layer's reading of it says beside, where asked (`events`): a call's `label` and `doing`, a result's `spawned`, a skill's call that loaded it.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "kind",
+     "type": "string"
+    },
+    {
+     "name": "role",
+     "type": "string",
+     "optional": true
+    },
+    {
+     "name": "text",
+     "type": "string",
+     "optional": true
+    },
+    {
+     "name": "id",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "name",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "input",
+     "type": "Json",
+     "optional": true
+    },
+    {
+     "name": "action",
+     "type": "any",
+     "optional": true
+    },
+    {
+     "name": "view",
+     "type": "object",
+     "optional": true
+    },
+    {
+     "name": "calls",
+     "type": {
+      "list": "ToolCall"
+     },
+     "optional": true
+    },
+    {
+     "name": "error",
+     "type": "boolean",
+     "optional": true
+    },
+    {
+     "name": "shown",
+     "type": "any",
+     "optional": true
+    },
+    {
+     "name": "exit",
+     "type": "any",
+     "optional": true
+    },
+    {
+     "name": "took",
+     "type": "any",
+     "optional": true
+    },
+    {
+     "name": "said",
+     "type": "PartSaid",
+     "optional": true
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "optional": true
+    },
+    {
+     "name": "doing",
+     "type": "string",
+     "optional": true
+    },
+    {
+     "name": "spawned",
+     "type": "Spawned",
+     "optional": true
+    },
+    {
+     "name": "loaded_by",
+     "type": "string",
+     "optional": true
+    },
+    {
+     "name": "files",
+     "type": "CallFiles",
+     "optional": true
+    }
+   ]
+  },
+  "EventInParts": {
+   "doc": "One event in parts, as the transcript shows it (`event_parts`; the view's parts.py `event_parts`).",
+   "dict": true,
+   "fields": [
+    {
+     "name": "row_id",
+     "type": "integer"
+    },
+    {
+     "name": "type",
+     "type": "string"
+    },
+    {
+     "name": "parts",
+     "type": {
+      "list": "Part"
+     }
+    }
+   ]
+  },
+  "TranscriptItem": {
+   "doc": "An event of the transcript: stored (its row), or pending (none).",
+   "dict": true,
+   "fields": [
+    {
+     "name": "row_id",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "type",
+     "type": "string"
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "parts",
+     "type": {
+      "list": "Part"
+     }
+    }
+   ]
+  },
+  "Transcript": {
+   "doc": "An agent's transcript (`transcript`): its events, oldest first; whether it has earlier ones, and whether these reach its newest.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "items",
+     "type": {
+      "list": "TranscriptItem"
+     }
+    },
+    {
+     "name": "earlier",
+     "type": "boolean"
+    },
+    {
+     "name": "newest",
+     "type": "boolean"
+    }
+   ]
+  },
+  "StoredEvent": {
+   "doc": "An event as stored (`stored_events`): its row, agent, type, time as stored (ISO text), size, text and payload, parsed.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "row_id",
+     "type": "integer"
+    },
+    {
+     "name": "channel",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "type",
+     "type": "string"
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "tokens",
+     "type": {
+      "optional": "integer"
+     }
+    },
+    {
+     "name": "text",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "payload",
+     "type": "Json"
+    }
+   ]
+  },
+  "GroupEvent": {
+   "doc": "An event of a group, light (the view's group.py `events`): its row, agent, type, size, time and a preview of its words.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "row_id",
+     "type": "integer"
+    },
+    {
+     "name": "channel",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "type",
+     "type": "string"
+    },
+    {
+     "name": "tokens",
+     "type": "integer"
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "text",
+     "type": "string"
+    }
+   ]
+  },
+  "GroupEvents": {
+   "doc": "A group's events after a row (`group_events`), and whether more came past the limit.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "events",
+     "type": {
+      "list": "GroupEvent"
+     }
+    },
+    {
+     "name": "more",
+     "type": "boolean"
+    }
+   ]
+  },
+  "FoundEvent": {
+   "doc": "An event whose words hold a query (the view's group.py `find`): its row, its words around the first match, and whether they go on before and after.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "row_id",
+     "type": "integer"
+    },
+    {
+     "name": "text",
+     "type": "string"
+    },
+    {
+     "name": "before",
+     "type": "boolean"
+    },
+    {
+     "name": "after",
+     "type": "boolean"
+    }
+   ]
+  },
+  "Found": {
+   "doc": "The events whose words hold a query (`find`), and whether there were more.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "hits",
+     "type": {
+      "list": "FoundEvent"
+     }
+    },
+    {
+     "name": "more",
+     "type": "boolean"
+    }
+   ]
+  },
+  "GroupTask": {
+   "doc": "A task ag made of an agent's history (the view's tasks.py), from its first row.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "channel",
+     "type": "string"
+    },
+    {
+     "name": "index",
+     "type": "integer"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "description",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "first_row",
+     "type": "integer"
+    },
+    {
+     "name": "last_row",
+     "type": "integer"
+    },
+    {
+     "name": "tokens",
+     "type": {
+      "optional": "integer"
+     }
+    }
+   ]
+  },
+  "BuildState": {
+   "doc": "How an agent's latest build of its own history stands, and the user messages since.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "since",
+     "type": "integer"
+    },
+    {
+     "name": "build_id",
+     "type": {
+      "optional": "integer"
+     },
+     "optional": true
+    },
+    {
+     "name": "status",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "started",
+     "type": {
+      "optional": "number"
+     },
+     "optional": true
+    },
+    {
+     "name": "finished",
+     "type": {
+      "optional": "number"
+     },
+     "optional": true
+    },
+    {
+     "name": "error",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "reason",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    }
+   ]
+  },
+  "GroupTasks": {
+   "doc": "Each agent's tasks (`tasks`), oldest first, and its latest build.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "tasks",
+     "type": {
+      "list": "GroupTask"
+     }
+    },
+    {
+     "name": "builds",
+     "type": {
+      "map": "BuildState"
+     }
+    }
+   ]
+  },
+  "PickedEvent": {
+   "doc": "An event picked whole (the view's group.py `picked`), in parts.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "row_id",
+     "type": "integer"
+    },
+    {
+     "name": "channel",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "type",
+     "type": "string"
+    },
+    {
+     "name": "tokens",
+     "type": "integer"
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "parts",
+     "type": {
+      "list": "Part"
+     }
+    }
+   ]
+  },
+  "PickedAgent": {
+   "doc": "An agent of the events picked: its working directory, and the rows of all its user messages.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "cwd",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "user_messages",
+     "type": {
+      "list": "integer"
+     }
+    }
+   ]
+  },
+  "Picked": {
+   "doc": "The events a request picks, whole, in parts (`picked_events`), with their agents.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "rows",
+     "type": {
+      "list": {
+       "tuple": [
+        "integer",
+        "integer"
+       ]
+      }
+     }
+    },
+    {
+     "name": "events",
+     "type": {
+      "list": "PickedEvent"
+     }
+    },
+    {
+     "name": "agents",
+     "type": {
+      "map": "PickedAgent"
+     }
+    }
+   ]
+  },
+  "GroupNamed": {
+   "doc": "A group made (`make_group`): its name, and its title -- what the reader called it.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "title",
+     "type": "string"
+    }
+   ]
+  },
+  "Moved": {
+   "doc": "A move of agents between groups done (`move`): the agents moved, the app instances that went with them, those closed for the other group's own one of their app ({id: its id}), from where, to where.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "actors",
+     "type": {
+      "list": "AgentId"
+     }
+    },
+    {
+     "name": "apps",
+     "type": {
+      "list": "string"
+     }
+    },
+    {
+     "name": "joined",
+     "type": {
+      "map": "string"
+     }
+    },
+    {
+     "name": "from",
+     "type": "string"
+    },
+    {
+     "name": "to",
+     "type": "string"
+    }
+   ]
+  },
+  "Regrouped": {
+   "doc": "A group's agents gone into another (`merge_groups`), some made a group of their own, or one on its own (`split_group`): the group they are in now, the agents, the app instances that went with them, those closed for the group's own one of their app (not for one on its own), and the group they left.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "actors",
+     "type": {
+      "list": "AgentId"
+     }
+    },
+    {
+     "name": "apps",
+     "type": {
+      "list": "string"
+     }
+    },
+    {
+     "name": "joined",
+     "type": {
+      "map": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "from",
+     "type": "string"
+    }
+   ]
+  },
+  "AppJoins": {
+   "doc": "The other group's own instance of an app, which one moving is closed for.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "id",
+     "type": "string"
+    },
+    {
+     "name": "title",
+     "type": "string"
+    }
+   ]
+  },
+  "AppPlanned": {
+   "doc": "An app instance a move or merge would take along: its id, app and title; and the other group's own one it would be closed for.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "id",
+     "type": "string"
+    },
+    {
+     "name": "app",
+     "type": "string"
+    },
+    {
+     "name": "title",
+     "type": "string"
+    },
+    {
+     "name": "joins",
+     "type": "AppJoins",
+     "optional": true
+    }
+   ]
+  },
+  "MovePlan": {
+   "doc": "What `move` would do, nothing done (`move_plan`): the agents, from where, to where, each group's agents before and after, the app instances it takes.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "actors",
+     "type": {
+      "list": "AgentId"
+     }
+    },
+    {
+     "name": "from",
+     "type": "string"
+    },
+    {
+     "name": "to",
+     "type": "string"
+    },
+    {
+     "name": "before",
+     "type": {
+      "map": "integer"
+     }
+    },
+    {
+     "name": "after",
+     "type": {
+      "map": "integer"
+     }
+    },
+    {
+     "name": "apps",
+     "type": {
+      "list": "AppPlanned"
+     }
+    }
+   ]
+  },
+  "MergePlan": {
+   "doc": "What `merge_groups` would do, nothing done (`merge_plan`): from where, to where, how many agents move, each group's agents before, the app instances it takes.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "from",
+     "type": "string"
+    },
+    {
+     "name": "to",
+     "type": "string"
+    },
+    {
+     "name": "actors",
+     "type": "integer"
+    },
+    {
+     "name": "before",
+     "type": {
+      "map": "integer"
+     }
+    },
+    {
+     "name": "apps",
+     "type": {
+      "list": "AppPlanned"
+     }
+    }
+   ]
+  },
+  "LlmSettings": {
+   "doc": "The model ag's policies call, as config.toml says it.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "model",
+     "type": "string"
+    },
+    {
+     "name": "api_base",
+     "type": "string"
+    },
+    {
+     "name": "key_env",
+     "type": "string"
+    }
+   ]
+  },
+  "PoliciesSettings": {
+   "doc": "The policies there are, and the one a new group gets.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "default",
+     "type": "string"
+    },
+    {
+     "name": "available",
+     "type": {
+      "list": "string"
+     }
+    }
+   ]
+  },
+  "PollersSettings": {
+   "doc": "The pollers there are, and those a new group gets.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "default",
+     "type": {
+      "list": "string"
+     }
+    },
+    {
+     "name": "available",
+     "type": {
+      "list": "string"
+     }
+    }
+   ]
+  },
+  "CliSettings": {
+   "doc": "ag's [cli]: the group it runs in, and each harness's entry (its plain values).",
+   "dict": true,
+   "fields": [
+    {
+     "name": "gatherer",
+     "type": "string"
+    },
+    {
+     "name": "harnesses",
+     "type": {
+      "map": "object"
+     }
+    }
+   ]
+  },
+  "Config": {
+   "doc": "config.toml as the page shows it (`config`, and what `set_defaults` and `save_config` leave): its path, text and `version`, and what it says -- `error`, why it does not parse; `exists` false before ag first ran here; the model variables set in the agent layer's environment.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "path",
+     "type": "string"
+    },
+    {
+     "name": "exists",
+     "type": "boolean"
+    },
+    {
+     "name": "text",
+     "type": "string"
+    },
+    {
+     "name": "version",
+     "type": "string"
+    },
+    {
+     "name": "error",
+     "type": "string"
+    },
+    {
+     "name": "env",
+     "type": {
+      "map": "string"
+     }
+    },
+    {
+     "name": "llm",
+     "type": "LlmSettings"
+    },
+    {
+     "name": "policies",
+     "type": "PoliciesSettings"
+    },
+    {
+     "name": "pollers",
+     "type": "PollersSettings"
+    },
+    {
+     "name": "cli",
+     "type": "CliSettings"
+    }
+   ]
+  },
+  "ModelListed": {
+   "doc": "A model a harness lists: its id, name and words.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "slug",
+     "type": "string"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "description",
+     "type": "string"
+    }
+   ]
+  },
+  "Models": {
+   "doc": "A harness's models, as it lists them (`models`), and the one it takes by default.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "models",
+     "type": {
+      "list": "ModelListed"
+     }
+    },
+    {
+     "name": "default",
+     "type": {
+      "optional": "string"
+     }
+    }
+   ]
+  },
+  "StartOptions": {
+   "doc": "What a new agent can start with here (`start_options`): the permission modes, whether it can run in a terminal, the harnesses it can run on.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "permission_modes",
+     "type": {
+      "list": "string"
+     }
+    },
+    {
+     "name": "terminals",
+     "type": "boolean"
+    },
+    {
+     "name": "harnesses",
+     "type": {
+      "list": "string"
+     }
+    }
+   ]
+  },
+  "PolicyAnswer": {
+   "doc": "what the group's policy says came of what it was asked (a build of an agent's history): a JSON object of the policy's own, as it gives it",
+   "alias": "object"
+  },
+  "JobNow": {
+   "doc": "A `complete` job (`job`; the model's Job): what it was given, and once it is over, its answer.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "id",
+     "type": "string"
+    },
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "purpose",
+     "type": "string"
+    },
+    {
+     "name": "agent",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "prompt_tokens",
+     "type": "integer"
+    },
+    {
+     "name": "running",
+     "type": "boolean"
+    },
+    {
+     "name": "model",
+     "type": "string"
+    },
+    {
+     "name": "output",
+     "type": "string"
+    },
+    {
+     "name": "error",
+     "type": "string",
+     "doc": "why there is none (\"stopped\": its process stopped)"
+    },
+    {
+     "name": "finished",
+     "type": {
+      "optional": "number"
+     }
+    }
+   ]
+  },
+  "SaveFile": {
+   "doc": "A file a save writes: its path, what is done (create, append, replace), the text it gets.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "path",
+     "type": "string"
+    },
+    {
+     "name": "action",
+     "type": "string"
+    },
+    {
+     "name": "text",
+     "type": "string"
+    }
+   ]
+  },
+  "Saving": {
+   "doc": "What `save_for_harness` does, or would: planned (no `version`) -- its files, where, what may keep it from being read, the harness's folder, its harness and the plan's version -- or, written, the files saved and where.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "files",
+     "type": {
+      "list": "SaveFile"
+     },
+     "optional": true
+    },
+    {
+     "name": "saved",
+     "type": {
+      "list": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "where",
+     "type": "string"
+    },
+    {
+     "name": "note",
+     "type": "string",
+     "optional": true
+    },
+    {
+     "name": "home",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "harness",
+     "type": "string",
+     "optional": true
+    },
+    {
+     "name": "version",
+     "type": "string",
+     "optional": true
+    }
+   ]
+  },
+  "Writer": {
+   "doc": "An agent that changed a file lately (`writers`; galaxia/utils/files/who.py's): its group, id, when, how (created, modified, deleted) -- its latest change of the file.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "gatherer",
+     "type": "string"
+    },
+    {
+     "name": "channel",
+     "type": "AgentId"
+    },
+    {
+     "name": "at",
+     "type": "number"
+    },
+    {
+     "name": "how",
+     "type": "string"
+    }
+   ]
+  },
+  "AppShown": {
+   "doc": "The app an agent is the own agent of, as `ag actors` names it.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "label",
+     "type": "string"
+    }
+   ]
+  },
+  "ActorShown": {
+   "doc": "An agent as `ag actors` shows it (coordination's reach.py `shown`): its id, name, status, harness, directory, what it was asked, its recap, when last active, whether it is the asker, a coordinator agent; where its group's saved ones are read, whether it is saved and its folder (the platform's to fill); an app's own agent's app (and, its older form, `<app>: true`); the group it is in; and as some answers add: a change of a file's (`who`), what it said and was asked in its latest turn (`show`), its row's id and group (`reach`, `find`).",
+   "dict": true,
+   "fields": [
+    {
+     "name": "saved",
+     "type": "boolean",
+     "optional": true
+    },
+    {
+     "name": "folder",
+     "type": "any",
+     "optional": true
+    },
+    {
+     "name": "id",
+     "type": "AgentId"
+    },
+    {
+     "name": "channel",
+     "type": "AgentId"
+    },
+    {
+     "name": "name",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "optional": true
+    },
+    {
+     "name": "harness",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "cwd",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "asked",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "recap",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "last",
+     "type": {
+      "optional": "number"
+     },
+     "optional": true
+    },
+    {
+     "name": "you",
+     "type": "boolean",
+     "optional": true
+    },
+    {
+     "name": "gatherer_agent",
+     "type": "boolean",
+     "optional": true
+    },
+    {
+     "name": "app",
+     "type": "AppShown",
+     "optional": true
+    },
+    {
+     "name": "over",
+     "type": "any",
+     "optional": true
+    },
+    {
+     "name": "group",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "other",
+     "type": "boolean",
+     "optional": true
+    },
+    {
+     "name": "how",
+     "type": "string",
+     "optional": true
+    },
+    {
+     "name": "at",
+     "type": "number",
+     "optional": true
+    },
+    {
+     "name": "said",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "turns",
+     "type": "any",
+     "optional": true
+    },
+    {
+     "name": "now",
+     "type": "any",
+     "optional": true
+    },
+    {
+     "name": "changed",
+     "type": {
+      "list": "any"
+     },
+     "optional": true
+    },
+    {
+     "name": "started_as",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "coordinator",
+     "type": "boolean",
+     "optional": true
+    }
+   ],
+   "extra": "boolean"
+  },
+  "WatchShown": {
+   "doc": "A watch an agent keeps (`ag actors watches`): its number, note, when made, whom it watches.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "watch",
+     "type": "integer"
+    },
+    {
+     "name": "note",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "created",
+     "type": {
+      "optional": "number"
+     }
+    },
+    {
+     "name": "target",
+     "type": "ActorShown"
+    }
+   ]
+  },
+  "AppStarter": {
+   "doc": "An app that starts an agent of its own (`ag actors apps`).",
+   "dict": true,
+   "fields": [
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "label",
+     "type": "string"
+    },
+    {
+     "name": "about",
+     "type": {
+      "optional": "string"
+     }
+    }
+   ]
+  },
+  "SentTo": {
+   "doc": "How a message sent was taken: the agent's runtime status, and whether a terminal runs it.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "status",
+     "type": "string"
+    },
+    {
+     "name": "terminal",
+     "type": "boolean"
+    }
+   ]
+  },
+  "ActorsAnswer": {
+   "doc": "What `ag actors <op>` answers (`actors_op`), its fields by op: list -- gatherer, you, node, actors, over, closed; coordinators -- you, node, over, under; show and find -- the agent shown; who -- path, actors; send -- sent, to, session; new -- started, actor, an app's agent's app (and its older form, `<app>:` what the app made); apps -- apps; when -- watch, target, note; watches -- watches; unwatch -- dropped; reach -- gatherer, you, coordinator, label, agents, over (their ids).",
+   "dict": true,
+   "fields": [
+    {
+     "name": "gatherer",
+     "type": "string",
+     "optional": true
+    },
+    {
+     "name": "you",
+     "type": "any",
+     "optional": true
+    },
+    {
+     "name": "node",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "actors",
+     "type": {
+      "list": "ActorShown"
+     },
+     "optional": true
+    },
+    {
+     "name": "over",
+     "type": {
+      "list": "any"
+     },
+     "optional": true
+    },
+    {
+     "name": "closed",
+     "type": "integer",
+     "optional": true
+    },
+    {
+     "name": "under",
+     "type": {
+      "list": "ActorShown"
+     },
+     "optional": true
+    },
+    {
+     "name": "path",
+     "type": "string",
+     "optional": true
+    },
+    {
+     "name": "sent",
+     "type": "boolean",
+     "optional": true
+    },
+    {
+     "name": "to",
+     "type": "ActorShown",
+     "optional": true
+    },
+    {
+     "name": "session",
+     "type": "SentTo",
+     "optional": true
+    },
+    {
+     "name": "started",
+     "type": "boolean",
+     "optional": true
+    },
+    {
+     "name": "actor",
+     "type": "ActorShown",
+     "optional": true
+    },
+    {
+     "name": "app",
+     "type": "object",
+     "optional": true
+    },
+    {
+     "name": "apps",
+     "type": {
+      "list": "AppStarter"
+     },
+     "optional": true
+    },
+    {
+     "name": "watch",
+     "type": "integer",
+     "optional": true
+    },
+    {
+     "name": "target",
+     "type": "ActorShown",
+     "optional": true
+    },
+    {
+     "name": "note",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "watches",
+     "type": {
+      "list": "WatchShown"
+     },
+     "optional": true
+    },
+    {
+     "name": "dropped",
+     "type": "any",
+     "optional": true
+    },
+    {
+     "name": "coordinator",
+     "type": "boolean",
+     "optional": true
+    },
+    {
+     "name": "label",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "agents",
+     "type": {
+      "list": "ActorShown"
+     },
+     "optional": true
+    }
+   ],
+   "extra": "object"
+  },
+  "Reading": {
+   "doc": "What the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's (the view's calls.py `touch_reading`) -- whether the file is in ag's home (ag's own write), git's changes of the same kind to it in other calls ([when, in this session]), the work trees git made it is in ([root, when, by this call, the session's own]); {} for none.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "ags",
+     "type": "boolean",
+     "optional": true
+    },
+    {
+     "name": "changed",
+     "type": {
+      "list": {
+       "list": "any"
+      }
+     },
+     "optional": true
+    },
+    {
+     "name": "trees",
+     "type": {
+      "list": {
+       "list": "any"
+      }
+     },
+     "optional": true
+    }
+   ]
+  },
+  "Snapshot": {
+   "doc": "The agents' part of a page that stands alone (`snapshot`; the view's home.py `snapshot`): the home, every agent over time, and its last read's contents -- by kind, and item by item -- each by its group and id (or read's id) joined by a NUL.",
+   "dict": true,
+   "fields": [
+    {
+     "name": "home",
+     "type": "HomeRead"
+    },
+    {
+     "name": "agents",
+     "type": {
+      "map": {
+       "either": [
+        "AgentDetail",
+        "Failed"
+       ]
+      }
+     }
+    },
+    {
+     "name": "reads",
+     "type": {
+      "map": {
+       "either": [
+        "ReadByKind",
+        "Failed"
+       ]
+      }
+     }
+    },
+    {
+     "name": "contexts",
+     "type": {
+      "map": {
+       "either": [
+        "ReadItems",
+        "Failed"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "CallFiles": {
+   "doc": "what a call did to files, as the view's calls.py reads it, asked for with `events`' `cwd` (Chat's backend's files-read.ts reads it): its one-line label; a script's calls' own (`inner`); a shell command's reads and changes (`shell`: where it ran, what it changed and read); an edit's; and, of a result, what was found",
+   "alias": "object"
+  },
+  "AppEvent": {
+   "doc": "An event of the app host's records, or an app's own (`app_events`): Event's fields, its time as the log stored it (ISO text) -- what the app host hands its apps -- and nothing read of it (no parts, cuts nor reading).",
+   "fields": [
+    {
+     "name": "row",
+     "type": "integer"
+    },
+    {
+     "name": "type",
+     "type": "string"
+    },
+    {
+     "name": "at",
+     "type": {
+      "optional": "string"
+     },
+     "doc": "when it was stored, as the log keeps it: ISO text"
+    },
+    {
+     "name": "agent",
+     "type": {
+      "optional": "AgentId"
+     }
+    },
+    {
+     "name": "text",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "payload",
+     "type": "Json",
+     "default": null
+    },
+    {
+     "name": "properties",
+     "type": {
+      "map": "Json"
+     },
+     "default": {},
+     "doc": "kept beside it by ag: its channel, an app's own, ..."
+    },
+    {
+     "name": "parts",
+     "type": {
+      "list": "Part"
+     },
+     "default": [],
+     "doc": "a conversation's event as its harness's rules read it (the view's parts.py `parts`): each {kind: text, thinking, call, result or note, ...}; none for a record, or where not read (`app_events`)"
+    },
+    {
+     "name": "cut",
+     "type": {
+      "list": "Cut"
+     },
+     "default": [],
+     "doc": "where `events` cut its bodies to a preview: fetched whole by `event_body`"
+    },
+    {
+     "name": "reading",
+     "type": "Reading",
+     "default": {},
+     "doc": "what the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's {ags, changed, trees} (readings.py's touch_reading); {} for none"
+    }
+   ]
   }
  },
  "calls": {
@@ -1536,7 +5168,12 @@
      "keyword": true
     }
    ],
-   "returns": "object"
+   "returns": {
+    "either": [
+     "AgentDetail",
+     "Failed"
+    ]
+   }
   },
   "harnesses": {
    "group": "agents",
@@ -1555,7 +5192,7 @@
      "type": "string"
     }
    ],
-   "returns": "object"
+   "returns": "Models"
   },
   "open_terminal": {
    "group": "terminal",
@@ -1652,7 +5289,7 @@
      "keyword": true
     }
    ],
-   "returns": "object"
+   "returns": "GroupNamed"
   },
   "rename_group": {
    "group": "organization",
@@ -1683,7 +5320,7 @@
      "type": "string"
     }
    ],
-   "returns": "object"
+   "returns": "Regrouped"
   },
   "split_group": {
    "group": "organization",
@@ -1712,7 +5349,7 @@
      "keyword": true
     }
    ],
-   "returns": "object"
+   "returns": "Regrouped"
   },
   "move": {
    "group": "organization",
@@ -1737,7 +5374,7 @@
      "keyword": true
     }
    ],
-   "returns": "object"
+   "returns": "Moved"
   },
   "set_scope": {
    "group": "organization",
@@ -1903,7 +5540,7 @@
      "keyword": true
     }
    ],
-   "returns": "any"
+   "returns": "Json"
   },
   "event": {
    "group": "history",
@@ -1947,7 +5584,12 @@
      "keyword": true
     }
    ],
-   "returns": "object"
+   "returns": {
+    "either": [
+     "Transcript",
+     "Failed"
+    ]
+   }
   },
   "read": {
    "group": "history",
@@ -1963,7 +5605,12 @@
      "keyword": true
     }
    ],
-   "returns": "object"
+   "returns": {
+    "either": [
+     "ReadItems",
+     "Failed"
+    ]
+   }
   },
   "group_events": {
    "group": "history",
@@ -2000,7 +5647,12 @@
      "keyword": true
     }
    ],
-   "returns": "object"
+   "returns": {
+    "either": [
+     "GroupEvents",
+     "Failed"
+    ]
+   }
   },
   "tasks": {
    "group": "history",
@@ -2019,7 +5671,12 @@
      "keyword": true
     }
    ],
-   "returns": "object"
+   "returns": {
+    "either": [
+     "GroupTasks",
+     "Failed"
+    ]
+   }
   },
   "find": {
    "group": "history",
@@ -2054,7 +5711,12 @@
      "keyword": true
     }
    ],
-   "returns": "object"
+   "returns": {
+    "either": [
+     "Found",
+     "Failed"
+    ]
+   }
   },
   "picked_events": {
    "group": "history",
@@ -2071,7 +5733,12 @@
      }
     }
    ],
-   "returns": "object"
+   "returns": {
+    "either": [
+     "Picked",
+     "Failed"
+    ]
+   }
   },
   "image": {
    "group": "history",
@@ -2112,7 +5779,7 @@
      "keyword": true
     }
    ],
-   "returns": "object"
+   "returns": "PolicyAnswer"
   },
   "complete": {
    "group": "history",
@@ -2184,7 +5851,7 @@
      "keyword": true
     }
    ],
-   "returns": "object"
+   "returns": "Saving"
   },
   "app_events": {
    "group": "app_events",
@@ -2244,14 +5911,14 @@
     }
    ],
    "returns": {
-    "list": "Event"
+    "list": "AppEvent"
    }
   },
   "config": {
    "group": "settings",
    "doc": "ag's settings (its config.toml): the model its policies call, its policies, its pollers.",
    "params": [],
-   "returns": "object"
+   "returns": "Config"
   },
   "set_model": {
    "group": "settings",
@@ -2315,7 +5982,7 @@
      "keyword": true
     }
    ],
-   "returns": "object"
+   "returns": "Config"
   },
   "save_config": {
    "group": "settings",
@@ -2330,7 +5997,7 @@
      "type": "string"
     }
    ],
-   "returns": "object"
+   "returns": "Config"
   },
   "whoami": {
    "group": "settings",
@@ -2412,7 +6079,12 @@
      "type": "object"
     }
    ],
-   "returns": "object"
+   "returns": {
+    "either": [
+     "ActorShown",
+     "ActorsAnswer"
+    ]
+   }
   },
   "home_records": {
    "group": "agents",
@@ -2431,7 +6103,7 @@
     }
    ],
    "returns": {
-    "list": "object"
+    "list": "AgentRecord"
    }
   },
   "put_away": {
@@ -2460,7 +6132,7 @@
      "type": "AgentId"
     }
    ],
-   "returns": "object"
+   "returns": "SessionRow"
   },
   "sessions": {
    "group": "agents",
@@ -2468,7 +6140,7 @@
    "doc": "Every session started from the platform, newest first, as its table has it (sessions.py's `list`).",
    "params": [],
    "returns": {
-    "list": "object"
+    "list": "SessionRow"
    }
   },
   "output_after": {
@@ -2517,7 +6189,7 @@
      "type": "string"
     }
    ],
-   "returns": "object"
+   "returns": "MergePlan"
   },
   "move_plan": {
    "group": "organization",
@@ -2543,7 +6215,7 @@
      "keyword": true
     }
    ],
-   "returns": "object"
+   "returns": "MovePlan"
   },
   "agent_history": {
    "group": "history",
@@ -2571,7 +6243,12 @@
      "keyword": true
     }
    ],
-   "returns": "object"
+   "returns": {
+    "either": [
+     "AgentHistory",
+     "Failed"
+    ]
+   }
   },
   "event_parts": {
    "group": "history",
@@ -2588,7 +6265,12 @@
      "keyword": true
     }
    ],
-   "returns": "object"
+   "returns": {
+    "either": [
+     "EventInParts",
+     "Failed"
+    ]
+   }
   },
   "job": {
    "group": "history",
@@ -2606,7 +6288,7 @@
      "keyword": true
     }
    ],
-   "returns": "object"
+   "returns": "JobNow"
   },
   "read_by_kind": {
    "group": "history",
@@ -2623,7 +6305,12 @@
      "keyword": true
     }
    ],
-   "returns": "object"
+   "returns": {
+    "either": [
+     "ReadByKind",
+     "Failed"
+    ]
+   }
   },
   "stop_job": {
    "group": "history",
@@ -2654,7 +6341,7 @@
     }
    ],
    "returns": {
-    "list": "object"
+    "list": "StoredEvent"
    }
   },
   "group_names": {
@@ -2731,7 +6418,7 @@
    ],
    "returns": {
     "map": {
-     "list": "object"
+     "list": "Writer"
     }
    }
   },
@@ -2748,7 +6435,7 @@
      "default": []
     }
    ],
-   "returns": "object"
+   "returns": "HomeRead"
   },
   "listening": {
    "group": "lifecycle",
@@ -2806,7 +6493,7 @@
     }
    ],
    "returns": {
-    "optional": "object"
+    "optional": "Snapshot"
    }
   },
   "start_options": {
@@ -2814,7 +6501,7 @@
    "transitional": "stage 6",
    "doc": "What a new agent can start with: permission modes, terminals, harnesses",
    "params": [],
-   "returns": "object"
+   "returns": "StartOptions"
   },
   "start_watching": {
    "group": "lifecycle",

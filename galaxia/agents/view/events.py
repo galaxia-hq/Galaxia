@@ -43,7 +43,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Kind
 from galaxia.agents.model.errors import Invalid, NotFound
-from galaxia.agents.model.types import Event, EventPage
+from galaxia.agents.model.types import AppEvent, Event, EventPage
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, log as agent_log
 from galaxia.agents.view import parts as view_parts, reads as view_reads
@@ -504,9 +504,10 @@ def _marks(values) -> str:
 
 def app_events(group: str, types: Sequence[str], after: int = 0, agent: Optional[str] = None,
                agents: Optional[Sequence[str]] = None, properties: Optional[Dict[str, str]] = None,
-               limit: Optional[int] = None) -> List[Event]:
+               limit: Optional[int] = None) -> List[AppEvent]:
     """The group's database's events (store.py's: in the home's one database, every group's) of `types`, each with
-    every property ag keeps beside it. A property `properties` names that the database keeps for no event: none."""
+    every property ag keeps beside it, its time as stored (AppEvent). A property `properties` names that the database
+    keeps for no event: none."""
     wanted = dict(properties or {})
     if any(not PROPERTY.fullmatch(str(name)) for name in wanted):
         raise Invalid(f"not a property's name: {', '.join(sorted(str(n) for n in wanted))}")
@@ -547,7 +548,7 @@ def app_events(group: str, types: Sequence[str], after: int = 0, agent: Optional
         except (TypeError, ValueError):
             payload = None
         beside = {c[2:]: r[c] for c in kept if r[c] is not None}
-        out.append(Event(row=r["row_id"], type=names[r["event_type_id"]], at=r["inserted_at"],
+        out.append(AppEvent(row=r["row_id"], type=names[r["event_type_id"]], at=r["inserted_at"],
                          agent=beside.get("channel"), text=r["text"], payload=payload, properties=beside))
     return out
 

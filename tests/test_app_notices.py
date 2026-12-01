@@ -265,7 +265,8 @@ class HostTest(HostBase):
         conn = sqlite3.connect(f"file:{platform_home.db_path('g')}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
         try:
-            return views_home.open_notices(view_agents.app_records(conn, None, views_home.NOTICE_RECORDS))
+            return views_home.open_notices([r.wire() for r in view_agents.app_records(conn, None,
+                                                                                    views_home.NOTICE_RECORDS)])
         finally:
             conn.close()
 

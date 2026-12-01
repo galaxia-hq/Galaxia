@@ -1,8 +1,9 @@
 """galaxia.agents.api, described as data (galaxia/agents/api/data/agent_api.json, definition.py): the data well formed, every
-type it names described; what is generated of it (calls.py) current; what is written by hand -- LocalAgentAPI's calls,
-types.py's and ports.py's types, errors.py's errors, the services' interfaces -- what the data says; the calls
-the ones DESIGN.md's tables name, no more, no fewer. And its types turn into JSON and back unchanged (as they go over
-the agent layer's socket), its errors too."""
+type it names described; what is generated of it (calls.py, types.py) current; what is written by hand -- LocalAgentAPI's
+calls, the model's types.py's and ports.py's types, errors.py's errors, the services' interfaces -- what the data says;
+the calls the ones DESIGN.md's tables name, no more, no fewer. And its types turn into JSON and back unchanged (as they
+go over the agent layer's socket), its errors too; and every read's answer, on a home of recorded sessions, is what the
+data says it answers (definition.check: AnswersTest)."""
 
 import collections.abc
 import dataclasses
@@ -39,7 +40,29 @@ def _design() -> str:
 
 
 def _plain(expr):
-    return definition.plain_expression(expr, DATA["types"])
+    return _loose(definition.plain_expression(expr, DATA["types"]))
+
+
+#: The data's dict records, and the aliases the api's types.py makes: generated (generate.py), each a JSON object (or
+#: value) at run time -- held to the data by `--check`, and to what the calls answer by AnswersTest.
+DICT_RECORDS = {n for n, k in DATA["types"].items() if k.get("dict")}
+
+
+def _loose(expr):
+    """An expression with each dict record as the JSON object it is ("object"), as Python code that says Dict[str, Any]
+    of one says it -- and a map of any value, or one of several dict records, the same."""
+    if isinstance(expr, str):
+        return "object" if expr in DICT_RECORDS else expr
+    if "either" in expr:
+        made = [_loose(e) for e in expr["either"]]
+        return "object" if all(m == "object" for m in made) else {"either": made}
+    out = {k: ([_loose(e) for e in v] if isinstance(v, list) else _loose(v)) for k, v in expr.items()}
+    return "object" if out == {"map": "any"} else out
+
+
+def _said(kind):
+    """A Python annotation's expression, as `_plain` makes the data's."""
+    return _loose(definition.expression(kind))
 
 
 def _expressions(expr):
@@ -158,7 +181,31 @@ class DataTest(unittest.TestCase):
     def test_calls_py_is_what_the_data_makes(self):
         with open(generate.OUT, encoding="utf-8") as fh:
             self.assertEqual(fh.read(), generate.made(), "stale: python -m galaxia.agents.api.generate")
+        with open(generate.TYPES_OUT, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), generate.types_made(), "stale: python -m galaxia.agents.api.generate")
         self.assertEqual(generate.main(["--check"]), 0)
+
+    def test_the_dict_records_are_the_data_s(self):
+        """Each dict record a TypedDict of the api's types.py: its keys the record's fields, in order, those that may be
+        left out not required; each alias the api's types.py makes, what it names."""
+        from galaxia.agents.api import types as made
+        for name in sorted(DICT_RECORDS):
+            with self.subTest(name):
+                kind = getattr(made, name)
+                described = DATA["types"][name]["fields"]
+                self.assertTrue(definition._is_typeddict(kind))
+                self.assertEqual(list(typing.get_type_hints(kind)), [f["name"] for f in described])
+                self.assertEqual(set(kind.__optional_keys__), {f["name"] for f in described if f.get("optional")})
+        for name, described in DATA["types"].items():
+            if "alias" in described and name not in ("AgentId", "Version"):
+                self.assertEqual(definition.expression(getattr(made, name)), described["alias"], name)
+
+    def test_only_a_dict_record_has_fields_left_out_or_others(self):
+        for name, described in DATA["types"].items():
+            if not described.get("dict"):
+                self.assertNotIn("extra", described, name)
+                for f in described.get("fields", []):
+                    self.assertNotIn("optional", f, f"{name}.{f['name']}")
 
 
 class HeldToTheDataTest(unittest.TestCase):
@@ -175,12 +222,12 @@ class HeldToTheDataTest(unittest.TestCase):
             if "default" in d:
                 given = list(p.default) if isinstance(p.default, tuple) else p.default
                 self.assertEqual(t.plain(given), d["default"], at)
-            self.assertEqual(definition.expression(hints[p.name]), _plain(d["type"]), at)
+            self.assertEqual(_said(hints[p.name]), _plain(d["type"]), at)
         answer = hints.get("return", type(None))
         if call.get("feed"):
             self.assertIs(typing.get_origin(answer), collections.abc.Iterator, f"{where}: a feed")
             answer = typing.get_args(answer)[0]
-        self.assertEqual(definition.expression(answer), _plain(call.get("returns", "null")), f"{where}: its answer")
+        self.assertEqual(_said(answer), _plain(call.get("returns", "null")), f"{where}: its answer")
 
     def test_what_is_served_is_local_api_s_calls_as_the_data_declares_them(self):
         from galaxia.agents.api.local import LocalAgentAPI
@@ -222,8 +269,11 @@ class HeldToTheDataTest(unittest.TestCase):
                    and (dataclasses.is_dataclass(kind) or issubclass(kind, enum.Enum))}
         unions = {"GroupChange": ports.GroupChange}
         aliases = {"AgentId": t.AgentId, "Version": t.Version}
-        self.assertEqual(set(DATA["types"]), set(written) | set(unions) | set(aliases))
+        generated = DICT_RECORDS | {n for n, k in DATA["types"].items() if "alias" in k and n not in aliases}
+        self.assertEqual(set(DATA["types"]), set(written) | set(unions) | set(aliases) | generated)
         for name, described in DATA["types"].items():
+            if name in generated:                         # (the api's types.py: generate.py's, `--check`ed)
+                continue
             with self.subTest(name):
                 if "alias" in described:
                     self.assertEqual(definition.expression(aliases[name]), described["alias"])
@@ -237,7 +287,7 @@ class HeldToTheDataTest(unittest.TestCase):
                     fields = dataclasses.fields(kind)
                     self.assertEqual([f.name for f in fields], [f["name"] for f in described["fields"]])
                     for f, d in zip(fields, described["fields"]):
-                        self.assertEqual(definition.expression(hints[f.name]), _plain(d["type"]), f.name)
+                        self.assertEqual(_said(hints[f.name]), _plain(d["type"]), f.name)
                         if f.default is not dataclasses.MISSING:
                             self.assertEqual(t.plain(f.default), d.get("default", "(none)"), f.name)
                         elif f.default_factory is not dataclasses.MISSING:
@@ -303,6 +353,94 @@ class CallsTest(unittest.TestCase):
         self.assertEqual(named - loopback.CALLS, set(), "named in DESIGN.md's boundary, answered by no call")
         self.assertEqual(gone & loopback.CALLS, set(), "gone, says DESIGN.md's boundary, but still a call")
         self.assertEqual(loopback.CALLS, {n for n, c in DATA["calls"].items() if c.get("served", True)})
+
+
+class CheckTest(unittest.TestCase):
+    """definition.check: what a JSON value has that a type expression does not say."""
+
+    def test_a_record_s_fields_are_there_but_those_left_out_and_none_besides(self):
+        good = {"channel": "a", "harness": None}
+        self.assertEqual(definition.check({"text": "x", "by": None}, "Name"), [])
+        self.assertEqual(definition.check({"text": "x"}, "Name"), ["$: no by (Name)"])
+        self.assertEqual(definition.check({"text": "x", "by": "u", "and": 1}, "Name"), ["$: ['and'] not of Name"])
+        self.assertEqual(definition.check({"pid": 3, "by": None}, "Holder"), [])          # (`platform` left out)
+        self.assertEqual(definition.check({"pid": 3, "by": None, "platform": None}, "Holder"),
+                         ["$.platform: NoneType, not boolean"])
+        self.assertTrue(definition.check(good, "AgentRecord"))
+
+    def test_kinds_lists_maps_and_eithers(self):
+        self.assertEqual(definition.check(True, "integer"), ["$: bool, not integer"])
+        self.assertEqual(definition.check(1, "number"), [])
+        self.assertEqual(definition.check([1, "x"], {"list": "integer"}), ["$[1]: str, not integer"])
+        self.assertEqual(definition.check({"a": [1]}, {"map": {"list": "integer"}}), [])
+        self.assertEqual(definition.check({"error": "no database"}, {"either": ["Transcript", "Failed"]}), [])
+        self.assertEqual(definition.check("x", {"optional": "StatusCode"}), ["$: 'x', not one of StatusCode"])
+
+
+class AnswersTest(unittest.TestCase):
+    """Every read of AgentAPI, on a home of two recorded sessions (application_layer/testing/home.py's, the browser
+    tests'), answers what the data says it answers -- as the wire carries it (definition.check of `plain` of it)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+        from ag.ag_harness.store import paths as ag_paths
+        from application_layer.testing import home as homes
+        from galaxia.core import home as paths
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.saved = ag_paths.TRACE_DIR, ag_paths.AG_HOME, paths.GALAXIA
+        homes.build(os.path.join(cls.tmp.name, "home"))
+        from galaxia.agents.api import local
+        cls.api = local.build(False)
+
+    @classmethod
+    def tearDownClass(cls):
+        from ag.ag_harness import home as ag_home
+        from ag.ag_harness.store import paths as ag_paths
+        from galaxia.core import home as paths
+        ag_paths.TRACE_DIR, ag_paths.AG_HOME = cls.saved[:2]
+        paths.point_at(cls.saved[2])
+        ag_home._HOMES.clear()
+        cls.tmp.cleanup()
+
+    def assertAnswers(self, call, *args, **kwargs):
+        got = t.plain(getattr(self.api, call)(*args, **kwargs))
+        said = DATA["calls"][call].get("returns", "null")
+        self.assertEqual(definition.check(json.loads(json.dumps(got)), said), [], call)
+        return got
+
+    def test_every_read_answers_its_declared_type(self):
+        for call in ("harnesses", "start_options", "config", "group_names", "scopes", "sessions"):
+            self.assertAnswers(call)
+        home = self.assertAnswers("home_agents", app_record_types=["app_opened", "app_attached"])
+        agents = [(g["name"], a["channel"]) for g in home["gatherers"] for a in g["agents"]]
+        self.assertTrue(agents)
+        for group in {g for g, _ in agents}:
+            self.assertAnswers("home_records", group, [a for g, a in agents if g == group])
+            self.assertAnswers("group_events", group)
+            self.assertAnswers("tasks", group)
+            self.assertAnswers("find", group, "the")
+            self.assertAnswers("app_events", group, ["app_opened"])
+        for group, agent in agents:
+            self.assertAnswers("agent_now", agent, group=group)
+            detail = self.assertAnswers("detail", agent, group=group)
+            page = self.assertAnswers("events", agent, group=group, after=0, limit=200, cwd="/tmp")
+            self.assertAnswers("transcript", agent, group=group)
+            self.assertAnswers("agent_history", agent, 0, group=group)
+            rows = [e["row"] for e in page["events"]][:10]
+            self.assertAnswers("stored_events", group, rows)
+            self.assertAnswers("picked_events", group, rows)
+            for row in rows[:5]:
+                self.assertAnswers("event_parts", row, group=group)
+            for e in page["events"]:
+                for c in e["cut"][:1]:
+                    self.assertAnswers("event_body", agent, e["row"], c["path"], group=group)
+            for r in detail["reads"][-1:]:
+                self.assertAnswers("read", r["read_id"], group=group)
+                self.assertAnswers("read_by_kind", r["read_id"], group=group)
+        self.assertAnswers("writers", ["/tmp"], 0.0)
+        self.assertAnswers("snapshot", app_record_types=["app_opened"])
+        self.assertAnswers("detail", "nobody", group="no-such-group")
 
 
 if __name__ == "__main__":

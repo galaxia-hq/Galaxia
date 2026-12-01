@@ -200,15 +200,20 @@ class HookRefusalTest(unittest.TestCase):
 
 class ChattableTest(unittest.TestCase):
     def test_the_rule(self):
+        from galaxia.agents.store.home_reads import AgentRead, HolderRead
+        from galaxia.agents.view.records import Entry
+
+        def chattable(**read):
+            return view_status.chattable(Entry(read=AgentRead(channel="c", **read)))
         base = {"harness": "claude", "cwd": "/w"}
-        self.assertTrue(view_status.chattable(base))
-        self.assertTrue(view_status.chattable({**base, "alive": False}))
-        self.assertFalse(view_status.chattable({**base, "alive": True}))                            # its last call's process runs
-        self.assertFalse(view_status.chattable({**base, "holder": {"pid": 9}}))
-        self.assertTrue(view_status.chattable({**base, "holder": {"pid": 9, "platform": True}}))  # the platform's own
-        self.assertTrue(view_status.chattable({**base, "harness": "codex"}))                        # codex too
-        self.assertFalse(view_status.chattable({**base, "harness": "pi"}))
-        self.assertFalse(view_status.chattable({"harness": "claude"}))                              # nowhere to resume it
+        self.assertTrue(chattable(**base))
+        self.assertTrue(chattable(**base, alive=False))
+        self.assertFalse(chattable(**base, alive=True))                                       # its last call's process runs
+        self.assertFalse(chattable(**base, holder=HolderRead(pid=9, by=None)))
+        self.assertTrue(chattable(**base, holder=HolderRead(pid=9, by=None, platform=True)))  # the platform's own
+        self.assertTrue(chattable(**{**base, "harness": "codex"}))                            # codex too
+        self.assertFalse(chattable(**{**base, "harness": "pi"}))
+        self.assertFalse(chattable(harness="claude"))                                          # nowhere to resume it
 
 
 class AdoptTest(SessionsBase):

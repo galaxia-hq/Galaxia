@@ -1307,11 +1307,13 @@ def listed(last, over, row, said_at=None, alive=None, since=None, now=1000.0):
                     None if over else {"kind": "turn", "harness": "claude"})]
     if said_at is not None:
         events.append(event("user_message", 3, said_at, "c", text="and then"))
-    a = {"channel": "c", "harness": "claude", "building": False, "alive": alive, "since": since,
-         "session": {"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "claude", "pid": None,
-                     "created_at": "2026-10-24T00:00:00+00:00", "status": "stopped", "kept": 0, **row}}
-    view_status.with_state(a, reducer.step_all(None, events), now, lambda: None, listed_of(a["session"]))
-    return a["status"], a["running"], a["turn_over"]
+    from galaxia.agents.store.home_reads import AgentRead
+    from galaxia.agents.view.records import Entry
+    a = Entry(read=AgentRead(channel="c", harness="claude", alive=alive, since=since),
+              session={"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "claude", "pid": None,
+                       "created_at": "2026-10-24T00:00:00+00:00", "status": "stopped", "kept": 0, **row})
+    view_status.with_state(a, reducer.step_all(None, events), now, lambda: None, listed_of(a.session))
+    return a.status, a.running, a.turn_over
 
 
 class EndedTest(SessionsBase):

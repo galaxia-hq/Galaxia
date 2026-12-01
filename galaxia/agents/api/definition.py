@@ -22,7 +22,13 @@ A type is named by an expression:
 
     "string" "integer" "number" "boolean" "null" "any" "bytes" (base64 text in JSON) "object" (a JSON object of the
     shape its doc says), or a type of `types` by its name (an alias, an enum, a record, a union of records)
-    {"list": T}  {"tuple": [T, ...]}  {"map": T} (keys text)  {"optional": T}
+    {"list": T}  {"tuple": [T, ...]}  {"map": T} (keys text)  {"optional": T} (T, or null)
+    {"either": [T, ...]} (one of them, told apart by its shape: a read's answer, or its Failed)
+
+A record is a dataclass (an object of its fields, made a value of its class each side), or -- `"dict": true` -- a JSON
+object read as the object it is (a dict in Python: a TypedDict, generated into types.py; generate.py), whose fields
+marked `"optional": true` may be left out (never null, unless their type says so). A dict record's fields are in the
+order its answer gives them; its `extra`, the type of any other key it may have (an older form's, named by an app).
 
     Param, Call, REQUIRED    a call's parameters and answer as Python takes them (calls.py's tables): each
                              parameter's name, Python type, default (REQUIRED: none) and whether it is named alone
@@ -35,6 +41,8 @@ A type is named by an expression:
                              "integer")
     plain_expression(expr, types)   an expression with each alias (AgentId, Version) made what it names, and a
                              union of records spelled out, as `expression` says them
+    check(value, expr)       what a JSON value (as the wire carries it) has that `expr` does not say: [] for none -- a
+                             record's every field there but those that may be left out, no field it does not name
 """
 
 import collections.abc
@@ -123,6 +131,8 @@ def python(expr: Any, where: str = "answer") -> str:
         return f"Tuple[{', '.join(python(e, where) for e in expr['tuple'])}]"
     if "map" in expr:
         return f"Dict[str, {python(expr['map'], where)}]"
+    if "either" in expr:
+        return f"Union[{', '.join(python(e, where) for e in expr['either'])}]"
     raise ValueError(f"not a type expression: {expr!r}")
 
 
@@ -137,6 +147,8 @@ def expression(kind: Any) -> Any:
         inner = [a for a in args if a is not type(None)]
         if len(inner) == 1 and len(args) == 2:
             return {"optional": expression(inner[0])}
+        if all(_is_typeddict(a) for a in inner):            # told apart by their shapes: a dict record's `either`
+            return {"either": [expression(a) for a in inner]}
         return {"union": [expression(a) for a in inner]}
     if origin in (list, collections.abc.Sequence, collections.abc.Iterator):
         return {"list": expression(args[0]) if args else "any"}
@@ -146,9 +158,20 @@ def expression(kind: Any) -> Any:
         return {"tuple": [expression(a) for a in args]}
     if origin in (dict, collections.abc.Mapping):
         return "object" if not args or args[1] is typing.Any else {"map": expression(args[1])}
-    if isinstance(kind, type) and (dataclasses.is_dataclass(kind) or issubclass(kind, enum.Enum)):
+    if isinstance(kind, type) and (dataclasses.is_dataclass(kind) or issubclass(kind, enum.Enum)
+                                   or _is_typeddict(kind)):
         return kind.__name__
     raise ValueError(f"no type expression of {kind!r}")
+
+
+def _is_typeddict(kind: Any) -> bool:
+    try:
+        import typing_extensions
+        if typing_extensions.is_typeddict(kind):
+            return True
+    except ImportError:
+        pass
+    return typing.is_typeddict(kind)
 
 
 def plain_expression(expr: Any, types: Dict[str, Any]) -> Any:
@@ -163,3 +186,97 @@ def plain_expression(expr: Any, types: Dict[str, Any]) -> Any:
         return expr
     return {key: ([plain_expression(e, types) for e in value] if isinstance(value, list)
                   else plain_expression(value, types)) for key, value in expr.items()}
+
+
+_JSON = {"string": (str,), "integer": (int,), "number": (int, float), "boolean": (bool,), "bytes": (str,),
+         "object": (dict,)}
+
+
+def check(value: Any, expr: Any, path: str = "", types: Any = None) -> list:
+    """What `value` -- a JSON value, as the wire carries it -- has that `expr` does not say (module doc): each as
+    "<path>: <what>"; [] for none."""
+    types = load()["types"] if types is None else types
+    out: list = []
+    _check(value, expr, path or "$", types, out)
+    return out
+
+
+def _check(value: Any, expr: Any, path: str, types: Any, out: list) -> None:
+    if isinstance(expr, str):
+        if expr == "any":
+            return
+        if expr == "null":
+            if value is not None:
+                out.append(f"{path}: {type(value).__name__}, not null")
+            return
+        if expr in _JSON:
+            if isinstance(value, bool) and expr != "boolean" or not isinstance(value, _JSON[expr]):
+                out.append(f"{path}: {type(value).__name__}, not {expr}")
+            return
+        known = types.get(expr)
+        if known is None:
+            out.append(f"{path}: no type {expr}")
+        elif "alias" in known:
+            _check(value, known["alias"], path, types, out)
+        elif "enum" in known:
+            if value not in [v["value"] for v in known["enum"]]:
+                out.append(f"{path}: {value!r}, not one of {expr}")
+        elif "union" in known:
+            tag = value.get("tag") if isinstance(value, dict) else None
+            member = next((m for m in known["union"] if types[m].get("tag") == tag), None)
+            if member is None:
+                out.append(f"{path}: tag {tag!r}, none of {expr}'s")
+            else:
+                _check(value, member, path, types, out)
+        else:
+            if not isinstance(value, dict):
+                out.append(f"{path}: {type(value).__name__}, not {expr}")
+                return
+            fields = {f["name"]: f for f in known["fields"]}
+            for name, f in fields.items():
+                if name in value:
+                    _check(value[name], f["type"], f"{path}.{name}", types, out)
+                elif not f.get("optional"):
+                    out.append(f"{path}: no {name} ({expr})")
+            extra = set(value) - set(fields) - ({"tag"} if known.get("tag") else set())
+            if extra and "extra" in known:
+                for k in sorted(extra):
+                    _check(value[k], known["extra"], f"{path}.{k}", types, out)
+            elif extra:
+                out.append(f"{path}: {sorted(extra)} not of {expr}")
+        return
+    if "optional" in expr:
+        if value is not None:
+            _check(value, expr["optional"], path, types, out)
+        return
+    if "either" in expr:
+        tried = []
+        for e in expr["either"]:
+            got: list = []
+            _check(value, e, path, types, got)
+            if not got:
+                return
+            tried.append(got)
+        out.extend(min(tried, key=len))
+        return
+    if "list" in expr or "tuple" in expr:
+        if not isinstance(value, list):
+            out.append(f"{path}: {type(value).__name__}, not a list")
+            return
+        if "list" in expr:
+            for n, v in enumerate(value):
+                _check(v, expr["list"], f"{path}[{n}]", types, out)
+        elif len(value) != len(expr["tuple"]):
+            out.append(f"{path}: {len(value)} items, not {len(expr['tuple'])}")
+        else:
+            for n, (v, e) in enumerate(zip(value, expr["tuple"])):
+                _check(v, e, f"{path}[{n}]", types, out)
+        return
+    if "map" in expr:
+        if not isinstance(value, dict):
+            out.append(f"{path}: {type(value).__name__}, not a map")
+            return
+        for k, v in value.items():
+            _check(v, expr["map"], f"{path}[{k!r}]", types, out)
+        return
+    out.append(f"{path}: not a type expression: {expr!r}")

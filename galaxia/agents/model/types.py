@@ -9,7 +9,8 @@ Scope, Covering; plain.py's Base, plain, typed).
     Harness        a harness an agent can run on here
     StartSpec      how to start an agent, with its Contributions
     Change         one change in the `changes` feed
-    Event          one event of ag's log; Cut, where `events` cut one of its bodies
+    Event          one event of ag's log; Cut, where `events` cut one of its bodies; AppEvent, one of the app host's or
+                   an app's (`app_events`), its time as stored
     EventPage      a page of an agent's events, from a cursor; Withdrawn, Read: what ag keeps beside them
     AgentNow       what is the agent's now and not an event, as the home lists it; AgentTerminal, what its terminal
                    shows
@@ -257,6 +258,23 @@ class Event(Base):
     parts: List[Dict[str, Any]] = field(default_factory=new_list)  # a conversation's event as its harness's rules read it
     cut: List[Cut] = field(default_factory=new_list)               # where `events` cut its bodies to a preview
     reading: Dict[str, Any] = field(default_factory=new_dict)      # a record's, read with `events`' cwd: a file touch's
+
+
+@dataclass
+class AppEvent(Base):
+    """An event of the app host's records, or an app's own (`app_events`): Event's fields, its time as the log stored
+    it (ISO text, `inserted_at`) -- what the app host hands its apps -- and nothing read of it (no parts, cuts nor
+    reading)."""
+    row: int
+    type: str
+    at: Optional[str]
+    agent: Optional[AgentId]
+    text: Optional[str]
+    payload: Any = None
+    properties: Dict[str, Any] = field(default_factory=new_dict)
+    parts: List[Dict[str, Any]] = field(default_factory=new_list)
+    cut: List[Cut] = field(default_factory=new_list)
+    reading: Dict[str, Any] = field(default_factory=new_dict)
 
 
 @dataclass
