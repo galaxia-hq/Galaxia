@@ -47,6 +47,7 @@ from galaxia.agents.api import Refused, Scope  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.view.agents import session_of  # noqa: E402
 from galaxia.agents.model.agent import Agent, Listed, Running  # noqa: E402
+from galaxia.agents.model.home_agent import HomeAgent, LatestTurn  # noqa: E402
 from test_platform_sessions import FAKE_AG, SessionsBase  # noqa: E402
 import socket_mode  # noqa: E402
 
@@ -212,8 +213,8 @@ class CoordinationBase(SessionsBase):
             self.kept.append((gatherer, channel, events))
 
     def _latest(self, g, channel, cwd=""):
-        return {"turns": 1, "asked": "write the docs", "said": "The docs are written.", "now": None,
-                "changed": ["/w/README.md"]}
+        return LatestTurn(turns=1, asked="write the docs", said="The docs are written.", now=None,
+                          changed=["/w/README.md"])
 
     def messages(self, sid):
         """What the fake agent of the session `sid` was sent."""
@@ -232,12 +233,12 @@ class CoordinationBase(SessionsBase):
 class CoordinationTest(CoordinationBase):
     def test_ids_are_shown_whole_as_codex_actors_started_together_share_their_first_characters(self):
         x, y = "01a180e2-c53a-7d52-bdea-9cbb744b46b6", "01a180e2-c54d-73a3-91f6-6a7567a8d050"     # codex threads, a second apart
-        agents = [{"channel": c, "session": {}, "harness": "codex", "cwd": "/w", "status": status_words.IDLE} for c in (x, y)]
+        agents = [HomeAgent(id=c, harness="codex", cwd="/w", status=status_words.IDLE) for c in (x, y)]
         self.assertEqual([self.coordination.reacher.shown(a)["id"] for a in agents], [x, y])
         self.assertEqual(crew_messages.opened(crew_messages.envelope({"kind": "actor", "id": x, "name": None}, "pong"))["id"], x)
         with self.assertRaisesRegex(crew_reach.CoordinationError, "starts 2 actors' ids"):
             self.coordination.reacher.find("g", x[:8], agents)
-        self.assertEqual(self.coordination.reacher.find("g", x[:13], agents)["channel"],
+        self.assertEqual(self.coordination.reacher.find("g", x[:13], agents).id,
                          x)     # any start that names one is taken
 
     def test_an_actor_lists_the_others_itself_marked(self):
@@ -1044,9 +1045,9 @@ class RealGathererTest(unittest.TestCase):
         made = {"type": "model_call", "payload": {"kind": "turn", "harness": "claude"}}        # (its harness: Claude Code)
         insert(self.home.m, "g", {"channel": "c9"}, [made, user("hello"), said, user("write the docs"), call, said])
         got = REAL_LATEST("g", "c9", "/w")
-        self.assertEqual((got["turns"], got["asked"], got["said"], got["changed"]), (2, "write the docs", "Written.", ["/w/README.md"]))
-        self.assertIsNone(got["now"])
-        self.assertEqual(REAL_LATEST("g", "nobody", "/w"), {"turns": 0})
+        self.assertEqual((got.turns, got.asked, got.said, got.changed), (2, "write the docs", "Written.", ["/w/README.md"]))
+        self.assertIsNone(got.now)
+        self.assertEqual(REAL_LATEST("g", "nobody", "/w"), LatestTurn())
 
 
 if __name__ == "__main__":

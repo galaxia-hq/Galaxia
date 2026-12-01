@@ -41,7 +41,7 @@ from galaxia.agents.model.agent import Agent
 from galaxia.agents.model.types import COORDINATOR, Scope
 from galaxia.agents.store import groups as store_groups, scopes as kept_scopes
 from galaxia.core import home as own
-from galaxia.agents.model.group import ALONE, alone  # noqa: F401 - an agent on its own's group of one
+from galaxia.agents.model.group import ALONE as ALONE, alone  # an agent on its own's group of one
 
 EMPTY = Scope()
 

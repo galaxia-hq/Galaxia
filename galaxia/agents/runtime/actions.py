@@ -28,7 +28,7 @@ import sys
 import threading
 import time
 import uuid
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from galaxia.core.log import writer
 from galaxia.agents.store import groups as store_groups
@@ -57,11 +57,11 @@ def keep(on: bool) -> bool:
     return was
 
 
-def _event(kind: str, **payload) -> dict:
+def _event(kind: str, **payload) -> Dict[str, Any]:
     return {"type": kind, "id": f"{kind}:{uuid.uuid4().hex}", "payload": {"at": time.time(), **payload}}
 
 
-def insert(group: str, events: List[dict]) -> List[Optional[int]]:
+def insert(group: str, events: List[Dict[str, Any]]) -> List[Optional[int]]:
     """`events` put in in one insert, waited for, whether or not a page is served -- each in the channel its own
     `properties` name ({"channel": ...}; none: no channel's), under the group ag runs the group's writes under -> each
     one's row (None: stored already). RuntimeError if ag did not take them, in its words: what keeps state in the
@@ -72,7 +72,7 @@ def insert(group: str, events: List[dict]) -> List[Optional[int]]:
         raise RuntimeError(str(exc)) from None
 
 
-def record(group: Optional[str], channel: Optional[str], events: List[dict], wait: bool = False) -> None:
+def record(group: Optional[str], channel: Optional[str], events: List[Dict[str, Any]], wait: bool = False) -> None:
     """`events` put in the actor's channel, in the background, in their place in the order (`wait`: before returning).
     A new group's, before its first call made its database: tried again, AGAIN_SECONDS apart, for
     NEW_GROUP_SECONDS, while its home is there; any other failure a line in the log."""

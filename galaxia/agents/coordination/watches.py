@@ -28,12 +28,13 @@ them, or ends (`_regrouped`); a coordinator agent's, once the actor leaves its s
 
 import sqlite3
 import time
-from typing import Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from galaxia.agents.coordination import messages as messaging, reach as reaching, scopes
 from galaxia.agents.coordination.scopes import Scopes
 from galaxia.agents.model import status as status_words
 from galaxia.agents.model.agent import Agent
+from galaxia.agents.model.home_agent import HomeAgent, LatestTurn
 from galaxia.agents.model.watch import Watch
 from galaxia.agents.runtime import sessions
 from galaxia.agents.store import agents as kept_agents, groups as store_groups, watches as kept_watches
@@ -57,33 +58,32 @@ def _due(w: Watch) -> Optional[str]:
 class Watches:
     """The watches (module doc)."""
 
-    def __init__(self, reacher, deliver):
+    def __init__(self, reacher: "reaching.Reacher", deliver: Callable[[str, HomeAgent, str], Any]):
         self.reacher, self.deliver = reacher, deliver
 
-    def when(self, actor: str, ref: str, note: str = "") -> dict:
+    def when(self, actor: str, ref: str, note: str = "") -> Dict[str, Any]:
         sc = self.reacher.reach(actor)
         to = self.reacher.target(sc, ref)
-        if to["channel"] == sc.me["channel"]:
+        if to.id == sc.me.id:
             raise reaching.CoordinationError("that is you: your turn is over when you end it")
         note = (note or "").strip()[:NOTE_CHARS]
-        n = kept_watches.add(to.get("group") or sc.g, sc.me["channel"], to["channel"], note,
-                        seen_running=to.get("status") in BUSY)
+        n = kept_watches.add(to.group or sc.g, sc.me.id, to.id, note, seen_running=to.status in BUSY)
         return {"watch": n, "target": self.reacher.shown(to, sc.me), "note": note}
 
-    def watches(self, actor: str) -> dict:
+    def watches(self, actor: str) -> Dict[str, Any]:
         sc = self.reacher.reach(actor)
-        by = {a["channel"]: a for a in sc.agents}
+        by = {a.id: a for a in sc.agents}
         return {"watches": [{"watch": w.id, "note": w.note, "created": w.created,
                              "target": self.reacher.shown(by[w.target], sc.me) if w.target in by else {"id": w.target}}
-                            for w in kept_watches.waiting(sc.me["channel"])]}
+                            for w in kept_watches.waiting(sc.me.id)]}
 
-    def unwatch(self, actor: str, n) -> dict:
+    def unwatch(self, actor: str, n: Any) -> Dict[str, Any]:
         _, me, _ = self.reacher.asker(actor)
         try:
             n = int(n)
         except (TypeError, ValueError):
             raise reaching.CoordinationError("which watch? Its number, as `ag actors watches` lists it") from None
-        if not kept_watches.drop(n, me["channel"]):
+        if not kept_watches.drop(n, me.id):
             raise reaching.CoordinationError(f"you have no watch {n} waiting")
         return {"dropped": n}
 
@@ -95,14 +95,14 @@ class Watches:
             return []
         started = self.reacher.started.list()
         now_as = kept_agents.aliases(r.agent for r in started)       # a codex session: its thread's
-        by_group: Dict[str, Dict[str, dict]] = {}
+        by_group: Dict[str, Dict[str, HomeAgent]] = {}
         for g in {w.group for w in waiting}:
             channels = {now_as.get(w.target, w.target) for w in waiting if w.group == g}
             try:
-                by_group[g] = {a["channel"]: a for a in self.reacher.records.of(g, channels, started)}
+                by_group[g] = {a.id: a for a in self.reacher.records.of(g, channels, started)}
             except sqlite3.Error:                # not read: left as it is, till the next look
                 continue
-        told = []
+        told: List[int] = []
         now_in = store_groups.now()           # the home's one database: where each actor is now (a move between groups)
         watching = {r.agent.id: r.agent for r in started if r.agent.said_role == reaching.COORDINATOR}
         sc = self.reacher.scopes(started) if any(w.watcher in watching for w in waiting) else None
@@ -119,12 +119,12 @@ class Watches:
                 continue
             a = by_group[w.group].get(now_as.get(w.target, w.target))
             due = _due(w)                    # over before, its watcher's box busy then: told now, as it was then
-            busy = a is not None and a.get("status") in BUSY
+            busy = a is not None and a.status in BUSY
             if busy and not w.seen_running and not due:
                 self._mark(w.id, seen_running=True)
             if not due and (busy or (not w.seen_running and now - w.created < WATCH_GRACE)):
                 continue
-            status = due or (a or {}).get("status") or status_words.CLOSED
+            status = due or (a.status if a is not None else None) or status_words.CLOSED
             self._mark(w.id, fired=now, outcome="telling")       # once: a slow message is not sent twice
             try:
                 self._tell(w, a, status)
@@ -178,36 +178,35 @@ class Watches:
             self._mark(w.id, outcome=f"moved, not told: {exc}"[:300])
         return True
 
-    def _watcher(self, w: Watch, g: str) -> dict:
+    def _watcher(self, w: Watch, g: str) -> HomeAgent:
         """The watch's watcher, as an actor of `g`, else as the platform's table has it."""
         rows = self.reacher.started.list()
-        watcher = next((x for x in self.reacher.records.group(g, rows) if x["channel"] == w.watcher), None)
+        watcher = next((x for x in self.reacher.records.group(g, rows) if x.id == w.watcher), None)
         if watcher is None:
             row, _ = kept_agents.named([r.agent for r in rows], w.watcher, start=False)
             if row is None:
                 raise reaching.CoordinationError(f"no actor {w.watcher} to tell")
-            watcher = {"channel": row.id, "session": row.session(), "harness": row.harness}
+            watcher = HomeAgent(id=row.id, agent=row, harness=row.harness)
         return watcher
 
-    def _tell(self, w: Watch, a: Optional[dict], status: Optional[str] = None) -> None:
+    def _tell(self, w: Watch, a: Optional[HomeAgent], status: Optional[str] = None) -> None:
         g = w.group
-        status = status or (a or {}).get("status") or status_words.CLOSED
+        status = status or (a.status if a is not None else None) or status_words.CLOSED
         how = {status_words.IDLE: "its turn is over", status_words.CLOSED: "it is closed", status_words.ERROR: "its turn stopped on an error"}.get(status, status)
-        name = (reaching.name_of(a) or (scopes.COORDINATOR_NAME if self.reacher.is_coordinator(a) else None)) \
-            if a else None
-        target = (a or {}).get("channel") or w.target
-        lines = []
+        name = (a.name or (scopes.COORDINATOR_NAME if a.coordinator else None)) if a is not None else None
+        target = (a.id if a is not None else None) or w.target
+        lines: List[str] = []
         try:
-            got = self.reacher.records.latest(g, target, (a or {}).get("cwd"))
+            got = self.reacher.records.latest(g, target, a.cwd if a is not None else None)
         except Exception:  # noqa: BLE001 - told all the same, without it
-            got = {}
-        if got.get("asked"):
-            lines.append(f"It was asked: {reaching.clip(reaching.unwrapped(got['asked']), reaching.SAID_CHARS)}")
-        if got.get("said"):
-            lines.append(f"It said last: {reaching.clip(got['said'], reaching.SAID_CHARS)}")
+            got = LatestTurn()
+        if got.asked:
+            lines.append(f"It was asked: {reaching.clip(reaching.unwrapped(got.asked), reaching.SAID_CHARS)}")
+        if got.said:
+            lines.append(f"It said last: {reaching.clip(got.said, reaching.SAID_CHARS)}")
         if w.note:
             lines.append(f"Your note: {w.note}")
         self.deliver(g, self._watcher(w, g), messaging.update(w.id, target, name, how, "\n\n".join(lines)))
 
-    def _mark(self, n: int, **values) -> None:
+    def _mark(self, n: int, **values: Any) -> None:
         kept_watches.mark(n, **values)

@@ -101,7 +101,7 @@ def get(name: Optional[str]) -> Optional[Harness]:
     return harness(name)
 
 
-def words(text: str, harness: Optional[str] = None) -> Tuple[Kind, str]:
+def words(text: str, harness: Optional[str] = None) -> Tuple[str, str]:
     """(the Kind, the user's words as they typed them) of a message's text in the user's name, its harness's wrappers
     taken off (Harness.words): `harness`'s, else whichever harness's wrapper it is in (they do not overlap)."""
     h = get(harness)

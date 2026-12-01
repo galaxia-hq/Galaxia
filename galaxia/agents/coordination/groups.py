@@ -52,13 +52,16 @@ for groups, the tasks, the apps' instances -- and whom it tells what it did (`gr
 GroupMerged), the application then bringing its own records along. The changes that need it -- `plan`, `move`,
 `split`, `make`, `merge_plan`, `merge`, `alone` -- are a `Groups`'s, made with the application's side handed in
 (`Groups(application)`); the rest -- `start_alone`, `runs_under`, `settled` -- this module's own."""
+# pyright: standard
+# (strict but here: an app's attachment as a role says it -- its agents' roles given and read (_give_roles,
+# _own_agents, _app_agents) -- held as it is until the user decides where attachments live: DESIGN.md, "Step 20c", phase 4)
 
 import functools
 import json
 import os
 import re
 import secrets
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Set
 
 from galaxia.agents.model import roles
 from galaxia.agents.model.ports import AgentsMoved, Application, AppInstance, GroupMade, GroupMerged
@@ -102,7 +105,7 @@ def _app_agents(group: str) -> Dict[str, List[str]]:
     return out
 
 
-def _members(group: str) -> set:
+def _members(group: str) -> Set[str]:
     conn = store.group_db(group)
     if conn is None:
         return set()
@@ -252,7 +255,7 @@ class Groups:
         self.apps(group, out)
         return sorted(out)
 
-    def _own(self, group: str, items: set, agents: Dict[str, List[str]]) -> set:
+    def _own(self, group: str, items: set, agents: Dict[str, List[str]]) -> Set[str]:
         """What an app's own agent and its instance bring along (module doc): of each agent among `items`, its instance,
         open in `gatherer` (with no apps run here to say, it all the same: `apps` refuses it then) -- of each instance
         among them, its agents."""
@@ -303,7 +306,7 @@ class Groups:
                 out[inst.id] = same[0]
         return out
 
-    def plan(self, group: str, to: str, channels: Iterable[str] = ()) -> dict:
+    def plan(self, group: str, to: str, channels: Iterable[str] = ()) -> Dict[str, Any]:
         """{actors, from, to, before: {group: actors}, after: {group: actors}, apps} -- what `move` would do, nothing
         done."""
         _check(group, to)
@@ -319,7 +322,7 @@ class Groups:
                              if i.id in folds else {})} for i in moved]}
 
     @_whole
-    def move(self, group: str, to: str, channels: Iterable[str] = ()) -> dict:
+    def move(self, group: str, to: str, channels: Iterable[str] = ()) -> Dict[str, Any]:
         """The move done (module doc): {actors, apps, joined, from, to} -- `apps` the instances moved, `joined` those
         closed for `to`'s own one of their app, {id: its id} (`_folds`). GroupError: no such group, or a record ag did
         not take -- nothing of the platform's then changed. Once ag has it, the agent layer's own rows moved (`_rows`),
@@ -354,7 +357,7 @@ class Groups:
                 "from": group, "to": to}
 
     @_whole
-    def split(self, group: str, channels: Iterable[str], title: str, settings: bool = False) -> dict:
+    def split(self, group: str, channels: Iterable[str], title: str, settings: bool = False) -> Dict[str, Any]:
         """The actors `channels` of `gatherer` made a group of their own (module doc): a new group named after `title` --
         its exact name its title, where ag takes another (the application told: GroupMade) -- the rest of their tasks
         with them; `settings`: given `gatherer`'s settings. -> {group, actors, apps, joined, from}. GroupError: a group's
@@ -379,7 +382,7 @@ class Groups:
                 "from": group}
 
     @_whole
-    def make(self, title: str) -> dict:
+    def make(self, title: str) -> Dict[str, Any]:
         """A new group made after what the user called it (the list's folder button): named after `title`, as `split`
         names one (`ag new`, its exact name its title where ag takes another). -> {group, title}. GroupError: no name,
         one with "/", or ag did not make it."""
@@ -405,7 +408,7 @@ class Groups:
         channels = _members(group) | {r.agent.id for r in sessions.stored() if r.agent.group == group}
         return sorted(channels), self.application.app_instances(group)
 
-    def merge_plan(self, group: str, to: str) -> dict:
+    def merge_plan(self, group: str, to: str) -> Dict[str, Any]:
         """What `merge` would do, nothing done, for the page to ask first: {from, to, actors: how many move, before:
         {group: actors}, apps: [{id, app, title, joins?: `to`'s one it is closed for}]}."""
         channels, insts = self._merging(group, to)
@@ -416,7 +419,7 @@ class Groups:
                              if i.id in folds else {})} for i in insts]}
 
     @_whole
-    def merge(self, group: str, to: str) -> dict:
+    def merge(self, group: str, to: str) -> Dict[str, Any]:
         """The group `gatherer` dropped into the group `to`, everything of it going:
 
           - its actors, closed ones too, each a `group` record naming `to`, all in one call to ag;
@@ -455,7 +458,7 @@ class Groups:
                 "joined": {i: there.id for i, there in folds.items()}, "from": group}
 
     @_whole
-    def alone(self, group: str, channel: str) -> dict:
+    def alone(self, group: str, channel: str) -> Dict[str, Any]:
         """The actor `channel` of `gatherer` taken out of every group (module doc), in one call to ag: its `group`
         record, {group: self:<channel>, was, name: "", was_name}; then the apps that go with it -- its task's, and its
         app's own window (`actors`) -- moved there (the host's `regroup`), and the agent layer's own rows of them under

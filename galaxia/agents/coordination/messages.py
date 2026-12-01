@@ -13,7 +13,7 @@ message by its envelope (the same patterns).
 
 import json
 import re
-from typing import Optional
+from typing import Any, Dict, Optional
 
 
 ALIASES = ("gatherer", "gatherer-agent", "coordinator")   # what `send`, `show` and `when` take for a coordinator agent
@@ -35,7 +35,7 @@ UPDATE = re.compile(r'^Update \(you asked with `ag actors when`, watch (\d+)\): 
                     r' is done: ([^\n]*?)\.(?:\s+([\s\S]*))?$')
 
 
-def envelope(sender: dict, text: str) -> str:
+def envelope(sender: Dict[str, Any], text: str) -> str:
     """`text` as the receiver gets it, from `sender`: {"kind": "coordinator", "id": its id, "over": the label of its scope
     (its scope's label; "everything" for all)}, or {"kind": "actor", "id": its id, "name": its name or None}."""
     if sender["kind"] == "coordinator":
@@ -53,7 +53,7 @@ def update(n: int, target: str, name: Optional[str], how: str, text: str) -> str
     return f"{head}\n\n{text.strip()}" if text.strip() else head
 
 
-def opened(text: str) -> Optional[dict]:
+def opened(text: str) -> Optional[Dict[str, Any]]:
     """A message's envelope read back: {"from": "actor", "id", "name", "text"}, or {"from": "coordinator", "id" (its, to
     answer to: None in one from before), "name": None, "over" (its node's label; None in one from before), "text"} --
     or a watch's news, {"from": "update", "id" (the actor watched), "name", "how", "watch", "text"}; None for a message
