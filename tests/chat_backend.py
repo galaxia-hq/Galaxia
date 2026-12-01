@@ -48,14 +48,16 @@ def agent_now(conn, channel: str, session: Optional[dict], at: float, group: str
     from galaxia.agents.state import follow
     state = follow.replayed(conn, [channel], registry.info).get(channel) if conn is not None and agent_log.CHANNEL in \
         agent_log.columns(conn, "events") else None
+    from session_rows import listed
+    row = listed(session) if session else None          # (the runtime's row, as the registry lists it)
     if conn is None:
         a = {"channel": channel, "session": session, "harness": (session or {}).get("harness")}
-        view_status.with_state(a, None, at, lambda: None)
+        view_status.with_state(a, None, at, lambda: None, row)
         return AgentNow.from_record(group, a).to_dict()
     process = view_agents.process_of(conn, channel)
     a = {"channel": channel, "session": session, "harness": agent_records.harness_in(conn, channel),
          "alive": process.get("alive"), "since": process.get("since")}
-    view_status.with_state(a, state, at, lambda: conn)
+    view_status.with_state(a, state, at, lambda: conn, row)
     return AgentNow.from_record(group, a).to_dict()
 
 

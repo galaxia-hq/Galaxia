@@ -25,6 +25,7 @@ from test_platform import HomeBase  # noqa: E402
 import codex_items  # noqa: E402
 from replies import answered, insert, turn  # noqa: E402
 from session_rows import listed, listed_all  # noqa: E402
+from test_state_step import event  # noqa: E402
 
 LINUX = os.path.isdir("/proc/net")
 
@@ -70,9 +71,9 @@ class StatusTest(unittest.TestCase):
     def status(alive, over, ago, now=1_000_000.0):
         """The status of an agent whose turn is `over` or not, its last event `ago` seconds before `now`, whose process
         is `alive` (None: not known)."""
-        events = [{"row": 1, "type": "user_message", "at": now - ago, "agent": "c", "payload": None, "text": "go"}]
+        events = [event("user_message", 1, now - ago, "c", text="go")]
         if over:
-            events.append({"row": 2, "type": "agent_message", "at": now - ago, "agent": "c", "payload": None})
+            events.append(event("agent_message", 2, now - ago, "c"))
         state = reducer.step_all(None, events)
         return reducer.as_read(state, "c", now, None, reducer.Outside(alive=alive))[0].status
 

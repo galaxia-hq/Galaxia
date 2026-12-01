@@ -78,6 +78,7 @@ def now_listed(group: Optional[str] = None) -> Dict[str, Any]:
     words: Dict[str, int] = collections.Counter()
     codes: Dict[str, int] = collections.Counter()
     stored = sessions.stored()
+    by_id = {s.agent.id: s for s in stored}
     merged = home.merged()
     for name in store_groups.group_names() + placement.alone_names():
         if group is not None and name != group:
@@ -92,10 +93,11 @@ def now_listed(group: Optional[str] = None) -> Dict[str, Any]:
                                registry.info)
         for a in agents:
             words[a["status"]] += 1
-            session = a.get("session")
-            got, _ = reducer.as_read(states.get(a["channel"]), a["channel"], now, session,
+            listed = by_id.get(a["channel"]) if a.get("session") is not None else None   # (the row it was read with)
+            held = listed.now if listed is not None else None
+            got, _ = reducer.as_read(states.get(a["channel"]), a["channel"], now, listed,
                                      reducer.Outside(alive=a.get("alive"), since=a.get("since"),
-                                                     queued=bool((session or {}).get("queued"))),
+                                                     queued=bool(held is not None and held.queued)),
                                      info=registry.info)
             codes[got.status.value] += 1
     return {"agents": sum(words.values()), "words": dict(words), "codes": dict(codes), "seconds": time.time() - began}
@@ -146,12 +148,12 @@ def _replayed_to(conn, last_row: int) -> Dict[str, reducer.AgentState]:
     after = 0
     while after < last_row:
         got = tail.events_after(conn, after, follow.BATCH)
-        events = [e for e in got if e["row"] <= last_row]
-        for agent, theirs in follow._by_agent(events).items():
+        events = [e for e in got if e.row is not None and e.row <= last_row]
+        for agent, theirs in follow.by_agent(events).items():
             out[agent] = reducer.step_all(out.get(agent), theirs, registry.info)
         if len(events) < follow.BATCH:
             break
-        after = events[-1]["row"]
+        after = events[-1].row or after
     return out
 
 

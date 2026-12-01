@@ -414,7 +414,7 @@ def with_started(groups: List[dict], started: List[Listed], now: Optional[float]
         if a.get("holder") and paths.runs_under(a["holder"]["pid"], now_held.pid if now_held is not None else None):
             a["holder"]["platform"] = True          # the platform's own agent or terminal (or a process under it)
         a["created"] = min((x for x in (a["created"], agent_log.seconds(s.created_at)) if x), default=None)
-    view_status.with_states(groups, now, reading.follower)
+    view_status.with_states(groups, now, reading.follower, {listed.agent.id: listed for listed in started})
     for g in groups:                  # newest created first, as `_agents` has them
         for a in g["agents"]:
             a["chattable"] = view_status.chattable(a)

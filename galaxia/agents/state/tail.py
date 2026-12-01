@@ -7,17 +7,17 @@ reads ag's tables, each database opened read-only.
     newest_row(conn)           the newest row it holds (0: none)
     events_after(conn, after, limit, channels)
                                its events after row `after`, oldest first, `limit` at most -- of `channels` alone, if
-                               given -- each as `state`'s `step` takes it: {row, type, at, agent, payload, read_id,
-                               answer_id, text, hand_back}
+                               given -- each the model's Event, as `state`'s `step` takes it: its row, type, at, agent,
+                               payload, text, and of its properties `read_id`, `answer_id` and `hand_back` (whether a
+                               user message is a background agent's report) -- NO_PROPERTIES where it has none of them
 
 Only what `step` reads of each is read: the payload of the types whose payload it reads (PAYLOADS), the kind and the
 harness of a model call, the type of an answer's part, a user message's words (clipped) and whether it is a background
 agent's report -- never a tool's output or what was read into a call.
 """
 
-import json
 import sqlite3
-from typing import Any, Dict, List, Optional, Sequence
+from typing import List, Optional, Sequence
 
 from galaxia.core import home as paths
 from galaxia.agents.store import db as store
@@ -26,6 +26,7 @@ from galaxia.agents.store import groups as store_groups
 from galaxia.agents.store import log as agent_log
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 from galaxia.agents.model import event_types
+from galaxia.agents.model.event import NO_PROPERTIES, Event
 
 HOME_SOURCE = ""
 #: The types whose payload `step` reads whole: the records of the hook and of the harness's record, the platform's
@@ -58,7 +59,7 @@ def newest_row(conn: sqlite3.Connection) -> int:
 
 def events_after(conn: sqlite3.Connection, after: int, limit: int,
                  channels: Optional[Sequence[str]] = None, near: bool = False,
-                 upto: Optional[int] = None) -> List[Dict[str, Any]]:
+                 upto: Optional[int] = None) -> List[Event]:
     """The events after row `after`, oldest first, `limit` at most; `channels`: theirs alone, by the channel's index
     (module doc) -- or, `near` (few rows after `after`, of every channel), by the rows' own order from there: the
     channel's index is read whole, every one of its events, whatever `after` is. To row `upto` at most (None: the
@@ -68,7 +69,8 @@ def events_after(conn: sqlite3.Connection, after: int, limit: int,
     cols = agent_log.columns(conn, "events")
     if agent_log.CHANNEL not in cols:
         return []
-    column = lambda name: f"e.{name}" if name in cols else "NULL"      # noqa: E731 - a column an older file lacks
+    def column(name: str) -> str:                                     # a column an older file lacks: NULL
+        return f"e.{name}" if name in cols else "NULL"
     whole = ", ".join(f"'{t}'" for t in PAYLOADS)
     theirs = tuple(channels or ())
     plus = "+" if near else ""
@@ -88,15 +90,8 @@ def events_after(conn: sqlite3.Connection, after: int, limit: int,
         f"FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
         f"WHERE e.row_id > ?{' AND e.row_id <= ?' if upto is not None else ''}{mine} ORDER BY e.row_id LIMIT ?",
         (HAND_BACK, after, *([upto] if upto is not None else []), *theirs, limit)).fetchall()
-    return [{"row": r[0], "type": r[1], "at": agent_log.seconds(r[2]), "agent": r[3], "payload": _payload(r[4]),
-             "text": r[5], "hand_back": bool(r[6]), "read_id": r[7], "answer_id": r[8]} for r in rows]
+    seconds, parsed = agent_log.seconds, agent_log.parsed
+    return [Event(r[0], r[1], seconds(r[2]), r[3], parsed(r[4]), r[5],
+                  NO_PROPERTIES if r[7] is None and r[8] is None and not r[6] else
+                  {"read_id": r[7], "answer_id": r[8], "hand_back": bool(r[6])}) for r in rows]
 
-
-def _payload(raw) -> Optional[dict]:
-    if not raw:
-        return None
-    try:
-        got = json.loads(raw)
-    except ValueError:
-        return None
-    return got if isinstance(got, dict) else None

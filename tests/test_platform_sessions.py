@@ -1300,15 +1300,17 @@ def listed(last, over, row, said_at=None, alive=None, since=None, now=1000.0):
     """The agent `c` as the home lists it (status.py's `with_state`, from the reducer's state): its turn `over` or at
     work since `last` (a message stored then, and its answer or its call), a message stored at `said_at` since, its
     process as the gatherer can tell (`alive`, `since`), and the platform's row of its session (`row`)."""
-    events = [{"row": 1, "type": "user_message", "at": last, "agent": "c", "text": "go"},
-              {"row": 2, "type": "agent_message" if over else "model_call", "at": last, "agent": "c",
-               "payload": None if over else {"kind": "turn", "harness": "claude"}}]
+    from test_state_step import event
+    from session_rows import listed as listed_of
+    events = [event("user_message", 1, last, "c", text="go"),
+              event("agent_message" if over else "model_call", 2, last, "c",
+                    None if over else {"kind": "turn", "harness": "claude"})]
     if said_at is not None:
-        events.append({"row": 3, "type": "user_message", "at": said_at, "agent": "c", "text": "and then"})
+        events.append(event("user_message", 3, said_at, "c", text="and then"))
     a = {"channel": "c", "harness": "claude", "building": False, "alive": alive, "since": since,
          "session": {"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "claude", "pid": None,
                      "created_at": "2026-10-24T00:00:00+00:00", "status": "stopped", "kept": 0, **row}}
-    view_status.with_state(a, reducer.step_all(None, events), now, lambda: None)
+    view_status.with_state(a, reducer.step_all(None, events), now, lambda: None, listed_of(a["session"]))
     return a["status"], a["running"], a["turn_over"]
 
 

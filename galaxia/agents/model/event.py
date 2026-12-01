@@ -5,21 +5,29 @@ agent layer's store reads it (galaxia/agents/store/log.py, the reducer's tail), 
 own shapes (ag_interface's Event, its type by id, and Row: the store translates). Standard library only."""
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional
+from types import MappingProxyType
+from typing import Any, Dict, Mapping, Optional
 
 from .agent import AgentId
 from .plain import new_dict
 
 
-@dataclass(frozen=True)
+#: An event's properties where it carries none (or none a reader asked for): one, never changed, shared.
+NO_PROPERTIES: Mapping[str, Any] = MappingProxyType({})
+
+
+@dataclass(slots=True)
 class Event:
-    row: int                                   # its row in the log
+    """Read, never changed by its readers. Not frozen: a frozen dataclass sets each field by object.__setattr__ as it is
+    made, three times a dict's cost, and a read of the log makes a million (the reducer's replay of a home)."""
+    row: Optional[int]                         # its row in the log (None: an event not of the log -- the clock's tick,
+                                               # a fact a read gives the reducer)
     type: str                                  # its type's name (event_types.py's)
     at: Optional[float]                        # when it was stored (seconds)
     agent: Optional[AgentId]                   # its channel: None, every agent of its group's
     payload: Any = None
     text: Optional[str] = None                 # its readable words, as its writer gave them
-    properties: Dict[str, Any] = field(default_factory=new_dict)   # the rest it carries: cwd, kind, action, read_id, ...
+    properties: Mapping[str, Any] = NO_PROPERTIES   # the rest it carries: cwd, kind, action, read_id, ...
 
 
 @dataclass(frozen=True)

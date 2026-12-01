@@ -9,9 +9,10 @@ answer_given, terminal_input), the runtime's facts (facts.py: session_made, sess
 conversation (every other type) -- and the clock, which comes in as an event too ({"type": "tick", "at": ...}), so a
 deadline is a step like any other. Pure: no I/O, no clock read; the state given is never changed.
 
-An event is a dict: {row, type, at (when ag stored it, in seconds), agent (its channel), payload (what the types this
-reads carry; None for the conversation's), read_id, answer_id, text (a user message's words), hand_back (whether a
-user message is a background agent's report)}. galaxia/agents/state/tail.py reads them so.
+An event is the model's Event: its row, type, at (when ag stored it, in seconds), agent (its channel), payload (what
+the types this reads carry; None for the conversation's), text (a user message's words) and, of its properties,
+`read_id`, `answer_id` and `hand_back` (whether a user message is a background agent's report).
+galaxia/agents/state/tail.py reads them so; the clock's (`tick`) and a read's facts (`row_facts`) are of no row.
 
 What the state remembers between events is its `memory`; what it says -- its status and the rest of ActorState -- is
 worked out from that memory at `now`, the latest time it was told (an event's or a tick's), in this order:
@@ -40,8 +41,9 @@ worked out from that memory at `now`, the latest time it was told (an event's or
 `due` (AgentState's) is the next time the clock alone changes what it says: when to tick it. Statuses that depend on the
 person (Finished, Saved) are the application's, not here.
 
-A read of an agent (`as_read`) adds what the log does not hold, never kept: the runtime's row of its session, given as
-the facts it is written as (`row_facts`) -- the runtime writes them in the background, and one that serves no page
+A read of an agent (`as_read`) adds what the log does not hold, never kept: the runtime's row of its session (the
+model's Listed: the store's Agent and what the runtime holds of it now), given as the facts it is written as
+(`row_facts`) -- the runtime writes them in the background, and one that serves no page
 writes none -- and what is seen outside the log (`Outside`): whether the process ag recorded with its calls, or that
 holds it open, still runs; a dialog its terminal shows; the runtime's own queue for it. `Why` says what a status came
 of, as the home lists it and Chat shows it.
@@ -51,7 +53,7 @@ import dataclasses
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union, cast
 
 from galaxia.agents.model.state import (MEMORY_FIELDS, AgentState, Ask, AskKind, BackgroundTask, Failing, Memory,
                                        Option, StatusCode)
@@ -59,8 +61,10 @@ from galaxia.agents.model.types import ActorState
 from galaxia.agents.store.log import APP_RECORDS, RECORDS, TOLD
 from galaxia.agents.store.agent_records import GOES_ON, HUNG_UP, OVER, STREAMING
 from galaxia.agents.model import event_types
-from galaxia.agents.model.agent import harness_or_default
+from galaxia.agents.model.agent import Listed, harness_or_default
+from galaxia.agents.model.event import Event
 from galaxia.agents.model.harness import HarnessInfo
+from galaxia.agents.model.plain import new_list
 
 STALE_SECONDS = 1800             # an unfinished turn with no process known to run: over, after this long
 UNSEEN_SECONDS = 15.0            # a message from Chat its harness has not had this long: not seen (its terminal may ask
@@ -74,7 +78,7 @@ TICK = "tick"
 SESSION_MADE, SESSION_STATE, SESSION_DISCARDED = (event_types.SESSION_MADE, event_types.SESSION_STATE,
                                                   event_types.SESSION_DISCARDED)
 RUNTIME = (SESSION_MADE, SESSION_STATE, SESSION_DISCARDED)
-#: Records: everything but the agent's conversation and what it is told.
+#: Dict[str, Any]ords: everything but the agent's conversation and what it is told.
 NOT_CONVERSATION = frozenset(RECORDS + APP_RECORDS + RUNTIME)
 #: The runtime's session states in which a process of its own has the session (facts.py's `status`).
 WITH_PROCESS = ("starting", "running", "idle", "terminal")
@@ -89,6 +93,9 @@ TEXT_CHARS = 600                 # the most of a message's, a recap's or an ask'
 ERROR_CHARS = 2000
 LATER = 0.001                    # a deadline is passed once the time is beyond it
 
+#: A state the reducer steps on: its own (AgentState), or one as the wire says it (ActorState: nothing remembered).
+Stepped = Union[AgentState, ActorState]
+
 
 @dataclass
 class Outside:
@@ -96,7 +103,7 @@ class Outside:
     alive: Optional[bool] = None     # the process that made its newest call, or holds it open, still runs (None: none
                                      # recorded, or it cannot be told)
     since: Optional[float] = None    # when that process began having it
-    dialog: Optional[dict] = None    # a dialog its terminal shows that no hook reported, shown long enough: {id, at,
+    dialog: Optional[Dict[str, Any]] = None    # a dialog its terminal shows that no hook reported, shown long enough: {id, at,
                                      # menu (one its harness shows as it starts), ...} (status.py's `shown_ask`)
     queued: bool = False             # messages wait in the runtime's own queue for its terminal
 
@@ -107,11 +114,11 @@ class Why:
     turn_over: bool = True           # its turn over: by its answer, or ended by a stop (Esc, its record, given up,
                                      # cut off)
     cut: Optional[float] = None      # when its newest call was hung up on (Esc), as its turn ran
-    stop: Optional[dict] = None      # how its record says the turn stopped, where that ended it: {how, at, error, status}
-    trouble: Optional[dict] = None   # its calls failing (`failing`)
-    ask: Optional[dict] = None       # what it asks: an ask as remembered ({row, call, kind, async, at, ...}, `wait`), or
+    stop: Optional[Dict[str, Any]] = None      # how its record says the turn stopped, where that ended it: {how, at, error, status}
+    trouble: Optional[Dict[str, Any]] = None   # its calls failing (`failing`)
+    ask: Optional[Dict[str, Any]] = None       # what it asks: an ask as remembered ({row, call, kind, async, at, ...}, `wait`), or
                                      # the dialog (`Outside`), `dialog` True
-    tasks: List[tuple] = field(default_factory=list)   # its background tasks that run: (id, {kind, label, started,
+    tasks: List[Tuple[str, Dict[str, Any]]] = field(default_factory=new_list)   # its background tasks that run: (id, {kind, label, started,
                                      # event_at, written, active})
 
 
@@ -131,16 +138,21 @@ def fresh(agent: str) -> AgentState:
     return AgentState(agent=agent, v=0, status=StatusCode.IDLE, memory=Memory())
 
 
-def step(state: Optional[ActorState], event: Dict[str, Any], info: Optional[Lookup] = None) -> AgentState:
+def tick(at: float) -> Event:
+    """The clock, at `at`, as an event: what a deadline is stepped on."""
+    return Event(row=None, type=TICK, at=at, agent=None)
+
+
+def step(state: Optional[Stepped], event: Event, info: Optional[Lookup] = None) -> AgentState:
     """The state after `event` (module doc): `state` None for an agent not heard of yet; `info`, its harness's
     (`Lookup`)."""
-    old = state if isinstance(state, AgentState) else _tracked(state, event)
+    old = state if isinstance(state, AgentState) else _tracked(state, event.agent or "")
     memory = memory_of(old)
     remember(memory, event)
     return seen(old, memory, memory.now, info=info)
 
 
-def memory_of(state: Optional[ActorState]) -> Memory:
+def memory_of(state: Optional[Stepped]) -> Memory:
     """A copy of what the state remembers, to step on (`remember`): a state kept before a field was remembered given its
     default; one not AgentState (nothing remembered) a fresh memory."""
     return state.memory.copy() if isinstance(state, AgentState) else Memory()
@@ -152,29 +164,29 @@ def of_this_reducer(memory: Dict[str, Any]) -> bool:
     return set(MEMORY_FIELDS) <= set(memory)
 
 
-def remember(memory: Memory, event: Dict[str, Any]) -> None:
+def remember(memory: Memory, event: Event) -> None:
     """`event` taken into `memory` -- in place: `step` without its state worked out, for a reader that steps an agent's
     events on a memory of its own (a copy: `memory_of`) and works the state out once after them (`worked_out`)."""
-    if event.get("type") != TICK:
+    if event.type != TICK:
         _apply(memory, event)
-    at = event.get("at")
-    if isinstance(at, (int, float)):
+    at = event.at
+    if at is not None:
         memory.now = max(memory.now, float(at))
 
 
-def worked_out(state: Optional[ActorState], agent: str, memory: Memory, info: Optional[Lookup] = None) -> AgentState:
+def worked_out(state: Optional[Stepped], agent: str, memory: Memory, info: Optional[Lookup] = None) -> AgentState:
     """The state `memory` makes, at the latest time it was told, keeping `state`'s version (None: a new agent's)."""
-    old = state if isinstance(state, AgentState) else _tracked(state, {"agent": agent})
+    old = state if isinstance(state, AgentState) else _tracked(state, agent)
     return seen(old, memory, memory.now, info=info)
 
 
-def _tracked(state: Optional[ActorState], event: Dict[str, Any]) -> AgentState:
+def _tracked(state: Optional[Stepped], agent: str) -> AgentState:
     if state is None:
-        return fresh(str(event.get("agent") or ""))
+        return fresh(agent)
     return AgentState(**{f.name: getattr(state, f.name) for f in dataclasses.fields(ActorState)}, memory=Memory())
 
 
-def public(state: ActorState) -> ActorState:
+def public(state: Stepped) -> ActorState:
     """The ActorState alone, without what the reducer remembers."""
     return ActorState(**{f.name: getattr(state, f.name) for f in dataclasses.fields(ActorState)})
 
@@ -188,9 +200,9 @@ def listed(state: AgentState) -> bool:
 
 # ---- what each event changes
 
-def _apply(m: Memory, e: Dict[str, Any]) -> None:
-    kind, at, row = e.get("type"), _time(e.get("at")), e.get("row")
-    payload = e.get("payload") if isinstance(e.get("payload"), dict) else {}
+def _apply(m: Memory, e: Event) -> None:
+    kind, at, row = e.type, _time(e.at), e.row
+    payload: Dict[str, Any] = e.payload or {}           # (an object or None: as tail.py and `row_facts` give it)
     if isinstance(row, int):
         m.row = max(m.row, row)
     if kind in RUNTIME:
@@ -201,7 +213,7 @@ def _apply(m: Memory, e: Dict[str, Any]) -> None:
         _conversation(m, kind, e, at, row)
 
 
-def _conversation(m: Memory, kind: str, e: Dict[str, Any], at: Optional[float], row) -> None:
+def _conversation(m: Memory, kind: str, e: Event, at: Optional[float], row: Optional[int]) -> None:
     m.events += 1
     m.discarded = False
     if at is not None:
@@ -214,8 +226,8 @@ def _conversation(m: Memory, kind: str, e: Dict[str, Any], at: Optional[float], 
     turn = dict(m.turn) if m.turn else None
     if kind in ("user_message", "tool_output") and isinstance(row, int):
         m.said_row_any = row
-    if kind == "user_message" and not e.get("hand_back"):
-        words = said(e.get("text"))
+    if kind == "user_message" and not e.properties.get("hand_back"):
+        words = said(e.text)
         if words:
             m.said_lately = (m.said_lately + [[words, at]])[-SAID_KEPT:]
             if any(_held_by(q, words, at) for q in m.queue.values()):
@@ -223,7 +235,7 @@ def _conversation(m: Memory, kind: str, e: Dict[str, Any], at: Optional[float], 
         if turn is None or turn.get("ended") is not None or over(m) or hung_up(m) is not None \
                 or (m.stop and (m.stop["at"] or 0) >= (turn.get("began") or 0)):
             turn = {"n": (turn or {}).get("n", 0) + 1, "began": at, "ended": None,
-                    "message": " ".join(str(e.get("text") or "").split())[:TEXT_CHARS], "first": row, "last": row,
+                    "message": " ".join(str(e.text or "").split())[:TEXT_CHARS], "first": row, "last": row,
                     "calls": 0}
         m.said_at, m.said_row = at, row if isinstance(row, int) else m.said_row
     m.conversation, m.answers, m.turned = kind, {}, 0
@@ -239,7 +251,7 @@ def _conversation(m: Memory, kind: str, e: Dict[str, Any], at: Optional[float], 
         m.turn = turn
 
 
-def _record(m: Memory, kind: str, p: Dict[str, Any], e: Dict[str, Any], at: Optional[float], row) -> None:
+def _record(m: Memory, kind: str, p: Dict[str, Any], e: Event, at: Optional[float], row: Optional[int]) -> None:
     if kind == "model_call":
         m.harness = p.get("harness")
         if p.get("kind") == "turn":
@@ -248,7 +260,7 @@ def _record(m: Memory, kind: str, p: Dict[str, Any], e: Dict[str, Any], at: Opti
             if isinstance(row, int):
                 m.turned = m.call_row = row
             m.calls = _kept_calls(m.calls + [{
-                "id": e.get("read_id"), "at": at, "event": m.event_row, "failed": False, "status": None,
+                "id": e.properties.get("read_id"), "at": at, "event": m.event_row, "failed": False, "status": None,
                 "error": None, "failed_at": None, "failed_row": None, "answered": False, "ended": False,
                 "done": False}])
             if m.turn:
@@ -258,8 +270,8 @@ def _record(m: Memory, kind: str, p: Dict[str, Any], e: Dict[str, Any], at: Opti
     elif kind in ("reply_part", "reply_end"):
         m.answered = at if m.answered is None or at is None else max(m.answered, at)
         answers = dict(m.answers)
-        key = str(e.get("answer_id") or "")
-        got = dict(answers.get(key) or {"row": None, "type": None, "ended": False, "stop": None})
+        key = str(e.properties.get("answer_id") or "")
+        got: Dict[str, Any] = dict(answers.get(key) or {"row": None, "type": None, "ended": False, "stop": None})
         if kind == "reply_part":
             got["row"], got["type"] = row, p.get("type")
         else:
@@ -268,7 +280,7 @@ def _record(m: Memory, kind: str, p: Dict[str, Any], e: Dict[str, Any], at: Opti
         m.answers = answers
         calls = list(m.calls)
         ends = kind == "reply_end"
-        i = _call_of(calls, e.get("read_id")) if ends else len(calls) - 1 if calls else None
+        i = _call_of(calls, e.properties.get("read_id")) if ends else len(calls) - 1 if calls else None
         if i is not None and not (calls[i]["answered"] and (calls[i]["ended"] or not ends)):
             calls[i] = dict(calls[i], answered=True, ended=calls[i]["ended"] or ends)
             m.calls = _kept_calls(calls)
@@ -277,7 +289,7 @@ def _record(m: Memory, kind: str, p: Dict[str, Any], e: Dict[str, Any], at: Opti
         if kind == "reply_end" and p.get("stop") in OVER and m.turn and m.turn.get("ended") is None:
             m.turn = dict(m.turn, ended=at)
     elif kind == "call_failed":
-        _failed(m, e.get("read_id"), p, at, row)
+        _failed(m, e.properties.get("read_id"), p, at, row)
     elif kind == "session_file":
         m.followed = True
     elif kind == "recap":
@@ -323,19 +335,19 @@ def _record(m: Memory, kind: str, p: Dict[str, Any], e: Dict[str, Any], at: Opti
         m.typed = max(m.typed or 0.0, _time(p.get("at")) or at or 0.0) or None
 
 
-def _kept_calls(calls: List[dict]) -> List[dict]:
+def _kept_calls(calls: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """The calls still to be read from: from the newest one through (answered whole, or carried back) on, CALLS_KEPT at
     most -- one before it can be neither the newest nor in a run of failures at it, and no word of it is to come."""
     through = max((i for i, c in enumerate(calls) if (c["ended"] or c.get("done")) and not c["failed"]), default=0)
     return calls[through:][-CALLS_KEPT:]
 
 
-def _open(call: dict) -> bool:
+def _open(call: Dict[str, Any]) -> bool:
     """Whether a call is still to hear of: no read named, neither failed nor answered whole, nor carried back."""
     return call["id"] is None and not call["failed"] and not call["ended"] and not call.get("done")
 
 
-def _call_of(calls: List[dict], read_id) -> Optional[int]:
+def _call_of(calls: List[Dict[str, Any]], read_id: Any) -> Optional[int]:
     """The call (its index) a read is of: the one it names -- or, its hook naming no read on its calls (as it does since
     it records a call as it comes in, before ag reads for it), the oldest still to hear of where the read fits among
     those named (ag reads a session's calls in order, and a read's id is above every earlier one's); an answer or a
@@ -355,7 +367,7 @@ def _call_of(calls: List[dict], read_id) -> Optional[int]:
     return found
 
 
-def _failed(m: Memory, read_id, p: Dict[str, Any], at: Optional[float], row) -> None:
+def _failed(m: Memory, read_id: Any, p: Dict[str, Any], at: Optional[float], row: Optional[int]) -> None:
     """A call failed (`_call_of` finds which), at `at`."""
     m.failed = at if m.failed is None or at is None else max(m.failed, at)
     calls = list(m.calls)
@@ -367,7 +379,7 @@ def _failed(m: Memory, read_id, p: Dict[str, Any], at: Optional[float], row) -> 
     m.calls = _kept_calls(calls)
 
 
-def _asked(m: Memory, p: Dict[str, Any], row) -> None:
+def _asked(m: Memory, p: Dict[str, Any], row: Optional[int]) -> None:
     call = p.get("call")
     if call and call in m.settled:
         return                                      # settled before its own fact was stored
@@ -379,12 +391,13 @@ def _asked(m: Memory, p: Dict[str, Any], row) -> None:
     elif kind == "plan":
         text, options = p.get("plan") or "", []
     else:
-        questions = [q for q in p.get("questions") or [] if isinstance(q, dict)]
-        first = questions[0] if questions else {}
+        asked: List[Any] = p.get("questions") or []
+        questions = [cast(Dict[str, Any], q) for q in asked if isinstance(q, dict)]
+        first: Dict[str, Any] = questions[0] if questions else {}
         text = first.get("question") or first.get("title") or ""
-        options = [str(o.get("label") if isinstance(o, dict) else o) for o in first.get("options") or []
-                   if isinstance(o, (dict, str))]
-    before = m.asks.get(key) or {}
+        offered: List[Any] = first.get("options") or []
+        options = [_label(o) for o in offered if isinstance(o, (dict, str))]
+    before: Dict[str, Any] = m.asks.get(key) or {}
     m.asks = dict(m.asks, **{key: {
         "first": before.get("first", row), "row": row, "at": p.get("at"), "kind": kind, "async": bool(p.get("async")),
         "call": call, "text": _clip(text, ERROR_CHARS), "options": options[:20]}})
@@ -455,62 +468,74 @@ def _made(state: AgentState, memory: Memory, said: Dict[str, Any]) -> AgentState
                    background=said["background"], recap=m.recap, memory=memory, due=said["due"])
 
 
-def step_all(state: Optional[ActorState], events: List[Dict[str, Any]], info: Optional[Lookup] = None) -> AgentState:
+def step_all(state: Optional[Stepped], events: List[Event], info: Optional[Lookup] = None) -> AgentState:
     """The state after `events`, in order: as `step` on each, the state worked out once, after the last."""
     if not events:
-        return state if isinstance(state, AgentState) else _tracked(state, {})
+        return state if isinstance(state, AgentState) else _tracked(state, "")
     memory = memory_of(state)
     for event in events:
         remember(memory, event)
-    return worked_out(state, str(events[0].get("agent") or ""), memory, info)
+    return worked_out(state, events[0].agent or "", memory, info)
 
 
-def as_read(state: Optional[AgentState], agent: str, now: float, row: Optional[dict] = None,
+def as_read(state: Optional[AgentState], agent: str, now: float, row: Optional[Listed] = None,
             outside: Optional[Outside] = None, info: Optional[Lookup] = None) -> Tuple[AgentState, Why]:
     """The agent's state as a read at `now` finds it (module doc): `state` (None: nothing of it read) with the runtime's
-    row of its session (`row`) given as the facts it is written as, and what is seen outside the log (`outside`); and
-    what its status came of. Nothing given is changed."""
+    row of its session (`row`: the model's Listed) given as the facts it is written as, and what is seen outside the log
+    (`outside`); and what its status came of. Nothing given is changed."""
     old = state if state is not None else fresh(agent)
     memory = memory_of(old)
-    for event in row_facts(row, memory, now) if row else ():
+    for event in row_facts(row, memory, now) if row is not None else ():
         _apply(memory, event)
     session = memory.session
-    if row and session:                              # whether a process of the runtime's has it now, as its row says,
-        process = bool(row.get("pid"))               # and when that started (None: not known);
-        memory.session = dict(session, process=process, since=_time(row.get("since")) if process else None,
-                                 terminal=bool(row.get("terminal")))   # and whether that is a terminal
+    if row is not None and session:                  # whether a process of the runtime's has it now, as its row says,
+        held = row.now                               # and when that started (None: not known);
+        process = bool(held is not None and held.pid)
+        memory.session = dict(session, process=process,
+                              since=_time(held.since) if held is not None and process else None,
+                              terminal=bool(held is not None and held.terminal))   # and whether that is a terminal
     memory.now = max(memory.now, now)
     said = _status(memory, now, outside, info)
     return _made(old, memory, said), said["why"]
 
 
-def row_facts(row: dict, memory: Memory, now: float) -> List[Dict[str, Any]]:
-    """The runtime's row of a session (sessions.py's: its status, kept, ended, last_error, since; the messages sent from
-    Chat, `sent`; the last answer typed from the page, `answer`; when keys were last typed into its terminal, `typed`)
-    as the facts and actions the runtime writes of it -- those the state (`memory`) has not had yet. A session's state
-    not as its row has it is given at `now`, its process's start at the row's `since`."""
-    out: List[Dict[str, Any]] = []
+def _fact(kind: str, payload: Dict[str, Any]) -> Event:
+    """A fact a read gives the reducer (`row_facts`): of no row, no time of its own."""
+    return Event(row=None, type=kind, at=None, agent=None, payload=payload)
+
+
+def row_facts(row: Listed, memory: Memory, now: float) -> List[Event]:
+    """The runtime's row of a session (the model's Listed: its Agent's status, kept, ended, last_error; of what the
+    runtime holds of it now, its process's `since`, the messages sent from Chat, `sent`, the last answer typed from the
+    page, `answer`, when keys were last typed into its terminal, `typed`) as the facts and actions the runtime writes of
+    it -- those the state (`memory`) has not had yet. A session's state not as its row has it is given at `now`, its
+    process's start at the row's `since`."""
+    out: List[Event] = []
     session = memory.session
-    made = _seconds(row.get("created_at"))
+    a, held = row.agent, row.now
+    made = _seconds(a.created_at)
     if session is None:
-        out.append({"type": SESSION_MADE, "payload": {"at": made or now, "harness": row.get("harness"), "adopted": False}})
-    status = row.get("status") or (session or {}).get("status") or "stopped"   # (a row that says none: as it was)
+        out.append(_fact(SESSION_MADE, {"at": made or now, "harness": a.harness, "adopted": False}))
+    status = a.status or (session.get("status") if session else None) or "stopped"   # (a row that says none: as it
+    #                                                                                     was)
     if session is None or (session["status"], session["kept"] or 0, session["ended"] or 0) \
-            != (status, row.get("kept") or 0, row.get("ended") or 0) \
-            or (session["error"] or None) != (row.get("last_error") or None):
-        out.append({"type": SESSION_STATE, "payload": {
-            "at": now, "since": row.get("since"), "status": status, "kept": row.get("kept") or 0,
-            "ended": row.get("ended") or 0, "last_error": row.get("last_error")}})
-    for sent in row.get("sent") or []:
-        if isinstance(sent, dict) and isinstance(sent.get("at"), (int, float)) and sent["at"] > (memory.chat_at or 0):
-            out.append({"type": "chat_sent", "payload": {"at": sent["at"], "text": sent.get("text"), "cid": sent.get("cid")}})
-    answer = row.get("answer") if isinstance(row.get("answer"), dict) else None
-    if answer and isinstance(answer.get("at"), (int, float)):
-        out.append({"type": "answer_given", "payload": {"at": answer["at"], "call": answer.get("call")}})
-        if answer.get("closed") and answer.get("call"):            # a permission answered here, its dialog seen closed
-            out.append({"type": "ask_settled", "payload": {"call": answer["call"], "how": "answered", "by": "platform"}})
-    if isinstance(row.get("typed"), (int, float)):
-        out.append({"type": "terminal_input", "payload": {"at": row["typed"]}})
+            != (status, a.kept or 0, a.ended or 0) \
+            or (session["error"] or None) != (a.last_error or None):
+        out.append(_fact(SESSION_STATE, {
+            "at": now, "since": held.since if held is not None else None, "status": status, "kept": a.kept or 0,
+            "ended": a.ended or 0, "last_error": a.last_error}))
+    if held is None:
+        return out
+    for sent in held.sent:
+        if sent.at > (memory.chat_at or 0):
+            out.append(_fact("chat_sent", {"at": sent.at, "text": sent.text, "cid": sent.cid}))
+    answer = held.answer
+    if answer is not None and answer.at is not None:
+        out.append(_fact("answer_given", {"at": answer.at, "call": answer.call}))
+        if answer.closed and answer.call:                            # a permission answered here, its dialog seen closed
+            out.append(_fact("ask_settled", {"call": answer.call, "how": "answered", "by": "platform"}))
+    if held.typed is not None:
+        out.append(_fact("terminal_input", {"at": held.typed}))
     return out
 
 
@@ -533,25 +558,29 @@ def last(m: Memory) -> Optional[float]:
     return max(m.last_read or 0, m.answered or 0) or (None if m.reads else m.last_event)
 
 
-def said(text) -> str:
+def said(text: Any) -> str:
     """A message's words, as two are compared: its spaces as one, and a command run with `!` as the harness gives it
     ("!ls" the same as "! ls"; agent_records.py's `_said`)."""
     return " ".join(re.sub(r"^!\s*", "! ", str(text or "").strip()).split())[:TEXT_CHARS]
 
 
-def _held_by(entry, words: str, at: Optional[float]) -> bool:
+def _held_by(entry: Any, words: str, at: Optional[float]) -> bool:
     """Whether a message stored at `at` (its words `words`, as `said` has them) is the held one `entry`: the same words,
     stored no earlier than SENT_BEFORE before it was queued."""
-    return isinstance(entry, dict) and said(entry.get("words")) == words and entry.get("at") is not None \
-        and at is not None and at >= entry["at"] - SENT_BEFORE
+    if not isinstance(entry, dict):
+        return False
+    held_one = cast(Dict[str, Any], entry)
+    return said(held_one.get("words")) == words and held_one.get("at") is not None \
+        and at is not None and at >= held_one["at"] - SENT_BEFORE
 
 
-def held(m: Memory, h: Optional[HarnessInfo] = None) -> List[dict]:
+def held(m: Memory, h: Optional[HarnessInfo] = None) -> List[Dict[str, Any]]:
     """The messages its harness holds for its turn's end, and will send then ({words, at}): queued, neither sent nor
     taken out, not stored since -- nor queued before its session's process ended, where its harness's queue lives in
     its process (`queue_ends_with_process`: never sent, by that process or one after it)."""
-    queue = [q if isinstance(q, dict) else {"words": str(q), "at": None} for q in m.queue.values()]
-    ended = (m.session or {}).get("ended") or 0.0
+    queue: List[Dict[str, Any]] = [cast(Dict[str, Any], q) if isinstance(q, dict) else {"words": str(q), "at": None}
+                                   for q in m.queue.values()]
+    ended = (m.session.get("ended") if m.session else None) or 0.0
     if h is not None and h.queue_ends_with_process and ended:
         queue = [q for q in queue if not (q["at"] is not None and q["at"] < ended)]
     return queue
@@ -569,7 +598,7 @@ def began(m: Memory) -> Optional[float]:
     return max(read or 0, m.said_at or 0) or None
 
 
-def failing(m: Memory) -> Optional[dict]:
+def failing(m: Memory) -> Optional[Dict[str, Any]]:
     """Its calls failing now (the home's `failing`): the run of failed calls at its newest -- or at the one before, a try
     under way since at the same event. {at, first, attempts, status, error, retrying}; None if they are not."""
     calls = list(reversed(m.calls))
@@ -581,7 +610,7 @@ def failing(m: Memory) -> Optional[dict]:
                 or calls[1]["status"] == HUNG_UP:
             return None
         calls = calls[1:]
-    run = []
+    run: List[Dict[str, Any]] = []
     for c in calls:
         if not c["failed"] or c["status"] == HUNG_UP or c["event"] != calls[0]["event"]:
             break
@@ -592,7 +621,7 @@ def failing(m: Memory) -> Optional[dict]:
             "attempts": len(run), "status": run[0]["status"], "error": run[0]["error"], "retrying": retrying}
 
 
-def give_up_after(failure: dict, followed: bool) -> float:
+def give_up_after(failure: Dict[str, Any], followed: bool) -> float:
     return GIVE_UP_LONG if followed and failure["status"] is not None else GIVE_UP_SECONDS
 
 
@@ -607,11 +636,11 @@ def hung_up(m: Memory) -> Optional[float]:
     return newest["failed_at"] or newest["at"]
 
 
-def _moved_on(m: Memory, ask: dict) -> bool:
+def _moved_on(m: Memory, ask: Dict[str, Any]) -> bool:
     return ask.get("at") is not None and ask["at"] < m.opened
 
 
-def asking(m: Memory, running: bool) -> Optional[dict]:
+def asking(m: Memory, running: bool) -> Optional[Dict[str, Any]]:
     """What it waits on the user for (the home's `asking`): a RUNNING turn's ask not settled, the newest -- else a
     question it asked as its turn goes on, the oldest; an IDLE one's plan offered, the oldest."""
     open_asks = [a for a in m.asks.values() if not _moved_on(m, a)]
@@ -723,14 +752,15 @@ def _status(m: Memory, now: float, outside: Optional[Outside] = None, info: Opti
     if trouble and status not in (StatusCode.ERROR, StatusCode.IDLE, StatusCode.STOPPED, StatusCode.CLOSED):
         out["failing"] = Failing(error=str(trouble["error"] or ""))
     elif status == StatusCode.ERROR:
-        out["failing"] = Failing(error=str((stop or {}).get("error") or (trouble or {}).get("error") or ""))
+        out["failing"] = Failing(error=str((stop.get("error") if stop else None)
+                                           or (trouble.get("error") if trouble else None) or ""))
     out["status"], out["stopped"] = status, stopped
     if why.ask:
         a = why.ask
         kind = (AskKind.MENU.value if a.get("menu") else AskKind.PERMISSION.value) if a.get("dialog") else \
             a.get("kind") if a.get("kind") in {k.value for k in AskKind} else AskKind.QUESTION.value
-        options = [o if isinstance(o, str) else str(o.get("label") if isinstance(o, dict) else o)
-                   for o in a.get("options") or []]
+        offered: List[Any] = a.get("options") or []
+        options = [o if isinstance(o, str) else _label(o) for o in offered]
         out["asking"] = Ask(id=str(a.get("call") or a.get("id") or ""), kind=AskKind(kind),
                             text=a.get("text") or a.get("said") or a.get("title") or "",
                             options=[Option(id=str(i), label=label) for i, label in enumerate(options)])
@@ -742,12 +772,12 @@ def _status(m: Memory, now: float, outside: Optional[Outside] = None, info: Opti
     return out
 
 
-def _terminal(session: dict) -> bool:
+def _terminal(session: Dict[str, Any]) -> bool:
     """Whether the runtime runs the session in a terminal: as its row says at a read, else as its facts do."""
     return bool(session.get("terminal", session["status"] == "terminal"))
 
 
-def _sent_pending(m: Memory, session: dict, now: float) -> Optional[float]:
+def _sent_pending(m: Memory, session: Dict[str, Any], now: float) -> Optional[float]:
     """When the clock for a message sent from Chat to its terminal, not had by its harness, started (the platform's
     `_sent_pending` before it): sent after its latest activity, less than UNSEEN_SECONDS ago (or before its last answer typed
     from the page); None: none such."""
@@ -757,16 +787,16 @@ def _sent_pending(m: Memory, session: dict, now: float) -> Optional[float]:
     return since if now - since < UNSEEN_SECONDS else None
 
 
-def _background(m: Memory, session: Optional[dict], process: bool, seen_now: Outside, status: StatusCode,
-                now: float, due: List[float]) -> List[tuple]:
+def _background(m: Memory, session: Optional[Dict[str, Any]], process: bool, seen_now: Outside, status: StatusCode,
+                now: float, due: List[float]) -> List[Tuple[str, Dict[str, Any]]]:
     """Its background tasks that still run, each with `active` (its last sign of life): none once it is closed or put
     away; those the process it has now started (the runtime's, else the one seen outside the log); where no process is
     known to have it, those with a sign of life lately."""
     if status == StatusCode.CLOSED or (session and session["kept"] and not process):
         return []
-    since = session["since"] if process else seen_now.since
+    since = session["since"] if process and session else seen_now.since
     known = process or seen_now.alive is True
-    out = []
+    out: List[Tuple[str, Dict[str, Any]]] = []
     for key, t in m.tasks.items():
         if since and t["started"] and t["started"] < since:
             continue                                # an earlier process's
@@ -779,7 +809,12 @@ def _background(m: Memory, session: Optional[dict], process: bool, seen_now: Out
     return out
 
 
-def _seconds(value) -> Optional[float]:
+def _label(option: Any) -> str:
+    """An option as its words: its label, given as an object ({label, ...}) or as itself."""
+    return str(cast(Dict[str, Any], option).get("label") if isinstance(option, dict) else option)
+
+
+def _seconds(value: Any) -> Optional[float]:
     """Seconds since the epoch, from a number or an ISO time (a row's `created_at`); None if neither."""
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return float(value)
@@ -792,10 +827,10 @@ def _seconds(value) -> Optional[float]:
     return None
 
 
-def _time(value) -> Optional[float]:
+def _time(value: Any) -> Optional[float]:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
-def _clip(value, chars: int) -> str:
+def _clip(value: Any, chars: int) -> str:
     text = value if isinstance(value, str) else "" if value is None else str(value)
     return text if len(text) <= chars else text[:chars] + "…"

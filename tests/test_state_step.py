@@ -9,12 +9,22 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from galaxia.agents.model.event import Event  # noqa: E402
 from galaxia.agents.model.types import AskKind, StatusCode  # noqa: E402
 from galaxia.agents.store import agent_records
 from galaxia.agents.harnesses import registry  # noqa: E402 - each harness's info, handed to the reducer as the follower does
 from galaxia.agents.state import step as reducer  # noqa: E402
+from session_rows import listed  # noqa: E402
 
 START = 1_800_000_000.0
+
+
+def event(type, row=None, at=None, agent=None, payload=None, text=None, read_id=None, answer_id=None,
+          hand_back=False) -> Event:
+    """An event as the reducer takes it (the model's Event, as tail.py reads one): `read_id`, `answer_id` and
+    `hand_back` its properties."""
+    return Event(row=row, type=type, at=at, agent=agent, payload=payload, text=text,
+                 properties={"read_id": read_id, "answer_id": answer_id, "hand_back": hand_back})
 
 
 class Channel:
@@ -28,14 +38,13 @@ class Channel:
     def add(self, kind, payload=None, after=1.0, **extra):
         self.row += 1
         self.at += after
-        event = {"row": self.row, "type": kind, "at": self.at, "agent": self.agent, "payload": payload,
-                 "read_id": None, "answer_id": None, "text": None, "hand_back": False, **extra}
-        self.state = reducer.step(self.state, event, registry.info)
+        self.state = reducer.step(self.state, event(kind, self.row, self.at, self.agent, payload, **extra),
+                                  registry.info)
         return self.state
 
     def tick(self, after):
         self.at += after
-        self.state = reducer.step(self.state, {"type": reducer.TICK, "at": self.at}, registry.info)
+        self.state = reducer.step(self.state, reducer.tick(self.at), registry.info)
         return self.state
 
     # the conversation, as ag stores it
@@ -494,7 +503,8 @@ class ReadTest(unittest.TestCase):
         return ch
 
     def read(self, ch, row=None, after=1.0, **outside):
-        return reducer.as_read(ch.state, ch.agent, ch.at + after, row, reducer.Outside(**outside), registry.info)[0]
+        return reducer.as_read(ch.state, ch.agent, ch.at + after, listed(row) if row is not None else None,
+                               reducer.Outside(**outside), registry.info)[0]
 
     def test_the_runtimes_row_is_given_as_its_facts(self):
         ch = self.over()
@@ -525,8 +535,7 @@ class ReadTest(unittest.TestCase):
 
 class PureTest(unittest.TestCase):
     def test_a_batch_steps_as_each_does(self):
-        events = [{"row": i + 1, "type": kind, "at": START + i, "agent": "a1", "payload": payload, "read_id": read,
-                   "answer_id": answer, "text": text, "hand_back": False}
+        events = [event(kind, i + 1, START + i, "a1", payload, text, read, answer)
                   for i, (kind, payload, read, answer, text) in enumerate([
                       ("user_message", None, None, None, "count the rows"),
                       ("model_call", {"kind": "turn", "harness": "claude"}, 1, None, None),
@@ -547,12 +556,12 @@ class PureTest(unittest.TestCase):
         ch.failed()
         before = ch.state
         kept = copy.deepcopy(before.to_dict())
-        for event in ({"row": 99, "type": "ask_settled", "at": ch.at + 1, "agent": "a1", "payload": {"call": "toolu_q"}},
-                      {"row": 99, "type": "task_ended", "at": ch.at + 1, "agent": "a1", "payload": {"task": "b1", "at": ch.at}},
-                      {"row": 99, "type": "model_call", "at": ch.at + 1, "agent": "a1", "payload": {"kind": "turn"}},
-                      {"row": 99, "type": "session_state", "at": ch.at + 1, "agent": "a1", "payload": {"status": "stopped"}},
-                      {"type": reducer.TICK, "at": ch.at + 5000}):
-            reducer.step(before, event)
+        for e in (event("ask_settled", 99, ch.at + 1, "a1", {"call": "toolu_q"}),
+                  event("task_ended", 99, ch.at + 1, "a1", {"task": "b1", "at": ch.at}),
+                  event("model_call", 99, ch.at + 1, "a1", {"kind": "turn"}),
+                  event("session_state", 99, ch.at + 1, "a1", {"status": "stopped"}),
+                  reducer.tick(ch.at + 5000)):
+            reducer.step(before, e)
         self.assertEqual(before.to_dict(), kept)
 
     def test_the_same_events_the_same_state(self):

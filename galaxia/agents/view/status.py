@@ -32,11 +32,12 @@ import sqlite3
 import threading
 import time
 import zlib
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Tuple
 
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import registry
 from galaxia.agents.model import status as status_words
+from galaxia.agents.model.agent import Listed
 from galaxia.agents.model.errors import NotFound
 from galaxia.agents.model.types import ActorState, AgentId, Change
 from galaxia.agents.runtime import sessions
@@ -65,10 +66,11 @@ PLAN_CHARS = 20000             # the most of a plan it returns
 ERROR_CHARS = 2000             # the most of an error's words it returns
 
 
-def with_states(groups: List[dict], now: float, follower=None) -> None:
-    """Each agent's status, as the reducer has it (galaxia/agents/state: its state read now, with its session's row and
-    what is seen of its process and terminal -- step.py's `as_read`), in the words the page reads (`_with_state`). The
-    states of each database's agents read once."""
+def with_states(groups: List[dict], now: float, follower=None, listed: Optional[Mapping[str, Listed]] = None) -> None:
+    """Each agent's status, as the reducer has it (galaxia/agents/state: its state read now, with its session's row --
+    `listed`, the runtime's Listed of each agent that has a `session`, by its id -- and what is seen of its process and
+    terminal -- step.py's `as_read`), in the words the page reads (`_with_state`). The states of each database's agents
+    read once."""
     from galaxia.agents.state import follow
     merged = paths.merged()
     by_source: Dict[str, List[Tuple[str, dict]]] = {}
@@ -90,13 +92,15 @@ def with_states(groups: List[dict], now: float, follower=None) -> None:
             return opened[0]
         try:
             for _, a in agents:
-                with_state(a, states.get(a["channel"]), now, database)
+                row = (listed or {}).get(a["channel"]) if a.get("session") is not None else None
+                with_state(a, states.get(a["channel"]), now, database, row)
         finally:
             if opened and opened[0] is not None:
                 opened[0].close()
 
 
-def with_state(a: dict, state, now: float, database: Callable[[], Optional[sqlite3.Connection]]) -> None:
+def with_state(a: dict, state, now: float, database: Callable[[], Optional[sqlite3.Connection]],
+               listed: Optional[Listed] = None) -> None:
     """The agent's status fields from its state (galaxia/agents/state/step.py's; None: nothing of it read): `status` (in
     the page's words, WORDS), `turn_over`, `stopped` (how its turn stopped: {kind "interrupted" or "error", at, text,
     status}), `failing` (its calls failing: {at, first, attempts, status, error, retrying}), `asking` (what it waits
@@ -107,13 +111,15 @@ def with_state(a: dict, state, now: float, database: Callable[[], Optional[sqlit
     cut_off (how its turn was cut off: "esc", "closed"), cut (when its newest call was hung up on, as its turn ran),
     stop (how its record says the turn stopped, where that ended it), takes_back (its harness puts a message Esc stopped
     before any of its answer back in its box: `esc_takes_back`), queue_ends (the messages its harness holds go with
-    its process: `queue_ends_with_process`)} -- of the harness its calls named, None where none did."""
+    its process: `queue_ends_with_process`)} -- of the harness its calls named, None where none did. `listed`: the
+    runtime's row of its session (its `session`'s, the model's Listed; None: none)."""
     from galaxia.agents.state import step as reducer
-    s = a.get("session")
+    held = listed.now if listed is not None else None
     outside = reducer.Outside(alive=a.get("alive"), since=a.get("since"),
-                              dialog=shown_ask(s.get("shown"), s.get("harness"), now) if s else None,
-                              queued=bool(s and s.get("queued")))
-    got, why = reducer.as_read(state, a["channel"], now, s, outside, registry.info)
+                              dialog=shown_ask(held.shown if held is not None else None, listed.agent.harness, now)
+                              if listed is not None else None,
+                              queued=bool(held is not None and held.queued))
+    got, why = reducer.as_read(state, a["channel"], now, listed, outside, registry.info)
     a["status"] = status_words.WORDS[got.status.value]
     runs_on = harnesses.get(a.get("harness") or "")             # (its harness's, where its calls named one)
     a["state"] = {"code": got.status.value, "cut_off": got.stopped, "cut": why.cut,

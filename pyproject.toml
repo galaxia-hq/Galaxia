@@ -55,8 +55,8 @@ ag = "ag.cli.main:main"                  # run a harness with the context manage
 # with the `dev` extra's pyright: each part once it passes domain types alone, `strict` where the part allows (the
 # rest: pyright's standard checks). A part's exceptions are said in its files (`# pyright: ...`).
 pythonVersion = "3.11"
-include = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination"]
-strict = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination"]
+include = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state"]
+strict = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state"]
 extraPaths = ["application_layer/interface", "application_layer/sdk"]
 
 [tool.setuptools.packages.find]

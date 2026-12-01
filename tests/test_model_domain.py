@@ -72,7 +72,8 @@ class AgentStateTest(unittest.TestCase):
         self.assertFalse(reducer.of_this_reducer({k: v for k, v in memory.items() if k != "said_lately"}))
 
     def test_the_reducer_s_state_is_the_domain_s_and_answers_the_wire_s(self):
-        s = reducer.step(None, {"type": "user_message", "row": 1, "at": 5.0, "agent": "a1", "text": "hi"})
+        from test_state_step import event
+        s = reducer.step(None, event("user_message", 1, 5.0, "a1", text="hi"))
         self.assertIsInstance(s, AgentState)
         self.assertEqual(reducer.public(s).to_dict()["agent"], "a1")
         self.assertNotIn("memory", reducer.public(s).to_dict())
