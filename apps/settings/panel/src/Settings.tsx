@@ -1,6 +1,7 @@
-// SETTINGS, the panel: its two parts, one shown at a time -- General (the page's look; ag's settings: the Gatherer's
-// model, a new group's defaults, the harnesses ag runs, config.toml itself) and Apps (the app manager) -- picked in its
-// bar, or by a link to a place in it (links.ts: `ag://settings/<where>`), and the app manager's dialogs over both.
+// SETTINGS, the panel: its two parts, one shown at a time -- General (the page's look; Galaxia's settings: the
+// Gatherer's model, a new group's defaults, the harnesses it runs, config.toml itself) and Apps (the app manager) --
+// picked in its bar, or by a link to a place in it (links.ts: `ag://settings/<where>`), and the app manager's dialogs
+// over both.
 import { useEffect, type ReactNode } from "react";
 import { closeDialog, reload, select, useCatalog } from "./apps/store";
 import { AgSettings } from "./general/AgSettings";
@@ -75,7 +76,7 @@ function General() {
         <Look />
       </section>
       <section className="st-sec">
-        <h2 className="st-h">ag</h2>
+        <h2 className="st-h">Galaxia</h2>
         <section className="cfg" id="cfg">
           <AgSettings />
         </section>

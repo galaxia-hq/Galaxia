@@ -143,7 +143,7 @@ def page(snapshot: Optional[dict] = None) -> str:
     if not os.path.exists(INDEX):
         return ("<!doctype html><meta charset=utf-8><title>Galaxia</title><p style=\"font: 14px system-ui; margin: 40px\">"
                 f"Galaxia's page is not built here. In the repository, run <code>{BUILD}</code>, then reload. "
-                "(ag from PyPI comes with it built.)</p>")
+                "(A Galaxia wheel comes with it built.)</p>")
     with open(INDEX, encoding="utf-8") as fh:
         text = fh.read()
     scripts = []

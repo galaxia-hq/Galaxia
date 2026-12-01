@@ -4518,8 +4518,6 @@ by galaxia-switch/step21-switch.sh, beside the checkout):
 - *Left* (not done in this release's branch: each a change of its own, to land before the switch or with a later
   full restart):
   - szeighami/ag archived: the user's.
-  - The logo's menu still says "AG" (the hook servers' heading) and "ag's model and settings": the page's words from
-    before the command's rename (seen in Settings' screenshots, left as they are drawn).
 - *Finished* (the release's second worker, on the same branch): the tests follow the change, the faults they found
   fixed, the suites never run on the branch run, the apps' repositories ready for both commands, Chat's views as quick
   as on main, the tooling safe; what is still left below.
@@ -4804,6 +4802,25 @@ by galaxia-switch/step21-switch.sh, beside the checkout):
     harness's launcher (`test_every_harness_has_its_launcher_alone`), test_settings_files.py's NOT_THE_HOMES (codex's
     old module named Codex's config.toml). pyproject.toml's package data, test_layers.py and the update scripts in
     galaxia-switch/ named none of them.
+  - *What the user sees says Galaxia, not ag* (the user's decision: the app is "Galaxia"): the logo's menu -- its
+    heading over the hook servers "Galaxia" (was "ag", drawn AG), "The look, the model Galaxia uses and its settings,
+    the apps" (was "ag's model and settings") --; Settings' General -- its heading "Galaxia", "All of Galaxia's
+    settings", "None yet. Galaxia adds them when it first runs a harness.", "... or when Galaxia first runs.", and
+    "Gatherer for `galaxia <harness>` runs" (was `ag <harness>`; its tooltip names --group, the flag's name since the
+    command's rename) --; Chat's Details ("Galaxia's count", "Galaxia's own count", "Galaxia's budgeted size",
+    "segmented by Galaxia", "Galaxia counted", "Galaxia's model calls", "Galaxia's own model calls", "Galaxia's builds
+    and model calls", "tokens Galaxia can't see", the context's "Not counted by Galaxia" group: frontend/packages/ui's
+    NOT_COUNTED), its History ("Before Galaxia's first task", "Galaxia is splitting / builds / splits ... into tasks",
+    "the tasks Galaxia found") and Transcript ("Show system and Galaxia notes", its title); the page's empty main view
+    ("Run a harness through Galaxia"); what the Apps page says of Settings and Chat (their manifests' `description` and
+    `about`) and of the `config` capability (capabilities.json's `says`); the page the server answers where none is
+    built ("A Galaxia wheel comes with it built"). Left as they are: what is no text a user sees (`ag://` links, the
+    --ag-* CSS names, data-ag-theme, agKit/agPage, the ag-theme events, the panel messages' `ag` field, a notice's
+    `show: ["ag"]`, the context's group key "ag's sections" the page labels "Summarized history"), comments and the
+    code's own docs; and the `galaxia` command's own words (its help, usage.py, the config template's comments, some
+    messages: about 24 strings in galaxia/cli/ still say `ag`), which are the command's, not the page's. The screenshots
+    showing them written again, on macOS (Chrome; no harness on PATH, as CI's runners) and on Linux (Playwright's
+    v1.64.1-noble image, as CI): settings.spec's menu and settings, views.spec's details -- each looked at.
 - *The home move* (galaxia-switch/home-move/move.py, outside the repository; section 5): checks (stopped, the migration
   reader done: _migrated "records" and "stays"), the split (the context side's 16 tables, their view and triggers copied
   into agents/context.db with their sqlite_sequence, rows counted both sides, then dropped from the file, which becomes

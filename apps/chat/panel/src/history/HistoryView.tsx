@@ -72,7 +72,7 @@ function Label({ n, hit, q }: { n: HNode; hit: string | null; q: string }) {
       );
     return (
       <>
-        <div className={"h-label" + (t ? "" : " dim")}>{t ? t.name : "Before ag's first task"}</div>
+        <div className={"h-label" + (t ? "" : " dim")}>{t ? t.name : "Before Galaxia's first task"}</div>
         {t && t.description ? <div className="h-sub">{t.description}</div> : null}
         {found}
       </>
@@ -257,7 +257,7 @@ function BuildNote({ h }: { h: Outline }) {
   if (b.status === "running" && !h.tasks.length) return null; // the checkbox says so
   const [cls, text, title] =
     b.status === "running"
-      ? ["run", "Updating tasks…", "ag is splitting this actor's history into tasks again"]
+      ? ["run", "Updating tasks…", "Galaxia is splitting this actor's history into tasks again"]
       : asked && asked.failed
         ? ["bad", "Build not started", asked.failed]
         : b.status === "failed"
@@ -266,7 +266,7 @@ function BuildNote({ h }: { h: Outline }) {
             ? [
                 "",
                 `No tasks yet · ${plural(b.since, "user message")}`,
-                `ag builds tasks once an actor has ${BUILD_MESSAGES} user messages`,
+                `Galaxia builds tasks once an actor has ${BUILD_MESSAGES} user messages`,
               ]
             : [
                 "",
@@ -323,10 +323,10 @@ function Bar({
           className={"h-group" + (hasTasks ? "" : " off") + (flashing ? " flash" : "")}
           title={
             hasTasks
-              ? "Group turns by the tasks ag found"
+              ? "Group turns by the tasks Galaxia found"
               : building
-                ? "ag is splitting this actor's history into tasks"
-                : `ag splits an actor's history into tasks once it has ${BUILD_MESSAGES} user messages`
+                ? "Galaxia is splitting this actor's history into tasks"
+                : `Galaxia splits an actor's history into tasks once it has ${BUILD_MESSAGES} user messages`
           }
         >
           <input

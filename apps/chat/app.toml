@@ -10,7 +10,7 @@
 name = "chat"
 label = "Chat"
 version = "1"
-description = "every agent's pane: its conversation, its terminal, its history and what ag did for it"
+description = "every agent's pane: its conversation, its terminal, its history and what Galaxia did for it"
 galaxia = "1.4"
 
 [panel]

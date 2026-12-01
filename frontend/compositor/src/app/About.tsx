@@ -1,6 +1,6 @@
 // THE LOGO'S MENU, as the App draws it (Live.tsx: into the top bar's .about-wrap, once first opened), over its store
-// (core/store/chrome.ts): a title and its ×; Settings (the first party app: the look, ag's settings, the apps) opened
-// from it; this page's own choices it has no call for (Chat's earlier turns, the notifications'); the hook servers; the
+// (core/store/chrome.ts): a title and its ×; Settings (the first party app: the look, Galaxia's settings, the apps)
+// opened from it; this page's own choices it has no call for (Chat's earlier turns, the notifications'); the hook servers; the
 // groups' and apps' managers; at its foot, whether it is live and the home it shows. Each button does what the module
 // whose it is set in the store (its `acts`); its parts keep the ids the page's tests and the reader's own views know
 // them by.
@@ -136,14 +136,14 @@ export function About() {
         </button>
       </div>
       <div className="row about-open" id="open-cfg" hidden={!settings}>
-        <span className="cfg-note">The look, ag's model and settings, the apps</span>
+        <span className="cfg-note">The look, the model Galaxia uses and its settings, the apps</span>
         <button id="open-settings" type="button" className="primary" onClick={() => acts.settings?.("general")}>
           Open Settings
         </button>
       </div>
       <Picks />
       <section className="about-sec">
-        <h4 className="about-h">ag</h4>
+        <h4 className="about-h">Galaxia</h4>
         <details className="cfg-more">
           <summary>
             <span className="tw" aria-hidden="true"></span>Hook servers

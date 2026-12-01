@@ -87,7 +87,7 @@
     "config": {
       "value": "boolean",
       "tier": "system",
-      "says": "reading and changing ag's settings -- its config.toml: the Gatherer's model, what a new group gets, the file itself -- and the platform's look (only an app that comes with Galaxia may ask it)"
+      "says": "reading and changing Galaxia's settings -- its config.toml: the Gatherer's model, what a new group gets, the file itself -- and the platform's look (only an app that comes with Galaxia may ask it)"
     },
     "manage_apps": {
       "value": "boolean",

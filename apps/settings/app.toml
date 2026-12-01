@@ -11,7 +11,7 @@
 name = "settings"
 label = "Settings"
 version = "1"
-description = "ag's settings, the page's look, and the apps installed: installing, updating and uninstalling them, each app's settings"
+description = "Galaxia's settings, the page's look, and the apps installed: installing, updating and uninstalling them, each app's settings"
 galaxia = "1.3"
 instances = "one"
 access = "group"
@@ -22,7 +22,7 @@ entry = "panel/dist/index.html"
 
 [[links]]
 form = "general"
-about = "ag's settings and the page's look"
+about = "Galaxia's settings and the page's look"
 
 [[links]]
 form = "model"

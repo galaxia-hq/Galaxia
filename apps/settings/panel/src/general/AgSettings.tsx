@@ -1,6 +1,6 @@
-// ag's settings, Settings' General: the Gatherer's model, a new group's defaults, the harnesses ag runs, and config.toml
-// itself in a dialog over the panel. The markup and its classes are those the page's own settings had (the compositor's
-// #cfg), so it reads as it did.
+// Galaxia's settings, Settings' General: the Gatherer's model, a new group's defaults, the harnesses it runs,
+// config.toml itself in a dialog over the panel. The markup and its classes are those the page's own settings had (the
+// compositor's #cfg), so it reads as it did.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import type { Settings } from "./types";
@@ -48,7 +48,7 @@ export function AgSettings({ closePanel }: AgSettingsProps) {
   if (!s) return null;
   return (
     <>
-      {/* under the panel's "ag" heading (frontend/compositor/index.html) */}
+      {/* under the panel's "Galaxia" heading (Settings.tsx) */}
       <ModelForm key={`m${rev}`} s={s} closePanel={closePanel} />
       {/* seldom changed: folded, so the panel fits a window without scrolling */}
       <details className="cfg-more cfg-group">
@@ -65,7 +65,7 @@ export function AgSettings({ closePanel }: AgSettingsProps) {
       {/* the file's path in its tooltip: the home it is in is said once, at the panel's foot */}
       <div className="row">
         <span className="cfg-path" id="cfg-path" title={s.path}>
-          All of ag's settings
+          All of Galaxia's settings
         </span>
         <button type="button" id="cfg-edit" title={s.path} onClick={() => void useSettings.getState().openFile()}>
           Edit config.toml…
@@ -227,7 +227,7 @@ function DefaultsForm({ s }: { s: Settings }) {
     (saved
       ? { text: saved }
       : !s.exists
-        ? { text: "config.toml is created when you set the model or when ag first runs." }
+        ? { text: "config.toml is created when you set the model or when Galaxia first runs." }
         : s.error
           ? { text: "Can't parse config.toml: " + s.error, kind: "err" }
           : { text: "" });
@@ -270,9 +270,9 @@ function DefaultsForm({ s }: { s: Settings }) {
           )}
         </span>
       </div>
-      <label title='Used for runs that name no --gatherer ("." for one per session)'>
+      <label title='Used for runs that name no --group ("." for one per session)'>
         <span>
-          Gatherer for <code>ag &lt;harness&gt;</code> runs
+          Gatherer for <code>galaxia &lt;harness&gt;</code> runs
         </span>
         <input
           id="cfg-gatherer"
@@ -307,7 +307,7 @@ function Harnesses({ s }: { s: Settings }) {
           </div>
         ))
       ) : (
-        <span className="cfg-note">None yet. ag adds them when it first runs a harness.</span>
+        <span className="cfg-note">None yet. Galaxia adds them when it first runs a harness.</span>
       )}
     </div>
   );
