@@ -154,8 +154,7 @@ class RestartTest(unittest.TestCase):
             env = restart.environ()
         for name in ("ANTHROPIC_BASE_URL", "GALAXIA_AGENT", "CLAUDECODE", "GALAXIA_PLATFORM"):
             self.assertNotIn(name, env)
-        self.assertEqual((env["GALAXIA_STUB_HARNESS"], env["GALAXIA_HOME"], env["GALAXIA_HOME"]),
-                         ("1", self.home, os.path.join(self.home, "ag")))
+        self.assertEqual((env["GALAXIA_STUB_HARNESS"], env["GALAXIA_HOME"]), ("1", self.home))   # one home
         self.assertEqual(env["PATH"], os.environ["PATH"])
 
     def test_what_ties_a_process_to_an_actor_is_what_the_agent_layer_sets(self):

@@ -213,11 +213,5 @@ class HomeTest(unittest.TestCase):
         self.assertLessEqual(set(views_home.NOTICE_RECORDS), set(agent_log.APP_RECORDS))
 
 
-class SeparateHomeTest(HomeTest):
-    """The same, each group in a database of its own: every app record in a group's database is its own."""
-
-    MERGED = False
-
-
 if __name__ == "__main__":
     unittest.main()

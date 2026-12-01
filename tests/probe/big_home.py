@@ -19,11 +19,15 @@ import json
 import os
 import random
 import sqlite3
+
 import sys
 import time
 import uuid
 from datetime import datetime, timezone
 from typing import Dict, Iterator, List, Optional, Tuple
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # tests/: its helpers
+from joined import joined  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -43,19 +47,7 @@ def seed(home: str) -> None:
     """The seed: application_layer/testing/home.py's home, in the home's one database, and an answer's records of one of
     its actors (ag's own inserts: the types and properties they declare)."""
     from application_layer.testing import home as homes
-    made = os.makedirs
-
-    ag = os.path.join(home, "ag")                     # ag's home, in Galaxia's
-
-    def makedirs(path, *args, **kwargs):              # the home's one database, before ag's first write
-        made(path, *args, **kwargs)
-        if os.path.abspath(path) == os.path.abspath(ag) and not os.path.exists(os.path.join(ag, "context.db")):
-            open(os.path.join(ag, "context.db"), "w").close()
-    os.makedirs = makedirs
-    try:
-        homes.build(home, GROUP, homes.ACTORS, f"/w/{GROUP}")
-    finally:
-        os.makedirs = made
+    homes.build(home, GROUP, homes.ACTORS, f"/w/{GROUP}")       # (the home's one log: every home's, step 21)
     from galaxia.agents.context.worker import serve
     from galaxia.agents.context.worker.__main__ import server_for
     from galaxia.agents.harnesses import records
@@ -108,15 +100,15 @@ def plan(actors: int, long: int, long_events: int, medium: int, medium_events: i
 def build(home: str, actors: int = 400, long: int = 3, long_events: int = 150_000, medium: int = 40,
           medium_events: int = 8000, short_events: int = 1500, others: int = 3, seed_no: int = 0,
           now: Optional[float] = None, say=print) -> Dict[str, object]:
-    """The home (module doc), made at `home` (Galaxia's: ag's in its ag/): {"group", "channels" (the big group's, by
+    """The home (module doc), made at `home` (Galaxia's, the context side's too: step 21): {"group", "channels" (the big group's, by
     kind: long, running, all), "rows"}."""
     began = time.time()
     rnd = random.Random(seed_no)
     now = time.time() if now is None else now
     seed(home)
-    ag = os.path.join(home, "ag")
-    db = os.path.join(ag, "context.db")
-    conn = sqlite3.connect(db)
+    ag = home                                         # the context side's home: Galaxia's own (step 21)
+    db = os.path.join(ag, "log.db")
+    conn = joined(db)                                 # the log, the context side's database attached
     conn.execute("PRAGMA synchronous = OFF")
     types = {name: tid for tid, name in conn.execute("SELECT event_type_id, name FROM event_types")}
     cols = [r[1] for r in conn.execute("PRAGMA table_info(events)")]
@@ -145,7 +137,7 @@ def build(home: str, actors: int = 400, long: int = 3, long_events: int = 150_00
         a.group = GROUP
     everyone = big + small
     for g in {a.group for a in small}:
-        os.makedirs(os.path.join(ag, "groups", g), exist_ok=True)
+        os.makedirs(os.path.join(ag, "groups"), exist_ok=True)
         with open(os.path.join(ag, "groups", g + ".toml"), "w") as fh:
             fh.write('policy = "proactive_context_manager"\n')
     row = conn.execute("SELECT max(row_id) FROM events").fetchone()[0]
@@ -256,7 +248,6 @@ if __name__ == "__main__":
     if os.path.exists(a.home):
         raise SystemExit(f"{a.home} exists already")
     os.environ["GALAXIA_HOME"] = os.path.abspath(a.home)
-    os.environ["GALAXIA_HOME"] = os.path.join(os.path.abspath(a.home), "ag")
     got = build(os.path.abspath(a.home), a.actors, a.long, a.long_events, a.medium, a.medium_events, a.short_events,
                 a.others, a.seed)
     with open(os.path.join(a.home, "big_home.json"), "w") as fh:

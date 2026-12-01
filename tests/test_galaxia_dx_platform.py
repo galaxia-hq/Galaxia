@@ -164,8 +164,8 @@ class ServerModulesTest(HomeBase):
         from galaxia_interface.manifest import parse
         config = local.alone().config
         m = parse({"name": "carried", "settings": [{"name": "browser", "type": "choice", "choices": ["chrome", "edge"],
-                                                   "from_config": "platform.browser"},
-                                                  {"name": "wake", "type": "boolean", "from_config": "platform.wake"}]})
+                                                   "from_config": "agents.browser"},
+                                                  {"name": "wake", "type": "boolean", "from_config": "agents.wake"}]})
         with open(os.path.join(self.ag_home, "config.toml"), "a") as fh:
             fh.write('\n[agents]\nbrowser = "edge"\nwake = "often"\n')
         self.assertEqual(app_settings.values_of(m, config), {"browser": "edge", "wake": False})   # one it can't take: its default

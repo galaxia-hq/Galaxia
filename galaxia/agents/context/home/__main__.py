@@ -299,7 +299,8 @@ def cmd_insert(h, group: str, properties: str, events: str, types: str = "[]") -
     properties optional -- unless `types` declares it first: a JSON list of {"name", "properties": [{"name",
     "required"?, "identifies"?}]}, each an EventType registered as the manager registers any (an app's, declared in
     its manifest). Each event's row on stdout, as JSON: {"rows": [row id, or null when it was stored already]}. Exit 1
-    when the group has no database, or an argument does not read, or an event or a type is not one."""
+    when there is no such group (its settings file: one log is every group's), or an argument does not read, or an
+    event or a type is not one."""
     from ..worker import BadEvent, Server
     try:
         props, given, declared = json.loads(properties or "{}"), json.loads(events or "[]"), json.loads(types or "[]")
@@ -313,8 +314,9 @@ def cmd_insert(h, group: str, properties: str, events: str, types: str = "[]") -
     except (TypeError, ValueError, KeyError) as exc:
         print(json.dumps({"error": f"--types: {exc}"}))
         return 1
-    if not os.path.exists(paths.db_path(group)):         # not made here: a misspelled name would make one
-        print(json.dumps({"error": f"no database for gatherer {group}"}))
+    from ..settings import context as group_settings
+    if not group_settings.group_exists(paths.group_dir(group)):   # not made here: a misspelled name would make one
+        print(json.dumps({"error": f"no group {group}"}))
         return 1
     manager = h.manager(group)
     manager.init(group)

@@ -206,18 +206,18 @@ class OwnAgentsTest(StartTest):
     through its task, never a role; the page shown it by its role, as before."""
 
     def legacy(self, channel, app, instance, split=True):
-        """`channel`, a session the agent layer started for `app`'s `instance` before the platform kept such records:
-        its row's `app` and `app_instance` (`split`), or its role as JSON (a row from before those columns)."""
+        """`channel`, a session the agent layer started for `app`'s `instance` before the platform kept such records --
+        its row, and the platform's record of it as step 21's home move puts it (own_agents: from the row's `app` and
+        `app_instance`, or `split` False, its role as JSON)."""
         from galaxia.agents.store import agents as agents_table, db as agent_db
         conn = agent_db.write(agents_table.TABLE)
         try:
-            conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, status, "
-                         "role, app, app_instance) VALUES (?, 'g', 'claude', ?, 'auto', ?, 'stopped', ?, ?, ?)",
-                         (channel, self.root, "2026-11-30T00:00:0%d+00:00" % len(channel),
-                          None if split else json.dumps({"app": app, "key": instance}),
-                          app if split else None, instance if split else None))
+            conn.execute("INSERT INTO sessions (session_id, gatherer, harness, cwd, permission_mode, created_at, status) "
+                         "VALUES (?, 'g', 'claude', ?, 'auto', ?, 'stopped')",
+                         (channel, self.root, "2026-11-30T00:00:0%d+00:00" % len(channel)))
         finally:
             conn.close()
+        own_agents.put(channel, app, instance)
 
     def test_the_agent_layer_s_rows_from_before_are_the_host_s_once_it_starts(self):
         from application_layer.server import access, tasks
@@ -229,8 +229,6 @@ class OwnAgentsTest(StartTest):
         self.legacy("c1", "scribe", scribe.id)                           # (its row's columns)
         self.legacy("c2", "shelf", quill.id, split=False)                # (an older row: its role, as JSON)
         self.assertEqual([r.agent.role for r in self.started.list()], [None, None])   # no role of the agent layer's
-        from application_layer.server.folders import kept
-        self.assertEqual(kept.app_agents(), {"c1": ("scribe", scribe.id), "c2": ("shelf", quill.id)})
         app_agents.adopt_all(self.agents, self.host)                     # as the server starts
         self.assertEqual(own_agents.every(), {"c1": ("scribe", scribe.id), "c2": ("shelf", quill.id)})
         for channel, inst in (("c1", scribe), ("c2", quill)):

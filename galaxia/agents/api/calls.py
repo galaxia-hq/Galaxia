@@ -506,7 +506,7 @@ class Calls:
         return self._call("changes", {"since": since})
 
     def actors_op(self, actor: str, op: str, body: Dict[str, Any]) -> Union[ActorShown, ActorsAnswer]:
-        """What the agent `actor`'s `galaxia actors <op>` asked, `body` its options: coordination's answer (its reads the
+        """What the agent `actor`'s `ag actors <op>` asked, `body` its options: coordination's answer (its reads the
         view's: actors.py)."""
         return self._call("actors_op", {"actor": actor, "op": op, "body": body})
 
@@ -615,7 +615,7 @@ class Calls:
         return self._call("rings", {"since": since})
 
     def serve_at(self, url: str) -> None:
-        """Nothing: where agents' `galaxia actors` reach the platform (the daemon: the newest application's)"""
+        """Nothing: where agents' `ag actors` reach the platform (the daemon: the newest application's)"""
         return self._call("serve_at", {"url": url})
 
     def shutdown(self) -> None:

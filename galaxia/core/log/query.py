@@ -6,7 +6,7 @@ properties.
 
     connect(path)                a connection to the file, read only (mode=ro): sqlite3.Row rows -- a home's log.db with
                                  the context side's database beside it (agents/context.db: its read log, made items,
-                                 preambles, the policy's tables) attached, read only too, as CONTEXT: a reader of both
+                                 preambles, the policy's tables) attached, read only too, as CONTEXT_SCHEMA: a reader of both
                                  (the agent layer's model calls) names their tables as it did when they were one file
     attach_context(conn, path)   that, on a connection of the reader's own
     tables(conn)                 the names of the tables of every schema of the connection
@@ -47,7 +47,7 @@ kept = schema.kept
 property_names = schema.property_names
 
 
-CONTEXT = "context"                     # the context side's database, attached to a home's log under this name
+CONTEXT_SCHEMA = "context"              # the context side's database, attached to a home's log under this name
 LOG_FILE, CONTEXT_FILE = "log.db", os.path.join("agents", "context.db")     # (galaxia/core/home.py's layout)
 
 
@@ -62,8 +62,8 @@ def context_beside(path: str) -> Optional[str]:
 def attach_context(conn: sqlite3.Connection, path: str) -> None:
     """The context side's database beside the log `path` attached to `conn` (read only), where there is one."""
     found = context_beside(path)
-    if found is not None and not any(row[1] == CONTEXT for row in conn.execute("PRAGMA database_list")):
-        conn.execute(f"ATTACH DATABASE ? AS {CONTEXT}", (f"file:{quote(found)}?mode=ro",))
+    if found is not None and not any(row[1] == CONTEXT_SCHEMA for row in conn.execute("PRAGMA database_list")):
+        conn.execute(f"ATTACH DATABASE ? AS {CONTEXT_SCHEMA}", (f"file:{quote(found)}?mode=ro",))
 
 
 def connect(path: str, timeout: float = TIMEOUT) -> sqlite3.Connection:

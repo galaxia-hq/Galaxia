@@ -18,9 +18,13 @@ import json
 import os
 import random
 import sqlite3
+
 import sys
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # tests/: its helpers
+from joined import joined  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -188,21 +192,11 @@ class Session:
 
 
 def build(home: str, events: int = 100_000, per_turn: int = 150, seed: int = 0, say=print) -> dict:
-    """The home (module doc), made at `home` -- Galaxia's: ag's in its ag/ -- ag's paths pointed at it: {group, channel,
+    """The home (module doc), made at `home` -- Galaxia's, the context side's too (step 21) -- its paths pointed at it: {group, channel,
     events, turns, rows}."""
     from application_layer.testing import home as homes
-    made = os.makedirs
-    ag = os.path.join(home, "ag")                     # ag's home, in Galaxia's
-
-    def makedirs(path, *args, **kwargs):              # the home's one database (ag's `merged`), as a home is now
-        made(path, *args, **kwargs)
-        if os.path.abspath(path) == os.path.abspath(ag) and not os.path.exists(os.path.join(ag, "context.db")):
-            open(os.path.join(ag, "context.db"), "w").close()
-    os.makedirs = makedirs
-    try:
-        homes.build(home, GROUP, homes.TEST_ACTORS, CWD)
-    finally:
-        os.makedirs = made
+    ag = home                                         # the context side's home: Galaxia's own (step 21)
+    homes.build(home, GROUP, homes.TEST_ACTORS, CWD)
     import io
     from galaxia.agents.context.worker import serve
     from galaxia.agents.context.worker.__main__ import server_for
@@ -212,7 +206,7 @@ def build(home: str, events: int = 100_000, per_turn: int = 150, seed: int = 0, 
              {"type": "file_touched", "id": "touched:seed", "payload": {"path": f"{CWD}/a.py", "how": "read"}}]  # types
     serve(server_for(), [json.dumps({"op": "insert", "id": 1, "gatherer": GROUP, "properties": {"channel": "c2"},
                                      "events": said})], io.StringIO())
-    conn = sqlite3.connect(os.path.join(ag, "context.db"))
+    conn = joined(os.path.join(ag, "log.db"))         # the log, the context side's database attached
     conn.execute("PRAGMA synchronous = OFF")
     rnd = random.Random(seed)
     s = Session(conn, rnd, homes.AT - 40 * 86400.0)
@@ -240,7 +234,6 @@ if __name__ == "__main__":
     if os.path.exists(a.home):
         raise SystemExit(f"{a.home} exists already")
     os.environ["GALAXIA_HOME"] = os.path.abspath(a.home)
-    os.environ["GALAXIA_HOME"] = os.path.join(os.path.abspath(a.home), "ag")
     got = build(os.path.abspath(a.home), a.events, a.per_turn, a.seed)
     with open(os.path.join(a.home, "long_session.json"), "w") as fh:
         json.dump(got, fh)

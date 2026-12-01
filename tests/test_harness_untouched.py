@@ -193,13 +193,12 @@ TOY_HARNESS = textwrap.dedent(r'''
 TOY = textwrap.dedent(r'''
     import json, os, sqlite3, sys, time
     sys.path.insert(0, sys.argv[1])
-    tmp = os.environ["TOY_TMP"]                                   # Galaxia's home (GALAXIA_HOME), its ag/ in it
+    tmp = os.environ["TOY_TMP"]                                   # Galaxia's home (GALAXIA_HOME)
     cli = os.path.join(tmp, "toy-cli")
     with open(cli, "w") as fh:
         fh.write("#!/bin/sh\n")
     os.chmod(cli, 0o755)
-    os.makedirs(os.path.join(tmp, "ag"), exist_ok=True)
-    with open(os.path.join(tmp, "ag", "config.toml"), "w") as fh:     # the harness named in the home's settings
+    with open(os.path.join(tmp, "config.toml"), "w") as fh:           # the harness named in the home's settings
         fh.write(f'[agents]\nchat = "headless"\n\n[harnesses.toy]\nclass = "{tmp}/toy_harness.py:Toy"\n'
                  f'command = ["{cli}"]\n')
     from galaxia.agents.view import agents as view_agents, parts as view_parts   # only now: as they load with the harness there

@@ -15,6 +15,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe"))
 
+from joined import joined  # noqa: E402
 from galaxia.agents.api.types import AgentNow, ContextSize, EventPage, StatusCode  # noqa: E402
 from galaxia.agents.model import status as status_words
 from galaxia.agents.store import agent_records
@@ -75,11 +76,8 @@ class LongSession(unittest.TestCase):
         shutil.rmtree(cls.tmp, True)
 
     def setUp(self):
-        self.path = os.path.join(self.tmp, f"{self.id().split('.')[-1]}.db")
-        src = sqlite3.connect(self.whole)
-        src.execute("VACUUM INTO ?", (self.path,))
-        src.close()
-        self.conn = sqlite3.connect(self.path)
+        self.path = copied(self.whole, os.path.join(self.tmp, self.id().split('.')[-1]))
+        self.conn = joined(self.path)
         self.channel = self.made["channel"]
 
     def tearDown(self):
@@ -274,11 +272,9 @@ class LongSession(unittest.TestCase):
 
     def crowded(self) -> sqlite3.Connection:
         """A copy of the session's database with another channel's row beside each of its rows (row ids doubled)."""
-        path = os.path.join(self.tmp, "crowded.db")
-        if os.path.exists(path):
-            os.remove(path)
-        self.conn.execute("VACUUM INTO ?", (path,))
-        conn = sqlite3.connect(path)
+        self.conn.commit()
+        path = copied(self.path, os.path.join(self.tmp, "crowded"))
+        conn = joined(path)
         cols = [r[1] for r in conn.execute("PRAGMA table_info(events)")]
         rest = ", ".join(c for c in cols if c not in ("row_id", "event_id", "p_channel"))
         conn.execute("UPDATE events SET row_id = -row_id")
@@ -289,6 +285,20 @@ class LongSession(unittest.TestCase):
                      (self.channel,))
         conn.commit()
         return conn
+
+
+def copied(log: str, folder: str) -> str:
+    """The home's two databases of the log `log` (log.db, and agents/context.db beside it: step 21's split) copied into
+    `folder` as a home has them (made again if there) -> the copy's log."""
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(os.path.join(folder, "agents"))
+    home = os.path.dirname(log)
+    for src, dst in ((log, os.path.join(folder, "log.db")),
+                     (os.path.join(home, "agents", "context.db"), os.path.join(folder, "agents", "context.db"))):
+        conn = sqlite3.connect(src)
+        conn.execute("VACUUM INTO ?", (dst,))
+        conn.close()
+    return os.path.join(folder, "log.db")
 
 
 class AgentNowTest(HomeBase):

@@ -72,9 +72,9 @@ class DefaultTest(unittest.TestCase):
         return [p.replace(os.path.realpath(user), "~").replace(user, "~") for p in got.stdout.split()]
 
     def test_galaxia_home_else_dot_galaxia_never_ag_home(self):
-        self.assertEqual(self.where({}), ["~/.galaxia", "~/.galaxia/ag"])
-        self.assertEqual(self.where({"GALAXIA_HOME": "/the/user/s/.ag"}), ["~/.galaxia", "~/.galaxia/ag"])
-        self.assertEqual(self.where({"GALAXIA_HOME": "/g/h", "GALAXIA_HOME": "/the/user/s/.ag"}), ["/g/h", "/g/h/ag"])
+        self.assertEqual(self.where({}), ["~/.galaxia", "~/.galaxia"])                       # one home (step 21)
+        self.assertEqual(self.where({"AG_HOME": "/the/user/s/.ag"}), ["~/.galaxia", "~/.galaxia"])
+        self.assertEqual(self.where({"GALAXIA_HOME": "/g/h", "AG_HOME": "/the/user/s/.ag"}), ["/g/h", "/g/h"])
 
 
 class PlatformNamedTest(HomeTest):

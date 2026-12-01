@@ -155,7 +155,7 @@ class InsertTest(HomeBase):
 
     def test_what_it_refuses(self):
         self.assertEqual(self.insert("nosuch", "--events", "[]")[0], 1)                  # no gatherer made for a typo
-        self.assertFalse(os.path.exists(os.path.join(self.ag_home, "groups", "nosuch")))
+        self.assertFalse(os.path.exists(os.path.join(self.ag_home, "groups", "nosuch.toml")))
         self.assertEqual(self.insert("g", "--events", '[{"payload": 1}]'), (1, {"error": "not an event: {'payload': 1}"}))
         self.assertEqual(self.insert("g", "--events", "{}")[0], 1)
 
