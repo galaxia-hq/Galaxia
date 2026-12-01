@@ -4227,6 +4227,34 @@ As built (step 20c, phase 5: part C, third landing -- AgentAPI 7: an agent's sta
   -> 7)" -- the supervisor and the agent's process the same, its terminal echoing, the agent service answering AgentAPI
   7 (an app's agents.state of the agent as before), the page in Chromium listing the agents and showing Chat.
 
+As built (step 20c, phase 5: part C, fourth landing -- the front end's copies of the home, the server's types):
+
+- *@galaxia/ui's own copy of the server's schema*: home/types.gen.ts, gen-types.mjs's HOME_READS (the home and an app
+  found, `Home` and `AppListed`, with what they refer to), checked by `pnpm check:types` and CI with the page's, Chat's
+  panel's and the Sidebar's. Its home rules' types are of it (home/types.ts: `Schemas`, and Actor, Group, Home, Session,
+  Folder, Tree, Task, Tasks, Place, AppManifest -- each as far as a caller has it, its channel or its groups always, a
+  field's type always the server's); so are its start rules' (StartHome, StartGroup, StartActor, StartFolder, StartApp),
+  the stage's StageActor and the session rules' SessionLike. Builders of whole records for tests:
+  @galaxia/ui/home/testing (actorOf, gathererOf, sessionOf, harnessInfoOf, appListedOf, openInstanceOf).
+- *The panels' copies replaced*: Groups (model/types.ts: the server's Actor, Gatherer, Session, OpenInstance; its home
+  the fields it follows, frame.ts's TOPICS), the Monitor (types.ts: its actors with their keys, its home its TOPICS),
+  the Launcher (store.ts: its home the start rules', an app found AppListed) and Notifications (types.ts: AskView,
+  Notice, AppNotices, OpenInstance; its home its TOPICS) -- each a hand-written subset before; Chat's panel's
+  SessionLike its own copy's Session. Their tests' fixtures give the generated shapes. Left as they are: the sync
+  protocol's HomeChange (@galaxia/protocol's: a record's change of any kind, the patch format itself) and each view's
+  own models (the Sidebar's rows, Chat's ActorChat), which are no copies of the server's.
+- *Found as it was built*: the generated TypeScript of Chat's backend (agent_api.gen.ts, part C's first landing) is over
+  ESLint's max-lines, so `pnpm lint` failed on origin/main: a generated file runs as long as its data (as frontend/'s
+  do).
+- *The same as before*: every built page and panel byte for byte the same as origin/main's (the page, its panel kit,
+  Chat's panel and backend, the Sidebar's, Groups', the Monitor's, the Launcher's, Notifications', Settings'); the
+  typechecks of every front-end package clean, their unit tests as before (the page 226, Chat's panel 214, the Sidebar
+  64, @galaxia/ui 95, Groups 15, the Monitor 15, the Launcher 8, Notifications 13, Settings 14; Chat's backend 35),
+  `pnpm lint` clean (it failed on origin/main: above), `pnpm check:types` current; the Chromium specs of Chat, the
+  Sidebar, Groups, the Launcher, Notifications, app agents and groups' apps (21 files) 96 of 96. No Python changes: the
+  agent layer and the platform as the landing before.
+- *Live update*: none for the running platform -- the built files are the same; update-platform.sh's build makes them.
+
 #### Step 21: ag's code into the agent layer, the plan
 
 Decided by the user on 2026-11-30, part of step 21's release. The agreed layout (19b) has the context server, the
