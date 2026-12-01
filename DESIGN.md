@@ -2544,7 +2544,8 @@ Approved by the user on 2026-11-28 (revision 4 of the plan, written from a desig
 | **application** (the platform, today's `application_layer` kept where it is, plus apps) | What do you see, and which apps are there? | how a harness launches, how a context is built, a harness's format |
 
 **Rules:**
-- **core** imports nothing of the other two, and the **supervisor** imports nothing of Galaxia but its
+- **core** imports nothing of the other two, and the **supervisor** (core's, `galaxia/core/supervisor/`, run as a script
+  by its path and never imported, so nothing of core is loaded in it) imports nothing of Galaxia but its
   standard-library-only utilities (`galaxia/utils/`, step 20: "Utilities: `galaxia/utils/`, the plan"). A utility
   belongs to no layer and imports none.
 - **Both layers reach core the same way:** the supervisor's socket, the log service's socket, and core's query library
@@ -2648,8 +2649,9 @@ request's newest messages couldn't be stored, and the harness's own messages go 
 
 ```
 galaxia/
-  supervisor/        processes, terminals' rings; imports nothing of galaxia
   core/
+    supervisor/      processes, terminals' rings; run as a script by its path, imports nothing of galaxia but its two
+                     standard-library utilities (step 21 moved it here from galaxia/supervisor/)
     log/             the store's events part: events, types, properties, _withdrawn, counts; the log service
                      (group commit, feeds, schema upgrades, the migration reader); the query library; the read schema
     home.py          the home's layout
@@ -3084,9 +3086,10 @@ per harness -- `claude/`, `codex/`, `agy/` (the harness keeps its name, "antigra
 As built (step 18, the supervisor): **every process of a home is the supervisor's, and the agent service restarts
 without ending an agent.**
 
-- *The supervisor* (`galaxia/supervisor/supervisor.py`): run as a script (`python -I -S`), the standard library alone
-  (tests/test_layers.py holds it to that), one per home (run/supervisor.lock), one thread -- a selector over its socket,
-  each terminal's and ring pipe's output and a self-pipe for SIGCHLD and its signals. It runs processes from specs:
+- *The supervisor* (`galaxia/supervisor/supervisor.py`; `galaxia/core/supervisor/` since step 21): run as a script
+  (`python -I -S`), the standard library alone (tests/test_layers.py holds it to that), one per home
+  (run/supervisor.lock), one thread -- a selector over its socket, each terminal's and ring pipe's output and a
+  self-pipe for SIGCHLD and its signals. It runs processes from specs:
   argv, the environment given whole, the folder, a restart rule ("never", "always", "on-failure"; backing off from 0.5 s,
   doubling to 30 s, while a process dies within 10 s of its start), a terminal (pty.fork, sized before it runs) or pipes
   (stdin held, output into a ring or a log file), each in a session of its own; with labels kept for its client, file
@@ -4512,21 +4515,6 @@ by galaxia-switch/step21-switch.sh, beside the checkout):
   the context side but its policies names a policy.
 - *Left* (not done in this release's branch: each a change of its own, to land before the switch or with a later
   full restart):
-  - the `gatherer` columns of agents.db (sessions, watches, merged_groups) and galaxia.db (avatars, hiding, saved,
-    seen, tasked, tasks, tasks_grouped, titles; and the folder tables below) -- 76 SQL literals in 17 modules, and the
-    rows read by name (a session's row is a dict keyed `gatherer` across the agent layer and AgentAPI's wire, which
-    keep the word: a SELECT names `group_name AS gatherer` where a row becomes such a dict), the stores' merge and
-    discard statements (`WHERE gatherer = ?`, their GROUP_COLUMN rule) and the tests' crafted tables; the home move
-    adds `ALTER TABLE ... RENAME COLUMN gatherer TO group_name` for each, on both files;
-  - the folder tables out of agents.db (19b's "Data"): `folders`, `filed`, `gatherer_folders`, `gatherers_filed` into
-    galaxia.db, and the log's `folder`/`filed` records and the `folder` field of `group` records as rows (each item's
-    latest) -- an actor's place a row of `filed` (its group, its folder; none: its group's top), an app's instance and
-    a group placed in another's folder a row keyed by the item (`app:<id>`, `group:<name>`, the folder null at a group's
-    top: it still names the group an app shows under, or that a placed group is in), and a group's `changed` (when its
-    folders last changed: the home's version of it) a row per group; then folders/kept.py answers from galaxia.db
-    through the platform's store (its `records()`/`put()` kept as the internal shapes groups.py writes), its
-    `merged()` branches and `copy_in` gone, and tests/test_layers.py's STILL_OPENS empty. The live home: 15 folder
-    records, 3 filed, 100 `group` records with a folder, agents.db's two tables of the folders above groups;
   - szeighami/ag archived: the user's.
 - *Finished* (the release's second worker, on the same branch): the tests follow the change, the faults they found
   fixed, the suites never run on the branch run, the apps' repositories ready for both commands, Chat's views as quick
@@ -4599,15 +4587,114 @@ by galaxia-switch/step21-switch.sh, beside the checkout):
     / 403, contexts of 10 groups 14.4 / 9.0 / 9.4, Chat's 40 views 18.9 / 19.4 / 19.7 (the machine shared); the old
     platform up in 22 s; an agent of before messaged after the switch: its terminal again at once. Nothing left
     running, the copies deleted.
+  - *The `gatherer` columns, and the list's folders out of agents.db* (the release's third worker, on the same branch;
+    the "Left" item before): no migration code -- step 21's one-time home move does both (galaxia-switch/home-move/
+    move.py, its steps 2b and 2c), so they go into this release.
+    - *Renamed* `gatherer` -> `group_name`: agents.db's sessions, watches, merged_groups; galaxia.db's avatars, hiding,
+      saved, seen, tasked, tasks, tasks_grouped, titles -- 67 SQL literals in 13 modules (a tool that reads the code's
+      string tokens, each change looked at), the stores' GROUP_COLUMN rule and their move, merge and discard
+      statements, the model's names for the columns (store/agents.py's COLUMNS and NAMES, watches.py's COLUMNS), and
+      the tests' crafted tables (21 literals). No `group_name AS gatherer` was needed: the rows read by name become the
+      model's Agent and Watch in the store (`_agent`, `_watch`), and the wire's `gatherer` is the model's
+      (Agent.session()) -- AgentAPI's wire, its protocol and the system tier unchanged. sessions' `over`, `app` and
+      `app_instance` (the platform's, which the home move took and dropped) are gone from its statement and its added
+      columns too.
+    - *Kept, and why*: the wire's word (`gatherer` in AgentAPI's dicts, the system tier's bodies, the page's home); the
+      platform's Python names (`gatherer` parameters: outside 20c's rename, as before); the policy interface's public
+      names (20c: `gatherer_id`, GathererStore, Gatherers) -- no policy's SQL reads a `gatherer` column: the log's tables
+      and the context side's 13 have none (checked), so nothing a policy reads changed; the folder tables' names
+      `gatherer_folders` and `gatherers_filed` (the plan carries them as they are; their columns renamed); tables of a
+      feature removed since, which no store declares (agent branches' `projects`, `branches`: tests' BRANCH_TABLES)
+      keep their column -- nothing reads them, and the move renames the declared tables alone.
+    - *The folders, the platform's database* (folders/kept.py, declared through the platform's store, MODULES gains
+      `folders.kept`): `folders` (id AUTOINCREMENT: its sqlite_sequence the highest id ever kept), `filed` (an actor in
+      a folder of its group: one row an actor), `placed` (an app's instance, "app:<id>", or a group placed in another's
+      folder, "group:<name>", keyed by the item, the folder NULL at a group's top), `folders_changed` (a group's, in
+      seconds), `gatherer_folders` and `gatherers_filed` (the folders above groups, as they were). kept.py keeps its
+      internal shapes (`records()`, `put()` of folder/group/filed changes, `change_in_group` on a copy in memory, its
+      changes put in one transaction); its `merged()` branches, `copy_in`, `ensure`, the log writer, SERVICE and
+      `app_agents` (app_agents.py's `taken_in` with it) are gone; tests/test_layers.py's STILL_OPENS is empty. What the
+      agent layer tells of (store.py) reaches them as the records did: an actor moved leaves its folder (groups.py files
+      it after), an app's row goes with its instance; a merge drops the group's actors' rows, its `changed` and its
+      place among the folders of groups, and leaves its folders, apps and placed groups for groups.py's `merge`, which
+      reads them after the agent layer's merge (moving them on the notice lost a placed group: found by the tests).
+      Filing an actor changes its group's `changed` (the agent layer's record of it once did). Groups of one, where a
+      group placed in another's folder is one, are the home's (AgentAPI's `home_agents`, read only then), no longer
+      the records'. A coordinator's known scopes are kept per AgentAPI and home (coordinators.py's `_had`), no longer
+      by agents.db's inode.
+    - *The home move* (move.py, a .bak beside it): step 2b, the list's folders -- each item's latest of the log's
+      records, as kept.py read them (its `_read`, ported; a home whose folders were never copied into its records first
+      given them, as `copy_in` did), agents.db's folders above groups as they are -- written into galaxia.db, read back
+      as step 21's kept.py reads them and compared with what the old one read (refused if they differ, or if the
+      highest folder id is not kept), then agents.db's folder tables dropped; step 2c, the columns renamed (ALTER TABLE
+      ... RENAME COLUMN), counted before and after on both files (refused unless none `gatherer` is left). The dry run
+      says both: what kept.py read (`kept_read` in its report), the rows it would carry, the columns before and after.
+      Also: the environment variables a setting names, under step 21's names (AG_LLM_MODEL -> GALAXIA_LLM_MODEL, ...:
+      the live config's comments name three).
+    - *The supervisor under core* (the user's decision, 2026-12-01): `git mv galaxia/supervisor galaxia/core/supervisor`
+      in a commit of its own; core's client starts it by its new path (SUPERVISOR, from galaxia/core/), and run as a
+      script it finds the checkout's root a folder further up. Still run as a script (`python -I -S`), never imported:
+      galaxia/core/__init__.py imports nothing, so none of core is loaded in it. tests/test_layers.py: its rule walks
+      the new folder; nothing imports it; core's package file imports nothing; run as core's client runs it, it loads of
+      Galaxia only its two utilities' packages. update-platform.sh's full-restart paths name galaxia/core/supervisor
+      (and the old place, and galaxia/utils/processes, which it imports too); step21-switch.sh checks the commit has it
+      and, once the platform answers, that the supervisor runs from galaxia/core/supervisor/supervisor.py. The switch
+      is a full restart: nothing more is asked of the user. (restart.sh, step 18's, pinned to a commit before step 21,
+      is left as it is.)
+    - *The apps drop the old platform's names* (the user's decision, 2026-12-01): each of the eight apps' repositories
+      has a `step21` branch, one commit fast-forward of its main, that names `galaxia` and GALAXIA_* alone; main stays
+      on the commit that takes both names until the switch, as the old platform installs main's newest at any time (the
+      Apps page, `galaxia apps update`, update-platform.sh --apps). step21-switch.sh (6b): checked first, in its dry
+      run too (`gh auth status`; each repository's step21 the commit it names, its main the one before or step21
+      already, step21 ahead of it); once the new platform answers, each main fast-forwarded to its step21 (`gh api -X
+      PATCH .../git/refs/heads/main -f sha=<step21> -F force=false`), then the installed apps updated; on --back, each
+      main at step21 reset to its both-names commit (force=true). Only on the user's own home: a rehearsal (a
+      GALAXIA_SWITCH_HOME, or a copy) leaves GitHub alone and installs the step21 branches from local clones its
+      home's install records name. move.py renames nothing of the apps: Slack's tokens are in its data
+      (credentials.json), carried as they are.
+    - *Checked*: the Python suite (3,238 tests before the supervisor's move: WatchTest, the sandbox's, and two load
+      flakes, each passing alone; 3,239 after it: WatchTest alone); test_layers, test_types and test_settings_files with
+      GALAXIA_HOME_MOVE naming move.py; the Chromium specs of Chat, the Sidebar, Groups and folders (folders,
+      folder-close, gatherer-folders, coordinator-folders, groups-*), the list, the tasks and the app agents: 129 of
+      131 -- gatherer-folders.spec.ts:24 (a group's row draggable on a fresh home: `merged`, always so on step 21's one
+      log, where the spec expects nothing to drag it into) and list.spec.ts:53 (the head's buttons' gap, 80 for 8)
+      fail the same on this branch before this work (4b0a0901), so are left: neither is of this change.
+    - *The tooling*: the test servers left running from the first worker's runs (five, 03:52-04:06) came from
+      scratchpad s21/run-py.sh, which set no mark and no trap and left TMPDIR the system's (a run cut short left its
+      tests' platforms and log services behind, their homes in /var/folders): it runs s21b/run-py.sh now, which marks
+      every process of a run and stops them all at its end; that runner keeps GALAXIA_HOME_MOVE for the settings test.
+    - *Rehearsed again* (scratchpad s21c/rehearse.sh, guarded: every process naming the rehearsal's folder stopped,
+      the copies deleted): a fresh copy of the live home, the live checkout's commit -- 9eacadaf now, the user's
+      checkout having moved on from 209f05d5 -- with two stub agents in terminals, then step21-switch.sh (--to
+      4bee8f40) and its --back, the apps installed from bare clones of their step21 branches (GitHub left alone).
+      The switch: the move 6.1 s (the split 5.6 s), the supervisor started from galaxia/core/supervisor/, every app
+      updated to its step21 commit; the platform down 56 s, all 91 s; back: down 23 s. The machine was shared (load
+      6-8: other test runs), so the seconds are slower than the last rehearsal's throughout, old and new alike.
+      Old against new: the list's folders the same (9 folders in 3 groups, the highest id 10, 100 filed, 3 apps'
+      instances at their groups' tops, 5 coordinator agents over none of their own, 1 scope); what kept.py reads the
+      same, the old code's of the records and step 21's of galaxia.db, and the move's own reading (dry run and run)
+      the same as the old kept.py's; the columns 2 -> 0 (agents.db: sessions, watches) and 8 -> 0 (galaxia.db);
+      every agent's status 541 of 541, reach 541 of 541, Chat's view of the 40 sessions 40 of 40, the context side's
+      tables the same, events the same but the two agents' ends; the settings the same but the pollers' names (3.11:
+      file_changes -> file_activity); a model call's context the same for 4 of 10 groups, the others but the policy's
+      guide; the home the same but the apps' version, the two agents' end and four groups' policy (None ->
+      proactive_context_manager, as the last rehearsal found: the old code writes their files as it runs). Old against
+      back: the same (contexts 10 of 10, Chat 40 of 40, settings, folders, context tables) but one agent of the copy,
+      at work in the live home when it was copied, whose turn went stale with the half hour since (running -> idle:
+      its status, and six agents' reach that lists it). Seconds, old / new / back: the home 0.35 / 0.08 / 0.10, status
+      0.07 / 0.14 / 0.07, reach of 541 agents 646 / 643 / 608, contexts of 10 groups 109 / 83 / 113, Chat's 40 views
+      43 / 37 / 42; the old platform up in 39 s; an agent of before messaged after the switch: its terminal again in
+      1 s.
 - *The home move* (galaxia-switch/home-move/move.py, outside the repository; section 5): checks (stopped, the migration
   reader done: _migrated "records" and "stays"), the split (the context side's 16 tables, their view and triggers copied
   into agents/context.db with their sqlite_sequence, rows counted both sides, then dropped from the file, which becomes
   log.db; the four old tables dropped; ANALYZE both; no VACUUM), agents.db (caches keyed by old paths dropped; an app's
   own agent taken into galaxia.db's own_agents, `over` into coordinator_over; the columns over, app, app_instance
-  dropped), the files (above; the settings files' times kept), config.toml rewritten line by line (the harnesses' env
-  carried as written: choice 7; the built-in policy's class path dropped; [pollers] -> [groups] context_sources), the
-  leftovers deleted (chat_kept, the per-group databases: choice 5). Its dry run on the live home, read only: 7.6 s;
-  ag/context.db 3,732.8 MB, its context side about 260 MB; 2,200.6 MB to delete; 9 settings files rewritten.
+  dropped), the list's folders into galaxia.db and the `gatherer` columns renamed (steps 2b and 2c, above), the files
+  (above; the settings files' times kept), config.toml rewritten line by line (the harnesses' env carried as written:
+  choice 7; the built-in policy's class path dropped; [pollers] -> [groups] context_sources), the leftovers deleted
+  (chat_kept, the per-group databases: choice 5). Its dry run on the live home, read only: 7.6 s; ag/context.db
+  3,732.8 MB, its context side about 260 MB; 2,200.6 MB to delete; 9 settings files rewritten.
 - *Rehearsed* on a scratch copy of the live home (VACUUM INTO and APFS clones; watches disarmed; copy.json: the stub
   for every harness), the old code (origin/main 9eacadaf) running with two agents in terminals: stopped whole 0.6 s,
   backed up (an APFS clone, 4.7 GB apparent) 3.8 s, moved 8.9 s (the copy 1.5 s, the drop 0.5 s; the context side
@@ -4676,7 +4763,8 @@ galaxia-fileedit (a repo of its own: apps outside this one install it). TypeScri
 `utils.processes`, and nothing else of Galaxia; its own pty code goes. It still runs as a script with `python -I -S`,
 putting its checkout's root on `sys.path` itself, and `tests/test_layers.py` holds those two utilities to the standard
 library. The cost, accepted: a change to either is a change of the supervisor's, live only at a full restart, which
-ends every agent; `update-platform.sh` warns on a pull that brings one, as it does for `galaxia/supervisor/`.
+ends every agent; `update-platform.sh` warns on a pull that brings one, as it does for the supervisor's folder
+(`galaxia/core/supervisor/` since step 21).
 
 **Order:** step 20 starts with it, after 19b's phase 6, whose strict layering test names `galaxia/utils/` as the
 package of no layer: the moves with `git mv`, then the copies merged into one each with their tests, then the file
