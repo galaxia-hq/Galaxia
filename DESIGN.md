@@ -4518,6 +4518,17 @@ by galaxia-switch/step21-switch.sh, beside the checkout):
   (app.toml and backend.py tell agents `ag apps call`; runs.py's NOT_PASSED names AG_ACTOR, AG_PLATFORM) and
   galaxia-terminal (shell.py's AGENT names AG_ACTOR, AG_PLATFORM) need the new names; szeighami/ag archived: the
   user's.
+- *Left, before the release can land* (the branch's Python suite at 168b404f: 3,231 tests, 366 failing, every one a test
+  not yet following the change, none of the rehearsal's checks): tests/test_settings_files.py (184: its phase 6 old-vs-new
+  of every setting, the old readers on the old sections against the new on the old files -- to be the home move's
+  rewrite against the new readers), context.test_cli (22: ag's own command's tests, its [cli] sections and --gatherer),
+  test_platform_groups (15), test_platform_codex (10), context.test_server (9: the  record a one-log home writes
+  first shifts their row ids), test_local_api_settings (8), test_state_follow, test_runtime_ag (bin/galaxia), test_platform_live,
+  context.test_llm (6 each), test_platform_settings (5), test_layers (5), and 2-4 each in some 20 more; the TypeScript
+  plugins' 52 pass. Not run yet: AgentAPI conformance, the harnesses' conformance, Chat's replay and backend tests, the
+  Chromium specs, the eight app repositories' tests, pyright (tests/test_types.py ran with the suite).
+- *Measured, to look into*: Chat's view of the 40 sessions 23.6 s (old) -> 35.4 s (new) on the copy, both while the
+  platform ran -- the readers now attach agents/context.db to every connection of the log and list both schemas' tables.
 - *The home move* (galaxia-switch/home-move/move.py, outside the repository; section 5): checks (stopped, the migration
   reader done: _migrated "records" and "stays"), the split (the context side's 16 tables, their view and triggers copied
   into agents/context.db with their sqlite_sequence, rows counted both sides, then dropped from the file, which becomes
