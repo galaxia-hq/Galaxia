@@ -17,11 +17,15 @@ type Group = { name: string; agents: Agent[]; [k: string]: unknown };
 type Home = Record<string, unknown> & { gatherers: Group[] };
 
 /** The home the Launcher follows, made longer: `groups` more groups (each a line of the In drop-down), and demo's
- * actors in five directories (the directory box's five picks); `apps` apps to open under the box. */
+ * actors in five directories (the directory box's five picks); `apps` apps to open under the box. Claude Code and
+ * Codex running, whatever the machine has (CI: neither), so the On drop-down is there with two lines. */
 async function longHome(page: Page, opts: { groups?: number; apps?: number } = {}) {
   await launcherAs(page, {
     home: (h) => {
       const home = h as Home;
+      home.harnesses = ["claude", "codex"];
+      const info = home.harness_info as Record<string, Record<string, unknown>>;
+      for (const name of home.harnesses as string[]) info[name] = { ...info[name], runs: true };
       const demo = home.gatherers.find((g) => g.name === GATHERER)!;
       const a = demo.agents[0];
       demo.agents = [
@@ -86,7 +90,10 @@ async function outside(page: Page): Promise<string[]> {
         document.querySelectorAll(sel).forEach((e, i) => {
           e.scrollIntoView({ block: "nearest", inline: "nearest" });
           const r = e.getBoundingClientRect();
-          if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5)
+          // (one taller than the frame -- many apps' list in a short window, as tall as its font's lines make it --
+          // can't lie in it whole: its sides checked, and each of its lines on its own)
+          const tall = r.height > innerHeight + 0.5;
+          if (r.left < -0.5 || r.right > innerWidth + 0.5 || (!tall && (r.top < -0.5 || r.bottom > innerHeight + 0.5)))
             out.push(
               `${sel}[${i}] at ${[r.left, r.top, r.right, r.bottom].map(Math.round)} in ${innerWidth}x${innerHeight}`,
             );
