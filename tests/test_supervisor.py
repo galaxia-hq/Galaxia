@@ -1,4 +1,4 @@
-"""The supervisor (galaxia/supervisor/supervisor.py) and its client (galaxia/core/clients/supervisor.py): processes run
+"""The supervisor (galaxia/core/supervisor/supervisor.py) and its client (galaxia/core/clients/supervisor.py): processes run
 from specs, a terminal's ring read after a number, input, size, signals, exit statuses kept until collected, restart
 rules, tokens of their own, fds passed on, the order processes end in, and its own end -- asked, its home removed, its
 socket unlinked, its standard input closed -- each test's supervisor ended with it, its process group killed."""

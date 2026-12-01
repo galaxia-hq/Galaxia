@@ -1,4 +1,4 @@
-"""The supervisor's Python client (its protocol: galaxia/supervisor/supervisor.py's module doc), and how a home's
+"""The supervisor's Python client (its protocol: galaxia/core/supervisor/supervisor.py's module doc), and how a home's
 supervisor is found and started. Standard library only.
 
     running(home)              the pid of the home's supervisor, if one runs (it holds run/supervisor.lock)
@@ -29,7 +29,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from galaxia.core import home as homes
 
-SUPERVISOR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+SUPERVISOR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),      # galaxia/core/
                           "supervisor", "supervisor.py")
 START_WAIT = 20.0               # how long a supervisor started here has to listen
 CALL_WAIT = 30.0                # how long a request waits for its answer (an `output` that waits: that, and this more)

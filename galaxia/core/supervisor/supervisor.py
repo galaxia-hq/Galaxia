@@ -87,8 +87,8 @@ import sys
 import tempfile
 import time
 
-if not __package__:              # run as a script (`python -I -S supervisor.py`): <root>/galaxia/supervisor/this file
-    _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if not __package__:              # run as a script (`python -I -S supervisor.py`): <root>/galaxia/core/supervisor/this file
+    _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
     if _ROOT not in sys.path:
         sys.path.append(_ROOT)
 from galaxia.utils.terminal import ptys  # noqa: E402 - its terminals' start and size (standard library only)

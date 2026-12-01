@@ -1,5 +1,5 @@
 """`galaxia start`, `stop`, `restart` and `status` on a home the supervisor runs (DESIGN.md, "Steps 16-21", 3.3): the
-supervisor (galaxia/supervisor/), started once for the home, runs its processes -- the log service (`log`: core's, the
+supervisor (galaxia/core/supervisor/), started once for the home, runs its processes -- the log service (`log`: core's, the
 home's one writer of events, galaxia/core/log/service.py), the agent service (`agents`), which holds the agents'
 terminals there and starts the context server and the hook servers through it, and the web server (`web`), the
 platform -- each started again if it dies.

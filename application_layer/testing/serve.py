@@ -9,7 +9,7 @@ as the tests hold the page's, so every run draws the same page. What a Playwrigh
                  url: `http://127.0.0.1:${PORT}/api/home` }
 
 The platform is the server under test, in a process of its own, its clock held (--clock-behind), run as `galaxia
-start` runs it (unless GALAXIA_AGENT_API says otherwise): by the home's supervisor (galaxia/supervisor/), started here
+start` runs it (unless GALAXIA_AGENT_API says otherwise): by the home's supervisor (galaxia/core/supervisor/), started here
 and ended with this process -- its standard input this process's pipe, and the web server's end ending everything
 (`ends_all`) -- which runs the agent service on the same clock (`python -m galaxia.agents.service --clock-behind`),
 its agents' terminals held there, and the web server (platform.py's `SERVER_ENV`: GALAXIA_TEST_SERVER names another

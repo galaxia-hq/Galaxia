@@ -94,7 +94,7 @@ The Python suite runs on homes of its own unless GALAXIA_HOME and GALAXIA_HOME n
 `~/.galaxia` nor your `~/.ag`, whatever your shell says (tests/_suite_home); ag's, unless GALAXIA_HOME does
 (tests/context/_suite_home).
 
-The platform on a scratch home, never your own `~/.galaxia`. The home's supervisor runs it (galaxia/supervisor/):
+The platform on a scratch home, never your own `~/.galaxia`. The home's supervisor runs it (galaxia/core/supervisor/):
 the agent service, which holds its agents' terminals there and starts the context server and the hook servers, and the
 web server; it ends with its home (`GALAXIA_AGENT_API=in-process` keeps the agents in the platform's process, no
 supervisor):

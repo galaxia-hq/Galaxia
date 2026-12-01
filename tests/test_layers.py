@@ -27,8 +27,9 @@ import inside a function counts as much as one at the top.
                           nothing imports a module left at a utility's old place for processes started before it moved
                           (FORWARDERS)
     core                  galaxia/core (step 18): imports nothing of the layers above it -- application_layer, ag,
-                          galaxia.agents -- which both reach it the same way; and the supervisor, galaxia/supervisor,
-                          imports nothing of Galaxia at all, not even core: the standard library alone
+                          galaxia.agents -- which both reach it the same way; and the supervisor, galaxia/core/supervisor,
+                          run as a script by its path (never imported), imports nothing of Galaxia but its two
+                          standard-library utilities, not even core: galaxia/core/__init__.py imports nothing
     the top level         holds no Python package of Galaxia's but ag, galaxia, application_layer, tests and tests/context
                           (ag's), and agent_layer's one script: what is added goes into one of them (Galaxia comes
                           with no app: each is a repository of its own)
@@ -309,15 +310,38 @@ class LayersTest(unittest.TestCase):
         self.assertEqual(found, set())
 
     def test_the_supervisor_imports_nothing_of_galaxia(self):
-        """galaxia/supervisor: the standard library alone, and of Galaxia only its two standard-library utilities
+        """galaxia/core/supervisor: the standard library alone, and of Galaxia only its two standard-library utilities
         (galaxia/utils/terminal, galaxia/utils/processes: step 20) -- it runs as a script, changing it ends every
-        agent."""
+        agent. Nothing imports it (it is run by its path: core's client's SUPERVISOR), and core's package file imports
+        nothing: so none of core is loaded in it."""
         import sys
         stdlib = set(sys.stdlib_module_names)
-        found = {(os.path.relpath(path, ROOT), module) for path in _files(os.path.join("galaxia", "supervisor"))
+        found = {(os.path.relpath(path, ROOT), module) for path in _files(SUPERVISOR)
                  for module in _imported(path) if _top(module) not in stdlib
                  and not any(module == u or module.startswith(u + ".") for u in SUPERVISOR_UTILS)}
         self.assertEqual(found, set())
+        dotted = SUPERVISOR.replace(os.sep, ".")
+        importers = {os.path.relpath(path, ROOT) for package in AG + APPLICATION + ("tests",)
+                     for path in _files(package) for module in _imported_relative_too(path)
+                     if module == dotted or module.startswith(dotted + ".")}
+        self.assertEqual(importers, set())
+        self.assertEqual(set(_imported_relative_too(os.path.join(ROOT, "galaxia", "core", "__init__.py"))), set())
+
+    def test_the_supervisor_run_as_a_script_loads_nothing_of_core(self):
+        """As core's client starts it (`python -I -S <its path>`): of Galaxia, its utilities' packages alone."""
+        import subprocess
+        import sys
+        script = os.path.join(ROOT, SUPERVISOR, "supervisor.py")
+        from galaxia.core.clients import supervisor as client
+        self.assertEqual(os.path.realpath(client.SUPERVISOR), os.path.realpath(script))
+        probe = ("import runpy, sys\nsys.argv = ['supervisor.py', '--help']\ntry:\n"
+                 f"    runpy.run_path({script!r}, run_name='__main__')\nexcept SystemExit:\n    pass\n"
+                 "print(sorted(m for m in sys.modules if m == 'galaxia' or m.startswith('galaxia.')))")
+        got = subprocess.run([sys.executable, "-I", "-S", "-c", probe], capture_output=True, text=True, timeout=60)
+        loaded = eval(got.stdout.strip().splitlines()[-1])
+        self.assertTrue(loaded, got.stderr)
+        self.assertEqual([m for m in loaded if m not in ("galaxia", "galaxia.utils") and not any(
+            m == u or m.startswith(u + ".") for u in SUPERVISOR_UTILS)], [])
 
     def test_the_daemon_is_the_agent_layer_s_and_its_client_agentapi_s(self):
         """The agent layer's daemon (galaxia/agents/service.py) is agent layer: the application starts it as a process, and
@@ -424,6 +448,8 @@ FOLDERS_STILL_NAMED = {
 #: two, which import the standard library alone.
 UTILS = os.path.join("galaxia", "utils")
 SUPERVISOR_UTILS = ("galaxia.utils.terminal", "galaxia.utils.processes")
+#: Where the supervisor is: core's (step 21 moved it from galaxia/supervisor), run as a script by its path
+SUPERVISOR = os.path.join("galaxia", "core", "supervisor")
 #: A module left at a utility's old place, for the processes started before it moved, which import it lazily (a module
 #: path an agent's launch settings name would be one too): the module it forwards to. Nothing in the tree imports one;
 #: each is deleted once the live platform has restarted what imports it (the entry's note).

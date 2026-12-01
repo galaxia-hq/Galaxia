@@ -3,7 +3,7 @@
 command (or among start's, stop's, restart's, status's and home's own options) -- and ag's in it, its ag/.
 
     galaxia [start] [--port N] [--open | --no-open] [--home DIR] ...
-                        the platform: the home's supervisor started (galaxia/supervisor/), unless it runs, and through
+                        the platform: the home's supervisor started (galaxia/core/supervisor/), unless it runs, and through
                         it the agent service and the web server (python -m application_layer.server, its --help:
                         the options it takes, passed on), each started again if it dies; returns once the platform
                         answers (galaxia/cli/supervised.py)
