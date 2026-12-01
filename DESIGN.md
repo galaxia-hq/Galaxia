@@ -4092,6 +4092,65 @@ As built (step 20c, phase 5: part C, first landing -- the copies replaced by wha
     of the app protocol (`attached`, `send`, `start`), never AgentAPI; galaxia_app's `agents.state` answer is
     ActorState's shape, which the merge above keeps for apps.
 
+As built (step 20c, phase 5: part C, second landing -- every wire type generated, the doing side naming none):
+
+- *Every type of the wire generated*: generate.py writes api/types.py whole from agent_api.json -- the aliases (AgentId
+  and Version among them), the enums (StatusCode, AskKind, Driver), each record a dataclass (Base: `to_dict`,
+  `from_dict`) of the data's fields in order with its defaults, frozen where the data says (App, AppInstance, AppAgent,
+  the notices: their lists then tuples), a union's member naming itself by its TAG; the dict records as before
+  (TypedDicts), and the unions -- and calls.py names them all from there. model/types.py is gone: the model is the
+  domain alone.
+- *What the doing side took of the wire, the domain's now*: what the reducer's state says is model/state.py's SAYS
+  (`says`: what ActorState was, field for field), a change of it StateChanged (the follower's `changes`, its `state`
+  gone: the view's); the launch contributions model/ports.py's (Contributions, ToolServer, Hook, PollerSpec, beside the
+  provider); a scope model/scope.py's. The view and api/local map them: view/status.py the wire's ActorState and Change
+  of the follower's states; view/home.py's `now_of` an AgentNow of a home's record (AgentNow.from_record before);
+  api/local/ports.py the application's side and its launch contributions (ApplicationPort, ContributionsPort: what the
+  platform answers, the wire's, made the domain's -- a change of groups, the domain's, made the wire's), wrapped where
+  the parts are made (service.py's `build`, AgentParts), in this process and over the socket alike; organization.py a
+  scope each way. The daemon's answers while no application is connected are the wire's (service.py's `_away`), as a
+  connected one's are.
+- *The platform's agents.now*: its own mapping of the home's record (apps/pane.py's `record_now`), AgentNow's fields as
+  before.
+- *Held to it*: tests/test_layers.py's `test_the_view_and_api_local_alone_import_the_wire` (and the view's import of
+  api/types.py the one exception to "no part of the agent layer imports its api"); test_agent_api.py's
+  `test_the_types_are_the_data_s` holds the generated module to the data, and
+  `test_the_model_s_records_cross_the_wire_whole` the model's records the view and api/local map to the wire's of the
+  same names, field for field. Tests that wire the platform's side into the agent layer's parts by hand give it as
+  the parts take it (ApplicationPort).
+- *Found as it was built*: a process of the older tree that loads a module of the new at the update (an old process
+  with the tree swapped in under it, importing every module of galaxia/agents it had not loaded) found two names the
+  new modules import at their top that the old loaded ones lack -- the client's Ring, the replay tool's `says`: each
+  named where it is used.
+- *The same as before*, old (part C's first landing, origin/main 5b94cfc3) against new, on a new read-only copy of the
+  live home (VACUUM INTO; 539 agents, 803,374 events; an APFS clone each, watches disarmed, the stand-in AG_COMMAND):
+  the wire's bytes of every read call identical -- 5,317 answers of the run's 6,140 (its new side ended there, its
+  process gone: the last sessions' history reads, which this landing's code does not touch, and which the next
+  landing's whole run, with this one's in it, answers byte for byte as before); every agent's status (closed 519, idle
+  20), its `ag actors list --all` and `coordinators`, GET /api/home but the home's path, what changed in the home (12
+  groups), Chat's view of the 40 sessions and AgentAPI's first page of each one's events: identical. The platform's
+  OpenAPI schema and every built page and panel byte for byte the same. The Python suite 1,980 (two new) as on
+  origin/main's 1,978 -- the load's flakes alike on both (TerminalTest, runtime_runners' CloseTest twice, passing
+  alone), WatchTest (FSEvents in the tool's sandbox) --; ag_tests 1,285 OK, the TypeScript plugins' 52 OK, Chat's
+  backend 35 OK; the Chromium specs of Chat, the Sidebar, Groups, the Launcher, Notifications, app agents and groups'
+  apps (21 files, 96 tests) passed -- one, groups-nested's head folder, under the machine's load: alone 11 of 11 on
+  both trees.
+- *Measured*, old then new, alternating, the machine shared (another worker's suites beside): the home read with Kept,
+  warm, median of seven, 41.1 / 36.6 / 41.7 -> 38.6 / 40.1 / 36.4 ms; the home read through the platform, warm, median
+  of five, 20.8 / 15.5 -> 23.2 / 12.0 s, its CPU 5.4 / 4.6 -> 6.0 / 4.4 s (the clones' sqlite reads); an agent's start
+  to a usable pane, median of ten a run, 9.6 / 10.7 / 10.8 -> 8.9 / 10.9 / 9.8 ms; the listing 0.48 / 0.47 -> 0.46 /
+  0.48 ms; the reducer 5.81 / 5.70 / 6.30 / 6.25 / 6.12 -> 5.92 / 6.12 / 6.12 / 6.03 / 6.07 us an event; Chat's view
+  of the 40 sessions 22.4 -> 24.2 s.
+- *Live update*: `galaxia restart --agents --context --hooks --web` (update-platform.sh --all-services), the supervisor
+  unchanged, no page reload or rebuild (AgentAPI 6: the wire's bytes as before; no page's code changed). Rehearsed
+  (scratchpad p5c/rehearse/rehearse_c.py: part B's, without its app agent, the home unanswered timed through the
+  restart, and the page in Chromium before and after, reloaded: the Sidebar's actors and an actor's Chat): in the
+  window the old service started an agent and a coordinator agent, their terminals echoing; the restart (1.5 s) kept
+  the supervisor and the agent's process, its terminal echoing and resized; the home unanswered 0.4 s; the sessions,
+  the ten agents' reach and the Sidebar's home the same; a page's stream told of a new agent in 0.05 s; the edit guard
+  by its old path refusing as asked; the page's Sidebar and Chat as before. An old process, the new tree swapped in
+  under it, launches every harness as before and imports every module of galaxia/agents it had not loaded.
+
 #### Step 21: ag's code into the agent layer, the plan
 
 Decided by the user on 2026-11-30, part of step 21's release. The agreed layout (19b) has the context server, the
