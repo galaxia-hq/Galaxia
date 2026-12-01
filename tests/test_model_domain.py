@@ -1,8 +1,11 @@
 """The agent layer's domain (DESIGN.md, "Step 20c", phase 2): the model's types, a module per concept, and the rules
 each is matched or defaulted by, in one place."""
 
+import dataclasses
+import importlib
 import json
 import os
+import pkgutil
 import sys
 import unittest
 
@@ -19,6 +22,27 @@ KEPT_BEFORE = ("now", "row", "harness", "created", "events", "last_event", "even
                "reads", "last_read", "answered", "failed", "said_at", "said_row", "calls", "followed", "opened", "asks",
                "settled", "stop", "tasks", "outputs", "queue", "said_lately", "answer_end", "call_row", "said_row_any",
                "session", "discarded", "chat_at", "answer_at", "typed", "recap", "turn")
+
+
+class DefaultsTest(unittest.TestCase):
+    def test_every_field_s_default_can_be_hashed_as_python_3_11_asks(self):
+        """Python 3.11's dataclasses refuse a default that can't be hashed, at import (Galaxia runs on 3.11, CI's
+        Python): a mapping proxy -- Event's NO_PROPERTIES -- is hashable from 3.12 on only, so a model that imports on
+        a newer Python failed there. Checked here on any: each default hashed."""
+        import galaxia.agents.model as package
+        for found in pkgutil.iter_modules(package.__path__):
+            module = importlib.import_module(f"{package.__name__}.{found.name}")
+            for kind in vars(module).values():
+                if not (isinstance(kind, type) and dataclasses.is_dataclass(kind) and kind.__module__ == module.__name__):
+                    continue
+                for f in dataclasses.fields(kind):
+                    if f.default is not dataclasses.MISSING:
+                        with self.subTest(f"{module.__name__}.{kind.__name__}.{f.name}"):
+                            hash(f.default)
+
+    def test_an_event_with_no_properties_has_the_one_shared_none(self):
+        from galaxia.agents.model.event import NO_PROPERTIES, Event
+        self.assertIs(Event(row=None, type="tick", at=None, agent=None).properties, NO_PROPERTIES)
 
 
 class AgentIdTest(unittest.TestCase):
