@@ -31,7 +31,11 @@ export const NOTHING: Shown = {
   opened: [],
   open_folders: null,
 };
+/** What the rows say the page shows: its own word (`said`), with the row pressed last over it till the page has
+ * answered that press (`press`, pressed()). */
 export let shown: Shown = NOTHING;
+let said: Shown = NOTHING;
+let press: Item | null = null;
 const keyOf = (i: Item | null): string | null => (i ? key(i.group, i.item) : null);
 
 let drawn: () => void = () => {};
@@ -42,7 +46,8 @@ export function followShown(fn: () => void): void {
     let s;
     try {
       s = galaxia.system.layout.watch((item) => {
-        shown = { ...NOTHING, ...(item as unknown as Partial<Shown>) };
+        said = { ...NOTHING, ...(item as unknown as Partial<Shown>) };
+        shown = pressedOver(said, press);
         fn();
       });
     } catch {
@@ -72,18 +77,36 @@ function taskOfItem(group: string, item: string): Item | null {
   return n !== undefined && t.tasks.some((x) => x.id === n) ? { group, item: `t${n}` } : null;
 }
 
-/** A row pressed: its item taken as the one in focus at once, and its task as the one selected (a task's row: itself),
- * drawn so -- what the page shows next says the rest. */
-export function pressed(group: string, item: string): void {
-  shown = {
-    ...shown,
+/** What the page said it shows, with `p` (a row pressed) the item in focus and its task the one selected. */
+function pressedOver(s: Shown, p: Item | null): Shown {
+  if (!p) return s;
+  const { group, item } = p;
+  return {
+    ...s,
     shown: [
       { group, item, focus: true },
-      ...shown.shown.filter((i) => !(i.group === group && i.item === item)).map((i) => ({ ...i, focus: false })),
+      ...s.shown.filter((i) => !(i.group === group && i.item === item)).map((i) => ({ ...i, focus: false })),
     ],
     task: taskOfItem(group, item),
   };
+}
+
+/** A row pressed: its item taken as the one in focus at once, and its task as the one selected (a task's row: itself),
+ * drawn so -- and kept so over what the page says meanwhile, which may be its word on what was asked before (a row
+ * pressed just before this one: its app's panel still coming), till the page has answered this press: what it shows
+ * then says the rest (the page tells what it shows as it shows it, before its answer). -> what to call once the page
+ * has answered, or failed to (a row pressed after this one: nothing). */
+export function pressed(group: string, item: string): () => void {
+  const p = { group, item };
+  press = p;
+  shown = pressedOver(said, p);
   drawn();
+  return () => {
+    if (press !== p) return;
+    press = null;
+    shown = said;
+    drawn();
+  };
 }
 /** The actors whose panes are in sight, as [group, channel] (the page's own first, when it is in sight). */
 export const openActors = (): [string, string][] =>

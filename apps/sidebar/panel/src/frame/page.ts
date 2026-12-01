@@ -60,8 +60,8 @@ function openCoordinator(g: Gatherer | null, node: string): void {
   if (crewHidden.has(hk)) setCrewHidden(hk, false);
   const [cg, there] = LG.crewAt(CTX, node, g);
   if (cg && there) {
-    S.pressed(cg.name, there.channel);
-    void showItem(cg.name, there.channel, null, "files");
+    const answered = S.pressed(cg.name, there.channel);
+    void showItem(cg.name, there.channel, null, "files").finally(answered);
     return;
   }
   startCoordinator(g, node);
@@ -135,8 +135,8 @@ const panes: PanesPart = {
   paneNote: say,
   openTaskHere: () => Promise.resolve(),
   pick: (gname, c, ev) => {
-    S.pressed(gname, c); // (marked the one shown at once: the page's word follows)
-    return showItem(gname, c, ev);
+    const answered = S.pressed(gname, c); // (marked the one shown at once: the page's word follows)
+    return showItem(gname, c, ev).finally(answered);
   },
   pickBeside: (gname, c, ev) => {
     if (!MAC || !(ev as MouseEvent).ctrlKey) return;
