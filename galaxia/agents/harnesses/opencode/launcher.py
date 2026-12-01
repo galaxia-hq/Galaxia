@@ -42,7 +42,7 @@ def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
     given = run.env.get("OPENCODE_CONFIG_CONTENT", "")
     env = {**run.env, "OPENCODE_CONFIG_CONTENT": config_content(given, run.group)}
     if run.adaptor:
-        env["AG_ADAPTOR"] = run.adaptor                                           # setup.ts loads it
+        env["GALAXIA_ADAPTOR"] = run.adaptor                                           # setup.ts loads it
     return Launch([*run.command, *run.args], env)
 
 
@@ -55,8 +55,8 @@ class OpencodeLauncher(LauncherBase):
 
     defaults = {"command": ["opencode"], "env": {}}
     setting_notes = {"command": "the opencode to run", "env": "extra environment for opencode"}
-    environment = (("AG_OPENCODE_TIMEOUT_MS", "300000", "How long a model call waits for the Gatherer."),
-                   ("AG_OPENCODE_COMPACTION", "off", "`allow`: keep OpenCode's own compaction on."))
+    environment = (("GALAXIA_OPENCODE_TIMEOUT_MS", "300000", "How long a model call waits for the Gatherer."),
+                   ("GALAXIA_OPENCODE_COMPACTION", "off", "`allow`: keep OpenCode's own compaction on."))
 
     def launch(self, run, settings: Dict[str, Any], home: str):
         return launch(self, run, settings, home)

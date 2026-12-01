@@ -11,15 +11,15 @@
  *                session's next call stores it
  *   config       opencode's own automatic compaction and pruning of old tool outputs are
  *                switched off: condensing the history is the context manager's job
- *                (AG_OPENCODE_COMPACTION=allow leaves them as configured)
+ *                (GALAXIA_OPENCODE_COMPACTION=allow leaves them as configured)
  *
  * Load it from opencode's config (opencode.json):
  *
  *   "plugin": ["file:///path/to/clone/galaxia/agents/harnesses/opencode/setup.ts"]
- *   "plugin": [["file:///…/setup.ts", { "gatherer": "demo" }]]      a named gatherer (or AG_GATHERER)
+ *   "plugin": [["file:///…/setup.ts", { "gatherer": "demo" }]]      a named gatherer (or GALAXIA_GROUP)
  *
- * Environment: AG_PYTHON, AG_HOME, AG_GATHERER, AG_OPENCODE_TIMEOUT_MS (how long
- * a call waits for the manager, default 300000), AG_OPENCODE_COMPACTION. What
+ * Environment: GALAXIA_PYTHON, GALAXIA_HOME, GALAXIA_GROUP, GALAXIA_OPENCODE_TIMEOUT_MS (how long
+ * a call waits for the manager, default 300000), GALAXIA_OPENCODE_COMPACTION. What
  * each call came to goes to the gatherer's server.log.
  */
 
@@ -27,18 +27,18 @@ import { loadAdaptor } from "../../context/calls/adaptor.ts";
 import { OpencodeContextManager } from "./context_manager.ts";
 import type { Message } from "./to_events.ts";
 
-const TIMEOUT_MS = Number(process.env.AG_OPENCODE_TIMEOUT_MS) || undefined;
+const TIMEOUT_MS = Number(process.env.GALAXIA_OPENCODE_TIMEOUT_MS) || undefined;
 
 async function server(input: { directory: string }, options?: Record<string, unknown>) {
-	const named = (typeof options?.gatherer === "string" && options.gatherer) || process.env.AG_GATHERER;
-	// The adaptor ag names (AG_ADAPTOR, "path.ts:Export"); opencode's own without it. One that fails to
+	const named = (typeof options?.gatherer === "string" && options.gatherer) || process.env.GALAXIA_GROUP;
+	// The adaptor ag names (GALAXIA_ADAPTOR, "path.ts:Export"); opencode's own without it. One that fails to
 	// load turns the context manager off rather than run another than ag checked.
 	let adaptor;
-	if (process.env.AG_ADAPTOR) {
+	if (process.env.GALAXIA_ADAPTOR) {
 		try {
-			adaptor = await loadAdaptor<Message>(process.env.AG_ADAPTOR);
+			adaptor = await loadAdaptor<Message>(process.env.GALAXIA_ADAPTOR);
 		} catch (err) {
-			console.error(`context manager off: adaptor ${process.env.AG_ADAPTOR}: ${(err as Error).message}`);
+			console.error(`context manager off: adaptor ${process.env.GALAXIA_ADAPTOR}: ${(err as Error).message}`);
 			return {};
 		}
 	}
@@ -46,7 +46,7 @@ async function server(input: { directory: string }, options?: Record<string, unk
 
 	return {
 		config: async (cfg: { compaction?: Record<string, unknown> }) => {
-			if (process.env.AG_OPENCODE_COMPACTION === "allow") return;
+			if (process.env.GALAXIA_OPENCODE_COMPACTION === "allow") return;
 			cfg.compaction = { ...cfg.compaction, auto: false, prune: false };
 		},
 

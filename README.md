@@ -90,8 +90,8 @@ corepack pnpm -r typecheck && corepack pnpm lint && corepack pnpm -r test   # th
 cd frontend/compositor && corepack pnpm e2e                                  # the page's browser tests
 ```
 
-The Python suite runs on homes of its own unless GALAXIA_HOME and AG_HOME name ones in the temporary folder: never your
-`~/.galaxia` nor your `~/.ag`, whatever your shell says (tests/_suite_home); ag's, unless AG_HOME does
+The Python suite runs on homes of its own unless GALAXIA_HOME and GALAXIA_HOME name ones in the temporary folder: never your
+`~/.galaxia` nor your `~/.ag`, whatever your shell says (tests/_suite_home); ag's, unless GALAXIA_HOME does
 (tests/context/_suite_home).
 
 The platform on a scratch home, never your own `~/.galaxia`. The home's supervisor runs it (galaxia/supervisor/):

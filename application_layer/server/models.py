@@ -235,7 +235,7 @@ class CatalogApp(Model):
     label: str
     description: Maybe[str]
     origin: Maybe[str]
-    """where it is: "home" (installed), "path" (AG_APPS_PATH), "index" (Galaxia's, to install), "staged\""""
+    """where it is: "home" (installed), "path" (GALAXIA_APPS_PATH), "index" (Galaxia's, to install), "staged\""""
     kind: Maybe[str]
     source: Maybe[str]
     version: Maybe[str]

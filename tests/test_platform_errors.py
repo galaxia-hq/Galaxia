@@ -174,7 +174,6 @@ class HungUpTest(ErrorsBase):
         self.assertTrue(sessions.took_back("g", SESSION, now - 2))              # Esc, in this turn
         self.assertFalse(sessions.took_back("g", SESSION, 0.0))                 # something typed since
         self.assertFalse(sessions.took_back("g", SESSION, now - 10))            # a key from an earlier turn
-        self.assertFalse(sessions.took_back("nope", SESSION, now))
 
     def test_a_try_after_it_is_not_a_retry_of_a_failure(self):
         now = time.time()

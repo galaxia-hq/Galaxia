@@ -50,7 +50,7 @@ from .apps import installed
 #: The command that starts the server under test, as shell words (the harness's flags follow it): one in another language,
 #: say. None set: this Python's `-m application_layer.server`, its agents in its own process (`server_command`).
 SERVER_ENV = "GALAXIA_TEST_SERVER"
-APPS_PATH_ENV = "AG_APPS_PATH"           # the folders apps are found in, besides the home's own (the installer's)
+APPS_PATH_ENV = "GALAXIA_APPS_PATH"           # the folders apps are found in, besides the home's own (the installer's)
 INDEX_ENV = "GALAXIA_APPS_INDEX"         # Galaxia's index of apps read from this file instead ("": none)
 START_WAIT = 60.0                        # seconds the server has to listen
 STOP_WAIT = 30.0                         # and to stop, its apps with it, before it is killed
@@ -138,7 +138,7 @@ def ended_left(home: str) -> None:
 
 
 class Platform:
-    """(module doc) `apps`: app folders installed (AG_APPS_PATH); `live_updates`: its streams woken by the home's
+    """(module doc) `apps`: app folders installed (GALAXIA_APPS_PATH); `live_updates`: its streams woken by the home's
     changes, not by their keep-alive alone, and what the server does as it starts with them (apps' actors adopted, their
     schedules run as they come due); `home`: Galaxia's home it serves (none given: GALAXIA_HOME, a HomeBase test's --
     never one outside the computer's temporary folder: a test's server never serves the user's own home);
@@ -428,7 +428,7 @@ class Platform:
         """What the desktop app proves itself with as it connects to the platform's /api/desktop: the home's token,
         <home>/desktop-token, which it reads from the home (made, as the server makes it, if there is none
         yet) -- for a test playing the desktop app's link to an app asking `native_view`."""
-        path = os.path.join(self.home, "desktop-token")                     # the server's layout of the home (README)
+        path = os.path.join(self.home, "run", "desktop-token")                     # the server's layout of the home (README)
         try:
             with open(path, encoding="utf-8") as fh:
                 token = fh.read().strip()

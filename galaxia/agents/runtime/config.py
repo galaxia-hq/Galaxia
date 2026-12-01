@@ -26,7 +26,7 @@ from galaxia.agents.runtime import launch, sessions
 from galaxia.core import home
 
 #: The environment variables that override the model's settings in the file, for the processes that have them.
-LLM_ENV = (("AG_LLM_MODEL", "model"), ("AG_LLM_URL", "api_base"), ("AG_LLM_KEY", "key"))
+LLM_ENV = (("GALAXIA_LLM_MODEL", "model"), ("GALAXIA_LLM_URL", "api_base"), ("GALAXIA_LLM_KEY", "key"))
 GROUP_NAME = home_settings.GROUP_NAME      # the group names ag takes, as its own command checks them
 
 #: The settings' one error (galaxia/agents/context/settings/errors.py): why config.toml was not written, or ag's model

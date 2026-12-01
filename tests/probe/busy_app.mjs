@@ -110,8 +110,8 @@ async function desktop(url) {
   const home = (await (await fetch(url + "api/home")).json()).home;
   const env = { ...process.env, GALAXIA_APPS_INDEX: "" };
   for (const k of [
-    "AG_ACTOR",
-    "AG_PLATFORM",
+    "GALAXIA_AGENT",
+    "GALAXIA_PLATFORM",
     "GALAXIA_STUB_HARNESS",
     "ANTHROPIC_BASE_URL",
   ])

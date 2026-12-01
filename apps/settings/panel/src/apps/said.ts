@@ -54,7 +54,7 @@ export const said = {
   /** Where it came from, as its badge says it. */
   where(a: CatalogApp): string {
     if (shipped(a)) return "Comes with Galaxia";
-    if (a.origin === "path") return "AG_APPS_PATH";
+    if (a.origin === "path") return "GALAXIA_APPS_PATH";
     if (a.kind === "git" || a.origin === "index") return short(a.source || "");
     return "From a folder";
   },
@@ -62,7 +62,7 @@ export const said = {
   from(a: CatalogApp): string {
     const v = a.version ? `version ${a.version} · ` : "";
     if (shipped(a)) return `${v}comes with Galaxia`;
-    if (a.origin === "path") return `${v}in AG_APPS_PATH`;
+    if (a.origin === "path") return `${v}in GALAXIA_APPS_PATH`;
     return `${v}from ${a.source || "a folder"}`;
   },
   /** A phrase as a sentence. */
@@ -85,7 +85,7 @@ export const said = {
   /** How it is kept up to date. */
   upToDate(a: CatalogApp): string {
     if (shipped(a)) return "Updated with Galaxia.";
-    if (a.origin === "path") return "Updated in AG_APPS_PATH.";
+    if (a.origin === "path") return "Updated in GALAXIA_APPS_PATH.";
     if (a.kind === "git") return `Up to date${a.commit ? ` (${a.commit.slice(0, 7)})` : ""}.`;
     return "Install it again to update.";
   },

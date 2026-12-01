@@ -2,7 +2,7 @@
 sources the same way, itself: galaxia/agents/context/sources/found.py): each a
 folder holding an app.toml, in these, in order -- an app found in a later one wins its name:
 
-    AG_APPS_PATH     folders named in it, os.pathsep apart (an app being written: the folder that holds its folder)
+    GALAXIA_APPS_PATH     folders named in it, os.pathsep apart (an app being written: the folder that holds its folder)
     <home>/apps/     the home's own (Galaxia's home): what `galaxia apps install`, the Apps page and a new home's first
                      run put there (installing.py; first_run.py)
     SHIPPED          Galaxia's own, first party (below): last, so none is taken over by an app of the same name
@@ -20,7 +20,7 @@ An app found is INSTALLED, and on in every group: there is no turning one off in
     find(home)          ({name: Manifest}, {folder: why it can't be read}) of every app in them
     shipped()           the names of the apps Galaxia ships (SHIPPED's), found on every home
     origin(folder, home)  where an app's folder is: "home" (installed in the home), "galaxia" (shipped with it) or
-                        "path" (AG_APPS_PATH's)
+                        "path" (GALAXIA_APPS_PATH's)
 
 And the apps Galaxia ships, first party -- the only apps that may ask a capability of the system tier (galaxia_app's
 FIRST_PARTY_ONLY: `chat`):
@@ -41,7 +41,7 @@ from typing import Dict, List, Tuple
 from galaxia_interface import capabilities as _rules
 from galaxia_interface.manifest import FILE, Manifest, ManifestError, load, too_new
 
-PATH_ENV = "AG_APPS_PATH"
+PATH_ENV = "GALAXIA_APPS_PATH"
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _BUILT = os.path.join(_HERE, "apps")                     # a wheel's: the repository's apps/, copied in by its build
 SHIPPED = _BUILT if os.path.isdir(_BUILT) else os.path.join(os.path.dirname(os.path.dirname(_HERE)), "apps")
@@ -60,7 +60,7 @@ def search_path(home: str) -> List[str]:
 
 def origin(folder: str, home: str) -> str:
     """Where an app's folder is: "home" (installed in <home>/apps), "galaxia" (shipped with it: SHIPPED) or
-    "path" (AG_APPS_PATH's)."""
+    "path" (GALAXIA_APPS_PATH's)."""
     parent = os.path.dirname(os.path.realpath(folder))
     if parent == os.path.realpath(apps_dir(home)):
         return "home"

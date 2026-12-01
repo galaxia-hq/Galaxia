@@ -8,6 +8,7 @@ import io
 import json
 import os
 import sqlite3
+from joined import joined  # noqa: E402
 import sys
 import tempfile
 import unittest
@@ -380,13 +381,13 @@ class ServerTest(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = paths.TRACE_DIR, paths.AG_HOME
-        paths.AG_HOME = os.path.join(self.tmp.name, "ag")
-        paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
+        self.saved = paths.TRACE_DIR, paths.HOME
+        paths.HOME = self.tmp.name
+        paths.TRACE_DIR = os.path.join(paths.HOME, "groups")
         ag_home._HOMES.clear()
 
     def tearDown(self):
-        paths.TRACE_DIR, paths.AG_HOME = self.saved
+        paths.TRACE_DIR, paths.HOME = self.saved
         ag_home._HOMES.clear()
         self.tmp.cleanup()
 
@@ -406,7 +407,7 @@ class ServerTest(unittest.TestCase):
                            "counts": {i: 1000 for i in stored}, "preamble_counts": [dict(pre[0], tokens=500)]})
         self.assertEqual(found, {"id": 1, "events": len(stored), "made": 0, "preamble": 1})
         again, = self.ask({"op": "rewrite", "gatherer": "s", "properties": {"channel": "c"}, "events": events, "preamble": pre})
-        conn = sqlite3.connect(paths.db_path("s"))                  # the gatherer guide, by ag's count: not counted
+        conn = joined(paths.db_path("s"))                  # the gatherer guide, by ag's count: not counted
         guide, = conn.execute("SELECT tokens FROM _made_items WHERE name = 'gatherer_guide'").fetchone()
         conn.close()
         self.assertEqual(again["sent_tokens"], 1000 * len(stored) + 500 + guide)
@@ -434,7 +435,7 @@ class ServerTest(unittest.TestCase):
         self.ask({"op": "rewrite", "gatherer": "s", "properties": {"channel": "c"},
                   "events": codex.to_events([{"type": "message", "role": "user", "id": "u1",
                                               "content": [{"type": "input_text", "text": "hi"}]}])})
-        conn = sqlite3.connect(paths.db_path("s"))
+        conn = joined(paths.db_path("s"))
         for row, basis in ((10, None), (20, "5"), (30, "5")):
             store_ops.record_read(conn, {"channel": "c"}, [], manager="m", basis=basis, row_id=row)
         store_ops.record_read(conn, {"channel": "d"}, [], manager="m", basis="5", row_id=25)
@@ -450,7 +451,7 @@ class ServerTest(unittest.TestCase):
     def test_the_context_marks_the_events_before_its_switch(self):
         events = claude.to_events(turn())
         self.ask({"op": "rewrite", "gatherer": "s", "properties": {"channel": "c"}, "events": events})
-        conn = sqlite3.connect(paths.db_path("s"))
+        conn = joined(paths.db_path("s"))
         rows = [r for (r,) in conn.execute("SELECT row_id FROM events WHERE p_channel = 'c' ORDER BY row_id")]
         ctx = Context(items=[{}] * len(rows), refs=[Ref(r) for r in rows], basis="5")
         out = Manager.as_events(conn, ctx, opened=rows[2])
@@ -467,7 +468,7 @@ class ServerTest(unittest.TestCase):
         self.ask({"op": "counted", "gatherer": "s", "properties": {"channel": "c"}, "counts": {i: 1000 for i in stored},
                   "left_out": {str(first["read_id"]): 3}})
         second, = self.ask({"op": "rewrite", "gatherer": "s", "properties": {"channel": "c"}, "events": events})
-        conn = sqlite3.connect(paths.db_path("s"))
+        conn = joined(paths.db_path("s"))
         sent = dict(conn.execute("SELECT read_id, sent_tokens FROM _reads"))
         conn.close()
         self.assertEqual(sent[first["read_id"]], first["sent_tokens"] - 3)    # as counted then, less what was left out

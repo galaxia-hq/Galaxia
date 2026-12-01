@@ -319,11 +319,11 @@ class OLD_Home:                                                  # galaxia/agent
         return str(self._section("policies").get("default") or "proactive_context_manager")
 
     def model(self):
-        return os.environ.get("AG_LLM_MODEL") or str(self._llm_config().get("model") or "")
+        return os.environ.get("GALAXIA_LLM_MODEL") or str(self._llm_config().get("model") or "")
 
     def api_base(self):
         cfg = self._llm_config()
-        return ag_home.Home.api_base_of(os.environ.get("AG_LLM_URL") or cfg.get("api_base") or cfg.get("url"))
+        return ag_home.Home.api_base_of(os.environ.get("GALAXIA_LLM_URL") or cfg.get("api_base") or cfg.get("url"))
 
     def llm_settings(self):
         cfg = self._llm_config()
@@ -459,7 +459,7 @@ class EveryConfigSettingTest(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        for var in ("AG_LLM_MODEL", "AG_LLM_URL", "AG_LLM_KEY"):
+        for var in ("GALAXIA_LLM_MODEL", "GALAXIA_LLM_URL", "GALAXIA_LLM_KEY"):
             os.environ.pop(var, None)
 
     def tearDown(self):
@@ -581,7 +581,7 @@ class EveryGroupSettingTest(unittest.TestCase):
     def fresh(self):
         """A home of its own for each check: ag's, its config.toml the template."""
         self.root = os.path.join(tempfile.mkdtemp(dir=self.tmp.name), "ag")
-        os.makedirs(os.path.join(self.root, "gatherers"))
+        os.makedirs(os.path.join(self.root, "groups"))
         _write(os.path.join(self.root, "config.toml"), ag_home.TEMPLATE)
 
     def tearDown(self):
@@ -592,7 +592,7 @@ class EveryGroupSettingTest(unittest.TestCase):
         for case, text in GROUPS.items():
             with self.subTest(case=case, setting=what):
                 name = case.replace(" ", "_")
-                folder = os.path.join(self.root, "gatherers", name)
+                folder = os.path.join(self.root, "groups", name)
                 os.makedirs(folder, exist_ok=True)
                 _write(os.path.join(folder, "gatherer.toml"), text())
                 with paths.at(self.root):
@@ -631,7 +631,7 @@ class EveryGroupSettingTest(unittest.TestCase):
     def test_the_view_s_policy_follows_its_file(self):
         """Kept by the file's version, the view's group policy shows a change at once: rewritten in place, the same
         size, replaced whole, removed."""
-        folder = os.path.join(self.root, "gatherers", "follows")
+        folder = os.path.join(self.root, "groups", "follows")
         os.makedirs(folder)
         path = os.path.join(folder, "gatherer.toml")
         seen = []
@@ -658,16 +658,16 @@ class EveryGroupSettingTest(unittest.TestCase):
                    lambda name, folder: group_settings.group_is_file(folder))
 
     def test_the_store_lists_them(self):
-        with unittest.mock.patch.object(core_home, "groups_dir", lambda: os.path.join(self.root, "gatherers")), \
+        with unittest.mock.patch.object(core_home, "groups_dir", lambda: os.path.join(self.root, "groups")), \
                 unittest.mock.patch.object(store_groups.merges, "stored", lambda: []):
             for case, text in GROUPS.items():
-                folder = os.path.join(self.root, "gatherers", case.replace(" ", "_"))
+                folder = os.path.join(self.root, "groups", case.replace(" ", "_"))
                 os.makedirs(folder, exist_ok=True)
                 _write(os.path.join(folder, "gatherer.toml"), text())
-            os.makedirs(os.path.join(self.root, "gatherers", "a_database_alone"))
-            open(os.path.join(self.root, "gatherers", "a_database_alone", "context.db"), "w").close()
-            old = sorted(n for n in os.listdir(os.path.join(self.root, "gatherers"))
-                         if any(os.path.exists(os.path.join(self.root, "gatherers", n, f))
+            os.makedirs(os.path.join(self.root, "groups", "a_database_alone"))
+            open(os.path.join(self.root, "log.db"), "w").close()
+            old = sorted(n for n in os.listdir(os.path.join(self.root, "groups"))
+                         if any(os.path.exists(os.path.join(self.root, "groups", n, f))
                                 for f in ("context.db", "gatherer.toml")))
             self.assertEqual(store_groups.group_names(), old)
 
@@ -683,7 +683,7 @@ class WritesTest(unittest.TestCase):
             group_settings.write_group(cfg)
             text = open(os.path.join(a, "gatherer.toml"), encoding="utf-8").read()
             self.assertEqual(text, "# The gatherer a: its policy (fixed once it has been read), and its\n"
-                                   "# pollers (change them any time). Made from ~/.ag/config.toml.\n"
+                                   "# pollers (change them any time). Made from ~/.galaxia/config.toml.\n"
                                    'policy = "p"\npollers = ["f"]\n\n[options]\n'
                                    "# this gatherer's overrides of the policy's options\nx = 1\ny = \"z\"\n")
             group_settings.make_group_from(a, b, "a", "b")

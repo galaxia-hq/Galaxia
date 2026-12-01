@@ -38,7 +38,7 @@ ROOM = 256 * 1024 * 1024        # the least free disk the move starts with: what
 #: A process that reads the file and never opens it as ag does (schema.connect) -- a platform, which reads it through
 #: the view, and goes on reading a file moved to stays, however old -- is not waited for. Any such reader says it is
 #: one (`reader`): a file of its pid in the home's READERS folder, holding when it started.
-READERS = "readers"
+READERS = os.path.join("run", "readers")      # in the home (galaxia/core/home.py's `readers_dir`)
 
 
 def _connect_ro(path: str) -> Optional[sqlite3.Connection]:
@@ -165,7 +165,7 @@ def code_since() -> float:
 
 
 def _home() -> str:
-    return os.path.abspath(os.path.expanduser(os.environ.get("AG_HOME") or "~/.ag"))   # paths.AG_HOME's, read now
+    return os.path.abspath(os.path.expanduser(os.environ.get("GALAXIA_HOME") or "~/.galaxia"))   # paths.HOME's, read now
 
 
 def reader(home: Optional[str] = None) -> str:
@@ -204,7 +204,7 @@ def _a_reader(pid: int, started: float, home: str) -> bool:
 def older(path: str, home: Optional[str] = None) -> Optional[List[str]]:
     """The processes of an older ag that have the file open -- each started before this code was (`code_since`), and
     not a reader (`reader`) -- as "<pid> (<command>)"; None when what has it open can't be told. `home`: the home whose
-    readers are asked (AG_HOME's)."""
+    readers are asked (GALAXIA_HOME's)."""
     others = _others(path)
     if others is None:
         return None
@@ -407,7 +407,7 @@ def migrate(gatherer_id: str, vacuum: bool = True, now: bool = False) -> dict:
     conn = connect(gatherer_id)
     try:
         if not kept_as_stays(conn):
-            olds = [] if now else older(path, paths.AG_HOME)
+            olds = [] if now else older(path, paths.HOME)
             free = shutil.disk_usage(os.path.dirname(path)).free
             if olds is None:
                 out["waiting"] = ("can't tell whether an older ag has it open (no lsof, no /proc): once none runs "

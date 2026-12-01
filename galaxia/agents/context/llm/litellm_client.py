@@ -23,7 +23,7 @@ from .calllog import CallLog
 
 class LiteLLMClient(LLM):
     def __init__(self, *, api_base: Optional[str] = None, api_key: Optional[str] = None,
-                 log_dir: Optional[str] = None, log_prompts: bool = False, listeners: Optional[str] = None):
+                 log_dir: Optional[str] = None, log_prompts: bool = False, home: Optional[str] = None):
         """
         Args:
             api_base: a server to send every call to (a LiteLLM proxy, an
@@ -34,14 +34,14 @@ class LiteLLMClient(LLM):
                 characters) -- so a build can be priced and checked.
             log_prompts: also keep the system text and the prompt, whole, so
                 the log is a complete record of every call.
-            listeners: the home's listeners/ folder: each call logged is told
-                to them (galaxia/agents/context/notify.py).
+            home: Galaxia's home: each call logged is told to its context
+                server (galaxia/agents/context/feed.py).
         """
         self.api_base = api_base or None
         self.api_key = api_key or None
         self.log_dir = log_dir
         self.log_prompts = log_prompts
-        self._calllog = CallLog(log_dir, log_prompts, listeners)
+        self._calllog = CallLog(log_dir, log_prompts, home)
 
     def route(self, model: str) -> str:
         """The model as LiteLLM is asked for it: "openai/<model>" for a server
@@ -63,7 +63,7 @@ class LiteLLMClient(LLM):
         started = time.time()
         usage, error, text = None, None, ""
         if not model:
-            error = "no model: set [policies.llm] model (or AG_LLM_MODEL), e.g. gemini/gemini-3.8-flash"
+            error = "no model: set [policies.llm] model (or GALAXIA_LLM_MODEL), e.g. gemini/gemini-3.8-flash"
             self._log(purpose, model, effort, usage, 0.0, error, text, system, prompt)
             return text
         try:

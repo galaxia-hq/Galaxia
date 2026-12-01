@@ -6,7 +6,7 @@ on the caller's connection, by the same code (galaxia/core/log/store.py), as bef
     service()              the log service's client, or None (written here)
     call(op, **args)       a request to it: its answer; what it refused raised as the error it was there (LookupError,
                            ValueError, TypeError, OutdatedDatabase), else NotWritten; LogDown where it is not there
-    file_of(conn)          the database file a connection is to
+    file_of(conn)          the log's file, as a connection reads it
 """
 
 import os
@@ -33,7 +33,7 @@ def service() -> Optional[client.Client]:
         return None
     from galaxia.core import home as homes
     from . import paths
-    if given != homes.log_socket(os.path.dirname(paths.AG_HOME)):
+    if given != homes.log_socket(os.path.dirname(paths.HOME)):
         return None
     return client.shared(given)
 
@@ -54,4 +54,6 @@ def call(op: str, **args) -> dict:
 
 
 def file_of(conn: sqlite3.Connection) -> str:
-    return next((row[2] for row in conn.execute("PRAGMA database_list") if row[1] == "main"), "")
+    """The log's file as `conn` reads it: the log attached to it (the context side's connection), else its own."""
+    files = {row[1]: row[2] for row in conn.execute("PRAGMA database_list")}
+    return files.get("log") or files.get("main") or ""

@@ -114,13 +114,13 @@ class ServerHome(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.root = os.path.join(self.tmp.name, "ag")
-        self.saved = paths.TRACE_DIR, paths.AG_HOME
-        paths.AG_HOME, paths.TRACE_DIR = self.root, os.path.join(self.root, "gatherers")
+        self.root = self.tmp.name
+        self.saved = paths.TRACE_DIR, paths.HOME
+        paths.HOME, paths.TRACE_DIR = self.root, os.path.join(self.root, "groups")
         ag_home._HOMES.clear()
 
     def tearDown(self):
-        paths.TRACE_DIR, paths.AG_HOME = self.saved
+        paths.TRACE_DIR, paths.HOME = self.saved
         ag_home._HOMES.clear()
         self.tmp.cleanup()
 

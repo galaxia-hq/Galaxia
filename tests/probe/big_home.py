@@ -145,8 +145,8 @@ def build(home: str, actors: int = 400, long: int = 3, long_events: int = 150_00
         a.group = GROUP
     everyone = big + small
     for g in {a.group for a in small}:
-        os.makedirs(os.path.join(ag, "gatherers", g), exist_ok=True)
-        with open(os.path.join(ag, "gatherers", g, "gatherer.toml"), "w") as fh:
+        os.makedirs(os.path.join(ag, "groups", g), exist_ok=True)
+        with open(os.path.join(ag, "groups", g + ".toml"), "w") as fh:
             fh.write('policy = "proactive_context_manager"\n')
     row = conn.execute("SELECT max(row_id) FROM events").fetchone()[0]
     read = conn.execute("SELECT coalesce(max(read_id), 0) FROM _reads").fetchone()[0]
@@ -256,7 +256,7 @@ if __name__ == "__main__":
     if os.path.exists(a.home):
         raise SystemExit(f"{a.home} exists already")
     os.environ["GALAXIA_HOME"] = os.path.abspath(a.home)
-    os.environ["AG_HOME"] = os.path.join(os.path.abspath(a.home), "ag")
+    os.environ["GALAXIA_HOME"] = os.path.join(os.path.abspath(a.home), "ag")
     got = build(os.path.abspath(a.home), a.actors, a.long, a.long_events, a.medium, a.medium_events, a.short_events,
                 a.others, a.seed)
     with open(os.path.join(a.home, "big_home.json"), "w") as fh:

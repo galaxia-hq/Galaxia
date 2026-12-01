@@ -5,7 +5,7 @@
     platform   Platform: Galaxia's server on that home, a process of its own, the app folders given installed and no
                 other, reached over HTTP alone -- its routes, its apps' origins, its control routes (/_test/...) for what
                 no route gives: a black box, so any server passes or fails the same tests
-    apps        installed(folders): AG_APPS_PATH for them; write_app; until; insert_here (what the host writes through
+    apps        installed(folders): GALAXIA_APPS_PATH for them; write_app; until; insert_here (what the host writes through
                 `ag home insert`, run in the test's process: for Galaxia's own tests of its Python server in-process)
     panel       Panel: a panel's own connection to the platform, by hand -- the calls its panel makes, as its panel
                 (each an editor of the shared files of its own)

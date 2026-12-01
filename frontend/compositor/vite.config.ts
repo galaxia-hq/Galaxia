@@ -1,11 +1,11 @@
 // The platform's front end (application_layer/server/DESIGN.md). Its build goes to application_layer/server/static/, which the server serves
 // and the Python package ships; `vite` alone serves it in development, the platform's own routes passed through to
-// the platform at AG_PLATFORM_URL (default: the one ag runs, http://127.0.0.1:4200).
+// the platform at GALAXIA_PLATFORM_URL (default: the one ag runs, http://127.0.0.1:4200).
 import react from "@vitejs/plugin-react";
 import { runnerImport } from "vite";
 import { defineConfig, type Plugin } from "vitest/config";
 
-const platform = process.env.AG_PLATFORM_URL || "http://127.0.0.1:4200";
+const platform = process.env.GALAXIA_PLATFORM_URL || "http://127.0.0.1:4200";
 const VENDOR = ["marked.min.js", "purify.min.js", "xterm.js", "addon-fit.js", "addon-webgl.js"];
 
 /** In development, the vendored scripts the platform puts where index.html says <!--VENDOR--> (server.py's page()). */

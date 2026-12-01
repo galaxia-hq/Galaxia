@@ -44,17 +44,16 @@ def plain_type(t: Any) -> dict:
 
 
 class Writes:
-    def __init__(self, home: str, ag_home: Optional[str] = None, service: Optional[bool] = None):
-        """`home`: Galaxia's; `ag_home`: ag's in it (its ag/ by default: where the doorbell's listeners are);
-        `service`: whether the home runs a log service to write through -- True: always (one down is LOG_DOWN, never
-        written here), False: never, None: where its socket is."""
-        self.home, self.ag_home, self.service = home, ag_home or os.path.join(home, "ag"), service
+    def __init__(self, home: str, service: Optional[bool] = None):
+        """`home`: Galaxia's; `service`: whether the home runs a log service to write through -- True: always (one down
+        is LOG_DOWN, never written here), False: never, None: where its socket is."""
+        self.home, self.service = home, service
         self.declared: Dict[str, set] = {}          # database -> the types declared there by this process (as JSON)
         self.lock = threading.Lock()
 
     def one_log(self) -> bool:
-        """Whether every group's log is the home's one database (core's home `log_db`)."""
-        return os.path.isfile(os.path.join(self.ag_home, "context.db"))
+        """Whether the home has its log (core's home `log_db`): every group's."""
+        return os.path.isfile(homes.log_db(self.home))
 
     def has_log(self, group: str) -> bool:
         return os.path.exists(homes.log_db(self.home, group))
@@ -111,7 +110,7 @@ class Writes:
 
     def _here(self, db: str, group: str, evs: List[dict], types: List[dict], given: set) -> List[Optional[int]]:
         """No log service: written here, by the log's code, the doorbell rung after (module doc)."""
-        from galaxia.core.log import doorbell, schema, store
+        from galaxia.core.log import schema, store
         conn = sqlite3.connect(db, timeout=8, isolation_level=None)
         try:
             conn.execute("PRAGMA busy_timeout=8000")
@@ -153,8 +152,4 @@ class Writes:
             raise NotWritten(f"{type(exc).__name__}: {exc}") from None
         finally:
             conn.close()
-        last = max((r for r in rows if r is not None), default=None)
-        if last is not None:
-            for props in {json.dumps(e["properties"], sort_keys=True) for e in evs}:
-                doorbell.ring(os.path.join(self.ag_home, "listeners"), group, "events", json.loads(props), last)
         return rows

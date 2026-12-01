@@ -25,11 +25,11 @@ environment variable, a hook server its API calls go through -- is for that
 run alone, and so is the gatherer it passes on; each harness's launch
 (galaxia/agents/harnesses/<folder>/launch.py) says what it adds -- the one
 launch path the platform's agents take too (galaxia/agents/harnesses/launching.py).
-AG_GATHERER, which the plugins fall back on when run by hand, is not passed on.
+GALAXIA_GROUP, which the plugins fall back on when run by hand, is not passed on.
 Where GALAXIA_STUB_HARNESS is set, the stub stands in for every harness
 (galaxia/agents/harnesses/stub/): nothing real runs.
 
-Every setting is in <home>/config.toml (AG_HOME, default ~/.ag): ag's are
+Every setting is in <home>/config.toml (GALAXIA_HOME, default ~/.galaxia): ag's are
 its [cli] section, added with the defaults written out the first time ag
 runs; the context manager's -- the default policy, the LLM the policies
 call, the catalog of policies and pollers -- are its [policies] and

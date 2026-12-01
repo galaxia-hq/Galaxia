@@ -49,7 +49,7 @@ import socket_mode  # noqa: E402
 
 # A fake `ag`: writes its arguments, then each message it is sent, to $FAKE_AG_LOG; answers each
 # after $FAKE_AG_DELAY seconds with a result line; exits when its stdin closes. `new G` makes G's
-# config in $AG_HOME, as ag's does. In a terminal, resized, it clears its screen and says its size, as a
+# config in $GALAXIA_HOME, as ag's does. In a terminal, resized, it clears its screen and says its size, as a
 # full screen draws all of it again; under all it prints, its harness's message box, empty, the cursor in it (as
 # harness_kit's `box` reads Claude Code's and codex's).
 FAKE_AG = textwrap.dedent("""
@@ -58,8 +58,8 @@ FAKE_AG = textwrap.dedent("""
         open(os.environ["FAKE_AG_LOG"] + ".home", "a").write(json.dumps(sys.argv[2:]) + "\\n")
         sys.exit(0)
     if sys.argv[1:2] == ["new"]:
-        os.makedirs(os.path.join(os.environ["AG_HOME"], "gatherers", sys.argv[2]))
-        open(os.path.join(os.environ["AG_HOME"], "gatherers", sys.argv[2], "gatherer.toml"), "w").write('policy = "p"\\n')
+        os.makedirs(os.path.join(os.environ["GALAXIA_HOME"], "groups", sys.argv[2]))
+        open(os.path.join(os.environ["GALAXIA_HOME"], "groups", sys.argv[2] + ".toml"), "w").write('policy = "p"\\n')
         sys.exit(0)
     log = open(os.environ["FAKE_AG_LOG"], "a")
     log.write(json.dumps({"argv": sys.argv[1:], "cwd": os.getcwd(),
@@ -157,13 +157,13 @@ class SessionsBase(unittest.TestCase):
         os.makedirs(platform_home.HOME, exist_ok=True)
         with open(path, "w") as fh:
             fh.write(self.catalog + own)
-        db = os.path.join(platform_home.HOME, "gatherers", group, "context.db")
+        db = os.path.join(platform_home.HOME, "log.db")
         os.makedirs(os.path.dirname(db), exist_ok=True)
         open(db, "a").close()
 
     def stored(self, kind, group="g"):
         """The events of type `kind` in `group`'s log, oldest first: [(channel, payload)]."""
-        conn = sqlite3.connect(os.path.join(platform_home.HOME, "gatherers", group, "context.db"))
+        conn = sqlite3.connect(os.path.join(platform_home.HOME, "log.db"))
         try:
             return [(ch, json.loads(p)) for ch, p in conn.execute(
                 "SELECT e.p_channel, e.payload_json FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
@@ -373,7 +373,7 @@ class AgentTest(SessionsBase):
         self.assertNotIn("ANTHROPIC_BASE_URL", env)
         self.assertNotIn("CLAUDECODE", env)
         self.assertNotIn("CLAUDE_CODE_SESSION_ID", env)
-        self.assertEqual((env["PATH"], env["AG_HOME"]), ("/bin", platform_home.HOME))   # (the stub here: no ag of its own)
+        self.assertEqual((env["PATH"], env["GALAXIA_HOME"]), ("/bin", platform_home.HOME))   # (the stub here: no ag of its own)
         mine = sessions.agent_env({"ANTHROPIC_BASE_URL": "https://gateway.example.com"})   # the user's own: kept
         self.assertEqual(mine["ANTHROPIC_BASE_URL"], "https://gateway.example.com")
         agy = sessions.agent_env({"GOOGLE_GEMINI_BASE_URL": "http://127.0.0.1:4213/h/g/l/256000"})   # any harness's
@@ -1491,7 +1491,7 @@ class GathererTest(SessionsBase):
         self.assertEqual(sessions.new_group("fresh"), {"name": "fresh"})
         g = next(x for x in view_home.home([])["gatherers"] if x["name"] == "fresh")
         self.assertEqual((g["policy"], g["agents"]), ("proactive_context_manager", []))
-        with open(os.path.join(platform_home.group_dir("fresh"), "gatherer.toml")) as fh:
+        with open(platform_home.group_file("fresh")) as fh:
             self.assertIn('pollers = ["file_changes"]', fh.read())       # [pollers] default
 
     def test_what_it_refuses(self):
@@ -1825,13 +1825,13 @@ class EndpointTest(SessionsBase):
         from galaxia.agents.context.worker.__main__ import server_for
         from galaxia.agents.context.store import paths
         from galaxia_interface.events import context_stream
-        was = paths.TRACE_DIR, paths.AG_HOME
-        paths.AG_HOME = platform_home.HOME                     # ag writing into the platform's home
-        paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
+        was = paths.TRACE_DIR, paths.HOME
+        paths.HOME = platform_home.HOME                     # ag writing into the platform's home
+        paths.TRACE_DIR = os.path.join(paths.HOME, "groups")
         ag_home._HOMES.clear()
 
         def restore():
-            paths.TRACE_DIR, paths.AG_HOME = was
+            paths.TRACE_DIR, paths.HOME = was
             ag_home._HOMES.clear()
         self.addCleanup(restore)
         self.chat(None)                                         # ag's defaults: a config.toml of the platform's alone names none

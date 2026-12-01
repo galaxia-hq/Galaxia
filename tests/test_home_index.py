@@ -34,9 +34,9 @@ class BigHomeTest(unittest.TestCase):
         from galaxia.agents.context.store import paths
         from galaxia.agents.api import where
         cls.tmp = tempfile.TemporaryDirectory()
-        cls.saved = paths.TRACE_DIR, paths.AG_HOME, where.home()
+        cls.saved = paths.TRACE_DIR, paths.HOME, where.home()
         home = os.path.join(cls.tmp.name, "home")
-        cls.env = unittest.mock.patch.dict(os.environ, {"GALAXIA_HOME": home, "AG_HOME": os.path.join(home, "ag")})
+        cls.env = unittest.mock.patch.dict(os.environ, {"GALAXIA_HOME": home})
         cls.env.start()
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             cls.made = big_home.build(home, actors=40, long=1, long_events=6000, medium=4,
@@ -46,7 +46,7 @@ class BigHomeTest(unittest.TestCase):
     def tearDownClass(cls):
         from galaxia.agents.context.store import paths
         from galaxia.agents.api import where
-        paths.TRACE_DIR, paths.AG_HOME, home = cls.saved
+        paths.TRACE_DIR, paths.HOME, home = cls.saved
         where.point_at(home)
         cls.env.stop()
         cls.tmp.cleanup()

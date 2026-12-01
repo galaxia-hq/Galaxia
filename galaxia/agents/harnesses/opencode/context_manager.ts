@@ -8,13 +8,13 @@
  *
  * The gatherer is opencode's session id -- on every message, since opencode's
  * hook is given no other input -- and so is the channel; a `named` gatherer
- * (setup.ts takes it from the plugin's `gatherer` option or AG_GATHERER)
+ * (setup.ts takes it from the plugin's `gatherer` option or GALAXIA_GROUP)
  * is the gatherer instead, each opencode session a channel in it.
  *
  * One model call goes through routing (galaxia/agents/context/calls/call_ag.ts) with
  * opencode's adaptor (adaptor/adaptor.ts, or the one given), to the context
  * manager's server, one per opencode process (galaxia/agents/context/client/ag_client.ts),
- * configured by the context manager's home (~/.ag, or AG_HOME). Its stderr goes
+ * configured by the context manager's home (~/.galaxia, or GALAXIA_HOME). Its stderr goes
  * to <home>/logs/opencode_server.log.
  */
 

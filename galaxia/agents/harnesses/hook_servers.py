@@ -91,8 +91,9 @@ class HookServers:
 
     def __init__(self, home: str):
         self.home = home
-        self.directory = os.path.join(home, "hook_server")         # the records
-        self.logs = os.path.join(home, "logs", "hook_servers")    # their output
+        from galaxia.core import home as homes
+        self.directory = homes.hook_records(home)                   # the records (run/hook_servers/)
+        self.logs = os.path.join(home, "agents", "logs", "hook_servers")    # their output
 
     def log(self, port: int) -> str:
         return os.path.join(self.logs, f"{port}.log")
@@ -186,14 +187,14 @@ class HookServers:
         os.makedirs(self.directory, exist_ok=True)
         os.makedirs(self.logs, exist_ok=True)
         log = self.log(port)
-        argv = [os.environ.get("AG_PYTHON") or sys.executable, "-m", SERVER, "--hook", hook, "--port", str(port),
+        argv = [os.environ.get("GALAXIA_PYTHON") or sys.executable, "-m", SERVER, "--hook", hook, "--port", str(port),
                 "--upstream", upstream]
         if log_dir:
             argv += ["--log-dir", log_dir]
         if trace_root:
             argv += ["--trace-root", trace_root, *[x for h in thread_headers for x in ("--thread-header", h)]]
         argv += [x for k, v in options.items() for x in ("--option", f"{k}={v}")]
-        env = {**os.environ, "AG_HOME": self.home,
+        env = {**os.environ, "GALAXIA_HOME": self.home,
                "PYTHONPATH": os.pathsep.join(p for p in (REPO, os.environ.get("PYTHONPATH")) if p)}
         client = sv.current()
         if client is not None:

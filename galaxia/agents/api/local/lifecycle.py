@@ -52,9 +52,9 @@ class LifecycleCalls:
     def listening(self) -> str:
         listener, follower = self.parts.listener, getattr(self.parts, "log_follower", None)
         if follower is not None and follower.ok:
-            return "the log service's feed and ag's notifications"
-        if listener is not None and listener.ok:
-            return "ag's notifications"
+            return "the log service's feed and the context side's"
+        if listener is not None:
+            return "the context side's feed"
         return f"a check of the files every {feed.FALLBACK_SECONDS:g}s"
 
     def shutdown(self) -> None:

@@ -212,7 +212,7 @@ class CatalogTest(HostBase):
         from galaxia.cli import apps as apps_cli
         app_requests.forget()
         self.addCleanup(app_requests.forget)
-        env = {actors_cli.PLATFORM_VAR: f"http://127.0.0.1:{self.port}", "AG_ACTOR": "c1"}
+        env = {actors_cli.PLATFORM_VAR: f"http://127.0.0.1:{self.port}", "GALAXIA_AGENT": "c1"}
         out = io.StringIO()
         with unittest.mock.patch.dict(os.environ, env), unittest.mock.patch.object(apps_cli, "WAIT", 0.5), \
                 unittest.mock.patch.object(apps_cli, "POLL", 0.1), contextlib.redirect_stdout(out):
@@ -279,7 +279,7 @@ class CatalogTest(HostBase):
     def test_refused_an_app_from_ag_apps_path_a_bad_source_and_one_not_installed(self):
         status, got = self.api("POST", "/api/apps/uninstall", {"name": "notes"})
         self.assertEqual(status, 400)
-        self.assertIn("AG_APPS_PATH", got["error"])
+        self.assertIn("GALAXIA_APPS_PATH", got["error"])
         self.assertEqual(self.api("POST", "/api/apps/uninstall", {"name": "nope"})[0], 400)
         status, got = self.api("POST", "/api/apps/stage", {"source": os.path.join(self.tmp.name, "nowhere")})
         self.assertEqual(status, 400)

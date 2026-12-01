@@ -4,7 +4,7 @@ choice 2, 2026-11-30).
     skipped(path)               a change left out always: under a hidden folder, `__pycache__` or `node_modules`, or
                                 ~/Library
     unless_written(path, home)  in a folder whose changes are no call's unless a call says it writes the file: Galaxia's
-                                home (`home`: GALAXIA_HOME's, else the folder that holds AG_HOME, else ~/.galaxia),
+                                home (`home`: GALAXIA_HOME's, else the folder that holds GALAXIA_HOME, else ~/.galaxia),
                                 ~/.claude, ~/.codex (and where CLAUDE_CONFIG_DIR and CODEX_HOME put them)
     temporary(path)             in a temporary folder: /tmp, /var/folders, $TMPDIR ... -- marked, not the work itself
     TEMPORARY, UNLESS_WRITTEN   the folders, each as given and as the system resolves it (/tmp is /private/tmp)
@@ -27,8 +27,6 @@ def galaxia_home(env=None) -> str:
     env = os.environ if env is None else env
     if env.get("GALAXIA_HOME"):
         return os.path.abspath(os.path.expanduser(env["GALAXIA_HOME"]))
-    if env.get("AG_HOME"):
-        return os.path.dirname(os.path.abspath(os.path.expanduser(env["AG_HOME"])))
     return os.path.abspath(os.path.expanduser("~/.galaxia"))
 
 

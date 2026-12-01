@@ -4,7 +4,12 @@ server's policies -- where a socket would carry too much. Reads are kept short: 
 checkpoints. Standard library only; nothing here knows what an event means: the agent layer names its types and
 properties.
 
-    connect(path)                a connection to the file, read only (mode=ro): sqlite3.Row rows
+    connect(path)                a connection to the file, read only (mode=ro): sqlite3.Row rows -- a home's log.db with
+                                 the context side's database beside it (agents/context.db: its read log, made items,
+                                 preambles, the policy's tables) attached, read only too, as CONTEXT: a reader of both
+                                 (the agent layer's model calls) names their tables as it did when they were one file
+    attach_context(conn, path)   that, on a connection of the reader's own
+    tables(conn)                 the names of the tables of every schema of the connection
     reading(path)                ... as a block, closed after; None where the file is not there
     has_table(conn, name), columns(conn, table)
     property_names(conn), column(name), kept(alias)    the schema's rules (schema.py)
@@ -28,6 +33,7 @@ properties.
 """
 
 import contextlib
+import os
 import sqlite3
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 from urllib.parse import quote
@@ -41,15 +47,44 @@ kept = schema.kept
 property_names = schema.property_names
 
 
+CONTEXT = "context"                     # the context side's database, attached to a home's log under this name
+LOG_FILE, CONTEXT_FILE = "log.db", os.path.join("agents", "context.db")     # (galaxia/core/home.py's layout)
+
+
+def context_beside(path: str) -> Optional[str]:
+    """The context side's database of the home whose log `path` is, where there is one."""
+    if os.path.basename(path) != LOG_FILE:
+        return None
+    found = os.path.join(os.path.dirname(path), CONTEXT_FILE)
+    return found if os.path.exists(found) else None
+
+
+def attach_context(conn: sqlite3.Connection, path: str) -> None:
+    """The context side's database beside the log `path` attached to `conn` (read only), where there is one."""
+    found = context_beside(path)
+    if found is not None and not any(row[1] == CONTEXT for row in conn.execute("PRAGMA database_list")):
+        conn.execute(f"ATTACH DATABASE ? AS {CONTEXT}", (f"file:{quote(found)}?mode=ro",))
+
+
 def connect(path: str, timeout: float = TIMEOUT) -> sqlite3.Connection:
     conn = sqlite3.connect(f"file:{quote(path)}?mode=ro", uri=True, timeout=timeout, check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    attach_context(conn, path)
     return conn
+
+
+def tables(conn: sqlite3.Connection) -> Set[str]:
+    """The tables of every schema of `conn` (main's, and any attached: the log's, the context side's)."""
+    out: Set[str] = set()
+    for row in conn.execute("PRAGMA database_list").fetchall():
+        if row[1] == "temp":
+            continue
+        out |= {r[0] for r in conn.execute(f"SELECT name FROM {row[1]}.sqlite_master WHERE type = 'table'")}
+    return out
 
 
 @contextlib.contextmanager
 def reading(path: str, timeout: float = TIMEOUT):
-    import os
     if not os.path.exists(path):
         yield None
         return
@@ -61,7 +96,7 @@ def reading(path: str, timeout: float = TIMEOUT):
 
 
 def has_table(conn: sqlite3.Connection, name: str) -> bool:
-    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone() is not None
+    return name in tables(conn)
 
 
 def columns(conn: sqlite3.Connection, table: str = "events") -> Set[str]:

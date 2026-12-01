@@ -84,9 +84,9 @@ class SupervisedTest(unittest.TestCase):
         build(self.home, "g", cwd=self.work)
         self.port = free_port()
         self.url = f"http://127.0.0.1:{self.port}/"
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("GALAXIA_SUPERVISOR", "AG_ACTOR",
-                                                                             "AG_PLATFORM", "GALAXIA_CONTEXT"))}
-        self.env.update(GALAXIA_HOME=self.home, AG_HOME=os.path.join(self.home, "ag"), GALAXIA_STUB_HARNESS="1",
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("GALAXIA_SUPERVISOR", "GALAXIA_AGENT",
+                                                                             "GALAXIA_PLATFORM", "GALAXIA_CONTEXT"))}
+        self.env.update(GALAXIA_HOME=self.home, GALAXIA_STUB_HARNESS="1",
                         GALAXIA_APPS_INDEX="", PYTHONPATH=ROOT)
         self.env.pop("GALAXIA_AGENT_API", None)
         self.env.pop("GALAXIA_DAEMON_STOPS_WITH_PLATFORM", None)

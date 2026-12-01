@@ -42,8 +42,8 @@ class AgThroughTheServiceTest(ServiceBase):
         from galaxia.agents.context.store import paths
         ag = os.path.join(self.home, "ag")
         patches = [mock.patch.dict(os.environ, {log_client.ENV: self.path}),
-                   mock.patch.object(paths, "AG_HOME", ag), mock.patch.object(paths, "TRACE_DIR",
-                                                                              os.path.join(ag, "gatherers"))]
+                   mock.patch.object(paths, "HOME", ag), mock.patch.object(paths, "TRACE_DIR",
+                                                                              os.path.join(ag, "groups"))]
         for p in patches:
             p.start()
             self.addCleanup(p.stop)

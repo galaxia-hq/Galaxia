@@ -1,7 +1,8 @@
 """A group's database read in place, its writes kept apart: what a read that must change nothing reads through
 (the manager's `context_only`, for a harness's side call).
 
-    Overlay(path)       a connection to the file, read only (`mode=ro`), as the sqlite3 connection a policy is given:
+    Overlay(path, log)  a connection to the file, read only (`mode=ro`), the log (`log`: log.db) attached to it read only
+                        as the context side's own connection has it, as the sqlite3 connection a policy is given:
                         a statement that writes a table of the file writes a copy of that table instead, made in the
                         connection's own temp schema at the first such write (`copy`: the table's rows, indexes and
                         triggers) and read from then on in its place -- SQLite looks a name up in temp first. The
@@ -12,10 +13,15 @@ included: a write to the file's is refused there, the tables it names are copied
 read that writes nothing copies nothing, and costs what it reads -- where a copy of the whole file cost as much
 memory as the file and seconds of the session's lane (30 s on a home of 3.6 GB). The file is read as the manager's
 own connection reads it, statement by statement, as other connections write it.
+
+The log's tables are never written by a side call: a policy writes events through no call of its interface (it
+inserts none; its store makes items, logs reads, keeps its own tables), so what a side call writes is the context
+side's alone, copied here. A write to the log (none is made) is refused, not copied: its tables are the log service's,
+and a copy of `events` would be the whole log (DESIGN.md, "Steps 16-21", 8).
 """
 
 import sqlite3
-from typing import Callable, List
+from typing import Callable, List, Optional
 from urllib.parse import quote
 
 #: What an authorizer is asked for a statement that writes a table's rows: the table its first argument.
@@ -28,14 +34,16 @@ def _quoted(name: str) -> str:
 
 
 class Overlay:
-    def __init__(self, path: str, timeout: float = 8.0):
+    def __init__(self, path: str, log: Optional[str] = None, timeout: float = 8.0):
         self.conn = sqlite3.connect(f"file:{quote(path)}?mode=ro", uri=True, timeout=timeout)
+        if log is not None:
+            self.conn.execute("ATTACH DATABASE ? AS log", (f"file:{quote(log)}?mode=ro",))
         self.conn.execute("PRAGMA temp_store = MEMORY")             # the copies in memory, never in a file
         self.wanted: List[str] = []                                  # the file's tables a statement would write
         self.conn.set_authorizer(self._authorize)
 
     def _authorize(self, action, table, column, db, trigger) -> int:
-        if action in WRITES and db != TEMP:
+        if action in WRITES and db not in (TEMP, "log"):
             self.wanted.append(table)
             return sqlite3.SQLITE_DENY
         return sqlite3.SQLITE_OK

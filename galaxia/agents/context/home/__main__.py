@@ -1,6 +1,6 @@
 """The context manager's home, from the command line.
 
-    python -m galaxia.agents.context.home path                 where it is (AG_HOME, or ~/.ag)
+    python -m galaxia.agents.context.home path                 where it is (GALAXIA_HOME, or ~/.galaxia)
     python -m galaxia.agents.context.home list                 every policy and poller, and any problem
     python -m galaxia.agents.context.home gatherers                every group: its policy, pollers, events, last activity
     python -m galaxia.agents.context.home show <group>          a group's config, as it resolves
@@ -79,11 +79,10 @@ def cmd_list(h) -> int:
     return 1 if problems else 0
 
 
-def group_stats(group: str) -> dict:
-    """What a group's database holds, read without writing to it: its events,
-    when the last was stored, and how many distinct values each property
-    has (e.g. its channels); {} with no database."""
-    path = paths.db_path(group)
+def log_stats() -> dict:
+    """What the home's log holds, read without writing to it: its events, when the last was stored, and how many
+    distinct values each property has (e.g. its channels); {} with no log yet."""
+    path = paths.log_db()
     if not os.path.exists(path):
         return {}
     conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=8)
@@ -99,40 +98,37 @@ def group_stats(group: str) -> dict:
 
 
 def cmd_groups(h) -> int:
-    """Every gatherer in the home, newest activity first."""
+    """Every group of the home, its policy and its pollers; then what the home's log holds (every group's)."""
     root = paths.TRACE_DIR
-    names = sorted(n for n in os.listdir(root) if group_settings.group_is_file(os.path.join(root, n))) \
-        if os.path.isdir(root) else []
+    names = sorted(n[:-len(".toml")] for n in os.listdir(root) if n.endswith(".toml")
+                   and group_settings.group_is_file(os.path.join(root, n[:-len(".toml")]))) if os.path.isdir(root) else []
     if not names:
-        print(f"no gatherers in {root}")
+        print(f"no groups in {root}")
         return 0
-    rows = []
+    print(f"groups in {root}:")
+    width = max(len(n) for n in names)
     for name in names:
         try:
             cfg = h.group(name, create=False)
             policy, pollers = cfg.policy, ", ".join(cfg.pollers) or "-"
         except ConfigError as exc:
             policy, pollers = "?", str(exc)
-        rows.append((name, policy, pollers, group_stats(name)))
-    rows.sort(key=lambda r: r[3].get("last") or "", reverse=True)
-    print(f"gatherers in {root}:")
-    width = max(len(r[0]) for r in rows)
-    for name, policy, pollers, stats in rows:
-        if "error" in stats:
-            about = f"database unreadable: {stats['error']}"
-        elif not stats:
-            about = "no database yet"
-        else:
-            seen = ", ".join(f"{n} {c}" for n, c in stats["properties"].items() if c) or "-"
-            last = (stats["last"] or "")[:16].replace("T", " ")
-            about = f"{stats['events']} events, last {last or '-'} UTC; distinct {seen}"
-        print(f"  {name:{width}s}  {policy:14s} pollers: {pollers:14s} {about}")
+        print(f"  {name:{width}s}  {policy:14s} pollers: {pollers}")
+    stats = log_stats()
+    if "error" in stats:
+        print(f"the log ({paths.log_db()}): unreadable: {stats['error']}")
+    elif not stats:
+        print(f"the log ({paths.log_db()}): none yet")
+    else:
+        seen = ", ".join(f"{n} {c}" for n, c in stats["properties"].items() if c) or "-"
+        last = (stats["last"] or "")[:16].replace("T", " ")
+        print(f"the log ({paths.log_db()}): {stats['events']} events, last {last or '-'} UTC; distinct {seen}")
     return 0
 
 
 def cmd_show(h, group: str) -> int:
     cfg = h.group(group, create=False)
-    print(f"gatherer:    {group}\nconfig:  {cfg.path}\ndatabase: {paths.db_path(group)}"
+    print(f"gatherer:    {group}\nconfig:  {cfg.path}\ndatabase: {paths.log_db()}"
           f"{'' if os.path.exists(paths.db_path(group)) else '  (not yet)'}")
     print(f"policy:  {cfg.policy}" + (f"  (read with {h.locked_policy(group)})" if h.locked_policy(group) else ""))
     if cfg.options:
@@ -212,7 +208,7 @@ def cmd_model(h, model, api_base, key_env) -> int:
     if cfg.get("class"):
         print(f"class:     {cfg['class']}")
     print(f"config:    {h.config_path}")
-    for var, what in (("AG_LLM_MODEL", "model"), ("AG_LLM_URL", "api_base"), ("AG_LLM_KEY", "key")):
+    for var, what in (("GALAXIA_LLM_MODEL", "model"), ("GALAXIA_LLM_URL", "api_base"), ("GALAXIA_LLM_KEY", "key")):
         if os.environ.get(var):
             print(f"note:      {var} is set and overrides the {what} here")
     model = cfg.get("model") or ""
@@ -227,7 +223,7 @@ def cmd_claim(group: str, session: str, pid: int, by: str) -> int:
     another running process has it: {"claimed": true}, or {"claimed": false, "holder": {...}} (exit 3);
     {"claimed": null} when the process cannot be told (no /proc): nothing is recorded."""
     from ..store import operations
-    from ..store.notify import notify
+    from ..feed import changed as notify
     from galaxia.utils.processes.recorded import identity
     process = identity(pid)
     if process is None:
@@ -244,7 +240,7 @@ def cmd_hold(group: str, session: str, pid: int, yields: bool) -> int:
     """Process `pid`, which has `session` open, yields to another's claim or not (`operations.hold`):
     exit 0 while it has the session, 3 once another took it (or it never had it)."""
     from ..store import operations
-    from ..store.notify import notify
+    from ..feed import changed as notify
     from galaxia.utils.processes.recorded import identity
     process = identity(pid)
     if process is None or not os.path.exists(paths.db_path(group)):
@@ -257,7 +253,7 @@ def cmd_hold(group: str, session: str, pid: int, yields: bool) -> int:
 
 def cmd_complete(h, purpose: str, system: str, effort: str, timeout: float, as_json: bool) -> int:
     """The context model, [policies.llm]'s, asked once with the prompt on stdin, the call logged
-    with the policies' own (and put to the job AG_JOB names). A client never raises: a failed call
+    with the policies' own (and put to the job GALAXIA_JOB names). A client never raises: a failed call
     answers "", and its error is read back from the call's own record in the log."""
     prompt = sys.stdin.read()
     model, error, text = h.model(), "", ""
@@ -383,46 +379,10 @@ def cmd_migrate(h, groups, vacuum: bool, now: bool = False) -> int:
         return 1 if failed else 0
 
 
-def cmd_merge(dry_run: bool) -> int:
-    """Every gatherer's database made one, the home's (store/merge.py); with `dry_run`, what that would do."""
-    from ..store import merge
-    try:
-        p = merge.plan()
-        line = lambda g: f"{g}: {p['events'][g]} events, {p['conversations'][g]} conversations, {p['sizes'][g] // 1024} KB"  # noqa: E731
-        print(f"copied whole (the largest; its row ids kept): {line(p['target'])}")
-        for g in p["others"]:
-            print(f"appended: {line(g)}")
-        print(f"into {paths.home_db()}; each gatherer's own file is left as it is")
-        h = home()
-
-        def policy(g):
-            try:
-                return h.group(g, create=False).policy
-            except ConfigError:                     # no config of its own: made by hand, the default's
-                return None
-        policies = {g: policy(g) for g in [p["target"], *p["others"]]}
-        if len({name for name in policies.values() if name}) > 1:
-            raise merge.MergeError("the gatherers keep different policies, and the home's one database has one: "
-                                   + ", ".join(f"{g}: {name}" for g, name in policies.items()))
-        if dry_run:
-            using = merge.busy()
-            print(("in use now, to stop first: " + "; ".join(using)) if using else "nothing uses the home now")
-            return 0
-        got = merge.merge(append=lambda g, conn, db, offset: h.manager(g).policy.append(conn, db, offset),
-                          say=lambda text: print(text, flush=True))
-    except merge.MergeError as exc:
-        print(f"ag home merge: {exc}", file=sys.stderr)
-        return 1
-    skipped = sum(got["skipped"].values())
-    print(f"merged: {sum(got['copied'].values())} events; {got['grouped']} conversations put in their gatherer's group"
-          + (f"; {skipped} events already there, from another gatherer, left out" if skipped else ""))
-    return 0
-
-
 def logged_error(root: str, purpose: str) -> str:
     """The error this process's last call for `purpose` logged (CallLog names each record after the
     process and the purpose), or "" when it logged none."""
-    folder = os.path.join(root, "logs", "llm")
+    folder = os.path.join(root, "agents", "logs", "llm")
     mine = sorted(n for n in os.listdir(folder) if f"-{os.getpid()}-" in n and n.endswith(f"-{purpose}.json")) \
         if os.path.isdir(folder) else []
     if not mine:
@@ -483,8 +443,6 @@ def main(argv=None) -> int:
     mi.add_argument("gatherer", nargs="*")
     mi.add_argument("--no-vacuum", action="store_true", help="keep the space freed in the file (ag fills it first)")
     mi.add_argument("--now", action="store_true", help="move the read log without waiting for an older ag to stop")
-    me = sub.add_parser("merge", help="put every gatherer's database into one, the home's")
-    me.add_argument("--dry-run", action="store_true", help="say what it would do, and what uses the home now")
     co = sub.add_parser("complete")
     co.add_argument("--purpose", default="ask", help="the call's name in the call log")
     co.add_argument("--system", default="", help="the system message")
@@ -504,8 +462,6 @@ def main(argv=None) -> int:
             return cmd_groups(h)
         if a.cmd == "migrate":
             return cmd_migrate(h, a.gatherer, not a.no_vacuum, a.now)
-        if a.cmd == "merge":
-            return cmd_merge(a.dry_run)
         if a.cmd == "contract":
             print(json.dumps(contract(h, a.gatherer, a.policy, a.poller, a.no_pollers)))
             return 0

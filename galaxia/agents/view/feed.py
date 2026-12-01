@@ -7,22 +7,16 @@
     LogFollower  the log service's `follow` (galaxia/core/log/service.py), where the home runs one: each
                commit's new events, revived, withdrawn and counted rung on the hub as "events" and "counts" of
                the group their writer named, as the doorbell rang them before
-    Listener   ag's notifications: a Unix datagram socket in <home>/listeners/, which ag sends
-               one JSON message to after each write it commits -- {"gatherer", "what",
-               "properties": {"channel"}, "row"} (galaxia/agents/context/notify.py) -- rung on the hub. Under a
-               log service, the writes that are not events' alone (until step 21): a read logged
-               ("read"), its counts, a session claimed ("open"), the policy's builds, tasks and
-               boundary checks, the context model calls ("llm"); and an older writer's
-    Fallback   every FALLBACK_SECONDS, the size and time of each group's context.db and
-               its -wal, and of the call log: rung on a change. It covers a writer that sends
-               nothing (an older ag; Windows, which has no Unix datagram sockets) and a lost message;
+    ContextFollower  the context side's feed (galaxia/agents/context/feed.py), followed on the home's context server:
+               what is written of the context side's database -- a read logged ("read"), its counts, a session
+               claimed ("open"), the policy's builds, tasks and boundary checks -- and the context model's calls ("llm")
+    Fallback   every FALLBACK_SECONDS, the time of the call log's folder: rung on a change;
                and every RECORD_SECONDS, each actor whose failed call would count as given up by now, with
                no word of it (`wake_at`), rung once then; and every PROCESS_SECONDS, each actor whose process the
                home last saw running (`watch_processes`), rung once it has ended -- an end nothing writes of
 
 A message only says that something changed; the stream reads what from the database. So a
-lost message delays an update and never makes one wrong. Standard library and galaxia.core only;
-nothing of ag is imported."""
+lost message delays an update and never makes one wrong. Standard library and galaxia.core only."""
 
 import json
 import os
@@ -41,7 +35,6 @@ HEARD_SECONDS = 2 * FALLBACK_SECONDS   # a group ag told of a change this lately
 _WAKES: Dict[Tuple[str, str], float] = {}           # (group, channel) -> when to ring it
 _RUNNING: Dict[Tuple[str, str], tuple] = {}         # (group, channel) -> its process seen running: (pid, started)
 _RECORDS_LOCK = threading.Lock()
-LISTENERS = "listeners"         # the folder in the home ag sends to
 
 
 def group_key(group: Optional[str]) -> str:
@@ -169,57 +162,70 @@ class LogFollower:
             self.feed.close()
 
 
-class Listener:
-    """ag's notifications, rung on `hub` from a thread of its own until `close()`. `ok` false:
-    no socket (no AF_UNIX, or the folder cannot be written): the fallback alone."""
+class ContextFollower:
+    """The context side's feed (galaxia/agents/context/feed.py), followed on the home's context server: each change
+    told rung on `hub`, from a thread of its own until `close()` -- {"group", "what", "properties": {"channel"},
+    "row"}: a read logged, its counts, a session claimed ("open"), the policy's builds, tasks and boundary checks, a
+    context source's events, the context model's calls ("llm"). While no context server answers (it restarts; none on a
+    test's home) it tries again every RETRY seconds; what is written meanwhile is read at the next change, or the
+    fallback's check."""
+
+    RETRY = 1.0
 
     def __init__(self, hub: Hub):
-        self.hub, self.ok, self.path, self.sock = hub, False, None, None
+        self.hub = hub
         self.closed = False
-        folder = os.path.join(home.HOME, LISTENERS)
-        try:
-            os.makedirs(folder, exist_ok=True)
-            self.path = os.path.join(folder, f"platform-{os.getpid()}-{id(self) & 0xffff:x}.sock")
-            if os.path.exists(self.path):
-                os.unlink(self.path)
-            self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-            self.sock.bind(self.path)
-            self.sock.settimeout(0.5)                # so close() is noticed
-        except (OSError, AttributeError):            # AttributeError: no AF_UNIX (Windows' Python)
-            self.sock = None
-            return
-        self.ok = True
-        threading.Thread(target=self._run, name="ag-listener", daemon=True).start()
+        self.sock: Optional[socket.socket] = None
+        self.path = home.context_socket(home.galaxia())
+        threading.Thread(target=self._run, name="context-follower", daemon=True).start()
 
     def _run(self) -> None:
-        sock = self.sock
-        if sock is None:
-            return
         while not self.closed:
             try:
-                raw = sock.recv(65536)
-            except socket.timeout:
-                continue
+                self._follow()
             except OSError:
-                return
+                pass
+            if not self.closed:
+                time.sleep(self.RETRY)
+
+    def _follow(self) -> None:
+        if not os.path.exists(self.path):
+            return
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock = sock
+        try:
+            sock.settimeout(2.0)
+            sock.connect(self.path)
+            sock.sendall(json.dumps({"id": 1, "op": "follow"}).encode() + b"\n")
+            sock.settimeout(None)
+            reader = sock.makefile("rb")
+            for raw in reader:
+                if self.closed:
+                    return
+                try:
+                    msg = json.loads(raw)
+                except ValueError:
+                    continue
+                said = msg.get("changed") if isinstance(msg, dict) else None
+                if not isinstance(said, dict):
+                    continue
+                props = _obj(said.get("properties"))
+                self.hub.ring(said.get("group") if isinstance(said.get("group"), str) else None,
+                              props.get("channel") if isinstance(props.get("channel"), str) else None,
+                              str(said.get("what") or ""), said.get("row") if isinstance(said.get("row"), int) else None)
+        finally:
+            self.sock = None
             try:
-                msg = json.loads(raw)
-            except ValueError:
-                continue
-            if not isinstance(msg, dict):
-                continue
-            props = _obj(msg.get("properties"))
-            self.hub.ring(msg.get("gatherer") if isinstance(msg.get("gatherer"), str) else None,
-                          props.get("channel") if isinstance(props.get("channel"), str) else None,
-                          str(msg.get("what") or ""), msg.get("row") if isinstance(msg.get("row"), int) else None)
+                sock.close()
+            except OSError:
+                pass
 
     def close(self) -> None:
         self.closed = True
-        if self.sock is not None:
-            self.sock.close()
-        if self.ok and self.path:
+        sock = self.sock
+        if sock is not None:
             try:
-                os.unlink(self.path)
+                sock.shutdown(socket.SHUT_RDWR)
             except OSError:
                 pass
 
@@ -250,14 +256,10 @@ def watch_processes(found: Dict[Tuple[str, str], tuple]) -> None:
 
 
 def files() -> dict:
-    """What the fallback compares: {gatherer: (context.db's, its -wal's)}, and the call log's folder."""
-    seen = {}
-    root = home.groups_dir()
-    for name in sorted(os.listdir(root)) if os.path.isdir(root) else []:
-        db = os.path.join(root, name, "context.db")
-        seen[name] = (_stat(db), _stat(db + "-wal"))
-    seen[None] = _stat(home.llm_log_dir())           # a new file changes the folder's time
-    return seen
+    """What the fallback compares: the call log's folder (a new file changes its time). The databases are not: the log
+    service's feed tells of every event, the context side's of every other write (since step 21, the home's databases
+    are the log and the context side's, every group's)."""
+    return {None: _stat(home.llm_log_dir())}
 
 
 class Fallback:

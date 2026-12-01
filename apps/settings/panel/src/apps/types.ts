@@ -21,7 +21,7 @@ export interface CatalogApp {
   name: string;
   label: string;
   description?: string;
-  /** where it is: "home" (installed), "path" (AG_APPS_PATH), "galaxia" (comes with it), "index", "staged" */
+  /** where it is: "home" (installed), "path" (GALAXIA_APPS_PATH), "galaxia" (comes with it), "index", "staged" */
   origin?: string;
   kind?: string;
   source?: string;

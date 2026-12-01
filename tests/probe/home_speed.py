@@ -61,7 +61,7 @@ def _timed(fn, *args):
 
 def reads(home: str, group: str = "", write: bool = False) -> dict:
     os.environ["GALAXIA_HOME"] = home                  # Galaxia's home, ag's in its ag/
-    os.environ["AG_HOME"] = os.path.join(home, "ag")
+    os.environ["GALAXIA_HOME"] = os.path.join(home)
     sys.path[:0] = PATHS
     from galaxia.agents.view import placement
     from galaxia.agents.view import home as view_home
@@ -131,9 +131,9 @@ def _cpu(pid: int) -> float:
 
 def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
     os.environ["GALAXIA_HOME"] = home
-    os.environ["AG_HOME"] = os.path.join(home, "ag")
+    os.environ["GALAXIA_HOME"] = os.path.join(home)
     sys.path[:0] = PATHS
-    env = {k: v for k, v in os.environ.items() if k not in ("AG_PLATFORM", "AG_ACTOR", "ANTHROPIC_BASE_URL")}
+    env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_PLATFORM", "GALAXIA_AGENT", "ANTHROPIC_BASE_URL")}
     env.update(GALAXIA_DAEMON_STOPS_WITH_PLATFORM="1", PYTHONPATH=os.pathsep.join(PATHS))
     log = open(os.path.join(os.path.dirname(home), f"platform-{port}.log"), "a")
     out = {}
@@ -190,7 +190,7 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
         out["idle_cpu_daemon_pct"] = round(100 * (_cpu(daemon) - cpu[1]) / idle, 1)
         with lock:
             out["idle_watch_items"] = len(items)
-        conn = sqlite3.connect(os.path.join(home, "ag", "context.db"))
+        conn = sqlite3.connect(os.path.join(home, "log.db"))
         from galaxia.agents.view import placement
         from galaxia.agents.store import db as store
         g = store.group_db("x")

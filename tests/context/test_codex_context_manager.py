@@ -388,8 +388,8 @@ if web is not None:
     class ProxyBase(unittest.IsolatedAsyncioTestCase):
         async def asyncSetUp(self):
             self.tmp = tempfile.TemporaryDirectory()
-            self.saved = os.environ.get("AG_HOME")
-            os.environ["AG_HOME"] = self.home = os.path.join(self.tmp.name, "ag")   # what a real server sees
+            self.saved = os.environ.get("GALAXIA_HOME")
+            os.environ["GALAXIA_HOME"] = self.home = os.path.join(self.tmp.name, "ag")   # what a real server sees
             self.received, self.lines = [], []
 
             async def upstream(request):
@@ -419,9 +419,9 @@ if web is not None:
             await self.client.close()                     # the app's cleanup closes the hook: its servers stop
             await self.upstream.close()
             if self.saved is None:
-                os.environ.pop("AG_HOME", None)
+                os.environ.pop("GALAXIA_HOME", None)
             else:
-                os.environ["AG_HOME"] = self.saved
+                os.environ["GALAXIA_HOME"] = self.saved
             self.tmp.cleanup()
 
         async def call(self, items, thread="t1", **extra):
@@ -535,7 +535,7 @@ class RealServerTest(ProxyBase):
                 os.environ["GALAXIA_HOME"] = self.saved_home
 
     def database(self, gatherer):
-        return os.path.join(self.home, "gatherers", gatherer, "context.db")
+        return os.path.join(self.home, "log.db")
 
     def sent(self):
         """The input of the last model call upstream got -- not a count of one (`/responses/input_tokens`), which the
@@ -622,7 +622,7 @@ class RealServerTest(ProxyBase):
         self.assertEqual(sent[-1]["role"], "developer")
         self.assertTrue(sent[-1]["content"][0]["text"].startswith("File a.py was changed on disk"))
         self.assertEqual(self.channels("real"), {"real", None})              # the channel is the thread id too
-        with open(os.path.join(self.home, "logs", "gatherers", "real", "server.log")) as fh:
+        with open(os.path.join(self.home, "logs", "groups", "real", "server.log")) as fh:
             self.assertIn("events in", fh.read())                           # the server's log
 
 

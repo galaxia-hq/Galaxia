@@ -43,7 +43,7 @@ class ServiceBase(unittest.TestCase):
         self.path = homes.log_socket(self.home)
         self.client = log_client.Client(self.path)
         self.addCleanup(self.client.close)
-        self.db = os.path.join(self.home, "ag", "gatherers", "g", "context.db")
+        self.db = os.path.join(self.home, "log.db")
 
     def _stop(self):
         if self.proc.poll() is None:
@@ -121,8 +121,8 @@ class ProtocolTest(ServiceBase):
         with self.assertRaisesRegex(log_client.LogRefused, "not a database of this home"):
             self.call("insert", db="/tmp/elsewhere.db", events=[])
         with self.assertRaisesRegex(log_client.LogRefused, "no database"):
-            self.call("insert", db=os.path.join(self.home, "ag", "gatherers", "new", "context.db"), events=[])
-        self.assertFalse(os.path.exists(os.path.join(self.home, "ag", "gatherers", "new")))
+            self.call("insert", db=os.path.join(self.home, "log.db"), events=[])
+        self.assertFalse(os.path.exists(os.path.join(self.home, "groups", "new")))
 
     def test_follow_tells_each_commit_with_its_writer_s_tag(self):
         tid = self.declare_message()

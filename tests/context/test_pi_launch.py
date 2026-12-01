@@ -14,7 +14,7 @@ class Pi(Home):
         code, out, err = self.run_ag("--dry-run", "pi", "-p", "hi")
         self.assertEqual(code, 0, err)
         self.assertIn(f"-e {pi.EXTENSION} --ag-gatherer default -p hi", out)         # the default gatherer
-        self.assertIn("AG_ADAPTOR=" + os.path.join(pi.REPO, "galaxia/agents/harnesses/pi/adaptor.ts:PiAdaptor"),
+        self.assertIn("GALAXIA_ADAPTOR=" + os.path.join(pi.REPO, "galaxia/agents/harnesses/pi/adaptor.ts:PiAdaptor"),
                       out)                                                        # the adaptor ag checked
 
 
@@ -22,7 +22,7 @@ class Pi(Home):
         code, out, err = self.run_ag("--dry-run", "--gatherer", "demo", "pi", "-p", "hi")
         self.assertEqual(code, 0, err)
         self.assertIn(f"-e {pi.EXTENSION} --ag-gatherer demo -p hi", out)
-        self.assertNotIn("AG_GATHERER", out)
+        self.assertNotIn("GALAXIA_GROUP", out)
 
     def test_one_gatherer_per_session(self):
         code, out, err = self.run_ag("--dry-run", "--gatherer", ".", "pi", "-p", "hi")

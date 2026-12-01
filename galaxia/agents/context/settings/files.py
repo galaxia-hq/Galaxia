@@ -2,8 +2,7 @@
 group's gatherer.toml, read, parsed and written -- every other module asks this package (tests/test_settings_files.py
 holds it so). Standard library only.
 
-    CONFIG, GROUP           the files' names: <ag's home>/config.toml, <a group's folder>/gatherer.toml (step 21's home
-                            move: <home>/config.toml, groups/<g>.toml)
+    CONFIG, GROUP           the files' names: <home>/config.toml, groups/<group>.toml (since step 21's home move)
     HARNESSES               harnesses.toml, no longer a file (step 17: the harnesses' shipped defaults are each class's,
                             its launcher's `defaults`): named so that the rule names it
     config_file(home), group_file(folder)   their paths
@@ -34,18 +33,18 @@ from .errors import ConfigError
 NotToml = tomllib.TOMLDecodeError
 
 CONFIG = "config.toml"
-GROUP = "gatherer.toml"
+GROUP = ".toml"                 # a group's file: its folder's path (groups/<name>) with this after it
 HARNESSES = "harnesses.toml"
 
 
 def config_file(home: str) -> str:
-    """<home>/config.toml (`home`: ag's home, AG_HOME: <Galaxia's home>/ag)."""
+    """<home>/config.toml (`home`: Galaxia's)."""
     return os.path.join(home, CONFIG)
 
 
 def group_file(folder: str) -> str:
-    """A group's gatherer.toml, in its folder (ag's `group_dir`)."""
-    return os.path.join(folder, GROUP)
+    """A group's settings file, groups/<name>.toml: `folder` (the store's `group_dir`, groups/<name>) with GROUP after it."""
+    return folder + GROUP
 
 
 def load(path: str) -> Dict[str, Any]:

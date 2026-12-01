@@ -149,7 +149,7 @@ class Policy(ABC):
     request, the user's latest requests to other agents in the same gatherer:
 
     ```python
-    # ~/.ag/plugins/other_requests.py
+    # ~/.galaxia/plugins/other_requests.py
     from galaxia.agents.context.interface import Context, Policy, Ref, TypeIds, event_text
     from galaxia.agents.context.policies.proactive_context_manager.events import EVENT_TYPES
 

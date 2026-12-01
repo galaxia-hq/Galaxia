@@ -76,11 +76,11 @@ class HookTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        saved = paths.TRACE_DIR, paths.AG_HOME
-        paths.AG_HOME = os.path.join(self.tmp.name, "ag")
-        paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
+        saved = paths.TRACE_DIR, paths.HOME
+        paths.HOME = self.tmp.name
+        paths.TRACE_DIR = os.path.join(paths.HOME, "groups")
         ag_home._HOMES.clear()
-        self.addCleanup(lambda: (setattr(paths, "TRACE_DIR", saved[0]), setattr(paths, "AG_HOME", saved[1]),
+        self.addCleanup(lambda: (setattr(paths, "TRACE_DIR", saved[0]), setattr(paths, "HOME", saved[1]),
                                  ag_home._HOMES.clear()))
         server = self.server = server_for()
 

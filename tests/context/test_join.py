@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 import galaxia.agents.context.manager  # noqa: E402,F401
 from galaxia.agents.context.manager import Manager  # noqa: E402
 from galaxia.agents.context.store.paths import db_path  # noqa: E402
+from joined import joined  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.interface import Jobs  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager, ProactiveContextManagerConfig  # noqa: E402
@@ -420,7 +421,7 @@ class RegroupTest(JoinBase):
         self.assertIn("keep to your group's, `a`", guide)
         mine = re.search(r"\n\n( +WITH mine AS .*?)\n\nand `(AND .*?)` in its WHERE", guide, re.S)
         sql = f"{mine.group(1)} SELECT DISTINCT e.p_channel FROM events e WHERE 1 {mine.group(2)}"   # as an actor would
-        conn = sqlite3.connect(db_path("w"))
+        conn = joined(db_path("w"))
         try:
             got = {r[0] for r in conn.execute(sql)}
         finally:
@@ -499,7 +500,7 @@ class RegroupTest(JoinBase):
         self.assertIn("you are shown those of the groups `a`, `b`, besides your\nown", guide)
         mine = re.search(r"\n\n( +WITH mine AS .*?)\n\nand `(AND .*?)` in its\nWHERE", guide, re.S)
         sql = f"{mine.group(1)} SELECT DISTINCT e.p_channel FROM events e WHERE 1 {mine.group(2)}"   # as it would
-        conn = sqlite3.connect(db_path("w"))
+        conn = joined(db_path("w"))
         try:
             got = {r[0] for r in conn.execute(sql)}
         finally:

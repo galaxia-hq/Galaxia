@@ -177,8 +177,7 @@ def _write_once(asked: _Insert) -> List[Optional[int]]:
     for t in asked.types:
         _event_type(t)
     named = log_client.socket_of()
-    w = writes.Writes(galaxia, ag_home=os.path.join(galaxia, "ag"),
-                      service=bool(named) and named == homes.log_socket(galaxia))
+    w = writes.Writes(galaxia, service=bool(named) and named == homes.log_socket(galaxia))
     try:
         return w.insert(asked.group, asked.events, asked.properties, asked.types, db=path)
     except writes.NoLog as exc:

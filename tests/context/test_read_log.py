@@ -44,7 +44,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = paths.TRACE_DIR
-        paths.TRACE_DIR = os.path.join(self.tmp.name, "gatherers")
+        paths.TRACE_DIR = os.path.join(self.tmp.name, "groups")
         self.conn = schema.connect("g")
         schema.add_properties(self.conn, ["channel", "cwd"])
         if self.MOVED:
@@ -381,7 +381,7 @@ class StartTest(OldFile):
     def test_the_command_moves_every_gatherer_due(self):
         from galaxia.agents.context.home import __main__ as home_cli
         root = self.tmp.name
-        with mock.patch.dict(os.environ, {"AG_HOME": root}), mock.patch("builtins.print") as printed:
+        with mock.patch.dict(os.environ, {"GALAXIA_HOME": root}), mock.patch("builtins.print") as printed:
             code = home_cli.cmd_migrate(home_cli.home(root), [], vacuum=False)
         self.assertEqual(code, 0)
         self.assertIn("g: read log", printed.call_args_list[0].args[0])

@@ -5,6 +5,7 @@ import io
 import json
 import os
 import sqlite3
+from joined import joined  # noqa: E402
 import sys
 import threading
 import time
@@ -33,7 +34,7 @@ class ActionsTest(HomeBase):
         """[(channel, payload)] of the events of `kind` in the group's log, oldest first."""
         if not os.path.exists(db_path(group)):
             return []
-        conn = sqlite3.connect(db_path(group))
+        conn = joined(db_path(group))
         try:
             return [(ch, json.loads(p)) for ch, p in conn.execute(
                 "SELECT e.p_channel, e.payload_json FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "

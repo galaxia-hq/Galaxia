@@ -2,7 +2,7 @@
 (app.toml) has a [context_source] table, read by the agent layer itself -- it imports nothing of the platform -- from
 where the platform finds apps, in its order (a later folder's app wins its name):
 
-    AG_APPS_PATH       folders named in it, os.pathsep apart (an app being written)
+    GALAXIA_APPS_PATH       folders named in it, os.pathsep apart (an app being written)
     <home>/apps/       the home's own: what the platform installs
     SHIPPED            Galaxia's own, first party: the repository's apps/ (in a wheel, the installer's copy of it)
 
@@ -25,7 +25,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union, cast
 from galaxia.agents.context.settings import context as group_settings
 from galaxia.agents.context.settings.context import GroupSettings
 
-PATH_ENV = "AG_APPS_PATH"
+PATH_ENV = "GALAXIA_APPS_PATH"
 FIRST_PARTY_ENV = "GALAXIA_FIRST_PARTY_APPS"
 FILE = "app.toml"
 TABLE = "context_source"

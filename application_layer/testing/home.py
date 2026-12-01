@@ -1,11 +1,11 @@
 """A home of a test's own: a Galaxia home -- the platform's paths pointed at a folder that is removed after, and ag's at
-its ag/, as the platform lays its home out (application_layer/server/galaxia_home.py) -- with a group holding two
+its own, as the platform lays its home out (application_layer/server/galaxia_home.py) -- with a group holding two
 actors -- a Claude Code one and a Codex one, each the longest conversation of a recorded session of its harness
 (fixtures/harnesses/), stored through the calls ag's hooks make, at a fixed clock -- so a test of an app has agents to
-attach, message and read, as the platform's own tests have. Never the user's own: GALAXIA_HOME and AG_HOME are the
+attach, message and read, as the platform's own tests have. Never the user's own: GALAXIA_HOME and GALAXIA_HOME are the
 test's while it runs.
 
-    build(home, group, actors, cwd)   that home, made at `home` (a folder that does not exist yet), ag's in its ag/ ->
+    build(home, group, actors, cwd)   that home, made at `home` (a folder that does not exist yet) ->
                                       home
     add_group(group, actors, cwd)     another group in the home built (pointed at), its actors stored as build stores
                                       its own
@@ -13,7 +13,7 @@ test's while it runs.
                                       "c2"; `self.home` Galaxia's home, `self.ag_home` ag's in it), tearDown stops what
                                       serves on it -- platforms (`serving`), app hosts (`hosts`), anything
                                       (`before_home_goes`) -- before removing it
-    conn(group)                       ag's database of a group, open (sqlite3), for what a test reads of its events
+    conn(group)                       the context side's database, the log attached, open (sqlite3): what a test reads
 
 What builds it is ag's own code (its hooks' server calls), the same a platform reads; the clock held at AT while it
 does, so every run stores the same times."""
@@ -68,20 +68,20 @@ def _answered(history: list) -> list:
 
 
 def point_at(home: str) -> None:
-    """The agent layer's paths and the application's at Galaxia's home `home`, and ag's at its ag/ (each made if new):
-    what every read and write of a home in this process uses."""
+    """The agent layer's paths and the application's at Galaxia's home `home` (made if new): what every read and write
+    of a home in this process uses."""
     from galaxia.agents.context import home as ag_home
     from galaxia.agents.context.store import paths
     from galaxia.agents.api import where
     where.point_at(home)
     os.makedirs(where.ag_home(), exist_ok=True)
-    paths.AG_HOME = where.ag_home()
-    paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
+    paths.HOME = where.ag_home()
+    paths.TRACE_DIR = os.path.join(paths.HOME, "groups")
     ag_home._HOMES.clear()
 
 
 def build(home: str, group: str = GATHERER, actors: Sequence[Actor] = ACTORS, cwd: str = CWD) -> str:
-    """The home (module doc), made at `home`, the platform's paths pointed at it and ag's at its ag/."""
+    """The home (module doc), made at `home`, the platform's and the agent layer's paths pointed at it."""
     from galaxia.agents.context.store import paths
 
     os.makedirs(home)
@@ -90,7 +90,7 @@ def build(home: str, group: str = GATHERER, actors: Sequence[Actor] = ACTORS, cw
     # A model set, as `ag model` sets it (else the page opens its settings by itself, to ask for one) -- its CLIs never
     # found (NO_MODEL_CLI), so no test reaches a real model; written by the agent layer's settings, through ag's home.
     from galaxia.agents.context import home as ag_home
-    ag_home.set_table_keys(ag_home.Home(paths.AG_HOME).config_path, "policies.llm", {
+    ag_home.set_table_keys(ag_home.Home(paths.HOME).config_path, "policies.llm", {
         "model": "claude-code/sonnet", "claude_command": NO_MODEL_CLI, "codex_command": NO_MODEL_CLI})
     _avatars()
     return home
@@ -112,7 +112,7 @@ def _store(group: str, actors: Sequence[Actor], cwd: str) -> None:
     from galaxia.agents.harnesses import records
 
     from galaxia.agents.context import home as ag_home
-    os.makedirs(os.path.join(paths.TRACE_DIR, group))
+    os.makedirs(paths.TRACE_DIR, exist_ok=True)
     ag_home.write_whole(ag_home.group_file(os.path.join(paths.TRACE_DIR, group)), 'policy = "proactive_context_manager"\n')
     server = server_for()
     ids = itertools.count(1)
@@ -158,7 +158,8 @@ def _avatars() -> None:
 
 
 def conn(group: str) -> sqlite3.Connection:
-    """ag's database of `group` in the home pointed at, open: for a test to read its events (`events`, `event_types`)."""
+    """The context side's database of the home pointed at, the log attached (every group's), open: for a test to read
+    the events (`events`, `event_types`) and the read log."""
     from galaxia.agents.context.store import schema
     return schema.connection(group)
 
@@ -175,15 +176,15 @@ class HomeBase(unittest.TestCase):
         from galaxia.agents.context.store import paths
         from galaxia.agents.api import where
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = paths.TRACE_DIR, paths.AG_HOME, where.home()
+        self.saved = paths.TRACE_DIR, paths.HOME, where.home()
         home = os.path.join(self.tmp.name, "home")
-        self.env = unittest.mock.patch.dict(os.environ, {"GALAXIA_HOME": home, "AG_HOME": os.path.join(home, "ag")})
+        self.env = unittest.mock.patch.dict(os.environ, {"GALAXIA_HOME": home})
         self.env.start()
-        for name in ("AG_ACTOR", "AG_PLATFORM"):      # never the session's own the tests run in
+        for name in ("GALAXIA_AGENT", "GALAXIA_PLATFORM"):      # never the session's own the tests run in
             os.environ.pop(name, None)
         with contextlib.redirect_stderr(io.StringIO()):  # (ag's word on each event it stores)
             self.home = build(home, self.GROUP, self.ACTORS, cwd=self.tmp.name)
-        self.ag_home = os.path.join(self.home, "ag")
+        self.ag_home = self.home                         # (ag's home was its ag/ until step 21: Galaxia's since)
         self.hosts = []                                  # apps' hosts a test makes: closed in tearDown
         self.stops = []                                  # what a test serves on the home: stopped in tearDown
 
@@ -196,7 +197,7 @@ class HomeBase(unittest.TestCase):
             h.close()
         from galaxia.agents.context.store import paths
         from galaxia.agents.api import where
-        paths.TRACE_DIR, paths.AG_HOME, home = self.saved
+        paths.TRACE_DIR, paths.HOME, home = self.saved
         where.point_at(home)
         self.env.stop()
         self.tmp.cleanup()

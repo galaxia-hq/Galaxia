@@ -55,8 +55,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # the fake ag, also saying who the platform told it it is, and where the platform is
 FAKE = FAKE_AG.replace('"claudecode": os.environ.get("CLAUDECODE")}',
-                       '"claudecode": os.environ.get("CLAUDECODE"), "actor": os.environ.get("AG_ACTOR"), '
-                       '"platform": os.environ.get("AG_PLATFORM")}')
+                       '"claudecode": os.environ.get("CLAUDECODE"), "actor": os.environ.get("GALAXIA_AGENT"), '
+                       '"platform": os.environ.get("GALAXIA_PLATFORM")}')
 
 
 class EnvelopeTest(unittest.TestCase):
@@ -364,7 +364,7 @@ class CoordinationTest(CoordinationBase):
             toml = fh.read().replace('name = "scribe"', 'name = "quill"').replace('label = "Scribe"', 'label = "Quill"')
         with open(os.path.join(quill, "app.toml"), "w") as fh:
             fh.write(toml.replace("scribe.wrote", "quill.wrote"))
-        # AG_APPS_PATH alone put back after (the whole environment, as it was here, would bring back the fake GALAXIA_STUB_HARNESS
+        # GALAXIA_APPS_PATH alone put back after (the whole environment, as it was here, would bring back the fake GALAXIA_STUB_HARNESS
         # SessionsBase's tearDown took away: the next tests' platforms would write through it)
         was = os.environ.get(app_host.PATH_ENV)
         os.environ[app_host.PATH_ENV] = os.pathsep.join([os.path.join(ROOT, "tests", "apps"), more])
@@ -796,9 +796,9 @@ class CommandTest(CoordinationBase):
 
     def run_cli(self, *args, env=None):
         out, err = io.StringIO(), io.StringIO()
-        base = {"AG_PLATFORM": self.url, "CLAUDE_CODE_SESSION_ID": self.a}
+        base = {"GALAXIA_PLATFORM": self.url, "CLAUDE_CODE_SESSION_ID": self.a}
         with unittest.mock.patch.dict(os.environ, {**base, **(env or {})}), redirect_stdout(out), redirect_stderr(err):
-            for v in ("CODEX_THREAD_ID", "AG_ACTOR"):
+            for v in ("CODEX_THREAD_ID", "GALAXIA_AGENT"):
                 os.environ.pop(v, None)
             code = cli.main(list(args))
         return code, out.getvalue(), err.getvalue()
@@ -962,7 +962,7 @@ class CommandTest(CoordinationBase):
         self.assertEqual(err.strip(), "ag actors: no actor nobody in the group")
         code, _, err = self.run_cli("list", env={"CLAUDE_CODE_SESSION_ID": ""})
         self.assertIn("which actor asks?", err)
-        code, _, err = self.run_cli("list", env={"AG_PLATFORM": "http://127.0.0.1:1"})
+        code, _, err = self.run_cli("list", env={"GALAXIA_PLATFORM": "http://127.0.0.1:1"})
         self.assertIn("no platform answers at http://127.0.0.1:1", err)
 
     def test_a_sandbox_that_blocks_the_platform_is_named_with_the_way_around_it(self):
@@ -976,9 +976,9 @@ class CommandTest(CoordinationBase):
         self.assertIn('sandbox_permissions "require_escalated"', err)
 
     def test_the_session_the_command_runs_in_is_found_by_its_harness_else_by_the_platform(self):
-        self.assertEqual(cli.actor_id({"CODEX_THREAD_ID": "t", "AG_ACTOR": "x"}), "t")
-        self.assertEqual(cli.actor_id({"AG_ACTOR": "x"}), "x")
-        self.assertEqual(cli.actor_id({"AG_ACTOR": "x"}, given="me"), "me")
+        self.assertEqual(cli.actor_id({"CODEX_THREAD_ID": "t", "GALAXIA_AGENT": "x"}), "t")
+        self.assertEqual(cli.actor_id({"GALAXIA_AGENT": "x"}), "x")
+        self.assertEqual(cli.actor_id({"GALAXIA_AGENT": "x"}, given="me"), "me")
         self.assertIsNone(cli.actor_id({}))
 
 

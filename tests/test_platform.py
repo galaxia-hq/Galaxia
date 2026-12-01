@@ -5,6 +5,7 @@ import json
 import os
 import re
 import sqlite3
+from joined import joined  # noqa: E402
 import subprocess
 import sys
 import tempfile
@@ -51,15 +52,15 @@ class HomeBase(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = paths.TRACE_DIR, paths.AG_HOME
-        paths.AG_HOME = os.path.join(self.tmp.name, "ag")
-        paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
+        self.saved = paths.TRACE_DIR, paths.HOME
+        paths.HOME = self.tmp.name
+        paths.TRACE_DIR = os.path.join(paths.HOME, "groups")
         self.saved_home = platform_home.point_at(self.tmp.name)            # the platform reads the same home: ag's
-        self.ag_home = paths.AG_HOME                                        # in its ag/
+        self.ag_home = paths.HOME                                        # in its ag/
         self.hosts = []                                   # apps' hosts a test makes: closed in tearDown
         self.stops = []                                   # what a test serves on the home: stopped in tearDown
-        os.makedirs(os.path.join(paths.TRACE_DIR, "g"))
-        with open(os.path.join(paths.TRACE_DIR, "g", "gatherer.toml"), "w") as fh:
+        os.makedirs(paths.TRACE_DIR, exist_ok=True)
+        with open(os.path.join(paths.TRACE_DIR, "g" + ".toml"), "w") as fh:
             fh.write('policy = "proactive_context_manager"\n')
         self.policy = ProactiveContextManager(codex_items.FORMAT, ScriptedLLM(),
                                               options={"min_context_tokens": 0, "sync_seconds": 0, "require_smaller": False})
@@ -89,7 +90,7 @@ class HomeBase(unittest.TestCase):
             stop()
         for h in getattr(self, "hosts", []):              # apps' hosts (app_host.py): written, and their backends
             h.close()                                     # stopped (once: a server's close closes its own too)
-        paths.TRACE_DIR, paths.AG_HOME = self.saved
+        paths.TRACE_DIR, paths.HOME = self.saved
         platform_home.point_at(self.saved_home)
         self.tmp.cleanup()
 
@@ -111,8 +112,8 @@ class HomeBase(unittest.TestCase):
         self.before_home_goes(lambda: (httpd.shutdown(), httpd.server_close()))
 
     def log_call(self, name, **record):
-        os.makedirs(os.path.join(paths.AG_HOME, "logs", "llm"), exist_ok=True)
-        with open(os.path.join(paths.AG_HOME, "logs", "llm", name), "w") as fh:
+        os.makedirs(os.path.join(paths.HOME, "agents", "logs", "llm"), exist_ok=True)
+        with open(os.path.join(paths.HOME, "agents", "logs", "llm", name), "w") as fh:
             json.dump(record, fh)
 
 
@@ -164,7 +165,7 @@ class DataTest(HomeBase):
                 return conn
             with unittest.mock.patch.object(dstore, "group_db", traced):
                 view_home.home()
-            conn = sqlite3.connect(paths.db_path("g"))
+            conn = joined(paths.db_path("g"))
             try:
                 return sum(any(d.split(" USING")[0] in ("SCAN events", "SCAN e", "SCAN e2")
                                for *_, d in conn.execute("EXPLAIN QUERY PLAN " + sql))
@@ -201,7 +202,7 @@ class DataTest(HomeBase):
 
     def test_a_call_s_count_is_as_ag_kept_it_then(self):
         before = view_reads.agent("g", "c1", [])["reads"]
-        conn = sqlite3.connect(paths.db_path("g"))
+        conn = joined(paths.db_path("g"))
         kept = dict(conn.execute("SELECT read_id, sent_tokens FROM _reads WHERE p_channel = 'c1'"))
         conn.execute("UPDATE events SET tokens = 0, counted = 1 WHERE p_channel = 'c1'")   # sizes set since
         conn.commit()
@@ -213,13 +214,13 @@ class DataTest(HomeBase):
         self.assertLess(after[-1]["sent_tokens"], before[-1]["sent_tokens"])               # the breakdown, as now
 
     def test_a_file_from_before_reads_had_sizes_still_has_ag_s_count(self):
-        conn = sqlite3.connect(paths.db_path("g"))
+        conn = joined(paths.db_path("g"))
         conn.executescript("ALTER TABLE _reads DROP COLUMN est_tokens; ALTER TABLE _reads DROP COLUMN real_tokens; "
                            "ALTER TABLE _reads DROP COLUMN limit_tokens;")
         conn.close()
         reads = view_reads.agent("g", "c1", [])["reads"]
         self.assertTrue(all(r["sent_tokens"] > 0 and r["est_tokens"] is None and r["real_tokens"] is None for r in reads))
-        conn = sqlite3.connect(paths.db_path("g"))
+        conn = joined(paths.db_path("g"))
         conn.executescript("ALTER TABLE _reads DROP COLUMN sent_tokens;")
         conn.close()
         reads = view_reads.agent("g", "c1", [])["reads"]
@@ -292,7 +293,7 @@ class DataTest(HomeBase):
         before = c1()
         time.sleep(0.01)
         codex_items.CodexItems(self.m).insert("g", reply, channel_id="c1")      # the answer's events, stored after it
-        conn = sqlite3.connect(paths.db_path("g"))
+        conn = joined(paths.db_path("g"))
         conn.execute(f"DELETE FROM _reads WHERE {agent_log.CHANNEL} = 'c1'")         # the read log left behind
         conn.commit()
         conn.close()
@@ -531,7 +532,7 @@ class PageTest(HomeBase):
         self.assertIn("<style>", side["html"])
         self.assertNotIn("<script", side["html"])
         self.assertNotIn("</script", side["script"])
-        self.assertIn("AG_SNAPSHOT_HOST", side["script"])
+        self.assertIn("GALAXIA_SNAPSHOT_HOST", side["script"])
 
     def test_the_page_carries_its_markdown_libraries(self):
         text = server.page()

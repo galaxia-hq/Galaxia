@@ -6,6 +6,7 @@ import io
 import json
 import os
 import sqlite3
+from joined import joined  # noqa: E402
 import sys
 import tempfile
 import unittest
@@ -39,13 +40,13 @@ def user(text, n):
 class HomeBase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = paths.TRACE_DIR, paths.AG_HOME
-        paths.AG_HOME = os.path.join(self.tmp.name, "ag")
-        paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
+        self.saved = paths.TRACE_DIR, paths.HOME
+        paths.HOME = self.tmp.name
+        paths.TRACE_DIR = os.path.join(paths.HOME, "groups")
         ag_home._HOMES.clear()
 
     def tearDown(self):
-        paths.TRACE_DIR, paths.AG_HOME = self.saved
+        paths.TRACE_DIR, paths.HOME = self.saved
         ag_home._HOMES.clear()
         self.tmp.cleanup()
 
@@ -56,7 +57,7 @@ class HomeBase(unittest.TestCase):
         return sorted(answers, key=lambda a: a["id"])        # as asked: each comes out as it is ready
 
     def db(self, gatherer="s"):
-        conn = sqlite3.connect(paths.db_path(gatherer))
+        conn = joined(paths.db_path(gatherer))
         conn.row_factory = sqlite3.Row
         return conn
 
@@ -92,8 +93,8 @@ class PartsTest(unittest.TestCase):
 class CodexProxyTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = os.environ.get("AG_HOME")
-        os.environ["AG_HOME"] = self.home = os.path.join(self.tmp.name, "ag")
+        self.saved = os.environ.get("GALAXIA_HOME")
+        os.environ["GALAXIA_HOME"] = self.home = os.path.join(self.tmp.name, "ag")
 
         async def upstream(request):
             await request.read()
@@ -115,9 +116,9 @@ class CodexProxyTest(unittest.IsolatedAsyncioTestCase):
         await self.client.close()
         await self.upstream.close()
         if self.saved is None:
-            os.environ.pop("AG_HOME", None)
+            os.environ.pop("GALAXIA_HOME", None)
         else:
-            os.environ["AG_HOME"] = self.saved
+            os.environ["GALAXIA_HOME"] = self.saved
         self.tmp.cleanup()
 
     async def test_codex_s_instructions_and_tools_are_kept_with_the_call(self):
@@ -126,7 +127,7 @@ class CodexProxyTest(unittest.IsolatedAsyncioTestCase):
                                       json={"model": "m", "instructions": "You are codex.", "tools": tools,
                                             "input": [DEV, user("q", 1)], "stream": True})
         await resp.read()
-        conn = sqlite3.connect(os.path.join(self.home, "gatherers", "t1", "context.db"))
+        conn = sqlite3.connect(os.path.join(self.home, "log.db"))
         try:
             names = [r[0] for r in conn.execute("SELECT name FROM _preambles ORDER BY preamble_id")]
             per_read = conn.execute("SELECT preamble_json FROM _reads").fetchone()[0]

@@ -8,6 +8,7 @@ import io
 import json
 import os
 import sqlite3
+from joined import joined  # noqa: E402
 import sys
 import tempfile
 import unittest
@@ -112,13 +113,13 @@ class PolicyLimitTest(PolicyBase):
 class ServerLimitTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = paths.TRACE_DIR, paths.AG_HOME
+        self.saved = paths.TRACE_DIR, paths.HOME
         root = os.path.join(self.tmp.name, "ag")
-        paths.AG_HOME, paths.TRACE_DIR = root, os.path.join(root, "gatherers")
+        paths.HOME, paths.TRACE_DIR = root, os.path.join(root, "groups")
         ag_home._HOMES.clear()
 
     def tearDown(self):
-        paths.TRACE_DIR, paths.AG_HOME = self.saved
+        paths.TRACE_DIR, paths.HOME = self.saved
         ag_home._HOMES.clear()
         self.tmp.cleanup()
 
@@ -127,7 +128,7 @@ class ServerLimitTest(unittest.TestCase):
         requests = [{"op": "rewrite", "gatherer": "s", "events": codex_events.to_events([DEV]), "limit": 244800},
                     {"op": "rewrite", "gatherer": "s", "events": codex_events.to_events([DEV]), "limit": "big"}]
         serve(server_for(), [json.dumps(dict(r, id=i)) for i, r in enumerate(requests, 1)], out)
-        conn = sqlite3.connect(paths.db_path("s"))
+        conn = joined(paths.db_path("s"))
         try:
             limits = [v for (v,) in conn.execute("SELECT limit_tokens FROM _reads ORDER BY read_id")]
         finally:

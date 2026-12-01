@@ -179,9 +179,9 @@ class SettingsCallsTest(HomeBase):
         self.assertEqual(self.error("apps.stage", {"source": os.path.join(self.tmp.name, "none")})["error"],
                          "invalid")
         self.assertEqual(self.error("apps.uninstall", {"name": "ghost"})["error"], "invalid")
-        got = self.error("apps.uninstall", {"name": "stranger"})          # on AG_APPS_PATH: removed there
+        got = self.error("apps.uninstall", {"name": "stranger"})          # on GALAXIA_APPS_PATH: removed there
         self.assertEqual(got["error"], "invalid")
-        self.assertIn("AG_APPS_PATH", got["message"])
+        self.assertIn("GALAXIA_APPS_PATH", got["message"])
         self.assertEqual(self.error("apps.retry", {"name": "ghost"})["error"], "invalid")   # (no first run here)
         self.assertEqual(self.error("apps.choose", {"app": "prefs"})["error"], "invalid")
         self.assertEqual(self.error("apps.choose", {"app": "prefs", "agent": True})["error"], "invalid")

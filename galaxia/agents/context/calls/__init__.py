@@ -26,8 +26,8 @@ and OpenCode (a plugin) are connected this way.
   to send instead.
 - The group is passed to the plugin as an option, and the channel is the harness's session.
 - The harness's own compaction is turned off while the context model answers, since the context model
-  now decides what the context holds. Set `AG_PI_COMPACTION=allow` or
-  `AG_OPENCODE_COMPACTION=allow` to keep it on.
+  now decides what the context holds. Set `GALAXIA_PI_COMPACTION=allow` or
+  `GALAXIA_OPENCODE_COMPACTION=allow` to keep it on.
 
 Proxy-based harnesses
 ---------------------

@@ -1,5 +1,5 @@
 """AgentAPI through JSON, in one process (DESIGN.md, "Plan", stage 7): every call's arguments go as JSON to a
-LocalAgentAPI and its answer comes back as JSON, as they will go over ~/.ag/agent.sock once the agent layer runs as its
+LocalAgentAPI and its answer comes back as JSON, as they will go over ~/.galaxia/agent.sock once the agent layer runs as its
 own process. What works through it works over the socket: nothing live crosses -- no object, context manager, lock or
 hub -- only what JSON holds.
 

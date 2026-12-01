@@ -18,7 +18,7 @@ class Home(unittest.TestCase):
         self.home = os.path.join(self.tmp, "ag")
         self.codex_home = os.path.join(self.tmp, "codex")
         os.makedirs(self.codex_home)
-        env = {"AG_HOME": self.home, "CODEX_HOME": self.codex_home,
+        env = {"GALAXIA_HOME": self.home, "CODEX_HOME": self.codex_home,
                "PI_CODING_AGENT_DIR": os.path.join(self.tmp, "pi")}   # not the real pi's settings
         patcher = mock.patch.dict(os.environ, env)
         patcher.start()

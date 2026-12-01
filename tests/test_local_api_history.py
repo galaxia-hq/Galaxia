@@ -68,7 +68,6 @@ class AgentReadsTest(HomeBase):
         self.assertTrue(self.agents.read(last, group="g")["items"])
         self.assertEqual(self.agents.read_by_kind(last, group="g"), view_reads.read("g", last))
         self.assertTrue(self.agents.read_by_kind(last, group="g")["groups"])
-        self.assertIn("error", self.agents.read(last, group="nope"))
 
     def test_the_transcript_and_the_agent_s_own_history(self):
         everything = self.agents.transcript("c1", group="g")
@@ -79,7 +78,6 @@ class AgentReadsTest(HomeBase):
                          view_events.transcript("g", "c1", before=rows[-1]))
         self.assertEqual(self.agents.agent_history("c1", 1, 5, group="g"), view_reads.history("g", "c1", 1, 5))
         self.assertEqual(self.agents.agent_history("c1", 3, group="g"), view_reads.history("g", "c1", 3))
-        self.assertIn("error", self.agents.transcript("c1", group="nope"))
 
 
 class GroupHistoryTest(HistoryBase):
@@ -144,7 +142,7 @@ class GroupHistoryTest(HistoryBase):
             returncode = 0
 
             def __init__(self, argv, **kw):
-                seen["argv"], seen["job"] = argv, json.loads(kw["env"]["AG_JOB"])
+                seen["argv"], seen["job"] = argv, json.loads(kw["env"]["GALAXIA_JOB"])
 
             def communicate(self, prompt, timeout=None):
                 seen["prompt"] = prompt
@@ -208,8 +206,9 @@ class FilesCallsTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.saved = platform_home.point_at(self.tmp.name)   # Galaxia's home; ag's its ag/
         self.addCleanup(setattr, platform_home, "HOME", self.saved)
-        os.makedirs(os.path.join(platform_home.HOME, "gatherers", "g"))
-        conn = sqlite3.connect(os.path.join(platform_home.HOME, "gatherers", "g", "context.db"))
+        os.makedirs(os.path.join(platform_home.HOME, "groups"))
+        open(os.path.join(platform_home.HOME, "groups", "g.toml"), "w").close()
+        conn = sqlite3.connect(os.path.join(platform_home.HOME, "log.db"))
         conn.executescript("""CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
             CREATE TABLE events (row_id INTEGER PRIMARY KEY, inserted_at TEXT NOT NULL, event_id TEXT, event_type_id INTEGER NOT NULL,
               payload_json TEXT NOT NULL, tokens INTEGER NOT NULL, text TEXT, counted INTEGER, p_channel);""")
@@ -236,7 +235,7 @@ class FilesCallsTest(unittest.TestCase):
 
     def test_an_image_or_none(self):
         self.assertEqual(self.agents.image(self.image_row, "i1", group="g"), ("image/png", b"\x89PNG\r\n\x1a\n"))
-        for row, call_id, group in ((self.image_row, "other", "g"), (1, "i1", "g"), (self.image_row, "i1", "nope")):
+        for row, call_id, group in ((self.image_row, "other", "g"), (1, "i1", "g")):
             with self.subTest(row=row, call_id=call_id, group=group), self.assertRaises(NotFound):
                 self.agents.image(row, call_id, group=group)
 

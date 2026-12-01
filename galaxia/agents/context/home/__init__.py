@@ -1,18 +1,18 @@
-"""The context manager's home, `~/.ag` (AG_HOME moves it): every policy and
+"""The context manager's home, `~/.galaxia` (GALAXIA_HOME moves it): every policy and
 poller it knows, and each group's choice of them.
 
-    ~/.ag/config.toml               this home's settings: [policies] and [pollers] (used
+    ~/.galaxia/config.toml               this home's settings: [policies] and [pollers] (used
                                     here: the catalog, the default policy, the LLM the
                                     policies call) and [cli] (ag's; ignored here) -- this
                                     file and each gatherer.toml read, parsed and written by
                                     the settings alone (galaxia/agents/context/settings/)
-    ~/.ag/plugins/                  your Python files, with your policies and pollers
-    ~/.ag/gatherers/<name>/             one directory per group:
+    ~/.galaxia/plugins/                  your Python files, with your policies and pollers
+    ~/.galaxia/gatherers/<name>/             one directory per group:
         gatherer.toml                       its policy, that policy's options, its pollers
         context.db                      its database
-    ~/.ag/logs/                     every log: gatherers/<name>/server.log (what each request
+    ~/.galaxia/logs/                     every log: gatherers/<name>/server.log (what each request
                                     came to), worker.log, the servers' output, llm/
-    ~/.ag/hook_server/              ag's (the command line's): the hook servers it started
+    ~/.galaxia/hook_server/              ag's (the command line's): the hook servers it started
 
 The CATALOG (`config.toml`, made on first use with the policies and pollers
 this clone ships) names each policy and poller available:
@@ -63,7 +63,6 @@ import sys
 import threading
 from typing import Any, Dict, List, Optional, Tuple
 
-from galaxia.agents.context.notify import LISTENERS
 from galaxia.agents.context import settings
 from galaxia.agents.context.settings import context as group_settings
 from galaxia.agents.context.settings import files as settings_files
@@ -104,9 +103,9 @@ default = "proactive_context_manager"   # the policy a new gatherer gets when no
 # e.g. "gemini/gemini-3.8-flash". `api_base` and `key_env` are for LiteLLM only; without
 # `key_env`, the key is the provider's own variable, e.g. GEMINI_API_KEY.
 [policies.llm]
-model = ""                              # required: no default (AG_LLM_MODEL)
-# api_base = "http://127.0.0.1:4011/v1" # a LiteLLM proxy, or any OpenAI-compatible endpoint (AG_LLM_URL)
-# key_env = "LITELLM_KEY"               # the variable holding the key (AG_LLM_KEY)
+model = ""                              # required: no default (GALAXIA_LLM_MODEL)
+# api_base = "http://127.0.0.1:4011/v1" # a LiteLLM proxy, or any OpenAI-compatible endpoint (GALAXIA_LLM_URL)
+# key_env = "LITELLM_KEY"               # the variable holding the key (GALAXIA_LLM_KEY)
 
 # ---------------------------------------------------------------- available policies
 # Every policy a gatherer may run.
@@ -177,20 +176,20 @@ LLM_KEYS = settings.LLM_KEYS
 LLM_SETTINGS = (
     ("model", "all", "none", "The model: claude-code/<model> or codex/<model> for a coding agent on its "
                              "own login, any other \"provider/model\" through LiteLLM. Without one, `ag` warns "
-                             "at launch and every Gatherer call fails.", "AG_LLM_MODEL"),
-    ("api_base", "LiteLLM", "the provider's", "Send every call to this server instead.", "AG_LLM_URL"),
+                             "at launch and every Gatherer call fails.", "GALAXIA_LLM_MODEL"),
+    ("api_base", "LiteLLM", "the provider's", "Send every call to this server instead.", "GALAXIA_LLM_URL"),
     ("key_env", "LiteLLM", "the provider's variable", "The environment variable that holds the API key.",
-     "AG_LLM_KEY (the key itself)"),
+     "GALAXIA_LLM_KEY (the key itself)"),
     ("claude_command", "claude-code", "\"claude\"", "The Claude Code executable, found on `PATH`.", ""),
     ("codex_command", "codex", "\"codex\"", "The Codex executable, found on `PATH`.", ""),
-    ("log_prompts", "all", "false", "Keep each call's system text and prompt, whole, in `~/.ag/logs/llm/`. "
+    ("log_prompts", "all", "false", "Keep each call's system text and prompt, whole, in `~/.galaxia/logs/llm/`. "
                                     "Usage, timing and the answer are always logged.", ""),
     ("class", "your own", "none", "An LLM implementation of your own, named like a policy's `class` (with "
                                   "`file` or `module` if needed), instead of the two above.", ""),
 )
 #: What the home holds, as the docs show it.
 LAYOUT = """\
-~/.ag/
+~/.galaxia/
 ├── config.toml                     every setting: policies, pollers, the LLM, harnesses
 ├── plugins/                        your own policies and pollers (Python files)
 ├── gatherers/<name>/               one directory per gatherer:
@@ -208,7 +207,7 @@ class Home:
     """The registry and the gatherers under one home directory."""
 
     def __init__(self, root: Optional[str] = None):
-        self.root = os.path.abspath(os.path.expanduser(root or paths.AG_HOME))
+        self.root = os.path.abspath(os.path.expanduser(root or paths.HOME))
         self.config_path = settings.config_file(self.root)
         self.plugins = os.path.join(self.root, "plugins")
         self._loaded = group_settings.config_cached(self.config_path)   # its parse, read again when it changes
@@ -325,7 +324,7 @@ class Home:
 
     def llm(self):
         """The LLM the policies call: llm_class(), built with whichever of these
-        its constructor takes -- api_base, api_key, log_dir, log_prompts, listeners, home,
+        its constructor takes -- api_base, api_key, log_dir, log_prompts, home,
         and [policies.llm]'s other keys (e.g. claude_command) -- and the model
         a policy's calls default to set on it.
 
@@ -335,12 +334,12 @@ class Home:
         cfg = self.model_settings()
         base = self.api_base()
         key_env = cfg.key_env                                # url: api_base's other name (LITELLM_KEY)
-        key = os.environ.get("AG_LLM_KEY") or (os.environ.get(key_env) if key_env else None)
+        key = os.environ.get("GALAXIA_LLM_KEY") or (os.environ.get(key_env) if key_env else None)
         if base and not key:
             key = "sk-local"                                 # a server of our own may want some key
         offered = cfg.offered
-        offered.update(api_base=base, api_key=key, log_dir=os.path.join(self.root, "logs", "llm"),
-                       log_prompts=cfg.log_prompts, listeners=os.path.join(self.root, LISTENERS),
+        offered.update(api_base=base, api_key=key, log_dir=os.path.join(self.root, "agents", "logs", "llm"),
+                       log_prompts=cfg.log_prompts,
                        home=self.root)
         cls = self.llm_class()
         try:
@@ -356,12 +355,12 @@ class Home:
         """The server every call goes to, or None for the provider's own API. A
         `url` (a Responses API endpoint, ".../v1/responses") is taken as its
         base."""
-        return self.api_base_of(os.environ.get("AG_LLM_URL") or self.model_settings().api_base)
+        return self.api_base_of(os.environ.get("GALAXIA_LLM_URL") or self.model_settings().api_base)
 
     def model(self) -> str:
-        """The model the policies call: AG_LLM_MODEL, else [policies.llm] model; "" when
+        """The model the policies call: GALAXIA_LLM_MODEL, else [policies.llm] model; "" when
         neither is set -- there is no default, and every call then fails (logged)."""
-        return os.environ.get("AG_LLM_MODEL") or self.model_settings().model
+        return os.environ.get("GALAXIA_LLM_MODEL") or self.model_settings().model
 
     def llm_problem(self) -> str:
         """Why the context model's LLM cannot run in this Python, or "": a codex/ model
@@ -531,8 +530,8 @@ _HOMES_LOCK = threading.Lock()
 
 
 def home(root: Optional[str] = None) -> Home:
-    """The Home at `root` (default: AG_HOME, or ~/.ag), one per process."""
-    root = os.path.abspath(os.path.expanduser(root or paths.AG_HOME))
+    """The Home at `root` (default: GALAXIA_HOME, or ~/.galaxia), one per process."""
+    root = os.path.abspath(os.path.expanduser(root or paths.HOME))
     with _HOMES_LOCK:
         if root not in _HOMES:
             _HOMES[root] = Home(root)

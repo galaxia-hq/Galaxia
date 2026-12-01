@@ -496,7 +496,7 @@ class CodexLauncher(LauncherBase):
         "log_dir": "if set, each request the hook changed, before and after",
         "env": "extra environment for this harness only",
     }
-    environment = (("AG_CODEX_AG_ROLE", "developer", "`user`: send the Gatherer's messages to Codex as user "
+    environment = (("GALAXIA_CODEX_ROLE", "developer", "`user`: send the Gatherer's messages to Codex as user "
                                                      "messages instead of developer messages."),)
 
     def launch(self, run, settings: Dict[str, Any], home: str):

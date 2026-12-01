@@ -62,12 +62,12 @@ def parse(argv: List[str]):
 
 
 def python_env() -> Dict[str, str]:
-    return {"AG_HOME": config.home(),
+    return {"GALAXIA_HOME": config.home(),
             "PYTHONPATH": os.pathsep.join(p for p in (REPO, os.environ.get("PYTHONPATH")) if p)}
 
 
 def home_cli(args: List[str], capture: bool = False):
-    argv = [os.environ.get("AG_PYTHON") or sys.executable, "-m", "galaxia.agents.context.home", *args]
+    argv = [os.environ.get("GALAXIA_PYTHON") or sys.executable, "-m", "galaxia.agents.context.home", *args]
     return subprocess.run(argv, cwd=REPO, env={**os.environ, **python_env()},   # this clone's, wherever ag runs
                           capture_output=capture, text=True)
 
@@ -253,7 +253,7 @@ def migrations(quiet: bool = False) -> None:
         log = os.path.join(root, "logs", "migrate.log")
         os.makedirs(os.path.dirname(log), exist_ok=True)
         with open(log, "a") as out:
-            subprocess.Popen([os.environ.get("AG_PYTHON") or sys.executable, "-m", "galaxia.agents.context.home", "migrate", *names],
+            subprocess.Popen([os.environ.get("GALAXIA_PYTHON") or sys.executable, "-m", "galaxia.agents.context.home", "migrate", *names],
                              cwd=REPO, env={**os.environ, **python_env()}, stdin=subprocess.DEVNULL, stdout=out,
                              stderr=subprocess.STDOUT, start_new_session=True)
         moving = [g for g, what in found.items() if what == "move"]

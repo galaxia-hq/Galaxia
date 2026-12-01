@@ -6,7 +6,7 @@ Python (ag_client.ts is the same for plugins in Node or Bun).
 
 Where GALAXIA_CONTEXT_SOCKET names the home's context server (a Galaxia home's:
 galaxia/agents/context/server.py, which the supervisor runs, one for every
-harness) -- the home AG_HOME is in, its socket where that home keeps it, never
+harness) -- the home GALAXIA_HOME is in, its socket where that home keeps it, never
 another's (`socket_path`: a test run in an agent's shell, on a home of its own,
 never reaches the agent's) -- it connects there -- on first use, again once the connection has
 ended -- and sends each request as one JSON line, matching each answer line to
@@ -24,8 +24,8 @@ so a broken server never blocks a model call. A read (`rewrite`, `read`,
 -- the server restarted mid-call -- is told it once connected again, as a gap
 in its read log (the context server's `gap`).
 
-Environment: GALAXIA_CONTEXT_SOCKET; else AG_PYTHON (default: this Python),
-AG_HOME (default ~/.ag), and a server's stderr goes to
+Environment: GALAXIA_CONTEXT_SOCKET; else GALAXIA_PYTHON (default: this Python),
+GALAXIA_HOME (default ~/.galaxia), and a server's stderr goes to
 <home>/logs/<harness>_server.log.
 """
 
@@ -42,18 +42,18 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.d
 
 
 def home() -> str:
-    """The context manager's home, as the server will see it: AG_HOME, or ~/.ag."""
-    return os.path.abspath(os.path.expanduser(os.environ.get("AG_HOME") or "~/.ag"))
+    """The context manager's home, as the server will see it: GALAXIA_HOME, or ~/.galaxia."""
+    return os.path.abspath(os.path.expanduser(os.environ.get("GALAXIA_HOME") or "~/.galaxia"))
 
 
 def socket_path() -> Optional[str]:
-    """The home's context server's socket, where GALAXIA_CONTEXT_SOCKET names it and it is the one of the home AG_HOME
+    """The home's context server's socket, where GALAXIA_CONTEXT_SOCKET names it and it is the one of the home GALAXIA_HOME
     is in (Galaxia's home holds ag's as its ag/: galaxia/core/home.py's `context_socket`); else None."""
-    given, ag_home = os.environ.get(SOCKET_ENV), os.environ.get("AG_HOME")
+    given, ag_home = os.environ.get(SOCKET_ENV), os.environ.get("GALAXIA_HOME")
     if not given or not ag_home:
         return None
     from galaxia.core import home as homes
-    return given if given == homes.context_socket(os.path.dirname(home())) else None
+    return given if given == homes.context_socket(home()) else None
 
 TIMEOUT = 300.0
 LIMIT = 1 << 30                                   # the longest line: a whole history, as JSON
@@ -83,7 +83,7 @@ class AgClient:
         return os.path.join(home(), "logs", f"{self.harness}_server.log")
 
     def command(self) -> List[str]:
-        python = os.environ.get("AG_PYTHON") or sys.executable
+        python = os.environ.get("GALAXIA_PYTHON") or sys.executable
         return [python, "-m", "galaxia.agents.context.worker"] + self.args
 
     async def start(self) -> Optional[asyncio.subprocess.Process]:

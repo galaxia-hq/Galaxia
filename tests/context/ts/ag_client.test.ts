@@ -15,13 +15,13 @@ process.env.GALAXIA_CONTEXT_SOCKET = ""; // (set per test, before each client is
 const { AgClient, SOCKET_ENV, contextSocket } = await import("../../../galaxia/agents/context/client/ag_client.ts");
 
 type Line = Record<string, any>;
-/** A stand-in context server on the socket of a home of its own (AG_HOME its ag/, as an agent's environment has it):
+/** A stand-in context server on the socket of a home of its own (GALAXIA_HOME its ag/, as an agent's environment has it):
  * what it was sent, as lines, and as raw text. */
 function stand(answer: (line: Line, socket: Socket) => void) {
 	const dir = mkdtempSync(join(tmpdir(), "agc-"));
 	mkdirSync(join(dir, "run"));
 	const path = join(dir, "run", "context.sock");
-	process.env.AG_HOME = join(dir, "ag");
+	process.env.GALAXIA_HOME = dir;
 	const got: Line[] = [];
 	const raw: string[] = [];
 	const sockets: Socket[] = [];
@@ -81,7 +81,7 @@ test("answers come in any order", async () => {
 test("only its own home's socket: another's named is not used, a server of its own over stdio in its place", () => {
 	const dir = mkdtempSync(join(tmpdir(), "agc-"));
 	try {
-		process.env.AG_HOME = join(dir, "ag");
+		process.env.GALAXIA_HOME = dir;
 		process.env[SOCKET_ENV] = "/elsewhere/run/context.sock"; // (an agent's, inherited by a test of its own home)
 		assert.equal(contextSocket(), "");
 		assert.equal(new AgClient("t").socketPath, "");
@@ -94,7 +94,7 @@ test("only its own home's socket: another's named is not used, a server of its o
 
 test("no server there: {error} at once, never a wait", async () => {
 	const dir = mkdtempSync(join(tmpdir(), "agc-"));
-	process.env.AG_HOME = join(dir, "ag");
+	process.env.GALAXIA_HOME = dir;
 	process.env[SOCKET_ENV] = join(dir, "run", "context.sock");
 	const c = new AgClient("t");
 	const t0 = Date.now();

@@ -98,7 +98,7 @@ class NoGroupTest(unittest.TestCase):
             home = os.path.join(tmp, "ag")
             os.makedirs(home)
             first = os.path.join(tmp, "first")
-            env = {rules.FIRST_PARTY_ENV: first, "AG_HOME": home}
+            env = {rules.FIRST_PARTY_ENV: first, "GALAXIA_HOME": home}
             with mock.patch.dict(os.environ, env):
                 d = Platform(apps=[app(first, "prefs")], home=home)
                 try:

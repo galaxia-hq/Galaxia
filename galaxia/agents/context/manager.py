@@ -31,9 +31,10 @@ from galaxia.agents.context.interface.policy import COMPACTION, READER, Context,
 from .store import log as events_log
 from .store import operations as store
 from .store import schema
+from .store import paths
 from .store.paths import db_path
 from .store.gatherer import Store, StoreGroups
-from .store.notify import notify
+from .feed import changed as notify
 from .store.overlay import Overlay
 from galaxia.agents.context.diagnostics import warn
 from galaxia.agents.context.tokenizers import Tiktoken
@@ -294,11 +295,11 @@ class Manager(ContextManager):
         if not os.path.exists(db_path(gatherer_id)):
             return [], {}
         conn = self._conn(gatherer_id)                  # (its -wal and -shm kept: what a read-only one reads)
-        side = Overlay(db_path(gatherer_id))
+        side = Overlay(db_path(gatherer_id), paths.log_db())
         try:
             jobs, self.policy.jobs = getattr(self.policy, "jobs", None), None
             try:
-                ctx = self.policy.read(Store(side, gatherer_id, db_path(gatherer_id), quiet=True),
+                ctx = self.policy.read(Store(side, gatherer_id, paths.log_db(), quiet=True),
                                        Read(gatherer_id, dict(properties or {}), row_id, limit,
                                             fixed_tokens=store.preamble_tokens(conn, preamble)))
             finally:

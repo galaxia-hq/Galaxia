@@ -89,7 +89,7 @@ def _asks(manifest: Any, capability: str) -> str:
 def first_party(manifest: Any, shipped: Iterable[str] = ()) -> bool:
     """Whether app `manifest` is first party: read from a folder of its own directly in one of `shipped` -- where
     Galaxia keeps the apps it ships, as the platform names it -- or in one GALAXIA_FIRST_PARTY_APPS names (tests). An
-    app parsed from no folder, or installed (in <home>/apps), or found on AG_APPS_PATH elsewhere, is not."""
+    app parsed from no folder, or installed (in <home>/apps), or found on GALAXIA_APPS_PATH elsewhere, is not."""
     folder = getattr(manifest, "folder", None)
     if not folder:
         return False

@@ -73,7 +73,7 @@ def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
         where = installed_in(run.cwd, run.env)
         if where:
             notes.append(f"the extension is installed by {where}; pi loads it itself")
-    env = {**run.env, "AG_ADAPTOR": run.adaptor} if run.adaptor else run.env      # setup.ts loads it
+    env = {**run.env, "GALAXIA_ADAPTOR": run.adaptor} if run.adaptor else run.env      # setup.ts loads it
     return Launch(argv(run.command, run.args, run.cwd, run.env, run.group), env, notes)
 
 

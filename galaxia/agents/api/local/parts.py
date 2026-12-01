@@ -18,7 +18,7 @@ class AgentParts:
     calls: Any = None                               # the Server's call log (`_Calls`)
     dialog: Optional[Callable[[str], Optional[Asked]]] = None   # what a session's terminal asks now; None: agents.py's
     live_updates: bool = False                      # following ag's notifications (a served platform)
-    listener: Any = None                            # galaxia.agents.view.feed.Listener, once watching (lifecycle.py)
+    listener: Any = None                            # galaxia.agents.view.feed.ContextFollower, once watching (lifecycle.py)
     log_follower: Any = None                        # galaxia.agents.view.feed.LogFollower, once watching (lifecycle.py)
     fallback: Any = None                            # galaxia.agents.view.feed.Fallback, once watching
     follower: Any = None                            # galaxia.agents.state.follow.Follower, once watching: what each

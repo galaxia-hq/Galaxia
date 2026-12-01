@@ -1,5 +1,5 @@
 """`ag groups`: the home's groups, and who shares context with whom -- read, and changed by name with the rules of the
-platform list's own drags and switches -- asked of the platform (AG_PLATFORM's, as for `ag actors`) over its local API
+platform list's own drags and switches -- asked of the platform (GALAXIA_PLATFORM's, as for `ag actors`) over its local API
 (POST /api/groups/manage), as `ag actors` asks it. For the user, from any shell; a coordinator agent uses it only when
 the user asks it to.
 

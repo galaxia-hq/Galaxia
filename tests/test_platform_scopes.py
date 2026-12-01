@@ -53,8 +53,8 @@ class ScopesTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         tmp = self.tmp.name
-        for module, name, value in ((paths, "AG_HOME", os.path.join(tmp, "ag")),
-                                    (paths, "TRACE_DIR", os.path.join(tmp, "ag", "gatherers"))):
+        for module, name, value in ((paths, "HOME", tmp),
+                                    (paths, "TRACE_DIR", os.path.join(tmp, "groups"))):
             self.addCleanup(setattr, module, name, getattr(module, name))
             setattr(module, name, value)
         self.addCleanup(platform_home.point_at, platform_home.point_at(tmp))
@@ -67,16 +67,16 @@ class ScopesTest(unittest.TestCase):
                                                     "CLAUDE_CONFIG_DIR": os.path.join(tmp, "claude")})
         env.start()
         self.addCleanup(env.stop)
-        for v in ("AG_PLATFORM", "AG_ACTOR", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"):
+        for v in ("GALAXIA_PLATFORM", "GALAXIA_AGENT", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"):
             os.environ.pop(v, None)
         hold = unittest.mock.patch.object(sessions, "hold", side_effect=lambda *a, **k: True)
         hold.start()
         self.addCleanup(hold.stop)
         for g in ("a", "b", "c"):
-            os.makedirs(os.path.join(paths.TRACE_DIR, g))
-            with open(os.path.join(paths.TRACE_DIR, g, "gatherer.toml"), "w") as fh:
+            os.makedirs(paths.TRACE_DIR, exist_ok=True)
+            with open(os.path.join(paths.TRACE_DIR, g + ".toml"), "w") as fh:
                 fh.write('policy = "proactive_context_manager"\n')
-        with open(os.path.join(paths.AG_HOME, "config.toml"), "w") as fh:
+        with open(os.path.join(paths.HOME, "config.toml"), "w") as fh:
             fh.write(TEMPLATE + '\n[platform]\nchat = "headless"\n')
         open(paths.home_db(), "w").close()                              # the home's one database
         m = Manager(ProactiveContextManager(codex_items.FORMAT, ScriptedLLM(), options={"min_context_tokens": 0}))
@@ -147,7 +147,7 @@ class ScopesTest(unittest.TestCase):
 
     def run_cli(self, who, *args):
         out, err = io.StringIO(), io.StringIO()
-        with unittest.mock.patch.dict(os.environ, {"AG_PLATFORM": self.url, "AG_ACTOR": self.ids.get(who, who)}), \
+        with unittest.mock.patch.dict(os.environ, {"GALAXIA_PLATFORM": self.url, "GALAXIA_AGENT": self.ids.get(who, who)}), \
                 redirect_stdout(out), redirect_stderr(err):
             code = cli.main(list(args))
         return code, self.named(out.getvalue()), err.getvalue()
@@ -221,8 +221,8 @@ class ScopesTest(unittest.TestCase):
 
     def made(self, name):
         """`ag new`, as it makes a group here: its config."""
-        os.makedirs(os.path.join(paths.TRACE_DIR, name))
-        with open(os.path.join(paths.TRACE_DIR, name, "gatherer.toml"), "w") as fh:
+        os.makedirs(paths.TRACE_DIR, exist_ok=True)
+        with open(os.path.join(paths.TRACE_DIR, name + ".toml"), "w") as fh:
             fh.write('policy = "proactive_context_manager"\n')
         return {"name": name}
 

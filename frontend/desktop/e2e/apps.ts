@@ -2,7 +2,7 @@
 // platform of the tests reads no index of apps (GALAXIA_APPS_INDEX empty), so a home's first run installs nothing and
 // nothing reaches GitHub; a spec that drives the Browser app finds it where GALAXIA_BROWSER_APP says -- a clone of
 // github.com/szeighami/galaxia-browser -- and one that types in Notes where GALAXIA_NOTES_APP says (a clone of
-// github.com/szeighami/galaxia-notes), installed for its platforms (AG_APPS_PATH), or is skipped, saying so.
+// github.com/szeighami/galaxia-notes), installed for its platforms (GALAXIA_APPS_PATH), or is skipped, saying so.
 import { mkdtempSync, symlinkSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -29,6 +29,6 @@ export function appsEnv(apps: boolean | App[] = []): Record<string, string> {
     for (const a of named) symlinkSync(path.resolve(CLONES[a]), path.join(dir, a));
     folders.set(key, dir);
   }
-  out.AG_APPS_PATH = folders.get(key)!;
+  out.GALAXIA_APPS_PATH = folders.get(key)!;
   return out;
 }

@@ -8,6 +8,7 @@ import json
 import os
 import queue
 import sqlite3
+from joined import joined  # noqa: E402
 import sys
 import tempfile
 import threading
@@ -145,7 +146,7 @@ class InsertTest(HomeBase):
     asked, the doorbell rung after each (no log service here), nothing of ag's database left open."""
 
     def read(self, sql, args=()):
-        conn = sqlite3.connect(db_path("g"))                       # (ag's own is this thread's: not closed here)
+        conn = joined(db_path("g"))                       # (ag's own is this thread's: not closed here)
         conn.row_factory = sqlite3.Row
         try:
             return [dict(r) for r in conn.execute(sql, args)]
@@ -194,7 +195,7 @@ class InsertTest(HomeBase):
         from galaxia.core.log import writer
         with self.assertRaisesRegex(writer.NoLog, "no database for gatherer nowhere"):
             insert("nowhere", [{"type": "x.y", "payload": {}}])
-        self.assertFalse(os.path.exists(os.path.join(self.home, "gatherers", "nowhere")))   # none made of it
+        self.assertFalse(os.path.exists(os.path.join(self.home, "groups", "nowhere")))   # none made of it
         with self.assertRaisesRegex(writer.NotWritten, "not an event"):
             insert("g", [{"type": "", "payload": {}}])
         with self.assertRaisesRegex(writer.NotWritten, "declares no property"):
@@ -204,10 +205,10 @@ class InsertTest(HomeBase):
     def test_written_where_the_agent_layer_keeps_to_whatever_ag_s_paths_said(self):
         from galaxia.agents.context.store import paths
         elsewhere = os.path.join(self.tmp.name, "elsewhere")
-        with unittest.mock.patch.object(paths, "TRACE_DIR", os.path.join(elsewhere, "gatherers")), \
-                unittest.mock.patch.object(paths, "AG_HOME", elsewhere):
+        with unittest.mock.patch.object(paths, "TRACE_DIR", os.path.join(elsewhere, "groups")), \
+                unittest.mock.patch.object(paths, "HOME", elsewhere):
             insert("g", [{"type": "x.y", "payload": {"n": 1}}])
-            self.assertEqual((paths.AG_HOME, paths.TRACE_DIR), (elsewhere, os.path.join(elsewhere, "gatherers")))
+            self.assertEqual((paths.HOME, paths.TRACE_DIR), (elsewhere, os.path.join(elsewhere, "groups")))
         self.assertEqual(len(self.stored("x.y")), 1)                       # (and ag's paths as they were, after)
         self.assertFalse(os.path.exists(elsewhere))
 
@@ -268,10 +269,10 @@ class TransitionalTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             log = EventsLog(tmp)
             self.assertEqual((log.has_log("g"), log.one_log()), (False, False))
-            os.makedirs(os.path.join(tmp, "ag", "gatherers", "g"))
-            open(os.path.join(tmp, "ag", "gatherers", "g", "context.db"), "w").close()
+            os.makedirs(os.path.join(tmp, "groups", "g"))
+            open(os.path.join(tmp, "log.db"), "w").close()
             self.assertEqual((log.has_log("g"), log.has_log("h"), log.one_log()), (True, False, False))
-            open(os.path.join(tmp, "ag", "context.db"), "w").close()           # `ag home merge`
+            open(os.path.join(tmp, "log.db"), "w").close()           # `ag home merge`
             self.assertEqual((log.has_log("h"), log.one_log()), (True, True))
         self.assertFalse(hasattr(here(), "insert") or hasattr(here(), "has_log") or hasattr(here(), "merged"))
 

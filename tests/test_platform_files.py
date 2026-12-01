@@ -146,8 +146,9 @@ class FilesTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.saved = platform_home.point_at(self.tmp.name)   # Galaxia's home; ag's its ag/
         self.addCleanup(platform_home.point_at, self.saved)
-        os.makedirs(os.path.join(platform_home.HOME, "gatherers", "g"))
-        self.db = os.path.join(platform_home.HOME, "gatherers", "g", "context.db")
+        os.makedirs(os.path.join(platform_home.HOME, "groups"))
+        open(os.path.join(platform_home.HOME, "groups", "g.toml"), "w").close()
+        self.db = os.path.join(platform_home.HOME, "log.db")
         conn = sqlite3.connect(self.db)
         conn.executescript("""CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
             CREATE TABLE events (row_id INTEGER PRIMARY KEY, inserted_at TEXT NOT NULL, event_id TEXT, event_type_id INTEGER NOT NULL,
@@ -217,7 +218,6 @@ class FilesTest(unittest.TestCase):
                            {"kind": "text", "text": "It returns 1.", "after": 1}], []])
         self.assertEqual([t["now"] for t in got["turns"]], [None, None])    # done: nothing under way
         self.assertEqual([f["path"] for f in got["files"]], ["/w/a.py", "/w/b.py", "/w/new.py", "/w/notes.md", "/w/shot.png"])
-        self.assertEqual(chat_backend.files("nope", "c1")["turns"], [])          # a group with no database yet: none
 
     def test_each_reply_says_how_many_of_its_turn_s_calls_came_before_it(self):
         # the order the agent spoke and worked in, which the turns' replies and their commands, listed apart, lose
@@ -364,7 +364,7 @@ class FilesTest(unittest.TestCase):
         self.assertIn(("Run the tests", []), [(c["text"], c["files"]) for c in got["commands"]])
 
     def test_a_change_found_in_ag_s_home_is_left_out_unless_the_call_says_it_writes_it(self):
-        db, notes = os.path.join(platform_home.HOME, "gatherers", "g", "context.db"), os.path.join(self.tmp.name, "notes.txt")
+        db, notes = os.path.join(platform_home.HOME, "log.db"), os.path.join(self.tmp.name, "notes.txt")
         self.add(asked("look it up"), call("q1", "Bash", {"command": f"sqlite3 {db} 'SELECT 1'", "description": "Query"}),
                  result("q1", "1"), call("n1", "Bash", {"command": f"echo hi > {notes}", "description": "Note"}), result("n1", ""))
         self.add(*[("file_touched", {"call": call_id, "path": path, "how": "modified", "checked": None, "named": True,

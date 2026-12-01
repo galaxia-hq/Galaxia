@@ -239,7 +239,7 @@ Electron's app, this package's postinstall -- which the page's build, installing
     pnpm start                          # the app, on Galaxia's home (GALAXIA_HOME, else ~/.galaxia), its platform on port 4200
     pnpm start -- --home DIR --port N   # another home, or port
     pnpm test                           # unit tests (CI runs these, with the types)
-    AG_PYTHON=<a Python with ag's platform packages> pnpm e2e   # the app end to end, with real platforms
+    GALAXIA_PYTHON=<a Python with ag's platform packages> pnpm e2e   # the app end to end, with real platforms
 
 The end-to-end tests take the Browser and Notes apps from clones, `GALAXIA_BROWSER_APP` and `GALAXIA_NOTES_APP`
 (`e2e/apps.ts`; a spec without its app is skipped), and listen on `AG_E2E_PORT` and the ports after it if it is given

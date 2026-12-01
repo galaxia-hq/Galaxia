@@ -15,8 +15,8 @@ import { portsOf } from "./ports.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(DESKTOP, "..", ".."); // the repository: this folder is its frontend/desktop/
-const PYTHON = process.env.AG_PYTHON || "";
-test.skip(!PYTHON, "AG_PYTHON (a Python with ag's platform packages) is needed to run real platforms");
+const PYTHON = process.env.GALAXIA_PYTHON || "";
+test.skip(!PYTHON, "GALAXIA_PYTHON (a Python with ag's platform packages) is needed to run real platforms");
 
 // A short home path: ag's notification socket in it must fit macOS's ~104-byte limit.
 let scratch = "";
@@ -46,7 +46,7 @@ function newHome(): string {
 function env(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) out[k] = v;
-  for (const k of ["AG_ACTOR", "AG_PLATFORM", "GALAXIA_STUB_HARNESS", "ANTHROPIC_BASE_URL"]) delete out[k];
+  for (const k of ["GALAXIA_AGENT", "GALAXIA_PLATFORM", "GALAXIA_STUB_HARNESS", "ANTHROPIC_BASE_URL"]) delete out[k];
   out.GALAXIA_DAEMON_STOPS_WITH_PLATFORM = "1"; // its agent daemon stopped with the test's platform
   Object.assign(out, appsEnv()); // no index of apps (e2e/apps.ts)
   out.PATH = `${bin}${path.delimiter}${out.PATH}`;

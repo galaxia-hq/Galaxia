@@ -10,7 +10,7 @@ checkout's platform and its ag.
 (PROBE_SCREEN=1: the terminal's last text logged after each step.)
 
 It runs on this checkout, apart from everything of the user's: a throwaway ag home (BASE/f7*, short for macOS's socket
-paths) with ~/.ag/config.toml copied whole, a gatherer of its own, a platform on a free port
+paths) with ~/.galaxia/config.toml copied whole, a gatherer of its own, a platform on a free port
 (4750-4759), a scratch folder to work in. The harness's command is wrap.py, which puts a tap (tap.py) between the
 harness and ag's hook server: every call as the harness sent it, headers and all, and its answer. The session is
 driven through the platform's API as the page drives it (drive.py): its first message, questions answered from the
@@ -93,17 +93,17 @@ def child_env(scratch: str, home: str) -> dict:
     under (its hook server's address, its Claude Code's variables, its ag's)."""
     env = {k: v for k, v in os.environ.items()
            if not (k.startswith(("CLAUDE_CODE_", "AG_")) or k in ("CLAUDECODE", "CLAUDE_PID", "ANTHROPIC_BASE_URL"))}
-    return {**env, "AG_HOME": home, "PYTHONPATH": ROOT, "PROBE_DIR": scratch, "PROBE_FAIL": MARK}
+    return {**env, "GALAXIA_HOME": home, "PYTHONPATH": ROOT, "PROBE_DIR": scratch, "PROBE_FAIL": MARK}
 
 
 def config(harness: str, home: str) -> None:
-    """~/.ag/config.toml, whole, its harness's command wrap.py's."""
-    with open(os.path.expanduser("~/.ag/config.toml"), encoding="utf-8") as fh:
+    """~/.galaxia/config.toml, whole, its harness's command wrap.py's."""
+    with open(os.path.expanduser("~/.galaxia/config.toml"), encoding="utf-8") as fh:
         text = fh.read()
     command = tomllib.loads(text)["cli"]["harnesses"][harness]["command"]
     section = re.search(rf"(?ms)^\[cli\.harnesses\.{harness}\]\n.*?(?=^\[|\Z)", text)
     if section is None:
-        raise SystemExit(f"no [cli.harnesses.{harness}] in ~/.ag/config.toml")
+        raise SystemExit(f"no [cli.harnesses.{harness}] in ~/.galaxia/config.toml")
     wrapped = json.dumps([sys.executable, os.path.join(HERE, "wrap.py"), *command])
     body = re.sub(r"(?m)^command\s*=.*$", lambda _: f"command = {wrapped}", section.group(0), count=1)
     body = re.sub(r"(?m)^(launcher|adaptor)\s*=.*\n", "", body)     # a harness's class is found by its name (step 17)

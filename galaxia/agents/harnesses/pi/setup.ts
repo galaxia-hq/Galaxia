@@ -5,7 +5,7 @@
  *
  *   the `context` event     before every model call: the context manager's messages, or pi's own
  *   message_end             the model's answer, once it has ended: kept as pending until the next call
- *   --ag-gatherer NAME          a named base gatherer (or AG_GATHERER), each pi session a channel in it
+ *   --ag-gatherer NAME          a named base gatherer (or GALAXIA_GROUP), each pi session a channel in it
  *   session_start           set the gatherer up; the footer shows `ag: <policy>` (`ag: off` and a
  *                           warning if it cannot)
  *   session_before_compact  pi's own compaction is cancelled while the manager answers: condensing
@@ -13,9 +13,9 @@
  *   session_shutdown        the server stops when pi quits
  *   /ag                     this gatherer's policy, pollers, config and database
  *
- * Environment: AG_PYTHON (default python3), AG_HOME, AG_GATHERER,
- * AG_PI_TIMEOUT_MS (how long a call waits for the manager, default 300000),
- * AG_PI_COMPACTION=allow (let pi compact anyway). What each call came to goes to
+ * Environment: GALAXIA_PYTHON (default python3), GALAXIA_HOME, GALAXIA_GROUP,
+ * GALAXIA_PI_TIMEOUT_MS (how long a call waits for the manager, default 300000),
+ * GALAXIA_PI_COMPACTION=allow (let pi compact anyway). What each call came to goes to
  * the gatherer's server.log.
  */
 
@@ -23,15 +23,15 @@ import type { ExtensionAPI, ExtensionContext } from "@mariozechner/pi-coding-age
 import { loadAdaptor } from "../../context/calls/adaptor.ts";
 import { PiContextManager } from "./context_manager.ts";
 
-const TIMEOUT_MS = Number(process.env.AG_PI_TIMEOUT_MS) || undefined;
+const TIMEOUT_MS = Number(process.env.GALAXIA_PI_TIMEOUT_MS) || undefined;
 const STATUS = "context-manager";
 
 export default async function (pi: ExtensionAPI) {
-	// The adaptor ag names (AG_ADAPTOR, "path.ts:Export"); pi's own without it. One that fails to load
+	// The adaptor ag names (GALAXIA_ADAPTOR, "path.ts:Export"); pi's own without it. One that fails to load
 	// turns the context manager off rather than run another than ag checked.
 	let failed: string | undefined;
-	const adaptor = process.env.AG_ADAPTOR
-		? await loadAdaptor(process.env.AG_ADAPTOR).catch((err: Error) => { failed = `adaptor ${process.env.AG_ADAPTOR}: ${err.message}`; return undefined; })
+	const adaptor = process.env.GALAXIA_ADAPTOR
+		? await loadAdaptor(process.env.GALAXIA_ADAPTOR).catch((err: Error) => { failed = `adaptor ${process.env.GALAXIA_ADAPTOR}: ${err.message}`; return undefined; })
 		: undefined;
 	const ag = new PiContextManager({ timeoutMs: TIMEOUT_MS, adaptor });
 
@@ -49,7 +49,7 @@ export default async function (pi: ExtensionAPI) {
 	};
 
 	const where = (ctx: ExtensionContext) =>
-		ag.where(ctx.sessionManager.getSessionId(), (pi.getFlag("ag-gatherer") as string | undefined) || process.env.AG_GATHERER);
+		ag.where(ctx.sessionManager.getSessionId(), (pi.getFlag("ag-gatherer") as string | undefined) || process.env.GALAXIA_GROUP);
 
 	const open = async (ctx: ExtensionContext) => {
 		const answer = failed ? { error: failed } : await ag.open(where(ctx));
@@ -83,7 +83,7 @@ export default async function (pi: ExtensionAPI) {
 	});
 
 	pi.on("session_before_compact", async () => {
-		if (ag.answering && process.env.AG_PI_COMPACTION !== "allow") return { cancel: true };
+		if (ag.answering && process.env.GALAXIA_PI_COMPACTION !== "allow") return { cancel: true };
 		return undefined;
 	});
 

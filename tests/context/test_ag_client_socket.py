@@ -49,8 +49,8 @@ class SocketClientTest(unittest.TestCase):
         self.tmp = tempfile.mkdtemp(prefix="agcs-")            # a home of its own: its socket where it keeps it
         os.makedirs(os.path.join(self.tmp, "run"))
         self.path = os.path.join(self.tmp, "run", "context.sock")
-        self.saved = {k: os.environ.get(k) for k in (ag_client.SOCKET_ENV, "AG_HOME")}
-        os.environ.update({ag_client.SOCKET_ENV: self.path, "AG_HOME": os.path.join(self.tmp, "ag")})
+        self.saved = {k: os.environ.get(k) for k in (ag_client.SOCKET_ENV, "GALAXIA_HOME")}
+        os.environ.update({ag_client.SOCKET_ENV: self.path, "GALAXIA_HOME": self.tmp})
 
     def tearDown(self):
         for k, v in self.saved.items():

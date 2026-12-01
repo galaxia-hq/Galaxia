@@ -185,7 +185,7 @@ class Plan(Home):
         self.assertEqual(code, 0, err)
         self.assertIn(f'model_providers.gemini.base_url="http://127.0.0.1:4013/h/demo{config_part(self.codex_home)}/l/244800/v1"', out)
         self.assertIn("model_auto_compact_token_limit=1000000000000000", out)
-        self.assertNotIn("AG_GATHERER", out)                                              # the URL carries it
+        self.assertNotIn("GALAXIA_GROUP", out)                                              # the URL carries it
         self.assertEqual(self.read(path), before)
         self.assertEqual(os.listdir(self.codex_home), ["config.toml"])
         with open(os.path.join(self.home, "config.toml")) as fh:                       # ag's own, in its home

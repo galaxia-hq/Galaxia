@@ -198,7 +198,8 @@ def holder(group: str, session_id: str) -> Optional[dict]:
     if conn is None:
         return None
     try:
-        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        from galaxia.core.log import query
+        tables = query.tables(conn)
         rows = []
         if "_open" in tables:
             rows += [(r["pid"], r["pid_started"], r["opened_by"]) for r in conn.execute(
@@ -300,7 +301,7 @@ def new_group(name: str) -> dict:
     name = (name or "").strip()
     if not GROUP_NAME.fullmatch(name):
         raise SessionError("a gatherer name can only contain letters, digits, '.', '_' and '-'")
-    if os.path.isdir(home.group_dir(name)):
+    if os.path.exists(home.group_file(name)):
         raise SessionError(f"there is a gatherer {name} already")
     from galaxia.agents.context.home import ConfigError, home as ag_home
     from galaxia.agents.context.store import paths
@@ -317,7 +318,7 @@ def hold(group: str, session_id: str, pid: int, yields: bool) -> Optional[bool]:
     or stops giving way (a turn begins), by the context code (ag's store, here: what `ag home hold` does): whether it
     still has the session -- False once another took it (or it never had it); None where that cannot be told."""
     from galaxia.agents.context.store import operations, paths, schema
-    from galaxia.agents.context.store.notify import notify
+    from galaxia.agents.context.feed import changed as notify
     from galaxia.utils.processes.recorded import identity
     process = identity(pid)
     try:

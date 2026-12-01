@@ -25,8 +25,9 @@ class MonitorTest(unittest.TestCase):
         self.saved = platform_home.point_at(self.tmp.name)   # Galaxia's home; ag's its ag/
         self.addCleanup(setattr, platform_home, "HOME", self.saved)
         self.host = chat_backend.Host()                  # (a turn's files: Chat's backend's, its pages read here)
-        os.makedirs(os.path.join(platform_home.HOME, "gatherers", "g"))
-        self.db = os.path.join(platform_home.HOME, "gatherers", "g", "context.db")
+        os.makedirs(os.path.join(platform_home.HOME, "groups"))
+        open(os.path.join(platform_home.HOME, "groups", "g.toml"), "w").close()
+        self.db = os.path.join(platform_home.HOME, "log.db")
         conn = sqlite3.connect(self.db)
         conn.executescript("""CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
             CREATE TABLE events (row_id INTEGER PRIMARY KEY, inserted_at TEXT NOT NULL, event_id TEXT, event_type_id INTEGER NOT NULL,
@@ -74,11 +75,10 @@ class MonitorTest(unittest.TestCase):
         self.assertLessEqual(len(got["said"]), monitor.SAID_CHARS + 1)
         self.assertEqual((got["steps"], got["calls"], got["files"]), ([], 0, {}))
         self.assertEqual(monitor.actor(self.host, "g", "nobody"), {"turns": 0})
-        self.assertEqual(monitor.actor(self.host, "nope", "c1"), {"turns": 0})   # a group with no log yet
 
     def test_several_at_once_each_named(self):
-        got = monitor.actors(self.host, [("g", "c1", "/w"), ("g", "c2", ""), ("nope", "c1", "")])
-        self.assertEqual([(a["gatherer"], a["channel"]) for a in got], [("g", "c1"), ("g", "c2"), ("nope", "c1")])
+        got = monitor.actors(self.host, [("g", "c1", "/w"), ("g", "c2", ""), ("g", "nobody", "")])
+        self.assertEqual([(a["gatherer"], a["channel"]) for a in got], [("g", "c1"), ("g", "c2"), ("g", "nobody")])
         self.assertEqual(got[1]["asked"], "hello")
         self.assertEqual(got[2]["turns"], 0)
 

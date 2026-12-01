@@ -48,19 +48,18 @@ BASE_URLS = ("ANTHROPIC_BASE_URL", "OPENAI_BASE_URL", "CODEX_OSS_BASE_URL")
 
 class CLIClient(LLM):
     def __init__(self, *, claude_command: str = "claude", codex_command: str = "codex",
-                 home: Optional[str] = None, log_dir: Optional[str] = None, log_prompts: bool = False,
-                 listeners: Optional[str] = None):
+                 home: Optional[str] = None, log_dir: Optional[str] = None, log_prompts: bool = False):
         """
         Args:
             claude_command, codex_command: the executables ([policies.llm]
                 claude_command / codex_command), found on PATH.
-            home: ag's home, to know its hook servers (AG_HOME, else ~/.ag).
-            log_dir, log_prompts, listeners: as LiteLLMClient's -- one JSON file per call,
-                told to the listeners.
+            home: Galaxia's home, to know its hook servers (GALAXIA_HOME, else ~/.galaxia);
+                each call logged is told to its context server.
+            log_dir, log_prompts: as LiteLLMClient's -- one JSON file per call.
         """
         self.commands = {"claude-code": claude_command or "claude", "codex": codex_command or "codex"}
-        self.home = os.path.expanduser(home or os.environ.get("AG_HOME") or "~/.ag")
-        self._calllog = CallLog(log_dir, log_prompts, listeners)
+        self.home = os.path.expanduser(home or os.environ.get("GALAXIA_HOME") or "~/.galaxia")
+        self._calllog = CallLog(log_dir, log_prompts, self.home)
         self._codex_client = None                      # the long-running Codex, once a codex/ call starts it
         self._codex_dir = None                         # its empty working directory
         self._codex_lock = threading.Lock()            # one codex call at a time
@@ -87,7 +86,7 @@ class CLIClient(LLM):
         usage, error, text = None, None, ""
         try:
             if not model:
-                raise ValueError("no model: set [policies.llm] model (or AG_LLM_MODEL), e.g. claude-code/sonnet")
+                raise ValueError("no model: set [policies.llm] model (or GALAXIA_LLM_MODEL), e.g. claude-code/sonnet")
             cli, name = self.split(model)
             path = self.executable(cli)
             if not path:
@@ -187,7 +186,8 @@ class CLIClient(LLM):
         """This process's environment without ag's: no AG_* variable, and no
         base URL that points at one of ag's hook servers."""
         ports = set()
-        folder = os.path.join(self.home, "hook_server")
+        from galaxia.core import home as homes
+        folder = homes.hook_records(self.home)
         for name in os.listdir(folder) if os.path.isdir(folder) else []:
             try:
                 with open(os.path.join(folder, name), encoding="utf-8") as fh:

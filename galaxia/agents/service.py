@@ -575,7 +575,7 @@ def start_watching(parts) -> None:
     reader's actions and the runtime's facts kept in the gatherers (actions.py's `keep`), the home's index kept in
     agent.db (home_index.py's `keep`), the runtime's facts of its start and of every session from before facts were
     kept, the log service's feed of events (feed.py's
-    LogFollower), ag's doorbell for what is not the events' (Listener), the fallback check (Fallback), the state
+    LogFollower), the context side's feed for what is not the events' (ContextFollower), the fallback check (Fallback), the state
     follower each read of the home takes its agents' states from (state/follow.py's Follower: should it not start,
     each read works them out itself) -- and the home's agents read once, now, so a page's first read waits less."""
     from galaxia.agents.runtime import actions
@@ -591,7 +591,7 @@ def start_watching(parts) -> None:
         parts.sessions.record_stopped_at_start()    # session's from before facts were kept, once
         parts.sessions.keep_facts_of_all_once()
     parts.log_follower = feed.LogFollower(parts.hub)
-    parts.listener = feed.Listener(parts.hub)
+    parts.listener = feed.ContextFollower(parts.hub)
     parts.fallback = feed.Fallback(parts.hub)
     try:
         parts.follower = Follower(keep=True, version=lambda: parts.hub.version,   # (the reducer handed each
@@ -683,7 +683,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         time.time = lambda: real() - args.clock_behind
     home = os.path.abspath(os.path.expanduser(args.home or os.environ.get("GALAXIA_HOME") or "~/.galaxia"))
     os.environ["GALAXIA_HOME"] = home               # before the agent layer's and ag's modules read them, and in all
-    os.environ["AG_HOME"] = os.path.join(home, "ag")    # it starts: ag's home is Galaxia's (the store's home.py)
+    os.environ["GALAXIA_HOME"] = home    # it starts: ag's home is Galaxia's (the store's home.py)
     from galaxia.agents.api import wire
     if args.stop:
         pid = wire.stop(home)
@@ -709,7 +709,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             signal.signal(getattr(signal, name), lambda signum, frame: daemon.stopping.set())
         say(f"started on {home} (protocol {wire.hello()['protocol']})")
         from galaxia.agents.harnesses import launching
-        for problem in launching.config_problems(os.path.join(home, "ag")):   # no agent of it starts until it is fixed
+        for problem in launching.config_problems(home):   # no agent of it starts until it is fixed
             say(f"no agent of this harness can start: {problem}")
         daemon.run()
         return 0

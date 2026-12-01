@@ -3,8 +3,8 @@
     python -m galaxia.agents.context.worker [--factory module:attr] [--path DIR ...]
 
 What every harness starts (galaxia/agents/context/client/ag_client.py, galaxia/agents/context/client/ag_client.ts). Each
-group is what its config in the home says (`galaxia.agents.context.home`: ~/.ag,
-or AG_HOME); `--factory` names a callable (group) -> a manager instead,
+group is what its config in the home says (`galaxia.agents.context.home`: ~/.galaxia,
+or GALAXIA_HOME); `--factory` names a callable (group) -> a manager instead,
 with each `--path` on sys.path.
 """
 

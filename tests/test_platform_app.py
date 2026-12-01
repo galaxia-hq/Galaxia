@@ -318,7 +318,7 @@ class Described:
 
 
 def with_apps(test) -> None:
-    """A test app installed (tests/apps/notepad, on AG_APPS_PATH) and one of Galaxia's index to install (the test's
+    """A test app installed (tests/apps/notepad, on GALAXIA_APPS_PATH) and one of Galaxia's index to install (the test's
     index): the Apps page's every kind of answer."""
     index = os.path.join(tempfile.mkdtemp(), "index.toml")
     test.addCleanup(lambda: os.path.exists(index) and os.remove(index))
@@ -379,9 +379,9 @@ class WebHomeModelsTest(Described, unittest.TestCase):
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
-        saved = paths.AG_HOME, paths.TRACE_DIR, platform_home.GALAXIA
+        saved = paths.HOME, paths.TRACE_DIR, platform_home.GALAXIA
         self.addCleanup(tmp.cleanup)
-        self.addCleanup(lambda: (setattr(paths, "AG_HOME", saved[0]), setattr(paths, "TRACE_DIR", saved[1]),
+        self.addCleanup(lambda: (setattr(paths, "HOME", saved[0]), setattr(paths, "TRACE_DIR", saved[1]),
                                  platform_home.point_at(saved[2])))
         with redirect_stdout(io.StringIO()):
             web_home.build(os.path.join(tmp.name, "home"))

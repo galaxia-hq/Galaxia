@@ -240,7 +240,7 @@ if __name__ == "__main__":
     if os.path.exists(a.home):
         raise SystemExit(f"{a.home} exists already")
     os.environ["GALAXIA_HOME"] = os.path.abspath(a.home)
-    os.environ["AG_HOME"] = os.path.join(os.path.abspath(a.home), "ag")
+    os.environ["GALAXIA_HOME"] = os.path.join(os.path.abspath(a.home), "ag")
     got = build(os.path.abspath(a.home), a.events, a.per_turn, a.seed)
     with open(os.path.join(a.home, "long_session.json"), "w") as fh:
         json.dump(got, fh)

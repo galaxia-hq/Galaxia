@@ -288,10 +288,11 @@ def discard_actor(conn: sqlite3.Connection, group: str, actor: str) -> None:
 
 
 def group_db(name: str) -> Optional[sqlite3.Connection]:
-    """The gatherer `name`'s database (ag's), read-only, its rows as sqlite3.Row; None while it has none."""
+    """The log, every group's events (`name`: any), read-only, the context side's database attached to it (core's query
+    library's `connect`), its rows as sqlite3.Row; None while there is none."""
+    from galaxia.core.log import query
     p = home.db_path(name)
     if not os.path.exists(p):
         return None
-    conn = sqlite3.connect(f"file:{p}?mode=ro", uri=True, timeout=TIMEOUT)
-    conn.row_factory = sqlite3.Row
+    conn = query.connect(p, TIMEOUT)
     return conn

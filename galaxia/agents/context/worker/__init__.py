@@ -415,7 +415,7 @@ class Server:
         conn = schema.opened(group)
         if conn is not None:
             return tuple(schema.identifying_names(conn))
-        path = paths.db_path(group)
+        path = paths.log_db()
         if not os.path.exists(path):
             return None
         conn = sqlite3.connect(f"file:{pathname2url(path)}?mode=ro", uri=True, timeout=8)

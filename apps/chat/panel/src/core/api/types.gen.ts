@@ -1849,7 +1849,7 @@ export interface components {
       name: string;
       label: string;
       description?: string;
-      /** @description where it is: "home" (installed), "path" (AG_APPS_PATH), "index" (Galaxia's, to install), "staged" */
+      /** @description where it is: "home" (installed), "path" (GALAXIA_APPS_PATH), "index" (Galaxia's, to install), "staged" */
       origin?: string;
       kind?: string;
       source?: string;

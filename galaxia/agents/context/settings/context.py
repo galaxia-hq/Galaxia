@@ -332,7 +332,7 @@ def group_is_file(folder: str) -> bool:
 
 def group_toml(cfg: GroupSettings) -> str:
     lines = [f"# The gatherer {cfg.name}: its policy (fixed once it has been read), and its",
-             "# pollers (change them any time). Made from ~/.ag/config.toml.",
+             "# pollers (change them any time). Made from ~/.galaxia/config.toml.",
              f"policy = {toml_value(cfg.policy)}", f"pollers = {toml_value(cfg.pollers)}", "", "[options]",
              "# this gatherer's overrides of the policy's options"]
     lines += [f"{k} = {toml_value(v)}" for k, v in cfg.options.items()]

@@ -53,6 +53,7 @@ properties only describe it, and keep the values it was first stored with.
 import os
 import sqlite3
 import threading
+from urllib.parse import quote
 from contextlib import contextmanager
 from typing import List, Optional
 
@@ -62,7 +63,7 @@ from galaxia.core.log import store as events_store
 from galaxia.core.log.schema import OutdatedDatabase  # noqa: F401 - the store's, raised here too
 
 from . import log
-from .paths import db_path
+from .paths import db_path, log_db
 
 PREFIX = property_column("")
 
@@ -214,10 +215,8 @@ def create(conn: sqlite3.Connection) -> None:
     Raises:
         OutdatedDatabase: the file predates the current tables.
     """
-    names = {n for (n,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    if "items" in names and "events" not in names:
-        raise OutdatedDatabase(f"{log.file_of(conn) or '?'}: written before the events table (it has `items`); "
-                               "delete it or load the gatherer again")
+    w = events_schema.where(conn)
+    names = {n for (n,) in conn.execute(f"SELECT name FROM {w}.sqlite_master WHERE type = 'table'")}
     if log.service() is None:
         events_schema.create(conn)
     elif not events_side_made(conn, names):                     # (asked once a file: no write lock taken for nothing)
@@ -266,7 +265,8 @@ def events_side_made(conn: sqlite3.Connection, tables: set) -> bool:
         return False
     if "identifies" not in {c[1] for c in conn.execute("PRAGMA table_info(event_type_properties)")}:
         return False
-    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'events_id'").fetchone() is not None
+    w = events_schema.where(conn)
+    return conn.execute(f"SELECT 1 FROM {w}.sqlite_master WHERE type = 'index' AND name = 'events_id'").fetchone() is not None
 
 
 def add_column(conn: sqlite3.Connection, table: str, column: str) -> None:
@@ -434,10 +434,7 @@ def add_properties(conn: sqlite3.Connection, names) -> None:
         return
     if log.service() is not None:
         log.call("declare", db=log.file_of(conn), types=[], add=names, also=list(CONTEXT_PROPERTY_TABLES))
-        if not reads_index_current(conn) or not read_log_current(conn):
-            with writing(conn):
-                reads_index(conn, property_names(conn))
-                read_log(conn)
+        follow(conn)
         return
     with writing(conn):
         have = property_names(conn)
@@ -446,12 +443,47 @@ def add_properties(conn: sqlite3.Connection, names) -> None:
             index(conn, have + new)
 
 
+def follow(conn: sqlite3.Connection) -> None:
+    """The properties declared in the log since (by whoever: the log service, another process), followed here: a
+    column for each in the context side's own tables that carry them (CONTEXT_PROPERTY_TABLES), and the read log's
+    index and triggers over them all -- before a read or a made item with one is recorded (DESIGN.md, "Steps 16-21",
+    3.4: the context server following new properties). Nothing to do, and nothing written, when they have them."""
+    names = property_names(conn)
+    missing = {t: [n for n in names if property_column(n) not in {c[1] for c in conn.execute(f"PRAGMA main.table_info({t})")}]
+               for t in CONTEXT_PROPERTY_TABLES}
+    if any(missing.values()):
+        with writing(conn):
+            for table in CONTEXT_PROPERTY_TABLES:
+                have = {c[1] for c in conn.execute(f"PRAGMA main.table_info({table})")}
+                for name in property_names(conn):
+                    if property_column(name) not in have:
+                        add_column(conn, table, property_column(name))
+    if not reads_index_current(conn) or not read_log_current(conn):
+        with writing(conn):
+            reads_index(conn, property_names(conn))
+            read_log(conn)
+
+
+def _uri(path: str, read_only: bool = False) -> str:
+    return f"file:{quote(path)}" + ("?mode=ro" if read_only else "")
+
+
+def attach_log(conn: sqlite3.Connection, read_only: bool) -> None:
+    """The log (log.db) attached to `conn` as the log's schema (events_schema.ATTACHED): its tables found by their
+    names, as they were when the two were one file -- read only where the log service writes it (no lock of it taken
+    by this connection's transactions), else read and written here."""
+    conn.execute("ATTACH DATABASE ? AS " + events_schema.ATTACHED, (_uri(log_db(), read_only),))
+
+
 def connect(gatherer_id: str) -> sqlite3.Connection:
-    """Open the group's database, creating the file, its directory and its
-    schema if absent."""
+    """Open the context side's database (agents/context.db: every group's), the log attached to it, creating the files,
+    their folders and their schema if absent. Where the log service writes the log, it makes the log's file first."""
     path = db_path(gatherer_id)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    conn = sqlite3.connect(path, timeout=8)
+    served = log.service() is not None
+    if served and not os.path.exists(log_db()):
+        log.call("open", db=log_db(), create=True)
+    conn = sqlite3.connect(_uri(path), uri=True, timeout=8)
     conn.execute("PRAGMA busy_timeout=8000")
     # WAL with synchronous=NORMAL: a commit does not wait for the disk (with
     # the rollback journal every insert, even a duplicate, paid for fsyncs).
@@ -462,6 +494,10 @@ def connect(gatherer_id: str) -> sqlite3.Connection:
     conn.execute("PRAGMA synchronous=NORMAL")
     # Per connection: every event's type must exist.
     conn.execute("PRAGMA foreign_keys=ON")
+    attach_log(conn, read_only=served)
+    if not served:
+        conn.execute(f"PRAGMA {events_schema.ATTACHED}.journal_mode=WAL")
+        conn.execute(f"PRAGMA {events_schema.ATTACHED}.synchronous=NORMAL")
     create(conn)
     return conn
 

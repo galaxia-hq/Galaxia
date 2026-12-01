@@ -118,7 +118,7 @@ def _now() -> str:
 
 def one_database() -> str:
     """The home's one database: ag's, where every group's log is once the home is merged."""
-    return os.path.join(galaxia_home.home(), "ag", "context.db")
+    return os.path.join(galaxia_home.home(), "log.db")
 
 
 def merged() -> bool:
@@ -129,7 +129,7 @@ def merged() -> bool:
 def agents_database() -> str:
     """The agent layer's database, where the folders above groups and the coordinator agents' nodes are kept until
     step 21 (module doc)."""
-    return os.path.join(galaxia_home.home(), "agent_layer", "agent.db")
+    return os.path.join(galaxia_home.home(), "agents", "agents.db")
 
 
 def _has(conn: sqlite3.Connection, name: str) -> bool:
@@ -551,56 +551,47 @@ def merged_away(group: str) -> None:
 
 # ---- which coordinator agent is over which part of the list
 
+#: Which coordinator agent is over which folder of the list: the platform's own record, in galaxia.db (step 21's home
+#: move carried each `sessions.over` of the agent layer's table into it, and dropped the column).
+COORDINATOR_OVER = "CREATE TABLE IF NOT EXISTS coordinator_over (agent TEXT PRIMARY KEY, over TEXT NOT NULL)"
+
+
+def _over_table():
+    from .. import store
+    if "coordinator_over" not in store.TABLES:
+        store.table("coordinator_over", COORDINATOR_OVER)
+
+
 def overs() -> Dict[str, str]:
     """{agent: the node it is over} of each coordinator agent over one of its own ("all", "groups:<id>",
     "folder:<id>"); one not named is over its group's: {} while none is."""
-    conn = _reading()
-    if conn is None:
-        return {}
-    try:
-        if not _has(conn, "sessions") or "over" not in _columns(conn, "sessions"):
+    from .. import store
+    _over_table()
+    with store.reading() as conn:
+        if conn is None:
             return {}
-        return {sid: over for sid, over in conn.execute(
-            "SELECT session_id, over FROM sessions WHERE role = 'coordinator' AND ifnull(over, '') != ''")}
-    finally:
-        conn.close()
+        try:
+            return {a: o for a, o in conn.execute("SELECT agent, over FROM coordinator_over WHERE over != ''")}
+        except sqlite3.OperationalError:
+            return {}
 
 
 def app_agents() -> Dict[str, Tuple[str, str]]:
-    """{agent: (app, instance)} of each agent the agent layer kept attached to an app's instance before the attachments
-    were the platform's (step 20c's phase 5): its table's `app` and `app_instance` -- or, a row from before those, its
-    role as JSON ({"app", "key"}, or {"<name>": key}) -- columns the agent layer neither reads nor writes since. Read once
-    at the platform's start into the app host's own records (own_agents.py's `taken_in`); step 21's home move drops
-    them. {} for none."""
-    from .. import own_agents
-    conn = _reading()
-    if conn is None:
-        return {}
-    try:
-        if not _has(conn, "sessions"):
-            return {}
-        cols = _columns(conn, "sessions")
-        out: Dict[str, Tuple[str, str]] = {}
-        if {"app", "app_instance"} <= set(cols):
-            out.update({sid: (app, inst) for sid, app, inst in conn.execute(
-                "SELECT session_id, app, app_instance FROM sessions WHERE ifnull(app, '') != '' "
-                "AND ifnull(app_instance, '') != ''")})
-        for sid, said in conn.execute("SELECT session_id, role FROM sessions WHERE role LIKE '{%'"):
-            got = own_agents.role_of(said)
-            if got is not None:
-                out.setdefault(sid, got)
-        return out
-    finally:
-        conn.close()
+    """{agent: (app, instance)} the agent layer kept before the attachments were the platform's: none since step 21's
+    home move, which put them in the app host's records (own_agents.py) and dropped the columns."""
+    return {}
 
 
 def set_over(agents: Iterable[str], over: Optional[str]) -> None:
     """The coordinator agents `agents` over the node `over` from now on (None: their group's)."""
+    from .. import store
     agents = list(agents)
     if not agents:
         return
-
-    def do(conn):
-        conn.execute(f"UPDATE sessions SET over = ? WHERE session_id IN ({', '.join('?' * len(agents))})",
-                     (over, *agents))
-    _transaction((), do)
+    _over_table()
+    with store.transaction("coordinator_over") as conn:
+        if over:
+            conn.executemany("INSERT OR REPLACE INTO coordinator_over (agent, over) VALUES (?, ?)",
+                             [(a, over) for a in agents])
+        else:
+            conn.executemany("DELETE FROM coordinator_over WHERE agent = ?", [(a,) for a in agents])

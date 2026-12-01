@@ -50,7 +50,7 @@ PYLIB = os.path.join(REPO, "galaxia", "cli", "pylib")
 GONE = ("launcher", "adaptor")
 #: What stood a stand-in in every harness's place before step 17 (a dry run's, on a copied home): no longer read. Where
 #: it is set and the stub is not on, nothing is launched -- not the real harness the stand-in was there to keep out.
-STAND_IN_BEFORE = "AG_COMMAND"
+STAND_IN_BEFORE = "GALAXIA_COMMAND"
 
 
 class LaunchError(Exception):
@@ -61,7 +61,7 @@ class LaunchError(Exception):
 class Run:
     args: List[str]                 # the harness's arguments
     command: List[str]              # the harness's command (its settings', expanded): `launch` sets it
-    env: Dict[str, str]             # the environment it runs in (with AG_HOME)
+    env: Dict[str, str]             # the environment it runs in (with GALAXIA_HOME)
     group: Optional[str]         # the group it files into, if one is named: each harness passes it its own way
     cwd: str
     dry_run: bool = False           # nothing may be started
@@ -287,7 +287,7 @@ def contract_problems(adaptor: str, group: Optional[str], home: str, policy: Opt
         raise LaunchError(asked["llm_problem"])
     if not asked.get("model", True) and warn:
         warn("no LLM model set: the Gatherer's calls will fail until one is -- "
-             "`ag model gemini/gemini-3.8-flash`, say (or AG_LLM_MODEL)")
+             "`ag model gemini/gemini-3.8-flash`, say (or GALAXIA_LLM_MODEL)")
     types = {t["name"]: t for t in asked["event_types"]}
     declared = adaptor_declarations(adaptor)
     adaptor_name = declared.get("name") or adaptor
@@ -334,8 +334,7 @@ def paired_channel(home: str, group: str, session: str) -> Optional[str]:
     """The channel the harness's own session `session` is kept in where that is not its own id -- a run a platform
     started kept it under the platform's (`--channel`), its turns' `model_call` events naming the session -- as the
     group's database says; None: none such (it is kept under its own id), or no database to read."""
-    path = next((p for p in (os.path.join(home, "context.db"), os.path.join(home, "gatherers", group, "context.db"))
-                 if os.path.isfile(p)), None)
+    path = next((p for p in (os.path.join(home, "log.db"),) if os.path.isfile(p)), None)
     if path is None:
         return None
     try:
@@ -368,7 +367,7 @@ def claim(home: str, group: str, session: str, pid: int) -> Optional[str]:
     yields: it is stopped, and the session taken over (what is said of it, returned). Where a process cannot be told
     (no /proc: macOS), nothing is recorded."""
     from galaxia.agents.context.store import operations, paths, schema
-    from galaxia.agents.context.store.notify import notify
+    from galaxia.agents.context.feed import changed as notify
     from galaxia.utils.processes.recorded import identity
     process = identity(pid)
     if process is None:
@@ -418,11 +417,11 @@ def launch(name: str, run: Run, home: str, entry: Optional[Dict[str, Any]] = Non
         problems = contract_problems(run.adaptor, run.group, home, policy, pollers, no_pollers, warn=warnings.append)
         if problems:
             raise LaunchError("\n    ".join(problems))
-    env = {**run.env, **extra_env(section), "AG_HOME": home}
+    env = {**run.env, **extra_env(section), "GALAXIA_HOME": home}
     env["PYTHONPATH"] = with_pylib(env.get("PYTHONPATH"))
-    if env.pop("AG_GATHERER", None):
+    if env.pop("GALAXIA_GROUP", None):
         # The harness's setup falls back on it; launched here, the group is the run's alone.
-        notes.append("AG_GATHERER is ignored here (it is not passed on): use --gatherer, or [cli] gatherer")
+        notes.append("GALAXIA_GROUP is ignored here (it is not passed on): use --gatherer, or [cli] gatherer")
     run.env = env
     run.command = [os.path.expanduser(str(c)) for c in section["command"]]
     if not run.command:

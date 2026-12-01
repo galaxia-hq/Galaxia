@@ -8,6 +8,7 @@ import io
 import json
 import os
 import sqlite3
+from joined import joined  # noqa: E402
 import sys
 import tempfile
 import threading
@@ -34,18 +35,18 @@ def user(text, n):
 class Home(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = paths.TRACE_DIR, paths.AG_HOME, os.environ.get("AG_HOME")
-        paths.AG_HOME = os.environ["AG_HOME"] = os.path.join(self.tmp.name, "ag")
-        paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
+        self.saved = paths.TRACE_DIR, paths.HOME, os.environ.get("GALAXIA_HOME")
+        paths.HOME = os.environ["GALAXIA_HOME"] = os.path.join(self.tmp.name)
+        paths.TRACE_DIR = os.path.join(paths.HOME, "groups")
         ag_home._HOMES.clear()
 
     def tearDown(self):
         schema.release()
-        paths.TRACE_DIR, paths.AG_HOME, home = self.saved
+        paths.TRACE_DIR, paths.HOME, home = self.saved
         if home is None:
-            os.environ.pop("AG_HOME", None)
+            os.environ.pop("GALAXIA_HOME", None)
         else:
-            os.environ["AG_HOME"] = home
+            os.environ["GALAXIA_HOME"] = home
         ag_home._HOMES.clear()
         self.tmp.cleanup()
 
@@ -76,7 +77,7 @@ class WritesFindTheirRowsTest(Home):
 
     def plans(self, statements):
         """{statement: its query plan's details} of those that change rows or look events up by id."""
-        conn = sqlite3.connect(paths.db_path("g"))
+        conn = joined(paths.db_path("g"))
         try:
             out = {}
             for sql in statements:
@@ -109,7 +110,7 @@ class WritesFindTheirRowsTest(Home):
         found, = self.ask({"op": "counted", "gatherer": "g", "properties": {"channel": "c"},
                            "counts": {i: 1000 for i in ids}})
         self.assertEqual(found["events"], len(ids))
-        conn = sqlite3.connect(paths.db_path("g"))
+        conn = joined(paths.db_path("g"))
         try:
             self.assertEqual(store.uncounted(conn, {"channel": "c"}, ids), [])
             self.assertEqual(sorted(store.uncounted(conn, {"channel": "d"}, ids)), sorted(ids))
@@ -182,7 +183,7 @@ class LaneLogTest(Home):
         self.ask({"op": "measured", "gatherer": "g", "read_id": 1, "tokens": 5}, server=self.server(0))
         self.assertTrue(any("measured: " in line and "left a transaction open (committed)" in line
                             for line in self.lines), self.lines)
-        other = sqlite3.connect(paths.db_path("g"), timeout=0.5)       # the lock let go: another writer gets it
+        other = joined(paths.db_path("g"), timeout=0.5)       # the lock let go: another writer gets it
         try:
             with other:
                 other.execute("INSERT INTO t VALUES (2)")

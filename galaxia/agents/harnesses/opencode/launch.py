@@ -40,7 +40,7 @@ def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
     given = run.env.get("OPENCODE_CONFIG_CONTENT", "")
     env = {**run.env, "OPENCODE_CONFIG_CONTENT": config_content(given, run.group)}
     if run.adaptor:
-        env["AG_ADAPTOR"] = run.adaptor                                           # setup.ts loads it
+        env["GALAXIA_ADAPTOR"] = run.adaptor                                           # setup.ts loads it
     return Launch([*run.command, *run.args], env)
 
 

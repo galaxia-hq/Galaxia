@@ -56,12 +56,12 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
     platform's own end. `before`: run once the home is built, before the platform starts (what a caller fakes: an app's
     outside service, in the environment the platform is started with). `empty`: a home as a first run finds it -- no
     group, no actor, no config.toml (no model set) -- in place of the test home."""
-    for name in ("ANTHROPIC_BASE_URL", "AG_ACTOR", "AG_PLATFORM"):     # never the session's own it was started in
+    for name in ("ANTHROPIC_BASE_URL", "GALAXIA_AGENT", "GALAXIA_PLATFORM"):     # never the session's own it was started in
         os.environ.pop(name, None)
     os.environ.setdefault(STUB_ENV, "1")                         # its agents the stub: no real harness, no real session
     tmp = tempfile.mkdtemp(prefix="galaxia-test-home-")
-    os.environ["AG_APPS_PATH"] = os.pathsep.join(
-        p for p in (installed(apps, os.path.join(tmp, "apps")), os.environ.get("AG_APPS_PATH", "")) if p)
+    os.environ["GALAXIA_APPS_PATH"] = os.pathsep.join(
+        p for p in (installed(apps, os.path.join(tmp, "apps")), os.environ.get("GALAXIA_APPS_PATH", "")) if p)
     from application_layer.installer.installing import INDEX_ENV
     os.environ.setdefault(INDEX_ENV, "")                         # no index: the first run installs nothing
     from galaxia.agents.api import client as agent_client
@@ -75,11 +75,10 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
     try:
         if empty:
             os.makedirs(where, exist_ok=True)
-            os.environ.pop("AG_LLM_MODEL", None)                 # (no model set: nor for this platform)
+            os.environ.pop("GALAXIA_LLM_MODEL", None)                 # (no model set: nor for this platform)
         else:
             homes.build(where)
         os.environ["GALAXIA_HOME"] = where              # the platform's home, and ag's in it: the test's alone
-        os.environ["AG_HOME"] = os.path.join(where, "ag")
         if before is not None:
             before()
         shift = time.time() - homes.NOW                 # the platform's clock starts at NOW, as the page's is held,

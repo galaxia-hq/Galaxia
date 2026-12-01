@@ -25,7 +25,7 @@ const {
   PROBE_GOT,
   PYTHON,
   ASK,
-  AG_HOME,
+  GALAXIA_HOME,
 } = process.env;
 const { DatabaseSync } = await import("node:sqlite");
 const [A, B] = ACTORS.split(",");
@@ -141,10 +141,10 @@ const results = {
 /** When (epoch ms) the group's log stored the platform's own event of `type` whose payload holds `word` -- ag's time of
  * it, `inserted_at` -- waited for 10 s at most; null then. */
 async function keptAt(type, word) {
-  const home = path.join(AG_HOME, "context.db");
+  const home = path.join(GALAXIA_HOME, "context.db");
   const file = fs.existsSync(home)
     ? home
-    : path.join(AG_HOME, "gatherers", "g", "context.db");
+    : path.join(GALAXIA_HOME, "gatherers", "g", "context.db");
   const end = Date.now() + 10000;
   while (Date.now() < end) {
     const db = new DatabaseSync(file, { readOnly: true });

@@ -101,14 +101,14 @@ class LongSession(unittest.TestCase):
         from galaxia.agents.api import where
         cls.tmp = tempfile.mkdtemp(prefix="chat-backend-")
         home = os.path.join(cls.tmp, "made")
-        was = paths.AG_HOME, paths.TRACE_DIR, where.home()
+        was = paths.HOME, paths.TRACE_DIR, where.home()
         try:                                               # (made by ag's code, pointed at it while it is made)
             cls.made = long_session.build(home, events=5000, per_turn=25, seed=9, say=lambda *_: None)
         finally:
-            paths.AG_HOME, paths.TRACE_DIR = was[:2]
+            paths.HOME, paths.TRACE_DIR = was[:2]
             ag_home._HOMES.clear()
             where.point_at(was[2])
-        cls.whole = os.path.join(home, "ag", "context.db")
+        cls.whole = os.path.join(home, "log.db")
         cls.backend, cls.fresh = chat_backend.Backend(), chat_backend.Backend()
 
     @classmethod

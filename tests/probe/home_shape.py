@@ -32,7 +32,7 @@ ANSWERED_EVENTS = 20000         # an answer given in a session of at most this m
 
 def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: int, seed: int) -> dict:
     os.environ["GALAXIA_HOME"] = home
-    os.environ["AG_HOME"] = os.path.join(home, "ag")
+    os.environ["GALAXIA_HOME"] = os.path.join(home)
     from galaxia.agents.api.where import point_at
     point_at(home)
     from galaxia.agents.model.ports import NoApplication

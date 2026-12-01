@@ -147,14 +147,14 @@ class RestartTest(unittest.TestCase):
         self.assertEqual(restart.where(restart.running()[0], None, None), ("127.0.0.1", port, self.work))
 
     def test_the_new_one_s_environment_is_not_an_actor_s(self):
-        hooked = {"ANTHROPIC_BASE_URL": "http://127.0.0.1:4113/h/g/l/1", "AG_ACTOR": "a1", "CLAUDECODE": "1",
-                  "AG_PLATFORM": "http://127.0.0.1:4200", "GALAXIA_STUB_HARNESS": "1"}
+        hooked = {"ANTHROPIC_BASE_URL": "http://127.0.0.1:4113/h/g/l/1", "GALAXIA_AGENT": "a1", "CLAUDECODE": "1",
+                  "GALAXIA_PLATFORM": "http://127.0.0.1:4200", "GALAXIA_STUB_HARNESS": "1"}
         from galaxia.agents.runtime import launch           # (no ag of this Python's own put first on its PATH here)
         with unittest.mock.patch.dict(os.environ, hooked), unittest.mock.patch.object(launch, "own_ag", return_value=None):
             env = restart.environ()
-        for name in ("ANTHROPIC_BASE_URL", "AG_ACTOR", "CLAUDECODE", "AG_PLATFORM"):
+        for name in ("ANTHROPIC_BASE_URL", "GALAXIA_AGENT", "CLAUDECODE", "GALAXIA_PLATFORM"):
             self.assertNotIn(name, env)
-        self.assertEqual((env["GALAXIA_STUB_HARNESS"], env["GALAXIA_HOME"], env["AG_HOME"]),
+        self.assertEqual((env["GALAXIA_STUB_HARNESS"], env["GALAXIA_HOME"], env["GALAXIA_HOME"]),
                          ("1", self.home, os.path.join(self.home, "ag")))
         self.assertEqual(env["PATH"], os.environ["PATH"])
 

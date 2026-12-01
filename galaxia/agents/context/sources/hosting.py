@@ -50,7 +50,7 @@ FIRST_CATCH_UP = 120.0              # seconds of the log a source's first run is
 LOOK = 1.0                          # seconds between looks for new rows besides the log's feed (and at its crashes)
 STOP_WAIT = 5.0
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
-_DROPPED_ENV = ("GALAXIA_APP", "AG_ACTOR", "GALAXIA_AGENT", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "AG_PLATFORM",
+_DROPPED_ENV = ("GALAXIA_APP", "GALAXIA_AGENT", "GALAXIA_AGENT", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "GALAXIA_PLATFORM",
                 "GALAXIA_CONTEXT_SOCKET")
 
 
@@ -143,7 +143,7 @@ class SourceHost:
         sdk = os.path.join(_ROOT, "application_layer", "sdk")
         env["PYTHONPATH"] = os.pathsep.join([_ROOT, sdk] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep)
                                                             if p and p not in (_ROOT, sdk)])
-        env.update(GALAXIA_HOME=self.h.home, AG_HOME=os.path.join(self.h.home, "ag"), PYTHONUNBUFFERED="1",
+        env.update(GALAXIA_HOME=self.h.home, PYTHONUNBUFFERED="1",
                    GALAXIA_SOURCE_TOKEN=self.token, GALAXIA_SOURCE_DATA=self.data, GALAXIA_SOURCE_NAME=self.s.name)
         os.makedirs(self.data, exist_ok=True)
         got = client.start({"name": self.name, "argv": [sys.executable, "-P", "-m", "galaxia_app.context_source",

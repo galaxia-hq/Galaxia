@@ -38,7 +38,7 @@ from galaxia.core.log import store as events
 from galaxia.core.log.store import Spec  # noqa: F401 - the log's, as an insert checks events against it
 
 from . import log
-from .schema import CONTEXT_PROPERTY_TABLES, identifying_names, property_names, reads_index, read_log, stays, writing
+from .schema import CONTEXT_PROPERTY_TABLES, follow, identifying_names, property_names, reads_index, read_log, stays, writing
 
 
 def _now() -> str:
@@ -159,10 +159,16 @@ def _given(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], what:
     a made item or a read. A property the group has no column for may only be
     None."""
     names, given = property_names(conn), properties or {}
+    if any(property_column(n) not in _own_columns(conn, t) for t in CONTEXT_PROPERTY_TABLES for n in names):
+        follow(conn)                                 # a property the log was given since: followed here first
     for name, value in given.items():
         if _value(name, value) is not None and name not in names:
             raise ValueError(f"{what}: this gatherer has no property {name!r} (it has {', '.join(names) or 'none'})")
     return names, tuple(given.get(n) for n in names)
+
+
+def _own_columns(conn: sqlite3.Connection, table: str) -> set:
+    return {c[1] for c in conn.execute(f"PRAGMA main.table_info({table})")}
 
 
 def _columns(names: List[str], alias: str = "") -> str:

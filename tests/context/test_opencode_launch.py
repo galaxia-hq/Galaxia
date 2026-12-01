@@ -15,7 +15,7 @@ class Opencode(Home):
         self.assertEqual(code, 0, err)
         self.assertIn("OPENCODE_CONFIG_CONTENT=", out)
         self.assertIn(opencode.PLUGIN, out)
-        self.assertIn("galaxia/agents/harnesses/opencode/adaptor.ts:OpencodeAdaptor", out)   # AG_ADAPTOR
+        self.assertIn("galaxia/agents/harnesses/opencode/adaptor.ts:OpencodeAdaptor", out)   # GALAXIA_ADAPTOR
 
 
     def test_merged_into_a_config_given_and_not_twice(self):

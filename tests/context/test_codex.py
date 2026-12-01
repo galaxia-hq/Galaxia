@@ -162,17 +162,17 @@ class ToMessagesTest(unittest.TestCase):
         a = msg("user", "q", id="u1")
         context = [{"type": "user_message", "id": "u1", "payload": a},
                    {"type": "ag", "name": "environment_update", "text": "File x changed."}]
-        saved = os.environ.get("AG_CODEX_AG_ROLE")
-        os.environ["AG_CODEX_AG_ROLE"] = "user"
+        saved = os.environ.get("GALAXIA_CODEX_ROLE")
+        os.environ["GALAXIA_CODEX_ROLE"] = "user"
         try:
             self.assertEqual(back.to_messages(context),
                              [a, {"type": "message", "role": "user", "content": [{"type": "input_text", "text":
                                   "<contextual_information>\nFile x changed.\n</contextual_information>"}]}])
         finally:
             if saved is None:
-                os.environ.pop("AG_CODEX_AG_ROLE")
+                os.environ.pop("GALAXIA_CODEX_ROLE")
             else:
-                os.environ["AG_CODEX_AG_ROLE"] = saved
+                os.environ["GALAXIA_CODEX_ROLE"] = saved
 
     def test_the_round_trip_is_the_items(self):
         items = [msg("developer", "rules"), msg("user", "q", id="u1"), {"type": "reasoning", "summary": []}]

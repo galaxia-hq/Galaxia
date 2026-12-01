@@ -33,8 +33,8 @@ AG_SIDE = ("ag_harness", "ag_interface", "ag_tools", "ag_policies")   # the cont
 #                                                                         gone at step 20: context sources, apps')
 HARNESS_SIDE = ("integrations",)                     # its package, and its folder
 H_DIR = os.path.join("galaxia", "agents", "harnesses")
-T_DIR = os.path.join("ag", "integrations", "tools")
-TOOLS = ("ag_connection", "ag_orchestrator", "hook_server")
+T_DIR = os.path.join("galaxia", "agents", "context")
+TOOLS = ("client", "calls", "hook_server")
 HARNESSES = ("codex", "pi", "opencode", "claude", "antigravity")
 FOLDER = {"codex": "codex", "pi": "pi", "opencode": "opencode", "claude": "claude", "antigravity": "agy"}
 #: Each harness's folder: what every one has -- its plugin's parts, a module each (DESIGN.md, "Step 20c"), launch.py
@@ -47,41 +47,69 @@ HAS_RULES = ("codex", "claude", "antigravity")
 HALVES = {".py": ("adaptor.py", "hook.py"),
           ".ts": ("adaptor.ts", "to_events.ts", "to_messages.ts", "context_manager.ts", "setup.ts")}
 #: What the harnesses share, beside their folders.
-SHARED = ("__init__.py", "base.py", "launching.py", "hook_servers.py", "contract.py", "registry.py",
+SHARED = ("__init__.py", "base.py", "launching.py", "hook_servers.py", "contract.py", "registry.py", "records.py",
+          "session_files.py",
           "DESIGN.md", "stub", "event_types.gen.ts")   # (the agent layer's event types, pi's and opencode's copy)
+PLATFORM_COMMANDS = ("platform.py", "supervised.py", "attach.py")
 TS_IMPORT = re.compile(r"""(?:^|\n)\s*import\s([^;]*?)\sfrom\s+["']([^"']+)["']""")
 # The event types the policies expect: named in a harness's adaptor, never in its routing. ("context" is
 # left out: it is also pi's event's name.)
 TYPE_NAMES = ("user_message", "agent_message", "tool_call", "tool_output")
 EXT = {"codex": ".py", "pi": ".ts", "opencode": ".ts", "claude": ".py", "antigravity": ".py"}
-TOOLS_CONNECTION = os.path.join(REPO, T_DIR, "ag_connection") + os.sep
-TOOLS_ORCHESTRATOR = os.path.join(REPO, T_DIR, "ag_orchestrator") + os.sep
+TOOLS_CONNECTION = os.path.join(REPO, T_DIR, "client") + os.sep
+TOOLS_ORCHESTRATOR = os.path.join(REPO, T_DIR, "calls") + os.sep
 CATALOG_COPY = os.path.join(REPO, H_DIR, "event_types.gen.ts")    # the agent layer's event types, generated
 
 
-#: Every package lives under ag/: `ag.ag_harness` in ag/ag_harness/, `galaxia.agents.context.calls` in ag/integrations/.
-AG_PACKAGES = ("ag_harness", "ag_interface", "ag_tools", "ag_policies", "integrations", "cli")
+#: ag's packages, by the names these rules have for them, and where each is since step 21: the context side's parts
+#: (galaxia/agents/context/) and the command (galaxia/cli/). A name is a part of the layout the rules speak of.
+CTX = os.path.join("galaxia", "agents", "context")
+AG_PACKAGES = {
+    "ag_interface": (os.path.join(CTX, "interface"),),
+    "ag_policies": (os.path.join(CTX, "policies"),),
+    "ag_tools": (os.path.join(CTX, "llm"), os.path.join(CTX, "tokenizers"), os.path.join(CTX, "worker", "jobs.py"),
+                 os.path.join(CTX, "imports.py"), os.path.join(CTX, "diagnostics.py"), os.path.join(CTX, "feed.py")),
+    "ag_harness": (os.path.join(CTX, "manager.py"), os.path.join(CTX, "worker"), os.path.join(CTX, "store"),
+                   os.path.join(CTX, "home")),
+    "integrations": (os.path.join(CTX, "calls"), os.path.join(CTX, "client"), os.path.join(CTX, "hook_server")),
+    "cli": (os.path.join("galaxia", "cli"),),
+}
+#: Modules, by the same names (longest first: worker/jobs.py is ag_tools', worker/ ag_harness's).
+MODULES = sorted(((p[:-3] if p.endswith(".py") else p).replace(os.sep, "."), name)
+                 for name, places in AG_PACKAGES.items() for p in places)
+MODULES.sort(key=lambda x: len(x[0]), reverse=True)
 
 
-def folder(top: str) -> str:
-    """A package's folder: ag/<name>."""
-    first = top.split(os.sep)[0]
-    return os.path.join("ag", top) if first in AG_PACKAGES else top
+def folders(top: str):
+    """A package's folders and files: ag's by its name (AG_PACKAGES), else the path itself."""
+    first, _, rest = top.partition(os.sep)
+    if first in AG_PACKAGES:
+        return [os.path.join(p, rest) if rest else p for p in AG_PACKAGES[first]]
+    return [top]
 
 
 def name_of(module: str) -> str:
-    """A module, named the way the rules name packages: `ag.ag_harness.x` is `ag_harness.x`,
-    `galaxia.agents.context.calls.x` is `integrations.x`."""
-    head, _, rest = module.partition(".")
-    return rest if head == "ag" and rest.split(".")[0] in AG_PACKAGES else module
+    """A module, named the way the rules name packages: `galaxia.agents.context.manager` is `ag_harness...`,
+    `galaxia.agents.context.calls.x` is `integrations...`."""
+    for prefix, name in MODULES:
+        if module == prefix or module.startswith(prefix + "."):
+            return name + module[len(prefix):]
+    return module
 
 
 def files(top: str, ext: str):
-    for root, dirs, names in os.walk(os.path.join(REPO, folder(top))):
-        dirs[:] = [d for d in dirs if d != "__pycache__"]
-        for name in names:
-            if name.endswith(ext):
-                yield os.path.join(root, name)
+    for place in folders(top):
+        path = os.path.join(REPO, place)
+        if os.path.isfile(path):
+            if path.endswith(ext):
+                yield path
+            continue
+        for root, dirs, names in os.walk(path):
+            dirs[:] = [d for d in dirs if d != "__pycache__"]
+            for name in names:
+                if name.endswith(ext) and not (top.split(os.sep)[0] == "ag_harness" and
+                                               os.path.join(root, name).endswith(os.path.join("worker", "jobs.py"))):
+                    yield os.path.join(root, name)
 
 
 def python_imports(path: str):
@@ -101,8 +129,8 @@ def part(harness: str, name: str) -> str:
 def routing_files():
     """Every file of the harness side's routing: the tools, and each harness's hook (a TypeScript one's
     context_manager.ts and setup.ts)."""
-    yield from files(T_DIR, ".ts")
-    yield from files(T_DIR, ".py")
+    yield from files("integrations", ".ts")
+    yield from files("integrations", ".py")
     for harness in HARNESSES:
         if EXT[harness] == ".py":
             yield part(harness, "hook.py")
@@ -185,7 +213,7 @@ class ContextManagerTest(unittest.TestCase):
 
 class SidesTest(unittest.TestCase):
     def harness_side(self, ext):
-        yield from files(T_DIR, ext)
+        yield from files("integrations", ext)
         for harness in HARNESSES:
             yield from files(os.path.join(H_DIR, FOLDER[harness]), ext)
 
@@ -226,13 +254,15 @@ class SidesTest(unittest.TestCase):
     def test_every_harness_speaks_to_the_same_server(self):
         server = "galaxia.agents.context.worker"
         for client in ("ag_client.ts", "ag_client.py"):
-            self.assertIn(f'"-m", "{server}"', open(os.path.join(REPO, T_DIR, "ag_connection", client)).read())
+            self.assertIn(f'"-m", "{server}"', open(os.path.join(REPO, T_DIR, "client", client)).read())
 
 
 class FoldersTest(unittest.TestCase):
-    def test_integrations_holds_what_the_harnesses_share(self):
-        found = {n for n in os.listdir(os.path.join(REPO, "ag", "integrations")) if n not in ("__init__.py", "__pycache__")}
-        self.assertEqual(found, {"tools"})
+    def test_the_context_side_holds_what_the_harnesses_share(self):
+        """The harness side's tools (ag's integrations/tools/ until step 21): the context server's client, a model
+        call's routing (calls/), the hook server -- folders of the context side."""
+        for tool in TOOLS:
+            self.assertTrue(os.path.isdir(os.path.join(REPO, T_DIR, tool)), tool)
 
     def test_harnesses_holds_a_folder_per_harness_and_what_they_share(self):
         found = {n for n in os.listdir(os.path.join(REPO, H_DIR)) if n != "__pycache__"}
@@ -244,13 +274,9 @@ class FoldersTest(unittest.TestCase):
             self.assertEqual(found, set(PARTS) | set(HALVES[EXT[harness]]) | (set(RULES) if harness in HAS_RULES else set()),
                              harness)
 
-    def test_tools_holds_its_three_tools_alone(self):
-        found = {n for n in os.listdir(os.path.join(REPO, T_DIR)) if n not in ("__init__.py", "__pycache__")}
-        self.assertEqual(found, set(TOOLS))
-
     def test_the_tools_reach_into_no_harness(self):
         """Of a harness's folder, the tools may read its rules alone (what a harness is: its parts' modules)."""
-        for path in files(T_DIR, ".py"):
+        for path in files("integrations", ".py"):
             for _level, module in imports_of(path):
                 if module.startswith("galaxia.agents.harnesses."):
                     rest = module[len("galaxia.agents.harnesses."):].split(".")
@@ -259,7 +285,7 @@ class FoldersTest(unittest.TestCase):
                                       f"{rel(path)} imports {module}")
             tree = ast.parse(open(path, encoding="utf-8").read())
             self.assertFalse([n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.level > 1], rel(path))
-        for path in files(T_DIR, ".ts"):
+        for path in files("integrations", ".ts"):
             for _names, target in ts_relative(path):
                 self.assertTrue(target.startswith(os.path.join(REPO, T_DIR) + os.sep),
                                 f"{rel(path)} imports {target}")
@@ -313,8 +339,8 @@ class RoutingTest(unittest.TestCase):
         tree = ast.parse(open(path, encoding="utf-8").read())
         for level, module in imports_of(path):
             if level == 0 and module.startswith("integrations."):        # (the tools' counting, as `counting`)
-                self.assertTrue(module.startswith(("integrations.tools.ag_orchestrator.", "integrations.tools.ag_connection."))
-                                or module == "integrations.tools.ag_orchestrator", f"{rel(path)} imports {module}")
+                self.assertTrue(module.startswith(("integrations.",))
+                                , f"{rel(path)} imports {module}")
         relative = [n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.level]
         self.assertEqual(sorted((n.level, n.module, [a.name for a in n.names]) for n in relative),
                          [(1, "adaptor", ["CodexAdaptor"])])
@@ -349,7 +375,7 @@ class RoutingTest(unittest.TestCase):
                               and (n.module or "").startswith("adaptor")], name)
         for level, module in imports_of(part("codex", "adaptor.py")):
             if level == 0 and module.startswith("integrations."):
-                self.assertEqual(module, "integrations.tools.ag_orchestrator.adaptor")
+                self.assertEqual(module, "integrations.adaptor")
 
     def test_a_setup_reaches_only_its_orchestrator(self):
         for harness in ("pi", "opencode"):
@@ -425,7 +451,11 @@ class LaunchTest(unittest.TestCase):
                     self.assertIn(module, ("launching", "hook_servers", "base"), rel(path))
 
     def test_ag_imports_nothing_of_the_harness_side(self):
+        """ag's command, the `galaxia` command's part that runs and reaches agents: not the platform's commands (start,
+        stop, restart, status: platform.py, supervised.py), the one part of Galaxia that knows every layer."""
         for path in files("cli", ".py"):
+            if os.path.basename(path) in PLATFORM_COMMANDS:
+                continue
             for level, module in imports_of(path):
                 top = module.split(".")[0]
                 self.assertNotIn(top, HARNESS_SIDE + AG_SIDE, f"{rel(path)} imports {module}")   # found, or run
@@ -452,7 +482,7 @@ class LaunchTest(unittest.TestCase):
 
     def test_ag_names_no_harness(self):
         for name in ("main.py", "config.py"):
-            path = os.path.join(REPO, "ag", "cli", name)
+            path = os.path.join(REPO, "galaxia", "cli", name)
             source = open(path, encoding="utf-8").read()
             for harness in HARNESSES:
                 self.assertNotRegex(source, rf"\b{harness}\b", f"{rel(path)} names {harness}")

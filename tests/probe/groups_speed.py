@@ -25,12 +25,12 @@ W = os.path.dirname(os.path.dirname(HERE))
 def merged_home() -> None:
     """(run in the checkout's own Python, as serve's `before`) the home just built made the home's one database."""
     subprocess.run([sys.executable, "-m", "galaxia.agents.context.home", "merge"], check=True, stdout=subprocess.DEVNULL,
-                   env={**os.environ, "AG_HOME": os.environ["AG_HOME"]})
+                   env={**os.environ, "GALAXIA_HOME": os.environ["GALAXIA_HOME"]})
 
 
 def serve(checkout: str, port: int) -> subprocess.Popen:
     """`checkout`'s platform on a merged browser tests' home at `port`, until stopped."""
-    env = {k: v for k, v in os.environ.items() if k not in ("AG_PLATFORM", "AG_ACTOR", "ANTHROPIC_BASE_URL")}
+    env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_PLATFORM", "GALAXIA_AGENT", "ANTHROPIC_BASE_URL")}
     env["PYTHONPATH"] = os.pathsep.join([checkout, os.path.join(checkout, "application_layer/interface"),
                                          os.path.join(checkout, "application_layer/sdk"), HERE])
     code = ("import sys, groups_speed; sys.path.insert(0, sys.argv[1]); from application_layer.testing import serve; "

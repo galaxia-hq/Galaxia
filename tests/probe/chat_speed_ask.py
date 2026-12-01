@@ -5,7 +5,7 @@ answered and the turn over (`ask_settled`, the agent's answer), so the session's
     python chat_speed_ask.py ask <group> <channel> <call>
     python chat_speed_ask.py settle <group> <channel> <call>
 
-On the home AG_HOME names, with the checkout's ag on PYTHONPATH (chat_speed.py's environment)."""
+On the home GALAXIA_HOME names, with the checkout's ag on PYTHONPATH (chat_speed.py's environment)."""
 import contextlib
 import io
 import json

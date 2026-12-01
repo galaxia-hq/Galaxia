@@ -69,7 +69,7 @@ def ensure(home: str) -> Optional[str]:
         env = sv.without_own(dict(os.environ))
         env["PYTHONPATH"] = os.pathsep.join([root] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep)
                                                       if p and p != root])
-        env.update(GALAXIA_HOME=home, AG_HOME=os.path.join(home, "ag"))
+        env.update(GALAXIA_HOME=home)
         env.pop(ENV, None)
         got = client.start({"name": NAME, "argv": [sys.executable, "-P", "-m", "galaxia.agents.context.server",
                                                    "--home", home],
@@ -210,6 +210,7 @@ class Router:
         self.workers: Dict[str, Worker] = {}        # group -> its worker
         self.used: Dict[str, float] = {}             # group -> when its worker last had a request
         self.ids = 0
+        self.followers: set = set()                  # the connections that follow the context side's feed
 
     def write(self, writer, line: bytes) -> None:
         if not writer.is_closing():
@@ -234,6 +235,19 @@ class Router:
             theirs, op, group = request.get("id"), request.get("op"), request.get("gatherer")
             if op == "ping":
                 self.write(writer, json.dumps({"id": theirs, "pong": True}).encode())
+                return
+            if op == "follow":                       # the context side's feed (galaxia/agents/context/feed.py)
+                self.followers.add(writer)
+                self.write(writer, json.dumps({"id": theirs, "following": True}).encode())
+                return
+            if op == "changed":                      # ... one change of it, told to each follower; no answer
+                said = {k: request[k] for k in ("v", "group", "what", "properties", "row", "at") if k in request}
+                told = json.dumps({"changed": said}, ensure_ascii=False).encode("utf-8")
+                for w in list(self.followers):
+                    if w.is_closing():
+                        self.followers.discard(w)
+                    else:
+                        self.write(w, told)
                 return
             if not isinstance(group, str) or not group:
                 self.write(writer, json.dumps({"id": theirs, "error": "no gatherer"}).encode())
@@ -266,6 +280,7 @@ class Router:
                     except (OSError, RuntimeError):
                         break
         finally:
+            self.followers.discard(writer)
             for worker in self.workers.values():     # what this connection asked: answered to no one
                 for own, (w, _) in list(worker.pending.items()):
                     if w is writer:
@@ -313,7 +328,7 @@ async def serve(home: str) -> None:
         loop.add_signal_handler(sig, stopping.set)
     lifeline.watch()
     idle = asyncio.ensure_future(router.idle_out())
-    say(f"serving {path} for {os.path.join(home, 'ag')}: each group's requests to a worker of its own")
+    say(f"serving {path} for {home}: each group's requests to a worker of its own; the context side's feed")
     while not stopping.is_set():
         try:
             await asyncio.wait_for(stopping.wait(), 2.0)
@@ -338,10 +353,10 @@ async def serve(home: str) -> None:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m galaxia.agents.context.server")
-    ap.add_argument("--home", required=True, help="Galaxia's home (ag's is its ag/)")
+    ap.add_argument("--home", required=True, help="Galaxia's home")
     a = ap.parse_args(argv)
     home = os.path.abspath(os.path.expanduser(a.home))
-    os.environ["GALAXIA_HOME"], os.environ["AG_HOME"] = home, os.path.join(home, "ag")
+    os.environ["GALAXIA_HOME"] = home
     os.environ.pop(ENV, None)                       # (its workers' own clients: none of this server's)
     from galaxia.core.clients import log as log_client
     os.environ[log_client.ENV] = homes.log_socket(home)     # its workers write events through the log service alone

@@ -48,7 +48,7 @@ class FoldersCallsTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.addCleanup(platform_home.point_at, platform_home.point_at(tmp.name))   # Galaxia's home; ag's its ag/
         top = platform_home.HOME
-        for module, name, value in ((paths, "AG_HOME", top), (paths, "TRACE_DIR", os.path.join(top, "gatherers"))):
+        for module, name, value in ((paths, "HOME", top), (paths, "TRACE_DIR", os.path.join(top, "groups"))):
             self.addCleanup(setattr, module, name, getattr(module, name))
             setattr(module, name, value)
         self.started = mock.Mock()

@@ -2,7 +2,7 @@
 other exactly -- its lists and its fields in their order, what no change reached kept as it was -- on homes made by hand
 for each kind of change, and on homes made at random from the browser tests' (tests/web_home.py). The followers' copy
 of `apply` (@galaxia/protocol's frontend/packages/protocol/src/home-patch.ts) is tested against the same cases: written to FIXTURES by
-`AG_WRITE_FIXTURES=1 python -m unittest test_sync_patch`, checked here to be what `diff` makes now."""
+`GALAXIA_WRITE_FIXTURES=1 python -m unittest test_sync_patch`, checked here to be what `diff` makes now."""
 import copy
 import io
 import json
@@ -37,7 +37,7 @@ def read_web_home() -> dict:
     """The browser tests' home as the page gets it (`read_home`), as JSON has it, at web_home's NOW -- what depends on
     the machine (its folders, the harnesses found on it) and the harnesses' marks (long SVGs) put plainly."""
     tmp = tempfile.TemporaryDirectory()
-    saved = paths.AG_HOME, paths.TRACE_DIR, platform_home.HOME
+    saved = paths.HOME, paths.TRACE_DIR, platform_home.HOME
     try:
         with redirect_stdout(io.StringIO()):
             web_home.build(os.path.join(tmp.name, "ag"))
@@ -48,7 +48,7 @@ def read_web_home() -> dict:
             finally:
                 httpd.server_close()
     finally:
-        paths.AG_HOME, paths.TRACE_DIR, platform_home.HOME = saved
+        paths.HOME, paths.TRACE_DIR, platform_home.HOME = saved
         tmp.cleanup()
     got.update(home="/h/ag", cwd="/w/demo", home_dir="/h", harnesses=["claude", "codex"], hook_servers=[])
     for name, info in got["harness_info"].items():
@@ -699,19 +699,19 @@ class FixturesTest(HomesTest):
                 "refused": refused}
 
     def test_the_page_s_cases_are_what_diff_makes_now(self):
-        if os.environ.get("AG_WRITE_FIXTURES"):
+        if os.environ.get("GALAXIA_WRITE_FIXTURES"):
             os.makedirs(os.path.dirname(FIXTURES), exist_ok=True)
             with open(FIXTURES, "w", encoding="utf-8") as fh:
                 json.dump(self.cases(), fh)
                 fh.write("\n")
         with open(FIXTURES, encoding="utf-8") as fh:
             got = json.load(fh)
-        self.assertEqual(got["kinds"], table(), "the kinds changed: AG_WRITE_FIXTURES=1 writes the cases again")
+        self.assertEqual(got["kinds"], table(), "the kinds changed: GALAXIA_WRITE_FIXTURES=1 writes the cases again")
         for case in got["cases"]:
             old, new = got["homes"][case["old"]], got["homes"][case["new"]]
             with self.subTest(case=case["name"]):
                 self.assertEqual(json_copy(diff(old, new)), case["changes"],
-                                 "diff changed: AG_WRITE_FIXTURES=1 writes the cases again")
+                                 "diff changed: GALAXIA_WRITE_FIXTURES=1 writes the cases again")
                 self.assertEqual(apply(old, case["changes"]), new)
         for case in got["refused"]:
             with self.subTest(case=case["name"]), self.assertRaises(PatchError):

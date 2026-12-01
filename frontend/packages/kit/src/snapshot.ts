@@ -20,7 +20,7 @@ export interface SnapshotPopupEvents {
   closed(why: string): void;
 }
 
-/** What the snapshot's page answers its panels' frames (on its window, as `AG_SNAPSHOT_HOST`), each call given the
+/** What the snapshot's page answers its panels' frames (on its window, as `GALAXIA_SNAPSHOT_HOST`), each call given the
  * frame's own window. */
 export interface SnapshotHost {
   /** The snapshot's data: its home, the avatars' pictures. */

@@ -9,6 +9,7 @@ picked history and what it made saved where a harness reads it."""
 import json
 import os
 import sqlite3
+from joined import joined  # noqa: E402
 import sys
 import tempfile
 import time
@@ -388,7 +389,7 @@ class PlatformTest(HomeBase):
 
     def kept(self, channel, kind):
         """The payloads of the agent's events of type `kind` the group's log keeps, in order."""
-        conn = sqlite3.connect(db_path("g"))
+        conn = joined(db_path("g"))
         try:
             return [json.loads(p) for (p,) in conn.execute(
                 "SELECT e.payload_json FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "

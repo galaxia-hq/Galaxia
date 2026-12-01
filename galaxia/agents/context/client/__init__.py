@@ -12,7 +12,7 @@ import os
 import socket
 from typing import Any, Dict, Optional
 
-from ..server import ENV
+from galaxia.agents.context.server import ENV
 
 
 class ContextUnreachable(OSError):

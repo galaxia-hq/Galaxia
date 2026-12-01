@@ -1,22 +1,37 @@
-"""The home's layout, as core lays out what it adds (DESIGN.md, "Steps 16-21", 3.8): a home's run/ folder, the
-supervisor's files and the context server's socket in it, the mark of a home that is a copy, and where core's processes
-log -- and, below, where the agent layer reads and keeps what it does in the home (its own folder, agent_layer/; ag's,
-ag/: step 20c moved them here). Standard library only, and galaxia.utils.processes; what the platform keeps in the home
-is its own (galaxia_home.py), until step 21 moves the rest into run/.
+"""The home's layout (DESIGN.md, "Steps 16-21", 3.8, as step 21's home move laid it out): what core keeps in a home's
+run/ folder -- the supervisor's files, the services' sockets, what a running home has -- and where core's processes log;
+and where the agent layer reads and keeps what it does in the home. Standard library only, and galaxia.utils.processes;
+what the platform keeps in the home is its own (application_layer/server/galaxia_home.py).
 
-    run(home)               <home>/run, made 0700: what a running home has (sockets, pid and lock files, tokens)
+    <home>/
+      config.toml           the settings (the agent layer's: galaxia/agents/context/settings/)
+      groups/<group>.toml   each group's settings
+      plugins/              the user's own policies and harnesses, named in the settings by file
+      log.db                the log: events, their types and properties, the withdrawn (core's log service writes it)
+      agents/               the agent layer's own: agents.db, context.db (the context side's tables: the read log,
+                            made items, preambles, the policy's own), coordinator.md, logs/, bin/galaxia
+      run/                  what a running home has (0700): sockets, pid and lock files, tokens, records of what runs
+      logs/                 core's processes' logs: the supervisor's, the services', the platform's
+
+    run(home)               <home>/run, made 0700
     supervisor_socket(home) the supervisor's socket: run/supervisor.sock, or a temporary file where that is too long
     supervisor_token(home)  the owner's token, run/supervisor.token (the `galaxia` command's)
     supervisor_pid(home)    run/supervisor.pid
     context_socket(home)    the context server's socket: run/context.sock, or a temporary file where too long
     log_socket(home)        the log service's socket: run/log.sock, or a temporary file where too long
+    agents_socket(home)     AgentAPI's, the agent service's: run/galaxia.sock, or a temporary file where too long
+    agents_lock(home), agents_pid(home)   run/agents.lock, run/agents.pid: the agent service's, one a home
+    address_file(home)      run/address.json: where the platform serving the home listens ({url, pid, host, cwd})
+    platform_running(home)  what that file says while the process it names runs; else None
+    hook_records(home)      run/hook_servers/: a record of each hook server running ({pid, port, upstream})
+    readers_dir(home)       run/readers/: the processes that read the home's databases
+    runs_dir(home, harness) run/runs/<harness>/: what a harness's runs keep while they run
     source_socket(home, n), source_record(home, n), source_records(home)
                             a context source's socket, and what its host says of it while it runs (step 20)
-    log_db(home, group)     the database a group's events are in until step 21's log.db: the home's one (ag/context.db)
-                            once it has one, else the group's own (ag/gatherers/<group>/context.db), as ag lays them out
+    log_db(home)            the log, <home>/log.db
+    context_db(home)        the context side's database, <home>/agents/context.db
     is_copy(home)           whether the home is marked as a copy of another (COPY_MARK): no real harness starts there
-    galaxia_home(env)       Galaxia's home as a process's environment names it: GALAXIA_HOME, else the folder that holds
-                            AG_HOME (ag's home is Galaxia's ag/), else ~/.galaxia
+    galaxia_home(env)       Galaxia's home as a process's environment names it: GALAXIA_HOME, else ~/.galaxia
     logs(home)              <home>/logs: the supervisor's and its processes' logs
 """
 
@@ -80,6 +95,66 @@ def log_lock(home: str) -> str:
     return os.path.join(home, RUN, LOG_LOCK)
 
 
+AGENTS_SOCKET, AGENTS_LOCK, AGENTS_PID = "galaxia.sock", "agents.lock", "agents.pid"
+ADDRESS = "address.json"
+HOOK_RECORDS, READERS, RUNS = "hook_servers", "readers", "runs"
+
+
+def agents_socket(home: str) -> str:
+    return _socket(home, AGENTS_SOCKET, "galaxia")
+
+
+def agents_lock(home: str) -> str:
+    return os.path.join(home, RUN, AGENTS_LOCK)
+
+
+def agents_pid(home: str) -> str:
+    return os.path.join(home, RUN, AGENTS_PID)
+
+
+def address_file(home: str) -> str:
+    return os.path.join(home, RUN, ADDRESS)
+
+
+SAME_START = 2.0                # seconds two readings of a process's start may differ by (ps gives whole seconds)
+
+
+def platform_named(home: str) -> Optional[dict]:
+    """What the home's address file says, {url, pid, ...}; None for none, or one that can't be read."""
+    try:
+        with open(address_file(home), encoding="utf-8") as fh:
+            said = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(said, dict) or not isinstance(said.get("url"), str):
+        return None
+    return said
+
+
+def platform_running(home: str) -> Optional[dict]:
+    """What the home's address file says while the process it names runs; else None (the file a platform left as it
+    ended, or one whose pid another process has since)."""
+    said = platform_named(home)
+    if said is None:
+        return None
+    pid = said.get("pid")
+    if not isinstance(pid, int) or pid <= 0 or not running(pid):
+        return None
+    return said
+
+
+def hook_records(home: str) -> str:
+    return os.path.join(home, RUN, HOOK_RECORDS)
+
+
+def readers_dir(home: str) -> str:
+    return os.path.join(home, RUN, READERS)
+
+
+def runs_dir(home: str, harness: str) -> str:
+    return os.path.join(home, RUN, RUNS, harness)
+
+
 def source_socket(home: str, name: str) -> str:
     """Context source `name`'s socket (step 20): run/source-<name>.sock, or a temporary file where too long."""
     return _socket(home, f"source-{name}.sock", f"source-{name}")
@@ -104,16 +179,18 @@ def source_records(home: str) -> list:
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]")
 
 
-def log_db(home: str, group: str) -> str:
-    """The database `group`'s events are in, as ag lays the home out until step 21 makes it log.db: the home's one
-    database, `ag/context.db`, once there is one (every group's), else the group's own, `ag/gatherers/<key>/context.db`
-    (its name with what a file name can't hold as `_`; none: "unknown")."""
-    ag = os.path.join(home, "ag")
-    one = os.path.join(ag, "context.db")
-    if os.path.isfile(one):
-        return one
-    key = _UNSAFE.sub("_", (group or "").strip())
-    return os.path.join(ag, "gatherers", "unknown" if key in ("", ".", "..") else key, "context.db")
+LOG_DB = "log.db"
+CONTEXT_DB = "context.db"               # in the agent layer's folder
+
+
+def log_db(home: str, group: Optional[str] = None) -> str:
+    """The log, every group's events: <home>/log.db (`group`: any; one file since step 21's home move)."""
+    return os.path.join(home, LOG_DB)
+
+
+def context_db(home: str) -> str:
+    """The context side's database: <home>/agents/context.db."""
+    return os.path.join(home, AGENT_FOLDER, CONTEXT_DB)
 
 
 def is_copy(home: Optional[str]) -> bool:
@@ -124,8 +201,6 @@ def galaxia_home(env: Optional[Mapping[str, str]] = None) -> str:
     env = os.environ if env is None else env
     if env.get("GALAXIA_HOME"):
         return os.path.abspath(os.path.expanduser(env["GALAXIA_HOME"]))
-    if env.get("AG_HOME"):
-        return os.path.dirname(os.path.abspath(os.path.expanduser(env["AG_HOME"])))
     return os.path.abspath(os.path.expanduser("~/.galaxia"))
 
 
@@ -133,76 +208,72 @@ def logs(home: str) -> str:
     return os.path.join(home, "logs")
 
 
-# ---------------------------------------------------------------- the agent layer's, in the home (were its store's
-# home.py and own.py: step 20c)
+# ---------------------------------------------------------------- the agent layer's, in the home
 #
-# Where the agent layer reads from: ag's home, as ag lays it out. It is Galaxia's: <galaxia home>/ag (HOME), in
-# Galaxia's own home (GALAXIA: GALAXIA_HOME, else ~/.galaxia, or the one `point_at` was given) -- never AG_HOME's nor
-# ~/.ag, which are the user's own ag's. Every agent Galaxia starts runs ag with it as its AG_HOME:
-#
-#     gatherers/<group>/context.db      the group's database (read-only)
-#     gatherers/<group>/gatherer.toml   its config: the policy
-#     context.db                           the home's one database, once `ag home merge` made it: every group's
-#                                          (`merged`), a gatherer then the group of its channels (placement.py's `members`)
-#     logs/llm/*.json                      the context model calls, one file each
-#     hook_server/<port>.json              each hook server ag started: pid, port, upstream
-#
-# (what Galaxia keeps itself is beside ag's home, in Galaxia's: application_layer/server/galaxia_home.py) and, of each
-# read, the harness's process that made the call (`_reads.pid`, `pid_started`: the boot's id and the process's start in
-# clock ticks, as /proc gives them), which galaxia/utils/processes/recorded.py's `alive` tells still runs or not.
-#
+# Where the agent layer reads from and keeps what it does: Galaxia's own home (GALAXIA: GALAXIA_HOME, else ~/.galaxia,
+# or the one `point_at` was given) -- its settings (config.toml, groups/<group>.toml, plugins/), the log (log.db), its
+# own folder (agents/). HOME is the same folder: the context side's home, which was ag's (<home>/ag) until step 21.
 # GALAXIA and HOME are module attributes, so a test (or `--home`) can point them elsewhere: `point_at`.
-
-
+#
+# Of each read, the harness's process that made the call (`_reads.pid`, `pid_started`: the boot's id and the process's
+# start in clock ticks, as /proc gives them), which galaxia/utils/processes/recorded.py's `alive` tells still runs or not.
 
 ENV = "GALAXIA_HOME"                    # Galaxia's home, when it is not ~/.galaxia
 DEFAULT = "~/.galaxia"
-AG = "ag"                               # ag's home: this folder of Galaxia's
+GROUPS = "groups"
 GALAXIA = os.path.abspath(os.path.expanduser(os.environ.get(ENV) or DEFAULT))
-HOME = os.path.join(GALAXIA, AG)
+HOME = GALAXIA
 
 
 def point_at(galaxia: str) -> str:
-    """Galaxia's home `galaxia` kept to from now on in this process, and so ag's in it -> the Galaxia home before."""
+    """Galaxia's home `galaxia` kept to from now on in this process -> the Galaxia home before."""
     global GALAXIA, HOME
     before = GALAXIA
-    GALAXIA = os.path.abspath(os.path.expanduser(galaxia))
-    HOME = os.path.join(GALAXIA, AG)
+    GALAXIA = HOME = os.path.abspath(os.path.expanduser(galaxia))
     return before
 
 
 def galaxia() -> str:
-    """Galaxia's home, as the one ag's home (HOME) is in: what the log's writer is given (a test may point HOME alone
-    elsewhere)."""
-    return os.path.dirname(HOME)
+    """Galaxia's home, as HOME names it (a test may point HOME alone elsewhere)."""
+    return HOME
 
 
 def groups_dir() -> str:
-    return os.path.join(HOME, "gatherers")
+    return os.path.join(HOME, GROUPS)
+
+
+def group_key(group: str) -> str:
+    """A group's name as its file is named: unsafe characters `_`, none "unknown"."""
+    key = _UNSAFE.sub("_", (group or "").strip())
+    return "unknown" if key in ("", ".", "..") else key
 
 
 def group_dir(group: str) -> str:
-    """The gatherer's directory: unsafe characters in its name become `_`, as ag names it."""
-    key = _UNSAFE.sub("_", (group or "").strip())
-    return os.path.join(groups_dir(), "unknown" if key in ("", ".", "..") else key)
+    """The group's settings file without its `.toml`: groups/<key> (the settings package adds it)."""
+    return os.path.join(groups_dir(), group_key(group))
+
+
+def group_file(group: str) -> str:
+    return group_dir(group) + ".toml"
 
 
 def home_db() -> str:
-    """The home's one database, as ag names it (its paths.home_db)."""
-    return os.path.join(HOME, "context.db")
+    """The log: every group's events (log_db)."""
+    return log_db(HOME)
 
 
 def merged() -> bool:
-    """Whether every gatherer's work is in the home's one database (ag's paths.merged)."""
-    return os.path.isfile(home_db())
+    """Whether every group's events are in the home's one database: always, since step 21's home move."""
+    return True
 
 
 def db_path(group: str) -> str:
-    return home_db() if merged() else os.path.join(group_dir(group), "context.db")
+    """The database a group's events are in: the log."""
+    return home_db()
 
 
 def llm_log_dir() -> str:
-    return os.path.join(HOME, "logs", "llm")
+    return os.path.join(agent_folder(HOME), AGENT_LOGS, "llm")
 
 
 def runs_under(pid, root) -> bool:
@@ -225,9 +296,9 @@ def runs_under(pid, root) -> bool:
 
 
 def hook_servers() -> List[dict]:
-    """The hook servers ag started that are still running: {port, pid, upstream}. Their records
+    """The hook servers that are still running: {port, pid, upstream}. Their records
     are only read: a dead one's is left for ag to remove."""
-    d = os.path.join(HOME, "hook_server")
+    d = hook_records(HOME)
     found = []
     for name in sorted(os.listdir(d)) if os.path.isdir(d) else []:
         if not name.endswith(".json"):
@@ -244,23 +315,25 @@ def hook_servers() -> List[dict]:
 
 # ---- the agent layer's own folder
 #
-# The agent layer's own folder of Galaxia's home, <galaxia home>/agent_layer/ (DESIGN.md, "The end", step 13):
+# The agent layer's own folder of Galaxia's home, <galaxia home>/agents/:
 #
-#     agent.db             its database (the store's db.py): the sessions it started, folders, watches, the state follower's
+#     agents.db            its database (the store's db.py): the agents it started, watches, the state follower's
 #                          snapshot, ... -- each table declared by the module that keeps it
-#     gatherer_agent.md    the home's own instructions for a coordinator agent, where the reader wrote some
+#     context.db           the context side's database: the read log, made items, preambles, the policy's own tables
+#                          (the context server writes it, with log.db attached: galaxia/agents/context/store/)
+#     coordinator.md       the home's own instructions for a coordinator agent, where the reader wrote some
 #                          (galaxia/agents/coordination/scopes.py's `instructions`)
-#     logs/<session>.log   what each session's process printed (galaxia/agents/runtime/sessions.py's `log_path`)
-#     bin/ag               ag as the agent layer runs it, first on each agent's PATH (galaxia/agents/runtime/launch.py's
-#                          `ag_folder`)
+#     logs/                what each agent's process printed (<agent>.log), and the context side's logs: each group's
+#                          worker (groups/<group>/), the hook servers', the context model's calls (llm/)
+#     bin/galaxia          the `galaxia` command as the agent layer runs it, first on each agent's PATH
+#                          (galaxia/agents/runtime/launch.py)
 #
 # The rest of Galaxia's home is the application's (its server's galaxia_home.py), which never opens this folder: it
-# reaches the agent layer through AgentAPI alone (tests/test_layers.py) -- and ag's, <galaxia home>/ag/ (above), whose
-# files the agent layer reads and ag writes.
+# reaches the agent layer through AgentAPI alone (tests/test_layers.py).
 
-AGENT_FOLDER = "agent_layer"            # the agent layer's own folder of Galaxia's home
-AGENT_DATABASE = "agent.db"
-COORDINATOR_INSTRUCTIONS = "gatherer_agent.md"
+AGENT_FOLDER = "agents"                 # the agent layer's own folder of Galaxia's home
+AGENT_DATABASE = "agents.db"
+COORDINATOR_INSTRUCTIONS = "coordinator.md"
 AGENT_LOGS = "logs"
 AGENT_BIN = "bin"
 
@@ -276,6 +349,11 @@ def agent_database() -> str:
 
 def coordinator_instructions_file() -> str:
     return os.path.join(agent_folder(), COORDINATOR_INSTRUCTIONS)
+
+
+def agent_logs() -> str:
+    """The agent layer's logs: <home>/agents/logs."""
+    return os.path.join(agent_folder(), AGENT_LOGS)
 
 
 def agent_log_file(session_id: str) -> str:

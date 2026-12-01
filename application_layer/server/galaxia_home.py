@@ -1,36 +1,31 @@
-"""Galaxia's home, and what the platform keeps in it (DESIGN.md, "The end": step 13, and Galaxia's own home). Galaxia's
-home is its own, apart from the user's own ag and anything else of theirs: GALAXIA_HOME, else ~/.galaxia, or the one
-`galaxia --home DIR` names (galaxia.agents.api.where). AG_HOME and ~/.ag are never read. Laid out:
+"""Galaxia's home, and what the platform keeps in it (DESIGN.md, "The end": step 13, and Galaxia's own home; step 21's
+layout, "Steps 16-21", 3.8). Galaxia's home is its own, apart from the user's own ag and anything else of theirs:
+GALAXIA_HOME, else ~/.galaxia, or the one `galaxia --home DIR` names (galaxia.agents.api.where). Laid out:
 
-    ag/                   ag's home (where.ag_home()): AG_HOME of every agent Galaxia starts and of the platform's
-                          own processes -- the groups' databases, config.toml, listeners/, hook_server/, logs/,
-                          readers/ -- ag's alone, which the agent layer reads and the application reaches through
-                          AgentAPI; and platform.json, where this platform listens as ag reads it outside an agent
-                          (ag's platform.py: written as the platform starts, removed as it stops; where.serving)
+    config.toml, groups/, plugins/, log.db, agents/
+                          the agent layer's and core's (galaxia/core/home.py): its settings, the log, its own folder --
+                          which the application reaches through AgentAPI alone
     galaxia.db            the reader's records of groups and agents: saved, seen, avatars, tasks, hiding, titles
                           (store.py)
     app_settings.json     what the reader chose for each app on the Apps page (app_settings.py)
     app_schedules.json    the apps' schedules: when each last ran, what waits (app_schedules.py)
     app_ports.json        each app's panel's port (app_ports.py)
-    desktop-token         the desktop app's link's secret (desktop.py; frontend/desktop/src/browsers.ts reads it)
     uploads/*             images pasted or dropped into a message box, named in the message by path (`save_upload`)
-    address.json          where the platform that last started on this home listens: {url, pid, host, cwd} -- what
-                          `galaxia stop`, `restart` and `status` find it by (restart.py)
-    logs/                 restart.log (`galaxia restart`'s), desktop.log (a platform the desktop app started),
-                          agent-daemon.log (the home's agent daemon's)
+    logs/                 restart.log (`galaxia restart`'s), desktop.log (a platform the desktop app started), and core's
+                          processes' logs (the supervisor's, the services', the platform's)
     test_schedules.json   the apps' schedules as a test looks at them (api/test_control.py)
     apps/                 the apps installed (application_layer/installer: finding.py's `apps_dir`), each <name>/ with
                           its data folder (data/), its process's log, its own Python environment
     first_run.json        the home's first run (application_layer/installer/first_run.py)
-    agent_layer/          the agent layer's own: agent.db, gatherer_agent.md, its sessions' logs, bin/ag (the ag its
-                          agents run: galaxia/core/home.py) -- which the application never opens
-    agent.sock, agent-daemon.lock, agent-daemon.pid
-                          the home's agent daemon (galaxia/agents/api/wire.py's `paths`: the socket of a home at a
-                          path too long for one is in the temporary folder)
+    run/                  what a running home has (core's): the services' sockets, and the platform's --
+      address.json        where the platform serving the home listens: {url, pid, host, cwd} -- what `galaxia stop`,
+                          `restart` and `status` find it by (restart.py), and `galaxia actors`, `apps`, `tasks`,
+                          `groups` and agapps outside an agent (written as it starts, removed as it stops)
+      desktop-token       the desktop app's link's secret (desktop.py; frontend/desktop/src/browsers.ts reads it)
     desktop/              the desktop app's profile (frontend/desktop/src/profile.ts)
 
-What the application needs of the agent layer's side of the home -- ag's files, the agent layer's own folder -- comes
-through AgentAPI, never from its files. The agents Galaxia runs are told its address (AG_PLATFORM)."""
+What the application needs of the agent layer's side of the home comes through AgentAPI, never from its files. The
+agents Galaxia runs are told its address (GALAXIA_PLATFORM)."""
 
 import base64
 import json
@@ -73,11 +68,11 @@ def ports_file() -> str:
 
 
 def token_file() -> str:
-    return os.path.join(home(), TOKEN)
+    return os.path.join(home(), "run", TOKEN)
 
 
 def address_file() -> str:
-    return os.path.join(home(), ADDRESS)
+    return os.path.join(home(), "run", ADDRESS)
 
 
 def logs_folder() -> str:

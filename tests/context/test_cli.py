@@ -205,7 +205,7 @@ class Harnesses(WithPlugins):
                                      "echo")[0], 1)
         main.prepare_group("z", "proactive_context_manager", [],
                            none=True)                           # what a real run does first
-        self.assertIn("pollers = []", open(os.path.join(self.home, "gatherers", "z", "gatherer.toml")).read())
+        self.assertIn("pollers = []", open(os.path.join(self.home, "groups", "z" + ".toml")).read())
         main.prepare_group("z", "proactive_context_manager", [],
                            none=True)                           # the same again: fine
         with self.assertRaisesRegex(main.AgError, "exists with pollers -"):
@@ -225,7 +225,7 @@ class Harnesses(WithPlugins):
     def test_the_home_s_gatherer_commands_at_the_top(self):
         # the home runs as its own process, on the terminal: what it made and its exit codes show it ran
         self.assertEqual(self.run_ag("new", "made", "--no-pollers")[0], 0)      # ag home new
-        self.assertTrue(os.path.exists(os.path.join(self.home, "gatherers", "made", "gatherer.toml")))
+        self.assertTrue(os.path.exists(os.path.join(self.home, "groups", "made" + ".toml")))
         self.assertEqual(self.run_ag("new", "made")[0], 1)                       # exists, as ag home new says
         self.assertEqual((self.run_ag("gatherers")[0], self.run_ag("show", "made")[0]), (0, 0))
         self.assertIn("made", main.home_cli(["gatherers"], capture=True).stdout)
@@ -276,14 +276,14 @@ class Harnesses(WithPlugins):
                       "which does not exist", err)
 
     def test_a_stand_in_set_as_before_launches_nothing(self):
-        """AG_COMMAND stood a stand-in in every harness's place before step 17 (a dry run on a copied home): no longer
+        """GALAXIA_COMMAND stood a stand-in in every harness's place before step 17 (a dry run on a copied home): no longer
         read, and where it is set without the stub, nothing is launched at all -- never the real harness."""
         self.add_harness("echo")
-        with mock.patch.dict(os.environ, {"AG_COMMAND": "sleep 600"}):
+        with mock.patch.dict(os.environ, {"GALAXIA_COMMAND": "sleep 600"}):
             os.environ.pop("GALAXIA_STUB_HARNESS", None)
             code, out, err = self.run_ag("--dry-run", "echo", "hi")
             self.assertEqual((code, out), (1, ""))
-            self.assertIn("AG_COMMAND is set, which no longer stands a stand-in", err)
+            self.assertIn("GALAXIA_COMMAND is set, which no longer stands a stand-in", err)
             from echo_harness import Echo
             self.assertEqual(Echo.launched, [])
             with mock.patch.dict(os.environ, {"GALAXIA_STUB_HARNESS": "1"}):
@@ -389,12 +389,12 @@ class DefaultGatherer(Home):
 
 class GathererFromTheShell(Home):
     def test_ag_gatherer_is_not_read_or_passed_on(self):
-        with mock.patch.dict(os.environ, {"AG_GATHERER": "stale"}):
+        with mock.patch.dict(os.environ, {"GALAXIA_GROUP": "stale"}):
             code, out, err = self.run_ag("--dry-run", "pi", "-p", "hi")
         self.assertEqual(code, 0, err)
         self.assertNotIn("stale", out)
-        self.assertIn("AG_GATHERER is ignored", err)
-        self.assertNotIn("AG_GATHERER", launching.launch("pi", Run([], [], {"AG_GATHERER": "x"}, None, self.tmp,
+        self.assertIn("GALAXIA_GROUP is ignored", err)
+        self.assertNotIn("GALAXIA_GROUP", launching.launch("pi", Run([], [], {"GALAXIA_GROUP": "x"}, None, self.tmp,
                                                                   dry_run=True), config.home()).env)
 
 
@@ -552,7 +552,7 @@ class RewrittenConfigTest(Home):
                 out = launching.launch(name, run, config.home())
                 self.assertEqual(out.argv[:len(command)], command, name)
                 if not harnesses.get(name).hook:                       # its adaptor loaded inside it, as named
-                    self.assertEqual(out.env["AG_ADAPTOR"], launching.resolve_adaptor(harnesses.get(name).adaptor), name)
+                    self.assertEqual(out.env["GALAXIA_ADAPTOR"], launching.resolve_adaptor(harnesses.get(name).adaptor), name)
         self.assertEqual(started, [(harnesses.get(h).hook, upstream, port, harnesses.get(h).adaptor)    # in its hook
                                    for h, upstream, port in (("claude", "https://api.anthropic.com", 4113),
                                                              ("codex", "https://api.openai.com", 4013),
@@ -565,7 +565,7 @@ class CodexSdk(Home):
         import importlib.util
         if importlib.util.find_spec("openai_codex") is not None:
             self.skipTest("the Codex SDK is installed here")
-        with mock.patch.dict(os.environ, {"AG_LLM_MODEL": "codex/gpt-6-sol"}):
+        with mock.patch.dict(os.environ, {"GALAXIA_LLM_MODEL": "codex/gpt-6-sol"}):
             code, out, err = self.run_ag("--dry-run", "pi")
         self.assertEqual((code, out), (1, ""))
         self.assertIn("pip install openai-codex", err)

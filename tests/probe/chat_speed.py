@@ -39,11 +39,11 @@ OUT = os.path.abspath(sys.argv[1])
 PATHS = [W, os.path.join(W, "application_layer/interface"), os.path.join(W, "application_layer/sdk")]
 sys.path[:0] = PATHS
 os.environ["PYTHONPATH"] = os.pathsep.join(PATHS)          # the server's, its daemon's, the stand-in's ag: this checkout's
-os.environ.pop("AG_PLATFORM", None)
-os.environ.pop("AG_ACTOR", None)
+os.environ.pop("GALAXIA_PLATFORM", None)
+os.environ.pop("GALAXIA_AGENT", None)
 tmp = tempfile.mkdtemp(prefix="gx-chat-")                  # (short: the daemon's socket is in the home)
 os.environ["GALAXIA_HOME"] = os.path.join(tmp, "home")     # Galaxia's home, ag's in its ag/
-os.environ["AG_HOME"] = os.path.join(tmp, "home", "ag")
+os.environ["GALAXIA_HOME"] = os.path.join(tmp, "home")
 os.environ["GALAXIA_STUB_HARNESS"] = f"{sys.executable} {os.path.join(HERE, 'terminal_speed_ag.py')}"
 os.environ["CLAUDE_CONFIG_DIR"] = os.path.join(tmp, "claude")
 os.environ["PROBE_GOT"] = os.path.join(tmp, "got.jsonl")

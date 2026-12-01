@@ -87,5 +87,5 @@ export const useSettings = create<SettingsState>()((set, getState) => ({
   },
 }));
 
-/** Whether no model is set, in the file or for this platform (AG_LLM_MODEL): every Gatherer call fails until one is. */
-export const unset = (s: Settings | null) => !!s && !s.llm.model && !(s.env || {}).AG_LLM_MODEL;
+/** Whether no model is set, in the file or for this platform (GALAXIA_LLM_MODEL): every Gatherer call fails until one is. */
+export const unset = (s: Settings | null) => !!s && !s.llm.model && !(s.env || {}).GALAXIA_LLM_MODEL;

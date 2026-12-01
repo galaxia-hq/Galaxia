@@ -71,7 +71,7 @@ KINDS = ("txt", "cwd")                  # its instructions, its directory
 
 
 def path(home: str, run: str, kind: str = "txt") -> str:
-    return os.path.join(home, "runs", "antigravity", f"{run}.{kind}")
+    return os.path.join(home, "run", "runs", "antigravity", f"{run}.{kind}")
 
 
 def keep(home: str, run: str, text: Optional[str], kind: str = "txt") -> None:

@@ -35,8 +35,8 @@ class ProxyTest(unittest.IsolatedAsyncioTestCase):
 
     async def asyncSetUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = os.environ.get("AG_HOME")
-        os.environ["AG_HOME"] = self.home = os.path.join(self.tmp.name, "ag")
+        self.saved = os.environ.get("GALAXIA_HOME")
+        os.environ["GALAXIA_HOME"] = self.home = os.path.join(self.tmp.name, "ag")
 
         async def upstream(request):
             await request.read()
@@ -61,14 +61,14 @@ class ProxyTest(unittest.IsolatedAsyncioTestCase):
             await client.close()
         await self.upstream.close()
         if self.saved is None:
-            os.environ.pop("AG_HOME", None)
+            os.environ.pop("GALAXIA_HOME", None)
         else:
-            os.environ["AG_HOME"] = self.saved
+            os.environ["GALAXIA_HOME"] = self.saved
         self.tmp.cleanup()
 
     def failures(self):
         """Each call_failed recorded: (its read, the status, why), in order -- each on the read it was for."""
-        conn = sqlite3.connect(os.path.join(self.home, "gatherers", "t1", "context.db"))
+        conn = sqlite3.connect(os.path.join(self.home, "log.db"))
         try:
             rows = conn.execute("SELECT e.p_read_id, e.payload_json FROM events e JOIN event_types t USING (event_type_id) "
                                 "WHERE t.name = 'call_failed' ORDER BY e.row_id").fetchall()

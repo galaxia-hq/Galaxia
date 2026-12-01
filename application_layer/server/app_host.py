@@ -9,7 +9,7 @@ app: what it knows of one is its manifest.
                     against the app's manifest
     Bound           the Host (app_backend.py's) an app's backend is given: the same operations, for its own instances only
 
-Where apps are found is the installer's `finding` (AG_APPS_PATH, <home>/apps/), as the agent layer finds their context
+Where apps are found is the installer's `finding` (GALAXIA_APPS_PATH, <home>/apps/), as the agent layer finds their context
 sources. An app
 whose manifest can't be read is `broken`, with why, and nothing else. What the host keeps of an app is in its folder of
 the home, <home>/apps/<name>/ (finding's `apps_dir`): its data folder (data/: installing.py's `data_folder`,

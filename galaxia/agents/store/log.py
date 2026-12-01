@@ -66,7 +66,9 @@ def channels_kept(conn: sqlite3.Connection) -> bool:
 
 
 def tables(conn: sqlite3.Connection) -> Set[str]:
-    return {str(r[0]) for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    """The tables of the log and of the context side's database attached to it (core's query library's `tables`)."""
+    from galaxia.core.log import query
+    return {str(t) for t in query.tables(conn)}
 
 
 def seconds(value: Any) -> Optional[float]:

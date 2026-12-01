@@ -50,7 +50,7 @@ FAKE_AG = textwrap.dedent("""
     sys.path.insert(0, %(root)r)
     from galaxia.agents.context.store import operations, paths, schema
     from galaxia.agents.context.interface import Event, EventType, Property
-    with paths.at(os.environ["AG_HOME"]):
+    with paths.at(os.environ["GALAXIA_HOME"]):
         conn = schema.connect(gatherer)
     call = {"kind": "turn", "harness": "codex", "run": str(os.getpid()), **({"session": thread} if thread != channel else {})}
     made = operations.register_type(conn, EventType("model_call", (Property("channel"), Property("cwd"))))
@@ -210,7 +210,7 @@ class OwnIdTest(CodexBase):
     """The harness's own id for a session (`own_id`): what it is resumed, renamed and found by in codex's own records."""
 
     def calls(self, rows):
-        path = os.path.join(platform_home.HOME, "gatherers", "g", "context.db")
+        path = os.path.join(platform_home.HOME, "log.db")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         conn = sqlite3.connect(path)
         conn.executescript("CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT);"

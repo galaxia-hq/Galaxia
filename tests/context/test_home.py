@@ -2,7 +2,7 @@
 policies and pollers in config.toml, plugins, and each gatherer's config.
 
 Every test runs in a home of its own in a temporary directory; the real
-~/.ag is never touched."""
+~/.galaxia is never touched."""
 
 import os
 import sqlite3
@@ -46,14 +46,14 @@ class Everything(Policy):
 class HomeBase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.root = os.path.join(self.tmp.name, "ag")
-        self.saved = paths.TRACE_DIR, paths.AG_HOME
-        paths.AG_HOME, paths.TRACE_DIR = self.root, os.path.join(self.root, "gatherers")
+        self.root = self.tmp.name
+        self.saved = paths.TRACE_DIR, paths.HOME
+        paths.HOME, paths.TRACE_DIR = self.root, os.path.join(self.root, "groups")
         ag_home._HOMES.clear()
         self.h = Home(self.root)
 
     def tearDown(self):
-        paths.TRACE_DIR, paths.AG_HOME = self.saved
+        paths.TRACE_DIR, paths.HOME = self.saved
         ag_home._HOMES.clear()
         self.tmp.cleanup()
 
@@ -169,7 +169,7 @@ class RegistryTest(HomeBase):
 class GathererTest(HomeBase):
     def test_a_gatherer_config_is_made_from_the_defaults_the_first_time(self):
         cfg = self.h.group("demo")
-        self.assertEqual(cfg.path, os.path.join(self.root, "gatherers", "demo", "gatherer.toml"))
+        self.assertEqual(cfg.path, os.path.join(self.root, "groups", "demo.toml"))
         self.assertEqual((cfg.policy, cfg.pollers, cfg.options), ("proactive_context_manager", ["file_changes"], {}))
         with open(cfg.path, "a") as fh:
             fh.write("min_context_tokens = 7\n")                          # under [options]
@@ -234,7 +234,7 @@ class CliTest(HomeBase):
         out = StringIO()
         with redirect_stdout(out):
             self.assertEqual(cli(["gatherers"]), 0)
-        self.assertIn("no gatherers", out.getvalue())
+        self.assertIn("no groups", out.getvalue())
         with redirect_stdout(StringIO()):
             self.assertEqual(cli(["new", "quiet", "--policy", "proactive_context_manager", "--no-pollers"]), 0)
         busy = codex.CodexItems(self.h.manager("busy"))
@@ -246,25 +246,23 @@ class CliTest(HomeBase):
         with redirect_stdout(out):
             self.assertEqual(cli(["gatherers"]), 0)
         lines = out.getvalue().splitlines()
-        self.assertTrue(lines[1].lstrip().startswith("busy"))                 # the latest activity first
-        self.assertIn("3 events", lines[1])
-        self.assertIn("channel 2", lines[1])                                  # two threads
-        self.assertIn("quiet", lines[2])
+        self.assertEqual([l.split()[0] for l in lines[1:3]], ["busy", "quiet"])
         self.assertIn("proactive_context_manager", lines[2])
-        self.assertIn("no database yet", lines[2])
+        self.assertIn("3 events", lines[3])                                   # the home's one log: every group's
+        self.assertIn("channel 2", lines[3])                                  # two threads
 
 
 class LlmProblemTest(HomeBase):
     def test_a_codex_model_needs_the_codex_sdk(self):
         import importlib.util
         from unittest import mock
-        with mock.patch.dict(os.environ, {"AG_LLM_MODEL": "codex/gpt-6-sol"}):
+        with mock.patch.dict(os.environ, {"GALAXIA_LLM_MODEL": "codex/gpt-6-sol"}):
             with mock.patch.object(importlib.util, "find_spec", return_value=None):
                 self.assertIn("pip install openai-codex", self.h.llm_problem())
             with mock.patch.object(importlib.util, "find_spec", return_value=object()):
                 self.assertEqual(self.h.llm_problem(), "")
         for model in ("claude-code/sonnet", "gemini/gemini-3.8-flash", ""):
-            with mock.patch.dict(os.environ, {"AG_LLM_MODEL": model}):
+            with mock.patch.dict(os.environ, {"GALAXIA_LLM_MODEL": model}):
                 with mock.patch.object(importlib.util, "find_spec", return_value=None):
                     self.assertEqual(self.h.llm_problem(), "", model)
 

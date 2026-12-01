@@ -43,7 +43,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = paths.TRACE_DIR
-        paths.TRACE_DIR = os.path.join(self.tmp.name, "gatherers")
+        paths.TRACE_DIR = os.path.join(self.tmp.name, "groups")
         self.conn = schema.connect("g")
         schema.add_properties(self.conn, ["channel", "cwd"])
         if self.MOVED:

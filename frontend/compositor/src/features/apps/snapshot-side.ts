@@ -4,7 +4,7 @@
 // the kit's fake galaxia in it, fed the snapshot's home: @galaxia/kit/snapshot), its SNAPSHOT.side (the server's
 // page(snapshot)), and its list's frame is made of that, on this page's own origin (srcdoc), in the list's column as a
 // live page's Sidebar is (the layout's slots.ts). What a panel's kit would ask of the page by postMessage, its frame
-// asks here (AG_SNAPSHOT_HOST, on this window: SnapshotHost), answered as the page answers a panel's -- what the page
+// asks here (GALAXIA_SNAPSHOT_HOST, on this window: SnapshotHost), answered as the page answers a panel's -- what the page
 // shows (layout.watch), layout.show and close, notify.say (shell-calls.ts's), the theme, its shape (ui.mode, ui.set_mode:
 // the list folded to the rail, the layout's), the keys (ui.request_focus) -- and its popups (the hover card, a menu), each
 // a frame of the same build placed as a panel's popup is (popups.ts's placePopup), a port between the two, one at a time,
@@ -267,7 +267,7 @@ export function snapshotPanel(hooks: SnapshotHooks): {
     },
     key: (_w, k) => pageKey(k as unknown as Args),
   };
-  (window as unknown as { AG_SNAPSHOT_HOST: SnapshotHost }).AG_SNAPSHOT_HOST = host;
+  (window as unknown as { GALAXIA_SNAPSHOT_HOST: SnapshotHost }).GALAXIA_SNAPSHOT_HOST = host;
   frame.srcdoc = html;
   // a popup's frame kept waiting, once the panel's own has loaded (not its first draw's to wait on)
   frame.addEventListener("load", () => setTimeout(() => readyFrame(html), 100), { once: true });

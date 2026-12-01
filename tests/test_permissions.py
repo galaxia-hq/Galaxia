@@ -489,8 +489,8 @@ class EndpointTest(SessionsBase):
         self.post({"session_id": sid, "cols": 100, "rows": 30}, "/api/terminal")
         self.until(lambda: os.path.exists(self.log) and self.logged())
         time.sleep(0.3)
-        os.makedirs(os.path.join(platform_home.HOME, "gatherers", "g"), exist_ok=True)
-        conn = sqlite3.connect(os.path.join(platform_home.HOME, "gatherers", "g", "context.db"))
+        os.makedirs(os.path.join(platform_home.HOME, "groups", "g"), exist_ok=True)
+        conn = sqlite3.connect(os.path.join(platform_home.HOME, "log.db"))
         conn.executescript("""CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
             CREATE TABLE events (row_id INTEGER PRIMARY KEY, inserted_at TEXT NOT NULL, event_id TEXT, event_type_id INTEGER NOT NULL,
               payload_json TEXT NOT NULL, tokens INTEGER NOT NULL, text TEXT, counted INTEGER, p_channel, p_answer_id);""")

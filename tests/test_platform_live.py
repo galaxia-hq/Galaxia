@@ -22,6 +22,7 @@ from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
 from galaxia.agents.view import home as view_home
 from galaxia.agents.view import home_index  # noqa: E402
 from galaxia.agents.view import feed  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.utils.processes import recorded  # noqa: E402
 from channels import ch  # noqa: E402
 from scripted import user  # noqa: E402
@@ -136,24 +137,36 @@ class HubTest(unittest.TestCase):
         self.assertEqual(told[1:], [("my_gatherer", None), ("h", None)])
 
 
-class ListenerTest(HomeBase):
-    def test_ag_s_notifications_ring_the_hub_and_its_socket_goes_with_it(self):
+class ContextFeedTest(HomeBase):
+    def test_the_context_side_s_changes_reach_the_hub_through_the_context_server(self):
+        """The context side's feed (galaxia/agents/context/feed.py): a change told to the home's context server, which
+        tells its followers -- the agent service's ContextFollower rings the hub. In place of ag's doorbell (step 21)."""
+        import subprocess
+        from galaxia.agents.context import feed as context_feed
+        repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        proc = subprocess.Popen([sys.executable, "-P", "-m", "galaxia.agents.context.server", "--home", self.tmp.name],
+                                cwd=repo, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                env={**os.environ, "PYTHONPATH": repo})
+        self.addCleanup(lambda: (proc.terminate(), proc.wait(10)))
+        path = platform_home.context_socket(self.tmp.name)
+        end = time.time() + 10
+        while not os.path.exists(path) and time.time() < end:
+            time.sleep(0.05)
         hub = feed.Hub()
-        listener = feed.Listener(hub)
-        self.addCleanup(listener.close)
-        self.assertTrue(listener.ok)
-        self.assertTrue(os.path.exists(listener.path))
+        follower = feed.ContextFollower(hub)
+        self.addCleanup(follower.close)
         w = hub.watch("g", "c1")
         w.take()
-        codex_items.CodexItems(self.m).insert("g", user("one more", 91), channel_id="c1")   # ag notifies
-        self.assertTrue(w.wake.wait(2))
+        end = time.time() + 10
+        while not w.wake.is_set() and time.time() < end:      # (the follower connects on its own thread)
+            context_feed.changed("g", "read", {"channel": "c1"}, 7, home=self.tmp.name)
+            w.wake.wait(0.2)
         self.assertEqual(w.take()[:2], (True, True))
-        listener.close()
-        self.assertFalse(os.path.exists(listener.path))
+        self.assertFalse(context_feed.changed("g", "read", home=os.path.join(self.tmp.name, "none")))   # no server: told none
 
 
 class FallbackTest(HomeBase):
-    def test_a_write_with_no_notification_is_found_by_the_files(self):
+    def test_a_call_logged_with_no_notification_is_found_by_its_folder(self):
         hub = feed.Hub()
         fallback = feed.Fallback(hub, seconds=3600)            # checked by hand
         self.addCleanup(fallback.close)
@@ -161,13 +174,9 @@ class FallbackTest(HomeBase):
         w.take()
         fallback.check()
         self.assertEqual(w.take()[:2], (False, False))         # nothing changed
-        self.m._conn("g").execute("UPDATE events SET tokens = tokens + 1 WHERE row_id = 1")
-        self.m._conn("g").commit()
+        os.makedirs(platform_home.llm_log_dir(), exist_ok=True)   # the call log
         fallback.check()
-        self.assertEqual(w.take()[:2], (True, True))
-        os.makedirs(os.path.join(self.ag_home, "logs", "llm"), exist_ok=True)   # the call log
-        fallback.check()
-        self.assertEqual(w.take()[:2], (True, True))
+        self.assertEqual(w.take()[:1], (True,))
 
 
 class KeptTest(HomeBase):
@@ -536,31 +545,6 @@ class StreamTest(HomeBase):
             httpd.hub.ring("g", "c1")
             time.sleep(0.1)
         self.assertEqual(len(httpd.hub.watches), 0)
-
-    def test_a_platform_killed_or_hung_up_on_removes_its_socket(self):
-        import signal
-        import subprocess
-        folder = os.path.join(self.ag_home, "listeners")
-        repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        for sig in (signal.SIGTERM, signal.SIGHUP):
-            proc = subprocess.Popen([sys.executable, "-m", "application_layer.server", "--home", self.tmp.name, "--port", "0"],
-                                    cwd=repo, stderr=subprocess.PIPE, text=True,
-                                    env={**os.environ, "GALAXIA_AGENT_API": "in-process",   # its own socket only;
-                                         "GALAXIA_APPS_INDEX": ""})                     # no first run's installs
-            self.assertIn("live from ag's notifications", proc.stderr.readline())    # up, its socket bound
-            self.assertEqual(len(os.listdir(folder)), 1)
-            proc.send_signal(sig)
-            self.assertEqual(proc.wait(10), 0, sig)
-            proc.stderr.close()
-            self.assertEqual(os.listdir(folder), [], sig)
-
-    @socket_mode.in_process("ag's listener (the agent side's), its socket")
-    def test_closing_the_server_removes_its_socket(self):
-        httpd = server.serve("127.0.0.1", 0)
-        path = agent_parts(httpd.agent_api).listener.path
-        self.assertTrue(os.path.exists(path))
-        httpd.server_close()
-        self.assertFalse(os.path.exists(path))
 
 
 if __name__ == "__main__":

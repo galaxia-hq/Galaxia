@@ -55,7 +55,7 @@ Three levels, from the fastest:
   `python -m galaxia_app.conformance --app . -- python -m notepad.backend`.
 
 - **Against a real platform.** `HomeBase` gives each test a home of its own, removed after -- a Galaxia home,
-  `self.home`, with ag's in it, `self.ag_home` (its `ag/`), GALAXIA_HOME and AG_HOME the test's while it runs -- with
+  `self.home`, with ag's in it, `self.ag_home` (its `ag/`), GALAXIA_HOME and GALAXIA_HOME the test's while it runs -- with
   group `g`, a Codex actor `c1` and a Claude Code actor `c2`, its model's CLIs a name on no PATH (home.py's `NO_MODEL_CLI`: what the Gatherer's
   model would do -- History's task builds, records -- fails at once, as on a machine with neither CLI; never the
   user's own `claude` or `codex`). `Platform(apps=[...])` starts a platform on it, a process of its own, with the
@@ -119,7 +119,7 @@ Three levels, from the fastest:
   a stream of what its backend tells its panels; `p.handle(name, fn)` answers the platform's calls of a handler,
   `p.asked("settings_changed")` gives the next one's args, `p.id` and `p.headers` are what its requests carry; and
   `Panel.page(d)`, the page's own connection, the compositor's, as the page's `galaxia` calls the system tier),
-  `installed(folders)` (an `AG_APPS_PATH` for them), `write_app` and `until`.
+  `installed(folders)` (an `GALAXIA_APPS_PATH` for them), `write_app` and `until`.
 
   Before 2026-11-25 the platform ran in the test's process, and `d.host` was its apps' host. It is gone; each of its
   calls has its way in above: `host.call` -> `d.tool`; `host.attach` -> `d.in_task`; `host.agents_of`,
@@ -139,7 +139,7 @@ The harness starts the server under test as `GALAXIA_TEST_SERVER` says (shell wo
 
 It waits for the server to write its address (`http://127.0.0.1:<port>`) to the ready file, and stops it by closing its
 standard input (it stops as a SIGTERM stops it: its apps' processes stopped, then it ends), killing it after 30 s. Its
-environment is the test's: `GALAXIA_HOME` and `AG_HOME` (the test's homes), `AG_APPS_PATH` (the apps installed),
+environment is the test's: `GALAXIA_HOME` and `GALAXIA_HOME` (the test's homes), `GALAXIA_APPS_PATH` (the apps installed),
 `GALAXIA_APPS_INDEX` (empty: no index).
 The browser tests' `serve` starts it the same way, with `--port N --clock-behind S --watch-stdin`.
 

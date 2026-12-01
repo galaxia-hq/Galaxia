@@ -312,8 +312,9 @@ class StatusBase(RolloutBase):
         self.addCleanup(self.tmp_home.cleanup)
         self.saved = platform_home.point_at(self.tmp_home.name)
         self.addCleanup(platform_home.point_at, self.saved)
-        os.makedirs(os.path.join(platform_home.HOME, "gatherers", "g"))
-        self.conn = self.db = gatherer_db(os.path.join(platform_home.HOME, "gatherers", "g", "context.db"))
+        os.makedirs(os.path.join(platform_home.HOME, "groups"))
+        open(os.path.join(platform_home.HOME, "groups", "g.toml"), "w").close()
+        self.conn = self.db = gatherer_db(os.path.join(platform_home.HOME, "log.db"))
         self.addCleanup(self.conn.close)
         super().setUp()
         called(self.conn, THREAD, at=time.time() - 121)
@@ -495,7 +496,7 @@ class SendTest(SessionsBase, RolloutBase):
         return [x["typed"] for x in self.logged() if "typed" in x]
 
     def gatherer(self, sid, answer):
-        conn = gatherer_db(os.path.join(platform_home.HOME, "gatherers", "g", "context.db"))
+        conn = gatherer_db(os.path.join(platform_home.HOME, "log.db"))
         called(conn, sid)
         put(conn, sid, "user_message", {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "hi"}]})
         pending(conn, sid, *answer)

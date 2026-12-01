@@ -60,7 +60,7 @@ export function declarations(adaptor: Adaptor<unknown>): { name: string; outputs
 
 /**
  * An adaptor from its class's "path/to/adaptor.ts:ExportName" (the path absolute,
- * or relative to the working directory) -- how ag names one (AG_ADAPTOR).
+ * or relative to the working directory) -- how ag names one (GALAXIA_ADAPTOR).
  */
 export async function loadAdaptor<M>(spec: string): Promise<Adaptor<M>> {
 	const at = spec.lastIndexOf(":");

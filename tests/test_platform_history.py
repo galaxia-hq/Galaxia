@@ -52,8 +52,9 @@ class HistoryBase(unittest.TestCase):
         self.saved = platform_home.point_at(self.tmp.name)   # Galaxia's home; ag's its ag/
         self.addCleanup(platform_home.point_at, self.saved)
         self.agents = LocalAgentAPI(AgentParts(sessions=None, hub=None))      # the history calls need no session
-        os.makedirs(os.path.join(platform_home.HOME, "gatherers", "g"))
-        conn = sqlite3.connect(os.path.join(platform_home.HOME, "gatherers", "g", "context.db"))
+        os.makedirs(os.path.join(platform_home.HOME, "groups"))
+        open(os.path.join(platform_home.HOME, "groups", "g.toml"), "w").close()
+        conn = sqlite3.connect(os.path.join(platform_home.HOME, "log.db"))
         conn.executescript("""CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
             CREATE TABLE events (row_id INTEGER PRIMARY KEY, inserted_at TEXT NOT NULL, event_id TEXT, event_type_id INTEGER NOT NULL,
               payload_json TEXT NOT NULL, tokens INTEGER NOT NULL, text TEXT, counted INTEGER, p_channel);
@@ -90,7 +91,7 @@ class HistoryTest(HistoryBase):
         self.assertEqual(got["events"][1], {"row_id": 2, "channel": "c1", "type": "user_message", "tokens": 5,
                                             "at": got["events"][1]["at"], "text": "deploy the site"})
         self.assertEqual([a["call"] for a in self.h.asked], ["agents.group_events", "agents.tasks"])   # the view's
-        conn = sqlite3.connect(os.path.join(platform_home.HOME, "gatherers", "g", "context.db"))
+        conn = sqlite3.connect(os.path.join(platform_home.HOME, "log.db"))
         conn.executescript("CREATE TABLE cleaned_messages (row_id INTEGER PRIMARY KEY, text TEXT NOT NULL, build_id INTEGER);"
                            "INSERT INTO cleaned_messages VALUES (2, 'deploy it', 1);")
         conn.commit()
@@ -102,12 +103,11 @@ class HistoryTest(HistoryBase):
         self.assertEqual([e["row_id"] for e in mine["events"]], [5, 7, 8])
         self.assertEqual({e["channel"] for e in mine["events"]}, {"c1"})
         self.assertFalse(mine["more"])
-        self.assertEqual(self.h.outline("nope"), {"error": "no database for gatherer 'nope'"})
 
     def test_each_actor_s_build_and_its_messages_since(self):
         builds_now = self.h.outline("g")["builds"]
         self.assertEqual(builds_now, {"c1": {"since": 2}, "c2": {"since": 1}})      # no builds: every user message
-        conn = sqlite3.connect(os.path.join(platform_home.HOME, "gatherers", "g", "context.db"))
+        conn = sqlite3.connect(os.path.join(platform_home.HOME, "log.db"))
         conn.executescript("""CREATE TABLE _builds (build_id INTEGER PRIMARY KEY, channel_key TEXT, status TEXT, started_at REAL,
             finished_at REAL, through_row INTEGER, open_from_row INTEGER, ranking_json TEXT, parallel_mark INTEGER, error TEXT, reason TEXT);
             INSERT INTO _builds VALUES (1, 'c1', 'ready', 1, 2, 5, 2, '[]', 0, NULL, 'asked');

@@ -228,7 +228,7 @@ TOY = textwrap.dedent(r'''
                       "error": row()["last_error"]}
     s.close()
 
-    db = os.path.join(home.HOME, "gatherers", "g", "context.db")   # drawn: its events, as its hook would store them
+    db = os.path.join(home.HOME, "log.db")   # drawn: its events, as its hook would store them
     os.makedirs(os.path.dirname(db), exist_ok=True)
     conn = sqlite3.connect(db)
     conn.executescript("""CREATE TABLE IF NOT EXISTS event_types (event_type_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
@@ -272,7 +272,7 @@ class ToyHarnessTest(unittest.TestCase):
             for name, text in (("toy.py", TOY), ("toy_harness.py", TOY_HARNESS), ("fake_ag.py", FAKE_AG)):
                 with open(os.path.join(tmp, name), "w") as fh:
                     fh.write(text)
-            env = {k: v for k, v in os.environ.items() if k not in ("AG_ACTOR", "AG_PLATFORM", "ANTHROPIC_BASE_URL")}
+            env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_AGENT", "GALAXIA_PLATFORM", "ANTHROPIC_BASE_URL")}
             env.update({"TOY_TMP": tmp, "GALAXIA_HOME": tmp, "FAKE_AG_LOG": os.path.join(tmp, "fake.log"),
                         "GALAXIA_STUB_HARNESS": f"{sys.executable} {os.path.join(tmp, 'fake_ag.py')}"})
             got = subprocess.run([sys.executable, os.path.join(tmp, "toy.py"), ROOT], capture_output=True, text=True,

@@ -5,6 +5,7 @@ import io
 import json
 import os
 import sqlite3
+from joined import joined  # noqa: E402
 import sys
 import tempfile
 import unittest
@@ -40,14 +41,14 @@ def user(text, n):
 class HomeBase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = paths.TRACE_DIR, paths.AG_HOME
-        paths.AG_HOME = os.path.join(self.tmp.name, "ag")
-        paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
-        self.saved_home = platform_home.point_at(os.path.dirname(paths.AG_HOME))   # the platform reads the same home
+        self.saved = paths.TRACE_DIR, paths.HOME
+        paths.HOME = self.tmp.name
+        paths.TRACE_DIR = os.path.join(paths.HOME, "groups")
+        self.saved_home = platform_home.point_at(paths.HOME)   # the platform reads the same home
         ag_home._HOMES.clear()
 
     def tearDown(self):
-        paths.TRACE_DIR, paths.AG_HOME = self.saved
+        paths.TRACE_DIR, paths.HOME = self.saved
         platform_home.point_at(self.saved_home)
         ag_home._HOMES.clear()
         self.tmp.cleanup()
@@ -59,7 +60,7 @@ class HomeBase(unittest.TestCase):
         return sorted(answers, key=lambda a: a["id"])        # as asked: each comes out as it is ready
 
     def db(self, gatherer="s"):
-        conn = sqlite3.connect(paths.db_path(gatherer))
+        conn = joined(paths.db_path(gatherer))
         conn.row_factory = sqlite3.Row
         return conn
 

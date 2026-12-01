@@ -22,6 +22,7 @@ own) are ag's (galaxia/agents/context/store/schema.py), which makes them beside 
 """
 
 import json
+import re
 import sqlite3
 from typing import Dict, List, Tuple
 
@@ -149,8 +150,28 @@ class OutdatedDatabase(RuntimeError):
     by the identity its types now declare. It is not migrated; delete it, or load the gatherer again."""
 
 
+#: The name the log is attached under to a connection of another database's (the context side's, agents/context.db:
+#: galaxia/agents/context/store/schema.py), whose unqualified names then find its tables -- but what is made: the
+#: events side's tables and indexes are made in it by name (`where`).
+ATTACHED = "log"
+
+
+def where(conn: sqlite3.Connection) -> str:
+    """The schema of `conn` the log's tables are in: ATTACHED where the log is attached to it, else its main one."""
+    return ATTACHED if any(row[1] == ATTACHED for row in conn.execute("PRAGMA database_list")) else "main"
+
+
 def _file(conn: sqlite3.Connection) -> str:
-    return next((row[2] for row in conn.execute("PRAGMA database_list") if row[1] == "main"), "?")
+    w = where(conn)
+    return next((row[2] for row in conn.execute("PRAGMA database_list") if row[1] == w), "?")
+
+
+def _in(w: str, statement: str) -> str:
+    """A CREATE statement of SCHEMA made in schema `w` (its object named `w.name`)."""
+    if w == "main":
+        return statement
+    return re.sub(r"^(CREATE (?:UNIQUE )?(?:TABLE|INDEX) (?:IF NOT EXISTS )?)", rf"\g<1>{w}.", statement.lstrip(),
+                  flags=re.M)
 
 
 def add_column(conn: sqlite3.Connection, table: str, definition: str) -> None:
@@ -180,13 +201,14 @@ def create(conn: sqlite3.Connection) -> None:
     Raises:
         OutdatedDatabase: the file predates the events table.
     """
-    names = {n for (n,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    w = where(conn)
+    names = {n for (n,) in conn.execute(f"SELECT name FROM {w}.sqlite_master WHERE type = 'table'")}
     if "items" in names and "events" not in names:
         raise OutdatedDatabase(f"{_file(conn)}: written before the events table (it has `items`); "
                                "delete it or load the gatherer again")
     if not {"events", "event_types", "event_type_properties", "_withdrawn"} <= names:
         for statement in statements(SCHEMA):        # (not executescript: it commits whatever transaction is open)
-            conn.execute(statement)
+            conn.execute(_in(w, statement))
     have = {c[1] for c in conn.execute("PRAGMA table_info(events)")}
     if "text" not in have:
         add_column(conn, "events", "text TEXT")                       # a file from before events had text
@@ -194,7 +216,7 @@ def create(conn: sqlite3.Connection) -> None:
         add_column(conn, "events", "counted INTEGER")                 # ... from before counts were set
     if "identifies" not in {c[1] for c in conn.execute("PRAGMA table_info(event_type_properties)")}:
         add_column(conn, "event_type_properties", "identifies INTEGER NOT NULL DEFAULT 0")
-    if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'events_id'").fetchone() is None:
+    if conn.execute(f"SELECT 1 FROM {w}.sqlite_master WHERE type = 'index' AND name = 'events_id'").fetchone() is None:
         events_index(conn)                          # (checked again there, under the write lock)
 
 
@@ -244,13 +266,13 @@ def events_index(conn: sqlite3.Connection) -> None:
 
 def _events_index(conn: sqlite3.Connection) -> None:
     """`events_index`, within a transaction that holds the write lock."""
-    sql = events_index_sql(conn)
-    found = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'events_id'").fetchone()
+    sql, w = events_index_sql(conn), where(conn)
+    found = conn.execute(f"SELECT sql FROM {w}.sqlite_master WHERE type = 'index' AND name = 'events_id'").fetchone()
     if found is not None and found[0] == sql:
         return
-    conn.execute("DROP INDEX IF EXISTS events_id")
+    conn.execute(f"DROP INDEX IF EXISTS {w}.events_id")
     try:
-        conn.execute(sql)
+        conn.execute(_in(w, sql))
     except sqlite3.IntegrityError as exc:
         raise OutdatedDatabase(f"{_file(conn)}: holds the same event more than once by its identifying properties "
                                f"(written before they were declared); delete the gatherer") from exc

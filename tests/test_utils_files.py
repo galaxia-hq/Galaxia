@@ -212,7 +212,7 @@ class CheckTest(unittest.TestCase):
     def test_galaxia_s_own_writes_in_its_home_are_not_a_call_s_change(self):
         home = os.path.join(self.d, "ghome")
         os.makedirs(os.path.join(home, "ag"))
-        db, notes = os.path.join(home, "ag", "context.db"), os.path.join(home, "notes.txt")
+        db, notes = os.path.join(home, "log.db"), os.path.join(home, "notes.txt")
         write(db, "rows\n")
         write(notes, "old\n")
         saved = os.environ.get("GALAXIA_HOME")
@@ -380,7 +380,7 @@ class RulesTest(unittest.TestCase):
     def test_galaxia_s_home_and_the_harnesses_folders_are_left_out_unless_written(self):
         home = os.path.expanduser("~")
         g = os.path.join(tempfile.gettempdir(), "a-galaxia-home")
-        for path in (os.path.join(g, "ag", "context.db"), os.path.join(g, "galaxia.db"),
+        for path in (os.path.join(g, "log.db"), os.path.join(g, "galaxia.db"),
                      os.path.join(home, ".claude", "projects", "x", "s.jsonl"), os.path.join(home, ".codex", "a.jsonl")):
             self.assertTrue(rules.unless_written(path, g), path)
         self.assertFalse(rules.unless_written(os.path.join(home, "w", "a.py"), g))

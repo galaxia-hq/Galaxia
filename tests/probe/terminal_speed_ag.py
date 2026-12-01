@@ -14,8 +14,8 @@ if sys.argv[1:3] == ["home", "insert"]:
 if sys.argv[1:2] == ["home"]:
     sys.exit(0)
 if sys.argv[1:2] == ["new"]:
-    os.makedirs(os.path.join(os.environ["AG_HOME"], "gatherers", sys.argv[2]), exist_ok=True)
-    open(os.path.join(os.environ["AG_HOME"], "gatherers", sys.argv[2], "gatherer.toml"), "w").write('policy = "p"\n')
+    os.makedirs(os.path.join(os.environ["GALAXIA_HOME"], "groups", sys.argv[2]), exist_ok=True)
+    open(os.path.join(os.environ["GALAXIA_HOME"], "groups", sys.argv[2] + ".toml"), "w").write('policy = "p"\n')
     sys.exit(0)
 if "-p" not in sys.argv:
     import tty

@@ -20,7 +20,7 @@ from galaxia.agents.context.home import ConfigError, Home, set_keys  # noqa: E40
 from galaxia.agents.context.home.__main__ import main as home_cli  # noqa: E402
 from galaxia.agents.context.llm import CLIClient, LiteLLMClient  # noqa: E402
 
-ENV = ("AG_LLM_URL", "AG_LLM_KEY", "AG_LLM_MODEL", "LITELLM_KEY", "MY_KEY")
+ENV = ("GALAXIA_LLM_URL", "GALAXIA_LLM_KEY", "GALAXIA_LLM_MODEL", "LITELLM_KEY", "MY_KEY")
 
 
 def fake_litellm(answer="hi", error=None):
@@ -136,7 +136,7 @@ class HomeLLMTest(unittest.TestCase):
                          ("http://127.0.0.1:4011/v1", "lk", "openai/gemini-3.8-flash"))
 
     def test_the_environment_overrides(self):
-        os.environ.update(AG_LLM_URL="http://x/v1/", AG_LLM_KEY="k", AG_LLM_MODEL="openai/gpt-5")
+        os.environ.update(GALAXIA_LLM_URL="http://x/v1/", GALAXIA_LLM_KEY="k", GALAXIA_LLM_MODEL="openai/gpt-5")
         c = self.home('model = "gemini/gemini-3.8-flash"\n').llm()
         self.assertEqual((c.model, c.api_base, c.api_key), ("openai/gpt-5", "http://x/v1", "k"))
 
@@ -172,7 +172,7 @@ class ModelCommandTest(unittest.TestCase):
 
     def run_cli(self, *args) -> str:
         out = io.StringIO()
-        with mock.patch.dict(os.environ, {"AG_HOME": self.root}), contextlib.redirect_stdout(out):
+        with mock.patch.dict(os.environ, {"GALAXIA_HOME": self.root}), contextlib.redirect_stdout(out):
             with mock.patch("galaxia.agents.context.home.__main__.home", lambda: Home(self.root)):
                 self.assertEqual(home_cli(["model", *args]), 0)
         return out.getvalue()
@@ -229,7 +229,7 @@ class ModelCommandTest(unittest.TestCase):
 FAKE_CLAUDE = """#!/usr/bin/env python3
 import json, os, sys
 rec = {"argv": sys.argv[1:], "stdin": sys.stdin.read(), "cwd": os.getcwd(),
-       "env": {k: os.environ.get(k) for k in ("AG_HOME", "ANTHROPIC_BASE_URL", "KEEP_ME")}}
+       "env": {k: os.environ.get(k) for k in ("GALAXIA_HOME", "ANTHROPIC_BASE_URL", "KEEP_ME")}}
 open(os.environ["FAKE_RECORD"], "w").write(json.dumps(rec))
 if os.environ.get("FAKE_FAIL"):
     print(json.dumps({"type": "result", "subtype": "success", "is_error": True, "result": "rate limited"}))
@@ -332,7 +332,7 @@ class CLIClientTest(unittest.TestCase):
             self.assertEqual(text, "codex says hi")
             self.assertEqual(len(sdk.started), 1)                                   # one Codex, kept
             self.assertEqual(sdk.started[0]["codex_bin"], os.path.join(self.bin, "codex"))
-            self.assertNotIn("AG_HOME", sdk.started[0]["env"])
+            self.assertNotIn("GALAXIA_HOME", sdk.started[0]["env"])
             thread = sdk.threads[0]
             self.assertEqual((thread["base_instructions"], thread["model"], thread["ephemeral"],
                               thread["sandbox"], thread["approval_mode"]),
@@ -360,9 +360,9 @@ class CLIClientTest(unittest.TestCase):
         os.makedirs(os.path.join(self.home, "hook_server"))
         with open(os.path.join(self.home, "hook_server", "4113.json"), "w") as fh:
             json.dump({"port": 4113, "pid": 1, "upstream": "https://api.anthropic.com"}, fh)
-        with mock.patch.dict(os.environ, {"AG_HOME": self.home, "ANTHROPIC_BASE_URL": "http://127.0.0.1:4113/h/x"}):
+        with mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "ANTHROPIC_BASE_URL": "http://127.0.0.1:4113/h/x"}):
             self.client().complete("p", model="claude-code/sonnet", effort="", timeout=30, purpose="rank")
-        self.assertEqual(self.sent()["env"], {"AG_HOME": None, "ANTHROPIC_BASE_URL": None, "KEEP_ME": "yes"})
+        self.assertEqual(self.sent()["env"], {"GALAXIA_HOME": None, "ANTHROPIC_BASE_URL": None, "KEEP_ME": "yes"})
         with mock.patch.dict(os.environ, {"ANTHROPIC_BASE_URL": "https://gateway.example/v1"}):    # not ag's: kept
             self.assertEqual(self.client().environment()["ANTHROPIC_BASE_URL"], "https://gateway.example/v1")
 

@@ -89,7 +89,7 @@ def _env(home: str) -> Dict[str, str]:
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     env["PYTHONPATH"] = os.pathsep.join([root] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep)
                                                   if p and p != root])
-    env["GALAXIA_HOME"], env["AG_HOME"] = home, os.path.join(home, "ag")
+    env["GALAXIA_HOME"] = home
     return env
 
 

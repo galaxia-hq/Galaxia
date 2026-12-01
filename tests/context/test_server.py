@@ -5,6 +5,7 @@ import io
 import json
 import os
 import sqlite3
+from joined import joined  # noqa: E402
 import subprocess
 import sys
 import tempfile
@@ -51,13 +52,13 @@ def without_guide(context):
 class HomeBase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.root = os.path.join(self.tmp.name, "ag")
-        self.saved = paths.TRACE_DIR, paths.AG_HOME
-        paths.AG_HOME, paths.TRACE_DIR = self.root, os.path.join(self.root, "gatherers")
+        self.root = self.tmp.name
+        self.saved = paths.TRACE_DIR, paths.HOME
+        paths.HOME, paths.TRACE_DIR = self.root, os.path.join(self.root, "groups")
         ag_home._HOMES.clear()
 
     def tearDown(self):
-        paths.TRACE_DIR, paths.AG_HOME = self.saved
+        paths.TRACE_DIR, paths.HOME = self.saved
         ag_home._HOMES.clear()
         self.tmp.cleanup()
 
@@ -94,7 +95,7 @@ class EventPropertiesTest(HomeBase):
                                   {"op": "read", "gatherer": "s", "properties": {"channel": "c"}, "row": 4})
         self.assertEqual(inserted["rows"], [1, 2, 3, 4])
         self.assertEqual(len(without_guide(read["context"])), 4)            # a read naming none of them sees them all
-        conn = sqlite3.connect(paths.db_path("s"))
+        conn = joined(paths.db_path("s"))
         rows = conn.execute("SELECT p_channel, p_kind, p_words, p_action, p_call_id FROM events ORDER BY row_id").fetchall()
         declared = {r[0] for r in conn.execute("SELECT p.name FROM event_type_properties p JOIN event_types t "
                                                 "USING (event_type_id) WHERE t.name = 'tool_call'")}
@@ -106,7 +107,7 @@ class EventPropertiesTest(HomeBase):
     def test_the_request_s_properties_win(self):
         sent = [{"type": "context", "id": "x", "payload": {}, "properties": {"channel": "other", "kind": "note"}}]
         self.ask({"op": "insert", "gatherer": "s", "properties": {"channel": "c"}, "events": sent})
-        conn = sqlite3.connect(paths.db_path("s"))
+        conn = joined(paths.db_path("s"))
         self.assertEqual(conn.execute("SELECT p_channel, p_kind FROM events").fetchall(), [("c", "note")])
         conn.close()
 
@@ -242,7 +243,7 @@ class ManagerFunctionsTest(HomeBase):
         say("a", dirs[0], *history)
         say("a", dirs[1], *history, agent("yes", 1))                       # the same history, from the worktree
         say("a", dirs[0], *history, agent("yes", 1), user("and now?", 2))  # and back
-        conn = sqlite3.connect(paths.db_path("s"))
+        conn = joined(paths.db_path("s"))
         rows = conn.execute("SELECT event_id, p_cwd FROM events WHERE p_channel = 'a' ORDER BY row_id").fetchall()
         self.assertEqual(len(rows), len({e for e, _ in rows}))                          # each event once
         self.assertEqual([c for _, c in rows], [dirs[0], dirs[0], dirs[1], dirs[0]])    # where it first came
@@ -277,7 +278,7 @@ class ProcessTest(unittest.TestCase):
     """The server as the harness side runs it: a process, JSON lines on stdio."""
 
     def run_server(self, tmp, requests, code=None):
-        env = dict(os.environ, AG_HOME=os.path.join(tmp, "ag"), PYTHONPATH=REPO)
+        env = dict(os.environ, GALAXIA_HOME=tmp, PYTHONPATH=REPO)
         args = [sys.executable, "-c", code] if code else [sys.executable, "-m", "galaxia.agents.context.worker"]
         return subprocess.run(args, input=("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in requests))
                               .encode("utf-8"), capture_output=True, env=env, cwd=REPO, timeout=120)
@@ -291,7 +292,7 @@ class ProcessTest(unittest.TestCase):
             answers = sorted((json.loads(line) for line in done.stdout.decode().splitlines()), key=lambda a: a["id"])
             self.assertEqual([e["payload"] for e in without_guide(answers[0]["context"])], [DEV, user("q", 1)], done.stderr)
             self.assertEqual(answers[1], {"pong": True, "id": 2})
-            self.assertTrue(os.path.exists(os.path.join(tmp, "ag", "logs", "gatherers", "s", "server.log")))
+            self.assertTrue(os.path.exists(os.path.join(tmp, "ag", "logs", "groups", "s", "server.log")))
 
     def test_answers_on_stdout_alone(self):
         stray = ("import galaxia.agents.context.worker as s\n"                    # a print while a request is handled
@@ -313,7 +314,7 @@ class ProcessTest(unittest.TestCase):
                                   input=(json.dumps({"id": 1, "op": "rewrite", "gatherer": "u", "events": sent},
                                                     ensure_ascii=False) + "\n").encode("utf-8"),
                                   capture_output=True, cwd=REPO, timeout=120,
-                                  env=dict(os.environ, AG_HOME=os.path.join(tmp, "ag"), PYTHONPATH=REPO,
+                                  env=dict(os.environ, GALAXIA_HOME=tmp, PYTHONPATH=REPO,
                                            PYTHONIOENCODING="latin-1"))
             self.assertEqual(done.returncode, 0, done.stderr)
             answer = json.loads(done.stdout.decode("utf-8"))

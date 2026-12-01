@@ -58,7 +58,7 @@ from galaxia.agents.model.errors import AgentAPIError, Refused
 from .protocol import PROTOCOL_VERSION
 from galaxia.agents.model.plain import PLAIN_TYPES, plain
 
-SOCKET, LOCK, PID, LOG = "agent.sock", "agent-daemon.lock", "agent-daemon.pid", os.path.join("logs", "agent-daemon.log")
+LOG = os.path.join("logs", "agents.log")       # the agent service's (its socket, lock and pid: run/, core's home.py)
 HELLO_WAIT = 30.0           # how long a side waits for the other's hello (the daemon accepts once built)
 STOP_WAIT = 30.0            # how long `stop` gives the daemon to end its agents and itself, before SIGKILL
 KILL_WAIT = 5.0
@@ -78,16 +78,13 @@ class Mismatch(Refused):
 
 
 def paths(home: str) -> Dict[str, str]:
-    """Where a home's daemon is: {socket, lock, pid, log}, each a file in the home -- but the socket of a home whose
-    real path is too long for one (SOCKET_MAX) in the system's temporary folder, named by a hash of that path, so the
-    daemon and every application of the home find the same one, however each spells the home's path."""
-    sock, real = os.path.join(home, SOCKET), os.path.realpath(home)
-    if len(os.fsencode(os.path.join(real, SOCKET))) >= SOCKET_MAX:
-        key = hashlib.sha256(os.fsencode(real)).hexdigest()[:16]
-        sock = os.path.join(tempfile.gettempdir(), f"galaxia-{key}.sock")
-    elif len(os.fsencode(sock)) >= SOCKET_MAX:     # a long spelling of a short path: the same file, by the short one
-        sock = os.path.join(real, SOCKET)
-    return {"socket": sock, "lock": os.path.join(home, LOCK), "pid": os.path.join(home, PID),
+    """Where a home's agent service is: {socket, lock, pid, log} -- run/galaxia.sock, run/agents.lock, run/agents.pid
+    (galaxia/core/home.py's: the socket of a home whose real path is too long for one in the system's temporary
+    folder, named by a hash of that path, so the service and every application of the home find the same one, however
+    each spells the home's path), and logs/agents.log."""
+    from galaxia.core import home as homes
+    homes.run(home, make=True)
+    return {"socket": homes.agents_socket(home), "lock": homes.agents_lock(home), "pid": homes.agents_pid(home),
             "log": os.path.join(home, LOG)}
 
 

@@ -60,7 +60,7 @@ class SeparateTest(unittest.TestCase):
                             continue                    # (core: the standard library alone too -- the supervisor's
                             #                             client, the home's layout: hook_servers.py, the stub; the
                             #                             libraries of no layer: shell, screen, processes)
-                        if m.split(".")[0] == "ag" and id(node) not in top_level and name == "launching.py":
+                        if m.startswith("galaxia.agents.context") and id(node) not in top_level and name == "launching.py":
                             continue                    # the context code, asked as a run is launched
                         self.assertIn(m.split(".")[0], sys.stdlib_module_names, f"{rel} imports {m}")
 

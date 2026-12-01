@@ -1,5 +1,5 @@
 """`ag actors`: the other actors of this session's group, and the coordinator agents over them -- asked of the
-platform that runs them (the platform AG_PLATFORM names), over its local API (POST /api/actors/<op>).
+platform that runs them (the platform GALAXIA_PLATFORM names), over its local API (POST /api/actors/<op>).
 
     ag actors [--all]                   the actors of the group that are not closed (--all: every one): each one's
                                         id, name, status, harness, directory, what it was last asked and its recap; and
@@ -41,8 +41,8 @@ platform's list: an actor shares the group's context whatever folder it is in.
 
 An actor is named by its id (or its first characters), its name, or `coordinator` for the nearest coordinator agent
 over this one. Who asks is the
-session the command runs in, as its harness says (CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID), else AG_ACTOR (which the
-platform sets in the sessions it starts), else `--as <id>`. The platform is AG_PLATFORM's (which it sets too), else
+session the command runs in, as its harness says (CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID), else GALAXIA_AGENT (which the
+platform sets in the sessions it starts), else `--as <id>`. The platform is GALAXIA_PLATFORM's (which it sets too), else
 the platform serving the home names itself there (<home>/platform.json: galaxia/agents/context/platform.py). `--json` prints its
 answer as JSON. Standard library only."""
 
@@ -60,8 +60,8 @@ from typing import List, Optional
 from galaxia.agents import harnesses
 from . import config
 
-ACTOR_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "AG_ACTOR")   # the asker's id: its harness's, else the platform's
-PLATFORM_VAR = "AG_PLATFORM"
+ACTOR_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "GALAXIA_AGENT")   # the asker's id: its harness's, else the platform's
+PLATFORM_VAR = "GALAXIA_PLATFORM"
 NO_PLATFORM = "no platform serves this home ({home}: none named in its platform.json)"
 TIMEOUT = 120               # a message may open the actor's terminal first
 #: A connection refused by the sandbox the command runs in, not by the platform -- macOS's seatbelt and Linux's seccomp,
@@ -79,7 +79,7 @@ def actor_id(env=None, given: Optional[str] = None) -> Optional[str]:
 
 
 def platform_url(env=None) -> Optional[str]:
-    """AG_PLATFORM's address, else the one the platform serving the home names there (config.py's `platform_file`:
+    """GALAXIA_PLATFORM's address, else the one the platform serving the home names there (config.py's `platform_file`:
     ag_harness/platform.py's file, read here as the command imports nothing of the harness's side)."""
     env = os.environ if env is None else env
     if env.get(PLATFORM_VAR):

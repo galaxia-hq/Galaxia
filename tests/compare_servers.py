@@ -231,7 +231,7 @@ def main():
     ap.add_argument("home", nargs="?", help="a home to serve (default: tests/web_home.py's, built in a temporary folder)")
     ap.add_argument("--old", help="the git revision of the old server.py")
     a = ap.parse_args()
-    for name in ("ANTHROPIC_BASE_URL", "AG_ACTOR", "AG_PLATFORM"):     # never this session's own
+    for name in ("ANTHROPIC_BASE_URL", "GALAXIA_AGENT", "GALAXIA_PLATFORM"):     # never this session's own
         os.environ.pop(name, None)
     tmp = None
     if a.home:
@@ -242,7 +242,7 @@ def main():
         home_dir = web_home.build(os.path.join(tmp, "home"))
     try:
         os.environ["GALAXIA_HOME"] = home_dir                       # Galaxia's home, ag's in its ag/
-        os.environ["AG_HOME"] = os.path.join(home_dir, "ag")
+        os.environ["GALAXIA_HOME"] = os.path.join(home_dir)
         from galaxia.core import home as platform_home
         from application_layer.server import server
         platform_home.point_at(home_dir)

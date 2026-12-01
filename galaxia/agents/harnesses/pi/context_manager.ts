@@ -8,13 +8,13 @@
  *   const messages = await ag.context(event.messages, where, cwd);   // null: send pi's own
  *
  * The gatherer is pi's session id, and so is the channel; a `named` gatherer
- * (setup.ts takes it from --ag-gatherer or AG_GATHERER) is the gatherer
+ * (setup.ts takes it from --ag-gatherer or GALAXIA_GROUP) is the gatherer
  * instead, each pi session a channel in it.
  *
  * One model call goes through routing (galaxia/agents/context/calls/call_ag.ts) with pi's
  * adaptor (adaptor/adaptor.ts, or the one given), to the context manager's server,
  * one per pi process (galaxia/agents/context/client/ag_client.ts), configured by the context
- * manager's home (~/.ag, or AG_HOME). Its stderr goes to <home>/logs/pi_server.log.
+ * manager's home (~/.galaxia, or GALAXIA_HOME). Its stderr goes to <home>/logs/pi_server.log.
  */
 
 import { type Answer, AgClient } from "../../context/client/ag_client.ts";

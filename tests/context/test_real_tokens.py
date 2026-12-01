@@ -9,6 +9,7 @@ import io
 import json
 import os
 import sqlite3
+from joined import joined  # noqa: E402
 import sys
 import tempfile
 import unittest
@@ -58,13 +59,13 @@ def sse(input_tokens):
 class HomeBase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.root = os.path.join(self.tmp.name, "ag")
-        self.saved = paths.TRACE_DIR, paths.AG_HOME
-        paths.AG_HOME, paths.TRACE_DIR = self.root, os.path.join(self.root, "gatherers")
+        self.root = self.tmp.name
+        self.saved = paths.TRACE_DIR, paths.HOME
+        paths.HOME, paths.TRACE_DIR = self.root, os.path.join(self.root, "groups")
         ag_home._HOMES.clear()
 
     def tearDown(self):
-        paths.TRACE_DIR, paths.AG_HOME = self.saved
+        paths.TRACE_DIR, paths.HOME = self.saved
         ag_home._HOMES.clear()
         self.tmp.cleanup()
 
@@ -75,7 +76,7 @@ class HomeBase(unittest.TestCase):
         return sorted(answers, key=lambda a: a["id"])        # as asked: each comes out as it is ready
 
     def reads(self, gatherer="s"):
-        conn = sqlite3.connect(paths.db_path(gatherer))
+        conn = joined(paths.db_path(gatherer))
         try:
             return conn.execute("SELECT read_id, est_tokens, real_tokens FROM _reads ORDER BY read_id").fetchall()
         finally:
@@ -220,8 +221,8 @@ class ProxyTest(unittest.IsolatedAsyncioTestCase):
 
     async def asyncSetUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = os.environ.get("AG_HOME")
-        os.environ["AG_HOME"] = self.home = os.path.join(self.tmp.name, "ag")
+        self.saved = os.environ.get("GALAXIA_HOME")
+        os.environ["GALAXIA_HOME"] = self.home = os.path.join(self.tmp.name, "ag")
         self.tokens = [5000]
 
         async def upstream(request):
@@ -245,13 +246,13 @@ class ProxyTest(unittest.IsolatedAsyncioTestCase):
         await self.client.close()
         await self.upstream.close()
         if self.saved is None:
-            os.environ.pop("AG_HOME", None)
+            os.environ.pop("GALAXIA_HOME", None)
         else:
-            os.environ["AG_HOME"] = self.saved
+            os.environ["GALAXIA_HOME"] = self.saved
         self.tmp.cleanup()
 
     def reads(self):
-        conn = sqlite3.connect(os.path.join(self.home, "gatherers", "t1", "context.db"))
+        conn = sqlite3.connect(os.path.join(self.home, "log.db"))
         try:
             return conn.execute("SELECT est_tokens, real_tokens FROM _reads ORDER BY read_id").fetchall()
         finally:

@@ -2,7 +2,7 @@
 with (`insert_here`) -- never the harness's Platform, a process of its own.
 
     installed(folders, into)      a folder holding each app folder (a link to it, under its app's name): what
-                                  AG_APPS_PATH names, so a platform finds those apps as installed
+                                  GALAXIA_APPS_PATH names, so a platform finds those apps as installed
     write_app(root, name, toml, backend, panel)   an app's folder written: app.toml, its backend, a panel's page
     insert_here(...)              what the host writes through `ag home insert`, run in this process on the test's home
                                   (an AppHost's `write`: the platform runs ag as a command; a test needs none)
@@ -23,7 +23,7 @@ from galaxia_interface.manifest import load
 
 def installed(folders: Iterable[str], into: Optional[str] = None) -> str:
     """A folder holding a link to each app folder in `folders`, named after its app (its manifest's name): what
-    AG_APPS_PATH names, so a platform finds them installed. `into`: where (default: a new temporary folder)."""
+    GALAXIA_APPS_PATH names, so a platform finds them installed. `into`: where (default: a new temporary folder)."""
     into = into or tempfile.mkdtemp(prefix="galaxia-apps-")
     os.makedirs(into, exist_ok=True)
     for folder in folders:
@@ -64,7 +64,7 @@ def insert_here(gatherer: str, properties: dict, events: list, types: list) -> N
     to the real home -- dropped instead."""
     import galaxia.agents.context.home.__main__ as home_module
     from galaxia.agents.context.store import paths
-    home = os.path.realpath(paths.AG_HOME or "")
+    home = os.path.realpath(paths.HOME or "")
     if not home.startswith(os.path.realpath(tempfile.gettempdir()) + os.sep):
         return
     said = []

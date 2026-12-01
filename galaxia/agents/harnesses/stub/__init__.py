@@ -17,7 +17,7 @@ been given it:
 
     <stand-in> --gatherer <group> [--channel <channel>] <harness> <its arguments>
 
-in the run's environment (the agent's: AG_HOME, the actor and platform it is), nothing more. The stand-in says what it
+in the run's environment (the agent's: GALAXIA_HOME, the actor and platform it is), nothing more. The stand-in says what it
 was given ($GALAXIA_STUB_LOG), and behaves as a harness enough for the platform: in a terminal its message box drawn
 as its harness's, what is typed echoed; headless, each message on its input answered (stand_in.py)."""
 
@@ -36,7 +36,7 @@ STAND_IN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stand_in.py
 
 
 def copied() -> bool:
-    """Whether the home this process runs agents of (GALAXIA_HOME, or the one AG_HOME is in) is marked as a copy."""
+    """Whether the home this process runs agents of (GALAXIA_HOME, or the one GALAXIA_HOME is in) is marked as a copy."""
     return homes.is_copy(homes.galaxia_home())
 
 

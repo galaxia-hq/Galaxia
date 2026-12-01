@@ -31,7 +31,7 @@ def setup(galaxia):
     galaxia.tools.handle("where", lambda here, args, caller: {
         "pid": os.getpid(), "library": galaxia_app.__file__, "python": sys.executable,
         "app": galaxia.app, "mark": os.environ.get("GALAXIA_APP"), "pythonpath": os.environ.get("PYTHONPATH"),
-        "env": {k: os.environ.get(k) for k in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "AG_ACTOR", "AG_PLATFORM",
+        "env": {k: os.environ.get(k) for k in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "GALAXIA_AGENT", "GALAXIA_PLATFORM",
                                                "GALAXIA_TEST_KEPT")}})
     galaxia.tools.handle("die", lambda here, args, caller: os._exit(int(args.get("code", 7))))
     galaxia.tools.handle("shout", lambda here, args, caller: print("x" * int(args["n"])) or "shouted")
@@ -95,12 +95,12 @@ class ProcessTest(unittest.TestCase):
     def test_started_with_nothing_of_an_agent_s_session_in_its_environment(self):
         """The platform started in a harness's session (or an agent's shell): its app's process -- and what it starts,
         the Browser's Chrome -- is the platform's own, so that session's variables and an agent's are left out."""
-        said = {"CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "s-1", "AG_ACTOR": "a1", "AG_PLATFORM": "http://x",
+        said = {"CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "s-1", "GALAXIA_AGENT": "a1", "GALAXIA_PLATFORM": "http://x",
                 "GALAXIA_TEST_KEPT": "yes"}
         with unittest.mock.patch.dict(os.environ, said):
             got = self.tool(self.start(), "where")["env"]
-        self.assertEqual(got, {"CLAUDECODE": None, "CLAUDE_CODE_SESSION_ID": None, "AG_ACTOR": None,
-                               "AG_PLATFORM": None, "GALAXIA_TEST_KEPT": "yes"})
+        self.assertEqual(got, {"CLAUDECODE": None, "CLAUDE_CODE_SESSION_ID": None, "GALAXIA_AGENT": None,
+                               "GALAXIA_PLATFORM": None, "GALAXIA_TEST_KEPT": "yes"})
 
     def test_a_process_that_dies_is_started_again_after_a_growing_backoff(self):
         p = self.start()

@@ -16,10 +16,10 @@ import json, os, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, OUT = os.path.dirname(os.path.dirname(HERE)), sys.argv[1]
 sys.path[:0] = [W, os.path.join(W, "application_layer/interface"), os.path.join(W, "application_layer/sdk")]
-os.environ.pop("AG_PLATFORM", None); os.environ.pop("AG_ACTOR", None)
+os.environ.pop("GALAXIA_PLATFORM", None); os.environ.pop("GALAXIA_AGENT", None)
 tmp = tempfile.mkdtemp(prefix="galaxia-measure-")
 os.environ["GALAXIA_HOME"] = os.path.join(tmp, "home")     # Galaxia's home, ag's in its ag/
-os.environ["AG_HOME"] = os.path.join(tmp, "home", "ag")
+os.environ["GALAXIA_HOME"] = os.path.join(tmp, "home")
 os.environ["GALAXIA_STUB_HARNESS"] = f"{sys.executable} {os.path.join(HERE, 'terminal_speed_ag.py')}"
 os.environ["CLAUDE_CONFIG_DIR"] = os.path.join(tmp, "claude")
 import contextlib, io
@@ -28,7 +28,7 @@ from application_layer.testing import Platform
 with contextlib.redirect_stderr(io.StringIO()):
     build(os.environ["GALAXIA_HOME"], "g", cwd=tmp)
 work = os.path.join(tmp, "work"); os.makedirs(work)
-with open(os.path.join(os.environ["AG_HOME"], "config.toml"), "w") as fh:
+with open(os.path.join(os.environ["GALAXIA_HOME"], "config.toml"), "w") as fh:
     fh.write('[platform]\nchat = "terminal"\n')
 d = Platform(live_updates=True)
 try:

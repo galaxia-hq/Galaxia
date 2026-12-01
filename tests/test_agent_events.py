@@ -58,14 +58,14 @@ class LongSession(unittest.TestCase):
         from galaxia.agents.api import where
         cls.tmp = tempfile.mkdtemp(prefix="agent-events-")
         home = os.path.join(cls.tmp, "made")
-        was = paths.AG_HOME, paths.TRACE_DIR, where.home()
+        was = paths.HOME, paths.TRACE_DIR, where.home()
         try:                                               # (made by ag's code, pointed at it while it is made)
             cls.made = long_session.build(home, events=6000, per_turn=40, seed=5, say=lambda *_: None)
         finally:
-            paths.AG_HOME, paths.TRACE_DIR = was[:2]
+            paths.HOME, paths.TRACE_DIR = was[:2]
             ag_home._HOMES.clear()
             where.point_at(was[2])
-        cls.whole = os.path.join(home, "ag", "context.db")
+        cls.whole = os.path.join(home, "log.db")
         conn = sqlite3.connect(cls.whole)
         cls.top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0]
         conn.close()

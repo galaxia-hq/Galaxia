@@ -184,9 +184,9 @@ def _another_ag(folder: str, own: str) -> bool:
 def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     """The environment an agent runs in: the platform's, less what says the platform runs inside a harness's session
     -- that session's own variables (PARENT_SESSION), and its API pointed at a hook server (HOOKED), which a launch
-    refuses to hook again; nor what tells the agent service its supervisor (SUPERVISOR_OWN) -- and with ag's home Galaxia's (<galaxia home>/ag: AG_HOME), and Galaxia's named
+    refuses to hook again; nor what tells the agent service its supervisor (SUPERVISOR_OWN) -- and with ag's home Galaxia's (<galaxia home>/ag: GALAXIA_HOME), and Galaxia's named
     (GALAXIA_HOME), so that `ag` and `galaxia` run in it are on the platform's home. Where Galaxia has its own ag
-    (`own_ag`) and no stub stands in for the harnesses (GALAXIA_STUB_HARNESS: as AG_COMMAND before), that ag is the
+    (`own_ag`) and no stub stands in for the harnesses (GALAXIA_STUB_HARNESS: as GALAXIA_COMMAND before), that ag is the
     agent's too: first on its PATH (`ag_folder`), and nothing of another ag's on its
     PYTHONPATH (`_another_ag`), which the agent's ag would import first -- the rest of it kept, the daemon's own folder
     first (client.py's `start_daemon`: what ag's process imports of Galaxia's: the apps' pollers), which holds this ag
@@ -203,7 +203,7 @@ def agent_env(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
             ports = {s.get("port") for s in home.hook_servers()}
         if parts.hostname in ("127.0.0.1", "localhost") and (parts.port in ports or "/h/" in parts.path):
             env.pop(name)
-    env["AG_HOME"] = home.HOME
+    env["GALAXIA_HOME"] = home.HOME
     env["GALAXIA_HOME"] = home.GALAXIA
     own = None if stub.on() else own_ag()       # the stub in every harness's place: no agent runs an ag of its own
     if not own:

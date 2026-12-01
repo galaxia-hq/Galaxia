@@ -93,7 +93,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.home:
         where.point_at(args.home)                  # the agent layer's, and so the application's (galaxia_home.py)
     os.environ["GALAXIA_HOME"] = where.home()      # and in all it starts: the home's daemon, its apps' processes
-    os.environ["AG_HOME"] = where.ag_home()        # (a Terminal's shell runs `ag` on it), ag's own code in it
+    os.environ["GALAXIA_HOME"] = where.ag_home()        # (a Terminal's shell runs `ag` on it), ag's own code in it
     if args.clock_behind:
         _hold_clock(args.clock_behind)
     if args.build:

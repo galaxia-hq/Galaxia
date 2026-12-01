@@ -3,7 +3,7 @@
  * run in Node or Bun (ag_client.py is the same for hooks in Python). Where
  * GALAXIA_CONTEXT_SOCKET names the home's context server (a Galaxia home's:
  * galaxia/agents/context/server.py, which the supervisor runs, one for every
- * harness) -- the home AG_HOME is in, its socket where that home keeps it,
+ * harness) -- the home GALAXIA_HOME is in, its socket where that home keeps it,
  * never another's (`contextSocket`) -- it connects there -- on first use, again once the connection has
  * ended; otherwise it starts `python -m galaxia.agents.context.worker` on first use,
  * again if it has exited, over its stdin and stdout. Either way it sends one
@@ -19,8 +19,8 @@
  * cut off by the connection's end (the server restarted mid-call) is told it
  * once connected again, as a gap in its read log (the context server's `gap`).
  *
- * Environment: GALAXIA_CONTEXT_SOCKET; else AG_PYTHON (default python3),
- * AG_HOME (default ~/.ag), and a server's stderr goes to
+ * Environment: GALAXIA_CONTEXT_SOCKET; else GALAXIA_PYTHON (default python3),
+ * GALAXIA_HOME (default ~/.galaxia), and a server's stderr goes to
  * <home>/logs/<harness>_server.log. How long a call waits is the
  * constructor's `timeoutMs` (default 300000 ms).
  */
@@ -35,7 +35,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", ".."); // <root>/ag/integrations/tools/ag_connection/this file
-export const HOME = resolve((process.env.AG_HOME || join(homedir(), ".ag")).replace(/^~(?=$|\/)/, homedir()));
+export const HOME = resolve((process.env.GALAXIA_HOME || join(homedir(), ".galaxia")).replace(/^~(?=$|\/)/, homedir()));
 const TIMEOUT_MS = 300_000;
 export const SOCKET_ENV = "GALAXIA_CONTEXT_SOCKET"; // the home's context server (the doc above)
 const CONNECT_WAIT_MS = 1_000;
@@ -44,12 +44,12 @@ const GAPS_KEPT = 100;
 
 const SOCKET_MAX = 104; // sun_path's size on macOS (Linux: 108), its NUL among them
 
-/** The home's context server's socket, where GALAXIA_CONTEXT_SOCKET names it and it is the one of the home AG_HOME is
+/** The home's context server's socket, where GALAXIA_CONTEXT_SOCKET names it and it is the one of the home GALAXIA_HOME is
  * in (Galaxia's home holds ag's as its ag/; its socket where galaxia/core/home.py's `context_socket` puts it); else "". */
 export function contextSocket(env: NodeJS.ProcessEnv = process.env): string {
 	const given = env[SOCKET_ENV] || "";
-	if (!given || !env.AG_HOME) return "";
-	const home = dirname(resolve(env.AG_HOME.replace(/^~(?=$|\/)/, homedir())));
+	if (!given || !env.GALAXIA_HOME) return "";
+	const home = resolve(env.GALAXIA_HOME.replace(/^~(?=$|\/)/, homedir()));
 	const sock = join(home, "run", "context.sock");
 	let real = home;
 	try {
@@ -97,7 +97,7 @@ export class AgClient {
 		if (this.starts.length >= 3) return undefined; // exits at once, over and over: give up
 		this.starts.push(now);
 		mkdirSync(dirname(this.log), { recursive: true });
-		const child = spawn(process.env.AG_PYTHON || "python3", ["-m", "galaxia.agents.context.worker"], {
+		const child = spawn(process.env.GALAXIA_PYTHON || "python3", ["-m", "galaxia.agents.context.worker"], {
 			cwd: REPO,
 			env: { ...process.env, PYTHONPATH: [REPO, process.env.PYTHONPATH].filter(Boolean).join(":") },
 			stdio: ["pipe", "pipe", openSync(this.log, "a")],

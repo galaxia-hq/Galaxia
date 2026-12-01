@@ -18,7 +18,7 @@ What a call returns: its text; a JSON object or list, parsed, when its text is o
 it to look at it); several parts, a list of them. A refusal or a failed call raises `AppError`, its text the reason.
 
 Who calls is the session the script runs in, as its harness says (CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID), else
-AG_ACTOR (which the platform sets in the sessions it starts). The platform is AG_PLATFORM's, else the platform
+GALAXIA_AGENT (which the platform sets in the sessions it starts). The platform is GALAXIA_PLATFORM's, else the platform
 serving the home names itself there (<home>/platform.json: galaxia/agents/context/platform.py). ag puts this file's folder on
 PYTHONPATH in every session it starts.
 
@@ -35,8 +35,8 @@ from typing import Any, Dict, Optional
 __all__ = ["AppError", "Image", "App", "app", "call", "mine", "installed", "about", "tasks"]
 
 #: The asker's id: its harness's session, else the one the platform started it under (galaxia/cli/actors.py's).
-ACTOR_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "AG_ACTOR")
-PLATFORM_VAR = "AG_PLATFORM"
+ACTOR_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "GALAXIA_AGENT")
+PLATFORM_VAR = "GALAXIA_PLATFORM"
 TIMEOUT = 120.0                 # seconds a call is waited for: a tool its panel answers waits for an open panel
 #: A connection refused by the sandbox the script runs in, not by the platform (macOS's seatbelt and Linux's seccomp,
 #: as Codex runs commands: no network, even to this machine).
@@ -76,9 +76,9 @@ def platform() -> Optional[str]:
     """The address of the platform that runs this session; None if there is none."""
     if os.environ.get(PLATFORM_VAR):
         return os.environ[PLATFORM_VAR].rstrip("/")
-    home = os.path.abspath(os.path.expanduser(os.environ.get("AG_HOME") or "~/.ag"))
-    try:                                        # (galaxia/agents/context/platform.py's file: this module imports nothing of ag)
-        with open(os.path.join(home, "platform.json"), encoding="utf-8") as fh:
+    home = os.path.abspath(os.path.expanduser(os.environ.get("GALAXIA_HOME") or "~/.galaxia"))
+    try:                                        # (galaxia/core/home.py's `address_file`: standard library only here)
+        with open(os.path.join(home, "run", "address.json"), encoding="utf-8") as fh:
             return str(json.load(fh)["url"]).rstrip("/")
     except (OSError, ValueError, KeyError, TypeError):
         return None
@@ -92,7 +92,7 @@ def call(tool: str, args: Optional[Dict[str, Any]] = None, /, *, instance: Optio
     who, url = actor(), platform()
     if not who:
         raise AppError("not run by an actor: agapps calls the apps as the session it runs in "
-                       "({}, or AG_ACTOR)".format(", ".join(ACTOR_VARS[:2])))
+                       "({}, or GALAXIA_AGENT)".format(", ".join(ACTOR_VARS[:2])))
     if not url:
         raise AppError("no platform serves this home (none named in its platform.json): the apps are the platform's")
     sent = dict(args or {}, **kwargs)

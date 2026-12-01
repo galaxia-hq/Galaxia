@@ -140,7 +140,7 @@ class Hosted(unittest.TestCase):
         os.makedirs(apps)
         self.app = _app(apps)
         self.saved = (paths.TRACE_DIR, os.environ.get(found.FIRST_PARTY_ENV), os.environ.get(found.PATH_ENV))
-        paths.TRACE_DIR = os.path.join(self.home, "ag", "gatherers")
+        paths.TRACE_DIR = os.path.join(self.home, "groups")
         os.environ[found.FIRST_PARTY_ENV] = apps
         os.environ[found.PATH_ENV] = apps
         shipped, found.SHIPPED = found.SHIPPED, apps                  # the test's apps alone, none of Galaxia's
@@ -326,7 +326,7 @@ class HostingTest(unittest.TestCase):
         os.makedirs(apps)
         self.app = _app(apps)
         self.saved = (paths.TRACE_DIR, os.environ.get(found.FIRST_PARTY_ENV), os.environ.get(found.PATH_ENV))
-        paths.TRACE_DIR = os.path.join(self.home, "ag", "gatherers")
+        paths.TRACE_DIR = os.path.join(self.home, "groups")
         os.environ[found.FIRST_PARTY_ENV] = apps
         os.environ[found.PATH_ENV] = apps
         shipped, found.SHIPPED = found.SHIPPED, apps

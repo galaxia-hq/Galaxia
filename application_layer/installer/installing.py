@@ -13,7 +13,7 @@ the home Galaxia's.
                                there, its data/ kept
     discard(home, id)          a staged app removed, not installed
     uninstall(home, name, folder, data=False)   an app found in `folder` uninstalled: one installed in the home, its
-                               folder removed but its data/ (`data`: that too); one of AG_APPS_PATH's: InstallError, it
+                               folder removed but its data/ (`data`: that too); one of GALAXIA_APPS_PATH's: InstallError, it
                                is removed there
     data_folder(home, name)    an app's data folder, <home>/apps/<name>/data, made
     source(folder)             where an installed app came from: {kind: "git"|"folder", source, commit, at}
@@ -199,7 +199,7 @@ def uninstall(home: str, name: str, folder: str, data: bool = False) -> str:
     if where == "galaxia":
         raise InstallError(f"{name} comes with Galaxia: it can't be uninstalled")
     if where == "path":
-        raise InstallError(f"{name} is in {os.path.dirname(folder)} (on AG_APPS_PATH): remove it there")
+        raise InstallError(f"{name} is in {os.path.dirname(folder)} (on GALAXIA_APPS_PATH): remove it there")
     own = os.path.join(_apps(home), name)
     if data:
         shutil.rmtree(own, ignore_errors=True)

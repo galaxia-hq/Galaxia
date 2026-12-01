@@ -802,8 +802,9 @@ class WritersTest(unittest.TestCase):
         for name in ("a.py", "b.py", "c.py"):
             with open(os.path.join(self.work, "src", name), "w") as fh:
                 fh.write("x = 1\n")
-        os.makedirs(os.path.join(platform_home.HOME, "gatherers", "g"))
-        conn = sqlite3.connect(os.path.join(platform_home.HOME, "gatherers", "g", "context.db"))
+        os.makedirs(os.path.join(platform_home.HOME, "groups"))
+        open(os.path.join(platform_home.HOME, "groups", "g.toml"), "w").close()
+        conn = sqlite3.connect(os.path.join(platform_home.HOME, "log.db"))
         conn.executescript("""CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created_at TEXT);
             CREATE TABLE events (row_id INTEGER PRIMARY KEY, inserted_at TEXT NOT NULL, event_id TEXT, event_type_id INTEGER NOT NULL,
               payload_json TEXT NOT NULL, tokens INTEGER NOT NULL, text TEXT, counted INTEGER, p_channel);

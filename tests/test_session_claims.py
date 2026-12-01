@@ -220,7 +220,7 @@ class AdoptTest(SessionsBase):
     def gatherer_with(self, session_id, cwd, process=None):
         """Gatherer `g` with a read of `session_id` in `cwd` (by `process`), as ag writes it."""
         saved = paths.TRACE_DIR
-        paths.TRACE_DIR = os.path.join(sessions.home.HOME, "gatherers")
+        paths.TRACE_DIR = os.path.join(sessions.home.HOME, "groups")
         self.addCleanup(setattr, paths, "TRACE_DIR", saved)
         conn = schema.connect("g")
         conn.execute("ALTER TABLE _reads ADD COLUMN p_channel")

@@ -203,7 +203,7 @@ class Counter(counting.Counter):
 
 
 def path(home: str, run: str, kind: str = "txt") -> str:
-    return os.path.join(home, "runs", "antigravity", f"{run}.{kind}")
+    return os.path.join(home, "run", "runs", "antigravity", f"{run}.{kind}")
 
 
 class Told:
@@ -285,7 +285,7 @@ class AntigravityHook(ProxyHook):
         self.counter = Counter(self.adaptor, enabled=count != "off", log=log)
         self.count_events = count == "on"
         self.runs = {}                    # (label, run) -> (group, session): the one whose own turn it sent last
-        self.told = Told(home or os.environ.get("AG_HOME"))     # each run's instructions (launch.py's `keep`)
+        self.told = Told(home or os.environ.get("GALAXIA_HOME"))     # each run's instructions (launch.py's `keep`)
         self.callers: Dict[str, str] = {}                       # a subagent's conversation -> its caller's
         self.ended: Set[Tuple[str, str]] = set()                # (channel, subagent) whose turn ended: idle
 

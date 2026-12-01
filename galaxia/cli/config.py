@@ -56,21 +56,21 @@ HARNESSES_HEADER = """
 #: The environment variables ag and every harness read: (name, "", default, what it does). A
 #: harness's own are its launcher's `environment`. The docs' tables are made from both.
 ENVIRONMENT = (
-    ("AG_HOME", "", "~/.ag", "The home directory: settings, gatherers, logs."),
-    ("AG_PYTHON", "", "python3", "The Python that runs the Gatherer's server. The Claude Code and Codex "
+    ("GALAXIA_HOME", "", "~/.galaxia", "The home directory: settings, gatherers, logs."),
+    ("GALAXIA_PYTHON", "", "python3", "The Python that runs the Gatherer's server. The Claude Code and Codex "
                                  "proxies default to the Python they run in."),
-    ("AG_LLM_MODEL", "", "[policies.llm] model", "The Gatherer's model."),
-    ("AG_LLM_URL", "", "[policies.llm] api_base", "Where the Gatherer's LiteLLM calls go."),
-    ("AG_LLM_KEY", "", "the variable key_env names", "The API key for those calls."),
-    ("AG_GATHERER", "", "", "The gatherer, for the Pi extension and the OpenCode plugin when run without "
+    ("GALAXIA_LLM_MODEL", "", "[policies.llm] model", "The Gatherer's model."),
+    ("GALAXIA_LLM_URL", "", "[policies.llm] api_base", "Where the Gatherer's LiteLLM calls go."),
+    ("GALAXIA_LLM_KEY", "", "the variable key_env names", "The API key for those calls."),
+    ("GALAXIA_GROUP", "", "", "The gatherer, for the Pi extension and the OpenCode plugin when run without "
                             "`ag`. Ignored under `ag`: use `--gatherer`."),
-    ("AG_ADAPTOR", "", "set by ag", "The adaptor the Pi extension or OpenCode plugin loads, as "
+    ("GALAXIA_ADAPTOR", "", "set by ag", "The adaptor the Pi extension or OpenCode plugin loads, as "
                                     "`\"path.ts:Export\"`."),
-    ("AG_JOB", "", "set by the worker", "The job a worker runs (gatherer, job, id, properties), as JSON: each "
+    ("GALAXIA_JOB", "", "set by the worker", "The job a worker runs (gatherer, job, id, properties), as JSON: each "
                                         "of its model calls' logs names it, for a platform to show."),
-    ("AG_ACTOR", "", "set by the platform", "The actor `ag actors` asks as, where its harness does not say "
+    ("GALAXIA_AGENT", "", "set by the platform", "The actor `ag actors` asks as, where its harness does not say "
                                              "(CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID)."),
-    ("AG_PLATFORM", "", "set by the platform", "The platform `ag actors`, `ag apps`, `ag tasks` and `ag groups` "
+    ("GALAXIA_PLATFORM", "", "set by the platform", "The platform `ag actors`, `ag apps`, `ag tasks` and `ag groups` "
                                                 "ask: the one that runs the actor, else the one serving the home "
                                                 "(<home>/platform.json: galaxia/agents/context/platform.py)."),
 )
@@ -88,14 +88,14 @@ def template() -> str:
 
 
 def home() -> str:
-    """The context manager's home: AG_HOME, or ~/.ag."""
-    return os.path.abspath(os.path.expanduser(os.environ.get("AG_HOME") or "~/.ag"))
+    """The context manager's home: GALAXIA_HOME, or ~/.galaxia."""
+    return os.path.abspath(os.path.expanduser(os.environ.get("GALAXIA_HOME") or "~/.galaxia"))
 
 
 def platform_file() -> str:
-    """Where the platform serving the home names itself: <home>/platform.json (galaxia/agents/context/platform.py: its
-    PLATFORM, which writes it), for `ag actors`, `ag apps`, `ag tasks` and `ag groups` outside an agent."""
-    return os.path.join(home(), "platform.json")
+    """Where the platform serving the home names itself: <home>/run/address.json (galaxia/core/home.py's
+    `address_file`), for `galaxia actors`, `apps`, `tasks` and `groups` outside an agent."""
+    return os.path.join(home(), "run", "address.json")
 
 
 def path() -> str:
@@ -107,9 +107,9 @@ def ensure() -> str:
     a [cli] section added if it has none; its path."""
     p = path()
     if not settings_files.exists(p):
-        env = {**os.environ, "AG_HOME": home(),
+        env = {**os.environ, "GALAXIA_HOME": home(),
                "PYTHONPATH": os.pathsep.join(x for x in (REPO, os.environ.get("PYTHONPATH")) if x)}
-        subprocess.run([os.environ.get("AG_PYTHON") or sys.executable, "-m", "galaxia.agents.context.home", "path"],
+        subprocess.run([os.environ.get("GALAXIA_PYTHON") or sys.executable, "-m", "galaxia.agents.context.home", "path"],
                        cwd=REPO, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)   # this clone's
     if not agent_settings.cli_written(p):
         try:

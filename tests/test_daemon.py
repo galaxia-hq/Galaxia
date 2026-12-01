@@ -71,14 +71,14 @@ class DaemonBase(unittest.TestCase):
         self.log = os.path.join(self.tmp.name, "fake.log")
         with open(os.path.join(self.home, "ag", "config.toml"), "w") as fh:
             fh.write('[platform]\nchat = "headless"\n')        # a message runs the agent headless: its process stays
-        self.env = {**os.environ, "GALAXIA_HOME": self.home, "AG_HOME": os.path.join(self.home, "ag"),
+        self.env = {**os.environ, "GALAXIA_HOME": self.home,
                     "GALAXIA_STUB_HARNESS": f"{PYTHON} {fake}", "FAKE_AG_LOG": self.log,
                     "GALAXIA_APPS_INDEX": "",                       # its platforms' first run: nothing to install
                     "FAKE_AG_DELAY": "0", "CLAUDE_CONFIG_DIR": os.path.join(self.tmp.name, "claude"),
-                    "AG_APPS_PATH": os.path.join(self.tmp.name, "no-apps"), client.ENV: client.SOCKET,
+                    "GALAXIA_APPS_PATH": os.path.join(self.tmp.name, "no-apps"), client.ENV: client.SOCKET,
                     "PYTHONPATH": os.pathsep.join([ROOT] + [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep)
                                                             if p])}
-        for name in (client.STOPS_WITH_PLATFORM, "AG_ACTOR", "AG_PLATFORM", "ANTHROPIC_BASE_URL"):
+        for name in (client.STOPS_WITH_PLATFORM, "GALAXIA_AGENT", "GALAXIA_PLATFORM", "ANTHROPIC_BASE_URL"):
             self.env.pop(name, None)
         self.platforms = []
         self.addCleanup(self._clean)
@@ -249,7 +249,7 @@ class OwnAgTest(DaemonBase):
         with open(os.path.join(decoy, "ag"), "w") as fh:
             fh.write(f'#!/bin/sh\necho "$@" >> "{ran}"\nexit 7\n')
         os.chmod(os.path.join(decoy, "ag"), 0o755)
-        env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "AG_HOME": os.path.join(self.home, "ag"),
+        env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home,
                                            "PATH": decoy + os.pathsep + os.environ.get("PATH", "")})
         env.start()
         self.addCleanup(env.stop)
@@ -257,7 +257,7 @@ class OwnAgTest(DaemonBase):
         api = client.SocketAgentAPI(self.home, {}, live_updates=False)
         self.addCleanup(api.shutdown)
         self.assertEqual(api.make_group("work")["group"], "work")          # what `ag new work` does, in the daemon
-        self.assertTrue(os.path.isfile(os.path.join(self.home, "ag", "gatherers", "work", "gatherer.toml")))
+        self.assertTrue(os.path.isfile(os.path.join(self.home, "groups", "work" + ".toml")))
         self.assertFalse(os.path.exists(ran), "the decoy ran")
 
     def test_a_daemon_started_in_a_checkout_of_another_ag_imports_nothing_of_it(self):
@@ -270,7 +270,7 @@ class OwnAgTest(DaemonBase):
             os.makedirs(os.path.join(other, package))
             with open(os.path.join(other, package, "__init__.py"), "w") as fh:
                 fh.write(f"open({imported!r}, 'a').write(__file__ + '\\n')\nraise ImportError('another ag')\n")
-        env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "AG_HOME": os.path.join(self.home, "ag")})
+        env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home})
         env.start()
         self.addCleanup(env.stop)
         os.remove(os.path.join(self.home, "ag", "config.toml"))          # ag's own, with its policies, made by it
@@ -298,7 +298,7 @@ class LongHomeTest(DaemonBase):
         home = os.path.join(self.folder, "home")
         shutil.move(self.home, home)
         self.home = home
-        self.env.update(GALAXIA_HOME=home, AG_HOME=os.path.join(home, "ag"))
+        self.env.update(GALAXIA_HOME=home)
 
     def test_a_home_at_a_long_path_starts_its_daemon_and_its_applications_reach_it(self):
         where = wire.paths(self.home)

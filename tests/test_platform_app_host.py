@@ -696,7 +696,7 @@ class GatewayBase(HostBase):
                      {"session_id": "c3", "gatherer": "g", "cwd": self.folder, "harness": "antigravity"}]
 
     def group_toml(self, text):
-        with open(os.path.join(self.ag_home, "gatherers", "g", "gatherer.toml"), "w") as fh:
+        with open(os.path.join(self.ag_home, "groups", "g" + ".toml"), "w") as fh:
             fh.write('policy = "proactive_context_manager"\n' + text)
 
 
@@ -974,7 +974,7 @@ class GatewayServedTest(GatewayBase):
         self.assertEqual(tasks.of("g")["tasked"], {})
 
     def test_ag_apps_lists_and_calls_as_the_actor_it_runs_in(self):
-        env = {"AG_PLATFORM": f"http://127.0.0.1:{self.port}", "AG_ACTOR": "c3"}
+        env = {"GALAXIA_PLATFORM": f"http://127.0.0.1:{self.port}", "GALAXIA_AGENT": "c3"}
         for v in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"):
             env[v] = ""
         with unittest.mock.patch.dict(os.environ, env):
@@ -995,7 +995,7 @@ class GatewayServedTest(GatewayBase):
 
     def as_actor(self, actor):
         """os.environ as a session `actor` of this platform has it: agapps asks as it."""
-        return unittest.mock.patch.dict(os.environ, {"AG_PLATFORM": f"http://127.0.0.1:{self.port}", "AG_ACTOR": actor,
+        return unittest.mock.patch.dict(os.environ, {"GALAXIA_PLATFORM": f"http://127.0.0.1:{self.port}", "GALAXIA_AGENT": actor,
                                                      "CLAUDE_CODE_SESSION_ID": "", "CODEX_THREAD_ID": ""})
 
     def test_agapps_calls_from_an_agent_s_own_python_checked_as_any_call(self):
@@ -1038,7 +1038,7 @@ class GatewayServedTest(GatewayBase):
                   "ours = ('ag', 'application_layer', 'agent_layer', 'galaxia', 'harness_kit')\n"
                   "print(' '.join(m for m in sys.modules if m.split('.')[0] in ours) or 'standalone')\n")
         env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")}
-        env.update({"PYTHONPATH": PYLIB, "AG_PLATFORM": f"http://127.0.0.1:{self.port}", "AG_ACTOR": "c1",
+        env.update({"PYTHONPATH": PYLIB, "GALAXIA_PLATFORM": f"http://127.0.0.1:{self.port}", "GALAXIA_AGENT": "c1",
                     "CLAUDE_CODE_SESSION_ID": "", "CODEX_THREAD_ID": ""})
         done = subprocess.run(["/usr/bin/python3", "-c", script], env=env, cwd=self.tmp.name, capture_output=True,
                               text=True, timeout=60)

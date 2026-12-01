@@ -8,6 +8,7 @@ package treats them as opaque.
 import json
 import os
 import sqlite3
+from joined import joined  # noqa: E402
 import sys
 import tempfile
 import unittest
@@ -71,7 +72,7 @@ class StoreTest(unittest.TestCase):
                 if not (isinstance(i, dict) and i.get("type") == "ag" and i.get("name") == "parallel_request")]  # aside: the store is tested
 
     def query(self, sql, gatherer="s"):
-        conn = sqlite3.connect(galaxia.agents.context.store.paths.db_path(gatherer))
+        conn = joined(galaxia.agents.context.store.paths.db_path(gatherer))
         conn.row_factory = sqlite3.Row
         try:
             return [dict(r) for r in conn.execute(sql)]
@@ -91,7 +92,8 @@ class InitTest(StoreTest):
     def test_creates_the_database_and_directory(self):
         self.assertTrue(os.path.isfile(galaxia.agents.context.store.paths.db_path("s")))
         self.assertEqual(self.rows(), [])
-        tables = {r["name"] for r in self.query("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        tables = {r["name"] for r in self.query("SELECT name FROM sqlite_master WHERE type = 'table' UNION "
+                                                 "SELECT name FROM log.sqlite_master WHERE type = 'table'")}
         self.assertTrue({"event_types", "events", "tasks", "_reads", "_read_items", "_contexts", "_stays", "_made_items",
                          "_made_folded", "_builds", "_boundaries"} <= tables)     # the read log as every ag keeps it,
         self.assertNotIn("items", tables)                                       # till migrate.py moves it to stays
@@ -124,17 +126,20 @@ class InitTest(StoreTest):
     def test_a_gatherer_has_the_policys_types_at_least(self):
         self.m.init("bare")
         self.assertEqual(self.m.event_types("bare"), list(events.EVENT_TYPES))
-        self.assertEqual(self.m.event_types("never-created"), [])
 
-    def test_gatherers_are_separate_files(self):
+    def test_groups_share_the_home_s_one_log(self):
+        """Since step 21 the home has one log (log.db) and one context side's database: every group's types and rows
+        are the home's; a group is the group of its channels."""
         self.m.init("b", [CALL])
         self.insert(ev(A, "u1"))
-        self.assertEqual(len(self.rows()), 1)
-        self.assertEqual(self.rows("b"), [])
-        self.assertEqual([t.id for t in self.m.event_types("b")], [1, 2, 3, 4, 5, 6, 7, 8])
+        self.assertEqual(self.rows("b"), self.rows("s"))
+        self.assertEqual([t.id for t in self.m.event_types("b")], [t.id for t in self.m.event_types("s")])
 
     def test_a_database_from_before_events_is_refused(self):
-        path = galaxia.agents.context.store.paths.db_path("old")
+        self.tmp2 = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp2.cleanup)
+        paths.TRACE_DIR = os.path.join(self.tmp2.name, "groups")              # a home of its own: its log from before
+        path = galaxia.agents.context.store.paths.log_db()
         os.makedirs(os.path.dirname(path), exist_ok=True)
         conn = sqlite3.connect(path)
         conn.execute("CREATE TABLE items (row_id INTEGER PRIMARY KEY, item_json TEXT)")
@@ -211,7 +216,7 @@ class EventTypeTest(StoreTest):
         self.assertEqual(self.rows(), [])
 
     def test_the_database_enforces_it_too(self):
-        conn = sqlite3.connect(galaxia.agents.context.store.paths.db_path("s"))
+        conn = joined(galaxia.agents.context.store.paths.db_path("s"))
         conn.execute("PRAGMA foreign_keys=ON")
         try:
             with self.assertRaises(sqlite3.IntegrityError):
@@ -297,7 +302,7 @@ class TextTest(StoreTest):
         self.assertEqual(rows["a"].payload, payload)                             # the payload, as given
 
     def test_a_file_from_before_text_gets_the_column(self):
-        path = galaxia.agents.context.store.paths.db_path("s")
+        path = galaxia.agents.context.store.paths.log_db()
         conn = sqlite3.connect(path)
         conn.execute("ALTER TABLE events DROP COLUMN text")
         conn.commit(); conn.close()
@@ -378,7 +383,7 @@ class InsertTest(StoreTest):
 
     def test_committed_for_other_readers_at_once(self):
         self.insert(ev(A, "m1"))
-        other = sqlite3.connect(galaxia.agents.context.store.paths.db_path("s"))
+        other = joined(galaxia.agents.context.store.paths.db_path("s"))
         try:
             self.assertEqual(other.execute("SELECT count(*) FROM events").fetchone()[0], 1)
         finally:
@@ -463,11 +468,10 @@ class ReadTest(StoreTest):
         self.put(item(3), "c1")
         self.assertEqual(self.read("c1"), [item(1), item(2), item(3)])
 
-    def test_empty_channel_and_missing_gatherer(self):
+    def test_an_empty_channel(self):
         self.assertEqual(self.read("nobody"), [])
         self.put(item(0))
         self.assertEqual(self.read("nobody"), [item(0)])
-        self.assertEqual(self.read("c1", gatherer="never-created"), [])
         self.assertFalse(os.path.exists(galaxia.agents.context.store.paths.db_path("never-created")))
 
     def test_every_read_is_logged_with_its_event_and_nothing_else_is_written(self):

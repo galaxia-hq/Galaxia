@@ -30,7 +30,7 @@ class HomeTest(HomeBase):
         (g,) = view_home.home([])["gatherers"]
         self.assertEqual(g["name"], "g")
         self.assertEqual({a["channel"]: a["harness"] for a in g["agents"]}, {"c1": "codex", "c2": "claude"})
-        self.assertTrue(os.environ["AG_HOME"].startswith(self.tmp.name))
+        self.assertTrue(os.environ["GALAXIA_HOME"].startswith(self.tmp.name))
         kinds = self.conn().execute("SELECT count(*) FROM events").fetchone()[0]
         self.assertGreater(kinds, 10)
 
@@ -198,8 +198,8 @@ class ServeTest(unittest.TestCase):
 
     def test_it_serves_the_home_with_the_apps_given_alone(self):
         port = free_port()
-        env = {k: v for k, v in os.environ.items() if k not in ("AG_PLATFORM", "AG_ACTOR", "AG_APPS_PATH",
-                                                                installing.INDEX_ENV, "AG_HOME")}
+        env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_PLATFORM", "GALAXIA_AGENT", "GALAXIA_APPS_PATH",
+                                                                installing.INDEX_ENV, "GALAXIA_HOME")}
         env["PYTHONPATH"] = ROOT
         proc = subprocess.Popen([sys.executable, "-m", "application_layer.testing.serve", "--app", NOTEPAD, "--port",
                                  str(port)], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,

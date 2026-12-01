@@ -3,23 +3,22 @@ usage, duration, any error and the answer (first 20,000 characters) -- so a
 build can be priced and checked -- and, with `prompts`, the system text and the
 prompt, whole. A call made by a worker's job carries the job (`job`: its group,
 job, id and properties, from JOB_ENV), so its cost can be put to the group and
-channel it was for. With `listeners` (the home's listeners/ folder), each record
-written is told to them as `llm` (galaxia/agents/context/notify.py), for the job's group and
-properties."""
+channel it was for. With `home`, each record written is told to the home's context server as `llm`
+(galaxia/agents/context/feed.py), for the job's group and properties."""
 
 import json
 import os
 from datetime import datetime, timezone
 from typing import Optional
 
-from galaxia.agents.context.notify import notify
+from galaxia.agents.context.feed import changed
 
-JOB_ENV = "AG_JOB"      # the job the process runs, as JSON (galaxia.agents.context.worker.jobs sets it)
+JOB_ENV = "GALAXIA_JOB"      # the job the process runs, as JSON (galaxia.agents.context.worker.jobs sets it)
 
 
 class CallLog:
-    def __init__(self, log_dir: Optional[str], prompts: bool = False, listeners: Optional[str] = None):
-        self.log_dir, self.prompts, self.listeners = log_dir, prompts, listeners
+    def __init__(self, log_dir: Optional[str], prompts: bool = False, home: Optional[str] = None):
+        self.log_dir, self.prompts, self.home = log_dir, prompts, home
         self._calls = 0
 
     def write(self, purpose, model, effort, usage, seconds, error, text, system, prompt, **extra) -> None:
@@ -47,4 +46,5 @@ class CallLog:
         except OSError:
             return
         job = job if isinstance(job, dict) else {}
-        notify(self.listeners, job.get("gatherer"), "llm", job.get("properties"))
+        if self.home:
+            changed(job.get("gatherer"), "llm", job.get("properties"), home=self.home)

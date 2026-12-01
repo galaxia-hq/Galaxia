@@ -1,6 +1,6 @@
 // Apps (DESIGN.md, "Apps: the platform"): an app's panel in the row above the actors' panes, beside the Editor -- in a frame on the
 // app's own origin, talking to the page through the panel kit (frontend/packages/kit/src/galaxia.js) -- the actor it is attached to below it. The test app is Notepad (tests/apps/notepad/), which the test home
-// finds (tests/web_home.py: AG_APPS_PATH). The server and its home are one for the whole run: a test leaves what it
+// finds (tests/web_home.py: GALAXIA_APPS_PATH). The server and its home are one for the whole run: a test leaves what it
 // opened as it found it, or asserts nothing another test changes.
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { appFrame, appOrigin, attachTo, chat, closePanel, expect, galaxiaHeld, test } from "./test";

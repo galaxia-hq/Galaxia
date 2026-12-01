@@ -97,6 +97,8 @@ def of(conn: sqlite3.Connection) -> Dict[str, Optional[str]]:
     try:
         mark = tuple(conn.execute("SELECT max(e.row_id), count(*), total(e.row_id) FROM events e JOIN event_types t "
                                   "ON t.event_type_id = e.event_type_id WHERE t.name = ?", (GROUP,)).fetchone())
+        if not mark[1]:                            # no group record yet: its channels so far (`_read`)
+            mark = (conn.execute("SELECT max(row_id) FROM events").fetchone()[0], 0, 0.0)
     except sqlite3.OperationalError as exc:
         if _missing(exc):
             return {}
@@ -127,6 +129,11 @@ def _read(conn: sqlite3.Connection) -> Dict[str, Optional[str]]:
         p = payload(raw)
         if p is not None:
             groups[ch] = p.get("group")
+    if not groups:                                 # a log with no group record yet, in a home of one group: every
+        names = group_names(every=True)            # channel is that group's (what its first record would say)
+        if len(names) == 1:
+            groups = {ch: names[0] for (ch,) in conn.execute("SELECT DISTINCT p_channel FROM events "
+                                                             "WHERE p_channel IS NOT NULL AND p_channel != ''")}
     return groups
 
 
@@ -157,15 +164,15 @@ def group_of(groups: Mapping[str, Optional[str]], *channels: Optional[str]) -> O
 
 
 def group_names(every: bool = False) -> List[str]:
-    """The home's groups, by name: each a directory of ag's holding a database or a config -- but those merged into
-    another (merges.py), unless `every`."""
+    """The home's groups, by name: each a settings file of groups/ -- but those merged into another (merges.py), unless
+    `every`."""
     root = paths.groups_dir()
     if not os.path.isdir(root):
         return []
     gone: Set[str] = set() if every else set(merges.stored())
-    return sorted(n for n in os.listdir(root)                 # a database, or settings (asked of the settings): made,
-                  if n not in gone and (os.path.exists(os.path.join(root, n, "context.db"))   # no session yet
-                                        or group_settings.group_exists(os.path.join(root, n))))
+    return sorted(n[:-len(".toml")] for n in os.listdir(root)
+                  if n.endswith(".toml") and n[:-len(".toml")] not in gone
+                  and group_settings.group_exists(os.path.join(root, n[:-len(".toml")])))
 
 
 #: Held while a change of groups is made (coordination/groups.py's `_whole`): ag's records, the apps moved, the platform's own rows -- half a second,

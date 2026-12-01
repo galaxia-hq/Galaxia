@@ -35,24 +35,25 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(params(Manager.event_types), ["gatherer_id"])
 
     def test_db_path(self):
-        gatherers = os.path.join(paths.AG_HOME, "gatherers")                     # ~/.ag/gatherers, or AG_HOME's
-        self.assertEqual(paths.TRACE_DIR, gatherers)
-        saved = paths.TRACE_DIR, paths.AG_HOME
-        with tempfile.TemporaryDirectory() as tmp:                               # a home with a database per gatherer:
-            paths.AG_HOME = os.path.join(tmp, "ag")                              # not the reader's, which may be merged
-            paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
+        groups = os.path.join(paths.HOME, "groups")                           # ~/.galaxia/groups, or GALAXIA_HOME's
+        self.assertEqual(paths.TRACE_DIR, groups)
+        saved = paths.TRACE_DIR, paths.HOME
+        with tempfile.TemporaryDirectory() as tmp:                               # one log and one context database a
+            paths.HOME = tmp                                                     # home, every group's (step 21)
+            paths.TRACE_DIR = os.path.join(paths.HOME, "groups")
             try:
-                self.assertEqual(galaxia.agents.context.store.paths.db_path("a/b c"), os.path.join(paths.TRACE_DIR, "a_b_c", "context.db"))
-                self.assertEqual(galaxia.agents.context.store.paths.db_path(""), os.path.join(paths.TRACE_DIR, "unknown", "context.db"))
+                self.assertEqual(galaxia.agents.context.store.paths.db_path("a/b c"), os.path.join(tmp, "agents", "context.db"))
+                self.assertEqual(galaxia.agents.context.store.paths.log_db(), os.path.join(tmp, "log.db"))
+                self.assertEqual(paths.group_dir("a/b c"), os.path.join(tmp, "groups", "a_b_c"))
             finally:
-                paths.TRACE_DIR, paths.AG_HOME = saved
+                paths.TRACE_DIR, paths.HOME = saved
 
-    def test_logs_follow_the_gatherers(self):
+    def test_logs_follow_the_groups(self):
         saved = paths.TRACE_DIR
         try:
-            paths.TRACE_DIR = os.path.join("/elsewhere", "gatherers")                # as the store's tests do
-            self.assertEqual(paths.worker_log("s"), "/elsewhere/logs/gatherers/s/worker.log")
-            self.assertEqual(paths.server_log("a/b"), "/elsewhere/logs/gatherers/a_b/server.log")
+            paths.TRACE_DIR = os.path.join("/elsewhere", "groups")                # as the store's tests do
+            self.assertEqual(paths.worker_log("s"), "/elsewhere/agents/logs/groups/s/worker.log")
+            self.assertEqual(paths.server_log("a/b"), "/elsewhere/agents/logs/groups/a_b/server.log")
         finally:
             paths.TRACE_DIR = saved
 
@@ -190,7 +191,7 @@ class ManagerTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = paths.TRACE_DIR
-        paths.TRACE_DIR = self.tmp.name
+        paths.TRACE_DIR = os.path.join(self.tmp.name, "groups")
 
     def tearDown(self):
         paths.TRACE_DIR = self.saved

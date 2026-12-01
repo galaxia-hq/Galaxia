@@ -4,7 +4,7 @@ harness side build on.
 The framework is built to be extended in two places. A **context policy** decides what
 context each model call gets. An **adaptor**, with a launcher, connects a new harness. Each is
 a class you name in `config.toml`; nothing else in `ag` needs to change. Policies can live in
-`~/.ag/plugins/`, or in any importable package. What comes in from the environment is an
+`~/.galaxia/plugins/`, or in any importable package. What comes in from the environment is an
 app's context source since step 20 (galaxia_app.context_source; ag's pollers before it).
 """
 

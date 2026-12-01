@@ -15,7 +15,7 @@ let dir = "",
 test.beforeAll(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "ag-snapshot-"));
   file = path.join(dir, "snapshot.html");
-  execFileSync(process.env.AG_PYTHON || "python3", ["tests/web_home.py", "--snapshot", file], {
+  execFileSync(process.env.GALAXIA_PYTHON || "python3", ["tests/web_home.py", "--snapshot", file], {
     cwd: ROOT,
     env: { ...process.env, PYTHONPATH: ROOT },
     stdio: "ignore",

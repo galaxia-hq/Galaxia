@@ -4,6 +4,7 @@ actor's channel, then the platform's own rows of them under the group's name -- 
 platform's (application_layer/server/folders/groups.py: kept.py's records)."""
 import os
 import sqlite3
+from joined import joined  # noqa: E402
 import sys
 import tempfile
 import threading
@@ -342,8 +343,8 @@ class GroupsTest(unittest.TestCase):
 
     def made(self, name):
         """sessions.new_gatherer, as `ag new` makes a group here: its config."""
-        os.makedirs(os.path.join(paths.TRACE_DIR, name))
-        with open(os.path.join(paths.TRACE_DIR, name, "gatherer.toml"), "w") as fh:
+        os.makedirs(paths.TRACE_DIR, exist_ok=True)
+        with open(os.path.join(paths.TRACE_DIR, name + ".toml"), "w") as fh:
             fh.write('policy = "proactive_context_manager"\n')
         return {"name": name}
 
@@ -400,7 +401,7 @@ class GroupsTest(unittest.TestCase):
 
     def test_a_change_to_what_a_group_holds_counts_as_its_latest_change(self):
         old = "2026-01-01T00:00:00+00:00"
-        conn = sqlite3.connect(paths.home_db())
+        conn = joined(paths.home_db())
         conn.execute("UPDATE events SET inserted_at = ?", (old,))             # every record so far: long ago
         conn.commit()
         conn.close()
@@ -412,7 +413,7 @@ class GroupsTest(unittest.TestCase):
         self.assertGreater(now["b"], since)
         listed = {g["name"]: g for g in views_home.assembled(view_home.home([]))["gatherers"]}
         self.assertEqual((listed["a"]["changed"], listed["b"]["changed"]), (now["a"], now["b"]))
-        conn = sqlite3.connect(paths.home_db())
+        conn = joined(paths.home_db())
         conn.execute("UPDATE events SET inserted_at = ?", (old,))
         conn.commit()
         conn.close()
@@ -734,14 +735,14 @@ class GroupsTest(unittest.TestCase):
         work = folders.make("a", "Work")
         figures = folders.make("a", "Figures", work)
         folders.file("a", ["c3"], figures)
-        with open(os.path.join(paths.TRACE_DIR, "a", "gatherer.toml"), "w") as fh:
+        with open(os.path.join(paths.TRACE_DIR, "a" + ".toml"), "w") as fh:
             fh.write('# The gatherer a: its policy\npolicy = "proactive_context_manager"\npollers = []\n')
         with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made):
             got = self.groups.own("a", figures)
         self.assertEqual((got["group"], got["actors"], got["in"], got["folder"]), ("Figures", ["c3"], "a", work))
         self.assertEqual((self.members("a"), self.members("Figures")), (["c1"], ["c3"]))
         self.assertEqual(list_groups.places(self.agents), {"Figures": {"in": "a", "folder": work}})
-        with open(os.path.join(paths.TRACE_DIR, "Figures", "gatherer.toml")) as fh:
+        with open(os.path.join(paths.TRACE_DIR, "Figures" + ".toml")) as fh:
             self.assertEqual(fh.read(), '# The gatherer Figures: its policy\npolicy = "proactive_context_manager"\npollers = []\n')
 
     def test_a_group_placed_in_a_folder_goes_back_into_that_group_as_a_folder_there(self):

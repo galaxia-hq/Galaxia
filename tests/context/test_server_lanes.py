@@ -6,6 +6,7 @@ import json
 import os
 import random
 import sqlite3
+from joined import joined  # noqa: E402
 import sys
 import tempfile
 import threading
@@ -289,18 +290,18 @@ class GathererTest(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = paths.TRACE_DIR, paths.AG_HOME, os.environ.get("AG_HOME")
-        paths.AG_HOME = os.environ["AG_HOME"] = os.path.join(self.tmp.name, "ag")    # a worker started finds it too
-        paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
+        self.saved = paths.TRACE_DIR, paths.HOME, os.environ.get("GALAXIA_HOME")
+        paths.HOME = os.environ["GALAXIA_HOME"] = os.path.join(self.tmp.name)    # a worker started finds it too
+        paths.TRACE_DIR = os.path.join(paths.HOME, "groups")
         ag_home._HOMES.clear()
 
     def tearDown(self):
         schema.release()
-        paths.TRACE_DIR, paths.AG_HOME, home = self.saved
+        paths.TRACE_DIR, paths.HOME, home = self.saved
         if home is None:
-            os.environ.pop("AG_HOME", None)
+            os.environ.pop("GALAXIA_HOME", None)
         else:
-            os.environ["AG_HOME"] = home
+            os.environ["GALAXIA_HOME"] = home
         ag_home._HOMES.clear()
         self.tmp.cleanup()
 
@@ -347,7 +348,7 @@ class GathererTest(unittest.TestCase):
         failed = [a for a in answers if a.get("error") or ("context" in a and a["context"] is None)]
         self.assertEqual(failed, [])                                             # no "database is locked"
         self.assertGreater(len(lanes), 2)                                        # a lane per session
-        conn = sqlite3.connect(paths.db_path("g"))
+        conn = joined(paths.db_path("g"))
         try:
             for c in ("c1", "c2", "c3"):
                 ids = [e for (e,) in conn.execute("SELECT event_id FROM events WHERE p_channel = ?", (c,))]
@@ -384,7 +385,7 @@ class GathererTest(unittest.TestCase):
         for t in threads:
             t.join(60)
         self.assertEqual(errors, [])
-        conn = sqlite3.connect(paths.db_path("g"))
+        conn = joined(paths.db_path("g"))
         try:
             self.assertEqual(conn.execute("SELECT count(*) FROM events").fetchone()[0], 240)
             self.assertEqual(conn.execute("SELECT count(*) FROM _reads").fetchone()[0], 24)

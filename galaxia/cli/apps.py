@@ -1,5 +1,5 @@
 """`ag apps`: the apps of the platform an actor works in -- every one installed, an app's instructions and tools, the
-instances the actor may use, and a call of one -- asked of the platform (AG_PLATFORM's, as for `ag actors`), over its local
+instances the actor may use, and a call of one -- asked of the platform (GALAXIA_PLATFORM's, as for `ag actors`), over its local
 API (POST /api/apps/agent...), as `ag actors` asks it. For an agent whose harness the platform gives no MCP server; one
 it gives one (Claude Code, codex) has the same tools there (apps_list, apps_help, apps_mine, apps_call, platform_ls).
 
@@ -284,7 +284,7 @@ def installing(url: str, op: str, opts) -> int:
 
 
 def _where(a: dict) -> str:
-    return {"builtin": "comes with ag", "path": "in AG_APPS_PATH", "index": "ag's index"}.get(
+    return {"builtin": "comes with ag", "path": "in GALAXIA_APPS_PATH", "index": "ag's index"}.get(
         a.get("origin") or "", a.get("source") or "installed")
 
 

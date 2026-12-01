@@ -24,7 +24,7 @@ command (or among start's, stop's, restart's, status's and home's own options) -
                         platform, as its Apps page does (ag's `ag apps`, its client of the Apps page's routes)
     galaxia actors | tasks | groups ...
                         ag's own client commands (`ag actors`, `ag tasks`, `ag groups`: each its --help) on this home
-                        -- AG_HOME its ag/, AG_PLATFORM the platform's address -- so that they work from a terminal
+                        -- GALAXIA_HOME its ag/, GALAXIA_PLATFORM the platform's address -- so that they work from a terminal
                         outside an agent (`--as <actor>`: asking as that actor)
     galaxia home        Galaxia's home, and ag's in it
 
@@ -205,13 +205,13 @@ def show_home() -> int:
 # -- ag's own client commands, on this home
 
 def ag(command: str, rest: List[str]) -> int:
-    """`ag <command> <rest>` (this Python's ag), its AG_HOME this home's ag/ and its AG_PLATFORM the platform that runs
+    """`ag <command> <rest>` (this Python's ag), its GALAXIA_HOME this home's ag/ and its GALAXIA_PLATFORM the platform that runs
     on it -> its exit code. None running: said, and not run (but for its help)."""
     from galaxia.agents.api import where
-    env = dict(os.environ, GALAXIA_HOME=where.home(), AG_HOME=where.ag_home())
+    env = dict(os.environ, GALAXIA_HOME=where.home())
     old, problem = platform()
     if old:
-        env["AG_PLATFORM"] = old["url"]
+        env["GALAXIA_PLATFORM"] = old["url"]
     elif not {"-h", "--help"} & set(rest):
         return _error(problem or f"no platform runs on {where.home()}: start one (galaxia start)")
     return subprocess.call([sys.executable, "-P", "-m", "galaxia.cli", command, *rest], env=env)   # (-P: module doc)

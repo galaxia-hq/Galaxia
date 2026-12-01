@@ -193,7 +193,7 @@ class UninstallTest(InstallingBase):
         self.addCleanup(os.environ.pop, finding.PATH_ENV, None)
         with self.assertRaises(InstallError) as got:
             installing.uninstall(self.home, "pager", os.path.join(path, "pager"))
-        self.assertIn("AG_APPS_PATH", str(got.exception))
+        self.assertIn("GALAXIA_APPS_PATH", str(got.exception))
 
 
 class DataFolderTest(InstallingBase):

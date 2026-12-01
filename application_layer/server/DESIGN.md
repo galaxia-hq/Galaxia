@@ -135,8 +135,8 @@ Checked by ESLint and tests in CI:
 ```
 cd frontend && corepack pnpm install     # once per checkout or worktree (one package store for all of them)
 corepack pnpm build                      # the page the platform serves (application_layer/server/static/)
-AG_PLATFORM_URL=http://127.0.0.1:4200 corepack pnpm dev   # the page from source, reloading on each change
-corepack pnpm test && corepack pnpm e2e  # unit tests; browser tests (AG_PYTHON, PW_CHANNEL: playwright.config.ts)
+GALAXIA_PLATFORM_URL=http://127.0.0.1:4200 corepack pnpm dev   # the page from source, reloading on each change
+corepack pnpm test && corepack pnpm e2e  # unit tests; browser tests (GALAXIA_PYTHON, PW_CHANNEL: playwright.config.ts)
 ```
 
 ## Order of work
@@ -817,7 +817,7 @@ The layout slice comes first, in four steps, each with every test passing:
 2. *Shadow mode* (built): `shadow.ts` runs the model beside the page. Each change is told where the page makes it --
    the tab bar's operations, a task entered (`enterTask`, `enterAppsTask`), opened beside, an app's panel added, a
    task's last panel closed, the actor the page opens on by itself -- and once the page is quiet, the tasks shown and
-   every tab's are checked against it. The browser tests record each difference (`AG_LAYOUT_STRICT` fails on one). (The
+   every tab's are checked against it. The browser tests record each difference (`GALAXIA_LAYOUT_STRICT` fails on one). (The
    check went with step 4c-3c, once the model was the page's source.)
    A task's key is read as it is now (`keysNow`): the task an item joined, or the items of one that dissolved, those
    whose panels are open.
@@ -888,13 +888,13 @@ The layout slice comes first, in four steps, each with every test passing:
    - 4c-3c, last part (built): a task clicked in the list (features/list/task-acts.ts's `openTask`, through link.ts) is
      one plan too -- `openTaskHere` (enter.ts): the task's facts as it was left (`taskFacts`, the actor asked for first),
      `tabPlan` of that task alone, rendered -- so every change to what a tab shows is a plan of the model's, rendered by
-     `renderLayout`. With that, two full browser runs with the check on (`AG_LAYOUT_STRICT`) found no difference between
+     `renderLayout`. With that, two full browser runs with the check on (`GALAXIA_LAYOUT_STRICT`) found no difference between
      the model and the page, and `shadow.ts` became the layout's store: the one layout value, changed only by the
      model's rules (`update`), kept under one key (`persist`, leaving out what is this page's alone: model.ts's
      `PAGE_ONLY`), read by its tasks' keys now (`now`, through the page's `keysWith`: what each task held open). Gone:
      the tells (each change told by name, logged), the check against the page after each placement (`later`, `check`,
      `flush`, the mismatches) and its workarounds (`waitWhile`, `appsWith`, `panesWith`), `window.agLayoutShadow`, the
-     browser tests' `layoutAgreed` and its file of differences, and `AG_LAYOUT_STRICT` with its CI setting. `keysWith`
+     browser tests' `layoutAgreed` and its file of differences, and `GALAXIA_LAYOUT_STRICT` with its CI setting. `keysWith`
      stays: not the check's, how a tab's task reads once an item joined or left it.
 
 ### Track B: the server
@@ -970,7 +970,7 @@ when it is stale.
   the whole Python suite made was checked so too.
 - **Generated.** `python -m application_layer.server --openapi` prints the schema (`app.schema()`: FastAPI's, less the 422 answer
   it describes for an invalid request, which this app answers 404), with no server started;
-  `frontend/compositor/scripts/gen-types.mjs` (`pnpm gen:types`) runs it with this checkout first on PYTHONPATH (AG_PYTHON, else
+  `frontend/compositor/scripts/gen-types.mjs` (`pnpm gen:types`) runs it with this checkout first on PYTHONPATH (GALAXIA_PYTHON, else
   python3), makes the types with openapi-typescript (pinned, a devDependency; a field not required is optional:
   `defaultNonNullable: false`) and formats them with Prettier. The file is committed, and left out of ESLint (over
   max-lines, and no one's to edit).

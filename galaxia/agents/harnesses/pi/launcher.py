@@ -75,7 +75,7 @@ def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
         where = installed_in(run.cwd, run.env)
         if where:
             notes.append(f"the extension is installed by {where}; pi loads it itself")
-    env = {**run.env, "AG_ADAPTOR": run.adaptor} if run.adaptor else run.env      # setup.ts loads it
+    env = {**run.env, "GALAXIA_ADAPTOR": run.adaptor} if run.adaptor else run.env      # setup.ts loads it
     return Launch(argv(run.command, run.args, run.cwd, run.env, run.group), env, notes)
 
 
@@ -89,8 +89,8 @@ class PiLauncher(LauncherBase):
 
     defaults = {"command": ["pi"], "env": {}}
     setting_notes = {"command": "the pi to run", "env": "extra environment for pi"}
-    environment = (("AG_PI_TIMEOUT_MS", "300000", "How long a model call waits for the Gatherer."),
-                   ("AG_PI_COMPACTION", "off", "`allow`: keep Pi's own compaction on."))
+    environment = (("GALAXIA_PI_TIMEOUT_MS", "300000", "How long a model call waits for the Gatherer."),
+                   ("GALAXIA_PI_COMPACTION", "off", "`allow`: keep Pi's own compaction on."))
 
     def launch(self, run, settings: Dict[str, Any], home: str):
         return launch(self, run, settings, home)

@@ -20,11 +20,11 @@ from galaxia.core import home as platform_home  # noqa: E402
 
 class WebHomeTest(unittest.TestCase):
     def setUp(self):
-        self.saved = paths.TRACE_DIR, paths.AG_HOME, platform_home.GALAXIA
+        self.saved = paths.TRACE_DIR, paths.HOME, platform_home.GALAXIA
         self.tmp = tempfile.TemporaryDirectory()
 
     def tearDown(self):
-        paths.TRACE_DIR, paths.AG_HOME = self.saved[:2]
+        paths.TRACE_DIR, paths.HOME = self.saved[:2]
         platform_home.point_at(self.saved[2])
         ag_home._HOMES.clear()
         self.tmp.cleanup()

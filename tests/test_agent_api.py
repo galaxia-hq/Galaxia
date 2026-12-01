@@ -407,7 +407,7 @@ class AnswersTest(unittest.TestCase):
         from application_layer.testing import home as homes
         from galaxia.core import home as paths
         cls.tmp = tempfile.TemporaryDirectory()
-        cls.saved = ag_paths.TRACE_DIR, ag_paths.AG_HOME, paths.GALAXIA
+        cls.saved = ag_paths.TRACE_DIR, ag_paths.HOME, paths.GALAXIA
         homes.build(os.path.join(cls.tmp.name, "home"))
         from galaxia.agents.api import local
         cls.api = local.build(False)
@@ -417,7 +417,7 @@ class AnswersTest(unittest.TestCase):
         from galaxia.agents.context import home as ag_home
         from galaxia.agents.context.store import paths as ag_paths
         from galaxia.core import home as paths
-        ag_paths.TRACE_DIR, ag_paths.AG_HOME = cls.saved[:2]
+        ag_paths.TRACE_DIR, ag_paths.HOME = cls.saved[:2]
         paths.point_at(cls.saved[2])
         ag_home._HOMES.clear()
         cls.tmp.cleanup()

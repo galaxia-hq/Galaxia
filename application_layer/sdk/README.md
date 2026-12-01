@@ -586,7 +586,7 @@ records each version, which the schema test holds the definition to.
 
 ## Installing
 
-- While developing, add the folder that contains the app to `AG_APPS_PATH` and restart the platform.
+- While developing, add the folder that contains the app to `GALAXIA_APPS_PATH` and restart the platform.
 - To install it, run `galaxia apps install <folder | git URL>`, or use Settings' Apps. Either one shows what the app may
   do and asks first, then copies it to `<home>/apps/<name>` (`<home>` Galaxia's home, `~/.galaxia`).
 - Galaxia comes with its own apps alone (`apps/`: Settings, the Launcher, ...). Its index

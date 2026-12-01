@@ -6,7 +6,7 @@
 //
 //   pnpm e2e                      run them in each engine, the three at once, each on platforms of its own started
 //                                 for it at ports of its own (scripts/e2e.mjs): what one engine's run marks seen or
-//                                 opens does not reach another (AG_PYTHON: the Python with ag's dependencies; default
+//                                 opens does not reach another (GALAXIA_PYTHON: the Python with ag's dependencies; default
 //                                 python3). E2E_SERIAL=1: one engine after the other
 //   pnpm e2e --project=webkit     in one (chromium, firefox, webkit: the host's tests; chromium-bare, ...: the host
 //                                 with no app). Each app's own browser tests are in its repository, and the file
@@ -115,7 +115,7 @@ export default defineConfig({
           : `cd frontend/compositor && "${process.execPath}" node_modules/vite/bin/vite.js build --logLevel warn && "${
               process.execPath
             }" ../packages/kit/build.mjs && "${process.execPath}" scripts/panels.mjs && cd ../.. && `
-      }${process.env.AG_PYTHON || "python3"} tests/web_home.py --serve ${PORT}`,
+      }${process.env.GALAXIA_PYTHON || "python3"} tests/web_home.py --serve ${PORT}`,
       cwd: ROOT,
       env: { PYTHONPATH: ROOT, GALAXIA_APPS_INDEX: "" },
       url: `http://127.0.0.1:${PORT}/api/home`,
@@ -125,10 +125,10 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      // no app at all: AG_APPS_PATH empty (the harness's serve, no --app)
-      command: `${process.env.AG_PYTHON || "python3"} -m application_layer.testing.serve --port ${BARE_PORT}`,
+      // no app at all: GALAXIA_APPS_PATH empty (the harness's serve, no --app)
+      command: `${process.env.GALAXIA_PYTHON || "python3"} -m application_layer.testing.serve --port ${BARE_PORT}`,
       cwd: ROOT,
-      env: { PYTHONPATH: ROOT, AG_APPS_PATH: "", GALAXIA_APPS_INDEX: "" },
+      env: { PYTHONPATH: ROOT, GALAXIA_APPS_PATH: "", GALAXIA_APPS_INDEX: "" },
       url: `http://127.0.0.1:${BARE_PORT}/api/home`,
       reuseExistingServer: false,
       timeout: 120_000,
@@ -137,11 +137,11 @@ export default defineConfig({
     },
     {
       // Beacon installed; the slots' first party apps found where they are
-      command: `${process.env.AG_PYTHON || "python3"} -m application_layer.testing.serve --port ${PLATFORM_PORT} --app tests/platform_apps/beacon`,
+      command: `${process.env.GALAXIA_PYTHON || "python3"} -m application_layer.testing.serve --port ${PLATFORM_PORT} --app tests/platform_apps/beacon`,
       cwd: ROOT,
       env: {
         PYTHONPATH: ROOT,
-        AG_APPS_PATH: FIRST_PARTY,
+        GALAXIA_APPS_PATH: FIRST_PARTY,
         GALAXIA_FIRST_PARTY_APPS: FIRST_PARTY,
         GALAXIA_APPS_INDEX: "",
       },
@@ -153,9 +153,9 @@ export default defineConfig({
     },
     {
       // a home as a first run finds it: no group, no model set; Galaxia's own apps alone
-      command: `${process.env.AG_PYTHON || "python3"} -m application_layer.testing.serve --port ${FRESH_PORT} --empty`,
+      command: `${process.env.GALAXIA_PYTHON || "python3"} -m application_layer.testing.serve --port ${FRESH_PORT} --empty`,
       cwd: ROOT,
-      env: { PYTHONPATH: ROOT, AG_APPS_PATH: "", GALAXIA_APPS_INDEX: "" },
+      env: { PYTHONPATH: ROOT, GALAXIA_APPS_PATH: "", GALAXIA_APPS_INDEX: "" },
       url: `http://127.0.0.1:${FRESH_PORT}/api/home`,
       reuseExistingServer: false,
       timeout: 120_000,

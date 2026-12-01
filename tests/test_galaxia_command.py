@@ -53,7 +53,7 @@ class OnAHomeTest(HomeBase):
     def test_home_names_galaxia_s_home_and_ag_s_in_it(self):
         got = galaxia("--home", self.home, "home")
         self.assertEqual([line.split("\t")[0] for line in got.stdout.splitlines()], [self.home, self.ag_home])
-        got = galaxia("home", env={"GALAXIA_HOME": self.home, "AG_HOME": "/the/user/s/.ag"})     # never AG_HOME
+        got = galaxia("home", env={"GALAXIA_HOME": self.home, "GALAXIA_HOME": "/the/user/s/.ag"})     # never GALAXIA_HOME
         self.assertEqual(got.stdout.split("\t")[0], self.home)
 
     def test_with_none_running_status_says_so_stop_has_none_and_ag_s_commands_are_not_run(self):

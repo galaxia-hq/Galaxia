@@ -50,7 +50,7 @@ def _run(job: Job, system: str, prompt: str) -> None:
         argv = [*sessions.home_command(), "complete", "--purpose", job.purpose,
                 "--system", system, "--timeout", str(TIMEOUT), "--json"]
         proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                env={**sessions.agent_env(), "AG_JOB": json.dumps(ag_job)}, start_new_session=True)
+                                env={**sessions.agent_env(), "GALAXIA_JOB": json.dumps(ag_job)}, start_new_session=True)
         with _lock:
             _procs[job.id] = proc
         try:

@@ -51,13 +51,13 @@ class HomeTest(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = paths.TRACE_DIR, paths.AG_HOME, platform_home.point_at(self.tmp.name)
-        paths.AG_HOME = platform_home.HOME
-        paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
+        self.saved = paths.TRACE_DIR, paths.HOME, platform_home.point_at(self.tmp.name)
+        paths.HOME = platform_home.HOME
+        paths.TRACE_DIR = os.path.join(paths.HOME, "groups")
         self.servers, self.hosts = [], []
         for g in ("a", "b"):
-            os.makedirs(os.path.join(paths.TRACE_DIR, g))
-            with open(os.path.join(paths.TRACE_DIR, g, "gatherer.toml"), "w") as fh:
+            os.makedirs(paths.TRACE_DIR, exist_ok=True)
+            with open(os.path.join(paths.TRACE_DIR, g + ".toml"), "w") as fh:
                 fh.write('policy = "proactive_context_manager"\n')
         if self.MERGED:
             open(paths.home_db(), "w").close()                   # the home's one database
@@ -102,7 +102,7 @@ class HomeTest(unittest.TestCase):
             httpd.server_close()
         for host in self.hosts:
             host.close()
-        paths.TRACE_DIR, paths.AG_HOME = self.saved[:2]
+        paths.TRACE_DIR, paths.HOME = self.saved[:2]
         platform_home.point_at(self.saved[2])
         self.tmp.cleanup()
 

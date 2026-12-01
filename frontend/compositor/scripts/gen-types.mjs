@@ -10,7 +10,7 @@
 //   pnpm gen:types      write the file
 //   pnpm check:types    the file as it would be written compared with the one there: different, an error (CI's check)
 //
-// AG_PYTHON: the Python with the platform's dependencies (default python3). The schema is this checkout's: its root is
+// GALAXIA_PYTHON: the Python with the platform's dependencies (default python3). The schema is this checkout's: its root is
 // put first on PYTHONPATH, whatever application_layer the Python has installed.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -40,7 +40,7 @@ const HEAD = `// What the platform's routes answer, generated from the server's 
 
 function schema() {
   const env = { ...process.env, PYTHONPATH: [ROOT, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) };
-  const python = process.env.AG_PYTHON || "python3";
+  const python = process.env.GALAXIA_PYTHON || "python3";
   const out = execFileSync(python, ["-m", "application_layer.server", "--openapi"], {
     cwd: ROOT,
     env,

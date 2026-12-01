@@ -15,14 +15,14 @@ from galaxia.agents.context.interface import EventType, Tokenizer
 from galaxia.agents.context.interface.store import Row, Gatherers, GathererStore
 
 from . import operations, schema
-from .notify import notify
-from .paths import db_path
+from ..feed import changed as notify
+from .paths import db_path, log_db
 
 
 class Store(GathererStore):
     def __init__(self, conn: sqlite3.Connection, group: str, path: str = "", owned: bool = False,
                  quiet: bool = False):
-        self.conn, self.gatherer, self.path = conn, group, path or db_path(group)
+        self.conn, self.gatherer, self.path = conn, group, path or log_db()   # where its events are: what a policy names
         self.owned = owned                                  # close() closes the connection
         self.quiet = quiet                                  # changed() tells no one
 

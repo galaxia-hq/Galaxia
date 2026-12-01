@@ -9,6 +9,7 @@ import os
 import shutil
 import signal
 import sqlite3
+from joined import joined  # noqa: E402
 import subprocess
 import sys
 import tempfile
@@ -41,10 +42,10 @@ class ContextServerTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="gx-ctx-")
         self.home = os.path.join(self.tmp, "h")
-        self.saved = {k: os.environ.get(k) for k in ("GALAXIA_HOME", "AG_HOME", context_server.ENV)}
+        self.saved = {k: os.environ.get(k) for k in ("GALAXIA_HOME", "GALAXIA_HOME", context_server.ENV)}
         build(self.home, "g", cwd=self.tmp)
         add_group("g2", (), cwd=self.tmp)
-        os.environ.update(GALAXIA_HOME=self.home, AG_HOME=os.path.join(self.home, "ag"))
+        os.environ.update(GALAXIA_HOME=self.home)
         self.path = homes.context_socket(self.home)
         self.start_log()                                # the home's writer of events, as the agent service starts it
         self.start()
@@ -153,7 +154,7 @@ class ContextServerTest(unittest.TestCase):
                                  "run": "r9", "lost": "rewrite"}))
         self.assertIsInstance(got.get("read_id"), int, got)
         from galaxia.agents.context.store import paths
-        conn = sqlite3.connect(paths.db_path("g"))
+        conn = joined(paths.db_path("g"))
         try:
             row = conn.execute("SELECT manager, run, read_at, p_channel FROM _reads WHERE read_id = ?",
                                (got["read_id"],)).fetchone()

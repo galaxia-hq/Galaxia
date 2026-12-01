@@ -268,7 +268,6 @@ class Server:
             self.url = f"http://{'127.0.0.1' if host in ('', '0.0.0.0', '::') else host}:{self.server_port}"
             self.agent_api.serve_at(self.url)
             self.address_file = galaxia_home.write_address(self.url, host)
-            self.platform_file = where.serving(self.url)               # and as ag finds it (<home>/ag/platform.json)
 
     def _chat_started(self) -> None:
         """Chat's backend started now (app_host.py's `backend`), so that the first pane after a restart waits for no
@@ -413,8 +412,6 @@ class Server:
             access.ROWS = None
         if self.address_file:
             galaxia_home.forget_address(self.address_file, self.url)
-        if self.platform_file:
-            where.stopped(self.url)
         if self.socket is not None:
             self.socket.close()
             self.socket = None

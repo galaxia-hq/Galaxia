@@ -229,7 +229,7 @@ class StubTest(Home):
         import contextlib
         import io
         out, err = io.StringIO(), io.StringIO()
-        with unittest.mock.patch.dict(os.environ, {"AG_HOME": platform_home.HOME}), contextlib.redirect_stdout(out), \
+        with unittest.mock.patch.dict(os.environ, {"GALAXIA_HOME": platform_home.HOME}), contextlib.redirect_stdout(out), \
                 contextlib.redirect_stderr(err):
             self.assertEqual(main.main(["--dry-run", "claude", "-p", "hi"]), 0, err.getvalue())
         self.assertIn(f"{stub.STAND_IN} --gatherer default claude -p hi", out.getvalue())

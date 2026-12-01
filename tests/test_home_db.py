@@ -5,6 +5,7 @@ import os
 import sys
 import json
 import sqlite3
+from joined import joined  # noqa: E402
 import tempfile
 import unittest
 import unittest.mock
@@ -32,20 +33,18 @@ class PathsTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = paths.TRACE_DIR
-        paths.TRACE_DIR = os.path.join(self.tmp.name, "gatherers")
+        paths.TRACE_DIR = os.path.join(self.tmp.name, "groups")
 
     def tearDown(self):
         paths.TRACE_DIR = self.saved
         self.tmp.cleanup()
 
-    def test_each_gatherer_has_its_own_database_until_the_home_has_one(self):
-        self.assertFalse(paths.merged())
-        self.assertNotEqual(paths.db_path("a"), paths.db_path("b"))
-        open(paths.home_db(), "w").close()
+    def test_every_group_s_events_are_in_the_home_s_one_log(self):
+        """Since step 21: one log, log.db, every group's; the context side's database beside it, agents/context.db."""
         self.assertTrue(paths.merged())
-        self.assertEqual(paths.db_path("a"), paths.home_db())
-        self.assertEqual(paths.db_path("b"), paths.home_db())
-        self.assertEqual(paths.home_db(), os.path.join(self.tmp.name, "context.db"))
+        self.assertEqual(paths.home_db(), os.path.join(self.tmp.name, "log.db"))
+        self.assertEqual(paths.db_path("a"), os.path.join(self.tmp.name, "agents", "context.db"))
+        self.assertEqual(paths.db_path("a"), paths.db_path("b"))
 
 
 class MergedHomeTest(unittest.TestCase):
@@ -53,13 +52,13 @@ class MergedHomeTest(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = paths.TRACE_DIR, paths.AG_HOME
-        paths.AG_HOME = os.path.join(self.tmp.name, "ag")
-        paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
-        self.saved_home = platform_home.point_at(os.path.dirname(paths.AG_HOME))
+        self.saved = paths.TRACE_DIR, paths.HOME
+        paths.HOME = self.tmp.name
+        paths.TRACE_DIR = os.path.join(paths.HOME, "groups")
+        self.saved_home = platform_home.point_at(paths.HOME)
         for g in ("a", "b"):
-            os.makedirs(os.path.join(paths.TRACE_DIR, g))
-            with open(os.path.join(paths.TRACE_DIR, g, "gatherer.toml"), "w") as fh:
+            os.makedirs(paths.TRACE_DIR, exist_ok=True)
+            with open(os.path.join(paths.TRACE_DIR, g + ".toml"), "w") as fh:
                 fh.write('policy = "proactive_context_manager"\n')
         open(paths.home_db(), "w").close()                       # the home's one database
         self.m = Manager(ProactiveContextManager(codex_items.FORMAT, ScriptedLLM(), options={"min_context_tokens": 0}))
@@ -72,7 +71,7 @@ class MergedHomeTest(unittest.TestCase):
                 items.insert(gatherer, item, channel_id=channel)
 
     def tearDown(self):
-        paths.TRACE_DIR, paths.AG_HOME = self.saved
+        paths.TRACE_DIR, paths.HOME = self.saved
         platform_home.point_at(self.saved_home)
         self.tmp.cleanup()
 
@@ -249,7 +248,7 @@ class FirstGroupTest(scripted.ServerHome):
         open(paths.home_db(), "w").close()
 
     def stored(self):
-        conn = sqlite3.connect(paths.home_db())
+        conn = joined(paths.home_db())
         try:
             return [(r, c, t, json.loads(p).get("group") if t == "group" else None) for r, c, t, p in conn.execute(
                 "SELECT e.row_id, e.p_channel, t.name, e.payload_json FROM events e JOIN event_types t "
@@ -269,7 +268,7 @@ class FirstGroupTest(scripted.ServerHome):
         self.put("b", "c2", scripted.DEV, scripted.user("q", 1))
         self.put("a", "c1", scripted.user("more", 2))
         self.assertEqual(self.groups(), [("c1", "a"), ("c2", "b")])
-        ids = [e for (e,) in sqlite3.connect(paths.home_db()).execute(
+        ids = [e for (e,) in joined(paths.home_db()).execute(
             "SELECT e.event_id FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id WHERE t.name = 'group'")]
         self.assertEqual(len(set(ids)), 2)              # one id each: a read returns an id once, whatever its channel
         self.assertEqual(next(t for _, c, t, _ in self.stored() if c == "c1"), "group")     # before its first event
@@ -292,7 +291,7 @@ class FirstGroupTest(scripted.ServerHome):
     def test_none_while_each_gatherer_has_a_database_of_its_own(self):
         os.remove(paths.home_db())
         self.put("a", "c1", scripted.DEV)
-        conn = sqlite3.connect(paths.db_path("a"))
+        conn = joined(paths.db_path("a"))
         try:
             self.assertEqual(conn.execute("SELECT count(*) FROM event_types WHERE name = 'group'").fetchone()[0], 0)
         finally:
@@ -306,7 +305,7 @@ class MigrationsTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         for g in ("a", "b"):
-            os.makedirs(os.path.join(self.tmp.name, "gatherers", g))
+            os.makedirs(os.path.join(self.tmp.name, "groups", g))
         conn = sqlite3.connect(os.path.join(self.tmp.name, "context.db"))
         conn.execute("CREATE TABLE _read_items (x)")                  # a read log one row per item: due to move
         conn.commit()
