@@ -766,7 +766,7 @@ fails).
 | 20 | `galaxia/utils/`, the plain libraries of no layer, first (decided 2026-11-29; the plan: "Utilities: `galaxia/utils/`, the plan" below); `context_source` (protocol 1.5) and pollers removed; FILE ACTIVITY an app: `apps/file_activity/` (no panel, hosted by the supervisor) records `file_touched` from agents' calls and folders and is the `files_changed` context source, its records read through the agents' view; `galaxia/utils/files/` a library (a tool call's files, `rules.json`) | pollers an app kind; nothing of files in the agent layer |
 | 20b | `state/` the reducer alone (decided 2026-11-30; the plan: "Step 20b: `state/` the reducer alone, the plan" below): `state/records.py` to `store/`, `state/live.py`'s hub to `view/feed.py`, `view/replay.py` to `state/`; moves, nothing rewritten (as built: "As built (step 20b)", in its plan below -- `view/replay.py` left in the view: it lists the home as the view does) | `state/` works out what each agent is doing, `view/` publishes it |
 | 20c | The agent layer's data model (decided 2026-11-30, revised after its inventory with the user's three decisions; the plan: "Step 20c: the agent layer's data model, the plan" below): the agent layer owns the event types; the policy interface unchanged; "group" in code; the harness one plugin (`info` and six parts); `model/` the domain, the store returning it, no dicts past it, pyright; wire types typed and generated; settings read in one place | each concept defined once |
-| 21 | Commands, environment and the home move, as one release: `galaxia` only (`ag` gone), `GALAXIA_*`, settings as in the plan's 3.11, the split into `log.db` and `agents/context.db` with the attach, the overlay's change, the context side's feed, AG'S CODE INTO `galaxia/agents/context/` and `ag/` gone (decided 2026-11-30; the plan: "Step 21: ag's code into the agent layer, the plan" below), the one-time move (a script outside the repo), szeighami/ag archived | one repo, one command, no `ag/` |
+| 21 | Commands, environment and the home move, as one release: `galaxia` only (`ag` gone), `GALAXIA_*`, settings as in the plan's 3.11, the split into `log.db` and `agents/context.db` with the attach, the overlay's change, the context side's feed, AG'S CODE INTO `galaxia/agents/context/` and `ag/` gone (decided 2026-11-30; the plan: "Step 21: ag's code into the agent layer, the plan" below), the one-time move (a script outside the repo), szeighami/ag archived (as built, on the branch `step21`: "As built (step 21)", in its plan below) | one repo, one command, no `ag/` |
 
 Steps 16-21 (the one-repo plan, approved by the user on 2026-11-28) run in order, each its own restart but 16 and 17 together. Step 12 continues beside them; step 15 comes after both, and ports only the application layer (core and the agent layer stay Python). The plan's choices (its section 7) are the user's: each is asked before the step that needs it -- 6 (who holds agents' terminals) before 18; 1, 5 and 7 before 21.
 
@@ -4442,6 +4442,116 @@ running agents start these modules by path.
 
 **Checked by:** the Python suite (with ag's tests), the TypeScript tests, AgentAPI conformance, Chat's replay tests;
 the home move rehearsed on a copy of the home before it is run on the user's.
+
+As built (step 21, on the branch `step21`: not on main -- the release takes a full restart and the home move, done
+by galaxia-switch/step21-switch.sh, beside the checkout):
+
+- *The commits*, renames first, alone: (1) e11d0549, ag's code moved by `git mv` from one mapping table (178 files),
+  its imports and module paths rewritten by a tool -- ag/ag_interface -> context/interface/, ag_harness/manager.py ->
+  context/manager.py, ag_harness/server/ -> context/worker/ (ag_tools/worker.py its jobs.py), ag_harness/store/ ->
+  context/store/ (ag_harness/__main__.py its __main__.py), ag_harness/home/ -> context/home/, ag_policies/ ->
+  context/policies/, ag_tools/llm, tokenizers -> context/llm, tokenizers, ag_tools/imports.py, log.py ->
+  context/imports.py, diagnostics.py, integrations/tools/hook_server -> context/hook_server/, ag_connection ->
+  context/client/ (beside client.py, its __init__.py), ag_orchestrator -> context/calls/, ag/cli -> galaxia/cli/
+  (application_layer/cli its platform.py and supervised.py), ag_tests/ -> tests/context/ (one suite: a package of it,
+  its helpers by name, its folder on the path after tests/'); (2) 68f044d6, what is not context management out:
+  calls/records.py and session_files.py to harnesses/ (they run in the hook servers, beside each harness's hook, and
+  read each harness's format: the plan's "runtime/ (recording it)" is the hook's, not the runtime's), calls/migrate.py
+  and runtime/migrating.py deleted, agent_layer/ and gatherer_agent.md deleted, the hook classes ClaudeHook, CodexHook,
+  AntigravityHook; (3) 899aa002, the home laid out as step 21's (below); (4) a6f12266, the `galaxia` command alone, the
+  settings' sections renamed, the flags, the policy plug-in test; (5) 9664a754, messages from before read as before
+  (found by the rehearsal), the layers' rules and the tests.
+- *The home* (3.8): config.toml, groups/<group>.toml, plugins/ at its top; log.db (the log: events, event_types,
+  event_type_properties, _withdrawn) and agents/ (agents.db, context.db, coordinator.md, logs/ -- each group's in
+  logs/groups/, the hook servers', llm/ --, bin/galaxia); run/ (supervisor.*, log.sock, galaxia.sock -- AgentAPI's, was
+  agent.sock --, agents.lock and agents.pid, context.sock, address.json -- the platform's, by which `galaxia actors`,
+  agapps and the platform's commands find it: platform.json gone --, desktop-token, hook_servers/, readers/,
+  runs/<harness>/). GALAXIA_HOME is the one home variable: the context side's home (ag's <home>/ag) is Galaxia's.
+- *The split and the attach*: the context side's connection opens agents/context.db and ATTACHes log.db as `log` --
+  read only where the log service writes it (GALAXIA_LOG_SOCKET of the home: a transaction of the context side then
+  takes no lock of the log: measured, a BEGIN IMMEDIATE over a read-write attach held the log's write lock), read and
+  written where none runs (a test's home, the context code's own commands). Its SQL runs unchanged; what is MADE of the
+  log's tables is made in its schema by name (core/log/schema.py's `where`: CREATE INDEX resolves to main otherwise).
+  No view or trigger of the context side names `events` (checked: _read_items and _reads_context name the context
+  side's tables alone). The agent layer's readers (core's query library `connect`, the store's `group_db`) attach
+  agents/context.db to the log read only (`context`); `tables()` lists every schema's.
+- *Following new properties*: before a read or a made item is recorded, the context side's `_reads` and `_made_items`
+  get a column for each property the log has (store/schema.py's `follow`, from store/operations.py's `_given`), the
+  read log's index and trigger made again -- whoever declared it (the log service, another process).
+- *The overlay*: both files read only; a side call writes the context side's tables alone -- the policy interface has
+  no event insert, so section 8's question is answered: no temp events table is needed; a write to the log is refused,
+  never copied.
+- *One log*: no per-group database any more: `merged` always, store/merge.py and its command deleted; a group's
+  members are its `group` records -- a log with none yet, in a home of one group, has every channel in it (what its
+  first record would say: a test's crafted home). One consequence the tests show: a group with no records reads the
+  home's log (no "no database for gatherer" any more).
+- *The context side's feed*: context/feed.py's `changed` (one short connection to run/context.sock, at most 0.25 s,
+  never raising), the context server's `follow` and `changed` ops fan it out; the agent service follows it
+  (view/feed.py's ContextFollower, again every second while none answers). Both doorbells deleted (context/notify.py,
+  store/notify.py) and core's (core/log/doorbell.py); the fallback watches the call log's folder alone (the log
+  service's `follow` tells of every event). The LLM clients take `home` for it (was `listeners`).
+- *The command* (3.9): `galaxia` alone (galaxia/cli/main.py's `main`): start, stop, restart, status, home; actors, apps,
+  tasks, groups in this process (GALAXIA_PLATFORM an agent's, else run/address.json's); `galaxia config` and its
+  list | groups | show | new | model; `galaxia <harness> [--group G] [what to ask]` and `galaxia attach <agent>`
+  (galaxia/cli/attach.py: AgentAPI's start, then type / output_after / resize; closing the terminal detaches, the agent
+  goes on). Choice 4 is the user's still: DETACH_KEY is None, no key bound. The `ag` console script is gone; an
+  agent's PATH has agents/bin/galaxia first; what agents are told says `galaxia actors|apps|tasks` -- from their first
+  call after the update: the policy's guide is the only item of a model call's context that differs old to new
+  (below).
+- *The settings* (3.11), read from their new names (the KEYS tables map nothing now): [context] policy, [context.model],
+  [context.policies.<name>] (the user's own; the built-in policy by name, settings/context.py's BUILT_IN), [groups]
+  context_sources (no pollers: a group's file lists its context sources), [start] group, [harnesses.<name>], [agents].
+  AgentAPI's `config` answers in its shape as before (its `pollers` a new group's context sources): no wire changed,
+  no protocol bump, the Settings app unchanged.
+- *Environment and flags*: AG_* -> GALAXIA_* (AG_ACTOR GALAXIA_AGENT, AG_GATHERER GALAXIA_GROUP, AG_CODEX_AG_ROLE
+  GALAXIA_CODEX_ROLE, the rest by name; AG_HOME gone: tests/test_suite_home.py holds that nothing reads it); --gatherer
+  is --group (the command, the context code's contract, the background worker, the stub).
+- *Policies pluggable* (the user's requirement): tests/test_policy_plugins.py -- a policy outside the package, once a
+  file in a scratch home's plugins/ and once a package pip-installed apart (a wheel), named only in config.toml and a
+  group's file, builds a model call's context end to end through the log service and the context server; nothing of
+  the context side but its policies names a policy.
+- *Not done here*: the `gatherer` columns of agents.db and galaxia.db (3 + 11 tables, about 160 SQL statements in the
+  agent layer and the platform) keep their name -- a rename of its own, with the home move adding RENAME COLUMN; the
+  folder tables (agents.db's folders, filed, gatherer_folders, gatherers_filed) stay where the one adapter
+  (folders/kept.py) reads them -- only `sessions.over` moved, into galaxia.db's coordinator_over, and the app columns
+  dropped (19b's "Data" move of the rest left for the adapter's removal); the apps' own repositories: galaxia-latex
+  (app.toml and backend.py tell agents `ag apps call`; runs.py's NOT_PASSED names AG_ACTOR, AG_PLATFORM) and
+  galaxia-terminal (shell.py's AGENT names AG_ACTOR, AG_PLATFORM) need the new names; szeighami/ag archived: the
+  user's.
+- *The home move* (galaxia-switch/home-move/move.py, outside the repository; section 5): checks (stopped, the migration
+  reader done: _migrated "records" and "stays"), the split (the context side's 16 tables, their view and triggers copied
+  into agents/context.db with their sqlite_sequence, rows counted both sides, then dropped from the file, which becomes
+  log.db; the four old tables dropped; ANALYZE both; no VACUUM), agents.db (caches keyed by old paths dropped; an app's
+  own agent taken into galaxia.db's own_agents, `over` into coordinator_over; the columns over, app, app_instance
+  dropped), the files (above; the settings files' times kept), config.toml rewritten line by line (the harnesses' env
+  carried as written: choice 7; the built-in policy's class path dropped; [pollers] -> [groups] context_sources), the
+  leftovers deleted (chat_kept, the per-group databases: choice 5). Its dry run on the live home, read only: 7.6 s;
+  ag/context.db 3,732.8 MB, its context side about 260 MB; 2,200.6 MB to delete; 9 settings files rewritten.
+- *Rehearsed* on a scratch copy of the live home (VACUUM INTO and APFS clones; watches disarmed; copy.json: the stub
+  for every harness), the old code (origin/main 9eacadaf) running with two agents in terminals: stopped whole 0.6 s,
+  backed up (an APFS clone, 4.7 GB apparent) 3.8 s, moved 8.9 s (the copy 1.5 s, the drop 0.5 s; the context side
+  259.8 MB), the new code up 12.2 s -- the platform down 25.7 s, the code's install apart; through step21-switch.sh,
+  the checkout switched, installed and the page built: down 21 s, the whole switch 29 s; its way back (--back): 13 s,
+  the old code answering on the home as it was. Old against new: every agent's status 541 of 541; every agent's reach
+  and coordinators 541 of 541 (after the old wording's fix); Chat's view of the 40 sessions 40 of 40 (but the view's
+  version: the log's high water, two events on); the context side's tables' rows the same; events the same but the two
+  agents' ends (session_state); a model call's context, for each group with a conversation (7), the same but one item --
+  the policy's guide, which names the log's file and `galaxia actors`; the settings the same but what 3.11 renames
+  (a group's pollers ["file_changes"] are its context sources ["file_activity"], the source they already turned on);
+  the home the same but the two agents' end. Way back: status, reach, settings, Chat's views, the context side's tables
+  the same as before the switch.
+- *Running agents across the switch*: not kept -- the supervisor's own code changes (its terminals end with it: the
+  agents end), and with it every process. After the switch each is `stopped`; a message to it (Chat, `/api/send`)
+  starts it again on its harness's own resume (rehearsed: a stub agent of before, sent a message after, its terminal
+  up in 0.05 s). A model call of an agent of before, after the switch, through the new context server: answered from
+  the moved log (its first call on a channel with no build waited for the policy's build: 53 s, the policy's way, not
+  the split's).
+- *Measured*, old then new, on the copy: a model call's context as a side call builds it, per group, 1.24 / 0.87 / 0.57
+  / 0.57 / 1.15 / 0.49 -> 0.96 / 1.05 / 0.59 / 0.50 / 1.04 / 0.57 s; Chat's view of the 40 sessions 23.6 -> 35.4 s (the
+  machine shared with the rehearsal's other runs); the platform's start 14.6 -> 12.2 s; reach of 541 agents 380 -> 384 s.
+- *Found in the plan*: the records' recording is the hook servers' (not runtime/); store/migrate.py (the read log's
+  move to stays) stays -- the move needs it run first, and nothing deletes it; the plan's 3.8 has address.json and
+  desktop-token in run/: done, so the desktop app must be built again (step21-switch.sh does) to find its token.
 
 #### Utilities: `galaxia/utils/`, the plan (step 20, its first part)
 
