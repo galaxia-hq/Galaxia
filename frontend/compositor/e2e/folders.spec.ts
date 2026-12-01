@@ -303,7 +303,8 @@ test("the rail shows only a folder on a double-click, Up and Root go out again, 
     await page.mouse.up();
     expect((await rail.boundingBox())!.width).toBeGreaterThan(150);
     await page.reload();
-    await expect.poll(async () => (await rail.boundingBox())!.width).toBeGreaterThan(150);
+    // (no box while the reloaded page has not drawn the rail yet: 0 wide, polled again -- the poll doesn't retry a throw)
+    await expect.poll(async () => (await rail.boundingBox())?.width ?? 0).toBeGreaterThan(150);
     await grip.dblclick();
     await expect.poll(async () => (await rail.boundingBox())!.width).toBeLessThan(80);
   } finally {

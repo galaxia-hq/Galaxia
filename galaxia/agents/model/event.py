@@ -16,6 +16,12 @@ from .plain import new_dict
 NO_PROPERTIES: Mapping[str, Any] = MappingProxyType({})
 
 
+def _no_properties() -> Mapping[str, Any]:
+    """NO_PROPERTIES, as Event's default: by a factory, as Python 3.11's dataclasses refuse an unhashable default (a
+    mapping proxy is hashable from 3.12 on only)."""
+    return NO_PROPERTIES
+
+
 @dataclass(slots=True)
 class Event:
     """Read, never changed by its readers. Not frozen: a frozen dataclass sets each field by object.__setattr__ as it is
@@ -27,7 +33,8 @@ class Event:
     agent: Optional[AgentId]                   # its channel: None, every agent of its group's
     payload: Any = None
     text: Optional[str] = None                 # its readable words, as its writer gave them
-    properties: Mapping[str, Any] = NO_PROPERTIES   # the rest it carries: cwd, kind, action, read_id, ...
+    properties: Mapping[str, Any] = field(default_factory=_no_properties)   # the rest it carries: cwd, kind, action,
+                                                                            # read_id, ... (NO_PROPERTIES: none)
 
 
 @dataclass(frozen=True)

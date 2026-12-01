@@ -43,6 +43,7 @@ test("no app here but Galaxia's own: the server says so, and the page lists its 
   expect([opened, apps.instances, apps.broken]).toEqual([[], [], []]); // (Galaxia's own instances: the home's, in no group)
   expect(listed.map((a) => [a.name, a.slot]).sort()).toEqual([
     ["chat", "agent"],
+    ["file_activity", "panel"], // (no panel: a context source the agent layer runs; its slot the default)
     ["groups", "overlay"],
     ["launcher", "new_tab"],
     ["monitor", "overlay"],

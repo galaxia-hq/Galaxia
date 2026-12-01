@@ -275,11 +275,13 @@ class DataTest(CodexBase):
     @unittest.skipUnless(os.path.isdir("/proc"), "needs /proc")
     def test_the_platform_s_own_terminal_is_its_own_though_codex_calls_from_a_child(self):
         import subprocess
+        from galaxia.agents.store.home_reads import AgentRead
+        from galaxia.agents.view.records import Entry
         child = subprocess.Popen(["sleep", "30"])            # codex's real codex, under the wrapper the platform ran
         try:
-            mine = {"harness": "codex", "cwd": "/w", "alive": True, "pid": child.pid, "session": {"pid": os.getpid()}}
-            self.assertTrue(view_status.chattable(mine))
-            self.assertFalse(view_status.chattable({**mine, "session": {"pid": child.pid + 100000}}))   # someone else's
+            read = AgentRead(channel="c", harness="codex", cwd="/w", alive=True, pid=child.pid)
+            self.assertTrue(view_status.chattable(Entry(read=read, session={"pid": os.getpid()})))
+            self.assertFalse(view_status.chattable(Entry(read=read, session={"pid": child.pid + 100000})))   # someone else's
             self.assertTrue(platform_home.runs_under(child.pid, os.getpid()))
             self.assertFalse(platform_home.runs_under(os.getpid(), child.pid))
             self.assertFalse(platform_home.runs_under(None, os.getpid()))
