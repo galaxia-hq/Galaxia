@@ -260,8 +260,8 @@ def files() -> dict:
     each with its -wal: the log (log.db) and the context side's (agents/context.db), every group's since step 21 --
     the log service's feed tells of every event, the context side's of every other write, and this finds what neither
     told (the context server restarting, or none running: a write the context side's feed could not tell), within
-    FALLBACK_SECONDS. A change of a database rings every group ("" here: hub.ring's None)."""
-    seen = {None: _stat(home.llm_log_dir())}
+    FALLBACK_SECONDS. A change of a database rings every group (hub.ring's None)."""
+    seen: Dict[Optional[str], Any] = {None: _stat(home.llm_log_dir())}
     for db in (home.home_db(), home.context_db(home.HOME)):
         seen[db] = (_stat(db), _stat(db + "-wal"))
     return seen

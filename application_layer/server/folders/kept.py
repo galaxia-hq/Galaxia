@@ -551,29 +551,10 @@ def merged_away(group: str) -> None:
 
 # ---- which coordinator agent is over which part of the list
 
-#: Which coordinator agent is over which folder of the list: the platform's own record, in galaxia.db (step 21's home
-#: move carried each `sessions.over` of the agent layer's table into it, and dropped the column).
-COORDINATOR_OVER = "CREATE TABLE IF NOT EXISTS coordinator_over (agent TEXT PRIMARY KEY, over TEXT NOT NULL)"
-
-
-def _over_table():
-    from .. import store
-    if "coordinator_over" not in store.TABLES:
-        store.table("coordinator_over", COORDINATOR_OVER)
-
-
 def overs() -> Dict[str, str]:
-    """{agent: the node it is over} of each coordinator agent over one of its own ("all", "groups:<id>",
-    "folder:<id>"); one not named is over its group's: {} while none is."""
-    from .. import store
-    _over_table()
-    with store.reading() as conn:
-        if conn is None:
-            return {}
-        try:
-            return {a: o for a, o in conn.execute("SELECT agent, over FROM coordinator_over WHERE over != ''")}
-        except sqlite3.OperationalError:
-            return {}
+    """{agent: the node it is over} of each coordinator agent over one of its own (coordinator_over.py's)."""
+    from .. import coordinator_over
+    return coordinator_over.overs()
 
 
 def app_agents() -> Dict[str, Tuple[str, str]]:
@@ -583,15 +564,6 @@ def app_agents() -> Dict[str, Tuple[str, str]]:
 
 
 def set_over(agents: Iterable[str], over: Optional[str]) -> None:
-    """The coordinator agents `agents` over the node `over` from now on (None: their group's)."""
-    from .. import store
-    agents = list(agents)
-    if not agents:
-        return
-    _over_table()
-    with store.transaction("coordinator_over") as conn:
-        if over:
-            conn.executemany("INSERT OR REPLACE INTO coordinator_over (agent, over) VALUES (?, ?)",
-                             [(a, over) for a in agents])
-        else:
-            conn.executemany("DELETE FROM coordinator_over WHERE agent = ?", [(a,) for a in agents])
+    """The coordinator agents `agents` over the node `over` from now on (None: their group's): coordinator_over.py's."""
+    from .. import coordinator_over
+    coordinator_over.set_over(agents, over)

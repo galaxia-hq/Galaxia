@@ -154,7 +154,7 @@ class PlatformWritesTest(ServiceBase):
         rows = EventsLog(self.home).insert("g", [{"type": "x.y", "payload": {}}], {"channel": "c1"})
         self.assertEqual(rows, [1])
         with query.reading(self.db) as conn:
-            self.assertEqual([r["p_channel"] for r in query.rows(conn, types=["x.y"])], ["c1"])
+            self.assertEqual([r[0] for r in conn.execute("SELECT p_channel FROM events")], ["c1"])
 
 
 if __name__ == "__main__":
