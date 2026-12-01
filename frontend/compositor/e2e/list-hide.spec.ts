@@ -76,8 +76,13 @@ test("the top bar's counts slide the hidden list out, and keep it while the poin
   await side(page).locator("#agents .lb-fold").click();
   await expect(page.locator("html.list-folded")).toHaveCount(1);
   await hideAway();
-  const r = await onCounts();
-  await page.mouse.move(30, r.y + r.height + 160, { steps: 6 }); // down and left, onto the narrower rail
+  await onCounts();
+  // down and left, onto the narrower rail -- below its actors: resting on one would show its card, which keeps the list
+  // out till it is put away (a popup of the Sidebar's: side.ts's listInUse), longer than the moment this test allows
+  await page.mouse.move(30, 600, { steps: 6 });
+  await expect(side(page).locator("#rail .r-actor")).not.toHaveCount(0);
+  for (const a of await side(page).locator("#rail .r-actor").all())
+    expect((await a.boundingBox())!.y).toBeLessThan(560);
   await page.waitForTimeout(700);
   await expect(column(page)).toBeVisible();
   await page.mouse.move(700, 450);
