@@ -7,6 +7,7 @@
 // made here into SVG markup and its signature (drawn again the same, the one on the page is kept), and drawn by
 // Stage.tsx: the one stage of the page, in Chat, a minimized pane and the list's monitor. On the page's clock
 // (performance.now), so a redraw does not start an animation over.
+import type { Actor } from "../home/types";
 import { escapeHtml } from "../html";
 import { OVER, hand, propsOf } from "./props";
 import {
@@ -25,16 +26,9 @@ import {
   type Work as Summary,
 } from "./step";
 
-/** An actor, as far as the stage reads it (the home's: the page's core/model/types.ts's Actor): its channel, its avatar,
- * hue and motion, whether its model's calls are failing (any record of it), when it last did something. */
-export interface StageActor {
-  channel: string;
-  avatar?: string | null;
-  avatar_hue?: string | null;
-  avatar_motion?: string | null;
-  failing?: object | null;
-  last?: number | null;
-}
+/** An actor, as far as the stage reads it (the home's: ../home/types.ts's Actor, the server's): its channel, its
+ * avatar, hue and motion, whether its model's calls are failing (any record of it), when it last did something. */
+export type StageActor = Pick<Actor, "channel" | "avatar" | "avatar_hue" | "avatar_motion" | "failing" | "last">;
 
 /** What its turn does (work.py's summary: step.ts's Work): the call under way (its kind), the one before, the last
  * that ended (its kind, whether it went well, when), the calls failed in a row, how many helpers it runs -- as much of it

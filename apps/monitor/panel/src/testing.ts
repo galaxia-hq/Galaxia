@@ -1,19 +1,17 @@
 // A home for the Monitor's tests: its actors and groups as the home has them, and what the rules read of it.
+import { actorOf, gathererOf, harnessInfoOf } from "@galaxia/ui/home/testing";
 import { key, type MonCtx } from "./rules";
 import type { Actor, Gatherer, Home } from "./types";
 
 /** An actor of group `g`, at rest, seen: its key set as the panel sets it. */
 export const actor = (g: string, channel: string, more: Partial<Actor> = {}): Actor => ({
-  channel,
+  ...actorOf(channel, { last: 100 }),
   key: key(g, channel),
-  status: "idle",
-  last: 100,
   ...more,
 });
 
 export const gatherer = (name: string, agents: Actor[], more: Partial<Gatherer> = {}): Gatherer => ({
-  name,
-  last: 1000,
+  ...gathererOf(name, [], { last: 1000 }),
   agents,
   ...more,
 });
@@ -27,7 +25,7 @@ export const homeOf = (gatherers: Gatherer[], more: Partial<Home> = {}): Home =>
   saved: {},
   folders: {},
   seen: {},
-  harness_info: { claude: { label: "Claude Code", mark: null } },
+  harness_info: { claude: harnessInfoOf({ label: "Claude Code", mark: null }) },
   ...more,
 });
 

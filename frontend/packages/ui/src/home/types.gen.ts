@@ -1,0 +1,836 @@
+// What the platform's routes answer, generated from the server's OpenAPI schema (application_layer/server/models.py) by
+// scripts/gen-types.mjs: `pnpm gen:types` writes it again, and CI fails when it is stale. Not edited by hand: the page
+// names these types through ./types.ts.
+export type paths = Record<string, never>;
+export type webhooks = Record<string, never>;
+export interface components {
+  schemas: {
+    /**
+     * Actor
+     * @description An actor, as the list shows it: the agent layer's record of it (AgentAPI's AgentRecord: its events and calls, its
+     *     session if the platform has one, its status), with its avatar (avatars.py's `attach`), and, a coordinator agent's,
+     *     the node of the list it is over (folders/home.py); an app's own agent given its role as the page reads it
+     *     (own_agents.py).
+     */
+    Actor: {
+      channel: string;
+      events: number;
+      created: number | null;
+      last_event: number | null;
+      reads: number;
+      last_read: number | null;
+      cwd: string | null;
+      tasks: number;
+      est_tokens: number | null;
+      real_tokens: number | null;
+      limit_tokens: number | null;
+      sent_tokens: number | null;
+      pid?: number | null;
+      alive?: boolean | null;
+      since?: number | null;
+      holder?: components["schemas"]["Holder"];
+      harness: string | null;
+      last_user_message: string | null;
+      recap: components["schemas"]["Recap"] | null;
+      name: components["schemas"]["Name"] | null;
+      last: number | null;
+      building: boolean;
+      said_at?: number | null;
+      session?: components["schemas"]["Session"];
+      role?: string;
+      answer?: components["schemas"]["AnswerNow"];
+      status: string;
+      state: components["schemas"]["StateWords"];
+      turn_over: boolean;
+      stopped: components["schemas"]["StoppedNow"] | null;
+      failing: components["schemas"]["FailingNow"] | null;
+      asking: components["schemas"]["AskView"] | null;
+      background: components["schemas"]["TaskRunning"][];
+      running: boolean;
+      taken_back: components["schemas"]["TakenBackNow"] | null;
+      chattable: boolean;
+      avatar: string | null;
+      avatar_hue: string | null;
+      /** @description how its picture moves (its SVG's own word for it) */
+      avatar_motion: string | null;
+      /** @description what it says before its first message */
+      avatar_hello: string | null;
+      /** @description a coordinator agent's node of the list (folders/tree.py): "all", "groups:<id>", "folder:<id>"; none, its group's */
+      over?: string;
+    };
+    /**
+     * AgentOffer
+     * @description An app's `[agent]`: whether it can be opened with an agent of its own, and the name that agent is given.
+     */
+    AgentOffer: {
+      offered: boolean;
+      name: string;
+    };
+    /**
+     * AnswerNow
+     * @description The last answer typed from the page to what an agent asked, with what its harness made of it: its result for the
+     *     call (clipped; None: none yet) and whether that holds what was picked (None: not known yet).
+     */
+    AnswerNow: {
+      call: string | null;
+      summary: string | null;
+      expect: unknown[];
+      at: number | null;
+      closed?: number;
+      result: string | null;
+      recorded: boolean | null;
+    };
+    /**
+     * AnswerShown
+     * @description The last answer typed from the page to what an agent asked, as the runtime says it (the model's Answered's
+     *     `said`): the call answered, the answer in a few words, what its harness's result for the call will hold, when; and
+     *     once a permission's dialog was seen closed, when.
+     */
+    AnswerShown: {
+      call: string | null;
+      summary: string | null;
+      expect: unknown[];
+      at: number | null;
+      closed?: number;
+    };
+    /**
+     * AppData
+     * @description Where an app keeps its data, how much, and whether it is there.
+     */
+    AppData: {
+      path: string;
+      bytes: number;
+      there: boolean;
+    };
+    /**
+     * AppListed
+     * @description An app found, as the host lists it (/api/apps): its manifest (galaxia_interface's `to_dict`), its panel's origin
+     *     and folder, whether the reader opens it with an agent of its own, why its backend failed (None: it didn't), and what
+     *     "+" on an actor or a task does with it as chosen.
+     */
+    AppListed: {
+      name: string;
+      label: string;
+      version: string;
+      description: string;
+      instances: string;
+      access: string;
+      /** @enum {string} */
+      on_task: "join" | "folder" | "no";
+      instructions: string;
+      agent: components["schemas"]["AgentOffer"];
+      mark: boolean;
+      panel: string | null;
+      compact?: boolean;
+      popups?: string[];
+      /** @enum {string} */
+      slot?: "panel" | "side" | "overlay" | "corner" | "new_tab" | "agent";
+      commands?: components["schemas"]["CommandListed"][];
+      menus?: components["schemas"]["MenuListed"][];
+      badges?: components["schemas"]["BadgeListed"][];
+      status?: components["schemas"]["StatusListed"][];
+      tools: components["schemas"]["ToolListed"][];
+      handles: components["schemas"]["Handles"][];
+      links: components["schemas"]["LinkForm"][];
+      capabilities: components["schemas"]["Capabilities"];
+      folded?: string;
+      origin: string;
+      folder: string | null;
+      opens_with_agent: boolean;
+      /**
+       * @description whether it comes with Galaxia: may make the system tier's calls its manifest asks for; the page keeps it out of
+       *     its menus of apps and its list's rows (Settings: opened by the page's own controls)
+       */
+      first_party?: boolean;
+      failed: string | null;
+    };
+    /**
+     * AppNotices
+     * @description An app instance's open notifications (the platform's `open_notices`): `last`, when the newest came.
+     */
+    AppNotices: {
+      app: string | null;
+      notices: components["schemas"]["Notice"][];
+      last: number | null;
+    };
+    /**
+     * AppRequest
+     * @description An agent's asking to install, update or uninstall an app (app_requests.py), waiting for the user.
+     */
+    AppRequest: {
+      id: string;
+      actor: string;
+      gatherer: string | null;
+      /** @enum {string} */
+      op: "install" | "update" | "uninstall";
+      args: {
+        [key: string]: unknown;
+      };
+      about: components["schemas"]["CatalogApp"];
+      state: string;
+      said: string;
+      at: number;
+    };
+    /**
+     * AppSetting
+     * @description One of an app's own settings, as its manifest declares it ([[settings]], protocol 1.2), with its value now.
+     */
+    AppSetting: {
+      name: string;
+      label: string;
+      /** @enum {string} */
+      type: "string" | "path" | "boolean" | "choice";
+      default: unknown;
+      description: string;
+      choices: string[];
+      value: unknown;
+    };
+    /**
+     * AskOption
+     * @description An option of a question, as its harness recorded it.
+     */
+    AskOption: {
+      label: string | null;
+      description: string | null;
+    };
+    /**
+     * AskQuestion
+     * @description A question of an ask: its title, words, whether several options may be picked, the options.
+     */
+    AskQuestion: {
+      id: unknown;
+      header: string | null;
+      question: string | null;
+      multiSelect: boolean;
+      options: components["schemas"]["AskOption"][];
+    };
+    /**
+     * AskSays
+     * @description How a reader answers what a harness asks: its words, the ways to take a plan.
+     */
+    AskSays: {
+      plan_verb: string;
+      plan_choices: components["schemas"]["PlanChoice"][];
+      plan_change: components["schemas"]["PlanChange"];
+      own_answer: string;
+    };
+    /**
+     * AskView
+     * @description What an agent waits on the user for, for the page (the view's status.py `ask_view`, `shown_ask`): a question or questions, a plan to approve, a permission before a tool runs (the call as its harness shows it), or a dialog only its terminal's screen shows (a menu as it starts, or a permission no hook reported), with its options as the screen lists them. Its fields: `id`: what an answer names it by: a permission's own key, else the call's; `kind`: question, plan, permission, dialog; `harness`: whose dialog answers it; `async`: asked as it goes on working: its turn does not wait on the answer; `at`: when it asked; `questions`: a question's; `plan`: a plan's; `tool`: a permission's call: its tool, what it is for, its input and how its harness shows the call; `agent`: the subagent asking; None: the session; `title`: a dialog's: its title, lines and options, the one its cursor is on; a menu shown as it starts; the options its harness ends after to update itself.
+     */
+    AskView: {
+      id: string | null;
+      kind: string;
+      harness: string | null;
+      async: boolean;
+      at: number | null;
+      call: string | null;
+      questions?: components["schemas"]["AskQuestion"][];
+      plan?: string | null;
+      tool?: string;
+      said?: string;
+      input?: {
+        [key: string]: unknown;
+      };
+      view?: {
+        [key: string]: unknown;
+      };
+      agent?: unknown;
+      title?: string;
+      lines?: string[];
+      options?: string[];
+      cursor?: number | null;
+      menu?: boolean;
+      restarts?: number[];
+    };
+    /**
+     * BadgeListed
+     * @description (1.4) One of an app's [[badges]].
+     */
+    BadgeListed: {
+      name: string;
+      title: string;
+      icon: string;
+    };
+    /**
+     * Capabilities
+     * @description What an app may do beyond its own panel and tools (its manifest's `[capabilities]`).
+     */
+    Capabilities: {
+      native_view: boolean;
+      reads: string[];
+      files: boolean;
+      commands: boolean;
+      message_agents: boolean;
+      transcript: boolean;
+      edit_guard: boolean;
+      docs: boolean;
+      actors: boolean;
+      notify: boolean;
+      message_actors: boolean;
+      /** @description (1.2) what it says put in its agents' context (events.insert of context_stream, environment_update) */
+      context?: boolean;
+      /** @description the system tier's: an agent's pane -- any agent of the home, as the user: a first party app's alone */
+      chat?: boolean;
+      /** @description the system tier's too, as each below: the whole home read and followed */
+      home?: boolean;
+      /** @description the home arranged: groups, folders, tasks, actors started, apps opened and closed */
+      organize?: boolean;
+      /** @description what the page shows, seen and changed */
+      layout?: boolean;
+      /** @description ag's settings (config.toml) and the page's look */
+      config?: boolean;
+      /** @description the apps installed: the app manager */
+      manage_apps?: boolean;
+      /** @description the platform's notifications, said and settled */
+      notifications?: boolean;
+      /** @description the system tier's: other apps' contributions drawn at its places, a command picked there run (1.4) */
+      contributions?: boolean;
+    };
+    /**
+     * CatalogApp
+     * @description An app as the Apps page lists it, or as an agent's request names it: installed (`InstalledApp`), one of Galaxia's
+     *     index (`IndexApp`), staged (`Staged`).
+     */
+    CatalogApp: {
+      name: string;
+      label: string;
+      description?: string;
+      /** @description where it is: "home" (installed), "path" (AG_APPS_PATH), "index" (Galaxia's, to install), "staged" */
+      origin?: string;
+      kind?: string;
+      source?: string;
+      version?: string;
+      mark?: boolean;
+      commit?: string;
+      installed_at?: unknown;
+      /** @description who may use its instances: "task" (the agents in its task) or "group" (every agent of the group) */
+      access?: string;
+      /** @description it can be opened with an agent of its own (its manifest's [agent] offered) */
+      with_agent?: boolean;
+      /** @description opened, it starts with an agent of its own: the reader's choice (app_settings.py) */
+      opens_with_agent?: boolean;
+      instances?: string;
+      /**
+       * @description what "+" on an actor or a task does with it, as chosen; its manifest's own; and those it can take
+       * @enum {string}
+       */
+      on_task?: "join" | "folder" | "no";
+      /** @enum {string} */
+      on_task_own?: "join" | "folder" | "no";
+      on_task_can?: ("join" | "folder" | "no")[];
+      tools?: string[];
+      /** @description what its tools' descriptions cost an agent */
+      tokens?: number;
+      can?: string[];
+      /** @description (1.4) what it adds to the shared screen, in the user's words: its commands and where, its badges, its status */
+      adds?: string[];
+      own_process?: boolean;
+      panel?: boolean;
+      schedules?: string[];
+      /** @description its windows open: {gatherer: how many} */
+      open?: {
+        [key: string]: number;
+      };
+      data?: components["schemas"]["AppData"];
+      failed?: string | null;
+      needs?: string;
+      /** @description its own settings (installed: each with its value), the Apps page's to set */
+      settings?: components["schemas"]["AppSetting"][];
+      /** @description one of the index's a home installs on its first run (the installer's first_run.py) */
+      default?: boolean;
+      /** @description of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed" */
+      state?: string;
+      /** @description why it failed to install: no network, no access to its repository, ... */
+      error?: string;
+    };
+    /**
+     * CommandListed
+     * @description (1.4) One of an app's [[commands]].
+     */
+    CommandListed: {
+      name: string;
+      title: string;
+      icon: string;
+      palette: boolean;
+    };
+    /**
+     * FailingNow
+     * @description Its model calls failing, retried (the reducer's `trouble`): since when, how often, the latest's error, whether it
+     *     is retried.
+     */
+    FailingNow: {
+      at: number;
+      first: number;
+      attempts: number;
+      status: unknown;
+      error: string | null;
+      retrying: boolean;
+    };
+    /**
+     * Folder
+     * @description A folder of a gatherer's (folders/in_groups.py), or of the gatherers' (folders/of_groups.py).
+     */
+    Folder: {
+      id: number;
+      parent: number | null;
+      name: string;
+      /** @description closed (folders/in_groups.py's `close`): when, as an ISO time */
+      closed?: string | null;
+    };
+    /**
+     * Folders
+     * @description A tree of folders: the folders, and where each item is filed (an actor by its channel, an app by its item, a
+     *     gatherer by its name).
+     */
+    Folders: {
+      folders: components["schemas"]["Folder"][];
+      filed: {
+        [key: string]: number;
+      };
+    };
+    /**
+     * Gatherer
+     * @description A gatherer, or group, and its actors, newest created first.
+     */
+    Gatherer: {
+      name: string;
+      policy: string | null;
+      agents: components["schemas"]["Actor"][];
+      last: number | null;
+      /** @description when it was made: its first event, else its config's time */
+      created: number | null;
+      /** @description its apps' open notifications, by instance */
+      apps?: {
+        [key: string]: components["schemas"]["AppNotices"];
+      };
+      /** @description an actor on its own: a group of one (groups.py's `alone`) */
+      alone?: boolean;
+      /** @description when what it holds last changed */
+      changed?: number;
+      /** @description its database could not be read */
+      error?: string;
+    };
+    /**
+     * Handles
+     * @description An intent an app handles, for these types.
+     */
+    Handles: {
+      intent: string;
+      types: string[];
+    };
+    /**
+     * HarnessInfo
+     * @description What the page shows of a harness (its plugin's info): its label and mark, what it can do, how it words a stop or
+     *     a question, where it keeps memory, what History saves for it.
+     */
+    HarnessInfo: {
+      label: string;
+      /** @description an SVG */
+      mark: string | null;
+      /** @description a session can be started on it from here */
+      runs: boolean;
+      fullscreen: boolean;
+      stopped: components["schemas"]["StoppedSays"];
+      ask_says: components["schemas"]["AskSays"];
+      /** @description a terminal opened again asks again what it asked before */
+      asks_shown_again: boolean;
+      reply_block: components["schemas"]["ReplyBlock"] | null;
+      /** @description a run of it can be given an MCP server's tools */
+      mcp: boolean;
+      memory_folder: string | null;
+      saves: {
+        [key: string]: components["schemas"]["SaveKind"];
+      };
+    };
+    /**
+     * Holder
+     * @description The process that has its session open (ag's launcher, its calls).
+     */
+    Holder: {
+      pid: number;
+      by: string | null;
+      /** @description the platform's own terminal, or a process under it */
+      platform?: boolean;
+    };
+    /**
+     * Home
+     * @description The home (/api/home, and the stream's `home`): every gatherer and its actors, what the reader keeps of them, what
+     *     each harness is; and what a new session starts from here (`Server.read_home`). A snapshot's home (`galaxia
+     *     --out`: data.snapshot) is data.home()'s alone: none of read_home's fields (`app_groups` on).
+     */
+    Home: {
+      home: string;
+      /** @description the home's one database (ag home merge) */
+      merged: boolean;
+      now: number;
+      running_seconds: number;
+      gatherers: components["schemas"]["Gatherer"][];
+      hook_servers: components["schemas"]["HookServer"][];
+      /** @description {gatherer: "hidden" | "shown"} */
+      hiding: {
+        [key: string]: string;
+      };
+      /** @description the reader's names for gatherers */
+      titles: {
+        [key: string]: string;
+      };
+      /** @description {gatherer: {channel: when saved}} */
+      saved: {
+        [key: string]: {
+          [key: string]: string;
+        };
+      };
+      folders: {
+        [key: string]: components["schemas"]["Folders"];
+      };
+      gatherer_folders: components["schemas"]["Folders"];
+      places: {
+        [key: string]: components["schemas"]["Place"];
+      };
+      tasks: {
+        [key: string]: components["schemas"]["Tasks"];
+      };
+      /** @description {gatherer: {channel: last}}; None, never kept */
+      seen: {
+        [key: string]: {
+          [key: string]: number;
+        };
+      } | null;
+      harness_info: {
+        [key: string]: components["schemas"]["HarnessInfo"];
+      };
+      /** @description the harness taken for an actor recorded before ag recorded its harness */
+      harness_default: string;
+      /** @description the group each open app is in, by its instance's id */
+      app_groups: {
+        [key: string]: string;
+      };
+      /** @description every open app instance, by its id, with the agents attached to it (what home.watch follows) */
+      instances?: {
+        [key: string]: components["schemas"]["OpenInstance"];
+      };
+      cwd: string;
+      permission_modes: string[];
+      terminals: boolean;
+      /** @description the harnesses a new session can run on here */
+      harnesses: string[];
+      home_dir: string;
+      app_requests: components["schemas"]["AppRequest"][];
+      /** @description one more each time the apps installed change (app_host.py's `version`): the page reads them again */
+      apps_version?: number;
+    };
+    /**
+     * HookServer
+     * @description A hook server ag started that still runs.
+     */
+    HookServer: {
+      port: number | null;
+      pid: number | null;
+      upstream: string | null;
+    };
+    /**
+     * LinkForm
+     * @description The paths of `ag://<app>/...` links an app's panel opens (galaxia_interface's links.py); `paths`, a file's path
+     *     an agent writes with no app named opens in it.
+     */
+    LinkForm: {
+      form: string;
+      about: string;
+      paths?: boolean;
+    };
+    /**
+     * MenuListed
+     * @description (1.4) One of an app's [[menus]]: its command offered at a contribution point, where `when` holds.
+     */
+    MenuListed: {
+      command: string;
+      on: string;
+      when: string;
+    };
+    /**
+     * Name
+     * @description An agent's name (the view's agents.py `names_of`): the reader's (`by` "user"), else its harness's own, or the
+     *     platform's.
+     */
+    Name: {
+      text: string;
+      by: string | null;
+    };
+    /**
+     * Notice
+     * @description A notification an app sent, not settled since (app_notices.py).
+     */
+    Notice: {
+      id: string;
+      key: string | null;
+      title: string | null;
+      text: string | null;
+      /** @description where it pops up: some of "ag", "system"; none, only listed */
+      show: string[] | null;
+      /** @description where in the app it is about, handed to its panel when opened */
+      where: unknown;
+      at: number | null;
+    };
+    /**
+     * OpenInstance
+     * @description An open instance as the home lists it (`instances`): the instance, and the agents attached to it.
+     */
+    OpenInstance: {
+      id: string;
+      app: string;
+      gatherer: string;
+      folder: string | null;
+      title: string;
+      data: {
+        [key: string]: unknown;
+      };
+      name: string;
+      attached: string[];
+    };
+    /**
+     * Place
+     * @description Where a group is placed in another group (folders/in_groups.py's `places`): that group, and its folder there (None: its
+     *     top).
+     */
+    Place: {
+      in: string;
+      folder: number | null;
+    };
+    /**
+     * PlanChange
+     * @description How a reader asks for a change to the plan.
+     */
+    PlanChange: {
+      label: string;
+      title: string | null;
+    };
+    /**
+     * PlanChoice
+     * @description A way to take a plan its harness proposed.
+     */
+    PlanChoice: {
+      id: string;
+      label: string;
+      title: string | null;
+      primary: boolean;
+    };
+    /**
+     * Recap
+     * @description What its harness said it did while the user was away (its recap), cut to a line.
+     */
+    Recap: {
+      text: string;
+      at: number | null;
+    };
+    /**
+     * ReplyBlock
+     * @description A block its model writes in a reply that its terminal draws apart (a proposed plan, say).
+     */
+    ReplyBlock: {
+      open: string;
+      close: string;
+      title: string;
+    };
+    /**
+     * SaveKind
+     * @description What History can save where a harness reads it, of one kind: where, and whether the user may save it (true), else
+     *     why not.
+     */
+    SaveKind: {
+      where: string;
+      /** @description true, or why the user saves it elsewhere */
+      user: unknown;
+    };
+    /**
+     * SentShown
+     * @description A message sent from Chat, as the runtime keeps it until its harness has it: its send's id, words, when.
+     */
+    SentShown: {
+      cid: string | null;
+      text: string;
+      at: number;
+    };
+    /**
+     * Session
+     * @description A session the platform started (the agent layer's `session`), as the home's rows give it: with, a coordinator
+     *     agent's, the part of the list it is over (folders/kept.py's `overs`; folders/home.py), the platform's.
+     */
+    Session: {
+      session_id: string;
+      gatherer: string;
+      harness: string;
+      cwd: string;
+      permission_mode: string;
+      created_at: string;
+      turns: number;
+      status: string;
+      last_error: string | null;
+      kept: number;
+      model: string | null;
+      started_as: string | null;
+      ended: number;
+      role: string | null;
+      harness_id: string | null;
+      queued?: string[];
+      terminal?: boolean;
+      answer?: components["schemas"]["AnswerShown"] | null;
+      typed?: number | null;
+      stopped_at?: number | null;
+      shown?: components["schemas"]["Shown"] | null;
+      box?: string | null;
+      fullscreen?: boolean;
+      pid?: number | null;
+      since?: number | null;
+      sent?: components["schemas"]["SentShown"][];
+      over?: string | null;
+    };
+    /**
+     * Shown
+     * @description A dialog an agent's terminal shows that no hook reported (its driver's, as seen): its title, question, lines,
+     *     options, the one its cursor is on, whether it is a menu shown as it starts, since when, and the options its harness
+     *     ends after to update itself.
+     */
+    Shown: {
+      title?: string | null;
+      question?: string | null;
+      lines?: string[];
+      options?: string[];
+      cursor?: number | null;
+      menu?: boolean;
+      since?: number | null;
+      restarts?: number[];
+    };
+    /**
+     * StateWords
+     * @description The state's own words of what an agent's status came of (the view's status.py `with_state`): its StatusCode, how
+     *     its turn was cut off, when its newest call was hung up on, how its record says its turn stopped, and two facts of
+     *     its harness.
+     */
+    StateWords: {
+      code: components["schemas"]["StatusCode"];
+      /** @description "esc", "closed" */
+      cut_off: string | null;
+      cut: number | null;
+      stop: components["schemas"]["TurnStop"] | null;
+      /** @description its harness puts a message Esc stopped before any answer back in its box */
+      takes_back: boolean;
+      /** @description the messages its harness holds for its turn's end go with its process */
+      queue_ends: boolean;
+    };
+    /**
+     * StatusCode
+     * @description What an agent is doing. Only what the agent layer knows: whether the person has seen a finished turn (Finished)
+     *     or kept the agent for later (Saved) is the application layer's to add.
+     * @enum {string}
+     */
+    StatusCode: "starting" | "running" | "background" | "asking" | "idle" | "stopped" | "failed" | "error" | "closed";
+    /**
+     * StatusListed
+     * @description (1.4) One of an app's [[status]] items.
+     */
+    StatusListed: {
+      name: string;
+      title: string;
+      icon: string;
+      command: string;
+    };
+    /**
+     * StoppedNow
+     * @description How a turn stopped short (the view's status.py `with_state`): interrupted (Esc), on an error it gave up on --
+     *     when, its words, its HTTP status -- or cut off at a time alone.
+     */
+    StoppedNow: {
+      /** @description interrupted, error */
+      kind: string;
+      at: number | null;
+      text?: string | null;
+      /** @description the error's HTTP status, or its harness's word for it */
+      status?: unknown;
+    };
+    /**
+     * StoppedSays
+     * @description A harness's words for a turn stopped short: the mark before them, an interruption, an error (with its HTTP
+     *     status, `{status}`, when known), and other reasons, by their names.
+     */
+    StoppedSays: {
+      lead: string;
+      interrupted: string;
+      error: string;
+      error_status?: string;
+      reasons?: {
+        [key: string]: string;
+      };
+    };
+    /**
+     * TakenBackNow
+     * @description The message its harness put back in its box, stopped (Esc) before any of its answer came: its words, when, and
+     *     when ag read the call before.
+     */
+    TakenBackNow: {
+      text: string;
+      at: number;
+      since: number | null;
+    };
+    /** Task */
+    Task: {
+      id: number;
+      name: string | null;
+    };
+    /**
+     * TaskRunning
+     * @description A task its harness runs in the background (the reducer's), with its last sign of life.
+     */
+    TaskRunning: {
+      id: string;
+      kind: string | null;
+      label: string | null;
+      started: number | null;
+      output: string | null;
+      event: number | null;
+      event_at: number | null;
+      written: number | null;
+      active: number | null;
+    };
+    /**
+     * Tasks
+     * @description A gatherer's tasks (tasks.py), oldest first, and the task each item is in.
+     */
+    Tasks: {
+      tasks: components["schemas"]["Task"][];
+      tasked: {
+        [key: string]: number;
+      };
+    };
+    /**
+     * ToolListed
+     * @description A tool an app gives agents, and what handles its calls (its backend, or its panel).
+     */
+    ToolListed: {
+      name: string;
+      description: string;
+      input_schema: {
+        [key: string]: unknown;
+      };
+      handled_by: string;
+    };
+    /**
+     * TurnStop
+     * @description How its harness's record says the turn stopped, where that ended it (the reducer's `stop`): how, when, its error
+     *     and HTTP status.
+     */
+    TurnStop: {
+      how: string;
+      at: number | null;
+      error: string | null;
+      status: unknown;
+    };
+  };
+  responses: never;
+  parameters: never;
+  requestBodies: never;
+  headers: never;
+  pathItems: never;
+}
+export type $defs = Record<string, never>;
+export type operations = Record<string, never>;

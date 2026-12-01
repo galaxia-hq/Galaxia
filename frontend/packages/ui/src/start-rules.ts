@@ -4,55 +4,19 @@
 // button's value names, which apps open with an agent of their own, the harnesses that can start one here; and the
 // PLACES things start in -- a group (a folder of one), or on its own -- where one starts to begin with, and its name.
 import { tildePath } from "./highlight/command";
+import type { Actor, AppManifest, Folder, Group, Home } from "./home/types";
 
-/** An actor as the home lists it, as far as these rules read it. */
-export interface StartActor {
-  channel: string;
-  cwd?: string | null;
-  last?: number | null;
-  status?: string;
-  role?: string | null;
-  session?: {
-    cwd?: string | null;
-    harness?: string | null;
-    created_at?: string | null;
-    started_as?: string | null;
-    role?: string | null;
-    since?: number | null;
-  } | null;
-}
+/** An actor as the home lists it (the server's: home/types.ts's), as far as a caller has it. */
+export type StartActor = Actor;
 /** A group (gatherer) and its actors. */
-export interface StartGroup {
-  name: string;
-  alone?: boolean;
-  last?: number | null;
-  agents: StartActor[];
-}
+export type StartGroup = Group<StartActor>;
 /** A folder of a group's (folders.py): its id, the folder it is in, its name, when it was closed. */
-export interface StartFolder {
-  id: number;
-  parent: number | null;
-  name: string;
-  closed?: string | null;
-}
-/** The home as these rules read it: its groups, their folders, the reader's names for them, the harnesses. */
-export interface StartHome {
-  gatherers: StartGroup[];
-  folders?: Record<string, { folders: StartFolder[]; filed: Record<string, number> }> | null;
-  titles?: Record<string, string> | null;
-  merged?: boolean;
-  cwd?: string;
-  home_dir?: string;
-  harnesses?: string[];
-  harness_info?: Record<string, { runs?: boolean; mcp?: boolean; label?: string } | undefined>;
-}
-/** An app found, as these rules read it. */
-export interface StartApp {
-  name: string;
-  label: string;
-  agent?: { offered?: boolean } | null;
-  opens_with_agent?: boolean | null;
-}
+export type StartFolder = Folder;
+/** The home as these rules read it: its groups, their folders, the reader's names for them, the harnesses -- as far as
+ * a caller has it (a panel's home.watch of some topics). */
+export type StartHome = Home<StartGroup>;
+/** An app found (apps.list's), as far as a caller has it. */
+export type StartApp = AppManifest;
 
 /** An app's with an agent of its own ([agent] offered): app:<name>:<harness>. */
 export const APP_START = "app:";

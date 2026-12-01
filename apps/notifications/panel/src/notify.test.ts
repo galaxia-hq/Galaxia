@@ -6,35 +6,61 @@ import { FakeGalaxia } from "@galaxia/kit/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startNotify, type NotifyGalaxia, type NotifyHost } from "./notify";
 import { mountPops, POP_MOST, POP_SECONDS, popUp, usePops } from "./Pops";
-import type { Home } from "./types";
+import { actorOf, appListedOf, gathererOf, openInstanceOf, sessionOf } from "@galaxia/ui/home/testing";
+import type { Ask, Home, Notice } from "./types";
 import { freshOf, saidWhere, wanting } from "./want";
 import { Words } from "./words";
 
+const asked = (call: string, question: string): Ask => ({
+  id: call,
+  kind: "question",
+  harness: "claude",
+  async: false,
+  at: null,
+  call,
+  questions: [{ id: null, header: null, question, multiSelect: false, options: [] }],
+});
+const notice = (id: string, more: Partial<Notice> = {}): Notice => ({
+  id,
+  key: null,
+  title: null,
+  text: null,
+  show: null,
+  where: null,
+  at: null,
+  ...more,
+});
 const home = (): Home => ({
   gatherers: [
-    {
-      name: "g",
-      agents: [
-        { channel: "c1", status: "asking", asking: { call: "x1", questions: [{ question: "Which fruit?" }] } },
-        { channel: "c2", status: "error", stopped: { text: "Overloaded", at: 50 }, name: { text: "Fixer" } },
-        { channel: "c3", status: "idle" },
-        { channel: "c4", status: "asking", session: { status: "running" } }, // (its message running: not waiting)
+    gathererOf(
+      "g",
+      [
+        actorOf("c1", { status: "asking", asking: asked("x1", "Which fruit?") }),
+        actorOf("c2", {
+          status: "error",
+          stopped: { kind: "error", text: "Overloaded", at: 50 },
+          name: { text: "Fixer", by: "user" },
+        }),
+        actorOf("c3", { status: "idle" }),
+        actorOf("c4", { status: "asking", session: sessionOf({ status: "running" }) }), // (its message running)
       ],
-      apps: {
-        i1: {
-          app: "notepad",
-          notices: [
-            { id: "n1", title: "Build failed", text: "3 tests", at: 10, show: ["ag"] },
-            { id: "n2", title: "Old", at: 2 },
-          ],
-          last: 10,
+      {
+        apps: {
+          i1: {
+            app: "notepad",
+            notices: [
+              notice("n1", { title: "Build failed", text: "3 tests", at: 10, show: ["ag"] }),
+              notice("n2", { title: "Old", at: 2 }),
+            ],
+            last: 10,
+          },
         },
       },
-    },
+    ),
   ],
   seen: { g: { "app:i1": 5 } },
   titles: { g: "Group g" },
-  instances: { i1: { id: "i1", app: "notepad", gatherer: "g", title: "g", name: "" } },
+  instances: { i1: openInstanceOf("i1", "notepad", "g", { title: "g" }) },
 });
 
 describe("what wants the reader", () => {
@@ -57,7 +83,7 @@ describe("what wants the reader", () => {
 
   it("is said where it asks: an actor's always, an app's where its `show` says", () => {
     const [ask, , n1] = [...wanting(home()).values()];
-    const n2 = { ...n1, n: { id: "n2" } };
+    const n2 = { ...n1, n: notice("n2") };
     expect([saidWhere(ask, "system"), saidWhere(n1, "ag"), saidWhere(n1, "system"), saidWhere(n2, "ag")]).toEqual([
       true,
       true,
@@ -68,7 +94,7 @@ describe("what wants the reader", () => {
 
   it("in its words: who, what, where; and its face", () => {
     const h = home();
-    const words = new Words(h, [{ name: "notepad", label: "Notepad", mark: true }], "http://d");
+    const words = new Words(h, [appListedOf("notepad", { label: "Notepad", mark: true })], "http://d");
     const [ask, err, n1] = [...wanting(h).values()];
     expect(words.said(ask)).toEqual(["Waiting for you: No message yet", "Which fruit?", "Group g"]);
     expect(words.said(err)).toEqual(["Stopped on an error: Fixer", "Overloaded", "Group g"]);
@@ -77,7 +103,7 @@ describe("what wants the reader", () => {
     h.instances!.i1.name = "Shopping";
     expect(words.said(n1)[2]).toBe("Shopping · Group g"); // the user's name for it
     expect(new Words(h, [], "").said({ ...n1, id: "gone" })[2]).toBe("notepad · Group g"); // its instance closed
-    expect(words.face({ ...ask, a: { channel: "c1", avatar: "a7" } })).toEqual({
+    expect(words.face({ ...ask, a: actorOf("c1", { avatar: "a7" }) })).toEqual({
       kind: "avatar",
       src: "http://d/avatars/a7.svg",
     });

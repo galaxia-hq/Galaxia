@@ -1,0 +1,146 @@
+// The home's records, whole, for the tests of what reads them (@galaxia/ui's rules, the Groups, Monitor, Launcher and
+// Notifications panels): each type's fields that are always there given a plain value -- empty, none, at rest -- and
+// what a test gives over them, so a test says only what it is about, and its home keeps the server's shape
+// (./types.gen.ts, through ./types.ts's Schemas). The Sidebar's and the page's are their own (core/api/testing.ts).
+import type { Schemas } from "./types";
+
+export const actorOf = (channel: string, more: Partial<Schemas["Actor"]> = {}): Schemas["Actor"] => ({
+  channel,
+  harness: null,
+  name: null,
+  status: "idle",
+  cwd: null,
+  created: null,
+  last: null,
+  last_event: null,
+  last_read: null,
+  last_user_message: null,
+  recap: null,
+  events: 0,
+  reads: 0,
+  tasks: 0,
+  est_tokens: null,
+  real_tokens: null,
+  limit_tokens: null,
+  sent_tokens: null,
+  running: false,
+  building: false,
+  turn_over: true,
+  chattable: true,
+  background: [],
+  avatar: null,
+  avatar_hue: null,
+  avatar_motion: null,
+  avatar_hello: null,
+  state: { code: "idle", cut_off: null, cut: null, stop: null, takes_back: false, queue_ends: false },
+  stopped: null,
+  failing: null,
+  asking: null,
+  taken_back: null,
+  ...more,
+});
+
+export const gathererOf = (
+  name: string,
+  agents: Schemas["Actor"][] = [],
+  more: Partial<Schemas["Gatherer"]> = {},
+): Schemas["Gatherer"] => ({
+  name,
+  policy: null,
+  agents,
+  last: null,
+  created: null,
+  ...more,
+});
+
+export const sessionOf = (more: Partial<Schemas["Session"]> = {}): Schemas["Session"] => ({
+  session_id: "s1",
+  gatherer: "g",
+  harness: "h1",
+  cwd: "/w",
+  permission_mode: "auto",
+  created_at: "2026-10-01T00:00:00+00:00",
+  turns: 0,
+  status: "stopped",
+  last_error: null,
+  kept: 0,
+  model: null,
+  started_as: null,
+  ended: 0,
+  role: null,
+  harness_id: null,
+  ...more,
+});
+
+export const harnessInfoOf = (more: Partial<Schemas["HarnessInfo"]> = {}): Schemas["HarnessInfo"] => ({
+  label: "Harness",
+  mark: null,
+  runs: true,
+  fullscreen: false,
+  stopped: { lead: "⎿", interrupted: "Interrupted", error: "Error" },
+  ask_says: {
+    plan_verb: "approve",
+    plan_choices: [],
+    plan_change: { label: "Or say what to change", title: null },
+    own_answer: "Or type your own answer",
+  },
+  asks_shown_again: true,
+  reply_block: null,
+  mcp: false,
+  memory_folder: null,
+  saves: {},
+  ...more,
+});
+
+/** An app found, as the host lists it: one per group, joining the task it is added to, giving agents nothing. */
+export const appListedOf = (name: string, more: Partial<Schemas["AppListed"]> = {}): Schemas["AppListed"] => ({
+  name,
+  label: name,
+  version: "1.0",
+  description: "",
+  instances: "one",
+  access: "task",
+  on_task: "join",
+  instructions: "",
+  agent: { offered: false, name: "{app} · {folder}" },
+  mark: false,
+  panel: null,
+  tools: [],
+  handles: [],
+  links: [],
+  capabilities: {
+    native_view: false,
+    reads: [],
+    files: false,
+    commands: false,
+    message_agents: false,
+    transcript: false,
+    edit_guard: false,
+    docs: false,
+    actors: false,
+    notify: false,
+    message_actors: false,
+  },
+  origin: `http://127.0.0.1:${4300 + name.length}`,
+  folder: null,
+  opens_with_agent: false,
+  failed: null,
+  ...more,
+});
+
+export const openInstanceOf = (
+  id: string,
+  app: string,
+  gatherer: string,
+  more: Partial<Schemas["OpenInstance"]> = {},
+): Schemas["OpenInstance"] => ({
+  id,
+  app,
+  gatherer,
+  folder: null,
+  title: "",
+  data: {},
+  name: "",
+  attached: [],
+  ...more,
+});

@@ -5,7 +5,7 @@
 import { askedIn } from "@galaxia/ui/asked";
 import { firstLine } from "@galaxia/ui/format";
 import type { Want } from "./want";
-import type { Actor, AppFound, Group, Home, Instance } from "./types";
+import type { Actor, AppFound, Ask, Group, Home, Instance } from "./types";
 
 /** A face: an actor's avatar, a harness's mark (its SVG, as harness_kit has it; none: a "?"), an app's mark, or the
  * apps' own icon. */
@@ -60,7 +60,7 @@ export class Words {
     if (w.n) return [w.n.title || "", w.n.text || "", `${this.appLabel(w)} · ${this.titleOf(w.g)}`];
     const a = w.a as Actor;
     const who = this.actorTitle(a),
-      ask = a.asking || {};
+      ask: Partial<Ask> = a.asking || {};
     if (w.why === "error")
       return [
         `Stopped on an error: ${who}`,

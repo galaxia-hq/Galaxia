@@ -1,14 +1,9 @@
 // A session the page started or keeps (sessions.py's), as every view reads it: what its agent is doing, said before
 // what data.py decided of the actor, and whether the page can close it.
+import type { Session } from "../api/types";
 
-interface SessionLike {
-  status?: string;
-  queued?: unknown[] | null;
-  terminal?: unknown;
-  pid?: number | null;
-  kept?: unknown;
-  turns?: number;
-}
+/** A session, as far as a caller has it (the server's: ../api/types.ts's Session). */
+type SessionLike = Partial<Session>;
 
 /** A session started from the page says first what its agent is doing: starting, a message waiting, failed; null: none
  * of those (or no session), what data.py decided then. [its class, its word]. */

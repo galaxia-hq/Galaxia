@@ -29,7 +29,7 @@ const MANIFEST = { name: "monitor", label: "Monitor", capabilities: { home: true
 const home = () =>
   homeOf([
     gatherer("g", [
-      actor("g", "a1", { status: "running", name: { text: "Parser" }, avatar: "animal/fox", cwd: "/w" }),
+      actor("g", "a1", { status: "running", name: { text: "Parser", by: "user" }, avatar: "animal/fox", cwd: "/w" }),
       actor("g", "a2", { last_user_message: "fix it" }),
     ]),
   ]);

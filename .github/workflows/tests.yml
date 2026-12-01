@@ -86,12 +86,13 @@ jobs:
         run: pip install -e ".[platform]"
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts # (no Electron download: nothing here runs it)
-      - name: The page's types of the server's answers are the server's schema's (src/core/model/schema.gen.ts)
+      - name: The front end's types of the server's answers are the server's schema's (the page's, Chat's panel's, the Sidebar's, @galaxia/ui's)
         env:
           AG_PYTHON: python
         run: |
           pnpm --filter @galaxia/compositor gen:types
-          git diff --exit-code -- frontend/compositor/src/core/model/schema.gen.ts
+          git diff --exit-code -- frontend/compositor/src/core/model/schema.gen.ts apps/chat/panel/src/core/api/types.gen.ts \
+            apps/sidebar/panel/src/core/api/types.gen.ts frontend/packages/ui/src/home/types.gen.ts
       - name: The protocol's calls and the panel kit's declarations are the interface's definition's (read as data by kit's scripts/gen-kit.mjs)
         run: pnpm --filter @galaxia/kit check:kit
       - name: The Node SDK's calls are the interface's definition's (frontend/packages/app/scripts/gen-app.mjs)

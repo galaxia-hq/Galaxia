@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { buildMonitor } from "./model";
 import { seenOf, statusOf } from "./rules";
+import { sessionOf } from "@galaxia/ui/home/testing";
 import { actor, ctxOf, gatherer, homeOf } from "./testing";
 
 const mv = { folded: new Set<string>(), got: new Map(), avatarMode: "acting" };
@@ -14,7 +15,7 @@ describe("the rules", () => {
     const home = homeOf([gatherer("g", [a])]);
     expect(statusOf(ctxOf(home), a)).toEqual(["idle", "Idle"]);
     expect(statusOf(ctxOf(home, { [a.key!]: 200 }), a)).toEqual(["finished", "Finished"]);
-    expect(statusOf(ctxOf(home), { ...a, status: "closed", session: { status: "starting" } })).toEqual([
+    expect(statusOf(ctxOf(home), { ...a, status: "closed", session: sessionOf({ status: "starting" }) })).toEqual([
       "building",
       "Starting",
     ]);
